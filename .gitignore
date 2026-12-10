@@ -1,0 +1,14 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+blob-report/
+coverage/
+playwright/.cache/
+*.tsbuildinfo
+.DS_Store
+data/
+uploads/
+*.db
+*.db-wal
+*.db-shm

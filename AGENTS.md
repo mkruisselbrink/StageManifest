@@ -1,0 +1,43 @@
+# AGENTS.md — `StageManifest` Workspace Guide
+
+Operational rules and invariants for coding agents working in `StageManifest`. Read [docs/design/implementation-plan.md](docs/design/implementation-plan.md) before modifying domain, server, or UI code.
+
+## Commands
+
+- **Typecheck all workspaces & tools:** `npm run typecheck`
+- **Lint & architectural DAG checks:** `npm run lint`
+- **Check / apply Prettier formatting:** `npm run format:check` / `npm run format`
+- **Run all unit & integration tests:** `npm test`
+- **Run a single workspace project's tests:** `npx vitest run --project <name>` (`@stagemanifest/core`, `@stagemanifest/snipeit-import`, etc.)
+- **Verify lossless Snipe-IT backup import:** `npm run verify:snipeit -- <path-to-backup.zip>`
+
+## Strict Package Dependency DAG
+
+Imports flow strictly top-down with **zero circular dependencies**:
+
+1. **Zero-DOM / Worker & Node-Safe Core (`0` third-party runtime deps, no `lit`, no `node:*`):**
+   - `@stagemanifest/core` (`0` dependencies)
+   - `@stagemanifest/snipeit-import` (depends only on `@stagemanifest/core`)
+   - `@stagemanifest/state` (depends only on `@stagemanifest/core`; IndexedDB must preserve `'memory'` fallback for Node tests)
+   - `@stagemanifest/pwa` (`./client`, `./sw`, `./vite` entrypoints; `0` dependencies)
+2. **Node-Only Backend & Agent Tooling (never imported by browser bundles):**
+   - `@stagemanifest/server` (depends only on `@stagemanifest/core`, `@stagemanifest/snipeit-import`; `0` third-party runtime deps — Node 26 LTS built-ins only)
+   - `@stagemanifest/mcp` (depends only on `@stagemanifest/core` + `@modelcontextprotocol/sdk`)
+3. **Browser Rendering & UI Layer (`lit` as the sole browser runtime dependency):**
+   - `@stagemanifest/ui` (depends on `lit`, `@stagemanifest/core`)
+   - `app` (StageManifest PWA; depends on `lit`, `@stagemanifest/core`, `@stagemanifest/state`, `@stagemanifest/ui`, `@stagemanifest/pwa`)
+
+## Core Engineering Guardrails
+
+- **Node 26 Native TS Execution (`erasableSyntaxOnly` + `verbatimModuleSyntax`):** Never use `enum`, `const enum`, namespaces, or constructor parameter properties. Workspace packages export `./src/index.ts` directly (never `./src/*`); use `.js` extensions on relative intra-package imports and bare `@stagemanifest/*` specifiers across packages.
+- **Exact Money, Weight & Canonical UTC Dates:** Store money as integer cents (`*_cents`), weight as integer grams (`weight_grams`), timestamps as canonical UTC ISO-8601 (`YYYY-MM-DDTHH:MM:SS.sssZ` via `normalizeInstant()`), and date-only values as `YYYY-MM-DD` (never `.toISOString().slice(0, 10)`).
+- **Uniform Versioned JSON Columns:** Object columns (`specs_json`, `spec_overrides_json`) use `{ schemaVersion: 1, custom: {}, ... }`; list columns (`ports_json`, `requirements_json`, `provides_json`, `provides_internally_json`) use `{ schemaVersion: 1, items: [] }`.
+- **Small, Focused Modules (`<= ~400` LOC target / `500` LOC ESLint cap):** Split domain logic cleanly into sub-domain modules and extract Shadow DOM CSS into `*.css.ts`.
+- **SPDX Headers & Doc Comments:** Every `.ts`/`.mjs` source file starts with:
+  ```ts
+  // Copyright (C) 2026 StageManifest Contributors
+  // SPDX-License-Identifier: MIT
+  ```
+  with a top-of-file summary comment and concise JSDoc on exported symbols and classes.
+- **Light + Dark Theme & Shadow DOM:** Use `light-dark()` tokens, `font-variant-numeric: tabular-nums` on numeric/cost/RF columns, `font: inherit; color: inherit` on native controls in Shadow DOM, and never `:host-context()`.
+- **Deployment-Agnostic Repo:** Keep host-specific domains, ports, firewall rules, and CDN settings out of this repository; configure runtime behavior via standard environment variables.
