@@ -1,0 +1,52 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * Non-destructive AI enrichment proposal and field-level diff types.
+ */
+
+import type {
+  InternalProvision,
+  ModelCapability,
+  ModelPort,
+  ModelRequirement,
+} from './requirements.js';
+import type { ModelSpecs, VersionedList } from './specs.js';
+
+/** Lifecycle status of an `EnrichmentProposal`. */
+export type ProposalStatus = 'pending' | 'approved' | 'rejected' | 'superseded';
+
+/** Proposed changes submitted by an external agent (`catalog:enrich`) for human review. */
+export interface EnrichmentProposal {
+  readonly id: string;
+  readonly modelId: string;
+  readonly baseUpdatedAt: string;
+  readonly proposedSpecs: ModelSpecs | null;
+  readonly proposedPorts: VersionedList<ModelPort> | null;
+  readonly proposedRequirements: VersionedList<ModelRequirement> | null;
+  readonly proposedProvides: VersionedList<ModelCapability> | null;
+  readonly proposedProvidesInternally: VersionedList<InternalProvision> | null;
+  readonly proposedWeightGrams: number | null;
+  readonly proposedNotes: string | null;
+  readonly sourceSummary: string;
+  readonly createdByTokenId: string | null;
+  readonly status: ProposalStatus;
+  readonly createdAt: string;
+  readonly reviewedAt: string | null;
+}
+
+/** Single granular field or spec-key difference between live model and proposal. */
+export interface EnrichmentFieldDiff {
+  /** Field path, e.g. `'weightGrams'`, `'notes'`, `'specs.pickupPatterns'`, `'specs.custom.foo'`, `'requirements'`. */
+  readonly fieldPath: string;
+  readonly currentValue: unknown;
+  readonly proposedValue: unknown;
+}
+
+/** Result of comparing a proposal against a live `ItemModel`, including stale detection. */
+export interface EnrichmentDiffResult {
+  readonly isStale: boolean;
+  readonly baseUpdatedAt: string;
+  readonly currentUpdatedAt: string;
+  readonly changes: readonly EnrichmentFieldDiff[];
+}

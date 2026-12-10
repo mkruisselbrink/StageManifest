@@ -3,7 +3,7 @@
 
 /** Public entrypoint for `@stagemanifest/snipeit-import`. */
 
-import { DOMAIN_JSON_SCHEMA_VERSION } from '@stagemanifest/core';
+import { JSON_SCHEMA_VERSION } from '@stagemanifest/core';
 
 /** Schema version targeted by the Snipe-IT importer. */
-export const SNIPEIT_IMPORT_TARGET_VERSION = DOMAIN_JSON_SCHEMA_VERSION;
+export const SNIPEIT_IMPORT_TARGET_VERSION = JSON_SCHEMA_VERSION;
