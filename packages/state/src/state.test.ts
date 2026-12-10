@@ -1,0 +1,117 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * Unit tests for `@stagemanifest/state`: HTTP client CSRF headers, cost-free
+ * offline mirror (`memory` fallback), `401` cache preservation, and logout wipe.
+ */
+
+import type { ItemModel } from '@stagemanifest/core';
+import { describe, expect, it } from 'vitest';
+import { ApiError, StageManifestClient } from './http-client.js';
+import { OfflineMirrorStore } from './offline-store.js';
+import { AppStateStore } from './store.js';
+
+function makeModelWithCost(): ItemModel {
+  return {
+    id: 'm1',
+    slug: 'everse-8',
+    name: 'EV Everse 8',
+    modelNumber: 'EVERSE8',
+    manufacturerId: null,
+    categoryId: 'cat-spk',
+    trackingMode: 'serialized',
+    isContainer: false,
+    isPublic: false,
+    defaultReplacementCostCents: 79900,
+    weightGrams: 7600,
+    imageAttachmentId: null,
+    wssBuiltinSpeakerId: null,
+    specs: { schemaVersion: 1, custom: {} },
+    ports: { schemaVersion: 1, items: [] },
+    requirements: { schemaVersion: 1, items: [] },
+    provides: { schemaVersion: 1, items: [] },
+    providesInternally: { schemaVersion: 1, items: [] },
+    enrichmentStatus: 'verified',
+    archivedAt: null,
+    notes: '',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+}
+
+describe('@stagemanifest/state', () => {
+  it('strips cost fields defensively before saving to OfflineMirrorStore', async () => {
+    const mirror = new OfflineMirrorStore('memory');
+    expect(mirror.backend).toBe('memory');
+
+    await mirror.saveCatalogSnapshot({
+      syncedAt: '2026-06-01T00:00:00.000Z',
+      categories: [],
+      models: [makeModelWithCost()],
+      units: [],
+    });
+
+    const loaded = await mirror.loadCatalogSnapshot();
+    expect(loaded).not.toBeNull();
+    expect(loaded!.models[0].defaultReplacementCostCents).toBeNull();
+  });
+
+  it('preserves offline cache on 401 and wipes completely on explicit logout', async () => {
+    const fakeFetch: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/api/auth/logout')) {
+        return new Response(null, { status: 204 });
+      }
+      if (url.endsWith('/api/categories')) {
+        expect((init?.headers as Record<string, string>)['X-StageManifest-Request']).toBe('1');
+        return new Response(
+          JSON.stringify({ error: { code: 'unauthorized', message: 'Expired' } }),
+          {
+            status: 401,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        );
+      }
+      return new Response('{}', { status: 200 });
+    };
+
+    const store = new AppStateStore({ fetchImpl: fakeFetch, offlineMode: 'memory' });
+    await store.offline.saveCatalogSnapshot({
+      syncedAt: '2026-06-01T00:00:00.000Z',
+      categories: [],
+      models: [makeModelWithCost()],
+      units: [],
+    });
+
+    // Triggering 401 marks unauthenticated but preserves offline snapshot
+    await expect(store.client.createCategory({ name: 'Test' })).rejects.toBeInstanceOf(ApiError);
+    expect(store.getSnapshot().authenticated).toBe(false);
+    expect(await store.offline.loadCatalogSnapshot()).not.toBeNull();
+
+    // Explicit logout wipes offline snapshot
+    let manualCacheCleared = false;
+    await store.logout(async () => {
+      manualCacheCleared = true;
+    });
+    expect(manualCacheCleared).toBe(true);
+    expect(await store.offline.loadCatalogSnapshot()).toBeNull();
+  });
+
+  it('sends X-StageManifest-Request header on mutations and omits it on GET', async () => {
+    const seenHeaders: Array<Record<string, string>> = [];
+    const fakeFetch: typeof fetch = async (_input, init) => {
+      seenHeaders.push((init?.headers as Record<string, string>) ?? {});
+      return new Response(JSON.stringify({ categories: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+    const client = new StageManifestClient({ fetchImpl: fakeFetch });
+    await client.listCategories();
+    await client.createCategory({ name: 'Microphones' });
+
+    expect(seenHeaders[0]['X-StageManifest-Request']).toBeUndefined();
+    expect(seenHeaders[1]['X-StageManifest-Request']).toBe('1');
+  });
+});

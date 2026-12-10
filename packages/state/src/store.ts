@@ -1,0 +1,295 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * Framework-agnostic reactive application state store (`AppStateStore`) combining
+ * `StageManifestClient` with the cost-free read-only `OfflineMirrorStore`.
+ */
+
+import type {
+  AssetUnit,
+  BulkStock,
+  Category,
+  ItemModel,
+  Kit,
+  KitItem,
+  Location,
+  Manufacturer,
+  StageEvent,
+  Supplier,
+  UnitIssue,
+  UnitSystem,
+  UserSummary,
+} from '@stagemanifest/core';
+import { StageManifestClient, type OfflineEventBundle } from './http-client.js';
+import { OfflineMirrorStore } from './offline-store.js';
+
+/** Theme preference stored in browser localStorage. */
+export type ThemeMode = 'system' | 'light' | 'dark';
+
+/** Complete immutable snapshot of application UI state. */
+export interface AppStateSnapshot {
+  readonly authLoading: boolean;
+  readonly authenticated: boolean;
+  readonly hasUsers: boolean;
+  readonly user: UserSummary | null;
+  readonly instanceCurrency: string;
+  readonly instanceTimezone: string;
+  readonly online: boolean;
+  readonly offlineMode: boolean;
+  readonly pinnedEventIds: readonly string[];
+  readonly categories: readonly Category[];
+  readonly manufacturers: readonly Manufacturer[];
+  readonly suppliers: readonly Supplier[];
+  readonly locations: readonly Location[];
+  readonly models: readonly ItemModel[];
+  readonly units: readonly AssetUnit[];
+  readonly bulkStock: readonly BulkStock[];
+  readonly kits: readonly Kit[];
+  readonly kitItems: readonly KitItem[];
+  readonly issues: readonly UnitIssue[];
+  readonly events: readonly StageEvent[];
+  readonly unitSystem: UnitSystem;
+  readonly theme: ThemeMode;
+  readonly lastSyncedAt: string | null;
+}
+
+/** Listener invoked whenever `AppStateStore` state changes. */
+export type StoreListener = (state: AppStateSnapshot) => void;
+
+/** Reactive, zero-DOM state store for StageManifest web and test consumers. */
+export class AppStateStore {
+  public readonly client: StageManifestClient;
+  public readonly offline: OfflineMirrorStore;
+  private readonly listeners = new Set<StoreListener>();
+  private state: AppStateSnapshot;
+
+  constructor(
+    options: {
+      readonly baseUrl?: string;
+      readonly fetchImpl?: typeof fetch;
+      readonly offlineMode?: 'auto' | 'indexeddb' | 'memory';
+    } = {},
+  ) {
+    this.offline = new OfflineMirrorStore(options.offlineMode ?? 'auto');
+    this.client = new StageManifestClient({
+      baseUrl: options.baseUrl,
+      fetchImpl: options.fetchImpl,
+      onUnauthorized: () => this.handleUnauthorized(),
+    });
+    this.state = {
+      authLoading: true,
+      authenticated: false,
+      hasUsers: true,
+      user: null,
+      instanceCurrency: 'USD',
+      instanceTimezone: 'UTC',
+      online: typeof navigator !== 'undefined' ? navigator.onLine : true,
+      offlineMode: false,
+      pinnedEventIds: [],
+      categories: [],
+      manufacturers: [],
+      suppliers: [],
+      locations: [],
+      models: [],
+      units: [],
+      bulkStock: [],
+      kits: [],
+      kitItems: [],
+      issues: [],
+      events: [],
+      unitSystem: 'imperial',
+      theme: 'system',
+      lastSyncedAt: null,
+    };
+  }
+
+  /** Returns the current immutable state snapshot. */
+  public getSnapshot(): AppStateSnapshot {
+    return this.state;
+  }
+
+  /** Subscribes to state updates and returns an unsubscribe callback. */
+  public subscribe(listener: StoreListener): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private setState(patch: Partial<AppStateSnapshot>): void {
+    this.state = { ...this.state, ...patch };
+    for (const listener of this.listeners) {
+      listener(this.state);
+    }
+  }
+
+  /** Updates online/offline connectivity state. */
+  public setOnline(online: boolean): void {
+    this.setState({ online, offlineMode: !online });
+  }
+
+  /** Updates display unit system (`imperial` or `metric`). */
+  public setUnitSystem(unitSystem: UnitSystem): void {
+    this.setState({ unitSystem });
+  }
+
+  /** Updates UI theme preference (`system`, `light`, or `dark`). */
+  public setTheme(theme: ThemeMode): void {
+    this.setState({ theme });
+  }
+
+  /**
+   * Handles a `401` unauthorized response: marks the user unauthenticated so the
+   * login screen is shown, while PRESERVING offline pinned bundles (`SEC5`).
+   */
+  public handleUnauthorized(): void {
+    this.setState({
+      authLoading: false,
+      authenticated: false,
+      user: null,
+    });
+  }
+
+  /** Bootstraps auth state from `/api/auth/me` or falls back to cached offline data. */
+  public async init(): Promise<void> {
+    const pinnedEventIds = await this.offline.listPinnedEventIds();
+    this.setState({ pinnedEventIds });
+
+    try {
+      const me = await this.client.getMe();
+      this.setState({
+        authLoading: false,
+        authenticated: me.authenticated,
+        hasUsers: me.hasUsers,
+        user: me.user ?? null,
+        instanceCurrency: me.instanceCurrency,
+        instanceTimezone: me.instanceTimezone,
+        online: true,
+        offlineMode: false,
+      });
+      if (me.authenticated) {
+        await this.refreshAll();
+      }
+    } catch {
+      const cached = await this.offline.loadCatalogSnapshot();
+      this.setState({
+        authLoading: false,
+        online: false,
+        offlineMode: true,
+        ...(cached
+          ? {
+              categories: cached.categories,
+              models: cached.models,
+              units: cached.units,
+              lastSyncedAt: cached.syncedAt,
+            }
+          : {}),
+      });
+    }
+  }
+
+  /** Logs in via email/password and immediately loads catalog and events. */
+  public async login(email: string, password: string): Promise<void> {
+    const res = await this.client.login(email, password);
+    this.setState({
+      authLoading: false,
+      authenticated: true,
+      hasUsers: true,
+      user: res.user,
+      offlineMode: false,
+    });
+    await this.refreshAll();
+  }
+
+  /**
+   * Explicit user logout: calls `POST /api/auth/logout` AND wipes all offline
+   * IndexedDB caches (`SEC5`).
+   */
+  public async logout(onClearManualCache?: () => Promise<void>): Promise<void> {
+    try {
+      await this.client.logout();
+    } catch {
+      // Proceed with local wipe even if offline
+    }
+    await this.offline.clearAll();
+    if (onClearManualCache) {
+      await onClearManualCache();
+    }
+    this.setState({
+      authenticated: false,
+      user: null,
+      pinnedEventIds: [],
+      categories: [],
+      manufacturers: [],
+      suppliers: [],
+      locations: [],
+      models: [],
+      units: [],
+      bulkStock: [],
+      kits: [],
+      kitItems: [],
+      issues: [],
+      events: [],
+      lastSyncedAt: null,
+    });
+  }
+
+  /** Refreshes catalog, taxonomy, kits, issues, and events from the server and updates offline mirror. */
+  public async refreshAll(): Promise<void> {
+    const [cats, mfrs, sups, locs, mods, units, bulk, kits, issues, events] = await Promise.all([
+      this.client.listCategories(),
+      this.client.listManufacturers(),
+      this.client.listSuppliers(),
+      this.client.listLocations(),
+      this.client.listModels(),
+      this.client.listUnits(),
+      this.client.listBulkStock(),
+      this.client.listKits(),
+      this.client.listIssues(),
+      this.client.listEvents(),
+    ]);
+    const syncedAt = new Date().toISOString();
+    this.setState({
+      categories: cats.categories,
+      manufacturers: mfrs.manufacturers,
+      suppliers: sups.suppliers,
+      locations: locs.locations,
+      models: mods.models,
+      units: units.units,
+      bulkStock: bulk.bulkStock,
+      kits: kits.kits,
+      kitItems: kits.kitItems,
+      issues: issues.issues,
+      events: events.events,
+      lastSyncedAt: syncedAt,
+    });
+    await this.offline.saveCatalogSnapshot({
+      syncedAt,
+      categories: cats.categories,
+      models: mods.models,
+      units: units.units,
+    });
+  }
+
+  /** Pins an event's cost-free read-only venue bundle into offline storage. */
+  public async pinEventOffline(
+    eventId: string,
+    onCacheAttachmentUrls?: (urls: readonly string[]) => Promise<void>,
+  ): Promise<OfflineEventBundle> {
+    const bundle = await this.client.getOfflineEventBundle(eventId);
+    await this.offline.saveEventBundle(bundle);
+    if (onCacheAttachmentUrls) {
+      const urls = bundle.attachments.map((a) => this.client.attachmentFileUrl(a.id));
+      await onCacheAttachmentUrls(urls);
+    }
+    const pinnedEventIds = await this.offline.listPinnedEventIds();
+    this.setState({ pinnedEventIds });
+    return bundle;
+  }
+
+  /** Unpins a previously pinned offline event bundle. */
+  public async unpinEventOffline(eventId: string): Promise<void> {
+    await this.offline.removeEventBundle(eventId);
+    const pinnedEventIds = await this.offline.listPinnedEventIds();
+    this.setState({ pinnedEventIds });
+  }
+}

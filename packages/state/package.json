@@ -1,0 +1,17 @@
+{
+  "name": "@stagemanifest/state",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@stagemanifest/core": "0.1.0"
+  }
+}
