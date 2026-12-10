@@ -21,13 +21,16 @@
     "server": "node --import ./tools/register-ts-js.mjs packages/server/src/cli.ts serve",
     "mcp": "node --import ./tools/register-ts-js.mjs packages/mcp/src/mcp-server.ts",
     "verify:snipeit": "node --import ./tools/register-ts-js.mjs tools/verify-snipeit.ts",
-    "verify:wss": "node --import ./tools/register-ts-js.mjs tools/verify-wss.ts"
+    "verify:wss": "node --import ./tools/register-ts-js.mjs tools/verify-wss.ts",
+    "test:e2e": "playwright test",
+    "docs:screenshots": "node --import ./tools/register-ts-js.mjs docs/scripts/generate-screenshots.ts"
   },
   "engines": {
     "node": ">=26.0.0 <27.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.59.0",
     "@types/node": "^26.6.6",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.16.0",

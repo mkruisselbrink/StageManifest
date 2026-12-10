@@ -1,0 +1,34 @@
+# Example systemd unit for StageManifest
+# Copy to /etc/systemd/system/stagemanifest.service and adjust paths/User/PUBLIC_ORIGIN.
+
+[Unit]
+Description=StageManifest AV Inventory & Event Readiness Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=stagemanifest
+Group=stagemanifest
+WorkingDirectory=/opt/stagemanifest
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=8080
+Environment=DATA_DIR=/var/lib/stagemanifest
+Environment=STATIC_DIR=/opt/stagemanifest/app/dist
+Environment=PUBLIC_ORIGIN=https://inventory.example.com
+Environment=INSTANCE_TIMEZONE=America/Los_Angeles
+Environment=INSTANCE_CURRENCY=USD
+ExecStart=/usr/bin/node --import ./tools/register-ts-js.mjs packages/server/src/cli.ts serve
+Restart=on-failure
+RestartSec=3
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/stagemanifest
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,107 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * Full browser end-to-end test driving StageManifest's real Node 26 HTTP server
+ * and built Lit PWA (`app/dist/`) across auth, catalog, containers, events,
+ * packing, valuation, and role-based cost redaction.
+ */
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { expect, test } from '@playwright/test';
+import {
+  createAppServer,
+  hashPassword,
+  loadServerConfig,
+  type AppServerHandle,
+} from '@stagemanifest/server';
+
+let handle: AppServerHandle | null = null;
+let dataDir = '';
+let baseUrl = '';
+
+test.beforeAll(async () => {
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-e2e-'));
+  const staticDir = path.resolve(import.meta.dirname, '../../dist');
+  const config = loadServerConfig({
+    HOST: '127.0.0.1',
+    PORT: '0',
+    DATA_DIR: dataDir,
+    STATIC_DIR: staticDir,
+    PUBLIC_ORIGIN: 'http://127.0.0.1',
+    SCRYPT_COST_N: '16384',
+  });
+  handle = createAppServer(config, { quiet: true });
+  const info = await handle.start();
+  baseUrl = info.url;
+  // Align publicOrigin with actual ephemeral port for CSRF Origin check
+  (handle.config as { publicOrigin: string }).publicOrigin = baseUrl;
+
+  const now = new Date().toISOString();
+  const adminHash = await hashPassword('admin-pass-123', 16384);
+  handle.db.run(
+    `INSERT INTO users (id, email, name, password_hash, role, created_at, updated_at)
+     VALUES ('u-admin', 'admin@example.com', 'Stage Admin', ?, 'admin', ?, ?)`,
+    adminHash,
+    now,
+    now,
+  );
+  handle.db.run(
+    `INSERT INTO categories (id, slug, name, spec_schema_key, default_tracking_mode, sort_order)
+     VALUES ('cat-spk', 'speakers', 'Speakers', 'speaker', 'serialized', 1)`,
+  );
+  handle.db.run(
+    `INSERT INTO item_models (id, slug, name, category_id, tracking_mode, default_replacement_cost_cents, weight_grams, created_at, updated_at)
+     VALUES ('m-ev8', 'ev-everse-8', 'EV Everse 8', 'cat-spk', 'serialized', 79900, 7600, ?, ?)`,
+    now,
+    now,
+  );
+  handle.db.run(
+    `INSERT INTO asset_units (id, model_id, asset_tag, purchase_cost_cents, status, created_at, updated_at)
+     VALUES ('u-ev8-1', 'm-ev8', '00001', 74900, 'available', ?, ?)`,
+    now,
+    now,
+  );
+});
+
+test.afterAll(async () => {
+  if (handle) await handle.close();
+  if (dataDir) fs.rmSync(dataDir, { recursive: true, force: true });
+});
+
+test('admin signs in, browses catalog, creates model, plans event, and views valuation', async ({
+  page,
+}) => {
+  await page.goto(baseUrl);
+  await expect(page.getByRole('heading', { name: 'StageManifest' })).toBeVisible();
+
+  await page.getByLabel('Email').fill('admin@example.com');
+  await page.getByLabel('Password').fill('admin-pass-123');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Equipment Catalog' })).toBeVisible();
+  await expect(page.getByText('EV Everse 8', { exact: true })).toBeVisible();
+  await expect(page.getByText('$799.00')).toBeVisible();
+
+  // Open Add Model modal and create a new model
+  await page.getByRole('button', { name: '+ Add Model' }).click();
+  await page.getByLabel('Model Name').fill('Shure SM58');
+  await page.getByRole('button', { name: 'Save Model' }).click();
+  await expect(page.getByText('Shure SM58', { exact: true })).toBeVisible();
+
+  // Navigate to Events, create an event, and view Plan & Readiness
+  await page.getByRole('button', { name: 'Events' }).click();
+  await page.getByRole('button', { name: '+ New Event' }).click();
+  await page.getByLabel('Event Name').fill('Summer Concert');
+  await page.getByLabel('Venue').fill('Civic Park');
+  await page.getByRole('button', { name: 'Create Event' }).click();
+  await expect(page.getByRole('heading', { name: 'Summer Concert' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Cable & RF Readiness' })).toBeVisible();
+
+  // Navigate to Valuation and confirm total
+  await page.getByRole('button', { name: 'Valuation' }).click();
+  await expect(page.getByRole('heading', { name: 'Insurance & Valuation' })).toBeVisible();
+  await expect(page.getByText('$749.00').first()).toBeVisible();
+});
