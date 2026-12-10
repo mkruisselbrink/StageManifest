@@ -93,13 +93,44 @@ function splitTopLevelCommas(body: string): string[] {
 
 function extractCreateTableColumns(sql: string): Map<string, string[]> {
   const result = new Map<string, string[]>();
-  const createRegex =
-    /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`([^`]+)`\s*\(([\s\S]*?)\)\s*(?:ENGINE|DEFAULT|;)/gi;
+  const createStartRegex = /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`([^`]+)`\s*\(/gi;
   let match: RegExpExecArray | null;
 
-  while ((match = createRegex.exec(sql)) !== null) {
+  while ((match = createStartRegex.exec(sql)) !== null) {
     const tableName = match[1];
-    const body = match[2];
+    const openParenIdx = createStartRegex.lastIndex - 1;
+
+    // Walk forward with balanced parentheses & quote tracking to find the exact matching ')'.
+    let depth = 0;
+    let inQuote = false;
+    let closeParenIdx = -1;
+    for (let i = openParenIdx; i < sql.length; i++) {
+      const ch = sql[i];
+      if (inQuote) {
+        if (ch === '\\' && i + 1 < sql.length) {
+          i++;
+        } else if (ch === "'") {
+          inQuote = false;
+        }
+        continue;
+      }
+      if (ch === "'") {
+        inQuote = true;
+      } else if (ch === '(') {
+        depth++;
+      } else if (ch === ')') {
+        depth--;
+        if (depth === 0) {
+          closeParenIdx = i;
+          break;
+        }
+      }
+    }
+
+    if (closeParenIdx === -1) break;
+    createStartRegex.lastIndex = closeParenIdx + 1;
+
+    const body = sql.slice(openParenIdx + 1, closeParenIdx);
     const columns: string[] = [];
     for (const part of splitTopLevelCommas(body)) {
       const trimmed = part.trim();

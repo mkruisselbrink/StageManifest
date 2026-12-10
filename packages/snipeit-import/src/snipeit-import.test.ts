@@ -20,18 +20,20 @@ describe('zero-dep ZIP reader & MySQL dump parser', () => {
     await expect(readZipEntries(zip, { maxTotalBytes: 100 })).rejects.toThrow(/size cap/);
   });
 
-  it('decodes MySQL string escapes, NULLs, and multi-row inserts cleanly (fuzz-style cases)', () => {
+  it('decodes MySQL string escapes, NULLs, DEFAULT clauses in CREATE TABLE, and multi-row inserts cleanly', () => {
     const sql = `
-CREATE TABLE \`t\` (\`id\` int, \`txt\` text, \`num\` decimal(10,2)) ENGINE=InnoDB;
+CREATE TABLE \`t\` (\`id\` int, \`tag\` varchar(191) DEFAULT NULL, \`txt\` text, \`num\` decimal(10,2) DEFAULT NULL) ENGINE=InnoDB;
 INSERT INTO \`t\` VALUES
-(1,'O\\'Reilly\\\\Path\\nLine2',12.50),
-(2,NULL,NULL),
-(3,'Parens (a, b) and ; inside',0);
+(1,'001','O\\'Reilly\\\\Path\\nLine2',12.50),
+(2,NULL,NULL,NULL),
+(3,'003','Parens (a, b) and ; inside',0);
 `;
     const tables = parseMysqlDump(sql);
     const rows = tables.get('t')?.rows ?? [];
     expect(rows).toHaveLength(3);
+    expect(rows[0].tag).toBe('001');
     expect(rows[0].txt).toBe("O'Reilly\\Path\nLine2");
+    expect(rows[0].num).toBe('12.50');
     expect(rows[1].txt).toBeNull();
     expect(rows[2].txt).toBe('Parens (a, b) and ; inside');
   });
