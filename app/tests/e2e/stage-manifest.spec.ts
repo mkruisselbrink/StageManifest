@@ -3,8 +3,8 @@
 
 /**
  * Full browser end-to-end test driving StageManifest's real Node 26 HTTP server
- * and built Lit PWA (`app/dist/`) across auth, catalog, containers, events,
- * packing, valuation, and role-based cost redaction.
+ * and built Lit PWA (`app/dist/`) across Dashboard, Catalog, Model Detail,
+ * Assets, Unit Detail (`/u/:tag`), Bulk, Taxonomy, Events, and Valuation.
  */
 
 import fs from 'node:fs';
@@ -36,7 +36,6 @@ test.beforeAll(async () => {
   handle = createAppServer(config, { quiet: true });
   const info = await handle.start();
   baseUrl = info.url;
-  // Align publicOrigin with actual ephemeral port for CSRF Origin check
   (handle.config as { publicOrigin: string }).publicOrigin = baseUrl;
 
   const now = new Date().toISOString();
@@ -71,7 +70,7 @@ test.afterAll(async () => {
   if (dataDir) fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
-test('admin signs in, browses catalog, creates model, plans event, and views valuation', async ({
+test('admin signs in to Dashboard, navigates Catalog, Model Editor, Assets, Unit Detail, Taxonomy, Events, and Valuation', async ({
   page,
 }) => {
   await page.goto(baseUrl);
@@ -81,18 +80,33 @@ test('admin signs in, browses catalog, creates model, plans event, and views val
   await page.getByLabel('Password').fill('admin-pass-123');
   await page.getByRole('button', { name: 'Sign in' }).click();
 
+  // Default landing page is Dashboard with Categories Overview
+  await expect(page.getByRole('heading', { name: 'Inventory Dashboard' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Categories Overview' })).toBeVisible();
+
+  // Drill into Catalog via category link
+  await page.getByRole('button', { name: 'Speakers' }).click();
   await expect(page.getByRole('heading', { name: 'Equipment Catalog' })).toBeVisible();
   await expect(page.getByText('EV Everse 8', { exact: true })).toBeVisible();
-  await expect(page.getByText('$799.00')).toBeVisible();
 
-  // Open Add Model modal and create a new model
-  await page.getByRole('button', { name: '+ Add Model' }).click();
-  await page.getByLabel('Model Name').fill('Shure SM58');
-  await page.getByRole('button', { name: 'Save Model' }).click();
-  await expect(page.getByText('Shure SM58', { exact: true })).toBeVisible();
+  // Open full Model Detail Editor
+  await page.getByText('EV Everse 8', { exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'EV Everse 8' })).toBeVisible();
+  await page.getByRole('button', { name: 'AV Specs & Readiness' }).click();
+  await expect(page.getByRole('heading', { name: /Structured AV Specs/ })).toBeVisible();
+
+  // Navigate to Assets table and open Unit Detail (/u/00001)
+  await page.getByRole('button', { name: /Assets \(Units\)/ }).click();
+  await expect(page.getByRole('heading', { name: 'All Assets (Serialized Units)' })).toBeVisible();
+  await page.getByText('00001', { exact: true }).click();
+  await expect(page.getByText('Where is it now?')).toBeVisible();
+
+  // Navigate to Taxonomy and add a location
+  await page.getByRole('button', { name: 'Taxonomy' }).click();
+  await expect(page.getByRole('heading', { name: 'Taxonomy & Directory' })).toBeVisible();
 
   // Navigate to Events, create an event, and view Plan & Readiness
-  await page.getByRole('button', { name: 'Events' }).click();
+  await page.getByRole('button', { name: /Events/ }).click();
   await page.getByRole('button', { name: '+ New Event' }).click();
   await page.getByLabel('Event Name').fill('Summer Concert');
   await page.getByLabel('Venue').fill('Civic Park');

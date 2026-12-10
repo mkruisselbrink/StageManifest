@@ -1,0 +1,448 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * Snipe-IT-style All Assets (Serialized Units) power table (`/assets`,
+ * `<sm-assets-view>`) with thumbnails, sortable columns, status/category/location/nesting
+ * filters, and batch status/location actions.
+ */
+
+import { formatCents, type AssetUnit, type UnitStatus } from '@stagemanifest/core';
+import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
+import { baseControlStyles } from '@stagemanifest/ui';
+import { css, html, LitElement } from 'lit';
+import { navigateTo } from '../router.js';
+import './sm-catalog-modals.js';
+
+const assetsCss = css`
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.85rem;
+  }
+  .filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 0.55rem;
+    margin-bottom: 0.85rem;
+  }
+  .batch-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    padding: 0.6rem 0.85rem;
+    margin-bottom: 0.75rem;
+    border-radius: var(--sm-radius-sm);
+    border: 1px solid var(--sm-accent);
+    background: var(--sm-surface-raised);
+  }
+  .unit-cell {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  th.sortable {
+    cursor: pointer;
+    user-select: none;
+  }
+  th.sortable:hover {
+    color: var(--sm-text);
+  }
+`;
+
+type AssetSortKey = 'tag' | 'model' | 'status' | 'location' | 'cost';
+
+/** All Serialized Assets table view (`<sm-assets-view>`). */
+export class SmAssetsView extends LitElement {
+  public static override styles = [baseControlStyles, assetsCss];
+
+  public static override properties = {
+    store: { attribute: false },
+    state: { attribute: false },
+    initialCategoryId: { type: String },
+    initialStatus: { type: String },
+    initialLocationId: { type: String },
+    searchQuery: { state: true },
+    categoryFilter: { state: true },
+    statusFilter: { state: true },
+    locationFilter: { state: true },
+    nestingFilter: { state: true },
+    sortKey: { state: true },
+    sortDir: { state: true },
+    selectedIds: { state: true },
+    batchStatus: { state: true },
+    showAddUnit: { state: true },
+  };
+
+  public store!: AppStateStore;
+  public state!: AppStateSnapshot;
+  public initialCategoryId = '';
+  public initialStatus = '';
+  public initialLocationId = '';
+
+  private searchQuery = '';
+  private categoryFilter = '';
+  private statusFilter = '';
+  private locationFilter = '';
+  private nestingFilter: 'all' | 'top' | 'nested' = 'all';
+  private sortKey: AssetSortKey = 'tag';
+  private sortDir: 'asc' | 'desc' = 'asc';
+  private selectedIds = new Set<string>();
+  private batchStatus: UnitStatus = 'available';
+  private showAddUnit = false;
+
+  protected override willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has('initialCategoryId') && this.initialCategoryId) {
+      this.categoryFilter = this.initialCategoryId;
+    }
+    if (changed.has('initialStatus') && this.initialStatus) {
+      this.statusFilter = this.initialStatus;
+    }
+    if (changed.has('initialLocationId') && this.initialLocationId) {
+      this.locationFilter = this.initialLocationId;
+    }
+  }
+
+  private get isAdmin(): boolean {
+    return this.state.user?.role === 'admin' && !this.state.offlineMode;
+  }
+
+  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
+    this.dispatchEvent(
+      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
+    );
+  }
+
+  private toggleSort(key: AssetSortKey): void {
+    if (this.sortKey === key) {
+      this.sortDir = this.sortDir === 'asc' ? 'desc' : 'asc';
+    } else {
+      this.sortKey = key;
+      this.sortDir = key === 'cost' ? 'desc' : 'asc';
+    }
+  }
+
+  private toggleRow(id: string): void {
+    const next = new Set(this.selectedIds);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    this.selectedIds = next;
+  }
+
+  private async handleBatchStatus(): Promise<void> {
+    if (this.selectedIds.size === 0) return;
+    try {
+      for (const id of this.selectedIds) {
+        await this.store.client.updateUnit(id, { status: this.batchStatus });
+      }
+      const count = this.selectedIds.size;
+      this.selectedIds = new Set();
+      await this.store.refreshAll();
+      this.emitToast(`Updated status on ${count} unit(s)`, 'success');
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Batch update failed', 'error');
+    }
+  }
+
+  protected override render() {
+    const s = this.state;
+    const modelById = new Map(s.models.map((m) => [m.id, m]));
+    const unitById = new Map(s.units.map((u) => [u.id, u]));
+    const locById = new Map(s.locations.map((l) => [l.id, l.name]));
+    const showCosts = s.user?.role === 'admin' && !s.offlineMode;
+
+    const locationLabel = (u: AssetUnit): string => {
+      if (u.parentUnitId) {
+        const parent = unitById.get(u.parentUnitId);
+        return `↳ ${parent?.name ?? parent?.assetTag ?? 'Container'} (${u.mountKind ?? 'in'})`;
+      }
+      return u.homeLocationId ? (locById.get(u.homeLocationId) ?? '—') : 'Unassigned';
+    };
+
+    const q = this.searchQuery.trim().toLowerCase();
+    const filtered = s.units.filter((u) => {
+      const m = modelById.get(u.modelId);
+      if (this.categoryFilter && m?.categoryId !== this.categoryFilter) return false;
+      if (this.statusFilter && u.status !== this.statusFilter) return false;
+      if (this.locationFilter && u.homeLocationId !== this.locationFilter) return false;
+      if (this.nestingFilter === 'top' && u.parentUnitId !== null) return false;
+      if (this.nestingFilter === 'nested' && u.parentUnitId === null) return false;
+      if (q) {
+        const hit =
+          u.assetTag.toLowerCase().includes(q) ||
+          (u.name?.toLowerCase().includes(q) ?? false) ||
+          (u.serial?.toLowerCase().includes(q) ?? false) ||
+          (m?.name.toLowerCase().includes(q) ?? false);
+        if (!hit) return false;
+      }
+      return true;
+    });
+
+    filtered.sort((a, b) => {
+      const mult = this.sortDir === 'asc' ? 1 : -1;
+      switch (this.sortKey) {
+        case 'tag':
+          return a.assetTag.localeCompare(b.assetTag) * mult;
+        case 'model':
+          return (
+            (modelById.get(a.modelId)?.name ?? '').localeCompare(
+              modelById.get(b.modelId)?.name ?? '',
+            ) * mult
+          );
+        case 'status':
+          return a.status.localeCompare(b.status) * mult;
+        case 'location':
+          return locationLabel(a).localeCompare(locationLabel(b)) * mult;
+        case 'cost':
+          return ((a.purchaseCostCents ?? -1) - (b.purchaseCostCents ?? -1)) * mult;
+      }
+    });
+
+    const arrow = (k: AssetSortKey) =>
+      this.sortKey === k ? (this.sortDir === 'asc' ? ' ▲' : ' ▼') : '';
+
+    return html`
+      <div class="toolbar">
+        <div>
+          <h1 style="margin:0;font-size:1.35rem">All Assets (Serialized Units)</h1>
+          <span style="color:var(--sm-text-muted);font-size:0.86rem" class="tabular">
+            ${filtered.length} of ${s.units.length} serialized units
+          </span>
+        </div>
+        ${
+          this.isAdmin
+            ? html`<button
+                type="button"
+                class="btn btn-primary btn-sm"
+                @click=${() => (this.showAddUnit = true)}
+              >
+                + Add Unit
+              </button>`
+            : ''
+        }
+      </div>
+
+      <div class="filters">
+        <input
+          class="input"
+          type="search"
+          aria-label="Search assets"
+          placeholder="Search tag, model, name, or serial…"
+          .value=${this.searchQuery}
+          @input=${(e: Event) => {
+            this.searchQuery = (e.target as HTMLInputElement).value;
+          }}
+        />
+        <select
+          class="select"
+          aria-label="Filter by category"
+          .value=${this.categoryFilter}
+          @change=${(e: Event) => {
+            this.categoryFilter = (e.target as HTMLSelectElement).value;
+          }}
+        >
+          <option value="">All categories</option>
+          ${s.categories.map((c) => html`<option value=${c.id}>${c.name}</option>`)}
+        </select>
+        <select
+          class="select"
+          aria-label="Filter by status"
+          .value=${this.statusFilter}
+          @change=${(e: Event) => {
+            this.statusFilter = (e.target as HTMLSelectElement).value;
+          }}
+        >
+          <option value="">All statuses</option>
+          <option value="available">Available</option>
+          <option value="needs_repair">Needs repair</option>
+          <option value="missing">Missing</option>
+          <option value="retired">Retired</option>
+        </select>
+        <select
+          class="select"
+          aria-label="Filter by location"
+          .value=${this.locationFilter}
+          @change=${(e: Event) => {
+            this.locationFilter = (e.target as HTMLSelectElement).value;
+          }}
+        >
+          <option value="">All locations</option>
+          ${s.locations.map((l) => html`<option value=${l.id}>${l.name}</option>`)}
+        </select>
+        <select
+          class="select"
+          aria-label="Filter by nesting"
+          .value=${this.nestingFilter}
+          @change=${(e: Event) => {
+            this.nestingFilter = (e.target as HTMLSelectElement).value as 'all' | 'top' | 'nested';
+          }}
+        >
+          <option value="all">All nesting</option>
+          <option value="top">Top-level only</option>
+          <option value="nested">Mounted / Attached only</option>
+        </select>
+      </div>
+
+      ${
+        this.isAdmin && this.selectedIds.size > 0
+          ? html`
+              <div class="batch-bar">
+                <strong class="tabular">${this.selectedIds.size} selected</strong>
+                <select
+                  class="select"
+                  style="width:auto"
+                  aria-label="Batch status"
+                  .value=${this.batchStatus}
+                  @change=${(e: Event) => {
+                    this.batchStatus = (e.target as HTMLSelectElement).value as UnitStatus;
+                  }}
+                >
+                  <option value="available">Set Available</option>
+                  <option value="needs_repair">Set Needs Repair</option>
+                  <option value="missing">Set Missing</option>
+                  <option value="retired">Set Retired</option>
+                </select>
+                <button
+                  type="button"
+                  class="btn btn-primary btn-sm"
+                  @click=${() => void this.handleBatchStatus()}
+                >
+                  Apply Status
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  @click=${() => (this.selectedIds = new Set())}
+                >
+                  Clear
+                </button>
+              </div>
+            `
+          : ''
+      }
+
+      <div class="table-wrap" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              ${this.isAdmin ? html`<th scope="col" style="width:32px"></th>` : ''}
+              <th scope="col" class="sortable" @click=${() => this.toggleSort('tag')}>
+                Tag${arrow('tag')}
+              </th>
+              <th scope="col" class="sortable" @click=${() => this.toggleSort('model')}>
+                Asset / Model${arrow('model')}
+              </th>
+              <th scope="col">Serial</th>
+              <th scope="col" class="sortable" @click=${() => this.toggleSort('status')}>
+                Status${arrow('status')}
+              </th>
+              <th scope="col" class="sortable" @click=${() => this.toggleSort('location')}>
+                Location / Container${arrow('location')}
+              </th>
+              ${
+                showCosts
+                  ? html`<th scope="col" class="sortable" @click=${() => this.toggleSort('cost')}>
+                      Purchase Cost${arrow('cost')}
+                    </th>`
+                  : ''
+              }
+            </tr>
+          </thead>
+          <tbody>
+            ${filtered.map((u) => {
+              const m = modelById.get(u.modelId);
+              return html`
+                <tr
+                  style="cursor:pointer"
+                  @click=${() => navigateTo(`/u/${encodeURIComponent(u.assetTag)}`)}
+                >
+                  ${
+                    this.isAdmin
+                      ? html`<td @click=${(e: Event) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            aria-label="Select ${u.assetTag}"
+                            .checked=${this.selectedIds.has(u.id)}
+                            @change=${() => this.toggleRow(u.id)}
+                          />
+                        </td>`
+                      : ''
+                  }
+                  <td class="mono"><strong>${u.assetTag}</strong></td>
+                  <td>
+                    <div class="unit-cell">
+                      <sm-thumbnail
+                        attachment-id=${m?.imageAttachmentId ?? ''}
+                        label=${m?.name ?? u.assetTag}
+                        size="sm"
+                      ></sm-thumbnail>
+                      <div>
+                        <strong>${m?.name ?? 'Unknown Model'}</strong>
+                        ${
+                          u.name
+                            ? html`<div style="font-size:0.8rem;color:var(--sm-text-muted)">
+                                ${u.name}
+                              </div>`
+                            : ''
+                        }
+                      </div>
+                    </div>
+                  </td>
+                  <td class="mono" style="font-size:0.84rem">${u.serial ?? '—'}</td>
+                  <td>
+                    <span
+                      class="badge ${
+                        u.status === 'available'
+                          ? 'badge-success'
+                          : u.status === 'needs_repair'
+                            ? 'badge-warning'
+                            : 'badge-danger'
+                      }"
+                      >${u.status}</span
+                    >
+                  </td>
+                  <td style="font-size:0.86rem">${locationLabel(u)}</td>
+                  ${
+                    showCosts
+                      ? html`<td class="tabular">
+                          ${
+                            u.purchaseCostCents !== null
+                              ? formatCents(u.purchaseCostCents, s.instanceCurrency)
+                              : '—'
+                          }
+                        </td>`
+                      : ''
+                  }
+                </tr>
+              `;
+            })}
+            ${
+              filtered.length === 0
+                ? html`<tr>
+                    <td colspan="7" style="text-align:center;color:var(--sm-text-muted)">
+                      No matching assets.
+                    </td>
+                  </tr>`
+                : ''
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <sm-catalog-modals
+        .store=${this.store}
+        .state=${s}
+        ?openUnit=${this.showAddUnit}
+        @sm-modals-close=${() => (this.showAddUnit = false)}
+      ></sm-catalog-modals>
+    `;
+  }
+}
+
+if (!customElements.get('sm-assets-view')) {
+  customElements.define('sm-assets-view', SmAssetsView);
+}

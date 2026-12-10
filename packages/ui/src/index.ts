@@ -19,3 +19,6 @@ export {
   type ComboboxOption,
 } from './sm-combobox.js';
 export { SmSpeakerAcousticsCard } from './sm-speaker-acoustics-card.js';
+export { SmThumbnail } from './sm-thumbnail.js';
+export { SmConfirmDialog } from './sm-confirm-dialog.js';
+export { SmAttachmentManager } from './sm-attachment-manager.js';

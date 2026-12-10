@@ -1,0 +1,86 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * Browser History API router (`parseAppRoute` / `navigateTo`) supporting deep links
+ * for Dashboard, Catalog, Model Detail, Assets, Unit Detail (`/u/:tag`), Bulk,
+ * Containers, Kits, Events, RF, Issues, Taxonomy, Valuation, Enrichment, and Settings.
+ */
+
+/** Top-level route identifiers for StageManifest. */
+export type AppRoute =
+  | { readonly name: 'dashboard' }
+  | { readonly name: 'catalog'; readonly categoryId?: string; readonly q?: string }
+  | { readonly name: 'model-detail'; readonly modelId: string }
+  | {
+      readonly name: 'assets';
+      readonly categoryId?: string;
+      readonly status?: string;
+      readonly locationId?: string;
+    }
+  | { readonly name: 'unit-detail'; readonly idOrTag: string }
+  | { readonly name: 'bulk' }
+  | { readonly name: 'containers' }
+  | { readonly name: 'kits' }
+  | { readonly name: 'events' }
+  | { readonly name: 'event-detail'; readonly eventId: string }
+  | { readonly name: 'rf' }
+  | { readonly name: 'issues' }
+  | { readonly name: 'taxonomy'; readonly tab?: string }
+  | { readonly name: 'valuation' }
+  | { readonly name: 'enrichment' }
+  | { readonly name: 'settings' };
+
+/** Parses `pathname` + `search` into a typed `AppRoute`. */
+export function parseAppRoute(pathname: string, search = ''): AppRoute {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  const params = new URLSearchParams(search);
+
+  if (clean === '/' || clean === '/dashboard') return { name: 'dashboard' };
+  if (clean === '/catalog') {
+    return {
+      name: 'catalog',
+      categoryId: params.get('category') ?? undefined,
+      q: params.get('q') ?? undefined,
+    };
+  }
+  const modelMatch = /^\/models\/([^/]+)$/.exec(clean);
+  if (modelMatch) return { name: 'model-detail', modelId: decodeURIComponent(modelMatch[1]) };
+
+  if (clean === '/assets') {
+    return {
+      name: 'assets',
+      categoryId: params.get('category') ?? undefined,
+      status: params.get('status') ?? undefined,
+      locationId: params.get('location') ?? undefined,
+    };
+  }
+  const unitTagMatch = /^\/u\/([^/]+)$/.exec(clean);
+  if (unitTagMatch) return { name: 'unit-detail', idOrTag: decodeURIComponent(unitTagMatch[1]) };
+  const unitIdMatch = /^\/units\/([^/]+)$/.exec(clean);
+  if (unitIdMatch) return { name: 'unit-detail', idOrTag: decodeURIComponent(unitIdMatch[1]) };
+
+  if (clean === '/bulk') return { name: 'bulk' };
+  if (clean === '/containers') return { name: 'containers' };
+  if (clean === '/kits') return { name: 'kits' };
+  if (clean === '/events') return { name: 'events' };
+  const eventMatch = /^\/events\/([^/]+)$/.exec(clean);
+  if (eventMatch) return { name: 'event-detail', eventId: decodeURIComponent(eventMatch[1]) };
+
+  if (clean === '/rf') return { name: 'rf' };
+  if (clean === '/issues') return { name: 'issues' };
+  if (clean === '/taxonomy') return { name: 'taxonomy', tab: params.get('tab') ?? undefined };
+  if (clean === '/valuation') return { name: 'valuation' };
+  if (clean === '/enrichment') return { name: 'enrichment' };
+  if (clean === '/settings') return { name: 'settings' };
+
+  return { name: 'dashboard' };
+}
+
+/** Pushes a new browser history entry and emits a `sm-navigate` event on `window`. */
+export function navigateTo(path: string): void {
+  if (window.location.pathname + window.location.search !== path) {
+    window.history.pushState({}, '', path);
+  }
+  window.dispatchEvent(new CustomEvent('sm-navigate'));
+}

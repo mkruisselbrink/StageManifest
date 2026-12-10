@@ -43,7 +43,6 @@ handle.db.run(
   now,
 );
 
-// Seed realistic AV catalog
 handle.db.run(
   `INSERT INTO categories (id, slug, name, spec_schema_key, default_tracking_mode, sort_order) VALUES
    ('cat-spk', 'speakers', 'Speakers', 'speaker', 'serialized', 1),
@@ -67,17 +66,22 @@ handle.db.run(
   now,
   now,
 );
+handle.db.run(
+  `INSERT INTO locations (id, name, created_at, updated_at) VALUES ('loc-1', 'Main Warehouse', ?, ?)`,
+  now,
+  now,
+);
 
 handle.db.run(
   `INSERT INTO item_models
-   (id, slug, name, model_number, manufacturer_id, category_id, tracking_mode, is_container, default_replacement_cost_cents, weight_grams, requirements_json, provides_json, created_at, updated_at)
+   (id, slug, name, model_number, manufacturer_id, category_id, tracking_mode, is_container, default_replacement_cost_cents, weight_grams, specs_json, requirements_json, provides_json, created_at, updated_at)
    VALUES
-   ('m-ev8', 'ev-everse-8', 'EV Everse 8 Powered Speaker', 'EVERSE8-US', 'mfr-ev', 'cat-spk', 'serialized', 0, 79900, 7600, '{"schemaVersion":1,"items":[{"kind":"xlr_run","quantity":1},{"kind":"speaker_stand","quantity":1}]}', '{"schemaVersion":1,"items":[]}', ?, ?),
-   ('m-evbag', 'ev-everse-8-bag', 'EV Everse 8 Tote Bag', 'EVERSE8-TOTE', 'mfr-ev', 'cat-rack', 'serialized', 0, 8900, 900, '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', ?, ?),
-   ('m-sq5', 'ah-sq5', 'Allen & Heath SQ-5 Console', 'AH-SQ-5', 'mfr-ah', 'cat-mix', 'serialized', 0, 399900, 10500, '{"schemaVersion":1,"items":[{"kind":"ac_power_iec","quantity":1}]}', '{"schemaVersion":1,"items":[]}', ?, ?),
-   ('m-qlxd', 'shure-qlxd4', 'Shure QLXD4 Receiver (G50)', 'QLXD4-G50', 'mfr-shure', 'cat-wl', 'serialized', 0, 104900, 777, '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', ?, ?),
-   ('m-rack', 'gator-4u', 'Gator 4U Wireless Rack', 'GR-4S', 'mfr-gator', 'cat-rack', 'serialized', 1, 24900, 5400, '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', ?, ?),
-   ('m-xlr25', 'xlr-25ft', 'XLR Cable 25 ft', 'XLR-25', NULL, 'cat-cbl', 'bulk', 0, 2800, 380, '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[{"kind":"xlr_run","capacity":1}]}', ?, ?)`,
+   ('m-ev8', 'ev-everse-8', 'EV Everse 8 Powered Speaker', 'EVERSE8-US', 'mfr-ev', 'cat-spk', 'serialized', 0, 79900, 7600, '{"schemaVersion":1,"role":"main","maxSplDb":121,"custom":{}}', '{"schemaVersion":1,"items":[{"kind":"xlr_run","quantity":1},{"kind":"speaker_stand","quantity":1}]}', '{"schemaVersion":1,"items":[]}', ?, ?),
+   ('m-evbag', 'ev-everse-8-bag', 'EV Everse 8 Tote Bag', 'EVERSE8-TOTE', 'mfr-ev', 'cat-rack', 'serialized', 0, 8900, 900, '{"schemaVersion":1,"custom":{}}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', ?, ?),
+   ('m-sq5', 'ah-sq5', 'Allen & Heath SQ-5 Console', 'AH-SQ-5', 'mfr-ah', 'cat-mix', 'serialized', 0, 399900, 10500, '{"schemaVersion":1,"custom":{}}', '{"schemaVersion":1,"items":[{"kind":"ac_power_iec","quantity":1}]}', '{"schemaVersion":1,"items":[]}', ?, ?),
+   ('m-qlxd', 'shure-qlxd4', 'Shure QLXD4 Receiver (G50)', 'QLXD4-G50', 'mfr-shure', 'cat-wl', 'serialized', 0, 104900, 777, '{"schemaVersion":1,"band":"G50","wirelessType":"receiver","custom":{}}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', ?, ?),
+   ('m-rack', 'gator-4u', 'Gator 4U Wireless Rack', 'GR-4S', 'mfr-gator', 'cat-rack', 'serialized', 1, 24900, 5400, '{"schemaVersion":1,"custom":{}}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', ?, ?),
+   ('m-xlr25', 'xlr-25ft', 'XLR Cable 25 ft', 'XLR-25', NULL, 'cat-cbl', 'bulk', 0, 2800, 380, '{"schemaVersion":1,"lengthFt":25,"custom":{}}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[{"kind":"xlr_run","capacity":1}]}', ?, ?)`,
   now,
   now,
   now,
@@ -94,15 +98,15 @@ handle.db.run(
 
 handle.db.run(
   `INSERT INTO asset_units
-   (id, model_id, asset_tag, name, serial, parent_unit_id, mount_kind, purchase_cost_cents, status, created_at, updated_at)
+   (id, model_id, asset_tag, name, serial, parent_unit_id, mount_kind, home_location_id, purchase_cost_cents, status, created_at, updated_at)
    VALUES
-   ('u-ev1', 'm-ev8', '00001', 'Everse 8 #1', 'EV8-24001', NULL, NULL, 74900, 'available', ?, ?),
-   ('u-ev2', 'm-ev8', '00002', 'Everse 8 #2', 'EV8-24002', NULL, NULL, 74900, 'available', ?, ?),
-   ('u-bag1', 'm-evbag', '00003', 'Everse 8 Bag #1', NULL, 'u-ev1', 'attached', 7900, 'available', ?, ?),
-   ('u-rack1', 'm-rack', '00010', 'RF Rack A', 'GR-1001', NULL, NULL, 22900, 'available', ?, ?),
-   ('u-qlx1', 'm-qlxd', '00011', 'QLXD4 Ch 1', 'SH-99101', 'u-rack1', 'mounted', 99900, 'available', ?, ?),
-   ('u-qlx2', 'm-qlxd', '00012', 'QLXD4 Ch 2', 'SH-99102', 'u-rack1', 'mounted', 99900, 'available', ?, ?),
-   ('u-sq5', 'm-sq5', '00020', 'FOH SQ-5', 'SQ5-8821', NULL, NULL, 379900, 'available', ?, ?)`,
+   ('u-ev1', 'm-ev8', '00001', 'Everse 8 #1', 'EV8-24001', NULL, NULL, 'loc-1', 74900, 'available', ?, ?),
+   ('u-ev2', 'm-ev8', '00002', 'Everse 8 #2', 'EV8-24002', NULL, NULL, 'loc-1', 74900, 'available', ?, ?),
+   ('u-bag1', 'm-evbag', '00003', 'Everse 8 Bag #1', NULL, 'u-ev1', 'attached', NULL, 7900, 'available', ?, ?),
+   ('u-rack1', 'm-rack', '00010', 'RF Rack A', 'GR-1001', NULL, NULL, 'loc-1', 22900, 'available', ?, ?),
+   ('u-qlx1', 'm-qlxd', '00011', 'QLXD4 Ch 1', 'SH-99101', 'u-rack1', 'mounted', NULL, 99900, 'available', ?, ?),
+   ('u-qlx2', 'm-qlxd', '00012', 'QLXD4 Ch 2', 'SH-99102', 'u-rack1', 'mounted', NULL, 99900, 'available', ?, ?),
+   ('u-sq5', 'm-sq5', '00020', 'FOH SQ-5', 'SQ5-8821', NULL, NULL, 'loc-1', 379900, 'available', ?, ?)`,
   now,
   now,
   now,
@@ -121,7 +125,7 @@ handle.db.run(
 
 handle.db.run(
   `INSERT INTO bulk_stock (id, model_id, location_id, container_unit_id, quantity, notes, updated_at)
-   VALUES ('bs-xlr', 'm-xlr25', NULL, NULL, 16, 'Main cable trunk', ?)`,
+   VALUES ('bs-xlr', 'm-xlr25', 'loc-1', NULL, 16, 'Main cable trunk', ?)`,
   now,
 );
 
@@ -160,8 +164,11 @@ try {
   await page.getByLabel('Email').fill('admin@stagemanifest.dev');
   await page.getByLabel('Password').fill('docs-pass-123');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('heading', { name: 'Equipment Catalog' }).waitFor();
+  await page.getByRole('heading', { name: 'Inventory Dashboard' }).waitFor();
+  await page.screenshot({ path: path.join(outDir, 'dashboard.png') });
 
+  await page.getByRole('button', { name: /Catalog \(Models\)/ }).click();
+  await page.getByRole('heading', { name: 'Equipment Catalog' }).waitFor();
   await page.screenshot({ path: path.join(outDir, 'catalog.png') });
 
   await page.getByRole('button', { name: '+ Add Model' }).click();
@@ -169,11 +176,23 @@ try {
   await page.screenshot({ path: path.join(outDir, 'add-model-modal.png') });
   await page.getByRole('button', { name: 'Cancel' }).click();
 
+  await page.getByText('EV Everse 8 Powered Speaker', { exact: true }).click();
+  await page.getByRole('heading', { name: 'EV Everse 8 Powered Speaker' }).waitFor();
+  await page.screenshot({ path: path.join(outDir, 'model-detail.png') });
+
+  await page.getByRole('button', { name: /Assets \(Units\)/ }).click();
+  await page.getByRole('heading', { name: 'All Assets (Serialized Units)' }).waitFor();
+  await page.screenshot({ path: path.join(outDir, 'assets.png') });
+
+  await page.getByText('00001', { exact: true }).click();
+  await page.getByText('Where is it now?').waitFor();
+  await page.screenshot({ path: path.join(outDir, 'unit-detail.png') });
+
   await page.getByRole('button', { name: 'Containers & Labels' }).click();
   await page.getByRole('heading', { name: 'Containers, Racks & Labels' }).waitFor();
   await page.screenshot({ path: path.join(outDir, 'containers.png') });
 
-  await page.getByRole('button', { name: 'Events' }).click();
+  await page.getByRole('button', { name: /Events/ }).click();
   await page.getByRole('heading', { name: 'Events & Pack Lists' }).waitFor();
   await page.screenshot({ path: path.join(outDir, 'events.png') });
 
@@ -185,7 +204,7 @@ try {
   await page.getByRole('heading', { name: 'Insurance & Valuation' }).waitFor();
   await page.screenshot({ path: path.join(outDir, 'valuation.png') });
 
-  process.stdout.write(`Generated 6 Retina screenshots in ${outDir}\n`);
+  process.stdout.write(`Generated 10 Retina screenshots in ${outDir}\n`);
 } finally {
   await browser.close();
   await handle.close();

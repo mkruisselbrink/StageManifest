@@ -2,37 +2,91 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Top-level StageManifest PWA shell (`<sm-app>`) managing auth gate, client-side
- * route views, light/dark theme toggle, offline venue banner, and toast messages.
+ * Top-level StageManifest PWA shell (`<sm-app>`) with History API deep routing,
+ * grouped navigation sidebar, persistent global search/barcode jump bar,
+ * light/dark theme persistence, offline venue banner, and toast notifications.
  */
 
+import type { ParsedScannedCode } from '@stagemanifest/core';
 import { clearManualCache } from '@stagemanifest/pwa/client';
 import type { AppStateSnapshot, AppStateStore, ThemeMode } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
+import { navigateTo, parseAppRoute, type AppRoute } from './router.js';
 import { appShellStyles } from './sm-app.css.js';
+import './views/sm-assets-view.js';
+import './views/sm-bulk-view.js';
 import './views/sm-catalog-view.js';
 import './views/sm-containers-view.js';
+import './views/sm-dashboard-view.js';
 import './views/sm-enrichment-view.js';
 import './views/sm-event-detail-view.js';
 import './views/sm-events-view.js';
 import './views/sm-issues-view.js';
 import './views/sm-kits-view.js';
 import './views/sm-login-view.js';
+import './views/sm-model-detail-view.js';
 import './views/sm-rf-view.js';
 import './views/sm-settings-view.js';
+import './views/sm-taxonomy-view.js';
+import './views/sm-unit-detail-view.js';
 import './views/sm-valuation-view.js';
 
-type RouteId =
-  | 'catalog'
-  | 'containers'
-  | 'kits'
-  | 'events'
-  | 'rf'
-  | 'issues'
-  | 'valuation'
-  | 'enrichment'
-  | 'settings';
+interface NavEntry {
+  readonly id: AppRoute['name'];
+  readonly path: string;
+  readonly label: string;
+  readonly group: 'Overview' | 'Inventory' | 'Operations' | 'Manage';
+  readonly adminOnly?: boolean;
+  readonly count?: (s: AppStateSnapshot) => number | null;
+}
+
+const NAV_ENTRIES: readonly NavEntry[] = [
+  { id: 'dashboard', path: '/', label: 'Dashboard', group: 'Overview' },
+  {
+    id: 'catalog',
+    path: '/catalog',
+    label: 'Catalog (Models)',
+    group: 'Inventory',
+    count: (s) => s.models.length,
+  },
+  {
+    id: 'assets',
+    path: '/assets',
+    label: 'Assets (Units)',
+    group: 'Inventory',
+    count: (s) => s.units.length,
+  },
+  {
+    id: 'bulk',
+    path: '/bulk',
+    label: 'Bulk & Consumables',
+    group: 'Inventory',
+    count: (s) => s.bulkStock.length,
+  },
+  { id: 'containers', path: '/containers', label: 'Containers & Labels', group: 'Inventory' },
+  { id: 'kits', path: '/kits', label: 'Kits', group: 'Inventory', count: (s) => s.kits.length },
+  {
+    id: 'events',
+    path: '/events',
+    label: 'Events',
+    group: 'Operations',
+    count: (s) =>
+      s.events.filter((e) => e.status !== 'returned' && e.status !== 'cancelled').length,
+  },
+  { id: 'rf', path: '/rf', label: 'RF Overview', group: 'Operations' },
+  {
+    id: 'issues',
+    path: '/issues',
+    label: 'Issues',
+    group: 'Operations',
+    count: (s) => s.issues.filter((i) => i.status === 'open').length || null,
+  },
+  { id: 'taxonomy', path: '/taxonomy', label: 'Taxonomy', group: 'Manage', adminOnly: true },
+  { id: 'valuation', path: '/valuation', label: 'Valuation', group: 'Manage', adminOnly: true },
+  { id: 'enrichment', path: '/enrichment', label: 'Enrichment', group: 'Manage', adminOnly: true },
+  { id: 'settings', path: '/settings', label: 'Settings', group: 'Manage' },
+];
 
 /** Root StageManifest SPA element (`<sm-app>`). */
 export class SmApp extends LitElement {
@@ -42,7 +96,6 @@ export class SmApp extends LitElement {
     store: { attribute: false },
     state: { state: true },
     route: { state: true },
-    activeEventId: { state: true },
     loginError: { state: true },
     loginSubmitting: { state: true },
     toastMessage: { state: true },
@@ -51,25 +104,36 @@ export class SmApp extends LitElement {
 
   public store!: AppStateStore;
   private state: AppStateSnapshot | null = null;
-  private route: RouteId = 'catalog';
-  private activeEventId: string | null = null;
+  private route: AppRoute = parseAppRoute(window.location.pathname, window.location.search);
   private loginError = '';
   private loginSubmitting = false;
   private toastMessage = '';
   private toastVariant: 'info' | 'success' | 'error' = 'info';
   private unsub: (() => void) | null = null;
 
+  private readonly onRouteChange = () => {
+    this.route = parseAppRoute(window.location.pathname, window.location.search);
+  };
+
   public override connectedCallback(): void {
     super.connectedCallback();
     this.bindStore();
+    window.addEventListener('popstate', this.onRouteChange);
+    window.addEventListener('sm-navigate', this.onRouteChange);
     const savedTheme = (localStorage.getItem('sm-theme') as ThemeMode | null) ?? 'system';
     this.applyTheme(savedTheme);
   }
 
+  public override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    window.removeEventListener('popstate', this.onRouteChange);
+    window.removeEventListener('sm-navigate', this.onRouteChange);
+    this.unsub?.();
+    this.unsub = null;
+  }
+
   protected override willUpdate(changed: Map<string, unknown>): void {
-    if (changed.has('store')) {
-      this.bindStore();
-    }
+    if (changed.has('store')) this.bindStore();
   }
 
   private bindStore(): void {
@@ -80,19 +144,10 @@ export class SmApp extends LitElement {
     });
   }
 
-  public override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this.unsub?.();
-    this.unsub = null;
-  }
-
   private applyTheme(theme: ThemeMode): void {
     localStorage.setItem('sm-theme', theme);
-    if (theme === 'system') {
-      document.documentElement.removeAttribute('data-theme');
-    } else {
-      document.documentElement.setAttribute('data-theme', theme);
-    }
+    if (theme === 'system') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', theme);
   }
 
   private async handleLogin(e: CustomEvent<{ email: string; password: string }>): Promise<void> {
@@ -107,54 +162,102 @@ export class SmApp extends LitElement {
     }
   }
 
+  private handleGlobalScan(e: CustomEvent<ParsedScannedCode>): void {
+    const parsed = e.detail;
+    const s = this.state;
+    if (!s) return;
+    if (parsed.kind === 'asset_tag') {
+      const unit = s.units.find((u) => u.assetTag.toLowerCase() === parsed.assetTag.toLowerCase());
+      if (unit) {
+        navigateTo(`/u/${encodeURIComponent(unit.assetTag)}`);
+        return;
+      }
+      navigateTo(`/catalog?q=${encodeURIComponent(parsed.assetTag)}`);
+    }
+  }
+
+  private isNavActive(id: AppRoute['name']): boolean {
+    if (this.route.name === id) return true;
+    if (id === 'catalog' && this.route.name === 'model-detail') return true;
+    if (id === 'assets' && this.route.name === 'unit-detail') return true;
+    if (id === 'events' && this.route.name === 'event-detail') return true;
+    return false;
+  }
+
   private renderView() {
     const s = this.state!;
-    if (this.route === 'events' && this.activeEventId) {
-      return html`
-        <sm-event-detail-view
+    const r = this.route;
+    switch (r.name) {
+      case 'dashboard':
+        return html`<sm-dashboard-view .store=${this.store} .state=${s}></sm-dashboard-view>`;
+      case 'catalog':
+        return html`<sm-catalog-view
           .store=${this.store}
           .state=${s}
-          .eventId=${this.activeEventId}
-          @sm-back-events=${() => {
-            this.activeEventId = null;
-          }}
-        ></sm-event-detail-view>
-      `;
-    }
-    switch (this.route) {
-      case 'catalog':
-        return html`<sm-catalog-view .store=${this.store} .state=${s}></sm-catalog-view>`;
+          .initialCategoryId=${r.categoryId ?? ''}
+          .initialQuery=${r.q ?? ''}
+        ></sm-catalog-view>`;
+      case 'model-detail':
+        return html`<sm-model-detail-view
+          .store=${this.store}
+          .state=${s}
+          .modelId=${r.modelId}
+        ></sm-model-detail-view>`;
+      case 'assets':
+        return html`<sm-assets-view
+          .store=${this.store}
+          .state=${s}
+          .initialCategoryId=${r.categoryId ?? ''}
+          .initialStatus=${r.status ?? ''}
+          .initialLocationId=${r.locationId ?? ''}
+        ></sm-assets-view>`;
+      case 'unit-detail':
+        return html`<sm-unit-detail-view
+          .store=${this.store}
+          .state=${s}
+          .idOrTag=${r.idOrTag}
+        ></sm-unit-detail-view>`;
+      case 'bulk':
+        return html`<sm-bulk-view .store=${this.store} .state=${s}></sm-bulk-view>`;
       case 'containers':
         return html`<sm-containers-view .state=${s}></sm-containers-view>`;
       case 'kits':
         return html`<sm-kits-view .store=${this.store} .state=${s}></sm-kits-view>`;
       case 'events':
-        return html`
-          <sm-events-view
-            .store=${this.store}
-            .state=${s}
-            @sm-open-event=${(e: CustomEvent<{ eventId: string }>) => {
-              this.activeEventId = e.detail.eventId;
-            }}
-          ></sm-events-view>
-        `;
+        return html`<sm-events-view
+          .store=${this.store}
+          .state=${s}
+          @sm-open-event=${(e: CustomEvent<{ eventId: string }>) =>
+            navigateTo(`/events/${encodeURIComponent(e.detail.eventId)}`)}
+        ></sm-events-view>`;
+      case 'event-detail':
+        return html`<sm-event-detail-view
+          .store=${this.store}
+          .state=${s}
+          .eventId=${r.eventId}
+          @sm-back-events=${() => navigateTo('/events')}
+        ></sm-event-detail-view>`;
       case 'rf':
         return html`<sm-rf-view .store=${this.store}></sm-rf-view>`;
       case 'issues':
         return html`<sm-issues-view .store=${this.store} .state=${s}></sm-issues-view>`;
+      case 'taxonomy':
+        return html`<sm-taxonomy-view
+          .store=${this.store}
+          .state=${s}
+          .initialTab=${r.tab ?? ''}
+        ></sm-taxonomy-view>`;
       case 'valuation':
         return html`<sm-valuation-view .store=${this.store}></sm-valuation-view>`;
       case 'enrichment':
         return html`<sm-enrichment-view .store=${this.store}></sm-enrichment-view>`;
       case 'settings':
-        return html`
-          <sm-settings-view
-            .store=${this.store}
-            .state=${s}
-            @sm-theme-change=${(e: CustomEvent<{ theme: ThemeMode }>) =>
-              this.applyTheme(e.detail.theme)}
-          ></sm-settings-view>
-        `;
+        return html`<sm-settings-view
+          .store=${this.store}
+          .state=${s}
+          @sm-theme-change=${(e: CustomEvent<{ theme: ThemeMode }>) =>
+            this.applyTheme(e.detail.theme)}
+        ></sm-settings-view>`;
     }
   }
 
@@ -163,7 +266,6 @@ export class SmApp extends LitElement {
     if (!s || s.authLoading) {
       return html`<div style="padding:2rem;text-align:center">Loading StageManifest…</div>`;
     }
-
     if (!s.authenticated && !s.offlineMode) {
       return html`
         <sm-login-view
@@ -177,17 +279,7 @@ export class SmApp extends LitElement {
     }
 
     const isAdmin = s.user?.role === 'admin' && !s.offlineMode;
-    const navItems: Array<{ id: RouteId; label: string; adminOnly?: boolean }> = [
-      { id: 'catalog', label: 'Catalog' },
-      { id: 'containers', label: 'Containers & Labels' },
-      { id: 'kits', label: 'Kits' },
-      { id: 'events', label: 'Events' },
-      { id: 'rf', label: 'RF Overview' },
-      { id: 'issues', label: 'Issues' },
-      { id: 'valuation', label: 'Valuation', adminOnly: true },
-      { id: 'enrichment', label: 'Enrichment', adminOnly: true },
-      { id: 'settings', label: 'Settings' },
-    ];
+    const groups: Array<NavEntry['group']> = ['Overview', 'Inventory', 'Operations', 'Manage'];
 
     return html`
       <div
@@ -200,24 +292,28 @@ export class SmApp extends LitElement {
         }}
       >
         <aside class="sidebar" aria-label="Primary navigation">
-          <div class="brand">StageManifest</div>
-          ${navItems
-            .filter((n) => !n.adminOnly || isAdmin)
-            .map(
-              (n) => html`
-                <button
-                  type="button"
-                  class="nav-btn"
-                  aria-current=${this.route === n.id ? 'page' : 'false'}
-                  @click=${() => {
-                    this.route = n.id;
-                    this.activeEventId = null;
-                  }}
-                >
-                  ${n.label}
-                </button>
-              `,
-            )}
+          <div class="brand" @click=${() => navigateTo('/')}>StageManifest</div>
+          ${groups.map((grp) => {
+            const items = NAV_ENTRIES.filter((n) => n.group === grp && (!n.adminOnly || isAdmin));
+            if (items.length === 0) return html``;
+            return html`
+              <div class="nav-group">${grp}</div>
+              ${items.map((n) => {
+                const cnt = n.count ? n.count(s) : null;
+                return html`
+                  <button
+                    type="button"
+                    class="nav-btn"
+                    aria-current=${this.isNavActive(n.id) ? 'page' : 'false'}
+                    @click=${() => navigateTo(n.path)}
+                  >
+                    <span>${n.label}</span>
+                    ${cnt !== null ? html`<span class="nav-count">${cnt}</span>` : ''}
+                  </button>
+                `;
+              })}
+            `;
+          })}
           <div class="sidebar-footer">
             <button
               type="button"
@@ -237,6 +333,17 @@ export class SmApp extends LitElement {
             ?offline=${s.offlineMode}
             synced-at=${s.lastSyncedAt ?? ''}
           ></sm-offline-banner>
+          <header class="topbar">
+            <div class="topbar-search">
+              <sm-tag-scanner-input
+                placeholder="Scan barcode, enter asset tag (e.g. 00001), or search catalog…"
+                @sm-scan=${this.handleGlobalScan}
+              ></sm-tag-scanner-input>
+            </div>
+            <div style="font-size:0.84rem;color:var(--sm-text-muted);white-space:nowrap">
+              ${s.user?.name ?? ''} <span class="badge">${s.user?.role ?? 'offline'}</span>
+            </div>
+          </header>
           <main>${this.renderView()}</main>
         </div>
 

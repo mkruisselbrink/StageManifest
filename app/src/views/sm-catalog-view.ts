@@ -2,152 +2,93 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Catalog & Faceted Spec Browser view (`<sm-catalog-view>`) with tag scanner
- * jump, bulk stock overview, and model/unit detail inspection including
- * `.wss-speaker.json` acoustic plots.
+ * Photo-rich, table-first Equipment Catalog (`<sm-catalog-view>`) with sortable
+ * columns, optional Card Grid view, category/manufacturer/spec filters, audit
+ * quick-filter pills, and deep linking to `/models/:id`.
  */
 
-import {
-  formatCents,
-  formatWeight,
-  type AcousticProfileSummary,
-  type AssetUnit,
-  type ItemModel,
-  type ParsedScannedCode,
-} from '@stagemanifest/core';
-import type { AppStateSnapshot, AppStateStore, ModelDetailResponse } from '@stagemanifest/state';
+import { formatCents, formatWeight, type AssetUnit, type ItemModel } from '@stagemanifest/core';
+import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
+import { navigateTo } from '../router.js';
 import './sm-catalog-modals.js';
+import { catalogStyles } from './sm-catalog-view.css.js';
 
-const catalogCss = css`
-  .toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 1rem;
-  }
-  .filters {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-    gap: 0.6rem;
-    margin-bottom: 1rem;
-  }
-  .unit-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.45rem;
-    margin-top: 0.75rem;
-  }
-  .unit-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.6rem;
-    padding: 0.5rem 0.75rem;
-    border-radius: var(--sm-radius-sm);
-    border: 1px solid var(--sm-border);
-    background: var(--sm-surface-raised);
-  }
-`;
+type SortKey = 'name' | 'category' | 'stock' | 'weight' | 'cost';
 
-/** Main equipment catalog browser (`<sm-catalog-view>`). */
+/** Equipment Catalog (Models) view (`<sm-catalog-view>`). */
 export class SmCatalogView extends LitElement {
-  public static override styles = [baseControlStyles, catalogCss];
+  public static override styles = [baseControlStyles, catalogStyles];
 
   public static override properties = {
     store: { attribute: false },
     state: { attribute: false },
+    initialCategoryId: { type: String },
+    initialQuery: { type: String },
+    viewMode: { state: true },
     searchQuery: { state: true },
     categoryFilter: { state: true },
     manufacturerFilter: { state: true },
     trackingFilter: { state: true },
+    missingWeightOnly: { state: true },
+    missingCostOnly: { state: true },
+    containersOnly: { state: true },
+    sortKey: { state: true },
+    sortDir: { state: true },
     showAddModel: { state: true },
     showAddUnit: { state: true },
-    selectedModelDetail: { state: true },
   };
 
   public store!: AppStateStore;
   public state!: AppStateSnapshot;
+  public initialCategoryId = '';
+  public initialQuery = '';
 
+  private viewMode: 'table' | 'grid' = 'table';
   private searchQuery = '';
   private categoryFilter = '';
   private manufacturerFilter = '';
   private trackingFilter = '';
+  private missingWeightOnly = false;
+  private missingCostOnly = false;
+  private containersOnly = false;
+  private sortKey: SortKey = 'name';
+  private sortDir: 'asc' | 'desc' = 'asc';
   private showAddModel = false;
   private showAddUnit = false;
-  private selectedModelDetail: ModelDetailResponse | null = null;
+
+  protected override willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has('initialCategoryId') && this.initialCategoryId) {
+      this.categoryFilter = this.initialCategoryId;
+    }
+    if (changed.has('initialQuery') && this.initialQuery) {
+      this.searchQuery = this.initialQuery;
+    }
+  }
 
   private get isAdmin(): boolean {
     return this.state.user?.role === 'admin' && !this.state.offlineMode;
   }
 
-  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
-    );
-  }
-
-  private async openModelDetail(model: ItemModel): Promise<void> {
-    if (this.state.offlineMode) {
-      const units = this.state.units.filter((u) => u.modelId === model.id);
-      this.selectedModelDetail = { model, units, attachments: [] };
-      return;
-    }
-    try {
-      this.selectedModelDetail = await this.store.client.getModel(model.id);
-    } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to load model', 'error');
+  private toggleSort(key: SortKey): void {
+    if (this.sortKey === key) {
+      this.sortDir = this.sortDir === 'asc' ? 'desc' : 'asc';
+    } else {
+      this.sortKey = key;
+      this.sortDir = key === 'name' || key === 'category' ? 'asc' : 'desc';
     }
   }
 
-  private handleScan(e: CustomEvent<ParsedScannedCode>): void {
-    const parsed = e.detail;
-    if (parsed.kind !== 'asset_tag') {
-      this.emitToast(
-        parsed.kind === 'snipeit_hardware_id'
-          ? `Legacy Snipe-IT QR #${parsed.snipeitId}`
-          : 'Unrecognized barcode',
-        'error',
-      );
-      return;
-    }
-    const unit = this.state.units.find(
-      (u) => u.assetTag.toLowerCase() === parsed.assetTag.toLowerCase(),
-    );
-    if (!unit) {
-      this.emitToast(`No unit found with asset tag "${parsed.assetTag}"`, 'error');
-      return;
-    }
-    const model = this.state.models.find((m) => m.id === unit.modelId);
-    if (model) {
-      void this.openModelDetail(model);
-      this.emitToast(`Found ${unit.assetTag} (${model.name})`, 'success');
-    }
-  }
-
-  private async handleApplyAcoustics(
-    model: ItemModel,
-    summary: AcousticProfileSummary,
-  ): Promise<void> {
-    try {
-      await this.store.client.updateModel(model.id, {
-        specs: {
-          ...model.specs,
-          maxSplDb: summary.maxContinuousSpl1mDb,
-          coverageH: summary.nominalDispersionDeg.horizontal,
-          coverageV: summary.nominalDispersionDeg.vertical,
-          frequencyRangeHz: `${summary.passbandHz.low3dB}-${summary.passbandHz.high3dB}`,
-        },
-      });
-      await this.store.refreshAll();
-      this.selectedModelDetail = await this.store.client.getModel(model.id);
-      this.emitToast('Applied acoustic specs to model', 'success');
-    } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to apply specs', 'error');
-    }
+  private formatSpecChips(m: ItemModel): string[] {
+    const chips: string[] = [];
+    const s = m.specs;
+    if (s.role) chips.push(String(s.role));
+    if (s.band) chips.push(`Band ${s.band}`);
+    if (s.wirelessType) chips.push(String(s.wirelessType));
+    if (s.maxSplDb) chips.push(`${s.maxSplDb} dB`);
+    if (s.lengthFt) chips.push(`${s.lengthFt} ft`);
+    return chips.slice(0, 3);
   }
 
   protected override render() {
@@ -165,14 +106,24 @@ export class SmCatalogView extends LitElement {
       bulkByModel.set(b.modelId, (bulkByModel.get(b.modelId) ?? 0) + b.quantity);
     }
 
+    const stockOf = (m: ItemModel) =>
+      m.trackingMode === 'serialized'
+        ? (unitsByModel.get(m.id)?.length ?? 0)
+        : (bulkByModel.get(m.id) ?? 0);
+
     const q = this.searchQuery.trim().toLowerCase();
     const filtered = s.models.filter((m) => {
       if (this.categoryFilter && m.categoryId !== this.categoryFilter) return false;
       if (this.manufacturerFilter && m.manufacturerId !== this.manufacturerFilter) return false;
       if (this.trackingFilter && m.trackingMode !== this.trackingFilter) return false;
+      if (this.missingWeightOnly && m.weightGrams !== null) return false;
+      if (this.missingCostOnly && m.defaultReplacementCostCents !== null) return false;
+      if (this.containersOnly && !m.isContainer) return false;
       if (q) {
+        const mfrName = m.manufacturerId ? (mfrById.get(m.manufacturerId)?.name ?? '') : '';
         const hit =
           m.name.toLowerCase().includes(q) ||
+          mfrName.toLowerCase().includes(q) ||
           (m.modelNumber?.toLowerCase().includes(q) ?? false) ||
           (unitsByModel.get(m.id)?.some((u) => u.assetTag.toLowerCase().includes(q)) ?? false);
         if (!hit) return false;
@@ -180,52 +131,84 @@ export class SmCatalogView extends LitElement {
       return true;
     });
 
+    filtered.sort((a, b) => {
+      const mult = this.sortDir === 'asc' ? 1 : -1;
+      switch (this.sortKey) {
+        case 'name':
+          return a.name.localeCompare(b.name) * mult;
+        case 'category':
+          return (
+            (catById.get(a.categoryId)?.name ?? '').localeCompare(
+              catById.get(b.categoryId)?.name ?? '',
+            ) * mult
+          );
+        case 'stock':
+          return (stockOf(a) - stockOf(b)) * mult;
+        case 'weight':
+          return ((a.weightGrams ?? -1) - (b.weightGrams ?? -1)) * mult;
+        case 'cost':
+          return (
+            ((a.defaultReplacementCostCents ?? -1) - (b.defaultReplacementCostCents ?? -1)) * mult
+          );
+      }
+    });
+
     const showCosts = s.user?.role === 'admin' && !s.offlineMode;
-    const detail = this.selectedModelDetail;
-    const acousticAtt = detail?.attachments.find(
-      (a) => a.kind === 'wss_speaker' && a.metadata?.acousticSummary,
-    );
-    const acousticSummary =
-      (acousticAtt?.metadata?.acousticSummary as AcousticProfileSummary | undefined) ?? null;
+    const arrow = (k: SortKey) =>
+      this.sortKey === k ? (this.sortDir === 'asc' ? ' ▲' : ' ▼') : '';
 
     return html`
       <div class="toolbar">
         <div>
           <h1 style="margin:0;font-size:1.35rem">Equipment Catalog</h1>
           <span style="color:var(--sm-text-muted);font-size:0.86rem" class="tabular">
-            ${filtered.length} models · ${s.units.length} serialized units
+            ${filtered.length} of ${s.models.length} models · ${s.units.length} serialized units
           </span>
         </div>
-        ${
-          this.isAdmin
-            ? html`
-                <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap">
+          <button
+            type="button"
+            class="btn btn-sm ${this.viewMode === 'table' ? 'btn-primary' : ''}"
+            @click=${() => (this.viewMode = 'table')}
+          >
+            Table
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm ${this.viewMode === 'grid' ? 'btn-primary' : ''}"
+            @click=${() => (this.viewMode = 'grid')}
+          >
+            Grid
+          </button>
+          ${
+            this.isAdmin
+              ? html`
                   <button
                     type="button"
-                    class="btn btn-primary"
+                    class="btn btn-primary btn-sm"
                     @click=${() => (this.showAddModel = true)}
                   >
                     + Add Model
                   </button>
-                  <button type="button" class="btn" @click=${() => (this.showAddUnit = true)}>
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    @click=${() => (this.showAddUnit = true)}
+                  >
                     + Add Unit
                   </button>
-                </div>
-              `
-            : ''
-        }
-      </div>
-
-      <div style="margin-bottom:0.85rem">
-        <sm-tag-scanner-input @sm-scan=${this.handleScan}></sm-tag-scanner-input>
+                `
+              : ''
+          }
+        </div>
       </div>
 
       <div class="filters">
         <input
           class="input"
           type="search"
-          aria-label="Search models or asset tags"
-          placeholder="Search model, part #, or tag…"
+          aria-label="Search models, manufacturers, or tags"
+          placeholder="Search model, manufacturer, part #, or tag…"
           .value=${this.searchQuery}
           @input=${(e: Event) => {
             this.searchQuery = (e.target as HTMLInputElement).value;
@@ -268,73 +251,214 @@ export class SmCatalogView extends LitElement {
         </select>
       </div>
 
-      <div class="table-wrap" tabindex="0">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Model</th>
-              <th scope="col">Category</th>
-              <th scope="col">Mode</th>
-              <th scope="col">Stock</th>
-              <th scope="col">Weight</th>
-              ${showCosts ? html`<th scope="col">Replacement</th>` : ''}
-            </tr>
-          </thead>
-          <tbody>
-            ${filtered.map((m) => {
-              const unitCount = unitsByModel.get(m.id)?.length ?? 0;
-              const bulkQty = bulkByModel.get(m.id) ?? 0;
-              const mfr = m.manufacturerId ? mfrById.get(m.manufacturerId)?.name : null;
-              return html`
-                <tr style="cursor:pointer" @click=${() => void this.openModelDetail(m)}>
-                  <td>
-                    <strong>${m.name}</strong>
-                    ${m.isContainer ? html`<span class="badge">Container</span>` : ''}
+      <div class="pill-bar">
+        <button
+          type="button"
+          class="pill"
+          aria-pressed=${String(this.containersOnly)}
+          @click=${() => (this.containersOnly = !this.containersOnly)}
+        >
+          Containers only
+        </button>
+        <button
+          type="button"
+          class="pill"
+          aria-pressed=${String(this.missingWeightOnly)}
+          @click=${() => (this.missingWeightOnly = !this.missingWeightOnly)}
+        >
+          Missing weight
+        </button>
+        ${
+          showCosts
+            ? html`
+                <button
+                  type="button"
+                  class="pill"
+                  aria-pressed=${String(this.missingCostOnly)}
+                  @click=${() => (this.missingCostOnly = !this.missingCostOnly)}
+                >
+                  Missing cost
+                </button>
+              `
+            : ''
+        }
+        ${
+          this.categoryFilter ||
+          this.manufacturerFilter ||
+          this.trackingFilter ||
+          this.searchQuery ||
+          this.containersOnly ||
+          this.missingWeightOnly ||
+          this.missingCostOnly
+            ? html`
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  @click=${() => {
+                    this.categoryFilter = '';
+                    this.manufacturerFilter = '';
+                    this.trackingFilter = '';
+                    this.searchQuery = '';
+                    this.containersOnly = false;
+                    this.missingWeightOnly = false;
+                    this.missingCostOnly = false;
+                  }}
+                >
+                  Reset filters
+                </button>
+              `
+            : ''
+        }
+      </div>
+
+      ${
+        this.viewMode === 'table'
+          ? html`
+              <div class="table-wrap" tabindex="0">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col" class="sortable" @click=${() => this.toggleSort('name')}>
+                        Model${arrow('name')}
+                      </th>
+                      <th scope="col" class="sortable" @click=${() => this.toggleSort('category')}>
+                        Category${arrow('category')}
+                      </th>
+                      <th scope="col">Specs</th>
+                      <th scope="col" class="sortable" @click=${() => this.toggleSort('stock')}>
+                        Stock${arrow('stock')}
+                      </th>
+                      <th scope="col" class="sortable" @click=${() => this.toggleSort('weight')}>
+                        Weight${arrow('weight')}
+                      </th>
+                      ${
+                        showCosts
+                          ? html`<th
+                              scope="col"
+                              class="sortable"
+                              @click=${() => this.toggleSort('cost')}
+                            >
+                              Replacement${arrow('cost')}
+                            </th>`
+                          : ''
+                      }
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${filtered.map((m) => {
+                      const count = stockOf(m);
+                      const mfr = m.manufacturerId ? mfrById.get(m.manufacturerId)?.name : null;
+                      const chips = this.formatSpecChips(m);
+                      return html`
+                        <tr
+                          style="cursor:pointer"
+                          @click=${() => navigateTo(`/models/${encodeURIComponent(m.id)}`)}
+                        >
+                          <td>
+                            <div class="model-cell">
+                              <sm-thumbnail
+                                attachment-id=${m.imageAttachmentId ?? ''}
+                                label=${m.name}
+                                size="sm"
+                              ></sm-thumbnail>
+                              <div>
+                                <strong>${m.name}</strong>
+                                ${m.isContainer ? html`<span class="badge">Container</span>` : ''}
+                                <div style="font-size:0.8rem;color:var(--sm-text-muted)">
+                                  ${[mfr, m.modelNumber].filter(Boolean).join(' · ') || m.trackingMode}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+                          <td>${catById.get(m.categoryId)?.name ?? '—'}</td>
+                          <td>
+                            ${
+                              chips.length > 0
+                                ? chips.map((c) => html`<span class="badge">${c}</span> `)
+                                : html`<span class="badge">${m.trackingMode}</span>`
+                            }
+                          </td>
+                          <td class="tabular">
+                            ${m.trackingMode === 'serialized' ? `${count} units` : `${count} qty`}
+                          </td>
+                          <td class="tabular">
+                            ${m.weightGrams !== null ? formatWeight(m.weightGrams, s.unitSystem) : '—'}
+                          </td>
+                          ${
+                            showCosts
+                              ? html`<td class="tabular">
+                                  ${
+                                    m.defaultReplacementCostCents !== null
+                                      ? formatCents(
+                                          m.defaultReplacementCostCents,
+                                          s.instanceCurrency,
+                                        )
+                                      : '—'
+                                  }
+                                </td>`
+                              : ''
+                          }
+                        </tr>
+                      `;
+                    })}
                     ${
-                      mfr
-                        ? html`<div style="font-size:0.8rem;color:var(--sm-text-muted)">
-                            ${mfr}
-                          </div>`
+                      filtered.length === 0
+                        ? html`<tr>
+                            <td
+                              colspan=${showCosts ? 6 : 5}
+                              style="text-align:center;color:var(--sm-text-muted)"
+                            >
+                              No matching equipment models.
+                            </td>
+                          </tr>`
                         : ''
                     }
-                  </td>
-                  <td>${catById.get(m.categoryId)?.name ?? '—'}</td>
-                  <td><span class="badge">${m.trackingMode}</span></td>
-                  <td class="tabular">
-                    ${m.trackingMode === 'serialized' ? `${unitCount} units` : `${bulkQty} qty`}
-                  </td>
-                  <td class="tabular">
-                    ${m.weightGrams !== null ? formatWeight(m.weightGrams, s.unitSystem) : '—'}
-                  </td>
-                  ${
-                    showCosts
-                      ? html`<td class="tabular">
-                          ${
-                            m.defaultReplacementCostCents !== null
-                              ? formatCents(m.defaultReplacementCostCents, s.instanceCurrency)
-                              : '—'
-                          }
-                        </td>`
-                      : ''
-                  }
-                </tr>
-              `;
-            })}
-            ${
-              filtered.length === 0
-                ? html`<tr>
-                    <td
-                      colspan=${showCosts ? 6 : 5}
-                      style="text-align:center;color:var(--sm-text-muted)"
+                  </tbody>
+                </table>
+              </div>
+            `
+          : html`
+              <div class="card-grid">
+                ${filtered.map((m) => {
+                  const count = stockOf(m);
+                  const mfr = m.manufacturerId ? mfrById.get(m.manufacturerId)?.name : null;
+                  return html`
+                    <article
+                      class="card model-card"
+                      @click=${() => navigateTo(`/models/${encodeURIComponent(m.id)}`)}
                     >
-                      No matching equipment models.
-                    </td>
-                  </tr>`
-                : ''
-            }
-          </tbody>
-        </table>
-      </div>
+                      <div style="display:flex;gap:0.75rem;align-items:center">
+                        <sm-thumbnail
+                          attachment-id=${m.imageAttachmentId ?? ''}
+                          label=${m.name}
+                          size="md"
+                        ></sm-thumbnail>
+                        <div style="min-width:0">
+                          <strong style="display:block">${m.name}</strong>
+                          <span style="font-size:0.82rem;color:var(--sm-text-muted)">
+                            ${mfr ?? catById.get(m.categoryId)?.name ?? ''}
+                          </span>
+                        </div>
+                      </div>
+                      <div style="display:flex;gap:0.4rem;flex-wrap:wrap" class="tabular">
+                        <span class="badge">${catById.get(m.categoryId)?.name ?? '—'}</span>
+                        <span class="badge">
+                          ${m.trackingMode === 'serialized' ? `${count} units` : `${count} qty`}
+                        </span>
+                        ${
+                          m.weightGrams !== null
+                            ? html`<span class="badge"
+                                >${formatWeight(m.weightGrams, s.unitSystem)}</span
+                              >`
+                            : ''
+                        }
+                      </div>
+                    </article>
+                  `;
+                })}
+              </div>
+            `
+      }
 
       <sm-catalog-modals
         .store=${this.store}
@@ -346,88 +470,6 @@ export class SmCatalogView extends LitElement {
           this.showAddUnit = false;
         }}
       ></sm-catalog-modals>
-
-      <sm-modal
-        heading=${detail?.model.name ?? ''}
-        ?open=${detail !== null}
-        @sm-close=${() => {
-          this.selectedModelDetail = null;
-        }}
-      >
-        ${
-          detail
-            ? html`
-                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem">
-                  <span class="badge">${detail.model.trackingMode}</span>
-                  ${
-                    detail.model.weightGrams !== null
-                      ? html`<span class="badge tabular"
-                          >${formatWeight(detail.model.weightGrams, s.unitSystem)}</span
-                        >`
-                      : ''
-                  }
-                  ${
-                    showCosts && detail.model.defaultReplacementCostCents !== null
-                      ? html`<span class="badge tabular"
-                          >${formatCents(
-                            detail.model.defaultReplacementCostCents,
-                            s.instanceCurrency,
-                          )}</span
-                        >`
-                      : ''
-                  }
-                </div>
-                ${
-                  acousticSummary
-                    ? html`
-                        <sm-speaker-acoustics-card
-                          .summary=${acousticSummary}
-                          ?can-apply=${this.isAdmin}
-                          @sm-apply-specs=${(e: CustomEvent<AcousticProfileSummary>) =>
-                            void this.handleApplyAcoustics(detail.model, e.detail)}
-                        ></sm-speaker-acoustics-card>
-                      `
-                    : ''
-                }
-                <h3 style="margin:0.85rem 0 0.4rem;font-size:0.95rem">
-                  Serialized Units (${detail.units.length})
-                </h3>
-                <div class="unit-list">
-                  ${detail.units.map(
-                    (u) => html`
-                      <div class="unit-row">
-                        <div>
-                          <strong class="mono">${u.assetTag}</strong>
-                          ${u.name ? html` — ${u.name}` : ''}
-                          ${
-                            u.serial
-                              ? html`<span style="color:var(--sm-text-muted)"> (${u.serial})</span>`
-                              : ''
-                          }
-                        </div>
-                        <span
-                          class="badge ${
-                            u.status === 'available'
-                              ? 'badge-success'
-                              : u.status === 'needs_repair'
-                                ? 'badge-warning'
-                                : 'badge-danger'
-                          }"
-                          >${u.status}</span
-                        >
-                      </div>
-                    `,
-                  )}
-                </div>
-              `
-            : ''
-        }
-        <div slot="footer">
-          <button type="button" class="btn" @click=${() => (this.selectedModelDetail = null)}>
-            Close
-          </button>
-        </div>
-      </sm-modal>
     `;
   }
 }

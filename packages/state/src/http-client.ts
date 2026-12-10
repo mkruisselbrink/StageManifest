@@ -50,6 +50,7 @@ import {
   type OfflineEventBundle,
   type UnitDetailResponse,
 } from './api-types.js';
+import { ApiTransportBase } from './http-client-base.js';
 
 export {
   ApiError,
@@ -62,82 +63,7 @@ export {
 };
 
 /** Typed REST API client for StageManifest. */
-export class StageManifestClient {
-  private readonly baseUrl: string;
-  private readonly fetchImpl: typeof fetch;
-  private readonly onUnauthorized?: () => void;
-
-  constructor(options: ClientOptions = {}) {
-    this.baseUrl = (options.baseUrl ?? '').replace(/\/+$/, '');
-    this.fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
-    this.onUnauthorized = options.onUnauthorized;
-  }
-
-  /** Builds a relative or absolute URL for an attachment file download. */
-  public attachmentFileUrl(attachmentId: string): string {
-    return `${this.baseUrl}/api/attachments/${encodeURIComponent(attachmentId)}/file`;
-  }
-
-  private async request<T>(
-    method: string,
-    path: string,
-    body?: unknown,
-    rawBody?: { readonly data: Uint8Array; readonly contentType: string },
-  ): Promise<T> {
-    const upper = method.toUpperCase();
-    const isMutating = upper !== 'GET' && upper !== 'HEAD';
-    const headers: Record<string, string> = {};
-    if (isMutating) {
-      headers['X-StageManifest-Request'] = '1';
-    }
-    let fetchBody: BodyInit | undefined;
-    if (rawBody) {
-      headers['Content-Type'] = rawBody.contentType;
-      fetchBody = rawBody.data as unknown as BodyInit;
-    } else if (body !== undefined) {
-      headers['Content-Type'] = 'application/json';
-      fetchBody = JSON.stringify(body);
-    }
-
-    const res = await this.fetchImpl(`${this.baseUrl}${path}`, {
-      method: upper,
-      credentials: 'include',
-      headers,
-      body: fetchBody,
-    });
-
-    if (res.status === 401 && this.onUnauthorized) {
-      this.onUnauthorized();
-    }
-
-    if (res.status === 204) {
-      return undefined as T;
-    }
-
-    const text = await res.text();
-    let parsed: unknown = {};
-    if (text) {
-      try {
-        parsed = JSON.parse(text);
-      } catch {
-        parsed = { message: text };
-      }
-    }
-
-    if (!res.ok) {
-      const errObj = (parsed as { error?: { code?: string; message?: string; details?: unknown } })
-        .error;
-      throw new ApiError(
-        res.status,
-        errObj?.code ?? `http_${res.status}`,
-        errObj?.message ?? res.statusText ?? 'Request failed',
-        errObj?.details,
-      );
-    }
-
-    return parsed as T;
-  }
-
+export class StageManifestClient extends ApiTransportBase {
   // Auth & Tokens
   public getMe(): Promise<AuthMeResponse> {
     return this.request<AuthMeResponse>('GET', '/api/auth/me');
@@ -172,6 +98,15 @@ export class StageManifestClient {
   public createCategory(body: Record<string, unknown>): Promise<{ readonly category: Category }> {
     return this.request('POST', '/api/categories', body);
   }
+  public updateCategory(
+    id: string,
+    body: Record<string, unknown>,
+  ): Promise<{ readonly category: Category }> {
+    return this.request('PATCH', `/api/categories/${encodeURIComponent(id)}`, body);
+  }
+  public deleteCategory(id: string): Promise<void> {
+    return this.request('DELETE', `/api/categories/${encodeURIComponent(id)}`);
+  }
   public listManufacturers(): Promise<{ readonly manufacturers: readonly Manufacturer[] }> {
     return this.request('GET', '/api/manufacturers');
   }
@@ -180,14 +115,47 @@ export class StageManifestClient {
   ): Promise<{ readonly manufacturer: Manufacturer }> {
     return this.request('POST', '/api/manufacturers', body);
   }
+  public updateManufacturer(
+    id: string,
+    body: Record<string, unknown>,
+  ): Promise<{ readonly manufacturer: Manufacturer }> {
+    return this.request('PATCH', `/api/manufacturers/${encodeURIComponent(id)}`, body);
+  }
+  public deleteManufacturer(id: string): Promise<void> {
+    return this.request('DELETE', `/api/manufacturers/${encodeURIComponent(id)}`);
+  }
   public listSuppliers(): Promise<{ readonly suppliers: readonly Supplier[] }> {
     return this.request('GET', '/api/suppliers');
+  }
+  public createSupplier(body: Record<string, unknown>): Promise<{ readonly supplier: Supplier }> {
+    return this.request('POST', '/api/suppliers', body);
+  }
+  public updateSupplier(
+    id: string,
+    body: Record<string, unknown>,
+  ): Promise<{ readonly supplier: Supplier }> {
+    return this.request('PATCH', `/api/suppliers/${encodeURIComponent(id)}`, body);
+  }
+  public deleteSupplier(id: string): Promise<void> {
+    return this.request('DELETE', `/api/suppliers/${encodeURIComponent(id)}`);
   }
   public listLocations(): Promise<{ readonly locations: readonly Location[] }> {
     return this.request('GET', '/api/locations');
   }
   public createLocation(body: Record<string, unknown>): Promise<{ readonly location: Location }> {
     return this.request('POST', '/api/locations', body);
+  }
+  public updateLocation(
+    id: string,
+    body: Record<string, unknown>,
+  ): Promise<{ readonly location: Location }> {
+    return this.request('PATCH', `/api/locations/${encodeURIComponent(id)}`, body);
+  }
+  public deleteLocation(id: string, mergeBulkIntoLocationId?: string): Promise<void> {
+    const q = mergeBulkIntoLocationId
+      ? `?mergeBulkIntoLocationId=${encodeURIComponent(mergeBulkIntoLocationId)}`
+      : '';
+    return this.request('DELETE', `/api/locations/${encodeURIComponent(id)}${q}`);
   }
 
   // Models & Units
@@ -244,6 +212,15 @@ export class StageManifestClient {
   }
   public transferBulkStock(body: Record<string, unknown>): Promise<unknown> {
     return this.request('POST', '/api/bulk-stock/transfer', body);
+  }
+  public mergeBulkStock(
+    sourceBulkStockId: string,
+    targetBulkStockId: string,
+  ): Promise<{ readonly bulkStock: BulkStock }> {
+    return this.request('POST', '/api/bulk-stock/merge', {
+      sourceBulkStockId,
+      targetBulkStockId,
+    });
   }
   public listKits(): Promise<{
     readonly kits: readonly Kit[];
