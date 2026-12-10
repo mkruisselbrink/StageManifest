@@ -569,6 +569,10 @@ describe('@stagemanifest/server HTTP integration', () => {
           'admin',
         ]),
       ).toBe(0);
+      expect(
+        await runCli(['user', 'set-role', '--email', 'cli@example.com', '--role', 'crew']),
+      ).toBe(0);
+      expect(await runCli(['user', 'delete', '--email', 'cli@example.com'])).toBe(0);
       expect(await runCli(['gc-blobs'])).toBe(0);
     } finally {
       if (prevDataDir === undefined) delete process.env.DATA_DIR;

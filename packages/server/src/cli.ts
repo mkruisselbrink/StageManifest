@@ -45,6 +45,8 @@ export async function runCli(argv: readonly string[]): Promise<number> {
         '  user reset-password --email E --password P',
         '  user list',
         '  user disable --email E',
+        '  user set-role --email E --role admin|crew',
+        '  user delete --email E',
         '  sessions revoke --email E',
         '  tokens revoke --id ID',
         '  import snipeit <backup.zip>                    Import Snipe-IT backup into SQLite',
@@ -169,6 +171,42 @@ export async function runCli(argv: readonly string[]): Promise<number> {
           return 1;
         }
         process.stdout.write(`Disabled user ${email}\n`);
+        return 0;
+      }
+
+      if (sub === 'set-role') {
+        const email = getFlag(allArgs, '--email')?.trim().toLowerCase();
+        const role = getFlag(allArgs, '--role') as UserRole | undefined;
+        if (!email || (role !== 'admin' && role !== 'crew')) {
+          process.stderr.write('Error: --email and valid --role (admin|crew) required.\n');
+          return 1;
+        }
+        const res = db.run(
+          'UPDATE users SET role = ?, updated_at = ? WHERE lower(email) = ?',
+          role,
+          new Date().toISOString(),
+          email,
+        );
+        if (res.changes === 0) {
+          process.stderr.write(`User not found: ${email}\n`);
+          return 1;
+        }
+        process.stdout.write(`Updated role for ${email} to ${role}\n`);
+        return 0;
+      }
+
+      if (sub === 'delete') {
+        const email = getFlag(allArgs, '--email')?.trim().toLowerCase();
+        if (!email) {
+          process.stderr.write('Error: --email required.\n');
+          return 1;
+        }
+        const res = db.run('DELETE FROM users WHERE lower(email) = ?', email);
+        if (res.changes === 0) {
+          process.stderr.write(`User not found: ${email}\n`);
+          return 1;
+        }
+        process.stdout.write(`Deleted user ${email}\n`);
         return 0;
       }
     }
