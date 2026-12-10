@@ -11,9 +11,9 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': 'http://127.0.0.1:8080',
-      '/hardware': 'http://127.0.0.1:8080',
-      '/healthz': 'http://127.0.0.1:8080',
+      '/api': 'http://127.0.0.1:3100',
+      '/hardware': 'http://127.0.0.1:3100',
+      '/healthz': 'http://127.0.0.1:3100',
     },
   },
   build: {

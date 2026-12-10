@@ -16,7 +16,7 @@ DATA_DIR=./data npm run cli -- user create \
 DATA_DIR=./data npm run cli -- import snipeit /path/to/snipe-it-backup.zip
 ```
 
-Start the server (`DATA_DIR=./data STATIC_DIR=./app/dist npm run server`) and sign in at `http://127.0.0.1:8080`.
+Start the server (`npm run server`) and sign in at `http://127.0.0.1:3100`.
 
 ## Step 2: Organize Containers & Kits
 

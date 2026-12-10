@@ -24,7 +24,7 @@ export interface McpClientConfig {
 export function loadMcpConfig(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): McpClientConfig {
-  const baseUrl = (env.STAGEMANIFEST_URL ?? 'http://127.0.0.1:8080').replace(/\/+$/, '');
+  const baseUrl = (env.STAGEMANIFEST_URL ?? 'http://127.0.0.1:3100').replace(/\/+$/, '');
   const token = (env.STAGEMANIFEST_TOKEN ?? '').trim();
   return { baseUrl, token };
 }

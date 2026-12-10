@@ -59,10 +59,9 @@ export function loadServerConfig(
   const dataDir = path.resolve(env.DATA_DIR?.trim() || './data');
   const dbPath = env.DB_PATH?.trim() || path.join(dataDir, 'stagemanifest.db');
   const uploadsDir = env.UPLOADS_DIR?.trim() || path.join(dataDir, 'uploads');
-  const publicOrigin = (env.PUBLIC_ORIGIN?.trim() || `http://localhost:${port || 3100}`).replace(
-    /\/+$/,
-    '',
-  );
+  const publicOrigin = (
+    env.PUBLIC_ORIGIN?.trim() || `http://${host === '0.0.0.0' ? 'localhost' : host}:${port || 3100}`
+  ).replace(/\/+$/, '');
 
   const maxUploadMb = Math.max(1, Number.parseFloat(env.MAX_UPLOAD_MB ?? '50') || 50);
   const turnaroundBufferHours = Math.max(
@@ -70,6 +69,13 @@ export function loadServerConfig(
     Number.parseFloat(env.TURNAROUND_BUFFER_HOURS ?? '0') || 0,
   );
   const scryptCostN = Number.parseInt(env.SCRYPT_COST_N ?? '131072', 10);
+
+  const defaultStaticDir = path.resolve('./app/dist');
+  const resolvedStaticDir = env.STATIC_DIR?.trim()
+    ? path.resolve(env.STATIC_DIR.trim())
+    : fs.existsSync(path.join(defaultStaticDir, 'index.html'))
+      ? defaultStaticDir
+      : null;
 
   return {
     host,
@@ -85,7 +91,7 @@ export function loadServerConfig(
     instanceCurrency: env.INSTANCE_CURRENCY?.trim() || 'USD',
     turnaroundBufferHours,
     maxUploadBytes: Math.round(maxUploadMb * 1024 * 1024),
-    staticDir: env.STATIC_DIR?.trim() ? path.resolve(env.STATIC_DIR.trim()) : null,
+    staticDir: resolvedStaticDir,
     scryptCostN: Number.isFinite(scryptCostN) && scryptCostN >= 16384 ? scryptCostN : 131072,
   };
 }

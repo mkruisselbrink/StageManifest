@@ -28,7 +28,7 @@ DATA_DIR=/var/lib/stagemanifest npm run cli -- import snipeit /path/to/snipe-it-
 
 # 4. Start the server
 HOST=127.0.0.1 \
-PORT=8080 \
+PORT=3100 \
 DATA_DIR=/var/lib/stagemanifest \
 STATIC_DIR=./app/dist \
 PUBLIC_ORIGIN=https://inventory.example.com \
@@ -40,10 +40,10 @@ npm run server
 | Variable                  | Default                 | Description                                                                                                                 |
 | ------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `HOST`                    | `127.0.0.1`             | Bind address. Keep on loopback behind a reverse proxy.                                                                      |
-| `PORT`                    | `8080`                  | Listening HTTP port.                                                                                                        |
+| `PORT`                    | `3100`                  | Listening HTTP port.                                                                                                        |
 | `DATA_DIR`                | `./data`                | Directory holding `stagemanifest.sqlite` and `uploads/blobs/`.                                                              |
-| `STATIC_DIR`              | _(auto)_                | Path to built `app/dist/` static assets.                                                                                    |
-| `PUBLIC_ORIGIN`           | `http://127.0.0.1:8080` | Canonical external origin (`https://...` enables `__Host-sm_session` + `Secure` cookies and strict CSRF `Origin` matching). |
+| `STATIC_DIR`              | `./app/dist` (auto)     | Path to built `app/dist/` static assets.                                                                                    |
+| `PUBLIC_ORIGIN`           | `http://127.0.0.1:3100` | Canonical external origin (`https://...` enables `__Host-sm_session` + `Secure` cookies and strict CSRF `Origin` matching). |
 | `CLIENT_IP_HEADER`        | _(unset)_               | Optional reverse-proxy header (`cf-connecting-ip`, `x-real-ip`, `x-forwarded-for`).                                         |
 | `TRUSTED_PROXY_CIDRS`     | `127.0.0.1/32,::1/128`  | Comma-separated IPv4/IPv6 CIDRs permitted to supply `CLIENT_IP_HEADER`.                                                     |
 | `INSTANCE_TIMEZONE`       | `UTC`                   | IANA timezone used for date defaults.                                                                                       |

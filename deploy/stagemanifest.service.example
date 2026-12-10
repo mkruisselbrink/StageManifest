@@ -13,7 +13,7 @@ Group=stagemanifest
 WorkingDirectory=/opt/stagemanifest
 Environment=NODE_ENV=production
 Environment=HOST=127.0.0.1
-Environment=PORT=8080
+Environment=PORT=3100
 Environment=DATA_DIR=/var/lib/stagemanifest
 Environment=STATIC_DIR=/opt/stagemanifest/app/dist
 Environment=PUBLIC_ORIGIN=https://inventory.example.com
