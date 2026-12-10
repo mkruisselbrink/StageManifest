@@ -13,8 +13,7 @@
 
 import fs from 'node:fs';
 import { formatCents, sumCents, validateParentAssignment } from '@stagemanifest/core';
-import { parseSnipeItBackupZip } from '@stagemanifest/snipeit-import';
-import { buildSyntheticSnipeItZip } from '../packages/snipeit-import/src/fixtures/synthetic-snipeit.js';
+import { buildSyntheticSnipeItZip, parseSnipeItBackupZip } from '@stagemanifest/snipeit-import';
 
 async function main(): Promise<void> {
   const arg = process.argv[2];
