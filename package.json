@@ -15,6 +15,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "cli": "node --import ./tools/register-ts-js.mjs packages/server/src/cli.ts",
+    "server": "node --import ./tools/register-ts-js.mjs packages/server/src/cli.ts serve",
     "verify:snipeit": "node --import ./tools/register-ts-js.mjs tools/verify-snipeit.ts"
   },
   "engines": {

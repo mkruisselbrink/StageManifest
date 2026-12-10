@@ -1,0 +1,307 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * Routes for unit maintenance issues, activity logs, raw-binary attachments,
+ * and legacy Snipe-IT `/hardware/:snipeitId` QR code redirects.
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  createId,
+  type AttachmentEntityType,
+  type AttachmentKind,
+  type IssueSeverity,
+  type IssueStatus,
+} from '@stagemanifest/core';
+import { canViewCosts } from '../auth/permissions.js';
+import { recordActivity, requireAuth } from '../http/auth-context.js';
+import {
+  mapActivityLogRow,
+  mapAttachmentRow,
+  mapUnitIssueRow,
+  type ActivityLogRow,
+  type AttachmentRow,
+  type UnitIssueRow,
+} from '../http/mappers.js';
+import {
+  HttpError,
+  readJsonBody,
+  readRawBody,
+  sendJson,
+  sendNoContent,
+  type RequestContext,
+  type Router,
+} from '../http/router.js';
+import { buildAttachmentResponseHeaders, saveAttachment } from '../storage/attachments.js';
+
+const ALLOWED_ATTACHMENT_KINDS = new Set<AttachmentKind>([
+  'photo',
+  'manual_pdf',
+  'datasheet_pdf',
+  'wss_speaker',
+  'wss_project',
+  'receipt',
+  'import_dump',
+  'other',
+]);
+
+async function handleAttachmentUpload(
+  ctx: RequestContext,
+  entityType: AttachmentEntityType,
+  entityId: string,
+): Promise<void> {
+  const kind = (ctx.url.searchParams.get('kind') ?? 'other') as AttachmentKind;
+  if (!ALLOWED_ATTACHMENT_KINDS.has(kind)) {
+    throw new HttpError(400, 'invalid_input', `Unsupported attachment kind "${kind}".`);
+  }
+  const action =
+    entityType === 'unit' && kind === 'photo'
+      ? 'attachments:write_unit_photo'
+      : 'attachments:write_any';
+  const principal = requireAuth(ctx, action);
+
+  const table =
+    entityType === 'model' ? 'item_models' : entityType === 'unit' ? 'asset_units' : 'events';
+  const exists = ctx.db.get<{ id: string }>(`SELECT id FROM ${table} WHERE id = ?`, entityId);
+  if (!exists) throw new HttpError(404, 'not_found', `${entityType} not found.`);
+
+  const filename = ctx.url.searchParams.get('filename') ?? 'upload.bin';
+  const sourceUrl = ctx.url.searchParams.get('sourceUrl');
+  const data = await readRawBody(ctx.req, ctx.config.maxUploadBytes);
+  if (data.byteLength === 0) {
+    throw new HttpError(400, 'empty_upload', 'Upload body is empty.');
+  }
+
+  const uploadsDir = path.join(ctx.config.dataDir, 'uploads');
+  const attachment = saveAttachment(ctx.db, uploadsDir, {
+    entityType,
+    entityId,
+    kind,
+    filename,
+    declaredMimeType: ctx.req.headers['content-type'],
+    sourceUrl,
+    data,
+  });
+
+  if (entityType === 'model' && kind === 'photo') {
+    ctx.db.run(
+      'UPDATE item_models SET image_attachment_id = COALESCE(image_attachment_id, ?) WHERE id = ?',
+      attachment.id,
+      entityId,
+    );
+  }
+
+  recordActivity(ctx.db, {
+    entityType: entityType === 'import' ? 'import' : entityType,
+    entityId,
+    action: 'attachment_uploaded',
+    principal,
+    summary: `Uploaded ${kind} attachment ${attachment.filename}`,
+    details: { attachmentId: attachment.id, kind, filename: attachment.filename },
+  });
+
+  sendJson(ctx.res, 201, { attachment });
+}
+
+/** Registers `/api/issues*`, `/api/activity`, attachment routes, and `/hardware/:snipeitId`. */
+export function registerIssueAndAttachmentRoutes(router: Router): void {
+  router.get('/api/issues', (ctx) => {
+    requireAuth(ctx, 'catalog:read');
+    const status = ctx.url.searchParams.get('status');
+    const unitId = ctx.url.searchParams.get('unitId');
+    let rows = ctx.db
+      .all<UnitIssueRow>('SELECT * FROM unit_issues ORDER BY created_at DESC')
+      .map(mapUnitIssueRow);
+    if (status) rows = rows.filter((r) => r.status === status);
+    if (unitId) rows = rows.filter((r) => r.unitId === unitId);
+    sendJson(ctx.res, 200, { issues: rows });
+  });
+
+  router.post('/api/issues', async (ctx) => {
+    const principal = requireAuth(ctx, 'issues:write');
+    const body = await readJsonBody<{
+      unitId?: string;
+      title?: string;
+      description?: string;
+      severity?: IssueSeverity;
+      reportedEventId?: string | null;
+      markNeedsRepair?: boolean;
+    }>(ctx.req);
+    if (!body.unitId || !body.title?.trim()) {
+      throw new HttpError(400, 'invalid_input', 'unitId and title are required.');
+    }
+    const id = createId();
+    const now = new Date().toISOString();
+    const severity: IssueSeverity = body.severity ?? 'warning';
+
+    ctx.db.transaction(() => {
+      ctx.db.run(
+        `INSERT INTO unit_issues
+         (id, unit_id, title, description, severity, status, reported_event_id, created_at)
+         VALUES (?, ?, ?, ?, ?, 'open', ?, ?)`,
+        id,
+        body.unitId!,
+        body.title!.trim(),
+        body.description ?? '',
+        severity,
+        body.reportedEventId ?? null,
+        now,
+      );
+      if (body.markNeedsRepair || severity === 'blocking') {
+        ctx.db.run(
+          "UPDATE asset_units SET status = 'needs_repair', updated_at = ? WHERE id = ?",
+          now,
+          body.unitId!,
+        );
+      }
+      recordActivity(ctx.db, {
+        entityType: 'unit',
+        entityId: body.unitId!,
+        action: 'issue_opened',
+        principal,
+        summary: `Opened ${severity} issue: ${body.title!.trim()}`,
+      });
+    });
+
+    const row = ctx.db.get<UnitIssueRow>('SELECT * FROM unit_issues WHERE id = ?', id)!;
+    sendJson(ctx.res, 201, { issue: mapUnitIssueRow(row) });
+  });
+
+  router.patch('/api/issues/:id', async (ctx) => {
+    const principal = requireAuth(ctx, 'issues:write');
+    const existing = ctx.db.get<UnitIssueRow>(
+      'SELECT * FROM unit_issues WHERE id = ?',
+      ctx.params.id,
+    );
+    if (!existing) throw new HttpError(404, 'not_found', 'Issue not found.');
+    const body = await readJsonBody<{
+      title?: string;
+      description?: string;
+      severity?: IssueSeverity;
+      status?: IssueStatus;
+      resolutionNotes?: string;
+    }>(ctx.req);
+
+    const nextStatus = body.status ?? existing.status;
+    const now = new Date().toISOString();
+    const resolvedAt = nextStatus === 'resolved' ? (existing.resolved_at ?? now) : null;
+
+    ctx.db.run(
+      `UPDATE unit_issues SET title = ?, description = ?, severity = ?, status = ?,
+       resolved_at = ?, resolution_notes = ? WHERE id = ?`,
+      body.title?.trim() || existing.title,
+      body.description !== undefined ? body.description : existing.description,
+      body.severity ?? existing.severity,
+      nextStatus,
+      resolvedAt,
+      body.resolutionNotes !== undefined ? body.resolutionNotes : existing.resolution_notes,
+      existing.id,
+    );
+
+    recordActivity(ctx.db, {
+      entityType: 'unit',
+      entityId: existing.unit_id,
+      action: nextStatus === 'resolved' ? 'issue_resolved' : 'issue_updated',
+      principal,
+      summary: `${nextStatus === 'resolved' ? 'Resolved' : 'Updated'} issue: ${existing.title}`,
+    });
+
+    const updated = ctx.db.get<UnitIssueRow>(
+      'SELECT * FROM unit_issues WHERE id = ?',
+      existing.id,
+    )!;
+    sendJson(ctx.res, 200, { issue: mapUnitIssueRow(updated) });
+  });
+
+  router.delete('/api/issues/:id', (ctx) => {
+    requireAuth(ctx, 'catalog:write');
+    const res = ctx.db.run('DELETE FROM unit_issues WHERE id = ?', ctx.params.id);
+    if (res.changes === 0) throw new HttpError(404, 'not_found', 'Issue not found.');
+    sendNoContent(ctx.res);
+  });
+
+  router.get('/api/activity', (ctx) => {
+    const principal = requireAuth(ctx, 'catalog:read');
+    const includeCosts = canViewCosts(principal);
+    const entityType = ctx.url.searchParams.get('entityType');
+    const entityId = ctx.url.searchParams.get('entityId');
+    const limit = Math.min(200, Math.max(1, Number(ctx.url.searchParams.get('limit') ?? 50)));
+
+    let rows: ActivityLogRow[];
+    if (entityType && entityId) {
+      rows = ctx.db.all<ActivityLogRow>(
+        'SELECT * FROM activity_logs WHERE entity_type = ? AND entity_id = ? ORDER BY created_at DESC LIMIT ?',
+        entityType,
+        entityId,
+        limit,
+      );
+    } else {
+      rows = ctx.db.all<ActivityLogRow>(
+        'SELECT * FROM activity_logs ORDER BY created_at DESC LIMIT ?',
+        limit,
+      );
+    }
+    sendJson(ctx.res, 200, { activity: rows.map((r) => mapActivityLogRow(r, includeCosts)) });
+  });
+
+  router.post('/api/models/:id/attachments', (ctx) =>
+    handleAttachmentUpload(ctx, 'model', ctx.params.id),
+  );
+  router.post('/api/units/:id/attachments', (ctx) =>
+    handleAttachmentUpload(ctx, 'unit', ctx.params.id),
+  );
+  router.post('/api/events/:id/attachments', (ctx) =>
+    handleAttachmentUpload(ctx, 'event', ctx.params.id),
+  );
+
+  router.get('/api/attachments/:id/file', (ctx) => {
+    requireAuth(ctx, 'catalog:read');
+    const row = ctx.db.get<AttachmentRow>('SELECT * FROM attachments WHERE id = ?', ctx.params.id);
+    if (!row) throw new HttpError(404, 'not_found', 'Attachment not found.');
+    const fullPath = path.join(ctx.config.dataDir, 'uploads', row.storage_path);
+    if (!fs.existsSync(fullPath)) {
+      throw new HttpError(404, 'blob_missing', 'Attachment file is missing on disk.');
+    }
+    const att = mapAttachmentRow(row);
+    const headers = buildAttachmentResponseHeaders(att);
+    ctx.res.writeHead(200, headers);
+    fs.createReadStream(fullPath).pipe(ctx.res);
+  });
+
+  router.delete('/api/attachments/:id', (ctx) => {
+    requireAuth(ctx, 'attachments:write_any');
+    const row = ctx.db.get<AttachmentRow>('SELECT * FROM attachments WHERE id = ?', ctx.params.id);
+    if (!row) throw new HttpError(404, 'not_found', 'Attachment not found.');
+    ctx.db.transaction(() => {
+      ctx.db.run(
+        'UPDATE item_models SET image_attachment_id = NULL WHERE image_attachment_id = ?',
+        row.id,
+      );
+      ctx.db.run('DELETE FROM attachments WHERE id = ?', row.id);
+    });
+    sendNoContent(ctx.res);
+  });
+
+  router.get('/hardware/:snipeitId', (ctx) => {
+    const ref = ctx.db.get<{ internal_id: string }>(
+      `SELECT internal_id FROM external_refs
+       WHERE source = 'snipeit' AND external_entity = 'asset' AND external_id = ?`,
+      ctx.params.snipeitId,
+    );
+    if (!ref) {
+      throw new HttpError(404, 'not_found', 'Legacy Snipe-IT asset reference not found.');
+    }
+    const unit = ctx.db.get<{ asset_tag: string }>(
+      'SELECT asset_tag FROM asset_units WHERE id = ?',
+      ref.internal_id,
+    );
+    if (!unit) throw new HttpError(404, 'not_found', 'Mapped asset unit not found.');
+    ctx.res.writeHead(302, {
+      Location: `/u/${encodeURIComponent(unit.asset_tag)}`,
+      'Cache-Control': 'private, no-store',
+    });
+    ctx.res.end();
+  });
+}

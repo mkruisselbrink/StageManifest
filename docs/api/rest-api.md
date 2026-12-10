@@ -1,0 +1,117 @@
+# StageManifest REST API Reference
+
+All API endpoints return JSON with `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff` (except raw file downloads and `204 No Content`). Cookie-authenticated mutating requests require matching `Origin` and `X-StageManifest-Request: 1` headers. Bearer tokens (`Authorization: Bearer smt_...`) are authorized via `token.scopes ∩ owner.role`.
+
+## Health & Authentication
+
+| Method   | Path                 | Description                                                           |
+| -------- | -------------------- | --------------------------------------------------------------------- |
+| `GET`    | `/healthz`           | Liveness and SQLite readiness probe.                                  |
+| `POST`   | `/api/auth/login`    | Authenticate with email/password; sets 30-day sliding session cookie. |
+| `POST`   | `/api/auth/logout`   | Revoke active session and clear session cookie.                       |
+| `GET`    | `/api/auth/me`       | Return current principal, `hasUsers` flag, currency, and timezone.    |
+| `POST`   | `/api/auth/password` | Change the authenticated user's password.                             |
+| `GET`    | `/api/tokens`        | List API tokens for the authenticated admin.                          |
+| `POST`   | `/api/tokens`        | Mint a new scoped Bearer API token (plaintext returned once).         |
+| `DELETE` | `/api/tokens/:id`    | Revoke an API token.                                                  |
+
+## Taxonomy (Categories, Manufacturers, Suppliers, Locations)
+
+| Method   | Path                     | Description                                                                       |
+| -------- | ------------------------ | --------------------------------------------------------------------------------- |
+| `GET`    | `/api/categories`        | List all equipment categories.                                                    |
+| `POST`   | `/api/categories`        | Create a category (`admin`).                                                      |
+| `PATCH`  | `/api/categories/:id`    | Update a category (`admin`).                                                      |
+| `DELETE` | `/api/categories/:id`    | Delete an unreferenced category (`admin`).                                        |
+| `GET`    | `/api/manufacturers`     | List all manufacturers.                                                           |
+| `POST`   | `/api/manufacturers`     | Create a manufacturer (`admin`).                                                  |
+| `PATCH`  | `/api/manufacturers/:id` | Update a manufacturer (`admin`).                                                  |
+| `DELETE` | `/api/manufacturers/:id` | Delete an unreferenced manufacturer (`admin`).                                    |
+| `GET`    | `/api/suppliers`         | List all suppliers.                                                               |
+| `POST`   | `/api/suppliers`         | Create a supplier (`admin`).                                                      |
+| `PATCH`  | `/api/suppliers/:id`     | Update a supplier (`admin`).                                                      |
+| `DELETE` | `/api/suppliers/:id`     | Delete an unreferenced supplier (`admin`).                                        |
+| `GET`    | `/api/locations`         | List all storage locations.                                                       |
+| `POST`   | `/api/locations`         | Create a location (`admin`).                                                      |
+| `PATCH`  | `/api/locations/:id`     | Update a location (`admin`).                                                      |
+| `DELETE` | `/api/locations/:id`     | Delete a location, optionally merging bulk stock via `?mergeBulkIntoLocationId=`. |
+
+## Catalog (Models & Serialized Units)
+
+| Method   | Path                  | Description                                                                                                                                        |
+| -------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/models`         | List models with optional filters (`categoryId`, `manufacturerId`, `trackingMode`, `q`, `missingManual`, `missingSpeakerRole`, `includeArchived`). |
+| `GET`    | `/api/models/:id`     | Get model details, units, and attachments (costs redacted for `crew`).                                                                             |
+| `POST`   | `/api/models`         | Create an item model (`admin`).                                                                                                                    |
+| `PATCH`  | `/api/models/:id`     | Update an item model (`admin`).                                                                                                                    |
+| `DELETE` | `/api/models/:id`     | Soft-archive referenced models or hard-delete unreferenced models (`admin`).                                                                       |
+| `GET`    | `/api/units/next-tag` | Preview the next sequential asset tag.                                                                                                             |
+| `GET`    | `/api/units`          | List serialized units with optional filters.                                                                                                       |
+| `GET`    | `/api/units/:id`      | Get unit details by ID or asset tag, including derived location state, children, issues, attachments, and assignments.                             |
+| `POST`   | `/api/units`          | Create a serialized unit with atomic tag allocation and container cycle/depth checks (`admin`).                                                    |
+| `PATCH`  | `/api/units/:id`      | Update a serialized unit, container parent, status, or spec overrides (`admin`).                                                                   |
+| `DELETE` | `/api/units/:id`      | Delete an unreferenced unit (`admin`).                                                                                                             |
+
+## Bulk Stock, Kits, Issues, Activity, Attachments & Legacy Redirects
+
+| Method   | Path                          | Description                                                                               |
+| -------- | ----------------------------- | ----------------------------------------------------------------------------------------- |
+| `GET`    | `/api/bulk-stock`             | List bulk and consumable stock pools.                                                     |
+| `PUT`    | `/api/bulk-stock`             | Upsert a bulk stock pool quantity (`admin`).                                              |
+| `POST`   | `/api/bulk-stock/transfer`    | Transfer bulk stock quantity between locations or containers (`admin`).                   |
+| `POST`   | `/api/bulk-stock/merge`       | Merge two bulk stock pools of the same model, repointing historical event refs (`admin`). |
+| `GET`    | `/api/kits`                   | List reusable gear kits and kit items.                                                    |
+| `GET`    | `/api/kits/:id`               | Get a single kit and its items.                                                           |
+| `POST`   | `/api/kits`                   | Create a kit (`admin`).                                                                   |
+| `PATCH`  | `/api/kits/:id`               | Update a kit and its items (`admin`).                                                     |
+| `DELETE` | `/api/kits/:id`               | Delete a kit (`admin`).                                                                   |
+| `GET`    | `/api/issues`                 | List maintenance/repair issues (`status`, `unitId`).                                      |
+| `POST`   | `/api/issues`                 | Report a unit issue (`admin` or `crew`).                                                  |
+| `PATCH`  | `/api/issues/:id`             | Update or resolve a unit issue (`admin` or `crew`).                                       |
+| `DELETE` | `/api/issues/:id`             | Delete an issue record (`admin`).                                                         |
+| `GET`    | `/api/activity`               | Query audit activity logs (`sensitiveDetails` omitted for `crew`).                        |
+| `POST`   | `/api/models/:id/attachments` | Upload raw-binary attachment on a model (`admin`).                                        |
+| `POST`   | `/api/units/:id/attachments`  | Upload raw-binary attachment on a unit (`crew` permitted for `kind=photo`).               |
+| `POST`   | `/api/events/:id/attachments` | Upload raw-binary attachment on an event (`admin`).                                       |
+| `GET`    | `/api/attachments/:id/file`   | Download or inline-view an attachment with safe MIME/CSP headers.                         |
+| `DELETE` | `/api/attachments/:id`        | Delete an attachment metadata row (`admin`).                                              |
+| `GET`    | `/hardware/:snipeitId`        | Legacy Snipe-IT QR code `302` redirect to `/u/:assetTag`.                                 |
+
+## Events, Packing, Readiness, Conflicts, WebSpeakerSim & Offline Bundles
+
+| Method   | Path                                              | Description                                                                                                                                                                                          |
+| -------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/events`                                     | List events (`gig`, `loan`, `repair`) with optional `status`/`kind` filters.                                                                                                                         |
+| `GET`    | `/api/events/:id`                                 | Get full event details, items, unit assignments, container overrides, and waivers.                                                                                                                   |
+| `POST`   | `/api/events`                                     | Create an event (`admin`).                                                                                                                                                                           |
+| `PATCH`  | `/api/events/:id`                                 | Update event metadata (`admin`).                                                                                                                                                                     |
+| `DELETE` | `/api/events/:id`                                 | Delete an event (`admin`).                                                                                                                                                                           |
+| `POST`   | `/api/events/:id/duplicate`                       | Duplicate an event's planned items and pinned units into a new `planned` event (`admin`).                                                                                                            |
+| `POST`   | `/api/events/:id/transition`                      | Transition event status (`planned -> packing <-> packed -> on_site -> returned`, `on_site -> packing`, `cancelled`) with snapshot materialization, unreturned admin check, and consumable decrement. |
+| `POST`   | `/api/events/:id/items`                           | Add a model/quantity line item to an event (`admin`).                                                                                                                                                |
+| `PATCH`  | `/api/events/:id/items/:itemId`                   | Update event item quantity/notes (`admin`) or bulk packed/returned check-offs (`admin`/`crew`).                                                                                                      |
+| `DELETE` | `/api/events/:id/items/:itemId`                   | Remove an event item (`admin`).                                                                                                                                                                      |
+| `POST`   | `/api/events/:id/apply-kit`                       | Apply a kit's models and pinned units to an event (`admin`).                                                                                                                                         |
+| `POST`   | `/api/events/:id/assignments`                     | Bind/scan a serialized unit onto an event (auto-growing quantity if extra-scanned).                                                                                                                  |
+| `PATCH`  | `/api/events/:id/assignments/:assignmentId`       | Toggle unit packed/returned check-offs within allowed status windows.                                                                                                                                |
+| `DELETE` | `/api/events/:id/assignments/:assignmentId`       | Remove a unit assignment from an event.                                                                                                                                                              |
+| `PUT`    | `/api/events/:id/container-overrides`             | Create or update an `exclude` or `swap` container child override.                                                                                                                                    |
+| `DELETE` | `/api/events/:id/container-overrides/:overrideId` | Remove a container child override.                                                                                                                                                                   |
+| `GET`    | `/api/events/:id/readiness`                       | Compute exact max-flow cable, accessory, power, and wireless RF readiness report.                                                                                                                    |
+| `PUT`    | `/api/events/:id/waivers/:kind`                   | Upsert a requirement waiver on an event (`admin`).                                                                                                                                                   |
+| `DELETE` | `/api/events/:id/waivers/:kind`                   | Delete a requirement waiver on an event (`admin`).                                                                                                                                                   |
+| `GET`    | `/api/events/:id/conflicts`                       | Evaluate sweep-line concurrency, double-bookings, overdue, blocking issues, and loose-bulk warnings.                                                                                                 |
+| `POST`   | `/api/events/:id/wss-import`                      | Import speaker quantities from a WebSpeakerSim `.wss-project.json` file (`admin`).                                                                                                                   |
+| `GET`    | `/api/events/:id/wss-export`                      | Export event speakers into a WebSpeakerSim `.wss-project.json` bundle.                                                                                                                               |
+| `GET`    | `/api/offline/event-bundle/:eventId`              | Download a cost-free read-only venue bundle for offline PWA pinning.                                                                                                                                 |
+
+## AI Enrichment, RF Overview & Valuation
+
+| Method | Path                                    | Description                                                                      |
+| ------ | --------------------------------------- | -------------------------------------------------------------------------------- |
+| `GET`  | `/api/enrichment/proposals`             | List AI enrichment proposals with live 3-way diffs (`admin`).                    |
+| `POST` | `/api/models/:id/proposals`             | Submit an enrichment proposal for a model, superseding prior pending proposals.  |
+| `POST` | `/api/enrichment/proposals/:id/approve` | Approve selected field paths with 3-way `baseUpdatedAt` stale check (`admin`).   |
+| `POST` | `/api/enrichment/proposals/:id/reject`  | Reject a pending enrichment proposal (`admin`).                                  |
+| `GET`  | `/api/rf/overview`                      | Group wireless inventory by `(systemFamily, normalizedBand)` and active events.  |
+| `GET`  | `/api/valuation`                        | Compute exact integer-cent inventory and optional per-event valuation (`admin`). |
