@@ -1,0 +1,317 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+import { describe, expect, it } from 'vitest';
+import type { AssetUnit, BulkStock, ItemModel, Location } from '../types/catalog.js';
+import type {
+  EventContainerOverride,
+  EventItem,
+  EventUnitAssignment,
+  StageEvent,
+} from '../types/events.js';
+import { emptyModelSpecs, emptyVersionedList } from '../types/specs.js';
+import { expandPlannedEventContainers, materializeEventPackSnapshot } from './expand-event.js';
+import { buildContainerTree, MAX_CONTAINER_DEPTH, validateParentAssignment } from './tree.js';
+import { deriveUnitLocation } from './unit-location.js';
+
+function makeModel(id: string, name: string, partial: Partial<ItemModel> = {}): ItemModel {
+  return {
+    id,
+    slug: id,
+    name,
+    modelNumber: null,
+    manufacturerId: null,
+    categoryId: 'cat-1',
+    trackingMode: 'serialized',
+    isContainer: false,
+    isPublic: false,
+    defaultReplacementCostCents: 10000,
+    weightGrams: 1000,
+    imageAttachmentId: null,
+    wssBuiltinSpeakerId: null,
+    specs: emptyModelSpecs(),
+    ports: emptyVersionedList(),
+    requirements: emptyVersionedList(),
+    provides: emptyVersionedList(),
+    providesInternally: emptyVersionedList(),
+    enrichmentStatus: 'unreviewed',
+    archivedAt: null,
+    notes: '',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    ...partial,
+  };
+}
+
+function makeUnit(id: string, modelId: string, partial: Partial<AssetUnit> = {}): AssetUnit {
+  return {
+    id,
+    modelId,
+    assetTag: id,
+    name: null,
+    serial: null,
+    orderNumber: null,
+    parentUnitId: null,
+    mountKind: null,
+    homeLocationId: null,
+    purchaseCostCents: null,
+    purchaseDate: null,
+    supplierId: null,
+    warrantyMonths: null,
+    weightGramsOverride: null,
+    specOverrides: emptyModelSpecs(),
+    status: 'available',
+    notes: '',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    ...partial,
+  };
+}
+
+describe('container tree, cycle guard & rollups', () => {
+  it('rejects self-parenting, cycles, and excessive depth', () => {
+    const u1 = makeUnit('u1', 'm1');
+    const u2 = makeUnit('u2', 'm1', { parentUnitId: 'u1', mountKind: 'mounted' });
+    const map = new Map([
+      ['u1', u1],
+      ['u2', u2],
+    ]);
+
+    expect(validateParentAssignment('u1', 'u1', map).reason).toBe('self_parent');
+    expect(validateParentAssignment('u1', 'u2', map).reason).toBe('cycle');
+    expect(validateParentAssignment('u2', 'u1', map).ok).toBe(true);
+
+    // Build chain of MAX_CONTAINER_DEPTH + 1 units
+    const deepMap = new Map<string, AssetUnit>();
+    for (let i = 0; i <= MAX_CONTAINER_DEPTH; i++) {
+      deepMap.set(
+        `d${i}`,
+        makeUnit(`d${i}`, 'm1', {
+          parentUnitId: i === 0 ? null : `d${i - 1}`,
+          mountKind: i === 0 ? null : 'stored',
+        }),
+      );
+    }
+    deepMap.set('extra', makeUnit('extra', 'm1'));
+    expect(validateParentAssignment('extra', `d${MAX_CONTAINER_DEPTH}`, deepMap).reason).toBe(
+      'max_depth_exceeded',
+    );
+  });
+
+  it('computes recursive weight, value, unit, and bulk rollups', () => {
+    const rackModel = makeModel('m-rack', '4U Rack', {
+      isContainer: true,
+      weightGrams: 5000,
+      defaultReplacementCostCents: 20000,
+    });
+    const rmeModel = makeModel('m-rme', 'RME UFX III', {
+      weightGrams: 3000,
+      defaultReplacementCostCents: 300000,
+    });
+    const xlrModel = makeModel('m-xlr', '25ft XLR', {
+      trackingMode: 'bulk',
+      weightGrams: 400,
+      defaultReplacementCostCents: 2500,
+    });
+
+    const rack = makeUnit('u-rack', 'm-rack');
+    const rme = makeUnit('u-rme', 'm-rme', {
+      parentUnitId: 'u-rack',
+      mountKind: 'mounted',
+      purchaseCostCents: 280000,
+    });
+    const bulk: BulkStock = {
+      id: 'b1',
+      modelId: 'm-xlr',
+      locationId: null,
+      containerUnitId: 'u-rack',
+      quantity: 4,
+      notes: '',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+
+    const modelsById = new Map([
+      ['m-rack', rackModel],
+      ['m-rme', rmeModel],
+      ['m-xlr', xlrModel],
+    ]);
+    const tree = buildContainerTree([rack, rme], [bulk], modelsById);
+    expect(tree).toHaveLength(1);
+    expect(tree[0].rollups).toEqual({
+      unitCount: 2,
+      bulkItemCount: 4,
+      totalWeightGrams: 5000 + 3000 + 4 * 400,
+      missingWeightCount: 0,
+      totalValueCents: 20000 + 280000 + 4 * 2500,
+    });
+  });
+});
+
+describe('deriveUnitLocation', () => {
+  it('prioritizes active event over container over home location', () => {
+    const loc: Location = {
+      id: 'loc-1',
+      name: 'Studio',
+      parentLocationId: null,
+      notes: '',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const rack = makeUnit('u-rack', 'm-rack', { homeLocationId: 'loc-1' });
+    const rme = makeUnit('u-rme', 'm-rme', { parentUnitId: 'u-rack', mountKind: 'mounted' });
+    const ev: StageEvent = {
+      id: 'ev-1',
+      name: 'Show',
+      eventKind: 'gig',
+      venue: '',
+      address: '',
+      client: '',
+      contactName: '',
+      contactPhone: '',
+      startAt: '2026-06-10T10:00:00.000Z',
+      endAt: '2026-06-10T18:00:00.000Z',
+      loadOutAt: null,
+      returnAt: null,
+      status: 'on_site',
+      packingSnapshotAt: null,
+      notes: '',
+      crewNotes: '',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const assignment: EventUnitAssignment = {
+      id: 'a-1',
+      eventId: 'ev-1',
+      eventItemId: 'ei-1',
+      unitId: 'u-rme',
+      bindingMode: 'container_child',
+      packContainerUnitId: 'u-rack',
+      overrideBlockingIssue: false,
+      packedAt: '2026-06-10T09:00:00.000Z',
+      returnedAt: null,
+    };
+
+    const onSite = deriveUnitLocation(rme, {
+      unitsById: new Map([
+        ['u-rack', rack],
+        ['u-rme', rme],
+      ]),
+      locationsById: new Map([['loc-1', loc]]),
+      eventsById: new Map([['ev-1', ev]]),
+      assignments: [assignment],
+    });
+    expect(onSite.state).toBe('on_site');
+    expect(onSite.containerChain.map((c) => c.id)).toEqual(['u-rack']);
+    expect(onSite.homeLocation?.name).toBe('Studio');
+  });
+});
+
+describe('expandPlannedEventContainers & idempotent materializeEventPackSnapshot', () => {
+  it('respects exclude/swap overrides and is idempotent on re-entry', () => {
+    const kitCase = makeUnit('u-case', 'm-case');
+    const mic1 = makeUnit('u-mic1', 'm-mic', { parentUnitId: 'u-case', mountKind: 'stored' });
+    const mic2 = makeUnit('u-mic2', 'm-mic', { parentUnitId: 'u-case', mountKind: 'stored' });
+    const spareMic = makeUnit('u-spare', 'm-mic');
+    const trunkBulk: BulkStock = {
+      id: 'b-xlr',
+      modelId: 'm-xlr',
+      locationId: null,
+      containerUnitId: 'u-case',
+      quantity: 4,
+      notes: '',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+
+    const baseItems: EventItem[] = [
+      {
+        id: 'ei-case',
+        eventId: 'ev-1',
+        modelId: 'm-case',
+        quantity: 1,
+        packedQuantity: 0,
+        returnedQuantity: 0,
+        packContainerUnitId: null,
+        source: 'manual',
+        parentEventItemId: null,
+        sourceBulkStockId: null,
+        notes: '',
+        createdAt: '2026-06-01T00:00:00.000Z',
+      },
+    ];
+    const baseAssignments: EventUnitAssignment[] = [
+      {
+        id: 'a-case',
+        eventId: 'ev-1',
+        eventItemId: 'ei-case',
+        unitId: 'u-case',
+        bindingMode: 'pinned',
+        packContainerUnitId: null,
+        overrideBlockingIssue: false,
+        packedAt: null,
+        returnedAt: null,
+      },
+    ];
+    const overrides: EventContainerOverride[] = [
+      {
+        id: 'ov-1',
+        eventId: 'ev-1',
+        targetUnitId: 'u-mic1',
+        targetBulkStockId: null,
+        action: 'exclude',
+        replacementUnitId: null,
+        reason: 'Not needed',
+        createdAt: '2026-06-01T00:00:00.000Z',
+      },
+      {
+        id: 'ov-2',
+        eventId: 'ev-1',
+        targetUnitId: 'u-mic2',
+        targetBulkStockId: null,
+        action: 'swap',
+        replacementUnitId: 'u-spare',
+        reason: 'Using spare',
+        createdAt: '2026-06-01T00:00:00.000Z',
+      },
+    ];
+
+    const expanded = expandPlannedEventContainers({
+      eventId: 'ev-1',
+      eventItems: baseItems,
+      assignments: baseAssignments,
+      overrides,
+      units: [kitCase, mic1, mic2, spareMic],
+      bulkStock: [trunkBulk],
+    });
+    expect(expanded.childUnits.map((c) => c.unit.id)).toEqual(['u-spare']);
+    expect(expanded.childBulk.map((b) => b.bulkStock.id)).toEqual(['b-xlr']);
+
+    const snap1 = materializeEventPackSnapshot(
+      {
+        eventId: 'ev-1',
+        eventItems: baseItems,
+        assignments: baseAssignments,
+        overrides,
+        units: [kitCase, mic1, mic2, spareMic],
+        bulkStock: [trunkBulk],
+      },
+      '2026-06-05T10:00:00.000Z',
+    );
+    expect(snap1.newEventItems).toHaveLength(2);
+    expect(snap1.newAssignments).toHaveLength(1);
+
+    // Re-materializing with already-present rows produces zero duplicates (P2.3)
+    const snap2 = materializeEventPackSnapshot(
+      {
+        eventId: 'ev-1',
+        eventItems: [...baseItems, ...snap1.newEventItems],
+        assignments: [...baseAssignments, ...snap1.newAssignments],
+        overrides,
+        units: [kitCase, mic1, mic2, spareMic],
+        bulkStock: [trunkBulk],
+      },
+      '2026-06-05T10:05:00.000Z',
+    );
+    expect(snap2.newEventItems).toHaveLength(0);
+    expect(snap2.newAssignments).toHaveLength(0);
+  });
+});

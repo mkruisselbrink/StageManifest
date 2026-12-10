@@ -103,3 +103,71 @@ export {
   type CatalogFilterContext,
   type CatalogFilterQuery,
 } from './specs/facet-filter.js';
+
+export {
+  MAX_CONTAINER_DEPTH,
+  buildContainerTree,
+  validateParentAssignment,
+  type ContainerRollups,
+  type ContainerTreeNode,
+  type ParentAssignmentValidation,
+} from './containers/tree.js';
+export {
+  deriveUnitLocation,
+  type DerivedUnitLocation,
+  type DerivedUnitLocationState,
+  type UnitLocationContext,
+} from './containers/unit-location.js';
+export {
+  expandPlannedEventContainers,
+  materializeEventPackSnapshot,
+  type EventContainerExpansion,
+  type ExpandEventContainersInput,
+  type ExpandedChildBulk,
+  type ExpandedChildUnit,
+  type MaterializedPackSnapshot,
+} from './containers/expand-event.js';
+
+export {
+  REQUIREMENT_VOCABULARY,
+  getRequirementLabel,
+  isValidRequirementKind,
+  wirelessIemTxKind,
+  wirelessMicRxKind,
+  type RequirementKindDefinition,
+} from './readiness/vocabulary.js';
+export {
+  solveBipartiteAllocation,
+  type BipartiteAllocationResult,
+  type FlowAllocation,
+  type FlowDemandNode,
+  type FlowSupplyNode,
+} from './readiness/max-flow.js';
+export {
+  solveEventReadiness,
+  type EventReadinessReport,
+  type ReadinessCandidateModel,
+  type RequirementReadinessItem,
+  type SolveEventReadinessInput,
+} from './readiness/solver.js';
+
+export {
+  maxConcurrentDemand,
+  type ConcurrentDemandResult,
+  type DemandInterval,
+} from './availability/sweep-line.js';
+export {
+  ALLOWED_EVENT_TRANSITIONS,
+  canTransitionEventStatus,
+  canWritePackedCheckoffs,
+  canWriteReturnCheckoffs,
+  validateEventTransition,
+  type EventTransitionValidation,
+  type IncompleteCheckoffItem,
+} from './availability/state-machine.js';
+export {
+  evaluateEventConflicts,
+  type ConflictSeverity,
+  type EvaluateEventConflictsInput,
+  type EventConflict,
+} from './availability/conflicts.js';

@@ -1,0 +1,302 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * Event availability & conflict evaluator combining sweep-line concurrency (`C1`),
+ * raw-end overdue checks (`P9`), container exclusions (`A4`), blocking issues, and
+ * non-blocking loose-bulk trunk warnings (`N6`).
+ */
+
+import { expandPlannedEventContainers } from '../containers/expand-event.js';
+import { effectiveEventWindow, windowsOverlap } from '../dates.js';
+import type { AssetUnit, BulkStock, ItemModel, UnitIssue } from '../types/catalog.js';
+import type {
+  EventContainerOverride,
+  EventItem,
+  EventUnitAssignment,
+  StageEvent,
+} from '../types/events.js';
+import { maxConcurrentDemand, type DemandInterval } from './sweep-line.js';
+
+/** Severity of an event availability finding. */
+export type ConflictSeverity = 'error' | 'warning';
+
+/** Structured availability or health conflict on an event. */
+export interface EventConflict {
+  readonly kind:
+    | 'unit_double_booked'
+    | 'model_stock_shortfall'
+    | 'unit_unavailable_status'
+    | 'unit_open_issue'
+    | 'event_overdue'
+    | 'loose_bulk_requires_trunk';
+  readonly severity: ConflictSeverity;
+  readonly message: string;
+  readonly modelId?: string;
+  readonly unitId?: string;
+  readonly conflictingEventIds?: readonly string[];
+  readonly peakDemand?: number;
+  readonly availableSupply?: number;
+}
+
+/** Inputs required by `evaluateEventConflicts`. */
+export interface EvaluateEventConflictsInput {
+  readonly targetEventId: string;
+  readonly nowIso: string;
+  readonly turnaroundBufferHours?: number;
+  readonly events: readonly StageEvent[];
+  readonly eventItems: readonly EventItem[];
+  readonly assignments: readonly EventUnitAssignment[];
+  readonly containerOverrides: readonly EventContainerOverride[];
+  readonly models: readonly ItemModel[];
+  readonly units: readonly AssetUnit[];
+  readonly bulkStock: readonly BulkStock[];
+  readonly issues: readonly UnitIssue[];
+}
+
+function isReservingStatus(status: StageEvent['status']): boolean {
+  return (
+    status === 'planned' || status === 'packing' || status === 'packed' || status === 'on_site'
+  );
+}
+
+/**
+ * Evaluates all unit-level, model-level (sweep-line), health, overdue, and loose-bulk
+ * conflicts for `targetEventId` at injected `nowIso`.
+ */
+export function evaluateEventConflicts(input: EvaluateEventConflictsInput): EventConflict[] {
+  const targetEvent = input.events.find((e) => e.id === input.targetEventId);
+  if (!targetEvent || !isReservingStatus(targetEvent.status)) {
+    return [];
+  }
+
+  const bufferHours = input.turnaroundBufferHours ?? 0;
+  const targetWin = effectiveEventWindow(targetEvent, input.nowIso, bufferHours);
+  const conflicts: EventConflict[] = [];
+
+  if (targetWin.isOverdue) {
+    conflicts.push({
+      kind: 'event_overdue',
+      severity: 'warning',
+      message: `Event "${targetEvent.name}" is past its scheduled return time (${targetWin.rawEnd}).`,
+    });
+  }
+
+  const modelsById = new Map<string, ItemModel>(input.models.map((m) => [m.id, m]));
+  const unitsById = new Map<string, AssetUnit>(input.units.map((u) => [u.id, u]));
+
+  const openIssuesByUnit = new Map<string, UnitIssue[]>();
+  for (const iss of input.issues) {
+    if (iss.status !== 'open') continue;
+    const list = openIssuesByUnit.get(iss.unitId) ?? [];
+    list.push(iss);
+    openIssuesByUnit.set(iss.unitId, list);
+  }
+
+  // Collect effective unit bindings & model demands per active overlapping event.
+  const activeEvents = input.events.filter((e) => isReservingStatus(e.status));
+  const eventWindowById = new Map<string, ReturnType<typeof effectiveEventWindow>>();
+  const overlappingEvents: StageEvent[] = [];
+
+  for (const ev of activeEvents) {
+    const win = effectiveEventWindow(ev, input.nowIso, bufferHours);
+    eventWindowById.set(ev.id, win);
+    if (
+      ev.id === targetEvent.id ||
+      windowsOverlap(targetWin.start, targetWin.effectiveEnd, win.start, win.effectiveEnd)
+    ) {
+      overlappingEvents.push(ev);
+    }
+  }
+
+  // Per event, collect effective unitIds and model demand quantities (including planned container children).
+  const unitEventWindows = new Map<
+    string,
+    Array<{ eventId: string; start: string; end: string }>
+  >();
+  const modelIntervals = new Map<string, DemandInterval[]>();
+  const targetLooseBulkDemand = new Map<string, number>();
+  const targetBoundUnits = new Map<string, EventUnitAssignment | null>();
+
+  for (const ev of overlappingEvents) {
+    const win = eventWindowById.get(ev.id)!;
+    const evItems = input.eventItems.filter((i) => i.eventId === ev.id);
+    const evAssignments = input.assignments.filter((a) => a.eventId === ev.id);
+    const evOverrides = input.containerOverrides.filter((o) => o.eventId === ev.id);
+
+    const demandByModel = new Map<string, number>();
+    const unitIds = new Set<string>();
+
+    for (const a of evAssignments) {
+      unitIds.add(a.unitId);
+      if (ev.id === targetEvent.id) {
+        targetBoundUnits.set(a.unitId, a);
+      }
+    }
+
+    for (const item of evItems) {
+      demandByModel.set(item.modelId, (demandByModel.get(item.modelId) ?? 0) + item.quantity);
+      const model = modelsById.get(item.modelId);
+      if (
+        ev.id === targetEvent.id &&
+        model &&
+        model.trackingMode !== 'serialized' &&
+        item.source !== 'container_child'
+      ) {
+        targetLooseBulkDemand.set(
+          item.modelId,
+          (targetLooseBulkDemand.get(item.modelId) ?? 0) + item.quantity,
+        );
+      }
+    }
+
+    if (ev.status === 'planned') {
+      const expanded = expandPlannedEventContainers({
+        eventId: ev.id,
+        eventItems: evItems,
+        assignments: evAssignments,
+        overrides: evOverrides,
+        units: input.units,
+        bulkStock: input.bulkStock,
+      });
+      for (const cu of expanded.childUnits) {
+        unitIds.add(cu.unit.id);
+        demandByModel.set(cu.unit.modelId, (demandByModel.get(cu.unit.modelId) ?? 0) + 1);
+        if (ev.id === targetEvent.id && !targetBoundUnits.has(cu.unit.id)) {
+          targetBoundUnits.set(cu.unit.id, null);
+        }
+      }
+      for (const cb of expanded.childBulk) {
+        demandByModel.set(
+          cb.bulkStock.modelId,
+          (demandByModel.get(cb.bulkStock.modelId) ?? 0) + cb.bulkStock.quantity,
+        );
+      }
+    }
+
+    for (const uid of unitIds) {
+      const list = unitEventWindows.get(uid) ?? [];
+      list.push({ eventId: ev.id, start: win.start, end: win.effectiveEnd });
+      unitEventWindows.set(uid, list);
+    }
+
+    for (const [modelId, quantity] of demandByModel.entries()) {
+      const list = modelIntervals.get(modelId) ?? [];
+      list.push({ eventId: ev.id, start: win.start, end: win.effectiveEnd, quantity });
+      modelIntervals.set(modelId, list);
+    }
+  }
+
+  // 1. Unit double-booking, health status, and open issue checks for target event's bound units.
+  for (const [unitId, assignment] of targetBoundUnits.entries()) {
+    const unit = unitsById.get(unitId);
+    const occurrences = unitEventWindows.get(unitId) ?? [];
+    const conflictingIds = occurrences
+      .filter(
+        (o) =>
+          o.eventId !== targetEvent.id &&
+          windowsOverlap(targetWin.start, targetWin.effectiveEnd, o.start, o.end),
+      )
+      .map((o) => o.eventId);
+
+    if (conflictingIds.length > 0) {
+      conflicts.push({
+        kind: 'unit_double_booked',
+        severity: 'error',
+        unitId,
+        modelId: unit?.modelId,
+        conflictingEventIds: conflictingIds,
+        message: `Unit ${unit?.assetTag ?? unitId} is already reserved on overlapping event(s).`,
+      });
+    }
+
+    if (unit && unit.status !== 'available') {
+      conflicts.push({
+        kind: 'unit_unavailable_status',
+        severity: 'error',
+        unitId,
+        modelId: unit.modelId,
+        message: `Unit ${unit.assetTag} has status "${unit.status}".`,
+      });
+    }
+
+    const unitIssues = openIssuesByUnit.get(unitId) ?? [];
+    for (const iss of unitIssues) {
+      const isBlocking =
+        iss.severity === 'blocking' && !(assignment?.overrideBlockingIssue ?? false);
+      conflicts.push({
+        kind: 'unit_open_issue',
+        severity: isBlocking ? 'error' : 'warning',
+        unitId,
+        modelId: unit?.modelId,
+        message: `Unit ${unit?.assetTag ?? unitId} has open ${iss.severity} issue: ${iss.title}`,
+      });
+    }
+  }
+
+  // 2. Model-level exact sweep-line stock shortfall checks (C1).
+  const targetModelIds = new Set<string>();
+  for (const [modelId, ivs] of modelIntervals.entries()) {
+    if (ivs.some((iv) => iv.eventId === targetEvent.id)) {
+      targetModelIds.add(modelId);
+    }
+  }
+
+  for (const modelId of targetModelIds) {
+    const model = modelsById.get(modelId);
+    if (!model) continue;
+
+    let supply = 0;
+    if (model.trackingMode === 'serialized') {
+      for (const u of input.units) {
+        if (u.modelId !== modelId || u.status !== 'available') continue;
+        const hasBlocking = (openIssuesByUnit.get(u.id) ?? []).some(
+          (iss) => iss.severity === 'blocking',
+        );
+        if (!hasBlocking) supply++;
+      }
+    } else {
+      for (const pool of input.bulkStock) {
+        if (pool.modelId === modelId) supply += pool.quantity;
+      }
+    }
+
+    const sweep = maxConcurrentDemand(
+      modelIntervals.get(modelId) ?? [],
+      targetWin.start,
+      targetWin.effectiveEnd,
+    );
+
+    if (sweep.peakDemand > supply) {
+      conflicts.push({
+        kind: 'model_stock_shortfall',
+        severity: 'error',
+        modelId,
+        peakDemand: sweep.peakDemand,
+        availableSupply: supply,
+        conflictingEventIds: sweep.peakEventIds.filter((id) => id !== targetEvent.id),
+        message: `${model.name}: peak concurrent demand (${sweep.peakDemand}) exceeds available stock (${supply}).`,
+      });
+    }
+
+    // Non-blocking warning if loose bulk demand exceeds non-container stock (N6).
+    const looseDemand = targetLooseBulkDemand.get(modelId) ?? 0;
+    if (looseDemand > 0 && model.trackingMode !== 'serialized') {
+      const looseSupply = input.bulkStock
+        .filter((b) => b.modelId === modelId && b.containerUnitId === null)
+        .reduce((sum, b) => sum + b.quantity, 0);
+      if (looseDemand > looseSupply && looseDemand <= supply) {
+        conflicts.push({
+          kind: 'loose_bulk_requires_trunk',
+          severity: 'warning',
+          modelId,
+          peakDemand: looseDemand,
+          availableSupply: looseSupply,
+          message: `${model.name}: loose demand (${looseDemand}) exceeds loose stock (${looseSupply}); requires pulling from a container/trunk.`,
+        });
+      }
+    }
+  }
+
+  return conflicts;
+}
