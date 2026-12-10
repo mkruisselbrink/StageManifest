@@ -19,7 +19,9 @@
     "test:coverage": "vitest run --coverage",
     "cli": "node --import ./tools/register-ts-js.mjs packages/server/src/cli.ts",
     "server": "node --import ./tools/register-ts-js.mjs packages/server/src/cli.ts serve",
-    "verify:snipeit": "node --import ./tools/register-ts-js.mjs tools/verify-snipeit.ts"
+    "mcp": "node --import ./tools/register-ts-js.mjs packages/mcp/src/mcp-server.ts",
+    "verify:snipeit": "node --import ./tools/register-ts-js.mjs tools/verify-snipeit.ts",
+    "verify:wss": "node --import ./tools/register-ts-js.mjs tools/verify-wss.ts"
   },
   "engines": {
     "node": ">=26.0.0 <27.0.0"
