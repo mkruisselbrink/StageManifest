@@ -5,10 +5,12 @@
   "license": "MIT",
   "type": "module",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "app"
   ],
   "scripts": {
     "typecheck": "npm --workspaces --if-present run typecheck && tsc --noEmit -p tools/tsconfig.json",
+    "build:app": "npm --workspace @stagemanifest/app run build",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
