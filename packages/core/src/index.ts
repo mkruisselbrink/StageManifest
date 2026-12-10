@@ -171,3 +171,49 @@ export {
   type EvaluateEventConflictsInput,
   type EventConflict,
 } from './availability/conflicts.js';
+
+export {
+  buildRfOverview,
+  type BuildRfOverviewInput,
+  type RfBandGroup,
+  type RfUnitEntry,
+} from './rf/rf-overview.js';
+export {
+  computeEventValuation,
+  computeInventoryValuation,
+  type CategoryValuationRow,
+  type InventoryValuationReport,
+  type MissingCostAuditItem,
+} from './valuation/valuation.js';
+export { applyApprovedEnrichment, computeEnrichmentDiff } from './enrichment/diff.js';
+
+export {
+  WSS_BUILTIN_SPEAKERS,
+  type AcousticProfileSummary,
+  type PolarSliceCurve,
+  type WssBalloonSymmetry,
+  type WssBuiltinSpeakerInfo,
+  type WssDirectivityBalloonJson,
+  type WssPointSource,
+  type WssProjectBundle,
+  type WssProjectScene,
+  type WssSpeakerJson,
+  type WssSubArray,
+} from './wss/wss-types.js';
+export { buildAcousticProfileSummary, parseWssSpeakerJson } from './wss/wss-speaker-parser.js';
+export { createGoldenWssProjectTemplate } from './wss/golden-scene-template.js';
+export {
+  parseWssProjectSpeakers,
+  type WssImportedSpeakerTally,
+  type WssProjectImportResult,
+} from './wss/wss-project-import.js';
+export {
+  buildWssProjectFromEvent,
+  type EventSpeakerExportItem,
+  type SkippedExportSpeaker,
+  type WssProjectExportOptions,
+  type WssProjectExportResult,
+} from './wss/wss-project-export.js';
+
+export { parseScannedCode, type ParsedScannedCode } from './labels/parse-code.js';
+export { encodeCode128Widths, renderCode128Svg, type Code128SvgOptions } from './labels/code128.js';
