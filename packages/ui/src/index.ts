@@ -24,3 +24,4 @@ export { SmConfirmDialog } from './sm-confirm-dialog.js';
 export { SmAttachmentManager } from './sm-attachment-manager.js';
 export { SmSpecFilterBar } from './sm-spec-filter-bar.js';
 export { SmInterconnectEditor } from './sm-interconnect-editor.js';
+export { SmConnectorMultiPicker } from './sm-connector-multi-picker.js';

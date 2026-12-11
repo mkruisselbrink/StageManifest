@@ -116,7 +116,36 @@ export function registerIssueAndAttachmentRoutes(router: Router): void {
       .map(mapUnitIssueRow);
     if (status) rows = rows.filter((r) => r.status === status);
     if (unitId) rows = rows.filter((r) => r.unitId === unitId);
-    sendJson(ctx.res, 200, { issues: rows });
+
+    const activeEventLinks = ctx.db.all<{
+      unit_id: string;
+      event_id: string;
+      event_name: string;
+      start_at: string;
+      status: string;
+    }>(
+      `SELECT DISTINCT a.unit_id, e.id AS event_id, e.name AS event_name, e.start_at, e.status
+       FROM event_unit_assignments a
+       JOIN events e ON e.id = a.event_id
+       WHERE e.status IN ('planned', 'packing', 'packed', 'on_site')
+       ORDER BY e.start_at ASC`,
+    );
+    const affectedEventsByUnitId: Record<
+      string,
+      Array<{ id: string; name: string; startAt: string; status: string }>
+    > = {};
+    for (const row of activeEventLinks) {
+      const list = affectedEventsByUnitId[row.unit_id] ?? [];
+      list.push({
+        id: row.event_id,
+        name: row.event_name,
+        startAt: row.start_at,
+        status: row.status,
+      });
+      affectedEventsByUnitId[row.unit_id] = list;
+    }
+
+    sendJson(ctx.res, 200, { issues: rows, affectedEventsByUnitId });
   });
 
   router.post('/api/issues', async (ctx) => {

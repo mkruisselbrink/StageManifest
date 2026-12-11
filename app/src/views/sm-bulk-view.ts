@@ -9,12 +9,28 @@
 import type { BulkStock } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
-import { html, LitElement } from 'lit';
+import { css, html, LitElement } from 'lit';
 import { navigateTo } from '../router.js';
+
+const bulkCss = css`
+  .link-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--sm-accent);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+  }
+  .link-btn:hover {
+    text-decoration: underline;
+  }
+`;
 
 /** Bulk and consumable stock pool management view (`<sm-bulk-view>`). */
 export class SmBulkView extends LitElement {
-  public static override styles = [baseControlStyles];
+  public static override styles = [baseControlStyles, bulkCss];
 
   public static override properties = {
     store: { attribute: false },
@@ -112,6 +128,18 @@ export class SmBulkView extends LitElement {
     const locById = new Map(s.locations.map((l) => [l.id, l.name]));
     const unitById = new Map(s.units.map((u) => [u.id, u]));
     const bulkModels = s.models.filter((m) => m.trackingMode !== 'serialized');
+    const totalsByModel = new Map<string, { qty: number; pools: number }>();
+    for (const pool of s.bulkStock) {
+      const cur = totalsByModel.get(pool.modelId) ?? { qty: 0, pools: 0 };
+      cur.qty += pool.quantity;
+      cur.pools += 1;
+      totalsByModel.set(pool.modelId, cur);
+    }
+    const sortedPools = [...s.bulkStock].sort((a, b) =>
+      (modelById.get(a.modelId)?.name ?? a.modelId).localeCompare(
+        modelById.get(b.modelId)?.name ?? b.modelId,
+      ),
+    );
 
     return html`
       <div
@@ -153,8 +181,9 @@ export class SmBulkView extends LitElement {
             </tr>
           </thead>
           <tbody>
-            ${s.bulkStock.map((pool) => {
+            ${sortedPools.map((pool) => {
               const m = modelById.get(pool.modelId);
+              const totals = totalsByModel.get(pool.modelId);
               const holder = pool.locationId
                 ? (locById.get(pool.locationId) ?? pool.locationId)
                 : pool.containerUnitId
@@ -163,19 +192,38 @@ export class SmBulkView extends LitElement {
               return html`
                 <tr>
                   <td>
-                    <div
-                      style="display:flex;align-items:center;gap:0.6rem;cursor:pointer"
-                      @click=${() => m && navigateTo(`/models/${encodeURIComponent(m.id)}`)}
-                    >
+                    <div style="display:flex;align-items:center;gap:0.6rem">
                       <sm-thumbnail
                         attachment-id=${m?.imageAttachmentId ?? ''}
                         label=${m?.name ?? pool.modelId}
                         size="sm"
                       ></sm-thumbnail>
-                      <strong>${m?.name ?? pool.modelId}</strong>
+                      <div>
+                        <button
+                          type="button"
+                          class="link-btn"
+                          @click=${() => m && navigateTo(`/models/${encodeURIComponent(m.id)}`)}
+                        >
+                          ${m?.name ?? pool.modelId}
+                        </button>
+                        ${
+                          totals && totals.pools > 1
+                            ? html`<div
+                                class="tabular"
+                                style="font-size:0.78rem;color:var(--sm-text-muted)"
+                              >
+                                Model total: ${totals.qty} across ${totals.pools} pools
+                              </div>`
+                            : ''
+                        }
+                      </div>
                     </div>
                   </td>
-                  <td><span class="badge">${m?.trackingMode ?? 'bulk'}</span></td>
+                  <td>
+                    <span class="badge">
+                      ${m?.trackingMode === 'consumable' ? 'Consumable' : 'Bulk'}
+                    </span>
+                  </td>
                   <td>${holder}</td>
                   <td class="tabular"><strong>${pool.quantity}</strong></td>
                   ${

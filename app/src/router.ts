@@ -20,7 +20,11 @@ export type AppRoute =
     }
   | { readonly name: 'unit-detail'; readonly idOrTag: string }
   | { readonly name: 'bulk' }
-  | { readonly name: 'containers' }
+  | {
+      readonly name: 'containers';
+      readonly labels?: boolean;
+      readonly unitIds?: readonly string[];
+    }
   | { readonly name: 'kits' }
   | { readonly name: 'events' }
   | { readonly name: 'event-detail'; readonly eventId: string }
@@ -61,7 +65,20 @@ export function parseAppRoute(pathname: string, search = ''): AppRoute {
   if (unitIdMatch) return { name: 'unit-detail', idOrTag: decodeURIComponent(unitIdMatch[1]) };
 
   if (clean === '/bulk') return { name: 'bulk' };
-  if (clean === '/containers') return { name: 'containers' };
+  if (clean === '/containers') {
+    const unitsParam = params.get('units');
+    const unitIds = unitsParam
+      ? unitsParam
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : undefined;
+    return {
+      name: 'containers',
+      labels: params.get('labels') === '1' || Boolean(unitIds?.length),
+      unitIds,
+    };
+  }
   if (clean === '/kits') return { name: 'kits' };
   if (clean === '/events') return { name: 'events' };
   const eventMatch = /^\/events\/([^/]+)$/.exec(clean);

@@ -27,10 +27,12 @@ export class SmTagScannerInput extends LitElement {
 
   public static override properties = {
     placeholder: { type: String },
+    buttonLabel: { type: String, attribute: 'button-label' },
     disabled: { type: Boolean },
   };
 
   public placeholder = 'Scan barcode or type asset tag (e.g. 00042) and press Enter…';
+  public buttonLabel = 'Scan';
   public disabled = false;
 
   private rawValue = '';
@@ -65,7 +67,9 @@ export class SmTagScannerInput extends LitElement {
             this.rawValue = (e.target as HTMLInputElement).value;
           }}
         />
-        <button type="submit" class="btn btn-primary" ?disabled=${this.disabled}>Scan</button>
+        <button type="submit" class="btn btn-primary" ?disabled=${this.disabled}>
+          ${this.buttonLabel}
+        </button>
       </form>
     `;
   }

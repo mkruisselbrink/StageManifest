@@ -1,9 +1,20 @@
 // Copyright (C) 2026 StageManifest Contributors
 // SPDX-License-Identifier: MIT
 
-/** Sidebar panels for `<sm-unit-detail-view>`: contained children, issues, and photos. */
+/**
+ * Sidebar panels for `<sm-unit-detail-view>`: contained children, unit issues
+ * with inline `+ Report Issue` modal (admin & crew), photos/files, and collapsible
+ * per-unit Activity Timeline.
+ */
 
-import type { AssetUnit, Attachment, AttachmentKind, UnitIssue } from '@stagemanifest/core';
+import type {
+  ActivityLog,
+  AssetUnit,
+  Attachment,
+  AttachmentKind,
+  IssueSeverity,
+  UnitIssue,
+} from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
@@ -16,14 +27,30 @@ const sideCss = css`
     padding: 0;
     color: var(--sm-accent);
     cursor: pointer;
+    font: inherit;
     font-weight: 600;
+    text-align: left;
   }
   .link-btn:hover {
     text-decoration: underline;
   }
+  .act-row {
+    padding: 0.4rem 0;
+    border-bottom: 1px solid var(--sm-border);
+    font-size: 0.84rem;
+  }
+  .act-row:last-child {
+    border-bottom: none;
+  }
+  details > summary {
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 1rem;
+    user-select: none;
+  }
 `;
 
-/** Unit detail sidebar displaying child units, open issues, and attachments. */
+/** Unit detail sidebar displaying child units, issues + report modal, photos, and activity. */
 export class SmUnitSidebar extends LitElement {
   public static override styles = [baseControlStyles, sideCss];
 
@@ -36,6 +63,14 @@ export class SmUnitSidebar extends LitElement {
     attachments: { attribute: false },
     isAdmin: { type: Boolean },
     uploading: { state: true },
+    showReportIssue: { state: true },
+    issueTitle: { state: true },
+    issueSeverity: { state: true },
+    issueDescription: { state: true },
+    submittingIssue: { state: true },
+    activity: { state: true },
+    activityLoaded: { state: true },
+    activityLoading: { state: true },
   };
 
   public store!: AppStateStore;
@@ -45,7 +80,75 @@ export class SmUnitSidebar extends LitElement {
   public issues: readonly UnitIssue[] = [];
   public attachments: readonly Attachment[] = [];
   public isAdmin = false;
+
   private uploading = false;
+  private showReportIssue = false;
+  private issueTitle = '';
+  private issueSeverity: IssueSeverity = 'warning';
+  private issueDescription = '';
+  private submittingIssue = false;
+  private activity: readonly ActivityLog[] = [];
+  private activityLoaded = false;
+  private activityLoading = false;
+
+  protected override willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has('unitId')) {
+      this.activity = [];
+      this.activityLoaded = false;
+    }
+  }
+
+  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
+    this.dispatchEvent(
+      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
+    );
+  }
+
+  private async loadActivity(): Promise<void> {
+    if (this.state.offlineMode || !this.unitId) return;
+    this.activityLoading = true;
+    try {
+      const qs = new URLSearchParams({
+        entityType: 'unit',
+        entityId: this.unitId,
+        limit: '25',
+      }).toString();
+      const res = await this.store.client.listActivity(qs);
+      this.activity = res.activity;
+      this.activityLoaded = true;
+    } catch {
+      this.activity = [];
+    } finally {
+      this.activityLoading = false;
+    }
+  }
+
+  private async handleReportIssue(e: Event): Promise<void> {
+    e.preventDefault();
+    if (!this.issueTitle.trim() || !this.unitId) return;
+    this.submittingIssue = true;
+    try {
+      await this.store.client.createIssue({
+        unitId: this.unitId,
+        title: this.issueTitle.trim(),
+        severity: this.issueSeverity,
+        description: this.issueDescription.trim(),
+        markNeedsRepair: this.issueSeverity === 'blocking',
+      });
+      this.showReportIssue = false;
+      this.issueTitle = '';
+      this.issueDescription = '';
+      this.issueSeverity = 'warning';
+      this.activityLoaded = false;
+      await this.store.refreshAll();
+      this.dispatchEvent(new CustomEvent('sm-unit-refresh', { bubbles: true, composed: true }));
+      this.emitToast('Issue reported', 'success');
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Failed to report issue', 'error');
+    } finally {
+      this.submittingIssue = false;
+    }
+  }
 
   private async handleUpload(
     e: CustomEvent<{
@@ -73,6 +176,8 @@ export class SmUnitSidebar extends LitElement {
 
   protected override render() {
     const modelNamesById = new Map(this.state.models.map((m) => [m.id, m.name]));
+    const canReport = !this.state.offlineMode;
+
     return html`
       <div style="display:flex;flex-direction:column;gap:1rem">
         <section class="card">
@@ -105,21 +210,58 @@ export class SmUnitSidebar extends LitElement {
         </section>
 
         <section class="card">
-          <h2 style="margin:0 0 0.6rem;font-size:1rem">Unit Issues (${this.issues.length})</h2>
+          <div
+            style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.6rem"
+          >
+            <h2 style="margin:0;font-size:1rem">Unit Issues (${this.issues.length})</h2>
+            ${
+              canReport
+                ? html`<button
+                    type="button"
+                    class="btn btn-sm"
+                    @click=${() => (this.showReportIssue = true)}
+                  >
+                    + Report Issue
+                  </button>`
+                : ''
+            }
+          </div>
           ${
             this.issues.length === 0
               ? html`<div style="color:var(--sm-text-muted);font-size:0.86rem">No issues.</div>`
               : this.issues.map(
                   (i) => html`
                     <div
-                      style="display:flex;justify-content:space-between;align-items:center;padding:0.35rem 0;border-bottom:1px solid var(--sm-border)"
+                      style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;padding:0.35rem 0;border-bottom:1px solid var(--sm-border)"
                     >
-                      <span>${i.title}</span>
-                      <span
-                        class="badge ${i.status === 'resolved' ? 'badge-success' : 'badge-warning'}"
-                      >
-                        ${i.status}
-                      </span>
+                      <div>
+                        <div>${i.title}</div>
+                        ${
+                          i.description
+                            ? html`<div style="font-size:0.78rem;color:var(--sm-text-muted)">
+                                ${i.description}
+                              </div>`
+                            : ''
+                        }
+                      </div>
+                      <div style="display:flex;gap:0.3rem;align-items:center">
+                        <span
+                          class="badge ${
+                            i.severity === 'blocking'
+                              ? 'badge-danger'
+                              : i.severity === 'warning'
+                                ? 'badge-warning'
+                                : ''
+                          }"
+                        >
+                          ${i.severity}
+                        </span>
+                        <span
+                          class="badge ${i.status === 'resolved' ? 'badge-success' : 'badge-warning'}"
+                        >
+                          ${i.status}
+                        </span>
+                      </div>
                     </div>
                   `,
                 )
@@ -150,7 +292,113 @@ export class SmUnitSidebar extends LitElement {
             }}
           ></sm-attachment-manager>
         </section>
+
+        ${
+          !this.state.offlineMode
+            ? html`
+                <section class="card">
+                  <details
+                    @toggle=${(e: Event) => {
+                      const det = e.target as HTMLDetailsElement;
+                      if (det.open && !this.activityLoaded && !this.activityLoading) {
+                        void this.loadActivity();
+                      }
+                    }}
+                  >
+                    <summary>Activity Timeline</summary>
+                    <div style="margin-top:0.6rem">
+                      ${
+                        this.activityLoading
+                          ? html`<div style="font-size:0.84rem;color:var(--sm-text-muted)">
+                              Loading activity…
+                            </div>`
+                          : this.activity.length === 0
+                            ? html`<div style="font-size:0.84rem;color:var(--sm-text-muted)">
+                                No recorded activity for this unit yet.
+                              </div>`
+                            : this.activity.map(
+                                (a) => html`
+                                  <div class="act-row">
+                                    <div>${a.summary || a.action}</div>
+                                    <div
+                                      class="tabular"
+                                      style="font-size:0.75rem;color:var(--sm-text-muted)"
+                                    >
+                                      ${new Date(a.createdAt).toLocaleString()}
+                                    </div>
+                                  </div>
+                                `,
+                              )
+                      }
+                    </div>
+                  </details>
+                </section>
+              `
+            : ''
+        }
       </div>
+
+      <sm-modal
+        heading="Report Unit Issue"
+        ?open=${this.showReportIssue}
+        @sm-close=${() => (this.showReportIssue = false)}
+      >
+        <form
+          id="unit-issue-form"
+          style="display:flex;flex-direction:column;gap:0.75rem"
+          @submit=${this.handleReportIssue}
+        >
+          <div class="field">
+            <label for="u-iss-title">Issue Title</label>
+            <input
+              id="u-iss-title"
+              class="input"
+              required
+              placeholder="e.g. Intermittent XLR jack or cracked grill"
+              .value=${this.issueTitle}
+              @input=${(e: Event) => (this.issueTitle = (e.target as HTMLInputElement).value)}
+            />
+          </div>
+          <div class="field">
+            <label for="u-iss-sev">Severity</label>
+            <select
+              id="u-iss-sev"
+              class="select"
+              .value=${this.issueSeverity}
+              @change=${(e: Event) =>
+                (this.issueSeverity = (e.target as HTMLSelectElement).value as IssueSeverity)}
+            >
+              <option value="info">Info (note only)</option>
+              <option value="warning">Warning (usable with caution)</option>
+              <option value="blocking">Blocking (marks unit Needs Repair)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="u-iss-desc">Details</label>
+            <textarea
+              id="u-iss-desc"
+              class="textarea"
+              rows="3"
+              .value=${this.issueDescription}
+              @input=${(e: Event) =>
+                (this.issueDescription = (e.target as HTMLTextAreaElement).value)}
+            ></textarea>
+          </div>
+        </form>
+        <div slot="footer">
+          <button type="button" class="btn" @click=${() => (this.showReportIssue = false)}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="unit-issue-form"
+            class="btn btn-primary"
+            ?disabled=${this.submittingIssue}
+          >
+            ${this.submittingIssue ? 'Submitting…' : 'Submit Issue'}
+          </button>
+        </div>
+      </sm-modal>
     `;
   }
 }

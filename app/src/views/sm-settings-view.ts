@@ -2,38 +2,102 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Settings & Admin view (`<sm-settings-view>`): theme & unit preferences,
- * password update, and admin API token management.
+ * Settings & Admin view (`<sm-settings-view>`): theme & measurement unit preferences,
+ * password change form (all roles), and scoped/expiring admin API token management.
  */
 
 import type { ApiTokenSummary, TokenScope, UnitSystem } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore, ThemeMode } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
-import { html, LitElement } from 'lit';
+import { css, html, LitElement } from 'lit';
 
-/** Application preferences and admin API token management (`<sm-settings-view>`). */
+const ALL_TOKEN_SCOPES: readonly { readonly scope: TokenScope; readonly label: string }[] = [
+  { scope: 'catalog:read', label: 'Catalog Read' },
+  { scope: 'catalog:write', label: 'Catalog Write' },
+  { scope: 'catalog:enrich', label: 'Enrichment Propose' },
+  { scope: 'attachments:write', label: 'Attachments Write' },
+  { scope: 'events:read', label: 'Events Read' },
+  { scope: 'events:write', label: 'Events Write' },
+  { scope: 'admin', label: 'Full Admin' },
+];
+
+const settingsCss = css`
+  .scope-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem 0.85rem;
+    font-size: 0.84rem;
+  }
+  .scope-grid label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .tok-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.65rem;
+    padding: 0.55rem 0;
+    border-bottom: 1px solid var(--sm-border);
+  }
+  .tok-row:last-child {
+    border-bottom: none;
+  }
+`;
+
+/** Application preferences, password update, and admin API token management (`<sm-settings-view>`). */
 export class SmSettingsView extends LitElement {
-  public static override styles = [baseControlStyles];
+  public static override styles = [baseControlStyles, settingsCss];
 
   public static override properties = {
     store: { attribute: false },
     state: { attribute: false },
     tokens: { state: true },
     newTokenName: { state: true },
+    selectedScopes: { state: true },
+    newTokenExpiresDate: { state: true },
     mintedToken: { state: true },
+    minting: { state: true },
+    confirmRevokeId: { state: true },
+    currentPassword: { state: true },
+    newPassword: { state: true },
+    confirmPassword: { state: true },
+    changingPassword: { state: true },
   };
 
   public store!: AppStateStore;
   public state!: AppStateSnapshot;
+
   private tokens: readonly ApiTokenSummary[] = [];
   private newTokenName = '';
+  private selectedScopes: Set<TokenScope> = new Set([
+    'catalog:read',
+    'catalog:enrich',
+    'events:read',
+  ]);
+  private newTokenExpiresDate = '';
   private mintedToken = '';
+  private minting = false;
+  private confirmRevokeId: string | null = null;
+  private currentPassword = '';
+  private newPassword = '';
+  private confirmPassword = '';
+  private changingPassword = false;
 
   public override connectedCallback(): void {
     super.connectedCallback();
     if (this.state?.user?.role === 'admin' && !this.state.offlineMode) {
       void this.loadTokens();
     }
+  }
+
+  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
+    this.dispatchEvent(
+      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
+    );
   }
 
   private async loadTokens(): Promise<void> {
@@ -45,115 +109,321 @@ export class SmSettingsView extends LitElement {
     }
   }
 
+  private toggleScope(scope: TokenScope): void {
+    const next = new Set(this.selectedScopes);
+    if (next.has(scope)) next.delete(scope);
+    else next.add(scope);
+    this.selectedScopes = next;
+  }
+
   private async handleCreateToken(e: Event): Promise<void> {
     e.preventDefault();
     if (!this.newTokenName.trim()) return;
-    const scopes: TokenScope[] = ['catalog:read', 'catalog:enrich', 'events:read'];
-    const res = await this.store.client.createToken({
-      name: this.newTokenName.trim(),
-      scopes,
-    });
-    this.mintedToken = res.token;
-    this.newTokenName = '';
-    await this.loadTokens();
+    const scopes = [...this.selectedScopes];
+    if (scopes.length === 0) {
+      this.emitToast('Select at least one token scope.', 'error');
+      return;
+    }
+    this.minting = true;
+    try {
+      const expiresAt = this.newTokenExpiresDate
+        ? `${this.newTokenExpiresDate}T23:59:59.000Z`
+        : null;
+      const res = await this.store.client.createToken({
+        name: this.newTokenName.trim(),
+        scopes,
+        expiresAt,
+      });
+      this.mintedToken = res.token;
+      this.newTokenName = '';
+      this.newTokenExpiresDate = '';
+      await this.loadTokens();
+      this.emitToast('API token minted — copy it now.', 'success');
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Failed to mint token', 'error');
+    } finally {
+      this.minting = false;
+    }
+  }
+
+  private async handleCopyMinted(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(this.mintedToken);
+      this.emitToast('Token copied to clipboard', 'success');
+    } catch {
+      this.emitToast('Clipboard unavailable — copy the token manually.', 'info');
+    }
+  }
+
+  private async handleRevokeToken(tokenId: string): Promise<void> {
+    try {
+      await this.store.client.revokeToken(tokenId);
+      await this.loadTokens();
+      this.emitToast('API token revoked', 'info');
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Failed to revoke token', 'error');
+    }
+  }
+
+  private async handleChangePassword(e: Event): Promise<void> {
+    e.preventDefault();
+    if (this.newPassword.length < 8) {
+      this.emitToast('New password must be at least 8 characters.', 'error');
+      return;
+    }
+    if (this.newPassword !== this.confirmPassword) {
+      this.emitToast('New password and confirmation do not match.', 'error');
+      return;
+    }
+    this.changingPassword = true;
+    try {
+      await this.store.client.changePassword(this.currentPassword, this.newPassword);
+      this.currentPassword = '';
+      this.newPassword = '';
+      this.confirmPassword = '';
+      this.emitToast('Password updated successfully', 'success');
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Failed to update password', 'error');
+    } finally {
+      this.changingPassword = false;
+    }
   }
 
   protected override render() {
     const s = this.state;
     const isAdmin = s.user?.role === 'admin' && !s.offlineMode;
+    const fmtDate = (iso: string | null) => (iso ? iso.slice(0, 10) : 'Never');
 
     return html`
       <h1 style="margin:0 0 1rem;font-size:1.35rem">Settings &amp; Preferences</h1>
 
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1rem">
-        <section class="card" style="display:flex;flex-direction:column;gap:0.85rem">
-          <h2 style="margin:0;font-size:1.05rem">Display Preferences</h2>
-          <div class="field">
-            <label for="pref-theme">Theme</label>
-            <select
-              id="pref-theme"
-              class="select"
-              .value=${s.theme}
-              @change=${(e: Event) => {
-                const next = (e.target as HTMLSelectElement).value as ThemeMode;
-                this.store.setTheme(next);
-                this.dispatchEvent(
-                  new CustomEvent('sm-theme-change', {
-                    detail: { theme: next },
-                    bubbles: true,
-                    composed: true,
-                  }),
-                );
-              }}
-            >
-              <option value="system">System default</option>
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="pref-units">Weight Units</label>
-            <select
-              id="pref-units"
-              class="select"
-              .value=${s.unitSystem}
-              @change=${(e: Event) => {
-                this.store.setUnitSystem((e.target as HTMLSelectElement).value as UnitSystem);
-              }}
-            >
-              <option value="imperial">Imperial (lb)</option>
-              <option value="metric">Metric (kg)</option>
-            </select>
-          </div>
-          <div style="font-size:0.85rem;color:var(--sm-text-muted)">
-            Signed in as <strong>${s.user?.name}</strong> (${s.user?.email}) · Role:
-            <span class="badge">${s.user?.role}</span>
-          </div>
-        </section>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1rem">
+        <div style="display:flex;flex-direction:column;gap:1rem">
+          <section class="card" style="display:flex;flex-direction:column;gap:0.85rem">
+            <h2 style="margin:0;font-size:1.05rem">Display Preferences</h2>
+            <div class="field">
+              <label for="pref-theme">Theme</label>
+              <select
+                id="pref-theme"
+                class="select"
+                .value=${s.theme}
+                @change=${(e: Event) => {
+                  const next = (e.target as HTMLSelectElement).value as ThemeMode;
+                  this.store.setTheme(next);
+                  this.dispatchEvent(
+                    new CustomEvent('sm-theme-change', {
+                      detail: { theme: next },
+                      bubbles: true,
+                      composed: true,
+                    }),
+                  );
+                }}
+              >
+                <option value="system">System default</option>
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="pref-units">Measurement Units</label>
+              <select
+                id="pref-units"
+                class="select"
+                .value=${s.unitSystem}
+                @change=${(e: Event) => {
+                  this.store.setUnitSystem((e.target as HTMLSelectElement).value as UnitSystem);
+                }}
+              >
+                <option value="imperial">Imperial (lb, ft)</option>
+                <option value="metric">Metric (kg, m)</option>
+              </select>
+            </div>
+            <div style="font-size:0.85rem;color:var(--sm-text-muted)">
+              Signed in as <strong>${s.user?.name}</strong> (${s.user?.email}) · Role:
+              <span class="badge">${s.user?.role}</span>
+            </div>
+          </section>
+
+          ${
+            !s.offlineMode
+              ? html`
+                  <section class="card">
+                    <h2 style="margin:0 0 0.75rem;font-size:1.05rem">Change Password</h2>
+                    <form
+                      style="display:flex;flex-direction:column;gap:0.75rem"
+                      @submit=${this.handleChangePassword}
+                    >
+                      <div class="field">
+                        <label for="pw-cur">Current Password</label>
+                        <input
+                          id="pw-cur"
+                          type="password"
+                          class="input"
+                          autocomplete="current-password"
+                          required
+                          .value=${this.currentPassword}
+                          @input=${(e: Event) =>
+                            (this.currentPassword = (e.target as HTMLInputElement).value)}
+                        />
+                      </div>
+                      <div class="field">
+                        <label for="pw-new">New Password (min 8 characters)</label>
+                        <input
+                          id="pw-new"
+                          type="password"
+                          class="input"
+                          autocomplete="new-password"
+                          minlength="8"
+                          required
+                          .value=${this.newPassword}
+                          @input=${(e: Event) =>
+                            (this.newPassword = (e.target as HTMLInputElement).value)}
+                        />
+                      </div>
+                      <div class="field">
+                        <label for="pw-confirm">Confirm New Password</label>
+                        <input
+                          id="pw-confirm"
+                          type="password"
+                          class="input"
+                          autocomplete="new-password"
+                          minlength="8"
+                          required
+                          .value=${this.confirmPassword}
+                          @input=${(e: Event) =>
+                            (this.confirmPassword = (e.target as HTMLInputElement).value)}
+                        />
+                      </div>
+                      <div>
+                        <button
+                          type="submit"
+                          class="btn btn-primary btn-sm"
+                          ?disabled=${this.changingPassword}
+                        >
+                          ${this.changingPassword ? 'Updating…' : 'Update Password'}
+                        </button>
+                      </div>
+                    </form>
+                  </section>
+                `
+              : ''
+          }
+        </div>
 
         ${
           isAdmin
             ? html`
                 <section class="card" style="display:flex;flex-direction:column;gap:0.85rem">
                   <h2 style="margin:0;font-size:1.05rem">MCP / CLI API Tokens</h2>
-                  <form style="display:flex;gap:0.5rem" @submit=${this.handleCreateToken}>
-                    <input
-                      class="input"
-                      placeholder="Token name (e.g. Claude MCP)"
-                      .value=${this.newTokenName}
-                      @input=${(e: Event) => {
-                        this.newTokenName = (e.target as HTMLInputElement).value;
-                      }}
-                    />
-                    <button type="submit" class="btn btn-primary">Mint</button>
+                  <form
+                    style="display:flex;flex-direction:column;gap:0.65rem"
+                    @submit=${this.handleCreateToken}
+                  >
+                    <div style="display:grid;grid-template-columns:1fr auto;gap:0.5rem">
+                      <div class="field">
+                        <label for="tok-name">Token Name</label>
+                        <input
+                          id="tok-name"
+                          class="input"
+                          required
+                          placeholder="e.g. Claude MCP or Backup Script"
+                          .value=${this.newTokenName}
+                          @input=${(e: Event) =>
+                            (this.newTokenName = (e.target as HTMLInputElement).value)}
+                        />
+                      </div>
+                      <div class="field">
+                        <label for="tok-exp">Expires (optional)</label>
+                        <input
+                          id="tok-exp"
+                          type="date"
+                          class="input"
+                          .value=${this.newTokenExpiresDate}
+                          @input=${(e: Event) =>
+                            (this.newTokenExpiresDate = (e.target as HTMLInputElement).value)}
+                        />
+                      </div>
+                    </div>
+
+                    <div class="field">
+                      <label>Token Scopes</label>
+                      <div class="scope-grid">
+                        ${ALL_TOKEN_SCOPES.map(
+                          ({ scope, label }) => html`
+                            <label>
+                              <input
+                                type="checkbox"
+                                .checked=${this.selectedScopes.has(scope)}
+                                @change=${() => this.toggleScope(scope)}
+                              />
+                              ${label}
+                            </label>
+                          `,
+                        )}
+                      </div>
+                    </div>
+
+                    <div>
+                      <button
+                        type="submit"
+                        class="btn btn-primary btn-sm"
+                        ?disabled=${this.minting}
+                      >
+                        ${this.minting ? 'Minting…' : 'Mint Token'}
+                      </button>
+                    </div>
                   </form>
+
                   ${
                     this.mintedToken
                       ? html`
                           <div
-                            style="padding:0.65rem;border-radius:var(--sm-radius-sm);background:var(--sm-success-bg);border:1px solid var(--sm-success)"
+                            style="padding:0.7rem;border-radius:var(--sm-radius-sm);background:var(--sm-success-bg);border:1px solid var(--sm-success)"
                           >
-                            <div style="font-size:0.8rem;font-weight:600">
-                              Copy now (shown once):
+                            <div
+                              style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.3rem"
+                            >
+                              <span style="font-size:0.8rem;font-weight:600">
+                                Copy now (shown once):
+                              </span>
+                              <button
+                                type="button"
+                                class="btn btn-sm"
+                                @click=${() => void this.handleCopyMinted()}
+                              >
+                                Copy
+                              </button>
                             </div>
-                            <code class="mono" style="word-break:break-all"
+                            <code class="mono" style="word-break:break-all;font-size:0.82rem"
                               >${this.mintedToken}</code
                             >
                           </div>
                         `
                       : ''
                   }
+
                   <div>
                     ${this.tokens.map(
                       (t) => html`
-                        <div
-                          style="display:flex;justify-content:space-between;align-items:center;padding:0.4rem 0;border-bottom:1px solid var(--sm-border)"
-                        >
-                          <div>
-                            <strong>${t.name}</strong>
-                            <span class="mono" style="font-size:0.8rem;color:var(--sm-text-muted)">
-                              ${t.tokenPrefix}…
-                            </span>
+                        <div class="tok-row">
+                          <div style="min-width:0">
+                            <div>
+                              <strong>${t.name}</strong>
+                              <span
+                                class="mono"
+                                style="font-size:0.8rem;color:var(--sm-text-muted);margin-left:0.35rem"
+                              >
+                                ${t.tokenPrefix}…
+                              </span>
+                            </div>
+                            <div style="display:flex;gap:0.25rem;flex-wrap:wrap;margin-top:0.25rem">
+                              ${t.scopes.map((sc) => html`<span class="badge">${sc}</span>`)}
+                            </div>
+                            <div
+                              style="font-size:0.76rem;color:var(--sm-text-muted);margin-top:0.2rem"
+                            >
+                              Expires: ${fmtDate(t.expiresAt)} · Last used: ${fmtDate(t.lastUsedAt)}
+                            </div>
                           </div>
                           ${
                             t.revokedAt
@@ -161,10 +431,7 @@ export class SmSettingsView extends LitElement {
                               : html`<button
                                   type="button"
                                   class="btn btn-danger btn-sm"
-                                  @click=${async () => {
-                                    await this.store.client.revokeToken(t.id);
-                                    await this.loadTokens();
-                                  }}
+                                  @click=${() => (this.confirmRevokeId = t.id)}
                                 >
                                   Revoke
                                 </button>`
@@ -172,12 +439,33 @@ export class SmSettingsView extends LitElement {
                         </div>
                       `,
                     )}
+                    ${
+                      this.tokens.length === 0
+                        ? html`<p style="margin:0;font-size:0.86rem;color:var(--sm-text-muted)">
+                            No API tokens minted yet.
+                          </p>`
+                        : ''
+                    }
                   </div>
                 </section>
               `
             : ''
         }
       </div>
+
+      <sm-confirm-dialog
+        heading="Revoke API Token?"
+        message="Any CLI or MCP client using this token will immediately lose access."
+        confirm-label="Revoke Token"
+        danger
+        ?open=${this.confirmRevokeId !== null}
+        @sm-cancel=${() => (this.confirmRevokeId = null)}
+        @sm-confirm=${() => {
+          const id = this.confirmRevokeId;
+          this.confirmRevokeId = null;
+          if (id) void this.handleRevokeToken(id);
+        }}
+      ></sm-confirm-dialog>
     `;
   }
 }

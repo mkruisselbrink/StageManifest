@@ -62,7 +62,7 @@ const NAV_ENTRIES: readonly NavEntry[] = [
     path: '/bulk',
     label: 'Bulk & Consumables',
     group: 'Inventory',
-    count: (s) => s.bulkStock.length,
+    count: (s) => s.bulkStock.reduce((acc, b) => acc + b.quantity, 0),
   },
   { id: 'containers', path: '/containers', label: 'Containers & Labels', group: 'Inventory' },
   { id: 'kits', path: '/kits', label: 'Kits', group: 'Inventory', count: (s) => s.kits.length },
@@ -166,6 +166,10 @@ export class SmApp extends LitElement {
     const parsed = e.detail;
     const s = this.state;
     if (!s) return;
+    if (parsed.kind === 'snipeit_hardware_id') {
+      window.location.assign(`/hardware/${encodeURIComponent(parsed.snipeitId)}`);
+      return;
+    }
     if (parsed.kind === 'asset_tag') {
       const unit = s.units.find((u) => u.assetTag.toLowerCase() === parsed.assetTag.toLowerCase());
       if (unit) {
@@ -173,6 +177,18 @@ export class SmApp extends LitElement {
         return;
       }
       navigateTo(`/catalog?q=${encodeURIComponent(parsed.assetTag)}`);
+    }
+  }
+
+  private async handleLogout(): Promise<void> {
+    try {
+      await this.store.logout(async () => {
+        await clearManualCache();
+      });
+      navigateTo('/');
+    } catch (err) {
+      this.toastMessage = err instanceof Error ? err.message : 'Sign out failed.';
+      this.toastVariant = 'error';
     }
   }
 
@@ -186,7 +202,12 @@ export class SmApp extends LitElement {
 
   private renderView() {
     const s = this.state!;
+    const isAdmin = s.user?.role === 'admin' && !s.offlineMode;
     const r = this.route;
+    if (!isAdmin && (r.name === 'taxonomy' || r.name === 'valuation' || r.name === 'enrichment')) {
+      queueMicrotask(() => navigateTo('/'));
+      return html`<sm-dashboard-view .store=${this.store} .state=${s}></sm-dashboard-view>`;
+    }
     switch (r.name) {
       case 'dashboard':
         return html`<sm-dashboard-view .store=${this.store} .state=${s}></sm-dashboard-view>`;
@@ -220,7 +241,12 @@ export class SmApp extends LitElement {
       case 'bulk':
         return html`<sm-bulk-view .store=${this.store} .state=${s}></sm-bulk-view>`;
       case 'containers':
-        return html`<sm-containers-view .state=${s}></sm-containers-view>`;
+        return html`<sm-containers-view
+          .store=${this.store}
+          .state=${s}
+          ?initialLabels=${Boolean(r.labels)}
+          .initialLabelUnitIds=${r.unitIds ?? []}
+        ></sm-containers-view>`;
       case 'kits':
         return html`<sm-kits-view .store=${this.store} .state=${s}></sm-kits-view>`;
       case 'events':
@@ -238,7 +264,7 @@ export class SmApp extends LitElement {
           @sm-back-events=${() => navigateTo('/events')}
         ></sm-event-detail-view>`;
       case 'rf':
-        return html`<sm-rf-view .store=${this.store}></sm-rf-view>`;
+        return html`<sm-rf-view .store=${this.store} .state=${s}></sm-rf-view>`;
       case 'issues':
         return html`<sm-issues-view .store=${this.store} .state=${s}></sm-issues-view>`;
       case 'taxonomy':
@@ -283,7 +309,7 @@ export class SmApp extends LitElement {
 
     return html`
       <div
-        class="shell"
+        style="display:contents"
         @sm-toast=${(
           e: CustomEvent<{ message: string; variant?: 'info' | 'success' | 'error' }>,
         ) => {
@@ -291,60 +317,58 @@ export class SmApp extends LitElement {
           this.toastVariant = e.detail.variant ?? 'info';
         }}
       >
-        <aside class="sidebar" aria-label="Primary navigation">
-          <div class="brand" @click=${() => navigateTo('/')}>StageManifest</div>
-          ${groups.map((grp) => {
-            const items = NAV_ENTRIES.filter((n) => n.group === grp && (!n.adminOnly || isAdmin));
-            if (items.length === 0) return html``;
-            return html`
-              <div class="nav-group">${grp}</div>
-              ${items.map((n) => {
-                const cnt = n.count ? n.count(s) : null;
-                return html`
-                  <button
-                    type="button"
-                    class="nav-btn"
-                    aria-current=${this.isNavActive(n.id) ? 'page' : 'false'}
-                    @click=${() => navigateTo(n.path)}
-                  >
-                    <span>${n.label}</span>
-                    ${cnt !== null ? html`<span class="nav-count">${cnt}</span>` : ''}
-                  </button>
-                `;
-              })}
-            `;
-          })}
-          <div class="sidebar-footer">
-            <button
-              type="button"
-              class="btn btn-sm"
-              @click=${() =>
-                void this.store.logout(async () => {
-                  await clearManualCache();
-                })}
-            >
-              Sign out
+        <div class="shell">
+          <aside class="sidebar" aria-label="Primary navigation">
+            <button type="button" class="brand" @click=${() => navigateTo('/')}>
+              StageManifest
             </button>
-          </div>
-        </aside>
+            ${groups.map((grp) => {
+              const items = NAV_ENTRIES.filter((n) => n.group === grp && (!n.adminOnly || isAdmin));
+              if (items.length === 0) return html``;
+              return html`
+                <div class="nav-group">${grp}</div>
+                ${items.map((n) => {
+                  const cnt = n.count ? n.count(s) : null;
+                  return html`
+                    <button
+                      type="button"
+                      class="nav-btn"
+                      aria-current=${this.isNavActive(n.id) ? 'page' : 'false'}
+                      @click=${() => navigateTo(n.path)}
+                    >
+                      <span>${n.label}</span>
+                      ${cnt !== null ? html`<span class="nav-count">${cnt}</span>` : ''}
+                    </button>
+                  `;
+                })}
+              `;
+            })}
+            <div class="sidebar-footer">
+              <button type="button" class="btn btn-sm" @click=${() => void this.handleLogout()}>
+                Sign out
+              </button>
+            </div>
+          </aside>
 
-        <div class="content-col">
-          <sm-offline-banner
-            ?offline=${s.offlineMode}
-            synced-at=${s.lastSyncedAt ?? ''}
-          ></sm-offline-banner>
-          <header class="topbar">
-            <div class="topbar-search">
-              <sm-tag-scanner-input
-                placeholder="Scan barcode, enter asset tag (e.g. 00001), or search catalog…"
-                @sm-scan=${this.handleGlobalScan}
-              ></sm-tag-scanner-input>
-            </div>
-            <div style="font-size:0.84rem;color:var(--sm-text-muted);white-space:nowrap">
-              ${s.user?.name ?? ''} <span class="badge">${s.user?.role ?? 'offline'}</span>
-            </div>
-          </header>
-          <main>${this.renderView()}</main>
+          <div class="content-col">
+            <sm-offline-banner
+              ?offline=${s.offlineMode}
+              synced-at=${s.lastSyncedAt ?? ''}
+            ></sm-offline-banner>
+            <header class="topbar">
+              <div class="topbar-search">
+                <sm-tag-scanner-input
+                  placeholder="Scan tag, /hardware/ID, or search catalog…"
+                  button-label="Go / Scan"
+                  @sm-scan=${this.handleGlobalScan}
+                ></sm-tag-scanner-input>
+              </div>
+              <div style="font-size:0.84rem;color:var(--sm-text-muted);white-space:nowrap">
+                ${s.user?.name ?? ''} <span class="badge">${s.user?.role ?? 'offline'}</span>
+              </div>
+            </header>
+            <main>${this.renderView()}</main>
+          </div>
         </div>
 
         <sm-toast

@@ -3,8 +3,14 @@
 
 /** Base HTTP transport handling credentials, CSRF headers, 401 callbacks, and error envelopes. */
 
-import type { ConnectorTypeRecord, SignalTypeRecord } from '@stagemanifest/core';
-import { ApiError, type ClientOptions } from './api-types.js';
+import type {
+  ApiTokenSummary,
+  ConnectorTypeRecord,
+  SignalTypeRecord,
+  TokenScope,
+  UserSummary,
+} from '@stagemanifest/core';
+import { ApiError, type AuthMeResponse, type ClientOptions } from './api-types.js';
 
 /** Low-level fetch wrapper extended by `StageManifestClient`. */
 export class ApiTransportBase {
@@ -21,6 +27,33 @@ export class ApiTransportBase {
   /** Builds a relative or absolute URL for an attachment file download. */
   public attachmentFileUrl(attachmentId: string): string {
     return `${this.baseUrl}/api/attachments/${encodeURIComponent(attachmentId)}/file`;
+  }
+
+  // Auth & Tokens
+  public getMe(): Promise<AuthMeResponse> {
+    return this.request<AuthMeResponse>('GET', '/api/auth/me');
+  }
+  public login(email: string, password: string): Promise<{ readonly user: UserSummary }> {
+    return this.request('POST', '/api/auth/login', { email, password });
+  }
+  public logout(): Promise<void> {
+    return this.request('POST', '/api/auth/logout');
+  }
+  public changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    return this.request('POST', '/api/auth/password', { currentPassword, newPassword });
+  }
+  public listTokens(): Promise<{ readonly tokens: readonly ApiTokenSummary[] }> {
+    return this.request('GET', '/api/tokens');
+  }
+  public createToken(input: {
+    readonly name: string;
+    readonly scopes: readonly TokenScope[];
+    readonly expiresAt?: string | null;
+  }): Promise<{ readonly id: string; readonly token: string; readonly tokenPrefix: string }> {
+    return this.request('POST', '/api/tokens', input);
+  }
+  public revokeToken(id: string): Promise<void> {
+    return this.request('DELETE', `/api/tokens/${encodeURIComponent(id)}`);
   }
 
   // Interconnect Signal & Connector Registries

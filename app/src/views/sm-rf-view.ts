@@ -1,24 +1,57 @@
 // Copyright (C) 2026 StageManifest Contributors
 // SPDX-License-Identifier: MIT
 
-/** RF & Wireless Overview dashboard (`<sm-rf-view>`) grouped by `(systemFamily, band)`. */
+/**
+ * RF & Wireless Overview dashboard (`<sm-rf-view>`) grouped by `(systemFamily, band)`
+ * with friendly family labels, clickable asset/event links, unmatched RX/TX warnings,
+ * and repair/blocking-issue status indicators.
+ */
 
 import type { RfBandGroup } from '@stagemanifest/core';
-import type { AppStateStore } from '@stagemanifest/state';
+import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
-import { html, LitElement } from 'lit';
+import { css, html, LitElement } from 'lit';
+import { navigateTo } from '../router.js';
+
+const rfCss = css`
+  .link-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--sm-accent);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+  }
+  .link-btn:hover {
+    text-decoration: underline;
+  }
+`;
+
+function formatFamilyName(group: RfBandGroup): string {
+  const fromModel = group.units.find((u) => u.model.specs.systemFamily)?.model.specs.systemFamily;
+  if (fromModel) return fromModel;
+  return group.systemFamily.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function formatWirelessType(wt: string): string {
+  return wt.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
 
 /** Wireless RF band & frequency overview view (`<sm-rf-view>`). */
 export class SmRfView extends LitElement {
-  public static override styles = [baseControlStyles];
+  public static override styles = [baseControlStyles, rfCss];
 
   public static override properties = {
     store: { attribute: false },
+    state: { attribute: false },
     groups: { state: true },
     loading: { state: true },
   };
 
   public store!: AppStateStore;
+  public state: AppStateSnapshot | null = null;
   private groups: readonly RfBandGroup[] = [];
   private loading = true;
 
@@ -40,6 +73,12 @@ export class SmRfView extends LitElement {
   }
 
   protected override render() {
+    const openBlockingByUnit = new Set(
+      (this.state?.issues ?? [])
+        .filter((i) => i.status === 'open' && i.severity === 'blocking')
+        .map((i) => i.unitId),
+    );
+
     return html`
       <h1 style="margin:0 0 1rem;font-size:1.35rem">RF &amp; Wireless Overview</h1>
       ${
@@ -51,21 +90,41 @@ export class SmRfView extends LitElement {
               </div>`
             : html`
                 <div style="display:flex;flex-direction:column;gap:0.9rem">
-                  ${this.groups.map(
-                    (g) => html`
+                  ${this.groups.map((g) => {
+                    const unmatchedMic =
+                      (g.micRxChannels > 0 && g.micTxCount === 0) ||
+                      (g.micTxCount > 0 && g.micRxChannels === 0);
+                    const unmatchedIem =
+                      (g.iemTxChannels > 0 && g.iemRxCount === 0) ||
+                      (g.iemRxCount > 0 && g.iemTxChannels === 0);
+                    return html`
                       <section class="card">
                         <div
                           style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.6rem"
                         >
-                          <div>
-                            <strong>${g.systemFamily}</strong>
-                            <span class="badge mono">${g.band}</span>
+                          <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+                            <strong>${formatFamilyName(g)}</strong>
+                            <span class="badge mono">Band ${g.band}</span>
+                            ${
+                              unmatchedMic
+                                ? html`<span class="badge badge-warning">
+                                    Unmatched Mic (RX ${g.micRxChannels} / TX ${g.micTxCount})
+                                  </span>`
+                                : ''
+                            }
+                            ${
+                              unmatchedIem
+                                ? html`<span class="badge badge-warning">
+                                    Unmatched IEM (TX ${g.iemTxChannels} / RX ${g.iemRxCount})
+                                  </span>`
+                                : ''
+                            }
                           </div>
                           <div style="display:flex;gap:0.4rem;flex-wrap:wrap" class="tabular">
                             <span class="badge">Mic RX: ${g.micRxChannels} ch</span>
-                            <span class="badge">Mic TX: ${g.micTxCount}</span>
+                            <span class="badge">Mic TX: ${g.micTxCount} ch</span>
                             <span class="badge">IEM TX: ${g.iemTxChannels} ch</span>
-                            <span class="badge">IEM RX: ${g.iemRxCount}</span>
+                            <span class="badge">IEM RX: ${g.iemRxCount} ch</span>
                           </div>
                         </div>
                         <div class="table-wrap" tabindex="0">
@@ -75,36 +134,92 @@ export class SmRfView extends LitElement {
                                 <th scope="col">Tag</th>
                                 <th scope="col">Model</th>
                                 <th scope="col">Type</th>
+                                <th scope="col">Status</th>
                                 <th scope="col">Freq Range</th>
                                 <th scope="col">Assigned Events</th>
                               </tr>
                             </thead>
                             <tbody>
-                              ${g.units.map(
-                                (u) => html`
+                              ${g.units.map((u) => {
+                                const hasBlocking = openBlockingByUnit.has(u.unit.id);
+                                return html`
                                   <tr>
-                                    <td class="mono">${u.unit.assetTag}</td>
-                                    <td>${u.model.name}</td>
-                                    <td><span class="badge">${u.wirelessType}</span></td>
+                                    <td class="mono">
+                                      <button
+                                        type="button"
+                                        class="link-btn mono"
+                                        @click=${() =>
+                                          navigateTo(`/u/${encodeURIComponent(u.unit.assetTag)}`)}
+                                      >
+                                        ${u.unit.assetTag}
+                                      </button>
+                                    </td>
+                                    <td>
+                                      <button
+                                        type="button"
+                                        class="link-btn"
+                                        @click=${() =>
+                                          navigateTo(`/models/${encodeURIComponent(u.model.id)}`)}
+                                      >
+                                        ${u.model.name}
+                                      </button>
+                                    </td>
+                                    <td>
+                                      <span class="badge"
+                                        >${formatWirelessType(u.wirelessType)}</span
+                                      >
+                                    </td>
+                                    <td>
+                                      <span
+                                        class="badge ${
+                                          u.unit.status === 'available'
+                                            ? 'badge-success'
+                                            : u.unit.status === 'needs_repair'
+                                              ? 'badge-warning'
+                                              : 'badge-danger'
+                                        }"
+                                      >
+                                        ${u.unit.status.replace(/_/g, ' ')}
+                                      </span>
+                                      ${
+                                        hasBlocking
+                                          ? html`<span class="badge badge-danger"
+                                              >Blocking Issue</span
+                                            >`
+                                          : ''
+                                      }
+                                    </td>
                                     <td class="tabular">${u.radioFrequencyRange ?? '—'}</td>
                                     <td>
                                       ${
                                         u.assignedEvents.length === 0
                                           ? '—'
                                           : u.assignedEvents.map(
-                                              (e) => html`<span class="badge">${e.name}</span> `,
+                                              (e) => html`
+                                                <button
+                                                  type="button"
+                                                  class="link-btn"
+                                                  style="margin-right:0.4rem;font-size:0.84rem"
+                                                  @click=${() =>
+                                                    navigateTo(
+                                                      `/events/${encodeURIComponent(e.id)}`,
+                                                    )}
+                                                >
+                                                  ${e.name}
+                                                </button>
+                                              `,
                                             )
                                       }
                                     </td>
                                   </tr>
-                                `,
-                              )}
+                                `;
+                              })}
                             </tbody>
                           </table>
                         </div>
                       </section>
-                    `,
-                  )}
+                    `;
+                  })}
                 </div>
               `
       }

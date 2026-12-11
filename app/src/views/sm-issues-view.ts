@@ -1,20 +1,55 @@
 // Copyright (C) 2026 StageManifest Contributors
 // SPDX-License-Identifier: MIT
 
-/** Maintenance & repair issues tracker view (`<sm-issues-view>`). */
+/**
+ * Maintenance & repair issues tracker view (`<sm-issues-view>`) with Open/Resolved/All
+ * filters, clickable unit/model labels, and affected upcoming events.
+ */
 
 import type { IssueSeverity } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
-import { html, LitElement } from 'lit';
+import { css, html, LitElement } from 'lit';
+import { navigateTo } from '../router.js';
+
+interface AffectedEventRef {
+  readonly id: string;
+  readonly name: string;
+  readonly startAt: string;
+  readonly status: string;
+}
+
+const issuesCss = css`
+  .link-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--sm-accent);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+  }
+  .link-btn:hover {
+    text-decoration: underline;
+  }
+  .filter-bar {
+    display: flex;
+    gap: 0.45rem;
+    margin-bottom: 0.85rem;
+    flex-wrap: wrap;
+  }
+`;
 
 /** Unit maintenance issue list and reporting dialog (`<sm-issues-view>`). */
 export class SmIssuesView extends LitElement {
-  public static override styles = [baseControlStyles];
+  public static override styles = [baseControlStyles, issuesCss];
 
   public static override properties = {
     store: { attribute: false },
     state: { attribute: false },
+    statusFilter: { state: true },
+    affectedEventsByUnitId: { state: true },
     showCreate: { state: true },
     draftUnitId: { state: true },
     draftTitle: { state: true },
@@ -24,25 +59,55 @@ export class SmIssuesView extends LitElement {
 
   public store!: AppStateStore;
   public state!: AppStateSnapshot;
+  private statusFilter: 'open' | 'resolved' | 'all' = 'all';
+  private affectedEventsByUnitId: Readonly<Record<string, readonly AffectedEventRef[]>> = {};
   private showCreate = false;
   private draftUnitId = '';
   private draftTitle = '';
   private draftSeverity: IssueSeverity = 'warning';
   private draftDescription = '';
 
+  public override connectedCallback(): void {
+    super.connectedCallback();
+    void this.loadAffectedEvents();
+  }
+
+  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
+    this.dispatchEvent(
+      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
+    );
+  }
+
+  private async loadAffectedEvents(): Promise<void> {
+    if (this.state?.offlineMode) return;
+    try {
+      const res = await this.store.client.listIssues();
+      this.affectedEventsByUnitId = res.affectedEventsByUnitId ?? {};
+    } catch {
+      this.affectedEventsByUnitId = {};
+    }
+  }
+
   private async handleCreate(e: Event): Promise<void> {
     e.preventDefault();
     if (!this.draftUnitId || !this.draftTitle.trim()) return;
-    await this.store.client.createIssue({
-      unitId: this.draftUnitId,
-      title: this.draftTitle.trim(),
-      severity: this.draftSeverity,
-      description: this.draftDescription.trim(),
-    });
-    this.showCreate = false;
-    this.draftTitle = '';
-    this.draftDescription = '';
-    await this.store.refreshAll();
+    try {
+      await this.store.client.createIssue({
+        unitId: this.draftUnitId,
+        title: this.draftTitle.trim(),
+        severity: this.draftSeverity,
+        description: this.draftDescription.trim(),
+        markNeedsRepair: this.draftSeverity === 'blocking',
+      });
+      this.showCreate = false;
+      this.draftTitle = '';
+      this.draftDescription = '';
+      await this.store.refreshAll();
+      await this.loadAffectedEvents();
+      this.emitToast('Issue reported', 'success');
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Failed to report issue', 'error');
+    }
   }
 
   protected override render() {
@@ -50,9 +115,15 @@ export class SmIssuesView extends LitElement {
     const unitById = new Map(s.units.map((u) => [u.id, u]));
     const modelNamesById = new Map(s.models.map((m) => [m.id, m.name]));
 
+    const openCount = s.issues.filter((i) => i.status === 'open').length;
+    const resolvedCount = s.issues.filter((i) => i.status === 'resolved').length;
+    const filtered = s.issues.filter((i) =>
+      this.statusFilter === 'all' ? true : i.status === this.statusFilter,
+    );
+
     return html`
       <div
-        style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:0.5rem"
+        style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;flex-wrap:wrap;gap:0.5rem"
       >
         <h1 style="margin:0;font-size:1.35rem">Maintenance &amp; Issues</h1>
         ${
@@ -71,23 +142,67 @@ export class SmIssuesView extends LitElement {
         }
       </div>
 
+      <div class="filter-bar">
+        <button
+          type="button"
+          class="btn btn-sm ${this.statusFilter === 'open' ? 'btn-primary' : ''}"
+          @click=${() => (this.statusFilter = 'open')}
+        >
+          Open (${openCount})
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm ${this.statusFilter === 'resolved' ? 'btn-primary' : ''}"
+          @click=${() => (this.statusFilter = 'resolved')}
+        >
+          Resolved (${resolvedCount})
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm ${this.statusFilter === 'all' ? 'btn-primary' : ''}"
+          @click=${() => (this.statusFilter = 'all')}
+        >
+          All (${s.issues.length})
+        </button>
+      </div>
+
       <div class="table-wrap" tabindex="0">
         <table>
           <thead>
             <tr>
-              <th scope="col">Unit</th>
+              <th scope="col">Unit / Model</th>
               <th scope="col">Title</th>
               <th scope="col">Severity</th>
               <th scope="col">Status</th>
+              <th scope="col">Affected Upcoming Events</th>
               <th scope="col">Action</th>
             </tr>
           </thead>
           <tbody>
-            ${s.issues.map((iss) => {
+            ${filtered.map((iss) => {
               const u = unitById.get(iss.unitId);
+              const modelName = u ? modelNamesById.get(u.modelId) : null;
+              const affected = this.affectedEventsByUnitId[iss.unitId] ?? [];
               return html`
                 <tr>
-                  <td class="mono">${u?.assetTag ?? iss.unitId}</td>
+                  <td>
+                    ${
+                      u
+                        ? html`
+                            <button
+                              type="button"
+                              class="link-btn mono"
+                              @click=${() => navigateTo(`/u/${encodeURIComponent(u.assetTag)}`)}
+                            >
+                              ${u.assetTag}
+                            </button>
+                            <div style="font-size:0.82rem;color:var(--sm-text-muted)">
+                              ${u.name ? `${modelName ?? ''} · ${u.name}` : (modelName ?? '')}
+                            </div>
+                          `
+                        : html`<span class="mono">${iss.unitId}</span>`
+                    }
+                  </td>
                   <td>
                     <strong>${iss.title}</strong>
                     ${
@@ -107,14 +222,48 @@ export class SmIssuesView extends LitElement {
                             ? 'badge-warning'
                             : ''
                       }"
-                      >${iss.severity}</span
                     >
+                      ${
+                        iss.severity === 'blocking'
+                          ? 'Blocking'
+                          : iss.severity === 'warning'
+                            ? 'Warning'
+                            : 'Info'
+                      }
+                    </span>
                   </td>
                   <td>
                     <span
                       class="badge ${iss.status === 'resolved' ? 'badge-success' : 'badge-warning'}"
-                      >${iss.status}</span
                     >
+                      ${iss.status === 'resolved' ? 'Resolved' : 'Open'}
+                    </span>
+                  </td>
+                  <td>
+                    ${
+                      affected.length === 0
+                        ? html`<span style="color:var(--sm-text-muted)">None</span>`
+                        : affected.map(
+                            (ev) => html`
+                              <div>
+                                <button
+                                  type="button"
+                                  class="link-btn"
+                                  style="font-size:0.84rem"
+                                  @click=${() => navigateTo(`/events/${encodeURIComponent(ev.id)}`)}
+                                >
+                                  ${ev.name}
+                                </button>
+                                <span
+                                  class="tabular"
+                                  style="font-size:0.76rem;color:var(--sm-text-muted)"
+                                >
+                                  (${ev.startAt.slice(0, 10)})
+                                </span>
+                              </div>
+                            `,
+                          )
+                    }
                   </td>
                   <td>
                     ${
@@ -125,6 +274,8 @@ export class SmIssuesView extends LitElement {
                             @click=${async () => {
                               await this.store.client.updateIssue(iss.id, { status: 'resolved' });
                               await this.store.refreshAll();
+                              await this.loadAffectedEvents();
+                              this.emitToast('Issue marked resolved', 'success');
                             }}
                           >
                             Resolve
@@ -136,10 +287,10 @@ export class SmIssuesView extends LitElement {
               `;
             })}
             ${
-              s.issues.length === 0
+              filtered.length === 0
                 ? html`<tr>
-                    <td colspan="5" style="text-align:center;color:var(--sm-text-muted)">
-                      No open or historical issues.
+                    <td colspan="6" style="text-align:center;color:var(--sm-text-muted)">
+                      No matching issues.
                     </td>
                   </tr>`
                 : ''
@@ -191,7 +342,7 @@ export class SmIssuesView extends LitElement {
             >
               <option value="info">Info</option>
               <option value="warning">Warning</option>
-              <option value="blocking">Blocking (marks needs_repair)</option>
+              <option value="blocking">Blocking (marks unit Needs Repair)</option>
             </select>
           </div>
           <div class="field">

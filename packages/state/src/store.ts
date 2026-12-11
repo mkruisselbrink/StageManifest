@@ -25,7 +25,7 @@ import {
   type UnitSystem,
   type UserSummary,
 } from '@stagemanifest/core';
-import { StageManifestClient, type OfflineEventBundle } from './http-client.js';
+import { ApiError, StageManifestClient, type OfflineEventBundle } from './http-client.js';
 import { OfflineMirrorStore } from './offline-store.js';
 
 /** Theme preference stored in browser localStorage. */
@@ -210,13 +210,17 @@ export class AppStateStore {
 
   /**
    * Explicit user logout: calls `POST /api/auth/logout` AND wipes all offline
-   * IndexedDB caches (`SEC5`).
+   * IndexedDB caches (`SEC5`). Surfaces non-401 HTTP errors so CSRF/server
+   * failures do not silently leave an active session cookie behind.
    */
   public async logout(onClearManualCache?: () => Promise<void>): Promise<void> {
     try {
       await this.client.logout();
-    } catch {
-      // Proceed with local wipe even if offline
+    } catch (err) {
+      if (err instanceof ApiError && err.status !== 401) {
+        throw err;
+      }
+      // Offline network error or already-expired 401: proceed with local wipe
     }
     await this.offline.clearAll();
     if (onClearManualCache) {

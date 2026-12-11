@@ -21,11 +21,16 @@ export const appShellStyles = css`
     gap: 0.25rem;
   }
   .brand {
+    font: inherit;
     font-size: 1.15rem;
     font-weight: 700;
     padding: 0.25rem 0.6rem 0.6rem;
     letter-spacing: -0.02em;
     cursor: pointer;
+    background: none;
+    border: none;
+    color: inherit;
+    text-align: left;
   }
   .nav-group {
     font-size: 0.7rem;

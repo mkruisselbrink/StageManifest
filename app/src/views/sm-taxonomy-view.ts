@@ -2,15 +2,23 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * 4-tab Taxonomy Manager (`/taxonomy`, `<sm-taxonomy-view>`) for admin CRUD on
- * Categories, Manufacturers, Suppliers, and Locations (including P1 location merge).
+ * 6-tab Taxonomy Manager (`/taxonomy`, `<sm-taxonomy-view>`) for admin CRUD on
+ * Categories, Manufacturers, Suppliers, Locations (including location merge-delete),
+ * Signal Types, and Connector Types, with confirmed deletes and friendly schema labels.
  */
 
-import { CATEGORY_SPEC_SCHEMAS, type SpecSchemaKey, type TrackingMode } from '@stagemanifest/core';
+import {
+  CATEGORY_SPEC_SCHEMAS,
+  type Location,
+  type SpecSchemaKey,
+  type TrackingMode,
+} from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
 import './sm-taxonomy-interconnect.js';
+import './sm-taxonomy-modals.js';
+import type { TaxonomyEditTarget } from './sm-taxonomy-modals.js';
 
 type TaxTab =
   'categories' | 'manufacturers' | 'suppliers' | 'locations' | 'signal_types' | 'connector_types';
@@ -33,7 +41,7 @@ const taxCss = css`
   }
 `;
 
-/** Admin CRUD workspace for Categories, Manufacturers, Suppliers, and Locations. */
+/** Admin CRUD workspace for Categories, Manufacturers, Suppliers, Locations & Interconnects. */
 export class SmTaxonomyView extends LitElement {
   public static override styles = [baseControlStyles, taxCss];
 
@@ -47,6 +55,9 @@ export class SmTaxonomyView extends LitElement {
     draftTracking: { state: true },
     draftUrl: { state: true },
     draftNotes: { state: true },
+    editTarget: { state: true },
+    mergeDeleteLocation: { state: true },
+    confirmDeleteEntry: { state: true },
   };
 
   public store!: AppStateStore;
@@ -59,6 +70,9 @@ export class SmTaxonomyView extends LitElement {
   private draftTracking: TrackingMode = 'serialized';
   private draftUrl = '';
   private draftNotes = '';
+  private editTarget: TaxonomyEditTarget | null = null;
+  private mergeDeleteLocation: Location | null = null;
+  private confirmDeleteEntry: { readonly id: string; readonly name: string } | null = null;
 
   protected override willUpdate(changed: Map<string, unknown>): void {
     if (
@@ -141,48 +155,26 @@ export class SmTaxonomyView extends LitElement {
       <h1 style="margin:0 0 0.85rem;font-size:1.35rem">Taxonomy &amp; Directory</h1>
 
       <div class="tabs">
-        <button
-          type="button"
-          class="btn btn-sm ${this.tab === 'categories' ? 'btn-primary' : ''}"
-          @click=${() => (this.tab = 'categories')}
-        >
-          Categories (${s.categories.length})
-        </button>
-        <button
-          type="button"
-          class="btn btn-sm ${this.tab === 'manufacturers' ? 'btn-primary' : ''}"
-          @click=${() => (this.tab = 'manufacturers')}
-        >
-          Manufacturers (${s.manufacturers.length})
-        </button>
-        <button
-          type="button"
-          class="btn btn-sm ${this.tab === 'suppliers' ? 'btn-primary' : ''}"
-          @click=${() => (this.tab = 'suppliers')}
-        >
-          Suppliers (${s.suppliers.length})
-        </button>
-        <button
-          type="button"
-          class="btn btn-sm ${this.tab === 'locations' ? 'btn-primary' : ''}"
-          @click=${() => (this.tab = 'locations')}
-        >
-          Locations (${s.locations.length})
-        </button>
-        <button
-          type="button"
-          class="btn btn-sm ${this.tab === 'signal_types' ? 'btn-primary' : ''}"
-          @click=${() => (this.tab = 'signal_types')}
-        >
-          Signal Types (${s.signalTypes.length})
-        </button>
-        <button
-          type="button"
-          class="btn btn-sm ${this.tab === 'connector_types' ? 'btn-primary' : ''}"
-          @click=${() => (this.tab = 'connector_types')}
-        >
-          Connector Types (${s.connectorTypes.length})
-        </button>
+        ${(
+          [
+            ['categories', `Categories (${s.categories.length})`],
+            ['manufacturers', `Manufacturers (${s.manufacturers.length})`],
+            ['suppliers', `Suppliers (${s.suppliers.length})`],
+            ['locations', `Locations (${s.locations.length})`],
+            ['signal_types', `Signal Types (${s.signalTypes.length})`],
+            ['connector_types', `Connector Types (${s.connectorTypes.length})`],
+          ] as const
+        ).map(
+          ([id, label]) => html`
+            <button
+              type="button"
+              class="btn btn-sm ${this.tab === id ? 'btn-primary' : ''}"
+              @click=${() => (this.tab = id)}
+            >
+              ${label}
+            </button>
+          `,
+        )}
       </div>
 
       ${
@@ -207,7 +199,8 @@ export class SmTaxonomyView extends LitElement {
                             class="input"
                             required
                             .value=${this.draftName}
-                            @input=${(e: Event) => (this.draftName = (e.target as HTMLInputElement).value)}
+                            @input=${(e: Event) =>
+                              (this.draftName = (e.target as HTMLInputElement).value)}
                           />
                         </div>
                         ${
@@ -224,7 +217,12 @@ export class SmTaxonomyView extends LitElement {
                                         .value as SpecSchemaKey | '')}
                                   >
                                     <option value="">None</option>
-                                    ${schemaKeys.map((k) => html`<option value=${k}>${k}</option>`)}
+                                    ${schemaKeys.map(
+                                      (k) =>
+                                        html`<option value=${k}>
+                                          ${CATEGORY_SPEC_SCHEMAS[k].label}
+                                        </option>`,
+                                    )}
                                   </select>
                                 </div>
                                 <div class="field">
@@ -257,7 +255,19 @@ export class SmTaxonomyView extends LitElement {
                                     />
                                   </div>
                                 `
-                              : ''
+                              : html`
+                                  <div class="field" style="flex:1 1 180px">
+                                    <label for="tax-notes">Notes</label>
+                                    <input
+                                      id="tax-notes"
+                                      class="input"
+                                      placeholder="Optional description…"
+                                      .value=${this.draftNotes}
+                                      @input=${(e: Event) =>
+                                        (this.draftNotes = (e.target as HTMLInputElement).value)}
+                                    />
+                                  </div>
+                                `
                         }
                         <button type="submit" class="btn btn-primary">+ Add</button>
                       </form>
@@ -272,7 +282,7 @@ export class SmTaxonomyView extends LitElement {
                       <th scope="col">Name</th>
                       <th scope="col">Details</th>
                       <th scope="col">Usage</th>
-                      ${isAdmin ? html`<th scope="col">Action</th>` : ''}
+                      ${isAdmin ? html`<th scope="col">Actions</th>` : ''}
                     </tr>
                   </thead>
                   <tbody>
@@ -285,41 +295,11 @@ export class SmTaxonomyView extends LitElement {
                                 <td><strong>${c.name}</strong></td>
                                 <td>
                                   ${
-                                    isAdmin
-                                      ? html`<select
-                                          class="select"
-                                          style="width:auto;padding:0.2rem 0.4rem;font-size:0.8rem"
-                                          aria-label="Spec schema for ${c.name}"
-                                          .value=${c.specSchemaKey ?? ''}
-                                          @change=${async (e: Event) => {
-                                            const nextKey =
-                                              (e.target as HTMLSelectElement).value || null;
-                                            await this.store.client.updateCategory(c.id, {
-                                              specSchemaKey: nextKey,
-                                            });
-                                            await this.store.refreshAll();
-                                            this.emitToast(
-                                              `Updated schema for ${c.name}`,
-                                              'success',
-                                            );
-                                          }}
-                                        >
-                                          <option value="" ?selected=${!c.specSchemaKey}>
-                                            — None —
-                                          </option>
-                                          ${schemaKeys.map(
-                                            (k) =>
-                                              html`<option
-                                                value=${k}
-                                                ?selected=${c.specSchemaKey === k}
-                                              >
-                                                ${k}
-                                              </option>`,
-                                          )}
-                                        </select> `
-                                      : c.specSchemaKey
-                                        ? html`<span class="badge">${c.specSchemaKey}</span> `
-                                        : ''
+                                    c.specSchemaKey
+                                      ? html`<span class="badge">
+                                          ${CATEGORY_SPEC_SCHEMAS[c.specSchemaKey].label}
+                                        </span> `
+                                      : ''
                                   }
                                   <span class="badge">${c.defaultTrackingMode}</span>
                                 </td>
@@ -327,14 +307,28 @@ export class SmTaxonomyView extends LitElement {
                                 ${
                                   isAdmin
                                     ? html`<td>
-                                        <button
-                                          type="button"
-                                          class="btn btn-danger btn-sm"
-                                          ?disabled=${count > 0}
-                                          @click=${() => void this.handleDelete(c.id)}
-                                        >
-                                          Delete
-                                        </button>
+                                        <div style="display:flex;gap:0.35rem">
+                                          <button
+                                            type="button"
+                                            class="btn btn-sm"
+                                            @click=${() =>
+                                              (this.editTarget = { kind: 'category', item: c })}
+                                          >
+                                            Edit
+                                          </button>
+                                          <button
+                                            type="button"
+                                            class="btn btn-danger btn-sm"
+                                            ?disabled=${count > 0}
+                                            @click=${() =>
+                                              (this.confirmDeleteEntry = {
+                                                id: c.id,
+                                                name: c.name,
+                                              })}
+                                          >
+                                            Delete
+                                          </button>
+                                        </div>
                                       </td>`
                                     : ''
                                 }
@@ -354,14 +348,31 @@ export class SmTaxonomyView extends LitElement {
                                   ${
                                     isAdmin
                                       ? html`<td>
-                                          <button
-                                            type="button"
-                                            class="btn btn-danger btn-sm"
-                                            ?disabled=${count > 0}
-                                            @click=${() => void this.handleDelete(m.id)}
-                                          >
-                                            Delete
-                                          </button>
+                                          <div style="display:flex;gap:0.35rem">
+                                            <button
+                                              type="button"
+                                              class="btn btn-sm"
+                                              @click=${() =>
+                                                (this.editTarget = {
+                                                  kind: 'manufacturer',
+                                                  item: m,
+                                                })}
+                                            >
+                                              Edit
+                                            </button>
+                                            <button
+                                              type="button"
+                                              class="btn btn-danger btn-sm"
+                                              ?disabled=${count > 0}
+                                              @click=${() =>
+                                                (this.confirmDeleteEntry = {
+                                                  id: m.id,
+                                                  name: m.name,
+                                                })}
+                                            >
+                                              Delete
+                                            </button>
+                                          </div>
                                         </td>`
                                       : ''
                                   }
@@ -374,19 +385,36 @@ export class SmTaxonomyView extends LitElement {
                                 return html`
                                   <tr>
                                     <td><strong>${sup.name}</strong></td>
-                                    <td>${sup.url ?? sup.contactInfo ?? '—'}</td>
+                                    <td>${sup.url ?? (sup.contactInfo || '—')}</td>
                                     <td class="tabular">${count} units</td>
                                     ${
                                       isAdmin
                                         ? html`<td>
-                                            <button
-                                              type="button"
-                                              class="btn btn-danger btn-sm"
-                                              ?disabled=${count > 0}
-                                              @click=${() => void this.handleDelete(sup.id)}
-                                            >
-                                              Delete
-                                            </button>
+                                            <div style="display:flex;gap:0.35rem">
+                                              <button
+                                                type="button"
+                                                class="btn btn-sm"
+                                                @click=${() =>
+                                                  (this.editTarget = {
+                                                    kind: 'supplier',
+                                                    item: sup,
+                                                  })}
+                                              >
+                                                Edit
+                                              </button>
+                                              <button
+                                                type="button"
+                                                class="btn btn-danger btn-sm"
+                                                ?disabled=${count > 0}
+                                                @click=${() =>
+                                                  (this.confirmDeleteEntry = {
+                                                    id: sup.id,
+                                                    name: sup.name,
+                                                  })}
+                                              >
+                                                Delete
+                                              </button>
+                                            </div>
                                           </td>`
                                         : ''
                                     }
@@ -400,6 +428,7 @@ export class SmTaxonomyView extends LitElement {
                                 const bCount = s.bulkStock.filter(
                                   (b) => b.locationId === loc.id,
                                 ).length;
+                                const inUse = uCount > 0 || bCount > 0;
                                 return html`
                                   <tr>
                                     <td><strong>${loc.name}</strong></td>
@@ -408,14 +437,36 @@ export class SmTaxonomyView extends LitElement {
                                     ${
                                       isAdmin
                                         ? html`<td>
-                                            <button
-                                              type="button"
-                                              class="btn btn-danger btn-sm"
-                                              ?disabled=${uCount > 0 || bCount > 0}
-                                              @click=${() => void this.handleDelete(loc.id)}
-                                            >
-                                              Delete
-                                            </button>
+                                            <div style="display:flex;gap:0.35rem">
+                                              <button
+                                                type="button"
+                                                class="btn btn-sm"
+                                                @click=${() =>
+                                                  (this.editTarget = {
+                                                    kind: 'location',
+                                                    item: loc,
+                                                  })}
+                                              >
+                                                Edit
+                                              </button>
+                                              <button
+                                                type="button"
+                                                class="btn btn-danger btn-sm"
+                                                ?disabled=${inUse && s.locations.length < 2}
+                                                @click=${() => {
+                                                  if (inUse) {
+                                                    this.mergeDeleteLocation = loc;
+                                                  } else {
+                                                    this.confirmDeleteEntry = {
+                                                      id: loc.id,
+                                                      name: loc.name,
+                                                    };
+                                                  }
+                                                }}
+                                              >
+                                                ${inUse ? 'Merge & Delete' : 'Delete'}
+                                              </button>
+                                            </div>
                                           </td>`
                                         : ''
                                     }
@@ -428,6 +479,33 @@ export class SmTaxonomyView extends LitElement {
               </div>
             `
       }
+
+      <sm-taxonomy-modals
+        .store=${this.store}
+        .state=${s}
+        .editTarget=${this.editTarget}
+        .mergeDeleteLocation=${this.mergeDeleteLocation}
+        @sm-close-modals=${() => {
+          this.editTarget = null;
+          this.mergeDeleteLocation = null;
+        }}
+      ></sm-taxonomy-modals>
+
+      <sm-confirm-dialog
+        heading="Delete Taxonomy Entry?"
+        message=${
+          this.confirmDeleteEntry ? `Permanently delete "${this.confirmDeleteEntry.name}"?` : ''
+        }
+        confirm-label="Delete"
+        danger
+        ?open=${this.confirmDeleteEntry !== null}
+        @sm-cancel=${() => (this.confirmDeleteEntry = null)}
+        @sm-confirm=${() => {
+          const id = this.confirmDeleteEntry?.id;
+          this.confirmDeleteEntry = null;
+          if (id) void this.handleDelete(id);
+        }}
+      ></sm-confirm-dialog>
     `;
   }
 }

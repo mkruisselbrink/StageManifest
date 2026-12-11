@@ -1,27 +1,47 @@
 // Copyright (C) 2026 StageManifest Contributors
 // SPDX-License-Identifier: MIT
 
-/** Reusable gear kits view (`<sm-kits-view>`) for creating and managing kit templates. */
+/**
+ * Reusable gear kits view (`<sm-kits-view>`) for creating, editing, and deleting
+ * kit templates with clickable model links and delete confirmations.
+ */
 
+import type { Kit } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
+import { navigateTo } from '../router.js';
 
 const kitsCss = css`
   .kit-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
     gap: 0.85rem;
   }
   .item-row {
     display: flex;
     justify-content: space-between;
-    padding: 0.3rem 0;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0;
     border-bottom: 1px solid var(--sm-border);
     font-size: 0.88rem;
   }
   .item-row:last-child {
     border-bottom: none;
+  }
+  .link-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--sm-accent);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 500;
+    text-align: left;
+  }
+  .link-btn:hover {
+    text-decoration: underline;
   }
 `;
 
@@ -32,46 +52,96 @@ export class SmKitsView extends LitElement {
   public static override properties = {
     store: { attribute: false },
     state: { attribute: false },
-    showCreate: { state: true },
+    showModal: { state: true },
+    editingKitId: { state: true },
     draftName: { state: true },
     draftDescription: { state: true },
     draftItems: { state: true },
     pickModelId: { state: true },
     pickQty: { state: true },
+    confirmDeleteKit: { state: true },
+    saving: { state: true },
   };
 
   public store!: AppStateStore;
   public state!: AppStateSnapshot;
 
-  private showCreate = false;
+  private showModal = false;
+  private editingKitId: string | null = null;
   private draftName = '';
   private draftDescription = '';
   private draftItems: Array<{ modelId: string; quantity: number }> = [];
   private pickModelId = '';
   private pickQty = 1;
+  private confirmDeleteKit: Kit | null = null;
+  private saving = false;
 
   private get isAdmin(): boolean {
     return this.state.user?.role === 'admin' && !this.state.offlineMode;
   }
 
-  private async handleCreate(e: Event): Promise<void> {
-    e.preventDefault();
-    if (!this.draftName.trim()) return;
-    await this.store.client.createKit({
-      name: this.draftName.trim(),
-      description: this.draftDescription.trim(),
-      items: this.draftItems,
-    });
-    this.showCreate = false;
+  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
+    this.dispatchEvent(
+      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
+    );
+  }
+
+  private openCreate(): void {
+    this.editingKitId = null;
     this.draftName = '';
     this.draftDescription = '';
     this.draftItems = [];
-    await this.store.refreshAll();
+    this.pickModelId = '';
+    this.pickQty = 1;
+    this.showModal = true;
+  }
+
+  private openEdit(kit: Kit): void {
+    const items = this.state.kitItems.filter((ki) => ki.kitId === kit.id);
+    this.editingKitId = kit.id;
+    this.draftName = kit.name;
+    this.draftDescription = kit.description;
+    this.draftItems = items.map((ki) => ({ modelId: ki.modelId, quantity: ki.quantity }));
+    this.pickModelId = '';
+    this.pickQty = 1;
+    this.showModal = true;
+  }
+
+  private async handleSave(e: Event): Promise<void> {
+    e.preventDefault();
+    if (!this.draftName.trim()) return;
+    this.saving = true;
+    try {
+      const payload = {
+        name: this.draftName.trim(),
+        description: this.draftDescription.trim(),
+        items: this.draftItems,
+      };
+      if (this.editingKitId) {
+        await this.store.client.updateKit(this.editingKitId, payload);
+        this.emitToast(`Updated kit "${payload.name}"`, 'success');
+      } else {
+        await this.store.client.createKit(payload);
+        this.emitToast(`Created kit "${payload.name}"`, 'success');
+      }
+      this.showModal = false;
+      this.editingKitId = null;
+      await this.store.refreshAll();
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Failed to save kit', 'error');
+    } finally {
+      this.saving = false;
+    }
   }
 
   private async handleDelete(id: string): Promise<void> {
-    await this.store.client.deleteKit(id);
-    await this.store.refreshAll();
+    try {
+      await this.store.client.deleteKit(id);
+      await this.store.refreshAll();
+      this.emitToast('Deleted kit', 'info');
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Failed to delete kit', 'error');
+    }
   }
 
   protected override render() {
@@ -85,14 +155,7 @@ export class SmKitsView extends LitElement {
         <h1 style="margin:0;font-size:1.35rem">Reusable Gear Kits</h1>
         ${
           this.isAdmin
-            ? html`<button
-                type="button"
-                class="btn btn-primary"
-                @click=${() => {
-                  this.pickModelId = s.models[0]?.id ?? '';
-                  this.showCreate = true;
-                }}
-              >
+            ? html`<button type="button" class="btn btn-primary" @click=${() => this.openCreate()}>
                 + New Kit
               </button>`
             : ''
@@ -119,13 +182,18 @@ export class SmKitsView extends LitElement {
                 </div>
                 ${
                   this.isAdmin
-                    ? html`<button
-                        type="button"
-                        class="btn btn-danger btn-sm"
-                        @click=${() => void this.handleDelete(kit.id)}
-                      >
-                        Delete
-                      </button>`
+                    ? html`<div style="display:flex;gap:0.35rem">
+                        <button type="button" class="btn btn-sm" @click=${() => this.openEdit(kit)}>
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          class="btn btn-danger btn-sm"
+                          @click=${() => (this.confirmDeleteKit = kit)}
+                        >
+                          Delete
+                        </button>
+                      </div>`
                     : ''
                 }
               </div>
@@ -133,11 +201,24 @@ export class SmKitsView extends LitElement {
                 ${items.map(
                   (ki) => html`
                     <div class="item-row">
-                      <span>${modelById.get(ki.modelId)?.name ?? ki.modelId}</span>
+                      <button
+                        type="button"
+                        class="link-btn"
+                        @click=${() => navigateTo(`/models/${encodeURIComponent(ki.modelId)}`)}
+                      >
+                        ${modelById.get(ki.modelId)?.name ?? ki.modelId}
+                      </button>
                       <strong class="tabular">×${ki.quantity}</strong>
                     </div>
                   `,
                 )}
+                ${
+                  items.length === 0
+                    ? html`<div style="font-size:0.84rem;color:var(--sm-text-muted)">
+                        No models in this kit yet.
+                      </div>`
+                    : ''
+                }
               </div>
             </div>
           `;
@@ -150,14 +231,14 @@ export class SmKitsView extends LitElement {
       </div>
 
       <sm-modal
-        heading="Create Gear Kit"
-        ?open=${this.showCreate}
-        @sm-close=${() => (this.showCreate = false)}
+        heading=${this.editingKitId ? 'Edit Gear Kit' : 'Create Gear Kit'}
+        ?open=${this.showModal}
+        @sm-close=${() => (this.showModal = false)}
       >
         <form
           id="kit-form"
           style="display:flex;flex-direction:column;gap:0.75rem"
-          @submit=${this.handleCreate}
+          @submit=${this.handleSave}
         >
           <div class="field">
             <label for="kit-name">Kit Name</label>
@@ -213,6 +294,8 @@ export class SmKitsView extends LitElement {
                   ...this.draftItems,
                   { modelId: this.pickModelId, quantity: this.pickQty },
                 ];
+                this.pickModelId = '';
+                this.pickQty = 1;
               }}
             >
               Add
@@ -222,28 +305,62 @@ export class SmKitsView extends LitElement {
             ${this.draftItems.map(
               (di, idx) => html`
                 <div class="item-row">
-                  <span>${modelById.get(di.modelId)?.name ?? di.modelId} ×${di.quantity}</span>
-                  <button
-                    type="button"
-                    class="btn btn-sm"
-                    @click=${() => {
-                      this.draftItems = this.draftItems.filter((_, i) => i !== idx);
-                    }}
-                  >
-                    Remove
-                  </button>
+                  <span>${modelById.get(di.modelId)?.name ?? di.modelId}</span>
+                  <div style="display:flex;gap:0.35rem;align-items:center">
+                    <input
+                      type="number"
+                      min="1"
+                      class="input tabular"
+                      style="width:68px;padding:0.2rem 0.4rem"
+                      aria-label="Quantity for ${modelById.get(di.modelId)?.name ?? di.modelId}"
+                      .value=${String(di.quantity)}
+                      @input=${(e: Event) => {
+                        const qty = Math.max(1, Number((e.target as HTMLInputElement).value) || 1);
+                        this.draftItems = this.draftItems.map((row, i) =>
+                          i === idx ? { ...row, quantity: qty } : row,
+                        );
+                      }}
+                    />
+                    <button
+                      type="button"
+                      class="btn btn-sm"
+                      @click=${() => {
+                        this.draftItems = this.draftItems.filter((_, i) => i !== idx);
+                      }}
+                    >
+                      Remove
+                    </button>
+                  </div>
                 </div>
               `,
             )}
           </div>
         </form>
         <div slot="footer">
-          <button type="button" class="btn" @click=${() => (this.showCreate = false)}>
-            Cancel
+          <button type="button" class="btn" @click=${() => (this.showModal = false)}>Cancel</button>
+          <button type="submit" form="kit-form" class="btn btn-primary" ?disabled=${this.saving}>
+            ${this.saving ? 'Saving…' : this.editingKitId ? 'Save Changes' : 'Create Kit'}
           </button>
-          <button type="submit" form="kit-form" class="btn btn-primary">Create Kit</button>
         </div>
       </sm-modal>
+
+      <sm-confirm-dialog
+        heading="Delete Gear Kit?"
+        message=${
+          this.confirmDeleteKit
+            ? `Delete "${this.confirmDeleteKit.name}"? Existing events using gear from this kit are not affected.`
+            : ''
+        }
+        confirm-label="Delete Kit"
+        danger
+        ?open=${this.confirmDeleteKit !== null}
+        @sm-cancel=${() => (this.confirmDeleteKit = null)}
+        @sm-confirm=${() => {
+          const id = this.confirmDeleteKit?.id;
+          this.confirmDeleteKit = null;
+          if (id) void this.handleDelete(id);
+        }}
+      ></sm-confirm-dialog>
     `;
   }
 }

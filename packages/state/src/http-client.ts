@@ -8,7 +8,6 @@
 
 import type {
   ActivityLog,
-  ApiTokenSummary,
   AssetUnit,
   Attachment,
   AttachmentKind,
@@ -37,9 +36,7 @@ import type {
   RfBandGroup,
   StageEvent,
   Supplier,
-  TokenScope,
   UnitIssue,
-  UserSummary,
   WssProjectExportResult,
 } from '@stagemanifest/core';
 import {
@@ -65,33 +62,6 @@ export {
 
 /** Typed REST API client for StageManifest. */
 export class StageManifestClient extends ApiTransportBase {
-  // Auth & Tokens
-  public getMe(): Promise<AuthMeResponse> {
-    return this.request<AuthMeResponse>('GET', '/api/auth/me');
-  }
-  public login(email: string, password: string): Promise<{ readonly user: UserSummary }> {
-    return this.request('POST', '/api/auth/login', { email, password });
-  }
-  public logout(): Promise<void> {
-    return this.request('POST', '/api/auth/logout');
-  }
-  public changePassword(currentPassword: string, newPassword: string): Promise<void> {
-    return this.request('POST', '/api/auth/password', { currentPassword, newPassword });
-  }
-  public listTokens(): Promise<{ readonly tokens: readonly ApiTokenSummary[] }> {
-    return this.request('GET', '/api/tokens');
-  }
-  public createToken(input: {
-    readonly name: string;
-    readonly scopes: readonly TokenScope[];
-    readonly expiresAt?: string | null;
-  }): Promise<{ readonly id: string; readonly token: string; readonly tokenPrefix: string }> {
-    return this.request('POST', '/api/tokens', input);
-  }
-  public revokeToken(id: string): Promise<void> {
-    return this.request('DELETE', `/api/tokens/${encodeURIComponent(id)}`);
-  }
-
   // Taxonomy
   public listCategories(): Promise<{ readonly categories: readonly Category[] }> {
     return this.request('GET', '/api/categories');
@@ -244,7 +214,20 @@ export class StageManifestClient extends ApiTransportBase {
     return this.request('DELETE', `/api/kits/${encodeURIComponent(id)}`);
   }
 
-  public listIssues(query = ''): Promise<{ readonly issues: readonly UnitIssue[] }> {
+  public listIssues(query = ''): Promise<{
+    readonly issues: readonly UnitIssue[];
+    readonly affectedEventsByUnitId?: Readonly<
+      Record<
+        string,
+        readonly {
+          readonly id: string;
+          readonly name: string;
+          readonly startAt: string;
+          readonly status: string;
+        }[]
+      >
+    >;
+  }> {
     return this.request('GET', `/api/issues${query ? `?${query}` : ''}`);
   }
   public createIssue(body: {

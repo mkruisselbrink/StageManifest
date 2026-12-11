@@ -3,21 +3,31 @@
 
 /**
  * Signal Types & Connector Types management panel (`<sm-taxonomy-interconnect>`)
- * embedded inside `/taxonomy`.
+ * embedded inside `/taxonomy`, with search/group filters, shared multi-select
+ * connector pickers (`<sm-connector-multi-picker>`), Edit modals, warn-mate
+ * explanations, and confirmed deletions.
  */
 
-import type { ConnectorGender } from '@stagemanifest/core';
+import type { ConnectorGender, ConnectorTypeRecord, SignalTypeRecord } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
+import './sm-taxonomy-interconnect-modals.js';
 
 const icCss = css`
   .inline-form {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: 0.55rem;
     align-items: end;
     margin-bottom: 1rem;
+  }
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin-bottom: 0.75rem;
   }
 `;
 
@@ -30,6 +40,8 @@ export class SmTaxonomyInterconnect extends LitElement {
     state: { attribute: false },
     mode: { type: String },
     isAdmin: { type: Boolean },
+    searchQuery: { state: true },
+    groupFilter: { state: true },
     draftId: { state: true },
     draftLabel: { state: true },
     draftGroup: { state: true },
@@ -37,6 +49,9 @@ export class SmTaxonomyInterconnect extends LitElement {
     draftGender: { state: true },
     draftMates: { state: true },
     draftWarnMates: { state: true },
+    editSignal: { state: true },
+    editConnector: { state: true },
+    confirmDeleteId: { state: true },
   };
 
   public store!: AppStateStore;
@@ -44,13 +59,25 @@ export class SmTaxonomyInterconnect extends LitElement {
   public mode: 'signal_types' | 'connector_types' = 'signal_types';
   public isAdmin = false;
 
+  private searchQuery = '';
+  private groupFilter = '';
   private draftId = '';
   private draftLabel = '';
   private draftGroup = '';
   private draftNotes = '';
   private draftGender: ConnectorGender = 'male';
-  private draftMates = '';
-  private draftWarnMates = '';
+  private draftMates: readonly string[] = [];
+  private draftWarnMates: readonly string[] = [];
+  private editSignal: SignalTypeRecord | null = null;
+  private editConnector: ConnectorTypeRecord | null = null;
+  private confirmDeleteId: string | null = null;
+
+  protected override willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has('mode')) {
+      this.searchQuery = '';
+      this.groupFilter = '';
+    }
+  }
 
   private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
     this.dispatchEvent(
@@ -71,26 +98,21 @@ export class SmTaxonomyInterconnect extends LitElement {
           notes: this.draftNotes.trim(),
         });
       } else {
-        const splitCsv = (s: string) =>
-          s
-            .split(',')
-            .map((x) => x.trim())
-            .filter(Boolean);
         await this.store.client.createConnectorType({
           id: this.draftId.trim() || undefined,
           label,
           family: this.draftGroup.trim() || 'Other',
           gender: this.draftGender,
-          matesWith: splitCsv(this.draftMates),
-          warnMatesWith: splitCsv(this.draftWarnMates),
+          matesWith: this.draftMates,
+          warnMatesWith: this.draftWarnMates,
         });
       }
       this.draftId = '';
       this.draftLabel = '';
       this.draftGroup = '';
       this.draftNotes = '';
-      this.draftMates = '';
-      this.draftWarnMates = '';
+      this.draftMates = [];
+      this.draftWarnMates = [];
       await this.store.refreshAll();
       this.emitToast(`Added ${label}`, 'success');
     } catch (err) {
@@ -112,6 +134,37 @@ export class SmTaxonomyInterconnect extends LitElement {
   protected override render() {
     const s = this.state;
     const isSig = this.mode === 'signal_types';
+    const q = this.searchQuery.trim().toLowerCase();
+
+    const groups = isSig
+      ? [...new Set(s.signalTypes.map((x) => x.groupName))].sort()
+      : [...new Set(s.connectorTypes.map((x) => x.family))].sort();
+
+    const filteredSignals = s.signalTypes.filter((st) => {
+      if (this.groupFilter && st.groupName !== this.groupFilter) return false;
+      if (
+        q &&
+        !st.id.toLowerCase().includes(q) &&
+        !st.label.toLowerCase().includes(q) &&
+        !st.groupName.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+
+    const filteredConnectors = s.connectorTypes.filter((ct) => {
+      if (this.groupFilter && ct.family !== this.groupFilter) return false;
+      if (
+        q &&
+        !ct.id.toLowerCase().includes(q) &&
+        !ct.label.toLowerCase().includes(q) &&
+        !ct.family.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
 
     return html`
       ${
@@ -129,7 +182,7 @@ export class SmTaxonomyInterconnect extends LitElement {
                     @input=${(e: Event) => (this.draftLabel = (e.target as HTMLInputElement).value)}
                   />
                 </div>
-                <div class="field" style="flex:0 1 160px">
+                <div class="field" style="flex:0 1 150px">
                   <label for="ic-id">ID (optional)</label>
                   <input
                     id="ic-id"
@@ -182,16 +235,15 @@ export class SmTaxonomyInterconnect extends LitElement {
                             </option>
                           </select>
                         </div>
-                        <div class="field" style="flex:1 1 160px">
-                          <label for="ic-mates">Mates With (IDs, comma-sep)</label>
-                          <input
-                            id="ic-mates"
-                            class="input mono"
-                            placeholder="xlr-3f, xlr-combo-f"
+                        <div style="flex:1 1 260px">
+                          <sm-connector-multi-picker
+                            label="Mates With"
+                            .connectorTypes=${s.connectorTypes}
                             .value=${this.draftMates}
-                            @input=${(e: Event) =>
-                              (this.draftMates = (e.target as HTMLInputElement).value)}
-                          />
+                            @sm-change=${(e: CustomEvent<{ value: readonly string[] }>) => {
+                              this.draftMates = e.detail.value;
+                            }}
+                          ></sm-connector-multi-picker>
                         </div>
                       `
                 }
@@ -201,6 +253,36 @@ export class SmTaxonomyInterconnect extends LitElement {
           : ''
       }
 
+      <div class="filter-bar">
+        <input
+          class="input"
+          type="search"
+          style="max-width:260px"
+          aria-label="Filter ${isSig ? 'signal types' : 'connector types'}"
+          placeholder=${isSig ? 'Search signals…' : 'Search connectors or families…'}
+          .value=${this.searchQuery}
+          @input=${(e: Event) => (this.searchQuery = (e.target as HTMLInputElement).value)}
+        />
+        <select
+          class="select"
+          style="width:auto"
+          aria-label="Filter by ${isSig ? 'group' : 'family'}"
+          .value=${this.groupFilter}
+          @change=${(e: Event) => (this.groupFilter = (e.target as HTMLSelectElement).value)}
+        >
+          <option value="">All ${isSig ? 'groups' : 'families'}</option>
+          ${groups.map((g) => html`<option value=${g}>${g}</option>`)}
+        </select>
+        ${
+          !isSig
+            ? html`<span style="font-size:0.8rem;color:var(--sm-text-muted)">
+                <span class="badge badge-warning">warn</span> = mechanically fits, but check signal
+                compatibility (e.g. TS ↔ TRS).
+              </span>`
+            : ''
+        }
+      </div>
+
       <div class="table-wrap" tabindex="0">
         <table>
           <thead>
@@ -209,13 +291,13 @@ export class SmTaxonomyInterconnect extends LitElement {
               <th scope="col">Label</th>
               <th scope="col">${isSig ? 'Group' : 'Family / Gender'}</th>
               <th scope="col">${isSig ? 'Notes' : 'Mates With'}</th>
-              ${this.isAdmin ? html`<th scope="col">Action</th>` : ''}
+              ${this.isAdmin ? html`<th scope="col">Actions</th>` : ''}
             </tr>
           </thead>
           <tbody>
             ${
               isSig
-                ? s.signalTypes.map(
+                ? filteredSignals.map(
                     (st) => html`
                       <tr>
                         <td class="mono">${st.id}</td>
@@ -227,20 +309,29 @@ export class SmTaxonomyInterconnect extends LitElement {
                         ${
                           this.isAdmin
                             ? html`<td>
-                                <button
-                                  type="button"
-                                  class="btn btn-danger btn-sm"
-                                  @click=${() => void this.handleDelete(st.id)}
-                                >
-                                  Delete
-                                </button>
+                                <div style="display:flex;gap:0.35rem">
+                                  <button
+                                    type="button"
+                                    class="btn btn-sm"
+                                    @click=${() => (this.editSignal = { ...st })}
+                                  >
+                                    Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    class="btn btn-danger btn-sm"
+                                    @click=${() => (this.confirmDeleteId = st.id)}
+                                  >
+                                    Delete
+                                  </button>
+                                </div>
                               </td>`
                             : ''
                         }
                       </tr>
                     `,
                   )
-                : s.connectorTypes.map(
+                : filteredConnectors.map(
                     (ct) => html`
                       <tr>
                         <td class="mono">${ct.id}</td>
@@ -253,22 +344,34 @@ export class SmTaxonomyInterconnect extends LitElement {
                           ${ct.matesWith.join(', ') || '—'}
                           ${
                             ct.warnMatesWith.length > 0
-                              ? html` <span class="badge badge-warning"
-                                  >warn: ${ct.warnMatesWith.join(', ')}</span
-                                >`
+                              ? html` <span
+                                  class="badge badge-warning"
+                                  title="Mechanically fits, but carries a compatibility warning (e.g. unbalanced TS ↔ balanced TRS)"
+                                >
+                                  warn: ${ct.warnMatesWith.join(', ')}
+                                </span>`
                               : ''
                           }
                         </td>
                         ${
                           this.isAdmin
                             ? html`<td>
-                                <button
-                                  type="button"
-                                  class="btn btn-danger btn-sm"
-                                  @click=${() => void this.handleDelete(ct.id)}
-                                >
-                                  Delete
-                                </button>
+                                <div style="display:flex;gap:0.35rem">
+                                  <button
+                                    type="button"
+                                    class="btn btn-sm"
+                                    @click=${() => (this.editConnector = { ...ct })}
+                                  >
+                                    Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    class="btn btn-danger btn-sm"
+                                    @click=${() => (this.confirmDeleteId = ct.id)}
+                                  >
+                                    Delete
+                                  </button>
+                                </div>
                               </td>`
                             : ''
                         }
@@ -279,6 +382,35 @@ export class SmTaxonomyInterconnect extends LitElement {
           </tbody>
         </table>
       </div>
+
+      <sm-taxonomy-interconnect-modals
+        .store=${this.store}
+        .state=${s}
+        .signal=${this.editSignal}
+        .connector=${this.editConnector}
+        @sm-close-modals=${() => {
+          this.editSignal = null;
+          this.editConnector = null;
+        }}
+      ></sm-taxonomy-interconnect-modals>
+
+      <sm-confirm-dialog
+        heading="Delete Entry?"
+        message=${
+          this.confirmDeleteId
+            ? `Permanently delete "${this.confirmDeleteId}" from the registry?`
+            : ''
+        }
+        confirm-label="Delete"
+        danger
+        ?open=${this.confirmDeleteId !== null}
+        @sm-cancel=${() => (this.confirmDeleteId = null)}
+        @sm-confirm=${() => {
+          const id = this.confirmDeleteId;
+          this.confirmDeleteId = null;
+          if (id) void this.handleDelete(id);
+        }}
+      ></sm-confirm-dialog>
     `;
   }
 }

@@ -316,6 +316,16 @@ export class SmAssetsView extends LitElement {
                 <button
                   type="button"
                   class="btn btn-sm"
+                  @click=${() =>
+                    navigateTo(
+                      `/containers?labels=1&units=${encodeURIComponent([...this.selectedIds].join(','))}`,
+                    )}
+                >
+                  Print Labels
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm"
                   @click=${() => (this.selectedIds = new Set())}
                 >
                   Clear
@@ -329,7 +339,25 @@ export class SmAssetsView extends LitElement {
         <table>
           <thead>
             <tr>
-              ${this.isAdmin ? html`<th scope="col" style="width:32px"></th>` : ''}
+              ${
+                this.isAdmin
+                  ? html`<th scope="col" style="width:32px">
+                      <input
+                        type="checkbox"
+                        aria-label="Select all visible assets"
+                        .checked=${
+                          filtered.length > 0 && filtered.every((u) => this.selectedIds.has(u.id))
+                        }
+                        @change=${(e: Event) => {
+                          const checked = (e.target as HTMLInputElement).checked;
+                          this.selectedIds = checked
+                            ? new Set(filtered.map((u) => u.id))
+                            : new Set();
+                        }}
+                      />
+                    </th>`
+                  : ''
+              }
               <th scope="col" class="sortable" @click=${() => this.toggleSort('tag')}>
                 Tag${arrow('tag')}
               </th>

@@ -2,21 +2,24 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Containers & Racks hierarchy view (`<sm-containers-view>`) with recursive weight
- * and value rollups plus a printable 1D Code128 SVG Label Sheet generator.
+ * Containers & Racks hierarchy view (`<sm-containers-view>`) with clickable unit
+ * links, accurate child rollups, expandable bulk pool rows, quick unit move/unmount,
+ * and configurable Code128 SVG Label Sheet (`<sm-label-sheet-panel>`).
  */
 
 import {
   buildContainerTree,
   formatCents,
   formatWeight,
-  renderCode128Svg,
+  type AssetUnit,
   type ContainerTreeNode,
+  type MountKind,
 } from '@stagemanifest/core';
-import type { AppStateSnapshot } from '@stagemanifest/state';
+import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement, type TemplateResult } from 'lit';
-import { unsafeHTML } from 'lit/directives/unsafe-html.js';
+import { navigateTo } from '../router.js';
+import './sm-label-sheet-panel.js';
 
 const viewCss = css`
   .tree-node {
@@ -35,28 +38,22 @@ const viewCss = css`
     justify-content: space-between;
     align-items: center;
     gap: 0.75rem;
+    flex-wrap: wrap;
     padding: 0.55rem 0.8rem;
     border-radius: var(--sm-radius-sm);
     border: 1px solid var(--sm-border);
     background: var(--sm-surface);
   }
-  .label-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-    gap: 0.65rem;
-    margin-top: 0.75rem;
-  }
-  .label-card {
-    border: 1px dashed var(--sm-border-strong);
-    border-radius: var(--sm-radius-sm);
-    padding: 0.5rem;
-    background: #ffffff;
-    color: #000000;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.25rem;
-    break-inside: avoid;
+  .link-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--sm-accent);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-align: left;
   }
   @media print {
     .no-print {
@@ -65,34 +62,128 @@ const viewCss = css`
   }
 `;
 
-/** Containers & Racks tree plus printable 1D Code128 asset label sheet. */
+/** Containers & Racks tree plus configurable printable 1D Code128 asset label sheet. */
 export class SmContainersView extends LitElement {
   public static override styles = [baseControlStyles, viewCss];
 
   public static override properties = {
+    store: { attribute: false },
     state: { attribute: false },
+    initialLabels: { type: Boolean },
+    initialLabelUnitIds: { attribute: false },
     showLabelSheet: { state: true },
+    expandedBulkIds: { state: true },
+    movingUnit: { state: true },
+    moveParentId: { state: true },
+    moveMountKind: { state: true },
+    moveLocationId: { state: true },
+    savingMove: { state: true },
   };
 
+  public store!: AppStateStore;
   public state!: AppStateSnapshot;
+  public initialLabels = false;
+  public initialLabelUnitIds: readonly string[] = [];
+
   private showLabelSheet = false;
+  private expandedBulkIds = new Set<string>();
+  private movingUnit: AssetUnit | null = null;
+  private moveParentId = '';
+  private moveMountKind: MountKind = 'stored';
+  private moveLocationId = '';
+  private savingMove = false;
+
+  protected override willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has('initialLabels') && this.initialLabels) {
+      this.showLabelSheet = true;
+    }
+  }
+
+  private get isAdmin(): boolean {
+    return this.state.user?.role === 'admin' && !this.state.offlineMode;
+  }
+
+  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
+    this.dispatchEvent(
+      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
+    );
+  }
+
+  private toggleBulk(unitId: string): void {
+    const next = new Set(this.expandedBulkIds);
+    if (next.has(unitId)) next.delete(unitId);
+    else next.add(unitId);
+    this.expandedBulkIds = next;
+  }
+
+  private openMoveModal(unit: AssetUnit): void {
+    this.movingUnit = unit;
+    this.moveParentId = unit.parentUnitId ?? '';
+    this.moveMountKind = unit.mountKind ?? 'stored';
+    this.moveLocationId = unit.homeLocationId ?? '';
+  }
+
+  private async handleSaveMove(e: Event): Promise<void> {
+    e.preventDefault();
+    if (!this.movingUnit) return;
+    this.savingMove = true;
+    try {
+      await this.store.client.updateUnit(this.movingUnit.id, {
+        parentUnitId: this.moveParentId || null,
+        mountKind: this.moveParentId ? this.moveMountKind : null,
+        homeLocationId: this.moveParentId ? null : this.moveLocationId || null,
+      });
+      const tag = this.movingUnit.assetTag;
+      this.movingUnit = null;
+      await this.store.refreshAll();
+      this.emitToast(`Updated placement for ${tag}`, 'success');
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Failed to move unit', 'error');
+    } finally {
+      this.savingMove = false;
+    }
+  }
 
   private renderNode(node: ContainerTreeNode, isRoot: boolean): TemplateResult {
     const s = this.state;
-    const showCosts = s.user?.role === 'admin' && !s.offlineMode;
+    const showCosts = this.isAdmin;
+    const modelById = new Map(s.models.map((m) => [m.id, m]));
+    const childCount = Math.max(0, node.rollups.unitCount - 1);
+    const hasBulk = node.bulkPools.length > 0;
+    const bulkExpanded = this.expandedBulkIds.has(node.unit.id);
+
     return html`
       <div class="tree-node ${isRoot ? 'tree-root' : ''}">
         <div class="node-card">
-          <div>
-            <strong class="mono">${node.unit.assetTag}</strong>
+          <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+            <button
+              type="button"
+              class="link-btn mono"
+              @click=${() => navigateTo(`/u/${encodeURIComponent(node.unit.assetTag)}`)}
+            >
+              ${node.unit.assetTag}
+            </button>
             <span>${node.unit.name ?? node.model?.name ?? 'Unit'}</span>
             ${node.unit.mountKind ? html`<span class="badge">${node.unit.mountKind}</span>` : ''}
           </div>
-          <div style="display:flex;gap:0.45rem;flex-wrap:wrap" class="tabular">
-            <span class="badge">${node.rollups.unitCount} units</span>
+          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center" class="tabular">
+            ${
+              childCount > 0
+                ? html`<span class="badge">
+                    ${childCount} ${childCount === 1 ? 'child' : 'children'}
+                  </span>`
+                : ''
+            }
             ${
               node.rollups.bulkItemCount > 0
-                ? html`<span class="badge">${node.rollups.bulkItemCount} bulk</span>`
+                ? html`<button
+                    type="button"
+                    class="btn btn-sm"
+                    style="padding:0.12rem 0.5rem;font-size:0.76rem"
+                    @click=${() => this.toggleBulk(node.unit.id)}
+                  >
+                    ${bulkExpanded ? '▾' : '▸'} ${node.rollups.bulkItemCount} bulk
+                  </button>`
                 : ''
             }
             <span class="badge">${formatWeight(node.rollups.totalWeightGrams, s.unitSystem)}</span>
@@ -103,8 +194,46 @@ export class SmContainersView extends LitElement {
                   >`
                 : ''
             }
+            ${
+              this.isAdmin
+                ? html`<button
+                    type="button"
+                    class="btn btn-sm no-print"
+                    @click=${() => this.openMoveModal(node.unit)}
+                  >
+                    Move
+                  </button>`
+                : ''
+            }
           </div>
         </div>
+
+        ${
+          hasBulk && bulkExpanded
+            ? node.bulkPools.map((b) => {
+                const bm = modelById.get(b.modelId);
+                return html`
+                  <div class="tree-node">
+                    <div class="node-card" style="background:var(--sm-surface-raised)">
+                      <div>
+                        <button
+                          type="button"
+                          class="link-btn"
+                          @click=${() => navigateTo(`/models/${encodeURIComponent(b.modelId)}`)}
+                        >
+                          ${bm?.name ?? b.modelId}
+                        </button>
+                        <span class="badge" style="margin-left:0.35rem">
+                          ${bm?.trackingMode === 'consumable' ? 'Consumable' : 'Bulk'}
+                        </span>
+                      </div>
+                      <strong class="tabular">${b.quantity} qty</strong>
+                    </div>
+                  </div>
+                `;
+              })
+            : ''
+        }
         ${node.childUnits.map((child) => this.renderNode(child, false))}
       </div>
     `;
@@ -116,6 +245,9 @@ export class SmContainersView extends LitElement {
     const tree = buildContainerTree(s.units, s.bulkStock, modelById);
     const containerRoots = tree.filter(
       (n) => n.model?.isContainer || n.childUnits.length > 0 || n.bulkPools.length > 0,
+    );
+    const containerCandidates = s.units.filter(
+      (u) => u.id !== this.movingUnit?.id && modelById.get(u.modelId)?.isContainer,
     );
 
     return html`
@@ -139,39 +271,16 @@ export class SmContainersView extends LitElement {
           >
             ${this.showLabelSheet ? 'Back to Container Tree' : 'Printable Code128 Labels'}
           </button>
-          ${
-            this.showLabelSheet
-              ? html`<button type="button" class="btn btn-primary" @click=${() => window.print()}>
-                  Print Labels
-                </button>`
-              : ''
-          }
         </div>
       </div>
 
       ${
         this.showLabelSheet
           ? html`
-              <div class="label-grid">
-                ${s.units.slice(0, 60).map((u) => {
-                  const svgStr = renderCode128Svg(u.assetTag, {
-                    barHeightPx: 40,
-                    moduleWidthPx: 1.5,
-                    showText: false,
-                  });
-                  return html`
-                    <div class="label-card">
-                      <div style="font-size:0.75rem;font-weight:700;text-align:center">
-                        ${modelById.get(u.modelId)?.name ?? u.assetTag}
-                      </div>
-                      <div>${unsafeHTML(svgStr)}</div>
-                      <div class="mono" style="font-size:0.78rem;font-weight:600">
-                        ${u.assetTag}
-                      </div>
-                    </div>
-                  `;
-                })}
-              </div>
+              <sm-label-sheet-panel
+                .state=${s}
+                .initialSelectedUnitIds=${this.initialLabelUnitIds}
+              ></sm-label-sheet-panel>
             `
           : html`
               ${
@@ -183,6 +292,81 @@ export class SmContainersView extends LitElement {
               }
             `
       }
+
+      <sm-modal
+        heading=${this.movingUnit ? `Move ${this.movingUnit.assetTag}` : 'Move Unit'}
+        ?open=${this.movingUnit !== null}
+        @sm-close=${() => (this.movingUnit = null)}
+      >
+        <form style="display:flex;flex-direction:column;gap:0.75rem" @submit=${this.handleSaveMove}>
+          <div class="field">
+            <label for="mv-parent">Parent Container / Rack (leave empty for top-level)</label>
+            <select
+              id="mv-parent"
+              class="select"
+              .value=${this.moveParentId}
+              @change=${(e: Event) => (this.moveParentId = (e.target as HTMLSelectElement).value)}
+            >
+              <option value="">— Top-level (not inside a container) —</option>
+              ${containerCandidates.map(
+                (c) => html`
+                  <option value=${c.id} ?selected=${c.id === this.moveParentId}>
+                    ${c.assetTag} — ${c.name ?? modelById.get(c.modelId)?.name ?? 'Container'}
+                  </option>
+                `,
+              )}
+            </select>
+          </div>
+          ${
+            this.moveParentId
+              ? html`
+                  <div class="field">
+                    <label for="mv-kind">Attachment Kind</label>
+                    <select
+                      id="mv-kind"
+                      class="select"
+                      .value=${this.moveMountKind}
+                      @change=${(e: Event) =>
+                        (this.moveMountKind = (e.target as HTMLSelectElement).value as MountKind)}
+                    >
+                      <option value="mounted">Mounted (racked / bolted)</option>
+                      <option value="stored">Stored (packed inside case)</option>
+                      <option value="attached">Attached (bag / accessory)</option>
+                    </select>
+                  </div>
+                `
+              : html`
+                  <div class="field">
+                    <label for="mv-loc">Home Location</label>
+                    <select
+                      id="mv-loc"
+                      class="select"
+                      .value=${this.moveLocationId}
+                      @change=${(e: Event) =>
+                        (this.moveLocationId = (e.target as HTMLSelectElement).value)}
+                    >
+                      <option value="">— Unassigned —</option>
+                      ${s.locations.map(
+                        (l) => html`
+                          <option value=${l.id} ?selected=${l.id === this.moveLocationId}>
+                            ${l.name}
+                          </option>
+                        `,
+                      )}
+                    </select>
+                  </div>
+                `
+          }
+          <div style="display:flex;justify-content:flex-end;gap:0.5rem">
+            <button type="button" class="btn" @click=${() => (this.movingUnit = null)}>
+              Cancel
+            </button>
+            <button type="submit" class="btn btn-primary" ?disabled=${this.savingMove}>
+              ${this.savingMove ? 'Saving…' : 'Save Placement'}
+            </button>
+          </div>
+        </form>
+      </sm-modal>
     `;
   }
 }
