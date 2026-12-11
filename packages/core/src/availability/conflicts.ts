@@ -60,6 +60,10 @@ function isReservingStatus(status: StageEvent['status']): boolean {
   );
 }
 
+function formatStatusWords(status: string): string {
+  return status.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 /**
  * Evaluates all unit-level, model-level (sweep-line), health, overdue, and loose-bulk
  * conflicts for `targetEventId` at injected `nowIso`.
@@ -216,7 +220,7 @@ export function evaluateEventConflicts(input: EvaluateEventConflictsInput): Even
         severity: 'error',
         unitId,
         modelId: unit.modelId,
-        message: `Unit ${unit.assetTag} has status "${unit.status}".`,
+        message: `Unit ${unit.assetTag} has status "${formatStatusWords(unit.status)}".`,
       });
     }
 
@@ -268,14 +272,38 @@ export function evaluateEventConflicts(input: EvaluateEventConflictsInput): Even
     );
 
     if (sweep.peakDemand > supply) {
+      const otherEventIds = sweep.peakEventIds.filter((id) => id !== targetEvent.id);
+      let message = `${model.name}: peak concurrent demand (${sweep.peakDemand}) exceeds available stock (${supply}).`;
+      if (otherEventIds.length === 0 && model.trackingMode === 'serialized') {
+        const unavailable = input.units.filter((u) => {
+          if (u.modelId !== modelId || u.status === 'retired') return false;
+          const hasBlocking = (openIssuesByUnit.get(u.id) ?? []).some(
+            (iss) => iss.severity === 'blocking',
+          );
+          return u.status !== 'available' || hasBlocking;
+        });
+        if (unavailable.length > 0) {
+          const totalActive = supply + unavailable.length;
+          const reasons = unavailable
+            .map((u) => {
+              const label =
+                u.status !== 'available' ? formatStatusWords(u.status) : 'Blocking Issue';
+              return `${label}: ${u.assetTag}`;
+            })
+            .join(', ');
+          message = `${model.name}: ${unavailable.length} of ${totalActive} unit${totalActive === 1 ? '' : 's'} unavailable (${reasons}).`;
+        } else {
+          message = `${model.name}: need ${sweep.peakDemand}, only ${supply} in stock.`;
+        }
+      }
       conflicts.push({
         kind: 'model_stock_shortfall',
         severity: 'error',
         modelId,
         peakDemand: sweep.peakDemand,
         availableSupply: supply,
-        conflictingEventIds: sweep.peakEventIds.filter((id) => id !== targetEvent.id),
-        message: `${model.name}: peak concurrent demand (${sweep.peakDemand}) exceeds available stock (${supply}).`,
+        conflictingEventIds: otherEventIds,
+        message,
       });
     }
 

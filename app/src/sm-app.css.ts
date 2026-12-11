@@ -1,11 +1,14 @@
 // Copyright (C) 2026 StageManifest Contributors
 // SPDX-License-Identifier: MIT
 
-/** Layout, grouped sidebar navigation, and top quick-search header styles for `<sm-app>`. */
+/**
+ * Layout, grouped desktop sidebar navigation, collapsible mobile `<dialog>`
+ * navigation drawer (`<= 820px`), and full-width mobile scan bar styles for `<sm-app>`.
+ */
 
 import { css } from 'lit';
 
-/** Shell layout styles supporting desktop grouped sidebar, top search bar, and mobile layout. */
+/** Shell layout styles supporting desktop sidebar, mobile drawer, and print hiding. */
 export const appShellStyles = css`
   .shell {
     min-height: 100dvh;
@@ -90,50 +93,101 @@ export const appShellStyles = css`
     border-bottom: 1px solid var(--sm-border);
     background: var(--sm-surface);
   }
+  .mobile-bar-left {
+    display: none;
+    align-items: center;
+    gap: 0.5rem;
+  }
   .topbar-search {
     flex: 1 1 320px;
     max-width: 520px;
+  }
+  .topbar-user {
+    font-size: 0.84rem;
+    color: var(--sm-text-muted);
+    white-space: nowrap;
   }
   main {
     padding: 1.25rem;
     max-width: 1360px;
     width: 100%;
     margin: 0 auto;
+    box-sizing: border-box;
   }
+
+  /* Native top-layer mobile navigation drawer */
+  dialog.mobile-drawer {
+    inset: 0;
+    width: min(290px, 84dvw);
+    height: 100svh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-right: 1px solid var(--sm-border-strong);
+    background: var(--sm-surface);
+    color: var(--sm-text);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+  }
+  dialog.mobile-drawer[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  dialog.mobile-drawer::backdrop {
+    background: rgba(9, 12, 20, 0.52);
+    backdrop-filter: blur(2px);
+  }
+  .drawer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.85rem 0.9rem;
+    border-bottom: 1px solid var(--sm-border);
+  }
+  .drawer-nav {
+    padding: 0.6rem 0.7rem 1rem;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    flex: 1 1 auto;
+  }
+
   @media (max-width: 820px) {
     .shell {
       grid-template-columns: 1fr;
     }
     .sidebar {
-      flex-direction: row;
-      flex-wrap: wrap;
-      border-right: none;
-      border-bottom: 1px solid var(--sm-border);
-      padding: 0.55rem;
-    }
-    .brand {
-      width: 100%;
-      padding: 0.2rem 0.4rem;
-    }
-    .nav-group {
       display: none;
     }
-    .nav-btn {
-      width: auto;
-      padding: 0.35rem 0.6rem;
-      font-size: 0.84rem;
+    .topbar {
+      flex-wrap: wrap;
+      padding: 0.55rem 0.75rem;
+      gap: 0.5rem;
+      position: sticky;
+      top: 0;
+      z-index: 40;
     }
-    .sidebar-footer {
-      margin-top: 0;
-      border-top: none;
-      padding-top: 0;
+    .mobile-bar-left {
+      display: flex;
+    }
+    .topbar-user {
       margin-left: auto;
-      flex-direction: row;
+    }
+    .topbar-search {
+      order: 3;
+      flex: 1 0 100%;
+      max-width: none;
+    }
+    main {
+      padding: 0.85rem 0.75rem;
     }
   }
   @media print {
     .sidebar,
-    .topbar {
+    .topbar,
+    dialog.mobile-drawer {
       display: none !important;
     }
     .shell {

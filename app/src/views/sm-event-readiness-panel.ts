@@ -10,6 +10,7 @@ import type { EventConflict, EventReadinessReport } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore, EventDetailResponse } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
+import { formatUnitStatus } from '../formatters.js';
 import { navigateTo } from '../router.js';
 
 const panelCss = css`
@@ -36,11 +37,12 @@ const panelCss = css`
   }
 `;
 
-function conflictBadgeLabel(kind: EventConflict['kind']): string {
+function conflictBadgeLabel(kind: EventConflict['kind'], hasOverlaps = true): string {
   switch (kind) {
     case 'unit_double_booked':
-    case 'model_stock_shortfall':
       return 'Overbooked';
+    case 'model_stock_shortfall':
+      return hasOverlaps ? 'Overbooked' : 'Shortage';
     case 'unit_unavailable_status':
       return 'Unavailable';
     case 'unit_open_issue':
@@ -141,8 +143,12 @@ export class SmEventReadinessPanel extends LitElement {
                       <div style="min-width:0;flex:1">
                         <strong>${ri.label}</strong>
                         <div class="tabular" style="font-size:0.8rem;color:var(--sm-text-muted)">
-                          Covered ${ri.covered} / ${ri.netNeeded}
-                          ${ri.waived > 0 ? html` · Waived ${ri.waived} (house)` : ''}
+                          ${
+                            ri.waived > 0
+                              ? html`${ri.netNeeded + ri.waived} needed · ${ri.waived} waived
+                                (house)${ri.covered > 0 ? ` · ${ri.covered} covered` : ''}`
+                              : html`Covered ${ri.covered} / ${ri.netNeeded}`
+                          }
                         </div>
                         ${
                           sources.length > 0
@@ -282,7 +288,7 @@ export class SmEventReadinessPanel extends LitElement {
                       <span
                         class="badge ${c.severity === 'error' ? 'badge-danger' : 'badge-warning'}"
                       >
-                        ${conflictBadgeLabel(c.kind)}
+                        ${conflictBadgeLabel(c.kind, otherEvents.length > 0)}
                       </span>
                     </div>
                   `;
@@ -304,12 +310,39 @@ export class SmEventReadinessPanel extends LitElement {
                   ${containerChildUnits.map((u) => {
                     const ov = overrideByUnitId.get(u.id);
                     const m = modelById.get(u.modelId);
+                    const parent = u.parentUnitId
+                      ? s.units.find((p) => p.id === u.parentUnitId)
+                      : null;
+                    const hasBlocking = s.issues.some(
+                      (i) => i.unitId === u.id && i.status === 'open' && i.severity === 'blocking',
+                    );
                     return html`
                       <div class="item-row">
                         <div>
-                          <strong class="mono">${u.assetTag}</strong>
-                          <span> ${u.name ?? m?.name ?? ''}</span>
-                          ${ov ? html`<span class="badge badge-warning">Excluded</span>` : ''}
+                          <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap">
+                            <strong class="mono">${u.assetTag}</strong>
+                            <span>${u.name ?? m?.name ?? ''}</span>
+                            ${ov ? html`<span class="badge badge-warning">Excluded</span>` : ''}
+                            ${
+                              u.status !== 'available'
+                                ? html`<span class="badge badge-warning">
+                                    ${formatUnitStatus(u.status)}
+                                  </span>`
+                                : ''
+                            }
+                            ${
+                              hasBlocking
+                                ? html`<span class="badge badge-danger">Blocking Issue</span>`
+                                : ''
+                            }
+                          </div>
+                          ${
+                            parent
+                              ? html`<div style="font-size:0.78rem;color:var(--sm-text-muted)">
+                                  In ${parent.assetTag}${parent.name ? ` · ${parent.name}` : ''}
+                                </div>`
+                              : ''
+                          }
                         </div>
                         <button
                           type="button"

@@ -102,6 +102,7 @@ export class SmApp extends LitElement {
     toastMessage: { state: true },
     toastVariant: { state: true },
     toastSeq: { state: true },
+    mobileNavOpen: { state: true },
   };
 
   public store!: AppStateStore;
@@ -112,11 +113,13 @@ export class SmApp extends LitElement {
   private toastMessage = '';
   private toastVariant: 'info' | 'success' | 'error' = 'info';
   private toastSeq = 0;
+  private mobileNavOpen = false;
   private unsub: (() => void) | null = null;
 
   private readonly onRouteChange = () => {
     this.route = parseAppRoute(window.location.pathname, window.location.search);
     this.toastMessage = '';
+    this.closeMobileNav();
   };
 
   public override connectedCallback(): void {
@@ -196,6 +199,48 @@ export class SmApp extends LitElement {
       this.toastMessage = err instanceof Error ? err.message : 'Sign out failed.';
       this.toastVariant = 'error';
     }
+  }
+
+  private openMobileNav(): void {
+    this.mobileNavOpen = true;
+    void this.updateComplete.then(() => {
+      const dlg = this.renderRoot.querySelector<HTMLDialogElement>('#mobile-nav-drawer');
+      if (dlg && !dlg.open) dlg.showModal();
+    });
+  }
+
+  private closeMobileNav(): void {
+    this.mobileNavOpen = false;
+    const dlg = this.renderRoot.querySelector<HTMLDialogElement>('#mobile-nav-drawer');
+    if (dlg?.open) dlg.close();
+  }
+
+  private renderNavGroups(s: AppStateSnapshot, isAdmin: boolean) {
+    const groups: Array<NavEntry['group']> = ['Overview', 'Inventory', 'Operations', 'Manage'];
+    return groups.map((grp) => {
+      const items = NAV_ENTRIES.filter((n) => n.group === grp && (!n.adminOnly || isAdmin));
+      if (items.length === 0) return html``;
+      return html`
+        <div class="nav-group">${grp}</div>
+        ${items.map((n) => {
+          const cnt = n.count ? n.count(s) : null;
+          return html`
+            <button
+              type="button"
+              class="nav-btn"
+              aria-current=${this.isNavActive(n.id) ? 'page' : 'false'}
+              @click=${() => {
+                this.closeMobileNav();
+                navigateTo(n.path);
+              }}
+            >
+              <span>${n.label}</span>
+              ${cnt !== null ? html`<span class="nav-count">${cnt}</span>` : ''}
+            </button>
+          `;
+        })}
+      `;
+    });
   }
 
   private isNavActive(id: AppRoute['name']): boolean {
@@ -314,7 +359,6 @@ export class SmApp extends LitElement {
     }
 
     const isAdmin = s.user?.role === 'admin' && !s.offlineMode;
-    const groups: Array<NavEntry['group']> = ['Overview', 'Inventory', 'Operations', 'Manage'];
 
     return html`
       <div
@@ -332,27 +376,7 @@ export class SmApp extends LitElement {
             <button type="button" class="brand" @click=${() => navigateTo('/')}>
               StageManifest
             </button>
-            ${groups.map((grp) => {
-              const items = NAV_ENTRIES.filter((n) => n.group === grp && (!n.adminOnly || isAdmin));
-              if (items.length === 0) return html``;
-              return html`
-                <div class="nav-group">${grp}</div>
-                ${items.map((n) => {
-                  const cnt = n.count ? n.count(s) : null;
-                  return html`
-                    <button
-                      type="button"
-                      class="nav-btn"
-                      aria-current=${this.isNavActive(n.id) ? 'page' : 'false'}
-                      @click=${() => navigateTo(n.path)}
-                    >
-                      <span>${n.label}</span>
-                      ${cnt !== null ? html`<span class="nav-count">${cnt}</span>` : ''}
-                    </button>
-                  `;
-                })}
-              `;
-            })}
+            ${this.renderNavGroups(s, isAdmin)}
             <div class="sidebar-footer">
               <button type="button" class="btn btn-sm" @click=${() => void this.handleLogout()}>
                 Sign out
@@ -366,6 +390,26 @@ export class SmApp extends LitElement {
               synced-at=${s.lastSyncedAt ? formatDateTime(s.lastSyncedAt, s.instanceTimezone) : ''}
             ></sm-offline-banner>
             <header class="topbar">
+              <div class="mobile-bar-left">
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  aria-label="Open navigation menu"
+                  aria-expanded=${this.mobileNavOpen ? 'true' : 'false'}
+                  aria-controls="mobile-nav-drawer"
+                  @click=${() => this.openMobileNav()}
+                >
+                  ☰ Menu
+                </button>
+                <button
+                  type="button"
+                  class="brand"
+                  style="padding:0;font-size:1.05rem"
+                  @click=${() => navigateTo('/')}
+                >
+                  StageManifest
+                </button>
+              </div>
               <div class="topbar-search">
                 <sm-tag-scanner-input
                   placeholder="Scan tag or search catalog…"
@@ -373,13 +417,53 @@ export class SmApp extends LitElement {
                   @sm-scan=${this.handleGlobalScan}
                 ></sm-tag-scanner-input>
               </div>
-              <div style="font-size:0.84rem;color:var(--sm-text-muted);white-space:nowrap">
+              <div class="topbar-user">
                 ${s.user?.name ?? ''} <span class="badge">${s.user?.role ?? 'offline'}</span>
               </div>
             </header>
             <main>${this.renderView()}</main>
           </div>
         </div>
+
+        <dialog
+          id="mobile-nav-drawer"
+          class="mobile-drawer"
+          aria-label="Mobile navigation"
+          @close=${() => {
+            this.mobileNavOpen = false;
+          }}
+          @click=${(e: MouseEvent) => {
+            if (e.target === e.currentTarget) this.closeMobileNav();
+          }}
+        >
+          <div class="drawer-header">
+            <strong style="font-size:1.05rem">StageManifest</strong>
+            <button
+              type="button"
+              class="btn btn-sm"
+              aria-label="Close navigation menu"
+              autofocus
+              @click=${() => this.closeMobileNav()}
+            >
+              ✕
+            </button>
+          </div>
+          <nav class="drawer-nav" aria-label="Mobile menu">
+            ${this.renderNavGroups(s, isAdmin)}
+            <div class="sidebar-footer" style="margin-top:0.75rem">
+              <button
+                type="button"
+                class="btn btn-sm"
+                @click=${() => {
+                  this.closeMobileNav();
+                  void this.handleLogout();
+                }}
+              >
+                Sign out
+              </button>
+            </div>
+          </nav>
+        </dialog>
 
         <sm-toast
           .message=${this.toastMessage}
