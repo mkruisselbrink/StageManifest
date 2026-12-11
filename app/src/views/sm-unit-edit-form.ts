@@ -322,6 +322,7 @@ export class SmUnitEditForm extends LitElement {
           ></sm-money-input>
           <sm-weight-input
             label="Weight Override"
+            placeholder="Inherit from model"
             .weightGrams=${this.draftWeightOverride}
             @sm-change=${(e: CustomEvent<{ weightGrams: number | null }>) => {
               this.draftWeightOverride = e.detail.weightGrams;

@@ -11,6 +11,7 @@ import { formatCents, type AssetUnit, type UnitStatus } from '@stagemanifest/cor
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
+import { ariaSortValue, formatUnitStatus } from '../formatters.js';
 import { navigateTo } from '../router.js';
 import './sm-catalog-modals.js';
 
@@ -358,23 +359,40 @@ export class SmAssetsView extends LitElement {
                     </th>`
                   : ''
               }
-              <th scope="col" class="sortable" @click=${() => this.toggleSort('tag')}>
-                Tag${arrow('tag')}
+              <th scope="col" aria-sort=${ariaSortValue(this.sortKey, 'tag', this.sortDir)}>
+                <button type="button" class="sort-btn" @click=${() => this.toggleSort('tag')}>
+                  Tag${arrow('tag')}
+                </button>
               </th>
-              <th scope="col" class="sortable" @click=${() => this.toggleSort('model')}>
-                Asset / Model${arrow('model')}
+              <th scope="col" aria-sort=${ariaSortValue(this.sortKey, 'model', this.sortDir)}>
+                <button type="button" class="sort-btn" @click=${() => this.toggleSort('model')}>
+                  Asset / Model${arrow('model')}
+                </button>
               </th>
               <th scope="col">Serial</th>
-              <th scope="col" class="sortable" @click=${() => this.toggleSort('status')}>
-                Status${arrow('status')}
+              <th scope="col" aria-sort=${ariaSortValue(this.sortKey, 'status', this.sortDir)}>
+                <button type="button" class="sort-btn" @click=${() => this.toggleSort('status')}>
+                  Status${arrow('status')}
+                </button>
               </th>
-              <th scope="col" class="sortable" @click=${() => this.toggleSort('location')}>
-                Location / Container${arrow('location')}
+              <th scope="col" aria-sort=${ariaSortValue(this.sortKey, 'location', this.sortDir)}>
+                <button type="button" class="sort-btn" @click=${() => this.toggleSort('location')}>
+                  Location / Container${arrow('location')}
+                </button>
               </th>
               ${
                 showCosts
-                  ? html`<th scope="col" class="sortable" @click=${() => this.toggleSort('cost')}>
-                      Purchase Cost${arrow('cost')}
+                  ? html`<th
+                      scope="col"
+                      aria-sort=${ariaSortValue(this.sortKey, 'cost', this.sortDir)}
+                    >
+                      <button
+                        type="button"
+                        class="sort-btn"
+                        @click=${() => this.toggleSort('cost')}
+                      >
+                        Purchase Cost${arrow('cost')}
+                      </button>
                     </th>`
                   : ''
               }
@@ -430,7 +448,7 @@ export class SmAssetsView extends LitElement {
                             ? 'badge-warning'
                             : 'badge-danger'
                       }"
-                      >${u.status}</span
+                      >${formatUnitStatus(u.status)}</span
                     >
                   </td>
                   <td style="font-size:0.86rem">${locationLabel(u)}</td>

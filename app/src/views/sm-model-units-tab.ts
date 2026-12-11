@@ -9,6 +9,7 @@ import { formatCents, type AssetUnit, type ItemModel } from '@stagemanifest/core
 import type { AppStateSnapshot } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
+import { formatUnitStatus } from '../formatters.js';
 import { navigateTo } from '../router.js';
 
 /** Units table or Bulk Stock pool summary for a single `ItemModel` (`<sm-model-units-tab>`). */
@@ -106,7 +107,7 @@ export class SmModelUnitsTab extends LitElement {
                             ? 'badge-warning'
                             : 'badge-danger'
                       }"
-                      >${u.status.replace(/_/g, ' ')}</span
+                      >${formatUnitStatus(u.status)}</span
                     >
                   </td>
                   <td>${u.homeLocationId ? (locById.get(u.homeLocationId) ?? '—') : '—'}</td>

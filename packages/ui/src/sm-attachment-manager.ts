@@ -53,6 +53,27 @@ function formatBytes(n: number): string {
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function formatAttachmentKind(kind: AttachmentKind | string): string {
+  switch (kind) {
+    case 'photo':
+      return 'Photo';
+    case 'manual_pdf':
+      return 'Manual (PDF)';
+    case 'datasheet_pdf':
+      return 'Datasheet (PDF)';
+    case 'receipt':
+      return 'Receipt';
+    case 'wss_speaker':
+      return 'WebSpeakerSim';
+    case 'gll_summary':
+      return 'GLL Summary';
+    case 'other':
+      return 'Other';
+    default:
+      return kind.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+}
+
 /** Attachment uploader and viewer emitting `sm-upload` and `sm-delete`. */
 export class SmAttachmentManager extends LitElement {
   public static override styles = [baseControlStyles, managerCss];
@@ -114,7 +135,9 @@ export class SmAttachmentManager extends LitElement {
                     this.selectedKind = (e.target as HTMLSelectElement).value as AttachmentKind;
                   }}
                 >
-                  ${this.allowedKinds.map((k) => html`<option value=${k}>${k}</option>`)}
+                  ${this.allowedKinds.map(
+                    (k) => html`<option value=${k}>${formatAttachmentKind(k)}</option>`,
+                  )}
                 </select>
                 <label class="btn btn-primary btn-sm">
                   ${this.uploading ? 'Uploading…' : '+ Upload File'}
@@ -142,12 +165,12 @@ export class SmAttachmentManager extends LitElement {
                         label=${a.filename}
                         size="sm"
                       ></sm-thumbnail>`
-                    : html`<span class="badge">${a.kind}</span>`
+                    : html`<span class="badge">${formatAttachmentKind(a.kind)}</span>`
                 }
                 <div style="min-width:0">
                   <div class="att-name">${a.filename}</div>
                   <div class="tabular" style="font-size:0.78rem;color:var(--sm-text-muted)">
-                    ${a.kind} · ${formatBytes(a.byteSize)}
+                    ${formatAttachmentKind(a.kind)} · ${formatBytes(a.byteSize)}
                   </div>
                 </div>
               </div>

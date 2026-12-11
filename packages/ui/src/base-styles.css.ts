@@ -172,4 +172,26 @@ export const baseControlStyles = css`
   tbody tr:hover {
     background: var(--sm-surface-raised);
   }
+  .sort-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    margin: 0;
+    font: inherit;
+    color: inherit;
+    text-transform: inherit;
+    letter-spacing: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+  }
+  .sort-btn:hover {
+    color: var(--sm-text);
+  }
+  .sort-btn:focus-visible {
+    outline: 2px solid var(--sm-accent);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
 `;

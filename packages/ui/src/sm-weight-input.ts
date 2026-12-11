@@ -29,12 +29,14 @@ export class SmWeightInput extends LitElement {
 
   public static override properties = {
     label: { type: String },
+    placeholder: { type: String },
     weightGrams: { type: Number, attribute: 'weight-grams' },
     unit: { type: String },
     disabled: { type: Boolean },
   };
 
   public label = 'Weight';
+  public placeholder = '0.00';
   public weightGrams: number | null = null;
   public unit: WeightInputUnit = 'lb';
   public disabled = false;
@@ -82,7 +84,7 @@ export class SmWeightInput extends LitElement {
             class="input tabular"
             type="text"
             inputmode="decimal"
-            placeholder="0.00"
+            placeholder=${this.placeholder}
             .value=${this.formatDisplay()}
             ?disabled=${this.disabled}
             @change=${this.handleValueChange}

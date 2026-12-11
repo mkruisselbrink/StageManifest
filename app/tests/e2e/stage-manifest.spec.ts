@@ -99,7 +99,7 @@ test('admin signs in to Dashboard, navigates Catalog, Model Editor, Assets, Unit
   await page.getByRole('button', { name: /Assets \(Units\)/ }).click();
   await expect(page.getByRole('heading', { name: 'All Assets (Serialized Units)' })).toBeVisible();
   await page.getByText('00001', { exact: true }).click();
-  await expect(page.getByText('Where is it now?')).toBeVisible();
+  await expect(page.getByText('Current Placement (Derived)')).toBeVisible();
 
   // Navigate to Taxonomy and add a location
   await page.getByRole('button', { name: 'Taxonomy' }).click();

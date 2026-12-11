@@ -10,6 +10,7 @@ import { todayIsoDate, type EventKind, type StageEvent } from '@stagemanifest/co
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
+import { formatEventStatus } from '../formatters.js';
 
 const eventsCss = css`
   .event-grid {
@@ -166,7 +167,9 @@ export class SmEventsView extends LitElement {
             >
               <div style="display:flex;justify-content:space-between;align-items:start;gap:0.5rem">
                 <strong>${ev.name}</strong>
-                <span class="badge ${statusBadgeClass(ev.status)}">${ev.status}</span>
+                <span class="badge ${statusBadgeClass(ev.status)}">
+                  ${formatEventStatus(ev.status)}
+                </span>
               </div>
               <div style="font-size:0.85rem;color:var(--sm-text-muted)">
                 ${ev.venue || 'No venue'} ${ev.client ? `· ${ev.client}` : ''}
@@ -178,7 +181,9 @@ export class SmEventsView extends LitElement {
                 style="display:flex;justify-content:space-between;align-items:center;margin-top:0.25rem"
               >
                 <div style="display:flex;gap:0.4rem">
-                  <span class="badge">${ev.eventKind}</span>
+                  <span class="badge">
+                    ${ev.eventKind.charAt(0).toUpperCase() + ev.eventKind.slice(1)}
+                  </span>
                   ${
                     pinnedSet.has(ev.id)
                       ? html`<span class="badge badge-success">Pinned Offline</span>`

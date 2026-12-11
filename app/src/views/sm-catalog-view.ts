@@ -11,6 +11,7 @@ import { formatCents, formatWeight, type AssetUnit, type ItemModel } from '@stag
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
+import { ariaSortValue, formatTrackingMode } from '../formatters.js';
 import { navigateTo } from '../router.js';
 import {
   formatModelSpecChips,
@@ -87,6 +88,15 @@ export class SmCatalogView extends LitElement {
     }
   }
 
+  private renderSortTh(key: CatalogSortKey, label: string) {
+    const arrow = this.sortKey === key ? (this.sortDir === 'asc' ? ' ▲' : ' ▼') : '';
+    return html`<th scope="col" aria-sort=${ariaSortValue(this.sortKey, key, this.sortDir)}>
+      <button type="button" class="sort-btn" @click=${() => this.toggleSort(key)}>
+        ${label}${arrow}
+      </button>
+    </th>`;
+  }
+
   protected override render() {
     const s = this.state;
     const catById = new Map(s.categories.map((c) => [c.id, c]));
@@ -137,8 +147,6 @@ export class SmCatalogView extends LitElement {
     sortCatalogModels(filtered, this.sortKey, this.sortDir, catById, stockOf);
 
     const showCosts = s.user?.role === 'admin' && !s.offlineMode;
-    const arrow = (k: CatalogSortKey) =>
-      this.sortKey === k ? (this.sortDir === 'asc' ? ' ▲' : ' ▼') : '';
 
     return html`
       <div class="toolbar">
@@ -325,42 +333,16 @@ export class SmCatalogView extends LitElement {
                 <table>
                   <thead>
                     <tr>
-                      <th scope="col" class="sortable" @click=${() => this.toggleSort('name')}>
-                        Model${arrow('name')}
-                      </th>
-                      ${
-                        !this.categoryFilter
-                          ? html`<th
-                              scope="col"
-                              class="sortable"
-                              @click=${() => this.toggleSort('category')}
-                            >
-                              Category${arrow('category')}
-                            </th>`
-                          : ''
-                      }
+                      ${this.renderSortTh('name', 'Model')}
+                      ${!this.categoryFilter ? this.renderSortTh('category', 'Category') : ''}
                       ${
                         specCols
                           ? specCols.map((col) => html`<th scope="col">${col.header}</th>`)
                           : html`<th scope="col">Specs</th>`
                       }
-                      <th scope="col" class="sortable" @click=${() => this.toggleSort('stock')}>
-                        Stock${arrow('stock')}
-                      </th>
-                      <th scope="col" class="sortable" @click=${() => this.toggleSort('weight')}>
-                        Weight${arrow('weight')}
-                      </th>
-                      ${
-                        showCosts
-                          ? html`<th
-                              scope="col"
-                              class="sortable"
-                              @click=${() => this.toggleSort('cost')}
-                            >
-                              Replacement${arrow('cost')}
-                            </th>`
-                          : ''
-                      }
+                      ${this.renderSortTh('stock', 'Stock')}
+                      ${this.renderSortTh('weight', 'Weight')}
+                      ${showCosts ? this.renderSortTh('cost', 'Replacement') : ''}
                     </tr>
                   </thead>
                   <tbody>
@@ -407,7 +389,9 @@ export class SmCatalogView extends LitElement {
                                   ${
                                     chips.length > 0
                                       ? chips.map((c) => html`<span class="badge">${c}</span> `)
-                                      : html`<span class="badge">${m.trackingMode}</span>`
+                                      : html`<span class="badge">
+                                          ${formatTrackingMode(m.trackingMode)}
+                                        </span>`
                                   }
                                 </td>`
                           }

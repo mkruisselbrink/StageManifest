@@ -100,7 +100,7 @@ export class SmValuationView extends LitElement {
 
       <div class="kpis">
         <div class="card">
-          <div style="color:var(--sm-text-muted);font-size:0.84rem">Total Purchase Cost</div>
+          <div style="color:var(--sm-text-muted);font-size:0.84rem">Total Purchase Cost*</div>
           <div class="kpi-val tabular">${formatCents(r.totalPurchaseCostCents, this.currency)}</div>
         </div>
         <div class="card">
@@ -114,6 +114,12 @@ export class SmValuationView extends LitElement {
           <div class="kpi-val tabular">${r.missingCostItems.length} items</div>
         </div>
       </div>
+
+      <p style="margin:0 0 0.75rem;font-size:0.82rem;color:var(--sm-text-muted)">
+        * Serialized units use recorded purchase cost when present; bulk &amp; consumable stock
+        pools fall back to the model's default replacement value for both purchase and replacement
+        totals.
+      </p>
 
       <div class="table-wrap" tabindex="0">
         <table>

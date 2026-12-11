@@ -12,6 +12,7 @@ import type { AppStateSnapshot, AppStateStore, UnitDetailResponse } from '@stage
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
+import { formatLocationState, formatUnitStatus } from '../formatters.js';
 import { navigateTo } from '../router.js';
 import { unitDetailStyles } from './sm-unit-detail-view.css.js';
 import './sm-unit-edit-form.js';
@@ -137,7 +138,8 @@ export class SmUnitDetailView extends LitElement {
                       ? 'badge-warning'
                       : 'badge-danger'
                 }"
-                >${unit.status}</span
+                title="Stored operational condition"
+                >Status: ${formatUnitStatus(unit.status)}</span
               >
             </div>
             <div style="color:var(--sm-text-muted);font-size:0.9rem">
@@ -191,10 +193,10 @@ export class SmUnitDetailView extends LitElement {
           <div
             style="font-size:0.76rem;font-weight:700;text-transform:uppercase;color:var(--sm-text-muted)"
           >
-            Where is it now?
+            Current Placement (Derived)
           </div>
           <div style="margin-top:0.2rem;font-weight:600">
-            <span class="badge">${locationState.state}</span>
+            <span class="badge">${formatLocationState(locationState.state)}</span>
             ${
               locationState.activeEvent
                 ? html` Active on

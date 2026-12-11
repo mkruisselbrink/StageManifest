@@ -11,6 +11,7 @@ import { formatCents, type ActivityLog } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
+import { ariaSortValue, formatEventStatus, formatSchemaLabel } from '../formatters.js';
 import { navigateTo } from '../router.js';
 
 const dashCss = css`
@@ -253,27 +254,44 @@ export class SmDashboardView extends LitElement {
             <table>
               <thead>
                 <tr>
-                  <th scope="col" class="sortable" @click=${() => this.toggleSort('name')}>
-                    Category${arrow('name')}
+                  <th scope="col" aria-sort=${ariaSortValue(this.sortKey, 'name', this.sortDir)}>
+                    <button type="button" class="sort-btn" @click=${() => this.toggleSort('name')}>
+                      Category${arrow('name')}
+                    </button>
                   </th>
                   <th scope="col">Schema</th>
-                  <th scope="col" class="sortable" @click=${() => this.toggleSort('models')}>
-                    Models${arrow('models')}
+                  <th scope="col" aria-sort=${ariaSortValue(this.sortKey, 'models', this.sortDir)}>
+                    <button
+                      type="button"
+                      class="sort-btn"
+                      @click=${() => this.toggleSort('models')}
+                    >
+                      Models${arrow('models')}
+                    </button>
                   </th>
-                  <th scope="col" class="sortable" @click=${() => this.toggleSort('units')}>
-                    Units${arrow('units')}
+                  <th scope="col" aria-sort=${ariaSortValue(this.sortKey, 'units', this.sortDir)}>
+                    <button type="button" class="sort-btn" @click=${() => this.toggleSort('units')}>
+                      Units${arrow('units')}
+                    </button>
                   </th>
-                  <th scope="col" class="sortable" @click=${() => this.toggleSort('bulk')}>
-                    Bulk${arrow('bulk')}
+                  <th scope="col" aria-sort=${ariaSortValue(this.sortKey, 'bulk', this.sortDir)}>
+                    <button type="button" class="sort-btn" @click=${() => this.toggleSort('bulk')}>
+                      Bulk${arrow('bulk')}
+                    </button>
                   </th>
                   ${
                     showCosts
                       ? html`<th
                           scope="col"
-                          class="sortable"
-                          @click=${() => this.toggleSort('value')}
+                          aria-sort=${ariaSortValue(this.sortKey, 'value', this.sortDir)}
                         >
-                          Est. Value${arrow('value')}
+                          <button
+                            type="button"
+                            class="sort-btn"
+                            @click=${() => this.toggleSort('value')}
+                          >
+                            Est. Value${arrow('value')}
+                          </button>
                         </th>`
                       : ''
                   }
@@ -296,7 +314,9 @@ export class SmDashboardView extends LitElement {
                       <td>
                         ${
                           row.cat.specSchemaKey
-                            ? html`<span class="badge">${row.cat.specSchemaKey}</span>`
+                            ? html`<span class="badge">
+                                ${formatSchemaLabel(row.cat.specSchemaKey)}
+                              </span>`
                             : html`<span style="color:var(--sm-text-muted)">—</span>`
                         }
                       </td>
@@ -399,14 +419,22 @@ export class SmDashboardView extends LitElement {
                 : activeEvents.slice(0, 5).map(
                     (ev) => html`
                       <div class="mini-row">
-                        <button
-                          type="button"
-                          class="link-btn"
-                          @click=${() => navigateTo(`/events/${encodeURIComponent(ev.id)}`)}
-                        >
-                          ${ev.name}
-                        </button>
-                        <span class="badge">${ev.status}</span>
+                        <div style="min-width:0">
+                          <button
+                            type="button"
+                            class="link-btn"
+                            @click=${() => navigateTo(`/events/${encodeURIComponent(ev.id)}`)}
+                          >
+                            ${ev.name}
+                          </button>
+                          <div class="tabular" style="font-size:0.76rem;color:var(--sm-text-muted)">
+                            ${new Date(ev.startAt).toLocaleDateString(undefined, {
+                              month: 'short',
+                              day: 'numeric',
+                            })}${ev.venue ? ` · ${ev.venue}` : ''}
+                          </div>
+                        </div>
+                        <span class="badge">${formatEventStatus(ev.status)}</span>
                       </div>
                     `,
                   )
