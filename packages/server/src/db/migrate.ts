@@ -6,9 +6,36 @@
  * every domain invariant in `docs/design/implementation-plan.md`.
  */
 
-import { normalizeInstant } from '@stagemanifest/core';
+import { DEFAULT_CONNECTOR_TYPES, normalizeInstant } from '@stagemanifest/core';
 import type { DatabaseAdapter } from './adapter.js';
 import { MIGRATION_0002_SQL, runMigration0002Data } from './migration-0002.js';
+
+function runMigration0003Data(db: DatabaseAdapter): void {
+  // Remove invalid ethercon-m <-> rj45-f warn mate; add TA3, TA4, and locking 3.5 mm TRS
+  db.run(
+    `UPDATE connector_types SET warn_mates_with_json = '[]' WHERE id IN ('ethercon-m', 'rj45-f')`,
+  );
+  db.run(
+    `UPDATE connector_types SET warn_mates_with_json = '["trs-3.5-lock-f"]' WHERE id = 'trs-3.5-m'`,
+  );
+  db.run(
+    `UPDATE connector_types SET warn_mates_with_json = '["trs-3.5-lock-m"]' WHERE id = 'trs-3.5-f'`,
+  );
+  for (const ct of DEFAULT_CONNECTOR_TYPES) {
+    db.run(
+      `INSERT OR IGNORE INTO connector_types
+       (id, label, family, gender, mates_with_json, warn_mates_with_json, sort_order, is_builtin)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
+      ct.id,
+      ct.label,
+      ct.family,
+      ct.gender,
+      JSON.stringify(ct.matesWith),
+      JSON.stringify(ct.warnMatesWith),
+      ct.sortOrder,
+    );
+  }
+}
 
 /** Single versioned SQL migration entry. */
 export interface SchemaMigration {
@@ -361,6 +388,12 @@ export const SCHEMA_MIGRATIONS: readonly SchemaMigration[] = [
     name: '0002_interconnect_registries',
     sql: MIGRATION_0002_SQL,
     run: runMigration0002Data,
+  },
+  {
+    version: 3,
+    name: '0003_connector_updates',
+    sql: '',
+    run: runMigration0003Data,
   },
 ];
 

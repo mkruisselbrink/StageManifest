@@ -35,8 +35,12 @@ describe('interconnect registries, mating, and length-aware cable matching', () 
     expect(checkConnectorMating('trs-6.35-m', 'trs-6.35-f')).toBe('clean');
     expect(checkConnectorMating('trs-6.35-m', 'ts-6.35-f')).toBe('warn');
     expect(checkConnectorMating('nl2-m', 'nl4-f')).toBe('warn');
-    expect(checkConnectorMating('ethercon-m', 'rj45-f')).toBe('warn');
+    expect(checkConnectorMating('ethercon-m', 'rj45-f')).toBe('incompatible');
     expect(checkConnectorMating('ethercon-f', 'rj45-m')).toBe('clean');
+    expect(checkConnectorMating('ta3-m', 'ta3-f')).toBe('clean');
+    expect(checkConnectorMating('ta4-m', 'ta4-f')).toBe('clean');
+    expect(checkConnectorMating('trs-3.5-lock-m', 'trs-3.5-lock-f')).toBe('clean');
+    expect(checkConnectorMating('trs-3.5-lock-m', 'trs-3.5-f')).toBe('warn');
     expect(checkConnectorMating('xlr-3m', 'xlr-3m')).toBe('incompatible');
     expect(checkConnectorMating('powercon-blue-m', 'powercon-grey-f')).toBe('incompatible');
   });

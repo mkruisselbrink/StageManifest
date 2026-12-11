@@ -16,7 +16,7 @@ describe('SQLite schema, constraints, Snipe-IT persistence & hot backup', () => 
     const db = openDatabase(':memory:');
     try {
       const applied = runMigrations(db);
-      expect(applied).toEqual([1, 2]);
+      expect(applied).toEqual([1, 2, 3]);
       expect(runMigrations(db)).toEqual([]); // idempotent
 
       // Migration 2 seeds default signal_types & connector_types
