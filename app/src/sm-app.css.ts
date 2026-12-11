@@ -67,6 +67,11 @@ export const appShellStyles = css`
     outline: 2px solid var(--sm-accent);
     outline-offset: 2px;
   }
+  .sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
   .nav-btn[aria-current='page'] {
     background: var(--sm-accent-fill);
     color: var(--sm-accent-text);
@@ -75,6 +80,9 @@ export const appShellStyles = css`
     font-size: 0.74rem;
     opacity: 0.75;
     font-variant-numeric: tabular-nums;
+  }
+  .nav-btn[aria-current='page'] .nav-count {
+    opacity: 1;
   }
   .sidebar-footer {
     margin-top: auto;
@@ -136,7 +144,7 @@ export const appShellStyles = css`
   dialog.mobile-drawer {
     inset: 0;
     width: min(290px, 84dvw);
-    height: 100svh;
+    height: 100dvh;
     max-width: none;
     max-height: none;
     margin: 0;
@@ -146,6 +154,7 @@ export const appShellStyles = css`
     background: var(--sm-surface);
     color: var(--sm-text);
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+    overscroll-behavior: contain;
   }
   dialog.mobile-drawer[open] {
     display: flex;
@@ -154,6 +163,7 @@ export const appShellStyles = css`
   dialog.mobile-drawer::backdrop {
     background: rgba(9, 12, 20, 0.52);
     backdrop-filter: blur(2px);
+    overscroll-behavior: contain;
   }
   .drawer-header {
     display: flex;

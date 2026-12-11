@@ -177,7 +177,7 @@ export class SmAttachmentManager extends LitElement {
                       </select>`
                     : ''
                 }
-                <label class="btn btn-primary btn-sm file-trigger">
+                <label class="btn btn-primary file-trigger">
                   ${
                     this.uploading
                       ? 'Uploading…'

@@ -20,6 +20,7 @@ import {
 } from '@stagemanifest/core';
 import { css, html, LitElement } from 'lit';
 import { baseControlStyles } from './base-styles.css.js';
+import './sm-pickers.js';
 
 const interconnectCss = css`
   :host {
@@ -105,6 +106,11 @@ const interconnectCss = css`
   }
   .field-hint {
     font-size: 0.75rem;
+    color: var(--sm-text-muted);
+  }
+  .field-label {
+    font-size: 0.82rem;
+    font-weight: 600;
     color: var(--sm-text-muted);
   }
 `;
@@ -200,26 +206,19 @@ export class SmInterconnectEditor extends LitElement {
         ${end.connectors.map(
           (c, idx) => html`
             <div class="conn-row">
-              <select
-                class="select"
-                aria-label="${title} connector ${idx + 1}"
+              <sm-connector-picker
+                accessible-label="${title} connector ${idx + 1}"
+                .allowEmpty=${false}
+                .connectorTypes=${this.connectorTypes}
                 .value=${c.connectorType}
-                @change=${(e: Event) => {
+                @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+                  const chosen = e.detail.value ?? c.connectorType;
                   const next = end.connectors.map((item, i) =>
-                    i === idx
-                      ? { ...item, connectorType: (e.target as HTMLSelectElement).value }
-                      : item,
+                    i === idx ? { ...item, connectorType: chosen } : item,
                   );
                   this.updateEnd(which, { ...end, connectors: next });
                 }}
-              >
-                ${this.connectorTypes.map(
-                  (ct) =>
-                    html`<option value=${ct.id} ?selected=${ct.id === c.connectorType}>
-                      ${ct.label}
-                    </option>`,
-                )}
-              </select>
+              ></sm-connector-picker>
               <input
                 class="input tabular"
                 type="number"
@@ -367,8 +366,8 @@ export class SmInterconnectEditor extends LitElement {
         </div>
 
         <div class="field" style="margin-top:0.75rem">
-          <label>Signal Types</label>
-          <div class="sig-groups">
+          <span id="sig-types-lbl" class="field-label">Signal Types</span>
+          <div class="sig-groups" role="group" aria-labelledby="sig-types-lbl">
             ${[...groupedSignals.entries()].map(
               ([grp, items]) => html`
                 <div class="sig-group-row">

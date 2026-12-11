@@ -12,16 +12,21 @@ import { css, html, LitElement } from 'lit';
 import { baseControlStyles } from './base-styles.css.js';
 
 const toastStyles = css`
-  :host {
+  .toast-popover {
     position: fixed;
+    inset: auto;
     top: 0.65rem;
     right: 1rem;
-    z-index: 1000;
-    pointer-events: none;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    overflow: visible;
     max-width: min(440px, calc(100vw - 2rem));
   }
   @media (max-width: 720px) {
-    :host {
+    .toast-popover {
       top: auto;
       right: auto;
       left: 50%;
@@ -30,7 +35,6 @@ const toastStyles = css`
     }
   }
   .toast {
-    pointer-events: auto;
     padding: 0.65rem 0.95rem;
     border-radius: var(--sm-radius);
     border: 1px solid var(--sm-border-strong);
@@ -53,7 +57,8 @@ const toastStyles = css`
     color: var(--sm-success);
   }
   @media print {
-    :host {
+    :host,
+    .toast-popover {
       display: none !important;
     }
   }
@@ -86,9 +91,32 @@ export class SmToast extends LitElement {
   protected override updated(changed: Map<string, unknown>): void {
     if (changed.has('message') || changed.has('seq') || changed.has('variant')) {
       this.clearTimer();
+      this.syncTopLayer();
       if (this.message) {
         this.announceMessage();
         this.scheduleDismiss();
+      }
+    }
+  }
+
+  private syncTopLayer(): void {
+    const pop = this.renderRoot.querySelector<HTMLElement>('.toast-popover');
+    if (!pop) return;
+    if (this.message) {
+      if (typeof pop.showPopover === 'function') {
+        try {
+          // Re-promote to top of top-layer stack so errors stay above open <dialog> modals
+          if (pop.matches(':popover-open')) pop.hidePopover();
+          pop.showPopover();
+        } catch {
+          // Fallback to fixed positioning
+        }
+      }
+    } else if (typeof pop.hidePopover === 'function') {
+      try {
+        if (pop.matches(':popover-open')) pop.hidePopover();
+      } catch {
+        // ignore
       }
     }
   }
@@ -125,41 +153,50 @@ export class SmToast extends LitElement {
   }
 
   protected override render() {
-    if (!this.message) return html``;
     const isError = this.variant === 'error';
     return html`
-      <div role="region" aria-label="Notifications">
-        <div
-          class="toast ${this.variant}"
-          role=${isError ? 'alert' : 'status'}
-          aria-live=${isError ? 'assertive' : 'polite'}
-          @mouseenter=${() => {
-            this.paused = true;
-            this.clearTimer();
-          }}
-          @mouseleave=${() => {
-            this.paused = false;
-            this.scheduleDismiss();
-          }}
-          @focusin=${() => {
-            this.paused = true;
-            this.clearTimer();
-          }}
-          @focusout=${() => {
-            this.paused = false;
-            this.scheduleDismiss();
-          }}
-        >
-          <span>${this.message}</span>
-          <button
-            type="button"
-            class="btn btn-sm"
-            aria-label="Dismiss notification"
-            @click=${() => this.dismiss()}
-          >
-            ✕
-          </button>
-        </div>
+      <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        ${this.message && !isError ? this.message : ''}
+      </div>
+      <div class="sr-only" role="alert" aria-live="assertive" aria-atomic="true">
+        ${this.message && isError ? this.message : ''}
+      </div>
+      <div class="toast-popover" popover="manual" role="region" aria-label="Notifications">
+        ${
+          this.message
+            ? html`
+                <div
+                  class="toast ${this.variant}"
+                  @mouseenter=${() => {
+                    this.paused = true;
+                    this.clearTimer();
+                  }}
+                  @mouseleave=${() => {
+                    this.paused = false;
+                    this.scheduleDismiss();
+                  }}
+                  @focusin=${() => {
+                    this.paused = true;
+                    this.clearTimer();
+                  }}
+                  @focusout=${() => {
+                    this.paused = false;
+                    this.scheduleDismiss();
+                  }}
+                >
+                  <span>${this.message}</span>
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    aria-label="Dismiss notification"
+                    @click=${() => this.dismiss()}
+                  >
+                    ✕
+                  </button>
+                </div>
+              `
+            : ''
+        }
       </div>
     `;
   }

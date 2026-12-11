@@ -82,11 +82,15 @@ export class SmLocationPicker extends SmComboboxBase {
   public static override properties = {
     ...SmComboboxBase.properties,
     locations: { attribute: false },
+    excludeIds: { attribute: false },
   };
   public locations: readonly Location[] = [];
+  public excludeIds: readonly string[] = [];
   protected override getOptions(): readonly ComboboxOption[] {
     const byId = new Map(this.locations.map((l) => [l.id, l]));
+    const excluded = new Set(this.excludeIds);
     return this.locations
+      .filter((l) => !excluded.has(l.id))
       .map((l) => {
         const parts: string[] = [];
         const seen = new Set<string>();

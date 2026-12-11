@@ -172,7 +172,9 @@ export function formatAttachmentKind(kind: AttachmentKind | string): string {
     case 'datasheet_pdf':
       return 'Datasheet (PDF)';
     case 'wss_speaker':
-      return 'WSS Speaker';
+      return 'WebSpeakerSim';
+    case 'gll_summary':
+      return 'GLL Summary';
     case 'receipt':
       return 'Receipt';
     case 'other':

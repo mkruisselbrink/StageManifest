@@ -88,10 +88,7 @@ export const baseControlStyles = css`
     gap: 0.4rem;
     padding: 0.48rem 0.9rem;
     border-radius: var(--sm-radius-sm);
-    border: 1px solid var(--sm-border);
-    background: var(--sm-surface);
-    color: var(--sm-text);
-    cursor: pointer;
+    border: 1px solid var(--sm-control-border);
     font-weight: 500;
     line-height: 1.2;
     min-height: 36px;
@@ -124,12 +121,17 @@ export const baseControlStyles = css`
     font-weight: 600;
   }
   .btn-success:hover:not(:disabled) {
-    filter: brightness(0.95);
+    background: var(--sm-success-bg-hover);
+    color: var(--sm-success-hover);
   }
   .btn-danger {
     background: var(--sm-danger-bg);
     border-color: var(--sm-danger);
     color: var(--sm-danger);
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: var(--sm-danger-bg-hover);
+    color: var(--sm-danger-hover);
   }
   .btn-sm {
     min-height: 30px;
@@ -153,7 +155,7 @@ export const baseControlStyles = css`
     width: 100%;
     padding: 0.5rem 0.7rem;
     border-radius: var(--sm-radius-sm);
-    border: 1px solid var(--sm-border);
+    border: 1px solid var(--sm-control-border);
     background: var(--sm-surface);
     color: var(--sm-text);
     min-height: 36px;

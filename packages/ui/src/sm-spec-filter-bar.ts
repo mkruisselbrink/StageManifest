@@ -27,7 +27,7 @@ const filterBarCss = css`
     align-items: center;
     padding: 0.55rem 0.75rem;
     border: 1px solid var(--sm-border);
-    border-radius: var(--sm-radius-md);
+    border-radius: var(--sm-radius);
     background: var(--sm-surface-raised);
   }
   .facet {
@@ -53,6 +53,25 @@ interface FacetGroup {
   readonly label: string;
   readonly options: readonly { readonly value: string; readonly label: string }[];
 }
+
+const FACET_ENUM_LABELS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  role: {
+    main: 'Main / FOH',
+    sub: 'Subwoofer',
+    monitor: 'Monitor / Wedge',
+    fill: 'Fill / Delay',
+  },
+  wirelessType: {
+    'mic-tx': 'Mic Transmitter',
+    'mic-rx': 'Mic Receiver',
+    'iem-tx': 'IEM Transmitter',
+    'iem-rx': 'IEM Receiver',
+    antenna: 'Antenna',
+    distro: 'RF Distro',
+    capsule: 'Mic Capsule',
+    other: 'Other',
+  },
+};
 
 /** Renders dynamic facet dropdowns for the active category's spec or interconnect fields. */
 export class SmSpecFilterBar extends LitElement {
@@ -147,7 +166,12 @@ export class SmSpecFilterBar extends LitElement {
           .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
           .map((v) => ({
             value: v,
-            label: field.valueType === 'boolean' ? (v === 'true' ? 'Yes' : 'No') : v,
+            label:
+              field.valueType === 'boolean'
+                ? v === 'true'
+                  ? 'Yes'
+                  : 'No'
+                : (FACET_ENUM_LABELS[String(field.key)]?.[v] ?? v),
           })),
       });
     }

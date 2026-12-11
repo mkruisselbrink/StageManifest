@@ -61,6 +61,7 @@ export class SmApp extends LitElement {
   private toastSeq = 0;
   private mobileNavOpen = false;
   private mobileSearchOpen = false;
+  private drawerPointerDownOnBackdrop = false;
   private unsub: (() => void) | null = null;
 
   private readonly onRouteChange = () => {
@@ -334,11 +335,13 @@ export class SmApp extends LitElement {
         }}
       >
         <div class="shell">
-          <aside class="sidebar" aria-label="Primary navigation">
+          <aside class="sidebar">
             <button type="button" class="brand" @click=${() => navigateTo('/')}>
               StageManifest
             </button>
-            ${this.renderNavGroups(s, isAdmin)}
+            <nav class="sidebar-nav" aria-label="Primary navigation">
+              ${this.renderNavGroups(s, isAdmin)}
+            </nav>
             <div class="sidebar-footer">
               <button type="button" class="btn btn-sm" @click=${() => void this.handleLogout()}>
                 Sign out
@@ -408,12 +411,18 @@ export class SmApp extends LitElement {
         <dialog
           id="mobile-nav-drawer"
           class="mobile-drawer"
+          closedby="any"
           aria-label="Mobile navigation"
           @close=${() => {
             this.mobileNavOpen = false;
           }}
+          @pointerdown=${(e: PointerEvent) => {
+            this.drawerPointerDownOnBackdrop = e.target === e.currentTarget;
+          }}
           @click=${(e: MouseEvent) => {
-            if (e.target === e.currentTarget) this.closeMobileNav();
+            const wasBackdrop = this.drawerPointerDownOnBackdrop;
+            this.drawerPointerDownOnBackdrop = false;
+            if (wasBackdrop && e.target === e.currentTarget) this.closeMobileNav();
           }}
         >
           <div class="drawer-header">

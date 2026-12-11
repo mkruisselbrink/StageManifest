@@ -189,8 +189,38 @@ export class SmConnectorMultiPicker extends LitElement {
     });
   }
 
+  private getGroupedCandidates(): {
+    readonly flat: readonly ConnectorTypeRecord[];
+    readonly groups: readonly {
+      readonly family: string;
+      readonly entries: readonly { readonly rec: ConnectorTypeRecord; readonly flatIdx: number }[];
+    }[];
+  } {
+    const candidates = this.getCandidates();
+    const byFamily = new Map<string, ConnectorTypeRecord[]>();
+    for (const rec of candidates) {
+      const list = byFamily.get(rec.family) ?? [];
+      list.push(rec);
+      byFamily.set(rec.family, list);
+    }
+    const flat: ConnectorTypeRecord[] = [];
+    const groups: Array<{
+      readonly family: string;
+      readonly entries: Array<{ readonly rec: ConnectorTypeRecord; readonly flatIdx: number }>;
+    }> = [];
+    for (const [family, recs] of byFamily.entries()) {
+      const entries = recs.map((rec) => {
+        const flatIdx = flat.length;
+        flat.push(rec);
+        return { rec, flatIdx };
+      });
+      groups.push({ family, entries });
+    }
+    return { flat, groups };
+  }
+
   private handleKeyDown(e: KeyboardEvent): void {
-    const list = this.getCandidates();
+    const { flat: list } = this.getGroupedCandidates();
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (!this.open) this.openDropdown();
@@ -220,14 +250,7 @@ export class SmConnectorMultiPicker extends LitElement {
 
   protected override render() {
     const byId = new Map(this.connectorTypes.map((c) => [c.id, c]));
-    const candidates = this.getCandidates();
-
-    const grouped = new Map<string, Array<{ rec: ConnectorTypeRecord; flatIdx: number }>>();
-    candidates.forEach((rec, flatIdx) => {
-      const list = grouped.get(rec.family) ?? [];
-      list.push({ rec, flatIdx });
-      grouped.set(rec.family, list);
-    });
+    const { flat: candidates, groups } = this.getGroupedCandidates();
 
     const activeDescendant =
       this.open &&
@@ -312,8 +335,8 @@ export class SmConnectorMultiPicker extends LitElement {
           ${
             this.open
               ? html`
-                  ${[...grouped.entries()].map(
-                    ([fam, entries]) => html`
+                  ${groups.map(
+                    ({ family: fam, entries }) => html`
                       <div class="fam-header">${fam}</div>
                       ${entries.map(
                         ({ rec, flatIdx }) => html`

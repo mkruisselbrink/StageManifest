@@ -15,6 +15,7 @@ const TOKEN_DECLARATIONS = `
   --sm-surface-raised: light-dark(#f1f5f9, #1c2230);
   --sm-surface-hover: light-dark(#e2e8f0, #252d3f);
   --sm-border: light-dark(#cbd5e1, #46546c);
+  --sm-control-border: light-dark(#7c8b9e, #5f708a);
   --sm-border-strong: light-dark(#94a3b8, #64748b);
   --sm-text: light-dark(#0f172a, #f1f5f9);
   --sm-text-muted: light-dark(#475569, #94a3b8);
@@ -28,11 +29,15 @@ const TOKEN_DECLARATIONS = `
   --sm-info: light-dark(#0369a1, #38bdf8);
   --sm-info-bg: light-dark(#e0f2fe, #0c2940);
   --sm-success: light-dark(#15803d, #4ade80);
+  --sm-success-hover: light-dark(#166534, #86efac);
   --sm-success-bg: light-dark(#dcfce7, #122c1d);
+  --sm-success-bg-hover: light-dark(#bbf7d0, #16402a);
   --sm-warning: light-dark(#b45309, #fbbf24);
   --sm-warning-bg: light-dark(#fef3c7, #33250d);
   --sm-danger: light-dark(#b91c1c, #f87171);
+  --sm-danger-hover: light-dark(#991b1b, #fca5a5);
   --sm-danger-bg: light-dark(#fee2e2, #381518);
+  --sm-danger-bg-hover: light-dark(#fecaca, #4c1d22);
   --sm-radius-sm: 6px;
   --sm-radius: 10px;
   --sm-radius-lg: 14px;

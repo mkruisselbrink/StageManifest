@@ -167,9 +167,14 @@ export abstract class SmComboboxBase extends LitElement {
     });
   }
 
+  private shouldShowEmptyOption(): boolean {
+    return this.allowEmpty && !(this.editingText && this.query.trim().length > 0);
+  }
+
   private handleKeyDown(e: KeyboardEvent): void {
     const filtered = this.getFilteredOptions();
-    const total = filtered.length + (this.allowEmpty ? 1 : 0);
+    const showEmpty = this.shouldShowEmptyOption();
+    const total = filtered.length + (showEmpty ? 1 : 0);
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (!this.open) this.openDropdown();
@@ -186,10 +191,10 @@ export abstract class SmComboboxBase extends LitElement {
       }
     } else if (e.key === 'Enter' && this.open) {
       e.preventDefault();
-      if (this.allowEmpty && this.activeIndex === 0) {
+      if (showEmpty && this.activeIndex === 0) {
         this.selectValue('');
       } else {
-        const opt = filtered[this.allowEmpty ? this.activeIndex - 1 : this.activeIndex];
+        const opt = filtered[showEmpty ? this.activeIndex - 1 : this.activeIndex];
         if (opt) this.selectValue(opt.id);
       }
     } else if (e.key === 'Escape' && this.open) {
@@ -209,7 +214,8 @@ export abstract class SmComboboxBase extends LitElement {
     const filtered = this.getFilteredOptions();
     const listId = 'combo-listbox';
     const hasClear = Boolean(this.allowEmpty && this.value && !this.disabled);
-    const totalOpts = filtered.length + (this.allowEmpty ? 1 : 0);
+    const showEmpty = this.shouldShowEmptyOption();
+    const totalOpts = filtered.length + (showEmpty ? 1 : 0);
     const activeDescendant =
       this.open && totalOpts > 0 && this.activeIndex >= 0 && this.activeIndex < totalOpts
         ? `combo-opt-${this.activeIndex}`
@@ -301,7 +307,7 @@ export abstract class SmComboboxBase extends LitElement {
             this.open
               ? html`
                   ${
-                    this.allowEmpty
+                    showEmpty
                       ? html`<div
                           id="combo-opt-0"
                           role="option"
@@ -318,7 +324,7 @@ export abstract class SmComboboxBase extends LitElement {
                       : ''
                   }
                   ${filtered.map((o, idx) => {
-                    const optionIdx = this.allowEmpty ? idx + 1 : idx;
+                    const optionIdx = showEmpty ? idx + 1 : idx;
                     return html`
                       <div
                         id="combo-opt-${optionIdx}"
