@@ -8,12 +8,14 @@
 
 import { normalizeInstant } from '@stagemanifest/core';
 import type { DatabaseAdapter } from './adapter.js';
+import { MIGRATION_0002_SQL, runMigration0002Data } from './migration-0002.js';
 
 /** Single versioned SQL migration entry. */
 export interface SchemaMigration {
   readonly version: number;
   readonly name: string;
   readonly sql: string;
+  readonly run?: (db: DatabaseAdapter) => void;
 }
 
 const INITIAL_SCHEMA_SQL = `
@@ -354,6 +356,12 @@ CREATE INDEX IF NOT EXISTS idx_activity_entity ON activity_logs(entity_type, ent
 /** Ordered list of forward-only database migrations. */
 export const SCHEMA_MIGRATIONS: readonly SchemaMigration[] = [
   { version: 1, name: '0001_initial', sql: INITIAL_SCHEMA_SQL },
+  {
+    version: 2,
+    name: '0002_interconnect_registries',
+    sql: MIGRATION_0002_SQL,
+    run: runMigration0002Data,
+  },
 ];
 
 /** Runs all pending forward-only migrations inside transactions and returns newly applied versions. */
@@ -378,6 +386,7 @@ export function runMigrations(
     if (existing.has(mig.version)) continue;
     db.transaction(() => {
       db.exec(mig.sql);
+      if (mig.run) mig.run(db);
       db.run(
         'INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)',
         mig.version,

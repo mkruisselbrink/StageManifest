@@ -217,3 +217,25 @@ export {
 
 export { parseScannedCode, type ParsedScannedCode } from './labels/parse-code.js';
 export { encodeCode128Widths, renderCode128Svg, type Code128SvgOptions } from './labels/code128.js';
+
+export type {
+  CableEnd,
+  CableEndConnector,
+  CableEndForm,
+  ConnectorGender,
+  ConnectorMateStatus,
+  ConnectorTypeRecord,
+  InterconnectSpec,
+  SignalTypeRecord,
+} from './interconnect/types.js';
+export { DEFAULT_CONNECTOR_TYPES, DEFAULT_SIGNAL_TYPES } from './interconnect/defaults.js';
+export {
+  checkConnectorMating,
+  deriveInterconnectKindLabel,
+  formatInterconnectSummary,
+  matchCableRunsToInventory,
+  type CableRunDemand,
+  type CableRunMatchResult,
+  type CableRunMatchStatus,
+  type InventoryCableSupply,
+} from './interconnect/matcher.js';

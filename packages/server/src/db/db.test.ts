@@ -16,8 +16,14 @@ describe('SQLite schema, constraints, Snipe-IT persistence & hot backup', () => 
     const db = openDatabase(':memory:');
     try {
       const applied = runMigrations(db);
-      expect(applied).toEqual([1]);
+      expect(applied).toEqual([1, 2]);
       expect(runMigrations(db)).toEqual([]); // idempotent
+
+      // Migration 2 seeds default signal_types & connector_types
+      const sigCount = db.get<{ c: number }>('SELECT COUNT(*) AS c FROM signal_types')?.c ?? 0;
+      const connCount = db.get<{ c: number }>('SELECT COUNT(*) AS c FROM connector_types')?.c ?? 0;
+      expect(sigCount).toBeGreaterThanOrEqual(20);
+      expect(connCount).toBeGreaterThanOrEqual(45);
 
       // Fail-safe default role is 'crew'
       db.run(

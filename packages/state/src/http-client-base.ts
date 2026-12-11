@@ -3,6 +3,7 @@
 
 /** Base HTTP transport handling credentials, CSRF headers, 401 callbacks, and error envelopes. */
 
+import type { ConnectorTypeRecord, SignalTypeRecord } from '@stagemanifest/core';
 import { ApiError, type ClientOptions } from './api-types.js';
 
 /** Low-level fetch wrapper extended by `StageManifestClient`. */
@@ -20,6 +21,44 @@ export class ApiTransportBase {
   /** Builds a relative or absolute URL for an attachment file download. */
   public attachmentFileUrl(attachmentId: string): string {
     return `${this.baseUrl}/api/attachments/${encodeURIComponent(attachmentId)}/file`;
+  }
+
+  // Interconnect Signal & Connector Registries
+  public listSignalTypes(): Promise<{ readonly signalTypes: readonly SignalTypeRecord[] }> {
+    return this.request('GET', '/api/signal-types');
+  }
+  public createSignalType(
+    body: Record<string, unknown>,
+  ): Promise<{ readonly signalType: SignalTypeRecord }> {
+    return this.request('POST', '/api/signal-types', body);
+  }
+  public updateSignalType(
+    id: string,
+    body: Record<string, unknown>,
+  ): Promise<{ readonly signalType: SignalTypeRecord }> {
+    return this.request('PATCH', `/api/signal-types/${encodeURIComponent(id)}`, body);
+  }
+  public deleteSignalType(id: string): Promise<void> {
+    return this.request('DELETE', `/api/signal-types/${encodeURIComponent(id)}`);
+  }
+  public listConnectorTypes(): Promise<{
+    readonly connectorTypes: readonly ConnectorTypeRecord[];
+  }> {
+    return this.request('GET', '/api/connector-types');
+  }
+  public createConnectorType(
+    body: Record<string, unknown>,
+  ): Promise<{ readonly connectorType: ConnectorTypeRecord }> {
+    return this.request('POST', '/api/connector-types', body);
+  }
+  public updateConnectorType(
+    id: string,
+    body: Record<string, unknown>,
+  ): Promise<{ readonly connectorType: ConnectorTypeRecord }> {
+    return this.request('PATCH', `/api/connector-types/${encodeURIComponent(id)}`, body);
+  }
+  public deleteConnectorType(id: string): Promise<void> {
+    return this.request('DELETE', `/api/connector-types/${encodeURIComponent(id)}`);
   }
 
   protected async request<T>(

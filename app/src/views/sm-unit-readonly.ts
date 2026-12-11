@@ -1,0 +1,247 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * Read-only Asset Unit overview card (`<sm-unit-readonly-card>`) showing unit
+ * metadata and effective AV specifications (model defaults + highlighted unit overrides).
+ */
+
+import {
+  CATEGORY_SPEC_SCHEMAS,
+  formatCents,
+  formatWeight,
+  getEffectiveUnitSpecs,
+  getEffectiveUnitWeightGrams,
+  type AssetUnit,
+  type ItemModel,
+} from '@stagemanifest/core';
+import type { AppStateSnapshot } from '@stagemanifest/state';
+import { baseControlStyles } from '@stagemanifest/ui';
+import { css, html, LitElement } from 'lit';
+import { navigateTo } from '../router.js';
+
+const roCss = css`
+  .kv-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 0.75rem 1rem;
+  }
+  .kv-label {
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--sm-text-muted);
+    margin-bottom: 0.15rem;
+  }
+  .kv-val {
+    font-size: 0.92rem;
+    font-weight: 500;
+  }
+  .link-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--sm-accent);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+  }
+`;
+
+/** Clean read-only metadata + effective specs card for `/u/:tag` (`<sm-unit-readonly-card>`). */
+export class SmUnitReadonlyCard extends LitElement {
+  public static override styles = [baseControlStyles, roCss];
+
+  public static override properties = {
+    state: { attribute: false },
+    unit: { attribute: false },
+    model: { attribute: false },
+    isAdmin: { type: Boolean },
+  };
+
+  public state!: AppStateSnapshot;
+  public unit!: AssetUnit;
+  public model: ItemModel | null = null;
+  public isAdmin = false;
+
+  protected override render() {
+    const s = this.state;
+    const u = this.unit;
+    const m = this.model;
+    const loc = s.locations.find((l) => l.id === u.homeLocationId);
+    const sup = s.suppliers.find((x) => x.id === u.supplierId);
+    const parent = s.units.find((x) => x.id === u.parentUnitId);
+    const cat = m ? s.categories.find((c) => c.id === m.categoryId) : null;
+    const schema = cat?.specSchemaKey ? CATEGORY_SPEC_SCHEMAS[cat.specSchemaKey] : null;
+    const effectiveSpecs = m ? getEffectiveUnitSpecs(m, u) : u.specOverrides;
+    const effectiveWeight = m ? getEffectiveUnitWeightGrams(m, u) : u.weightGramsOverride;
+
+    const specRows: Array<{ label: string; value: string; overridden: boolean }> = [];
+    if (schema) {
+      for (const f of schema.fields) {
+        const raw = (effectiveSpecs as unknown as Record<string, unknown>)[f.key];
+        if (raw === undefined || raw === null || raw === '') continue;
+        const ovRaw = (u.specOverrides as unknown as Record<string, unknown>)[f.key];
+        const overridden = ovRaw !== undefined && ovRaw !== null && ovRaw !== '';
+        specRows.push({
+          label: f.label,
+          value: Array.isArray(raw)
+            ? raw.join(', ')
+            : typeof raw === 'boolean'
+              ? raw
+                ? 'Yes'
+                : 'No'
+              : String(raw),
+          overridden,
+        });
+      }
+    }
+    for (const [k, v] of Object.entries(effectiveSpecs.custom ?? {})) {
+      specRows.push({
+        label: k,
+        value: Array.isArray(v) ? v.join(', ') : String(v),
+        overridden: k in (u.specOverrides.custom ?? {}),
+      });
+    }
+
+    return html`
+      <div style="display:flex;flex-direction:column;gap:1rem">
+        <section class="card">
+          <h2 style="margin:0 0 0.8rem;font-size:1.05rem">Unit Details</h2>
+          <div class="kv-grid">
+            <div>
+              <div class="kv-label">Asset Tag</div>
+              <div class="kv-val mono">${u.assetTag}</div>
+            </div>
+            <div>
+              <div class="kv-label">Custom Name</div>
+              <div class="kv-val">${u.name ?? '—'}</div>
+            </div>
+            <div>
+              <div class="kv-label">Serial Number</div>
+              <div class="kv-val mono">${u.serial ?? '—'}</div>
+            </div>
+            <div>
+              <div class="kv-label">Home Location</div>
+              <div class="kv-val">${loc?.name ?? '—'}</div>
+            </div>
+            <div>
+              <div class="kv-label">Parent Container</div>
+              <div class="kv-val">
+                ${
+                  parent
+                    ? html`<button
+                          type="button"
+                          class="link-btn"
+                          @click=${() => navigateTo(`/u/${encodeURIComponent(parent.assetTag)}`)}
+                        >
+                          ${parent.name ?? parent.assetTag}
+                        </button>
+                        ${u.mountKind ? html`<span class="badge">${u.mountKind}</span>` : ''}`
+                    : '—'
+                }
+              </div>
+            </div>
+            <div>
+              <div class="kv-label">Effective Weight</div>
+              <div class="kv-val tabular">
+                ${effectiveWeight !== null ? formatWeight(effectiveWeight, s.unitSystem) : '—'}
+                ${u.weightGramsOverride !== null ? html`<span class="badge">override</span>` : ''}
+              </div>
+            </div>
+            <div>
+              <div class="kv-label">Supplier</div>
+              <div class="kv-val">${sup?.name ?? '—'}</div>
+            </div>
+            <div>
+              <div class="kv-label">Order #</div>
+              <div class="kv-val">${u.orderNumber ?? '—'}</div>
+            </div>
+            <div>
+              <div class="kv-label">Purchase Date</div>
+              <div class="kv-val tabular">${u.purchaseDate ?? '—'}</div>
+            </div>
+            ${
+              this.isAdmin
+                ? html`
+                    <div>
+                      <div class="kv-label">Purchase Cost</div>
+                      <div class="kv-val tabular">
+                        ${
+                          u.purchaseCostCents !== null
+                            ? formatCents(u.purchaseCostCents, s.instanceCurrency)
+                            : '—'
+                        }
+                      </div>
+                    </div>
+                  `
+                : ''
+            }
+          </div>
+          ${
+            u.notes
+              ? html`
+                  <div
+                    style="margin-top:0.85rem;padding-top:0.7rem;border-top:1px solid var(--sm-border)"
+                  >
+                    <div class="kv-label">Notes</div>
+                    <div style="white-space:pre-wrap;font-size:0.88rem">${u.notes}</div>
+                  </div>
+                `
+              : ''
+          }
+        </section>
+
+        ${
+          effectiveSpecs.interconnect
+            ? html`
+                <section class="card">
+                  <h2 style="margin:0 0 0.6rem;font-size:1.02rem">Interconnect</h2>
+                  <sm-interconnect-editor
+                    readonly
+                    .value=${effectiveSpecs.interconnect}
+                    .signalTypes=${s.signalTypes}
+                    .connectorTypes=${s.connectorTypes}
+                  ></sm-interconnect-editor>
+                </section>
+              `
+            : ''
+        }
+
+        <section class="card">
+          <h2 style="margin:0 0 0.7rem;font-size:1.02rem">
+            Effective Specifications
+            ${schema ? html`<span class="badge">${schema.label}</span>` : ''}
+          </h2>
+          ${
+            specRows.length > 0
+              ? html`
+                  <div class="kv-grid">
+                    ${specRows.map(
+                      (r) => html`
+                        <div>
+                          <div class="kv-label">
+                            ${r.label}
+                            ${r.overridden ? html`<span class="badge badge-accent">unit</span>` : ''}
+                          </div>
+                          <div class="kv-val">${r.value}</div>
+                        </div>
+                      `,
+                    )}
+                  </div>
+                `
+              : html`<p style="margin:0;color:var(--sm-text-muted);font-size:0.86rem">
+                  No specifications recorded for this unit or its model yet.
+                </p>`
+          }
+        </section>
+      </div>
+    `;
+  }
+}
+
+if (!customElements.get('sm-unit-readonly-card')) {
+  customElements.define('sm-unit-readonly-card', SmUnitReadonlyCard);
+}

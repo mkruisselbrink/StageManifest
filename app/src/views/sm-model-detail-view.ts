@@ -55,6 +55,7 @@ export class SmModelDetailView extends LitElement {
     modelId: { type: String },
     detail: { state: true },
     tab: { state: true },
+    editing: { state: true },
     uploading: { state: true },
     confirmDelete: { state: true },
   };
@@ -65,11 +66,13 @@ export class SmModelDetailView extends LitElement {
 
   private detail: ModelDetailResponse | null = null;
   private tab: 'overview' | 'units' | 'specs' | 'files' = 'overview';
+  private editing = false;
   private uploading = false;
   private confirmDelete = false;
 
   protected override updated(changed: Map<string, unknown>): void {
     if (changed.has('modelId') && this.modelId) {
+      this.editing = false;
       void this.loadModel();
     }
   }
@@ -214,11 +217,18 @@ export class SmModelDetailView extends LitElement {
           this.isAdmin
             ? html`
                 <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+                  <button
+                    type="button"
+                    class="btn btn-sm ${this.editing ? '' : 'btn-primary'}"
+                    @click=${() => (this.editing = !this.editing)}
+                  >
+                    ${this.editing ? 'Done Editing' : 'Edit Model'}
+                  </button>
                   ${
                     model.trackingMode === 'serialized'
                       ? html`<button
                           type="button"
-                          class="btn btn-primary btn-sm"
+                          class="btn btn-sm"
                           @click=${() => void this.handleQuickAddUnit()}
                         >
                           + Add Unit
@@ -244,7 +254,7 @@ export class SmModelDetailView extends LitElement {
           class="btn btn-sm ${this.tab === 'overview' ? 'btn-primary' : ''}"
           @click=${() => (this.tab = 'overview')}
         >
-          Overview &amp; Edit
+          Overview
         </button>
         <button
           type="button"
@@ -280,8 +290,15 @@ export class SmModelDetailView extends LitElement {
                 .store=${this.store}
                 .state=${s}
                 .model=${model}
+                .attachments=${attachments}
                 ?canEdit=${this.isAdmin}
+                ?editing=${this.editing}
+                @sm-cancel-edit=${() => (this.editing = false)}
+                @sm-open-tab=${(
+                  e: CustomEvent<{ tab: 'overview' | 'units' | 'specs' | 'files' }>,
+                ) => (this.tab = e.detail.tab)}
                 @sm-model-saved=${async () => {
+                  this.editing = false;
                   await this.store.refreshAll();
                   await this.loadModel();
                 }}
@@ -391,10 +408,15 @@ export class SmModelDetailView extends LitElement {
               ? html`
                   <sm-model-specs-tab
                     .store=${this.store}
+                    .state=${s}
                     .model=${model}
                     .category=${cat}
                     ?canEdit=${this.isAdmin}
+                    ?editing=${this.editing}
+                    @sm-start-edit=${() => (this.editing = true)}
+                    @sm-cancel-edit=${() => (this.editing = false)}
                     @sm-model-saved=${async () => {
+                      this.editing = false;
                       await this.store.refreshAll();
                       await this.loadModel();
                     }}

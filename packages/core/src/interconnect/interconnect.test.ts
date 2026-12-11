@@ -1,0 +1,172 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_CONNECTOR_TYPES, DEFAULT_SIGNAL_TYPES } from './defaults.js';
+import {
+  checkConnectorMating,
+  deriveInterconnectKindLabel,
+  formatInterconnectSummary,
+  matchCableRunsToInventory,
+} from './matcher.js';
+import type { InterconnectSpec } from './types.js';
+
+describe('interconnect registries, mating, and length-aware cable matching', () => {
+  it('enforces consistent -m/-f genders across all default connectors and unique IDs', () => {
+    const connIds = new Set(DEFAULT_CONNECTOR_TYPES.map((c) => c.id));
+    expect(connIds.size).toBe(DEFAULT_CONNECTOR_TYPES.length);
+    for (const c of DEFAULT_CONNECTOR_TYPES) {
+      expect(c.id.endsWith(c.gender === 'male' ? 'm' : 'f')).toBe(true);
+      for (const mate of [...c.matesWith, ...c.warnMatesWith]) {
+        expect(connIds.has(mate)).toBe(true);
+      }
+    }
+    const sigIds = new Set(DEFAULT_SIGNAL_TYPES.map((s) => s.id));
+    expect(sigIds.size).toBe(DEFAULT_SIGNAL_TYPES.length);
+    expect(sigIds.has('audio-digital-madi-optical')).toBe(true);
+    expect(sigIds.has('audio-digital-madi-coax')).toBe(true);
+    expect(connIds.has('powercon-grey-m')).toBe(true);
+    expect(connIds.has('powercon-grey-f')).toBe(true);
+  });
+
+  it('distinguishes clean mates, warning mates (TS/TRS, NL2/NL4, EtherCON/RJ45), and incompatible pairs', () => {
+    expect(checkConnectorMating('xlr-3m', 'xlr-3f')).toBe('clean');
+    expect(checkConnectorMating('xlr-3m', 'xlr-combo-f')).toBe('clean');
+    expect(checkConnectorMating('trs-6.35-m', 'trs-6.35-f')).toBe('clean');
+    expect(checkConnectorMating('trs-6.35-m', 'ts-6.35-f')).toBe('warn');
+    expect(checkConnectorMating('nl2-m', 'nl4-f')).toBe('warn');
+    expect(checkConnectorMating('ethercon-m', 'rj45-f')).toBe('warn');
+    expect(checkConnectorMating('ethercon-f', 'rj45-m')).toBe('clean');
+    expect(checkConnectorMating('xlr-3m', 'xlr-3m')).toBe('incompatible');
+    expect(checkConnectorMating('powercon-blue-m', 'powercon-grey-f')).toBe('incompatible');
+  });
+
+  it('derives display labels and summaries uniformly for cables, adapters, snakes, and CAT boxes', () => {
+    const xlr25: InterconnectSpec = {
+      signalTypes: ['audio-analog-mic-line'],
+      lengthFt: 25,
+      lengthM: null,
+      endA: { form: 'flying', connectors: [{ connectorType: 'xlr-3f', count: 1 }] },
+      endB: { form: 'flying', connectors: [{ connectorType: 'xlr-3m', count: 1 }] },
+    };
+    expect(deriveInterconnectKindLabel(xlr25)).toBe('Cable');
+    expect(formatInterconnectSummary(xlr25)).toContain('25 ft');
+
+    const adapter: InterconnectSpec = {
+      signalTypes: ['audio-analog-mic-line'],
+      lengthFt: 0,
+      lengthM: 0,
+      endA: { form: 'flying', connectors: [{ connectorType: 'xlr-3f', count: 1 }] },
+      endB: { form: 'flying', connectors: [{ connectorType: 'trs-6.35-m', count: 1 }] },
+    };
+    expect(deriveInterconnectKindLabel(adapter)).toBe('Adapter');
+    expect(formatInterconnectSummary(adapter)).toContain('↔');
+
+    const catBox: InterconnectSpec = {
+      signalTypes: ['audio-analog-cat'],
+      lengthFt: 0,
+      lengthM: 0,
+      endA: { form: 'chassis', connectors: [{ connectorType: 'ethercon-f', count: 1 }] },
+      endB: { form: 'chassis', connectors: [{ connectorType: 'xlr-3f', count: 4 }] },
+    };
+    expect(deriveInterconnectKindLabel(catBox)).toBe('Box');
+
+    const snake: InterconnectSpec = {
+      signalTypes: ['audio-analog-mic-line'],
+      lengthFt: 30,
+      lengthM: null,
+      endA: {
+        form: 'chassis',
+        connectors: [
+          { connectorType: 'xlr-3f', count: 6 },
+          { connectorType: 'xlr-3m', count: 2 },
+        ],
+      },
+      endB: {
+        form: 'flying',
+        connectors: [
+          { connectorType: 'xlr-3m', count: 6 },
+          { connectorType: 'xlr-3f', count: 2 },
+        ],
+      },
+    };
+    expect(deriveInterconnectKindLabel(snake)).toBe('Snake');
+  });
+
+  it('allocates shortest-sufficient matching cables and flags too_short and oversized_warning', () => {
+    const supply = [
+      {
+        modelId: 'm-xlr-15',
+        modelName: '15ft XLR',
+        quantity: 1,
+        interconnect: {
+          signalTypes: ['audio-analog-mic-line'],
+          lengthFt: 15,
+          lengthM: null,
+          endA: { form: 'flying' as const, connectors: [{ connectorType: 'xlr-3f', count: 1 }] },
+          endB: { form: 'flying' as const, connectors: [{ connectorType: 'xlr-3m', count: 1 }] },
+        },
+      },
+      {
+        modelId: 'm-xlr-50',
+        modelName: '50ft XLR',
+        quantity: 2,
+        interconnect: {
+          signalTypes: ['audio-analog-mic-line'],
+          lengthFt: 50,
+          lengthM: null,
+          endA: { form: 'flying' as const, connectors: [{ connectorType: 'xlr-3f', count: 1 }] },
+          endB: { form: 'flying' as const, connectors: [{ connectorType: 'xlr-3m', count: 1 }] },
+        },
+      },
+    ];
+
+    const results = matchCableRunsToInventory(
+      [
+        {
+          id: 'r1',
+          label: 'Short Vocal',
+          signalType: 'audio-analog-mic-line',
+          requiredLengthFt: 10,
+          sourceConnectorType: 'xlr-3m',
+          destinationConnectorType: 'xlr-3f',
+        },
+        {
+          id: 'r2',
+          label: 'Long Stage',
+          signalType: 'audio-analog-mic-line',
+          requiredLengthFt: 40,
+          sourceConnectorType: 'xlr-3m',
+          destinationConnectorType: 'xlr-3f',
+        },
+        {
+          id: 'r3',
+          label: 'Tiny Patch (forces 50ft)',
+          signalType: 'audio-analog-mic-line',
+          requiredLengthFt: 12,
+          sourceConnectorType: 'xlr-3m',
+          destinationConnectorType: 'xlr-3f',
+        },
+        {
+          id: 'r4',
+          label: 'Too Long Run',
+          signalType: 'audio-analog-mic-line',
+          requiredLengthFt: 80,
+          sourceConnectorType: 'xlr-3m',
+          destinationConnectorType: 'xlr-3f',
+        },
+      ],
+      supply,
+    );
+
+    const byId = new Map(results.map((r) => [r.runId, r]));
+    expect(byId.get('r2')?.status).toBe('ok');
+    expect(byId.get('r2')?.matchedModelId).toBe('m-xlr-50');
+    // r3 (12 ft) runs before r1 (10 ft) so r3 gets the 15 ft cable, and r1 gets the leftover 50 ft -> oversized_warning!
+    expect(byId.get('r3')?.status).toBe('ok');
+    expect(byId.get('r3')?.matchedModelId).toBe('m-xlr-15');
+    expect(byId.get('r1')?.status).toBe('oversized_warning');
+    expect(byId.get('r1')?.matchedModelId).toBe('m-xlr-50');
+    expect(byId.get('r4')?.status).toBe('too_short');
+  });
+});

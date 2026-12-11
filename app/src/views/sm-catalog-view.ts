@@ -12,6 +12,7 @@ import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import { navigateTo } from '../router.js';
+import { getCategorySpecColumns, matchesSpecFacets } from './catalog-columns.js';
 import './sm-catalog-modals.js';
 import { catalogStyles } from './sm-catalog-view.css.js';
 
@@ -34,6 +35,7 @@ export class SmCatalogView extends LitElement {
     missingWeightOnly: { state: true },
     missingCostOnly: { state: true },
     containersOnly: { state: true },
+    specFacets: { state: true },
     sortKey: { state: true },
     sortDir: { state: true },
     showAddModel: { state: true },
@@ -53,6 +55,7 @@ export class SmCatalogView extends LitElement {
   private missingWeightOnly = false;
   private missingCostOnly = false;
   private containersOnly = false;
+  private specFacets: Record<string, string> = {};
   private sortKey: SortKey = 'name';
   private sortDir: 'asc' | 'desc' = 'asc';
   private showAddModel = false;
@@ -112,6 +115,12 @@ export class SmCatalogView extends LitElement {
         : (bulkByModel.get(m.id) ?? 0);
 
     const q = this.searchQuery.trim().toLowerCase();
+    const activeCat = this.categoryFilter ? (catById.get(this.categoryFilter) ?? null) : null;
+    const catModels = this.categoryFilter
+      ? s.models.filter((m) => m.categoryId === this.categoryFilter)
+      : s.models;
+    const specCols = getCategorySpecColumns(activeCat?.specSchemaKey);
+
     const filtered = s.models.filter((m) => {
       if (this.categoryFilter && m.categoryId !== this.categoryFilter) return false;
       if (this.manufacturerFilter && m.manufacturerId !== this.manufacturerFilter) return false;
@@ -119,6 +128,7 @@ export class SmCatalogView extends LitElement {
       if (this.missingWeightOnly && m.weightGrams !== null) return false;
       if (this.missingCostOnly && m.defaultReplacementCostCents !== null) return false;
       if (this.containersOnly && !m.isContainer) return false;
+      if (!matchesSpecFacets(m, this.specFacets)) return false;
       if (q) {
         const mfrName = m.manufacturerId ? (mfrById.get(m.manufacturerId)?.name ?? '') : '';
         const hit =
@@ -220,10 +230,16 @@ export class SmCatalogView extends LitElement {
           .value=${this.categoryFilter}
           @change=${(e: Event) => {
             this.categoryFilter = (e.target as HTMLSelectElement).value;
+            this.specFacets = {};
           }}
         >
-          <option value="">All categories</option>
-          ${s.categories.map((c) => html`<option value=${c.id}>${c.name}</option>`)}
+          <option value="" ?selected=${this.categoryFilter === ''}>All categories</option>
+          ${s.categories.map(
+            (c) =>
+              html`<option value=${c.id} ?selected=${c.id === this.categoryFilter}>
+                ${c.name}
+              </option>`,
+          )}
         </select>
         <select
           class="select"
@@ -302,6 +318,7 @@ export class SmCatalogView extends LitElement {
                     this.containersOnly = false;
                     this.missingWeightOnly = false;
                     this.missingCostOnly = false;
+                    this.specFacets = {};
                   }}
                 >
                   Reset filters
@@ -311,6 +328,21 @@ export class SmCatalogView extends LitElement {
         }
       </div>
 
+      ${
+        activeCat?.specSchemaKey
+          ? html`
+              <sm-spec-filter-bar
+                style="margin-bottom:0.85rem"
+                schemaKey=${activeCat.specSchemaKey}
+                .models=${catModels}
+                .selectedFacets=${this.specFacets}
+                @sm-facets-change=${(e: CustomEvent<{ facets: Record<string, string> }>) => {
+                  this.specFacets = e.detail.facets;
+                }}
+              ></sm-spec-filter-bar>
+            `
+          : ''
+      }
       ${
         this.viewMode === 'table'
           ? html`
@@ -324,7 +356,11 @@ export class SmCatalogView extends LitElement {
                       <th scope="col" class="sortable" @click=${() => this.toggleSort('category')}>
                         Category${arrow('category')}
                       </th>
-                      <th scope="col">Specs</th>
+                      ${
+                        specCols
+                          ? specCols.map((col) => html`<th scope="col">${col.header}</th>`)
+                          : html`<th scope="col">Specs</th>`
+                      }
                       <th scope="col" class="sortable" @click=${() => this.toggleSort('stock')}>
                         Stock${arrow('stock')}
                       </th>
@@ -371,13 +407,23 @@ export class SmCatalogView extends LitElement {
                             </div>
                           </td>
                           <td>${catById.get(m.categoryId)?.name ?? '—'}</td>
-                          <td>
-                            ${
-                              chips.length > 0
-                                ? chips.map((c) => html`<span class="badge">${c}</span> `)
-                                : html`<span class="badge">${m.trackingMode}</span>`
-                            }
-                          </td>
+                          ${
+                            specCols
+                              ? specCols.map(
+                                  (col) => html`
+                                    <td class=${col.tabular ? 'tabular' : ''}>
+                                      ${col.renderValue(m, s.signalTypes, s.connectorTypes)}
+                                    </td>
+                                  `,
+                                )
+                              : html`<td>
+                                  ${
+                                    chips.length > 0
+                                      ? chips.map((c) => html`<span class="badge">${c}</span> `)
+                                      : html`<span class="badge">${m.trackingMode}</span>`
+                                  }
+                                </td>`
+                          }
                           <td class="tabular">
                             ${m.trackingMode === 'serialized' ? `${count} units` : `${count} qty`}
                           </td>

@@ -21,6 +21,7 @@ import { registerCatalogRoutes } from './routes/catalog-routes.js';
 import { registerEnrichmentAndDashboardRoutes } from './routes/enrichment-dashboard-routes.js';
 import { registerEventAnalysisRoutes } from './routes/event-analysis-routes.js';
 import { registerEventRoutes } from './routes/event-routes.js';
+import { registerInterconnectRoutes } from './routes/interconnect-routes.js';
 import { registerStockKitIssueRoutes } from './routes/stock-kit-issue-routes.js';
 import { registerTaxonomyRoutes } from './routes/taxonomy-routes.js';
 
@@ -56,6 +57,7 @@ export function buildAppRouter(rateLimiter: LoginRateLimiter = new LoginRateLimi
   const router = new Router();
   registerAuthRoutes(router, rateLimiter);
   registerTaxonomyRoutes(router);
+  registerInterconnectRoutes(router);
   registerCatalogRoutes(router);
   registerStockKitIssueRoutes(router);
   registerEventRoutes(router);

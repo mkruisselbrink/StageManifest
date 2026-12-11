@@ -6,6 +6,8 @@
  * plus freeform `custom` attributes.
  */
 
+import type { InterconnectSpec } from '../interconnect/types.js';
+
 /** Schema version for all versioned JSON domain columns. */
 export const JSON_SCHEMA_VERSION = 1 as const;
 
@@ -92,7 +94,8 @@ export interface ModelSpecs {
   readonly lensMount?: string;
   readonly frameSize?: string;
 
-  // Cables
+  // Cables & Interconnects
+  readonly interconnect?: InterconnectSpec;
   readonly connectors?: readonly string[];
   readonly lengthFt?: number;
   readonly lengthM?: number;

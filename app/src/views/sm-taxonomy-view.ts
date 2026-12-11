@@ -10,8 +10,10 @@ import { CATEGORY_SPEC_SCHEMAS, type SpecSchemaKey, type TrackingMode } from '@s
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
+import './sm-taxonomy-interconnect.js';
 
-type TaxTab = 'categories' | 'manufacturers' | 'suppliers' | 'locations';
+type TaxTab =
+  'categories' | 'manufacturers' | 'suppliers' | 'locations' | 'signal_types' | 'connector_types';
 
 const taxCss = css`
   .tabs {
@@ -64,7 +66,9 @@ export class SmTaxonomyView extends LitElement {
       (this.initialTab === 'categories' ||
         this.initialTab === 'manufacturers' ||
         this.initialTab === 'suppliers' ||
-        this.initialTab === 'locations')
+        this.initialTab === 'locations' ||
+        this.initialTab === 'signal_types' ||
+        this.initialTab === 'connector_types')
     ) {
       this.tab = this.initialTab;
     }
@@ -165,196 +169,265 @@ export class SmTaxonomyView extends LitElement {
         >
           Locations (${s.locations.length})
         </button>
+        <button
+          type="button"
+          class="btn btn-sm ${this.tab === 'signal_types' ? 'btn-primary' : ''}"
+          @click=${() => (this.tab = 'signal_types')}
+        >
+          Signal Types (${s.signalTypes.length})
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm ${this.tab === 'connector_types' ? 'btn-primary' : ''}"
+          @click=${() => (this.tab = 'connector_types')}
+        >
+          Connector Types (${s.connectorTypes.length})
+        </button>
       </div>
 
       ${
-        isAdmin
+        this.tab === 'signal_types' || this.tab === 'connector_types'
           ? html`
-              <form class="card inline-form" @submit=${this.handleCreate}>
-                <div class="field" style="flex:1 1 200px">
-                  <label for="tax-name">New ${this.tab.slice(0, -1)} name</label>
-                  <input
-                    id="tax-name"
-                    class="input"
-                    required
-                    .value=${this.draftName}
-                    @input=${(e: Event) => (this.draftName = (e.target as HTMLInputElement).value)}
-                  />
-                </div>
-                ${
-                  this.tab === 'categories'
-                    ? html`
-                        <div class="field">
-                          <label for="tax-schema">Spec Schema</label>
-                          <select
-                            id="tax-schema"
-                            class="select"
-                            .value=${this.draftSchemaKey}
-                            @change=${(e: Event) =>
-                              (this.draftSchemaKey = (e.target as HTMLSelectElement).value as
-                                SpecSchemaKey | '')}
-                          >
-                            <option value="">None</option>
-                            ${schemaKeys.map((k) => html`<option value=${k}>${k}</option>`)}
-                          </select>
-                        </div>
-                        <div class="field">
-                          <label for="tax-track">Default Mode</label>
-                          <select
-                            id="tax-track"
-                            class="select"
-                            .value=${this.draftTracking}
-                            @change=${(e: Event) =>
-                              (this.draftTracking = (e.target as HTMLSelectElement)
-                                .value as TrackingMode)}
-                          >
-                            <option value="serialized">Serialized</option>
-                            <option value="bulk">Bulk</option>
-                            <option value="consumable">Consumable</option>
-                          </select>
-                        </div>
-                      `
-                    : this.tab === 'manufacturers' || this.tab === 'suppliers'
-                      ? html`
-                          <div class="field" style="flex:1 1 180px">
-                            <label for="tax-url">Website URL</label>
-                            <input
-                              id="tax-url"
-                              class="input"
-                              placeholder="https://..."
-                              .value=${this.draftUrl}
-                              @input=${(e: Event) =>
-                                (this.draftUrl = (e.target as HTMLInputElement).value)}
-                            />
-                          </div>
-                        `
-                      : ''
-                }
-                <button type="submit" class="btn btn-primary">+ Add</button>
-              </form>
+              <sm-taxonomy-interconnect
+                .store=${this.store}
+                .state=${s}
+                mode=${this.tab}
+                ?isAdmin=${isAdmin}
+              ></sm-taxonomy-interconnect>
             `
-          : ''
-      }
-
-      <div class="table-wrap" tabindex="0">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Details</th>
-              <th scope="col">Usage</th>
-              ${isAdmin ? html`<th scope="col">Action</th>` : ''}
-            </tr>
-          </thead>
-          <tbody>
-            ${
-              this.tab === 'categories'
-                ? s.categories.map((c) => {
-                    const count = s.models.filter((m) => m.categoryId === c.id).length;
-                    return html`
-                      <tr>
-                        <td><strong>${c.name}</strong></td>
-                        <td>
-                          ${c.specSchemaKey ? html`<span class="badge">${c.specSchemaKey}</span> ` : ''}
-                          <span class="badge">${c.defaultTrackingMode}</span>
-                        </td>
-                        <td class="tabular">${count} models</td>
+          : html`
+              ${
+                isAdmin
+                  ? html`
+                      <form class="card inline-form" @submit=${this.handleCreate}>
+                        <div class="field" style="flex:1 1 200px">
+                          <label for="tax-name">New ${this.tab.slice(0, -1)} name</label>
+                          <input
+                            id="tax-name"
+                            class="input"
+                            required
+                            .value=${this.draftName}
+                            @input=${(e: Event) => (this.draftName = (e.target as HTMLInputElement).value)}
+                          />
+                        </div>
                         ${
-                          isAdmin
-                            ? html`<td>
-                                <button
-                                  type="button"
-                                  class="btn btn-danger btn-sm"
-                                  ?disabled=${count > 0}
-                                  @click=${() => void this.handleDelete(c.id)}
-                                >
-                                  Delete
-                                </button>
-                              </td>`
-                            : ''
-                        }
-                      </tr>
-                    `;
-                  })
-                : this.tab === 'manufacturers'
-                  ? s.manufacturers.map((m) => {
-                      const count = s.models.filter((x) => x.manufacturerId === m.id).length;
-                      return html`
-                        <tr>
-                          <td><strong>${m.name}</strong></td>
-                          <td>${m.url ?? '—'}</td>
-                          <td class="tabular">${count} models</td>
-                          ${
-                            isAdmin
-                              ? html`<td>
-                                  <button
-                                    type="button"
-                                    class="btn btn-danger btn-sm"
-                                    ?disabled=${count > 0}
-                                    @click=${() => void this.handleDelete(m.id)}
+                          this.tab === 'categories'
+                            ? html`
+                                <div class="field">
+                                  <label for="tax-schema">Spec Schema</label>
+                                  <select
+                                    id="tax-schema"
+                                    class="select"
+                                    .value=${this.draftSchemaKey}
+                                    @change=${(e: Event) =>
+                                      (this.draftSchemaKey = (e.target as HTMLSelectElement)
+                                        .value as SpecSchemaKey | '')}
                                   >
-                                    Delete
-                                  </button>
-                                </td>`
+                                    <option value="">None</option>
+                                    ${schemaKeys.map((k) => html`<option value=${k}>${k}</option>`)}
+                                  </select>
+                                </div>
+                                <div class="field">
+                                  <label for="tax-track">Default Mode</label>
+                                  <select
+                                    id="tax-track"
+                                    class="select"
+                                    .value=${this.draftTracking}
+                                    @change=${(e: Event) =>
+                                      (this.draftTracking = (e.target as HTMLSelectElement)
+                                        .value as TrackingMode)}
+                                  >
+                                    <option value="serialized">Serialized</option>
+                                    <option value="bulk">Bulk</option>
+                                    <option value="consumable">Consumable</option>
+                                  </select>
+                                </div>
+                              `
+                            : this.tab === 'manufacturers' || this.tab === 'suppliers'
+                              ? html`
+                                  <div class="field" style="flex:1 1 180px">
+                                    <label for="tax-url">Website URL</label>
+                                    <input
+                                      id="tax-url"
+                                      class="input"
+                                      placeholder="https://..."
+                                      .value=${this.draftUrl}
+                                      @input=${(e: Event) =>
+                                        (this.draftUrl = (e.target as HTMLInputElement).value)}
+                                    />
+                                  </div>
+                                `
                               : ''
-                          }
-                        </tr>
-                      `;
-                    })
-                  : this.tab === 'suppliers'
-                    ? s.suppliers.map((sup) => {
-                        const count = s.units.filter((u) => u.supplierId === sup.id).length;
-                        return html`
-                          <tr>
-                            <td><strong>${sup.name}</strong></td>
-                            <td>${sup.url ?? sup.contactInfo ?? '—'}</td>
-                            <td class="tabular">${count} units</td>
-                            ${
-                              isAdmin
-                                ? html`<td>
-                                    <button
-                                      type="button"
-                                      class="btn btn-danger btn-sm"
-                                      ?disabled=${count > 0}
-                                      @click=${() => void this.handleDelete(sup.id)}
-                                    >
-                                      Delete
-                                    </button>
-                                  </td>`
-                                : ''
-                            }
-                          </tr>
-                        `;
-                      })
-                    : s.locations.map((loc) => {
-                        const uCount = s.units.filter((u) => u.homeLocationId === loc.id).length;
-                        const bCount = s.bulkStock.filter((b) => b.locationId === loc.id).length;
-                        return html`
-                          <tr>
-                            <td><strong>${loc.name}</strong></td>
-                            <td>${loc.notes || '—'}</td>
-                            <td class="tabular">${uCount} units · ${bCount} bulk pools</td>
-                            ${
-                              isAdmin
-                                ? html`<td>
-                                    <button
-                                      type="button"
-                                      class="btn btn-danger btn-sm"
-                                      ?disabled=${uCount > 0 || bCount > 0}
-                                      @click=${() => void this.handleDelete(loc.id)}
-                                    >
-                                      Delete
-                                    </button>
-                                  </td>`
-                                : ''
-                            }
-                          </tr>
-                        `;
-                      })
-            }
-          </tbody>
-        </table>
-      </div>
+                        }
+                        <button type="submit" class="btn btn-primary">+ Add</button>
+                      </form>
+                    `
+                  : ''
+              }
+
+              <div class="table-wrap" tabindex="0">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Name</th>
+                      <th scope="col">Details</th>
+                      <th scope="col">Usage</th>
+                      ${isAdmin ? html`<th scope="col">Action</th>` : ''}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${
+                      this.tab === 'categories'
+                        ? s.categories.map((c) => {
+                            const count = s.models.filter((m) => m.categoryId === c.id).length;
+                            return html`
+                              <tr>
+                                <td><strong>${c.name}</strong></td>
+                                <td>
+                                  ${
+                                    isAdmin
+                                      ? html`<select
+                                          class="select"
+                                          style="width:auto;padding:0.2rem 0.4rem;font-size:0.8rem"
+                                          aria-label="Spec schema for ${c.name}"
+                                          .value=${c.specSchemaKey ?? ''}
+                                          @change=${async (e: Event) => {
+                                            const nextKey =
+                                              (e.target as HTMLSelectElement).value || null;
+                                            await this.store.client.updateCategory(c.id, {
+                                              specSchemaKey: nextKey,
+                                            });
+                                            await this.store.refreshAll();
+                                            this.emitToast(
+                                              `Updated schema for ${c.name}`,
+                                              'success',
+                                            );
+                                          }}
+                                        >
+                                          <option value="" ?selected=${!c.specSchemaKey}>
+                                            — None —
+                                          </option>
+                                          ${schemaKeys.map(
+                                            (k) =>
+                                              html`<option
+                                                value=${k}
+                                                ?selected=${c.specSchemaKey === k}
+                                              >
+                                                ${k}
+                                              </option>`,
+                                          )}
+                                        </select> `
+                                      : c.specSchemaKey
+                                        ? html`<span class="badge">${c.specSchemaKey}</span> `
+                                        : ''
+                                  }
+                                  <span class="badge">${c.defaultTrackingMode}</span>
+                                </td>
+                                <td class="tabular">${count} models</td>
+                                ${
+                                  isAdmin
+                                    ? html`<td>
+                                        <button
+                                          type="button"
+                                          class="btn btn-danger btn-sm"
+                                          ?disabled=${count > 0}
+                                          @click=${() => void this.handleDelete(c.id)}
+                                        >
+                                          Delete
+                                        </button>
+                                      </td>`
+                                    : ''
+                                }
+                              </tr>
+                            `;
+                          })
+                        : this.tab === 'manufacturers'
+                          ? s.manufacturers.map((m) => {
+                              const count = s.models.filter(
+                                (x) => x.manufacturerId === m.id,
+                              ).length;
+                              return html`
+                                <tr>
+                                  <td><strong>${m.name}</strong></td>
+                                  <td>${m.url ?? '—'}</td>
+                                  <td class="tabular">${count} models</td>
+                                  ${
+                                    isAdmin
+                                      ? html`<td>
+                                          <button
+                                            type="button"
+                                            class="btn btn-danger btn-sm"
+                                            ?disabled=${count > 0}
+                                            @click=${() => void this.handleDelete(m.id)}
+                                          >
+                                            Delete
+                                          </button>
+                                        </td>`
+                                      : ''
+                                  }
+                                </tr>
+                              `;
+                            })
+                          : this.tab === 'suppliers'
+                            ? s.suppliers.map((sup) => {
+                                const count = s.units.filter((u) => u.supplierId === sup.id).length;
+                                return html`
+                                  <tr>
+                                    <td><strong>${sup.name}</strong></td>
+                                    <td>${sup.url ?? sup.contactInfo ?? '—'}</td>
+                                    <td class="tabular">${count} units</td>
+                                    ${
+                                      isAdmin
+                                        ? html`<td>
+                                            <button
+                                              type="button"
+                                              class="btn btn-danger btn-sm"
+                                              ?disabled=${count > 0}
+                                              @click=${() => void this.handleDelete(sup.id)}
+                                            >
+                                              Delete
+                                            </button>
+                                          </td>`
+                                        : ''
+                                    }
+                                  </tr>
+                                `;
+                              })
+                            : s.locations.map((loc) => {
+                                const uCount = s.units.filter(
+                                  (u) => u.homeLocationId === loc.id,
+                                ).length;
+                                const bCount = s.bulkStock.filter(
+                                  (b) => b.locationId === loc.id,
+                                ).length;
+                                return html`
+                                  <tr>
+                                    <td><strong>${loc.name}</strong></td>
+                                    <td>${loc.notes || '—'}</td>
+                                    <td class="tabular">${uCount} units · ${bCount} bulk pools</td>
+                                    ${
+                                      isAdmin
+                                        ? html`<td>
+                                            <button
+                                              type="button"
+                                              class="btn btn-danger btn-sm"
+                                              ?disabled=${uCount > 0 || bCount > 0}
+                                              @click=${() => void this.handleDelete(loc.id)}
+                                            >
+                                              Delete
+                                            </button>
+                                          </td>`
+                                        : ''
+                                    }
+                                  </tr>
+                                `;
+                              })
+                    }
+                  </tbody>
+                </table>
+              </div>
+            `
+      }
     `;
   }
 }

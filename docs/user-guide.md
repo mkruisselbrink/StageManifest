@@ -10,11 +10,11 @@ Signing in lands on the **Inventory Dashboard** (`/`), summarizing total Assets,
 
 ## 2. Equipment Catalog & Model Editor
 
-The **Catalog (Models)** view (`/catalog`) defaults to a sortable **Table view** with `40×40` model thumbnails, manufacturer/part number metadata, AV spec chips, stock counts, weight, and (for `admin` users) replacement cost — plus a one-click **Grid** toggle and audit filter pills (`Containers only`, `Missing weight`, `Missing cost`).
+The **Catalog (Models)** view (`/catalog`) defaults to a sortable **Table view** with `40×40` model thumbnails, manufacturer/part number metadata, AV spec chips, stock counts, weight, and (for `admin` users) replacement cost — plus a one-click **Grid** toggle and audit filter pills (`Containers only`, `Missing weight`, `Missing cost`). Filtering to a category with a spec schema dynamically switches to **category-specific columns** (e.g. Preamps / Inputs / Outputs for Mixers, Pickup Pattern / 48V for Microphones, Signal / Interconnect / Length for Cables) and reveals faceted spec filters.
 
 ![StageManifest Catalog View](images/catalog.png)
 
-Click **+ Add Model** to add a new model, or click any row to open the full **Model Detail & Editor** (`/models/:id`) with tabs for **Overview & Edit**, **Units / Bulk Stock**, **AV Specs & Readiness** (typed fields from `CATEGORY_SPEC_SCHEMAS` + Requirements/Provides rules), and **Files & Acoustics** (photos, PDF manuals, `.wss-speaker.json` plots).
+Click **+ Add Model** to add a new model, or click any row to open the **Model Detail** page (`/models/:id`), which opens in a clean **Read-Only Overview** by default (summary metadata, structured AV specs, unified cable/snake interconnect diagram, readiness/ports summary, and attached manuals). Click **Edit Model** to switch into edit mode across **Overview**, **AV Specs & Readiness** (typed category fields, interconnect ends, physical I/O ports, custom attributes, and Needs/Provides rules), **Units / Bulk Stock**, and **Files & Acoustics**.
 
 ![Add Equipment Model Dialog](images/add-model-modal.png)
 
@@ -26,7 +26,7 @@ The **Assets (Units)** view (`/assets`) is a sortable power table of every seria
 
 ![All Assets Table View](images/assets.png)
 
-Click any unit (or scan its barcode in the persistent top header bar) to open `/u/:assetTag` — showing a live **"Where is it now?"** card, inline Code128 barcode, full editable unit details, mounted/attached child units, issues, and unit photos.
+Click any unit (or scan its barcode in the persistent top header bar) to open `/u/:assetTag` — opening in a clean **Read-Only Asset View** with a live **"Where is it now?"** card, inline Code128 barcode, effective specifications (model defaults + highlighted unit overrides), mounted/attached child units, issues, and unit photos. Click **Edit Unit** to modify metadata or per-unit spec overrides.
 
 ![Unit Detail and Editor View](images/unit-detail.png)
 
@@ -35,7 +35,7 @@ Click any unit (or scan its barcode in the persistent top header bar) to open `/
 - **Bulk & Consumables (`/bulk`):** Adjust bulk cable and consumable pool quantities inline (`-1` / `+1`), add pools, or transfer stock between locations and containers.
 - **Containers & Labels (`/containers`):** Hierarchical racks, road cases, and attached bags with recursive weight/value rollups plus a printable 1D Code128 SVG label sheet.
 - **Kits (`/kits`):** Reusable gear templates applied to events in one click.
-- **Taxonomy (`/taxonomy`):** Admin CRUD tabs for Categories, Manufacturers, Suppliers, and Locations.
+- **Taxonomy (`/taxonomy`):** Admin CRUD tabs for Categories (with inline spec-schema assignment), Manufacturers, Suppliers, Locations, plus user-extensible **Signal Types** and **Connector Types** (with clean and warning mating rules).
 
 ![Containers and Racks View](images/containers.png)
 

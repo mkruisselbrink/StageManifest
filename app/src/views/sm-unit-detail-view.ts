@@ -2,18 +2,20 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Full Unit Detail & Editor page (`/u/:tag`, `<sm-unit-detail-view>`) showing
- * derived "Where is it now?", inline Code128 barcode, full metadata editing,
- * contained children, unit issues, and photo/attachment uploads.
+ * Full Unit Detail page (`/u/:tag`, `<sm-unit-detail-view>`) opening in a clean
+ * read-only view by default (derived "Where is it now?", inline Code128 barcode,
+ * effective specs, contained children, issues, photos) with an Edit Unit toggle.
  */
 
-import { renderCode128Svg, type MountKind, type UnitStatus } from '@stagemanifest/core';
+import { renderCode128Svg } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore, UnitDetailResponse } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { navigateTo } from '../router.js';
 import { unitDetailStyles } from './sm-unit-detail-view.css.js';
+import './sm-unit-edit-form.js';
+import './sm-unit-readonly.js';
 import './sm-unit-sidebar.js';
 
 /** Serialized Asset Unit Detail & Editor (`<sm-unit-detail-view>`). */
@@ -25,22 +27,8 @@ export class SmUnitDetailView extends LitElement {
     state: { attribute: false },
     idOrTag: { type: String },
     detail: { state: true },
-    saving: { state: true },
+    editing: { state: true },
     confirmDelete: { state: true },
-    draftTag: { state: true },
-    draftName: { state: true },
-    draftSerial: { state: true },
-    draftOrderNumber: { state: true },
-    draftStatus: { state: true },
-    draftLocationId: { state: true },
-    draftParentUnitId: { state: true },
-    draftMountKind: { state: true },
-    draftSupplierId: { state: true },
-    draftPurchaseDate: { state: true },
-    draftPurchaseCostCents: { state: true },
-    draftWarrantyMonths: { state: true },
-    draftWeightOverride: { state: true },
-    draftNotes: { state: true },
   };
 
   public store!: AppStateStore;
@@ -48,26 +36,12 @@ export class SmUnitDetailView extends LitElement {
   public idOrTag = '';
 
   private detail: UnitDetailResponse | null = null;
-  private saving = false;
+  private editing = false;
   private confirmDelete = false;
-
-  private draftTag = '';
-  private draftName = '';
-  private draftSerial = '';
-  private draftOrderNumber = '';
-  private draftStatus: UnitStatus = 'available';
-  private draftLocationId = '';
-  private draftParentUnitId = '';
-  private draftMountKind: MountKind = 'stored';
-  private draftSupplierId = '';
-  private draftPurchaseDate = '';
-  private draftPurchaseCostCents: number | null = null;
-  private draftWarrantyMonths = '';
-  private draftWeightOverride: number | null = null;
-  private draftNotes = '';
 
   protected override updated(changed: Map<string, unknown>): void {
     if (changed.has('idOrTag') && this.idOrTag) {
+      this.editing = false;
       void this.loadUnit();
     }
   }
@@ -82,61 +56,11 @@ export class SmUnitDetailView extends LitElement {
     );
   }
 
-  private syncDrafts(d: UnitDetailResponse): void {
-    const u = d.unit;
-    this.draftTag = u.assetTag;
-    this.draftName = u.name ?? '';
-    this.draftSerial = u.serial ?? '';
-    this.draftOrderNumber = u.orderNumber ?? '';
-    this.draftStatus = u.status;
-    this.draftLocationId = u.homeLocationId ?? '';
-    this.draftParentUnitId = u.parentUnitId ?? '';
-    this.draftMountKind = u.mountKind ?? 'stored';
-    this.draftSupplierId = u.supplierId ?? '';
-    this.draftPurchaseDate = u.purchaseDate ?? '';
-    this.draftPurchaseCostCents = u.purchaseCostCents;
-    this.draftWarrantyMonths = u.warrantyMonths !== null ? String(u.warrantyMonths) : '';
-    this.draftWeightOverride = u.weightGramsOverride;
-    this.draftNotes = u.notes;
-  }
-
   private async loadUnit(): Promise<void> {
     try {
       this.detail = await this.store.client.getUnit(this.idOrTag);
-      this.syncDrafts(this.detail);
     } catch (err) {
       this.emitToast(err instanceof Error ? err.message : 'Unit not found', 'error');
-    }
-  }
-
-  private async handleSave(e: Event): Promise<void> {
-    e.preventDefault();
-    if (!this.detail) return;
-    this.saving = true;
-    try {
-      await this.store.client.updateUnit(this.detail.unit.id, {
-        assetTag: this.draftTag.trim(),
-        name: this.draftName.trim() || null,
-        serial: this.draftSerial.trim() || null,
-        orderNumber: this.draftOrderNumber.trim() || null,
-        status: this.draftStatus,
-        homeLocationId: this.draftLocationId || null,
-        parentUnitId: this.draftParentUnitId || null,
-        mountKind: this.draftParentUnitId ? this.draftMountKind : null,
-        supplierId: this.draftSupplierId || null,
-        purchaseDate: this.draftPurchaseDate.trim() || null,
-        purchaseCostCents: this.draftPurchaseCostCents,
-        warrantyMonths: this.draftWarrantyMonths ? Number(this.draftWarrantyMonths) : null,
-        weightGramsOverride: this.draftWeightOverride,
-        notes: this.draftNotes,
-      });
-      await this.store.refreshAll();
-      await this.loadUnit();
-      this.emitToast('Unit updated', 'success');
-    } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to update unit', 'error');
-    } finally {
-      this.saving = false;
     }
   }
 
@@ -157,7 +81,6 @@ export class SmUnitDetailView extends LitElement {
     const { unit, locationState, children, issues, attachments } = this.detail;
     const s = this.state;
     const model = s.models.find((m) => m.id === unit.modelId) ?? null;
-    const modelNamesById = new Map(s.models.map((m) => [m.id, m.name]));
     const barcodeSvg = renderCode128Svg(unit.assetTag, {
       barHeightPx: 34,
       moduleWidthPx: 1.4,
@@ -208,20 +131,29 @@ export class SmUnitDetailView extends LitElement {
             </div>
           </div>
         </div>
-        <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap">
           <div class="barcode-box">
             <div>${unsafeHTML(barcodeSvg)}</div>
             <span class="mono" style="font-size:0.72rem;font-weight:700">${unit.assetTag}</span>
           </div>
           ${
             this.isAdmin
-              ? html`<button
-                  type="button"
-                  class="btn btn-danger btn-sm"
-                  @click=${() => (this.confirmDelete = true)}
-                >
-                  Delete Unit
-                </button>`
+              ? html`
+                  <button
+                    type="button"
+                    class="btn btn-sm ${this.editing ? '' : 'btn-primary'}"
+                    @click=${() => (this.editing = !this.editing)}
+                  >
+                    ${this.editing ? 'Done Editing' : 'Edit Unit'}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-danger btn-sm"
+                    @click=${() => (this.confirmDelete = true)}
+                  >
+                    Delete Unit
+                  </button>
+                `
               : ''
           }
         </div>
@@ -276,195 +208,31 @@ export class SmUnitDetailView extends LitElement {
       </div>
 
       <div class="layout">
-        <form class="card" @submit=${this.handleSave}>
-          <h2 style="margin:0 0 0.8rem;font-size:1.05rem">Unit Details</h2>
-          <div class="form-grid">
-            <div class="field">
-              <label for="u-tag">Asset Tag</label>
-              <input
-                id="u-tag"
-                class="input mono"
-                required
-                ?disabled=${!this.isAdmin}
-                .value=${this.draftTag}
-                @input=${(e: Event) => (this.draftTag = (e.target as HTMLInputElement).value)}
-              />
-            </div>
-            <div class="field">
-              <label for="u-name">Custom Name / Label</label>
-              <input
-                id="u-name"
-                class="input"
-                ?disabled=${!this.isAdmin}
-                .value=${this.draftName}
-                @input=${(e: Event) => (this.draftName = (e.target as HTMLInputElement).value)}
-              />
-            </div>
-            <div class="field">
-              <label for="u-serial">Serial Number</label>
-              <input
-                id="u-serial"
-                class="input mono"
-                ?disabled=${!this.isAdmin}
-                .value=${this.draftSerial}
-                @input=${(e: Event) => (this.draftSerial = (e.target as HTMLInputElement).value)}
-              />
-            </div>
-            <div class="field">
-              <label for="u-status">Status</label>
-              <select
-                id="u-status"
-                class="select"
-                ?disabled=${!this.isAdmin}
-                .value=${this.draftStatus}
-                @change=${(e: Event) =>
-                  (this.draftStatus = (e.target as HTMLSelectElement).value as UnitStatus)}
-              >
-                <option value="available" ?selected=${this.draftStatus === 'available'}>
-                  Available
-                </option>
-                <option value="needs_repair" ?selected=${this.draftStatus === 'needs_repair'}>
-                  Needs repair
-                </option>
-                <option value="missing" ?selected=${this.draftStatus === 'missing'}>Missing</option>
-                <option value="retired" ?selected=${this.draftStatus === 'retired'}>Retired</option>
-              </select>
-            </div>
-            <sm-location-picker
-              label="Home Location"
-              .locations=${s.locations}
-              .value=${this.draftLocationId}
-              ?disabled=${!this.isAdmin}
-              @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
-                this.draftLocationId = e.detail.value ?? '';
-              }}
-            ></sm-location-picker>
-            <sm-unit-picker
-              label="Parent Container"
-              .units=${s.units.filter((x) => x.id !== unit.id)}
-              .modelNamesById=${modelNamesById}
-              .value=${this.draftParentUnitId}
-              ?disabled=${!this.isAdmin}
-              @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
-                this.draftParentUnitId = e.detail.value ?? '';
-              }}
-            ></sm-unit-picker>
-            ${
-              this.draftParentUnitId
-                ? html`
-                    <div class="field">
-                      <label for="u-mount">Mount Kind</label>
-                      <select
-                        id="u-mount"
-                        class="select"
-                        ?disabled=${!this.isAdmin}
-                        .value=${this.draftMountKind}
-                        @change=${(e: Event) =>
-                          (this.draftMountKind = (e.target as HTMLSelectElement)
-                            .value as MountKind)}
-                      >
-                        <option value="mounted" ?selected=${this.draftMountKind === 'mounted'}>
-                          Mounted (racked)
-                        </option>
-                        <option value="stored" ?selected=${this.draftMountKind === 'stored'}>
-                          Stored (in case/bag)
-                        </option>
-                        <option value="attached" ?selected=${this.draftMountKind === 'attached'}>
-                          Attached (accessory/bag)
-                        </option>
-                      </select>
-                    </div>
-                  `
-                : ''
-            }
-            <div class="field">
-              <label for="u-sup">Supplier</label>
-              <select
-                id="u-sup"
-                class="select"
-                ?disabled=${!this.isAdmin}
-                .value=${this.draftSupplierId}
-                @change=${(e: Event) =>
-                  (this.draftSupplierId = (e.target as HTMLSelectElement).value)}
-              >
-                <option value="" ?selected=${this.draftSupplierId === ''}>— None —</option>
-                ${s.suppliers.map(
-                  (sup) =>
-                    html`<option value=${sup.id} ?selected=${sup.id === this.draftSupplierId}>
-                      ${sup.name}
-                    </option>`,
-                )}
-              </select>
-            </div>
-            <div class="field">
-              <label for="u-order">Order Number</label>
-              <input
-                id="u-order"
-                class="input"
-                ?disabled=${!this.isAdmin}
-                .value=${this.draftOrderNumber}
-                @input=${(e: Event) =>
-                  (this.draftOrderNumber = (e.target as HTMLInputElement).value)}
-              />
-            </div>
-            <div class="field">
-              <label for="u-pdate">Purchase Date</label>
-              <input
-                id="u-pdate"
-                class="input"
-                type="date"
-                ?disabled=${!this.isAdmin}
-                .value=${this.draftPurchaseDate}
-                @input=${(e: Event) =>
-                  (this.draftPurchaseDate = (e.target as HTMLInputElement).value)}
-              />
-            </div>
-            ${
-              this.isAdmin
-                ? html`
-                    <sm-money-input
-                      label="Purchase Cost"
-                      currency=${s.instanceCurrency}
-                      .valueCents=${this.draftPurchaseCostCents}
-                      @sm-change=${(e: CustomEvent<{ valueCents: number | null }>) => {
-                        this.draftPurchaseCostCents = e.detail.valueCents;
-                      }}
-                    ></sm-money-input>
-                  `
-                : ''
-            }
-            <sm-weight-input
-              label="Weight Override"
-              .weightGrams=${this.draftWeightOverride}
-              ?disabled=${!this.isAdmin}
-              @sm-change=${(e: CustomEvent<{ weightGrams: number | null }>) => {
-                this.draftWeightOverride = e.detail.weightGrams;
-              }}
-            ></sm-weight-input>
-          </div>
-          <div class="field" style="margin-top:0.8rem">
-            <label for="u-notes">Notes</label>
-            <textarea
-              id="u-notes"
-              class="textarea"
-              rows="3"
-              ?disabled=${!this.isAdmin}
-              .value=${this.draftNotes}
-              @input=${(e: Event) => (this.draftNotes = (e.target as HTMLTextAreaElement).value)}
-            ></textarea>
-          </div>
-          ${
-            this.isAdmin
-              ? html`
-                  <div style="display:flex;justify-content:flex-end;margin-top:0.85rem">
-                    <button type="submit" class="btn btn-primary" ?disabled=${this.saving}>
-                      ${this.saving ? 'Saving…' : 'Save Unit'}
-                    </button>
-                  </div>
-                `
-              : ''
-          }
-        </form>
+        ${
+          !this.editing || !this.isAdmin
+            ? html`
+                <sm-unit-readonly-card
+                  .state=${s}
+                  .unit=${unit}
+                  .model=${model}
+                  ?isAdmin=${this.isAdmin}
+                ></sm-unit-readonly-card>
+              `
+            : html`
+                <sm-unit-edit-form
+                  .store=${this.store}
+                  .state=${s}
+                  .unit=${unit}
+                  .model=${model}
+                  @sm-cancel-edit=${() => (this.editing = false)}
+                  @sm-unit-saved=${async () => {
+                    this.editing = false;
+                    await this.store.refreshAll();
+                    await this.loadUnit();
+                  }}
+                ></sm-unit-edit-form>
+              `
+        }
 
         <sm-unit-sidebar
           .store=${this.store}

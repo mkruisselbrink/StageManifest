@@ -22,3 +22,5 @@ export { SmSpeakerAcousticsCard } from './sm-speaker-acoustics-card.js';
 export { SmThumbnail } from './sm-thumbnail.js';
 export { SmConfirmDialog } from './sm-confirm-dialog.js';
 export { SmAttachmentManager } from './sm-attachment-manager.js';
+export { SmSpecFilterBar } from './sm-spec-filter-bar.js';
+export { SmInterconnectEditor } from './sm-interconnect-editor.js';

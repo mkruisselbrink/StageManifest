@@ -17,24 +17,32 @@ All API endpoints return JSON with `Cache-Control: private, no-store` and `X-Con
 
 ## Taxonomy (Categories, Manufacturers, Suppliers, Locations)
 
-| Method   | Path                     | Description                                                                       |
-| -------- | ------------------------ | --------------------------------------------------------------------------------- |
-| `GET`    | `/api/categories`        | List all equipment categories.                                                    |
-| `POST`   | `/api/categories`        | Create a category (`admin`).                                                      |
-| `PATCH`  | `/api/categories/:id`    | Update a category (`admin`).                                                      |
-| `DELETE` | `/api/categories/:id`    | Delete an unreferenced category (`admin`).                                        |
-| `GET`    | `/api/manufacturers`     | List all manufacturers.                                                           |
-| `POST`   | `/api/manufacturers`     | Create a manufacturer (`admin`).                                                  |
-| `PATCH`  | `/api/manufacturers/:id` | Update a manufacturer (`admin`).                                                  |
-| `DELETE` | `/api/manufacturers/:id` | Delete an unreferenced manufacturer (`admin`).                                    |
-| `GET`    | `/api/suppliers`         | List all suppliers.                                                               |
-| `POST`   | `/api/suppliers`         | Create a supplier (`admin`).                                                      |
-| `PATCH`  | `/api/suppliers/:id`     | Update a supplier (`admin`).                                                      |
-| `DELETE` | `/api/suppliers/:id`     | Delete an unreferenced supplier (`admin`).                                        |
-| `GET`    | `/api/locations`         | List all storage locations.                                                       |
-| `POST`   | `/api/locations`         | Create a location (`admin`).                                                      |
-| `PATCH`  | `/api/locations/:id`     | Update a location (`admin`).                                                      |
-| `DELETE` | `/api/locations/:id`     | Delete a location, optionally merging bulk stock via `?mergeBulkIntoLocationId=`. |
+| Method   | Path                       | Description                                                                       |
+| -------- | -------------------------- | --------------------------------------------------------------------------------- |
+| `GET`    | `/api/categories`          | List all equipment categories.                                                    |
+| `POST`   | `/api/categories`          | Create a category (`admin`).                                                      |
+| `PATCH`  | `/api/categories/:id`      | Update a category (`admin`).                                                      |
+| `DELETE` | `/api/categories/:id`      | Delete an unreferenced category (`admin`).                                        |
+| `GET`    | `/api/manufacturers`       | List all manufacturers.                                                           |
+| `POST`   | `/api/manufacturers`       | Create a manufacturer (`admin`).                                                  |
+| `PATCH`  | `/api/manufacturers/:id`   | Update a manufacturer (`admin`).                                                  |
+| `DELETE` | `/api/manufacturers/:id`   | Delete an unreferenced manufacturer (`admin`).                                    |
+| `GET`    | `/api/suppliers`           | List all suppliers.                                                               |
+| `POST`   | `/api/suppliers`           | Create a supplier (`admin`).                                                      |
+| `PATCH`  | `/api/suppliers/:id`       | Update a supplier (`admin`).                                                      |
+| `DELETE` | `/api/suppliers/:id`       | Delete an unreferenced supplier (`admin`).                                        |
+| `GET`    | `/api/locations`           | List all storage locations.                                                       |
+| `POST`   | `/api/locations`           | Create a location (`admin`).                                                      |
+| `PATCH`  | `/api/locations/:id`       | Update a location (`admin`).                                                      |
+| `DELETE` | `/api/locations/:id`       | Delete a location, optionally merging bulk stock via `?mergeBulkIntoLocationId=`. |
+| `GET`    | `/api/signal-types`        | List all built-in and custom interconnect signal types.                           |
+| `POST`   | `/api/signal-types`        | Create a custom signal type (`admin`).                                            |
+| `PATCH`  | `/api/signal-types/:id`    | Update a signal type (`admin`).                                                   |
+| `DELETE` | `/api/signal-types/:id`    | Delete a signal type (`admin`).                                                   |
+| `GET`    | `/api/connector-types`     | List all built-in and custom connector types with mating rules.                   |
+| `POST`   | `/api/connector-types`     | Create a custom connector type (`admin`).                                         |
+| `PATCH`  | `/api/connector-types/:id` | Update a connector type (`admin`).                                                |
+| `DELETE` | `/api/connector-types/:id` | Delete a connector type (`admin`).                                                |
 
 ## Catalog (Models & Serialized Units)
 

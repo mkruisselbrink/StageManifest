@@ -1,0 +1,313 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * Unified Cable / Snake / Adapter / CAT-Box interconnect editor and read-only
+ * visualizer (`<sm-interconnect-editor>`).
+ */
+
+import {
+  DEFAULT_CONNECTOR_TYPES,
+  DEFAULT_SIGNAL_TYPES,
+  deriveInterconnectKindLabel,
+  formatInterconnectSummary,
+  type CableEnd,
+  type CableEndForm,
+  type ConnectorTypeRecord,
+  type InterconnectSpec,
+  type SignalTypeRecord,
+} from '@stagemanifest/core';
+import { css, html, LitElement } from 'lit';
+import { baseControlStyles } from './base-styles.css.js';
+
+const interconnectCss = css`
+  :host {
+    display: block;
+  }
+  .diagram {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    padding: 0.7rem 0.9rem;
+    border: 1px solid var(--sm-border);
+    border-radius: var(--sm-radius-md);
+    background: var(--sm-surface-raised);
+  }
+  .ends-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+    margin-top: 0.75rem;
+  }
+  .end-card {
+    border: 1px solid var(--sm-border);
+    border-radius: var(--sm-radius-sm);
+    padding: 0.7rem;
+    background: var(--sm-surface);
+  }
+  .conn-row {
+    display: grid;
+    grid-template-columns: 1fr 64px auto;
+    gap: 0.4rem;
+    margin-top: 0.4rem;
+    align-items: center;
+  }
+  .sig-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-top: 0.35rem;
+  }
+  .sig-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 999px;
+    border: 1px solid var(--sm-border);
+    font-size: 0.76rem;
+    cursor: pointer;
+    background: var(--sm-surface);
+  }
+  .sig-chip.active {
+    background: var(--sm-accent);
+    color: var(--sm-accent-contrast);
+    border-color: var(--sm-accent);
+  }
+`;
+
+function emptyInterconnect(): InterconnectSpec {
+  return {
+    signalTypes: [],
+    lengthFt: null,
+    lengthM: null,
+    endA: { form: 'flying', connectors: [] },
+    endB: { form: 'flying', connectors: [] },
+  };
+}
+
+/** Displays or edits a unified `InterconnectSpec` (`<sm-interconnect-editor>`). */
+export class SmInterconnectEditor extends LitElement {
+  public static override styles = [baseControlStyles, interconnectCss];
+
+  public static override properties = {
+    value: { attribute: false },
+    signalTypes: { attribute: false },
+    connectorTypes: { attribute: false },
+    readonly: { type: Boolean },
+  };
+
+  public value: InterconnectSpec | undefined = undefined;
+  public signalTypes: readonly SignalTypeRecord[] = DEFAULT_SIGNAL_TYPES;
+  public connectorTypes: readonly ConnectorTypeRecord[] = DEFAULT_CONNECTOR_TYPES;
+  public readonly = false;
+
+  private get current(): InterconnectSpec {
+    return this.value ?? emptyInterconnect();
+  }
+
+  private emitChange(next: InterconnectSpec): void {
+    this.dispatchEvent(
+      new CustomEvent('sm-change', {
+        detail: { interconnect: next },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  private toggleSignal(id: string): void {
+    const cur = this.current;
+    const has = cur.signalTypes.includes(id);
+    const signalTypes = has ? cur.signalTypes.filter((s) => s !== id) : [...cur.signalTypes, id];
+    this.emitChange({ ...cur, signalTypes });
+  }
+
+  private updateEnd(which: 'endA' | 'endB', nextEnd: CableEnd): void {
+    this.emitChange({ ...this.current, [which]: nextEnd });
+  }
+
+  private renderEndEditor(which: 'endA' | 'endB', title: string) {
+    const end = this.current[which];
+    const defaultConn = this.connectorTypes[0]?.id ?? 'xlr-3f';
+    return html`
+      <div class="end-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem">
+          <strong style="font-size:0.88rem">${title}</strong>
+          <select
+            class="select"
+            style="width:auto;padding:0.2rem 0.45rem;font-size:0.8rem"
+            .value=${end.form}
+            @change=${(e: Event) =>
+              this.updateEnd(which, {
+                ...end,
+                form: (e.target as HTMLSelectElement).value as CableEndForm,
+              })}
+          >
+            <option value="flying" ?selected=${end.form === 'flying'}>
+              Flying (cable / fanout)
+            </option>
+            <option value="chassis" ?selected=${end.form === 'chassis'}>
+              Chassis (box / panel)
+            </option>
+          </select>
+        </div>
+
+        ${end.connectors.map(
+          (c, idx) => html`
+            <div class="conn-row">
+              <select
+                class="select"
+                .value=${c.connectorType}
+                @change=${(e: Event) => {
+                  const next = end.connectors.map((item, i) =>
+                    i === idx
+                      ? { ...item, connectorType: (e.target as HTMLSelectElement).value }
+                      : item,
+                  );
+                  this.updateEnd(which, { ...end, connectors: next });
+                }}
+              >
+                ${this.connectorTypes.map(
+                  (ct) =>
+                    html`<option value=${ct.id} ?selected=${ct.id === c.connectorType}>
+                      ${ct.label}
+                    </option>`,
+                )}
+              </select>
+              <input
+                class="input tabular"
+                type="number"
+                min="1"
+                .value=${String(c.count)}
+                @input=${(e: Event) => {
+                  const cnt = Math.max(1, Number((e.target as HTMLInputElement).value) || 1);
+                  const next = end.connectors.map((item, i) =>
+                    i === idx ? { ...item, count: cnt } : item,
+                  );
+                  this.updateEnd(which, { ...end, connectors: next });
+                }}
+              />
+              <button
+                type="button"
+                class="btn btn-sm"
+                @click=${() =>
+                  this.updateEnd(which, {
+                    ...end,
+                    connectors: end.connectors.filter((_, i) => i !== idx),
+                  })}
+              >
+                ✕
+              </button>
+            </div>
+          `,
+        )}
+
+        <button
+          type="button"
+          class="btn btn-sm"
+          style="margin-top:0.45rem"
+          @click=${() =>
+            this.updateEnd(which, {
+              ...end,
+              connectors: [...end.connectors, { connectorType: defaultConn, count: 1 }],
+            })}
+        >
+          + Add Connector
+        </button>
+      </div>
+    `;
+  }
+
+  protected override render() {
+    const cur = this.current;
+    const sigById = new Map(this.signalTypes.map((s) => [s.id, s.label]));
+    const kindLabel = deriveInterconnectKindLabel(cur);
+    const summary = formatInterconnectSummary(cur, this.connectorTypes);
+
+    if (this.readonly) {
+      return html`
+        <div class="diagram">
+          <span class="badge badge-accent">${kindLabel}</span>
+          <strong style="font-size:0.9rem">${summary}</strong>
+          ${cur.signalTypes.map((id) => html`<span class="badge">${sigById.get(id) ?? id}</span>`)}
+        </div>
+      `;
+    }
+
+    return html`
+      <div>
+        <div class="diagram">
+          <span class="badge badge-accent">${kindLabel}</span>
+          <span style="font-size:0.86rem;font-weight:600">${summary}</span>
+        </div>
+
+        <div
+          style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.75rem;margin-top:0.75rem"
+        >
+          <div class="field">
+            <label for="ic-ft">Length (ft) — 0 for adapter/box</label>
+            <input
+              id="ic-ft"
+              class="input tabular"
+              type="number"
+              min="0"
+              step="any"
+              .value=${cur.lengthFt === null ? '' : String(cur.lengthFt)}
+              @input=${(e: Event) => {
+                const raw = (e.target as HTMLInputElement).value;
+                const ft = raw === '' ? null : Math.max(0, Number(raw));
+                const m = ft === null ? null : Math.round(ft * 0.3048 * 100) / 100;
+                this.emitChange({ ...cur, lengthFt: ft, lengthM: m });
+              }}
+            />
+          </div>
+          <div class="field">
+            <label for="ic-m">Length (m)</label>
+            <input
+              id="ic-m"
+              class="input tabular"
+              type="number"
+              min="0"
+              step="any"
+              .value=${cur.lengthM === null ? '' : String(cur.lengthM)}
+              @input=${(e: Event) => {
+                const raw = (e.target as HTMLInputElement).value;
+                const m = raw === '' ? null : Math.max(0, Number(raw));
+                const ft = m === null ? null : Math.round((m / 0.3048) * 100) / 100;
+                this.emitChange({ ...cur, lengthM: m, lengthFt: ft });
+              }}
+            />
+          </div>
+        </div>
+
+        <div class="field" style="margin-top:0.75rem">
+          <label>Signal Types</label>
+          <div class="sig-chips">
+            ${this.signalTypes.map((st) => {
+              const active = cur.signalTypes.includes(st.id);
+              return html`
+                <button
+                  type="button"
+                  class="sig-chip ${active ? 'active' : ''}"
+                  @click=${() => this.toggleSignal(st.id)}
+                >
+                  ${st.label}
+                </button>
+              `;
+            })}
+          </div>
+        </div>
+
+        <div class="ends-grid">
+          ${this.renderEndEditor('endA', 'End A')} ${this.renderEndEditor('endB', 'End B')}
+        </div>
+      </div>
+    `;
+  }
+}
+
+if (!customElements.get('sm-interconnect-editor')) {
+  customElements.define('sm-interconnect-editor', SmInterconnectEditor);
+}

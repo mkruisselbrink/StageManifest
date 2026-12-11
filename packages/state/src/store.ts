@@ -6,20 +6,24 @@
  * `StageManifestClient` with the cost-free read-only `OfflineMirrorStore`.
  */
 
-import type {
-  AssetUnit,
-  BulkStock,
-  Category,
-  ItemModel,
-  Kit,
-  KitItem,
-  Location,
-  Manufacturer,
-  StageEvent,
-  Supplier,
-  UnitIssue,
-  UnitSystem,
-  UserSummary,
+import {
+  DEFAULT_CONNECTOR_TYPES,
+  DEFAULT_SIGNAL_TYPES,
+  type AssetUnit,
+  type BulkStock,
+  type Category,
+  type ConnectorTypeRecord,
+  type ItemModel,
+  type Kit,
+  type KitItem,
+  type Location,
+  type Manufacturer,
+  type SignalTypeRecord,
+  type StageEvent,
+  type Supplier,
+  type UnitIssue,
+  type UnitSystem,
+  type UserSummary,
 } from '@stagemanifest/core';
 import { StageManifestClient, type OfflineEventBundle } from './http-client.js';
 import { OfflineMirrorStore } from './offline-store.js';
@@ -42,6 +46,8 @@ export interface AppStateSnapshot {
   readonly manufacturers: readonly Manufacturer[];
   readonly suppliers: readonly Supplier[];
   readonly locations: readonly Location[];
+  readonly signalTypes: readonly SignalTypeRecord[];
+  readonly connectorTypes: readonly ConnectorTypeRecord[];
   readonly models: readonly ItemModel[];
   readonly units: readonly AssetUnit[];
   readonly bulkStock: readonly BulkStock[];
@@ -91,6 +97,8 @@ export class AppStateStore {
       manufacturers: [],
       suppliers: [],
       locations: [],
+      signalTypes: DEFAULT_SIGNAL_TYPES,
+      connectorTypes: DEFAULT_CONNECTOR_TYPES,
       models: [],
       units: [],
       bulkStock: [],
@@ -222,6 +230,8 @@ export class AppStateStore {
       manufacturers: [],
       suppliers: [],
       locations: [],
+      signalTypes: DEFAULT_SIGNAL_TYPES,
+      connectorTypes: DEFAULT_CONNECTOR_TYPES,
       models: [],
       units: [],
       bulkStock: [],
@@ -235,24 +245,29 @@ export class AppStateStore {
 
   /** Refreshes catalog, taxonomy, kits, issues, and events from the server and updates offline mirror. */
   public async refreshAll(): Promise<void> {
-    const [cats, mfrs, sups, locs, mods, units, bulk, kits, issues, events] = await Promise.all([
-      this.client.listCategories(),
-      this.client.listManufacturers(),
-      this.client.listSuppliers(),
-      this.client.listLocations(),
-      this.client.listModels(),
-      this.client.listUnits(),
-      this.client.listBulkStock(),
-      this.client.listKits(),
-      this.client.listIssues(),
-      this.client.listEvents(),
-    ]);
+    const [cats, mfrs, sups, locs, sigs, conns, mods, units, bulk, kits, issues, events] =
+      await Promise.all([
+        this.client.listCategories(),
+        this.client.listManufacturers(),
+        this.client.listSuppliers(),
+        this.client.listLocations(),
+        this.client.listSignalTypes(),
+        this.client.listConnectorTypes(),
+        this.client.listModels(),
+        this.client.listUnits(),
+        this.client.listBulkStock(),
+        this.client.listKits(),
+        this.client.listIssues(),
+        this.client.listEvents(),
+      ]);
     const syncedAt = new Date().toISOString();
     this.setState({
       categories: cats.categories,
       manufacturers: mfrs.manufacturers,
       suppliers: sups.suppliers,
       locations: locs.locations,
+      signalTypes: sigs.signalTypes,
+      connectorTypes: conns.connectorTypes,
       models: mods.models,
       units: units.units,
       bulkStock: bulk.bulkStock,

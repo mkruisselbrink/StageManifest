@@ -12,7 +12,9 @@ Living roadmap combining remaining v1 polish from [implementation-plan.md](imple
 
 ---
 
-## Milestone 1 — Richer Specs, Snipe-IT Field Audit & First-Class Cables / Snakes
+## Milestone 1 — Richer Specs, Snipe-IT Field Audit & First-Class Cables / Snakes (Completed)
+
+> Implemented: read-only Model & Unit detail views with Edit toggle, Snipe-IT singular category & custom field backfill (`0002_interconnect_registries`), category-aware `/catalog` columns & `<sm-spec-filter-bar>` facets, unified `InterconnectSpec` (`flying` / `chassis` ends, zero-length adapters/boxes, no `cableRole`), user-editable `signal_types` & `connector_types` registries in `/taxonomy`, Model `ports_json` & `specs.custom` editing, per-unit `specOverrides`, and `matchCableRunsToInventory`.
 
 **Goal:** Make all imported AV specs (mixers/interfaces, mics, wireless, speakers, cables) genuinely browsable and editable, and upgrade cables & snakes into a structured signal/connector/length model.
 
