@@ -113,6 +113,7 @@ export class SmApp extends LitElement {
 
   private readonly onRouteChange = () => {
     this.route = parseAppRoute(window.location.pathname, window.location.search);
+    this.toastMessage = '';
   };
 
   public override connectedCallback(): void {
@@ -181,10 +182,12 @@ export class SmApp extends LitElement {
   }
 
   private async handleLogout(): Promise<void> {
+    this.toastMessage = '';
     try {
       await this.store.logout(async () => {
         await clearManualCache();
       });
+      this.toastMessage = '';
       navigateTo('/');
     } catch (err) {
       this.toastMessage = err instanceof Error ? err.message : 'Sign out failed.';
@@ -295,7 +298,7 @@ export class SmApp extends LitElement {
     if (!s.authenticated && !s.offlineMode) {
       return html`
         <sm-login-view
-          ?hasUsers=${s.hasUsers}
+          .hasUsers=${s.hasUsers}
           .errorMessage=${this.loginError}
           ?submitting=${this.loginSubmitting}
           @sm-login=${(e: CustomEvent<{ email: string; password: string }>) =>
@@ -358,7 +361,7 @@ export class SmApp extends LitElement {
             <header class="topbar">
               <div class="topbar-search">
                 <sm-tag-scanner-input
-                  placeholder="Scan tag, /hardware/ID, or search catalog…"
+                  placeholder="Scan tag or search catalog…"
                   button-label="Go / Scan"
                   @sm-scan=${this.handleGlobalScan}
                 ></sm-tag-scanner-input>

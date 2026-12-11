@@ -197,7 +197,7 @@ export class SmTaxonomyInterconnect extends LitElement {
                   <input
                     id="ic-grp"
                     class="input"
-                    placeholder=${isSig ? 'Audio (Digital)' : 'XLR / Phone / Optical'}
+                    placeholder=${isSig ? 'Audio (Digital)' : 'XLR, Phone…'}
                     .value=${this.draftGroup}
                     @input=${(e: Event) => (this.draftGroup = (e.target as HTMLInputElement).value)}
                   />

@@ -23,6 +23,7 @@ import {
 } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
+import { formatTrackingMode } from '../formatters.js';
 import { navigateTo } from '../router.js';
 import './sm-event-pack-bulk.js';
 
@@ -70,6 +71,7 @@ const packCss = css`
 `;
 
 function transitionLabel(from: EventStatus, to: EventStatus): string {
+  if (to === 'planned') return 'Back to Planned';
   if (to === 'packing') return from === 'planned' ? 'Start Packing' : 'Reopen Packing';
   if (to === 'packed') return 'Mark Packed';
   if (to === 'on_site') return 'Load Out (On Site)';
@@ -213,7 +215,8 @@ export class SmEventPackTab extends LitElement {
                         class="btn ${
                           next === 'cancelled'
                             ? 'btn-danger'
-                            : next === 'packing' && event.status !== 'planned'
+                            : next === 'planned' ||
+                                (next === 'packing' && event.status !== 'planned')
                               ? ''
                               : 'btn-primary'
                         } btn-sm"
@@ -244,7 +247,9 @@ export class SmEventPackTab extends LitElement {
                       <div class="item-row">
                         <div>
                           <strong>${m?.name ?? it.modelId}</strong>
-                          <span class="badge">${m?.trackingMode ?? 'serialized'}</span>
+                          <span class="badge">
+                            ${formatTrackingMode(m?.trackingMode ?? 'serialized')}
+                          </span>
                         </div>
                         <span class="tabular">×${it.quantity}</span>
                       </div>

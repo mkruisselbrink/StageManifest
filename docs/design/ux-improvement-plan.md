@@ -1,6 +1,8 @@
-# StageManifest UX Audit & Improvement Plan (Revised)
+# StageManifest UX Audit & Improvement Plan (Revised — Implemented & Verified)
 
 Prioritized, cross-CUJ-verified improvement plan incorporating our initial walkthrough of [../cujs/README.md](../cujs/README.md) **and** every verified finding from the independent CUJ UX verification audit.
+
+> **Status:** All P0, P1, and P2 fixes below have been implemented, unit/integration/E2E tested, and re-verified across the expanded 33-screenshot mutating CUJ suite (`npm run docs:cujs`). See [../cujs/README.md](../cujs/README.md) for visual verification evidence.
 
 ---
 

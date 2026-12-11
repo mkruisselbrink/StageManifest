@@ -234,7 +234,9 @@ export class SmLabelSheetPanel extends LitElement {
                 .checked=${isPicked}
                 @change=${() => this.toggleUnit(u.id, visibleIds)}
               />
-              <div style="font-size:0.74rem;font-weight:700;text-align:center">
+              <div
+                style="font-size:0.74rem;font-weight:700;text-align:center;padding:0 1.4rem;line-height:1.25"
+              >
                 ${modelById.get(u.modelId)?.name ?? u.assetTag}
               </div>
               <div>${unsafeHTML(svgStr)}</div>

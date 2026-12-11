@@ -18,6 +18,11 @@ const scannerCss = css`
   }
   .scan-form input {
     flex: 1 1 auto;
+    min-width: 0;
+  }
+  .scan-form button {
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 `;
 

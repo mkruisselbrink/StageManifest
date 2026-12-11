@@ -11,6 +11,7 @@ import type { RfBandGroup } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
+import { formatUnitStatus } from '../formatters.js';
 import { navigateTo } from '../router.js';
 
 const rfCss = css`
@@ -179,7 +180,7 @@ export class SmRfView extends LitElement {
                                               : 'badge-danger'
                                         }"
                                       >
-                                        ${u.unit.status.replace(/_/g, ' ')}
+                                        ${formatUnitStatus(u.unit.status)}
                                       </span>
                                       ${
                                         hasBlocking

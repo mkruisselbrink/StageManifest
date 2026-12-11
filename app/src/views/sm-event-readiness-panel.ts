@@ -36,6 +36,22 @@ const panelCss = css`
   }
 `;
 
+function conflictBadgeLabel(kind: EventConflict['kind']): string {
+  switch (kind) {
+    case 'unit_double_booked':
+    case 'model_stock_shortfall':
+      return 'Overbooked';
+    case 'unit_unavailable_status':
+      return 'Unavailable';
+    case 'unit_open_issue':
+      return 'Blocking Issue';
+    case 'event_overdue':
+      return 'Overdue';
+    case 'loose_bulk_requires_trunk':
+      return 'Warning';
+  }
+}
+
 /** Readiness (with provenance, house waivers, quick-add suggestions), conflicts & container overrides. */
 export class SmEventReadinessPanel extends LitElement {
   public static override styles = [baseControlStyles, panelCss];
@@ -266,7 +282,7 @@ export class SmEventReadinessPanel extends LitElement {
                       <span
                         class="badge ${c.severity === 'error' ? 'badge-danger' : 'badge-warning'}"
                       >
-                        ${c.severity === 'error' ? 'Overbooked' : 'Warning'}
+                        ${conflictBadgeLabel(c.kind)}
                       </span>
                     </div>
                   `;

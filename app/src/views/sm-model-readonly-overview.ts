@@ -18,6 +18,7 @@ import {
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
+import { formatTrackingMode } from '../formatters.js';
 import { modelOverviewStyles } from './sm-model-overview-tab.css.js';
 
 /** Read-only summary layout for one `ItemModel` (`<sm-model-readonly-overview>`). */
@@ -93,7 +94,7 @@ export class SmModelReadonlyOverview extends LitElement {
               </div>
               <div>
                 <div class="kv-label">Tracking Mode</div>
-                <div class="kv-val">${m.trackingMode}</div>
+                <div class="kv-val">${formatTrackingMode(m.trackingMode)}</div>
               </div>
               <div>
                 <div class="kv-label">Weight</div>

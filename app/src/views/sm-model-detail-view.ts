@@ -15,6 +15,7 @@ import {
 import type { AppStateSnapshot, AppStateStore, ModelDetailResponse } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
+import { formatTrackingMode } from '../formatters.js';
 import { navigateTo } from '../router.js';
 import './sm-catalog-modals.js';
 import './sm-model-overview-tab.js';
@@ -204,7 +205,7 @@ export class SmModelDetailView extends LitElement {
             <h1 style="margin:0;font-size:1.4rem">${model.name}</h1>
             <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.35rem">
               <span class="badge">${cat?.name ?? 'Uncategorized'}</span>
-              <span class="badge">${model.trackingMode}</span>
+              <span class="badge">${formatTrackingMode(model.trackingMode)}</span>
               ${model.isContainer ? html`<span class="badge">Container</span>` : ''}
               ${
                 model.weightGrams !== null
