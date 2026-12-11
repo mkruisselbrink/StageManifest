@@ -2,30 +2,31 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Automated verification & screenshot steps for CUJ-8 through CUJ-12
- * (Events List & New Event, Event Plan/Edit/Waive/Container Exclusions,
- * Full Pack → On-Site → Return → 409 Unreturned Gate → Returned lifecycle,
- * Print Pack Sheet preview, Offline Venue Mode, RF, Issues + Resolve loop,
- * Taxonomy Categories/Locations Merge/Connectors Edit, Valuation, Enrichment,
- * Settings, Real Sign-Out → Crew Dashboard/Unit/Pack/Settings, Mobile, Dark Mode).
+ * Automated verification & screenshot steps for CUJ-8 and CUJ-9
+ * (Events List with overlap badges & Past/Closed sections, live Repair Event
+ * creation, Duplicate Event + Apply Kit with pinned unit, Event Plan / Edit /
+ * Waiver / inline Container Exclusions, Full Pack -> Print Pack Sheet -> Offline
+ * Venue Mode -> 409 Incomplete Pack assertion -> On-Site -> Return check-off ->
+ * 409 Unreturned assertion (P0-1 + N5) -> Returned DB verification).
  */
 
 import { expect, type BrowserContext } from '@playwright/test';
 import type { CujRunnerContext } from './cuj-journeys-inventory.js';
 
-/** Executes CUJ-8 through CUJ-12 with real mutating UI interactions. */
-export async function runOpsAndRoleJourneys(
+/** Executes CUJ-8 and CUJ-9 with real mutating UI interactions and DB assertions. */
+export async function runEventLifecycleJourneys(
   c: CujRunnerContext,
   ctx: BrowserContext,
 ): Promise<void> {
-  const { page, baseUrl, snap } = c;
+  const { page, db, snap } = c;
   const nav = () => page.getByLabel('Primary navigation');
 
-  // CUJ-8a: Events List & New Event modal
+  // CUJ-8a: Events List (with overlap warnings) & Live Repair Event Creation
   await nav()
     .getByRole('button', { name: /^Events/ })
     .click();
   await page.getByRole('heading', { name: /Events & Pack Lists/ }).waitFor();
+  await expect(page.getByText(/Overlaps: Courtyard Jazz Quartet/)).toBeVisible();
   await snap('cuj08-events-list');
 
   await page.getByRole('button', { name: '+ New Event' }).click();
@@ -34,11 +35,36 @@ export async function runOpsAndRoleJourneys(
   await page.getByLabel('Kind', { exact: true }).selectOption('repair');
   await page.getByLabel('Venue').fill('Shop Bench');
   await snap('cuj08-new-event-modal');
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Create Event' }).click();
+  await page.getByRole('heading', { name: 'Repair Bench: EW-D Ch 2' }).waitFor();
 
-  // CUJ-8b: Event Plan, Readiness, Conflicts, Edit Event, Waive & Container Child Exclusions
-  await page.getByText('Civic Center Summer Gala').click();
+  // Verify Apply Kit (with pinned 00005 from Small Acoustic PA) + Duplicate Event + Cancel
+  await page.getByLabel('Apply kit').selectOption('kit-acoustic');
+  await page.getByRole('button', { name: 'Apply Kit' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Allen & Heath SQ-5 Console', exact: true }),
+  ).toBeVisible();
+  await snap('cuj08-repair-event');
+
+  // Return to Events list, duplicate the Repair event, cancel the copy to populate Past / Closed
+  await nav()
+    .getByRole('button', { name: /^Events/ })
+    .click();
+  const repairRow = page.locator('article', { hasText: 'Repair Bench: EW-D Ch 2' }).first();
+  await repairRow.getByRole('button', { name: 'Duplicate' }).click();
+  await page.getByRole('heading', { name: /Repair Bench: EW-D Ch 2 \(Copy\)/ }).waitFor();
+  await page.getByRole('button', { name: 'Pack & Return' }).click();
+  await page.getByRole('button', { name: 'Cancel Event' }).click();
+  await expect(page.getByText('Cancelled', { exact: true }).first()).toBeVisible();
+
+  // CUJ-8b: Civic Center Summer Gala — Plan, Readiness, Conflicts, Edit, Waive & Exclusions
+  await nav()
+    .getByRole('button', { name: /^Events/ })
+    .click();
+  await expect(page.getByRole('heading', { name: /Past & Closed/ })).toBeVisible();
+  await page.getByText('Civic Center Summer Gala', { exact: true }).click();
   await page.getByRole('heading', { name: 'Civic Center Summer Gala' }).waitFor();
+  await expect(page.getByText(/Needs Repair: 00002/)).toBeVisible();
   await snap('cuj08-event-plan');
 
   await page.getByRole('button', { name: 'Edit Event' }).click();
@@ -46,19 +72,23 @@ export async function runOpsAndRoleJourneys(
   await snap('cuj08-event-edit-modal');
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
 
-  // Waive house-provided Speaker Stands and exclude broken 00012 from RF Rack A
+  // Waive house Speaker Stands and verify clearer readiness wording
   await page.getByRole('button', { name: 'Waive (House)' }).nth(1).click();
   await page.getByRole('button', { name: 'Clear Waiver' }).waitFor();
-  const exclusionsHeading = page.getByRole('heading', { name: /Container Children & Exclusions/ });
-  await exclusionsHeading.scrollIntoViewIfNeeded();
-  await page.getByRole('button', { name: 'Exclude' }).nth(1).click();
-  await expect(page.getByText('Excluded', { exact: true })).toBeVisible();
-  await snap('cuj08-event-overrides-waiver');
+  await expect(page.getByText(/2 needed · 2 waived\s+\(house\)/)).toBeVisible();
 
-  // Scroll back to top before switching tabs
+  // Expand inline container child disclosure and exclude broken 00012
+  await page.locator('sm-event-gear-list summary').first().click();
+  const exclusionsCard = page.locator('section.card', {
+    has: page.getByRole('heading', { name: /Container Children & Exclusions/ }),
+  });
+  await exclusionsCard.scrollIntoViewIfNeeded();
+  await exclusionsCard.getByRole('button', { name: 'Exclude' }).nth(1).click();
+  await expect(exclusionsCard.getByText('Excluded', { exact: true }).first()).toBeVisible();
+  await snap('cuj08-event-overrides-waiver');
   await page.evaluate(() => window.scrollTo(0, 0));
 
-  // CUJ-9a: Planned state -> Active Packing (barcode scan + bulk pack) -> 409 Incomplete Pack gate
+  // CUJ-9a: Planned preview -> Start Packing -> Scan 00001 + Pack 00010 + Pack 1 XLR + Pack 2 Gaffer Tape
   await page.getByRole('button', { name: 'Pack & Return' }).click();
   await page.getByText('Event is still in Planned status.').waitFor();
   await snap('cuj09-event-pack-planned');
@@ -66,16 +96,40 @@ export async function runOpsAndRoleJourneys(
   await page.getByRole('button', { name: 'Start Packing' }).click();
   await page.getByRole('button', { name: 'Mark Packed' }).waitFor();
   await page.getByRole('heading', { name: /Bulk & Consumable Items/ }).waitFor();
+
   const packScan = page
     .getByRole('main')
     .getByRole('searchbox', { name: 'Scan barcode or enter asset tag' });
+  const packUnits = page.locator('sm-event-pack-units');
   await packScan.fill('00001');
   await packScan.press('Enter');
-  await page.getByLabel('Increase packed quantity').first().click();
+  await expect(
+    packUnits
+      .locator('.item-row', { hasText: '00001' })
+      .first()
+      .getByRole('button', { name: '✓ Packed' }),
+  ).toBeVisible();
+  // Pack RF Rack A (00010) while intentionally leaving mounted 00011 unpacked (P0-1 test!)
+  const rackRow = packUnits.locator('.item-row', { hasText: '00010' }).first();
+  await rackRow.getByRole('button', { name: 'Pack', exact: true }).click();
+  await expect(rackRow.getByRole('button', { name: '✓ Packed' })).toBeVisible();
+
+  // Bind loose XLR row to Cable Bin A pool and pack 1; pack all 2 rolls of consumable Gaffer Tape
+  const packBulk = page.locator('sm-event-pack-bulk');
+  await packBulk.getByLabel('Source stock pool for XLR Cable 25 ft').selectOption('bs-xlr-shop');
+  const looseXlrRow = packBulk
+    .locator('.item-row', { hasText: 'XLR Cable 25 ft' })
+    .filter({ hasText: 'Loose / Manual' });
+  await looseXlrRow.getByLabel('Increase packed quantity').click();
+  const gaffRow = packBulk.locator('.item-row', { hasText: 'Black Gaffer Tape 2"' });
+  await gaffRow.getByRole('button', { name: 'Pack All' }).click();
+  await expect(gaffRow.getByRole('button', { name: '✓ Packed' })).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
   await snap('cuj09-event-pack-active');
 
-  // CUJ-9b: Dedicated @media print Pack Sheet preview
+  // CUJ-9b: Dedicated @media print Pack Sheet preview (no toast, accurate counts)
   await page.emulateMedia({ media: 'print' });
+  await page.evaluate(() => window.scrollTo(0, 0));
   await snap('cuj09-event-pack-sheet-print');
   await page.emulateMedia({ media: 'screen' });
 
@@ -90,154 +144,76 @@ export async function runOpsAndRoleJourneys(
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await page.waitForTimeout(300);
 
-  // CUJ-9d: Trigger real 409 Incomplete Pack gate -> Confirm Anyway -> Load Out (On Site) -> Return check-off -> 409 Unreturned gate -> Returned
+  // CUJ-9d: Trigger 409 Incomplete Pack -> Assert N3 unassigned models listed -> Confirm -> On Site
+  const packModals = page.locator('sm-event-pack-modals');
   await page.getByRole('button', { name: 'Mark Packed' }).click();
-  await page.getByRole('heading', { name: /Incomplete Pack/ }).waitFor();
+  const pack409Heading = packModals.getByRole('heading', { name: /Incomplete Pack/ });
+  await pack409Heading.waitFor();
+  const packModalList = packModals.locator('ul.inc-list');
+  await expect(
+    packModalList.getByText(/Allen & Heath SQ-5 Console.*0 of\s+1 assigned/s),
+  ).toBeVisible();
+  await expect(
+    packModalList.getByText(/EV Everse 8 Powered Speaker.*1 of\s+2 assigned/s),
+  ).toBeVisible();
+  await expect(packModalList.getByText(/00011.*Not packed/s)).toBeVisible();
   await snap('cuj09-event-pack-confirm409');
-  await page.getByRole('button', { name: 'Confirm Anyway' }).click();
+  await packModals.getByRole('button', { name: 'Confirm Anyway' }).click();
   await page.getByRole('button', { name: 'Load Out (On Site)' }).waitFor();
 
   await page.getByRole('button', { name: 'Load Out (On Site)' }).click();
   await page.getByRole('button', { name: 'Mark Returned' }).waitFor();
-  // Return unit 00001 via Return button, leave others unreturned to trigger 409 Unreturned modal
-  await page.getByRole('button', { name: 'Return', exact: true }).nth(1).click();
-  await expect(page.getByRole('button', { name: '✓ Returned' }).first()).toBeVisible();
+
+  // Verify Return button on unpacked 00011 is disabled (P0-1)
+  const rf1Row = packUnits.locator('.item-row', { hasText: '00011' }).first();
+  await expect(rf1Row.getByRole('button', { name: 'Return' })).toBeDisabled();
+
+  // Return ONLY 00001 (leaving 00010 and 1 loose XLR Cable unreturned)
+  const ev1Row = packUnits.locator('.item-row', { hasText: '00001' }).first();
+  await ev1Row.getByRole('button', { name: 'Return', exact: true }).click();
+  await expect(ev1Row.getByRole('button', { name: '✓ Returned' })).toBeVisible();
   await snap('cuj09-event-return-active');
 
+  // Trigger 409 Unreturned Items -> Programmatically assert P0-1 + N5!
   await page.getByRole('button', { name: 'Mark Returned' }).click();
-  await page.getByRole('heading', { name: /Unreturned Items — Confirm Return/ }).waitFor();
-  await expect(page.getByText('Mark unreturned serialized units as Missing')).toBeVisible();
-  await snap('cuj09-event-return-confirm409');
-  await page.getByRole('button', { name: 'Confirm Anyway' }).click();
-  await expect(page.getByText('Returned', { exact: true }).first()).toBeVisible();
+  await packModals.getByRole('heading', { name: /Unreturned Items — Confirm Return/ }).waitFor();
+  const returnModalList = packModals.locator('ul.inc-list');
+  await expect(returnModalList.getByText(/00010.*Not returned/s)).toBeVisible();
+  await expect(returnModalList.getByText(/XLR Cable 25 ft.*0\/1 returned/s)).toBeVisible();
+  // Critical P0-1 regression check: unpacked 00011 MUST NOT appear in Unreturned Items!
+  await expect(returnModalList.getByText(/00011/)).toHaveCount(0);
 
-  // Start packing Courtyard Jazz Quartet so Crew Pack Mode & Mobile Pack Mode have an active packing gig
+  await packModals.getByLabel('Mark unreturned serialized units as Missing').check();
+  await packModals.getByLabel('Deduct unreturned bulk items from stock (write off loss)').check();
+  await snap('cuj09-event-return-confirm409');
+  await packModals.getByRole('button', { name: 'Confirm Anyway' }).click();
+  await expect(page.getByText('Returned', { exact: true }).first()).toBeVisible();
+  await snap('cuj09-event-returned');
+
+  // Verify DB invariants post-return:
+  // 1) Packed+unreturned 00010 marked missing; 2) Unpacked 00011 stays available (P0-1);
+  // 3) Consumable Gaffer Tape auto-decremented 10 -> 8; 4) Reusable XLR written off 12 -> 11 (N5).
+  const rackStatus = db.get<{ status: string }>(
+    `SELECT status FROM asset_units WHERE id = 'u-rack'`,
+  );
+  const rf1Status = db.get<{ status: string }>(`SELECT status FROM asset_units WHERE id = 'u-rf1'`);
+  const gaffQty = db.get<{ quantity: number }>(
+    `SELECT quantity FROM bulk_stock WHERE id = 'bs-gaff-shop'`,
+  );
+  const xlrQty = db.get<{ quantity: number }>(
+    `SELECT quantity FROM bulk_stock WHERE id = 'bs-xlr-shop'`,
+  );
+  expect(rackStatus?.status).toBe('missing');
+  expect(rf1Status?.status).toBe('available');
+  expect(gaffQty?.quantity).toBe(8);
+  expect(xlrQty?.quantity).toBe(11);
+
+  // Start packing Courtyard Jazz Quartet so Crew Pack Mode, N2 Override & Dark Pack have an active gig
   await nav()
     .getByRole('button', { name: /^Events/ })
     .click();
-  await page.getByText('Courtyard Jazz Quartet').click();
+  await page.getByText('Courtyard Jazz Quartet', { exact: true }).click();
   await page.getByRole('button', { name: 'Pack & Return' }).click();
   await page.getByRole('button', { name: 'Start Packing' }).click();
   await page.getByRole('button', { name: 'Mark Packed' }).waitFor();
-
-  // CUJ-10: RF Overview + Maintenance Issues (open + real Resolve -> Resolved filter)
-  await nav()
-    .getByRole('button', { name: /RF Overview/ })
-    .click();
-  await page.getByRole('heading', { name: /RF/ }).waitFor();
-  await snap('cuj10-rf');
-
-  await nav()
-    .getByRole('button', { name: /^Issues/ })
-    .click();
-  await page.getByRole('heading', { name: /Maintenance & Issues/ }).waitFor();
-  await snap('cuj10-issues');
-
-  // Resolve the Crackling HF compression driver issue and verify Resolved filter tab
-  await page.getByRole('button', { name: 'Resolve', exact: true }).first().click();
-  await expect(page.getByRole('button', { name: 'Resolved (1)' })).toBeVisible();
-  await page.getByRole('button', { name: 'Resolved (1)' }).click();
-  await snap('cuj10-issues-resolved');
-
-  // CUJ-11: Taxonomy (Categories, Locations Merge & Delete, Connectors + Edit Connector modal), Valuation, Enrichment
-  await nav()
-    .getByRole('button', { name: /Taxonomy/ })
-    .click();
-  await page.getByRole('heading', { name: /Taxonomy/ }).waitFor();
-  await snap('cuj11-taxonomy-categories');
-
-  await page.getByRole('button', { name: /Locations/ }).click();
-  await page.getByRole('button', { name: 'Merge & Delete' }).first().click();
-  await page.getByRole('heading', { name: /Merge & Delete/ }).waitFor();
-  await snap('cuj11-taxonomy-location-merge');
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-
-  await page.getByRole('button', { name: /Connector Types/ }).click();
-  await snap('cuj11-taxonomy-connectors');
-  await page
-    .locator('tr', { has: page.getByRole('cell', { name: 'trs-6.35-m', exact: true }) })
-    .getByRole('button', { name: 'Edit' })
-    .click();
-  await page.getByRole('heading', { name: /Edit Connector \(trs-6\.35-m\)/ }).waitFor();
-  await snap('cuj11-taxonomy-connector-edit');
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-
-  await nav()
-    .getByRole('button', { name: /Valuation/ })
-    .click();
-  await page.getByRole('heading', { name: /Valuation/ }).waitFor();
-  await snap('cuj11-valuation');
-
-  await nav()
-    .getByRole('button', { name: /Enrichment/ })
-    .click();
-  await page.getByRole('heading', { name: /Enrichment/ }).waitFor();
-  await snap('cuj11-enrichment');
-
-  // CUJ-12a: Settings (Change Password + Live Scoped API Token Mint)
-  await nav()
-    .getByRole('button', { name: /Settings/ })
-    .click();
-  await page.getByRole('heading', { name: /Settings/ }).waitFor();
-  await page.getByLabel('Token Name').fill('Claude MCP');
-  await page.getByRole('button', { name: 'Mint Token' }).click();
-  await page.getByText('Copy now (shown once):').waitFor();
-  await snap('cuj12-settings');
-
-  // CUJ-12b: REAL Sign Out from /settings -> route resets to / -> Crew Sign In
-  await page.getByRole('button', { name: 'Sign out' }).click();
-  await page.getByLabel('Email').waitFor();
-  expect(new URL(page.url()).pathname).toBe('/');
-  await page.getByLabel('Email').fill('crew@stagemanifest.local');
-  await page.getByLabel('Password').fill('crew-pass-123');
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('heading', { name: 'Inventory Dashboard' }).waitFor();
-  await expect(nav().getByRole('button', { name: 'Valuation' })).toHaveCount(0);
-  await snap('cuj12-crew-dashboard');
-
-  // Verify crew deep-link guard redirects /valuation -> /
-  await page.goto(`${baseUrl}/valuation`);
-  await page.getByRole('heading', { name: 'Inventory Dashboard' }).waitFor();
-  expect(new URL(page.url()).pathname).toBe('/');
-
-  // CUJ-12c: Crew Unit Detail (Report Issue & Photo allowed; Edit/Delete/Costs hidden)
-  await page.goto(`${baseUrl}/u/00001`);
-  await page.getByRole('heading', { name: '00001' }).waitFor();
-  await expect(page.getByRole('button', { name: '+ Report Issue' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Edit Unit' })).toHaveCount(0);
-  await expect(page.getByText('Purchase Cost')).toHaveCount(0);
-  await snap('cuj12-crew-unit-detail');
-
-  // CUJ-12d: Crew Settings (Change Password allowed; API Tokens hidden)
-  await nav()
-    .getByRole('button', { name: /Settings/ })
-    .click();
-  await page.getByRole('heading', { name: 'Change Password' }).waitFor();
-  await expect(page.getByRole('heading', { name: /API Tokens/ })).toHaveCount(0);
-  await snap('cuj12-crew-settings');
-
-  // CUJ-12e: Crew Event Pack Mode (Cancel Event & Export WSS hidden!)
-  await nav()
-    .getByRole('button', { name: /^Events/ })
-    .click();
-  await page.getByText('Courtyard Jazz Quartet').click();
-  await page.getByRole('button', { name: 'Pack & Return' }).click();
-  await page.getByRole('button', { name: 'Mark Packed' }).waitFor();
-  await expect(page.getByRole('button', { name: 'Cancel Event' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Export WSS' })).toHaveCount(0);
-  await snap('cuj12-crew-pack');
-
-  // CUJ-12f: Mobile Viewport (390x844) Pack Mode
-  await page.setViewportSize({ width: 390, height: 844 });
-  await snap('cuj12-mobile-pack');
-
-  // CUJ-12g: Dark Mode Dashboard (desktop)
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await nav()
-    .getByRole('button', { name: /Settings/ })
-    .click();
-  await page.getByLabel('Theme').selectOption('dark');
-  await nav().getByRole('button', { name: 'Dashboard' }).click();
-  await page.getByRole('heading', { name: 'Inventory Dashboard' }).waitFor();
-  await snap('cuj12-dark-mode');
 }

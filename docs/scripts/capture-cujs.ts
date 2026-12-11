@@ -12,8 +12,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
 import { createAppServer, loadServerConfig } from '@stagemanifest/server';
+import { runAdminAndRoleJourneys } from './cuj-journeys-admin-roles.js';
 import { runInventoryJourneys } from './cuj-journeys-inventory.js';
-import { runOpsAndRoleJourneys } from './cuj-journeys-ops.js';
+import { runEventLifecycleJourneys } from './cuj-journeys-ops.js';
 
 const OUT_DIR = path.resolve(process.cwd(), 'docs/cujs/images');
 fs.mkdirSync(OUT_DIR, { recursive: true });
@@ -39,6 +40,9 @@ async function main(): Promise<void> {
       deviceScaleFactor: 2,
     });
     const page = await ctx.newPage();
+    page.on('pageerror', (err) => {
+      throw err;
+    });
     const snap = async (name: string) => {
       await page.waitForTimeout(240);
       await page.screenshot({ path: path.join(OUT_DIR, `${name}.png`) });
@@ -47,7 +51,8 @@ async function main(): Promise<void> {
 
     const runnerCtx = { page, baseUrl: started.url, db: handle.db, snap };
     await runInventoryJourneys(runnerCtx);
-    await runOpsAndRoleJourneys(runnerCtx, ctx);
+    await runEventLifecycleJourneys(runnerCtx, ctx);
+    await runAdminAndRoleJourneys(runnerCtx);
 
     console.log(`Verified all 12 CUJs and generated ${shotCount} Retina screenshots in ${OUT_DIR}`);
   } finally {

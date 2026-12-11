@@ -79,7 +79,7 @@ handle.db.run(
    ('m-ev8', 'ev-everse-8', 'EV Everse 8 Powered Speaker', 'EVERSE8-US', 'mfr-ev', 'cat-spk', 'serialized', 0, 79900, 7600, '{"schemaVersion":1,"role":"main","maxSplDb":121,"custom":{}}', '{"schemaVersion":1,"items":[{"kind":"xlr-cable","quantity":1},{"kind":"speaker-stand","quantity":1}]}', '{"schemaVersion":1,"items":[]}', ?, ?),
    ('m-evbag', 'ev-everse-8-bag', 'EV Everse 8 Tote Bag', 'EVERSE8-TOTE', 'mfr-ev', 'cat-rack', 'serialized', 0, 8900, 900, '{"schemaVersion":1,"custom":{}}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', ?, ?),
    ('m-sq5', 'ah-sq5', 'Allen & Heath SQ-5 Console', 'AH-SQ-5', 'mfr-ah', 'cat-mix', 'serialized', 0, 399900, 10500, '{"schemaVersion":1,"preampCount":16,"monoInputs":16,"stereoInputs":3,"outputCount":14,"custom":{}}', '{"schemaVersion":1,"items":[{"kind":"iec-c13-power","quantity":1}]}', '{"schemaVersion":1,"items":[]}', ?, ?),
-   ('m-qlxd', 'shure-qlxd4', 'Shure QLXD4 Receiver (G50)', 'QLXD4-G50', 'mfr-shure', 'cat-wl', 'serialized', 0, 104900, 777, '{"schemaVersion":1,"band":"G50","wirelessType":"receiver","custom":{}}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', ?, ?),
+   ('m-qlxd', 'shure-qlxd4', 'Shure QLXD4 Receiver (G50)', 'QLXD4-G50', 'mfr-shure', 'cat-wl', 'serialized', 0, 104900, 777, '{"schemaVersion":1,"band":"G50","wirelessType":"mic-rx","custom":{}}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', ?, ?),
    ('m-rack', 'gator-4u', 'Gator 4U Wireless Rack', 'GR-4S', 'mfr-gator', 'cat-rack', 'serialized', 1, 24900, 5400, '{"schemaVersion":1,"custom":{}}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', ?, ?),
    ('m-xlr25', 'xlr-25ft', 'XLR Cable 25 ft', 'XLR-25', NULL, 'cat-cbl', 'bulk', 0, 2800, 380, '{"schemaVersion":1,"custom":{},"interconnect":{"signalTypes":["audio-analog-mic-line"],"lengthFt":25,"lengthM":7.62,"endA":{"form":"flying","connectors":[{"connectorType":"xlr-3f","count":1}]},"endB":{"form":"flying","connectors":[{"connectorType":"xlr-3m","count":1}]}}}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[{"kind":"xlr-cable","capacity":1}]}', ?, ?)`,
   now,
@@ -180,6 +180,11 @@ try {
   await page.getByRole('heading', { name: 'EV Everse 8 Powered Speaker' }).waitFor();
   await page.screenshot({ path: path.join(outDir, 'model-detail.png') });
 
+  await page.getByRole('button', { name: '+ Add Unit' }).first().click();
+  await page.getByRole('heading', { name: 'Add Serialized Unit' }).waitFor();
+  await page.screenshot({ path: path.join(outDir, 'add-unit-modal.png') });
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+
   await page.getByRole('button', { name: /Assets \(Units\)/ }).click();
   await page.getByRole('heading', { name: 'All Assets (Serialized Units)' }).waitFor();
   await page.screenshot({ path: path.join(outDir, 'assets.png') });
@@ -196,15 +201,31 @@ try {
   await page.getByRole('heading', { name: 'Events & Pack Lists' }).waitFor();
   await page.screenshot({ path: path.join(outDir, 'events.png') });
 
-  await page.getByText('Civic Center Summer Gala').click();
+  await page.getByText('Civic Center Summer Gala', { exact: true }).click();
   await page.getByRole('heading', { name: 'Cable & RF Readiness' }).waitFor();
   await page.screenshot({ path: path.join(outDir, 'event-detail.png') });
+
+  await page.getByRole('button', { name: 'Pack & Return' }).click();
+  await page.getByRole('button', { name: 'Start Packing' }).click();
+  await page.getByRole('button', { name: 'Mark Packed' }).waitFor();
+  const packScan = page
+    .getByRole('main')
+    .getByRole('searchbox', { name: 'Scan barcode or enter asset tag' });
+  await packScan.fill('00001');
+  await packScan.press('Enter');
+  await page
+    .locator('sm-event-pack-units')
+    .locator('.item-row', { hasText: '00001' })
+    .first()
+    .getByRole('button', { name: '✓ Packed' })
+    .waitFor();
+  await page.screenshot({ path: path.join(outDir, 'event-pack.png') });
 
   await page.getByRole('button', { name: 'Valuation' }).click();
   await page.getByRole('heading', { name: 'Insurance & Valuation' }).waitFor();
   await page.screenshot({ path: path.join(outDir, 'valuation.png') });
 
-  process.stdout.write(`Generated 10 Retina screenshots in ${outDir}\n`);
+  process.stdout.write(`Generated 12 Retina screenshots in ${outDir}\n`);
 } finally {
   await browser.close();
   await handle.close();

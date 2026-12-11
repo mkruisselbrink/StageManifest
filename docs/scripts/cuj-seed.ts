@@ -88,7 +88,8 @@ export async function seedCujDatabase(db: DatabaseAdapter): Promise<void> {
     ('cat-mic', 'mics', 'Microphones', 'microphone', 'serialized', 3),
     ('cat-rf', 'wireless', 'Wireless Systems', 'wireless', 'serialized', 4),
     ('cat-cab', 'cables', 'Cables', 'cable', 'bulk', 5),
-    ('cat-rack', 'racks', 'Racks & Cases', NULL, 'serialized', 6)`);
+    ('cat-rack', 'racks', 'Racks & Cases', NULL, 'serialized', 6),
+    ('cat-cons', 'consumables', 'Consumables', NULL, 'consumable', 7)`);
 
   db.run(`INSERT INTO manufacturers (id, slug, name, url, notes, created_at, updated_at) VALUES
     ('mfr-ev', 'ev', 'Electro-Voice', 'https://electrovoice.com', '', '${now}', '${now}'),
@@ -204,7 +205,8 @@ export async function seedCujDatabase(db: DatabaseAdapter): Promise<void> {
     ('mod-ewd', 'senn-ewd-em', 'Sennheiser EW-D EM Receiver', 'EW-D EM', 'mfr-senn', 'cat-rf', 'serialized', 0, 59900, 1000, '${rfSpecs}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '${now}', '${now}'),
     ('mod-rack', 'gator-4u', 'Gator 4U Wireless Rack', 'GR-4S', 'mfr-gator', 'cat-rack', 'serialized', 1, 24900, 5400, '{"schemaVersion":1,"custom":{}}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '${now}', '${now}'),
     ('mod-xlr25', 'xlr-25ft', 'XLR Cable 25 ft', 'XLR-25', NULL, 'cat-cab', 'bulk', 0, 2800, 380, '${xlr25Specs}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '${xlrProv}', '${now}', '${now}'),
-    ('mod-snake', 'little-bro-6x2', 'Little Bro 6x2 30ft Snake', 'LB-6X2-30', NULL, 'cat-cab', 'serialized', 0, 18900, 3200, '${snakeSpecs}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '${now}', '${now}')`);
+    ('mod-snake', 'little-bro-6x2', 'Little Bro 6x2 30ft Snake', 'LB-6X2-30', NULL, 'cat-cab', 'serialized', 0, 18900, 3200, '${snakeSpecs}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '${now}', '${now}'),
+    ('mod-gaff', 'gaffer-tape-2in', 'Black Gaffer Tape 2"', 'GAFF-2-BLK', NULL, 'cat-cons', 'consumable', 0, 1800, 450, '{"schemaVersion":1,"custom":{}}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '${now}', '${now}')`);
 
   db.run(`INSERT INTO asset_units
     (id, model_id, asset_tag, name, serial, parent_unit_id, mount_kind, home_location_id, purchase_cost_cents, supplier_id, spec_overrides_json, status, created_at, updated_at)
@@ -221,7 +223,8 @@ export async function seedCujDatabase(db: DatabaseAdapter): Promise<void> {
 
   db.run(`INSERT INTO bulk_stock (id, model_id, location_id, container_unit_id, quantity, notes, updated_at) VALUES
     ('bs-xlr-shop', 'mod-xlr25', 'loc-shelf', NULL, 12, 'Coiled in bin A', '${now}'),
-    ('bs-xlr-rack', 'mod-xlr25', NULL, 'u-rack', 4, 'Spare patch cables in rack drawer', '${now}')`);
+    ('bs-xlr-rack', 'mod-xlr25', NULL, 'u-rack', 4, 'Spare patch cables in rack drawer', '${now}'),
+    ('bs-gaff-shop', 'mod-gaff', 'loc-shelf', NULL, 10, 'Shelf 2 tape bin', '${now}')`);
 
   db.run(`INSERT INTO kits (id, slug, name, description, created_at, updated_at) VALUES
     ('kit-acoustic', 'small-acoustic-pa', 'Small Acoustic PA', 'Pair of Everse 8s + SQ-5 + XLRs', '${now}', '${now}')`);
@@ -247,6 +250,7 @@ export async function seedCujDatabase(db: DatabaseAdapter): Promise<void> {
     ('ei-2', 'evt-gala', 'mod-sq5', 1, 'manual', '${now}'),
     ('ei-3', 'evt-gala', 'mod-xlr25', 2, 'manual', '${now}'),
     ('ei-4', 'evt-gala', 'mod-rack', 1, 'manual', '${now}'),
+    ('ei-gaff', 'evt-gala', 'mod-gaff', 2, 'manual', '${now}'),
     ('ei-5', 'evt-jazz', 'mod-sq5', 1, 'manual', '${now}'),
     ('ei-6', 'evt-jazz', 'mod-ewd', 1, 'manual', '${now}')`);
 
