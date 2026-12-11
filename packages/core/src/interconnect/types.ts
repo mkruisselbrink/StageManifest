@@ -32,6 +32,7 @@ export interface InterconnectSpec {
   readonly signalTypes: readonly string[];
   readonly lengthFt: number | null;
   readonly lengthM: number | null;
+  readonly coiled?: boolean;
   readonly endA: CableEnd;
   readonly endB: CableEnd;
 }

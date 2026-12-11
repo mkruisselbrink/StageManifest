@@ -65,7 +65,8 @@ export function formatInterconnectSummary(
   if (spec.lengthFt === 0) return `${a} ↔ ${b}`;
   const len =
     spec.lengthFt != null ? `${spec.lengthFt} ft` : spec.lengthM != null ? `${spec.lengthM} m` : '';
-  return len ? `${a} ── ${len} ── ${b}` : `${a} ── ${b}`;
+  const lenText = len && spec.coiled ? `${len} coiled` : len;
+  return lenText ? `${a} ── ${lenText} ── ${b}` : `${a} ── ${b}`;
 }
 
 /** A single required cable run to verify against packed/available cable inventory. */

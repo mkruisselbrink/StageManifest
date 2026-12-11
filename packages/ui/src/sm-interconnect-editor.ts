@@ -280,6 +280,20 @@ export class SmInterconnectEditor extends LitElement {
               }}
             />
           </div>
+          <label
+            style="display:flex;align-items:center;gap:0.5rem;padding-top:1.4rem;font-weight:500"
+          >
+            <input
+              type="checkbox"
+              .checked=${Boolean(cur.coiled)}
+              @change=${(e: Event) =>
+                this.emitChange({
+                  ...cur,
+                  coiled: (e.target as HTMLInputElement).checked || undefined,
+                })}
+            />
+            Coiled cable
+          </label>
         </div>
 
         <div class="field" style="margin-top:0.75rem">

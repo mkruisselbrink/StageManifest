@@ -117,7 +117,8 @@ export function getCategorySpecColumns(
           renderValue: (m) => {
             const ft = m.specs.interconnect?.lengthFt ?? m.specs.lengthFt;
             if (ft === 0) return '0 ft (adapter/box)';
-            return ft != null ? `${ft} ft` : '—';
+            if (ft == null) return '—';
+            return m.specs.interconnect?.coiled ? `${ft} ft (coiled)` : `${ft} ft`;
           },
         },
       ];
