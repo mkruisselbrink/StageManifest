@@ -164,13 +164,7 @@ export const CATEGORY_SPEC_SCHEMAS: Readonly<Record<SpecSchemaKey, CategorySpecS
   cable: {
     key: 'cable',
     label: 'Cables',
-    fields: [
-      { key: 'cableType', label: 'Cable Type', valueType: 'string', facetable: true },
-      { key: 'connectors', label: 'Connectors', valueType: 'string[]', facetable: true },
-      { key: 'lengthFt', label: 'Length (ft)', valueType: 'number', facetable: true },
-      { key: 'lengthM', label: 'Length (m)', valueType: 'number', facetable: false },
-      { key: 'channels', label: 'Channels', valueType: 'number', facetable: true },
-    ],
+    fields: [],
   },
   stand: {
     key: 'stand',

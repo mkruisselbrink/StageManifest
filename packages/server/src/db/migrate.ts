@@ -9,6 +9,7 @@
 import { DEFAULT_CONNECTOR_TYPES, normalizeInstant } from '@stagemanifest/core';
 import type { DatabaseAdapter } from './adapter.js';
 import { MIGRATION_0002_SQL, runMigration0002Data } from './migration-0002.js';
+import { runMigration0004Data } from './migration-0004.js';
 
 function runMigration0003Data(db: DatabaseAdapter): void {
   // Remove invalid ethercon-m <-> rj45-f warn mate; add TA3, TA4, and locking 3.5 mm TRS
@@ -394,6 +395,12 @@ export const SCHEMA_MIGRATIONS: readonly SchemaMigration[] = [
     name: '0003_connector_updates',
     sql: '',
     run: runMigration0003Data,
+  },
+  {
+    version: 4,
+    name: '0004_migrate_legacy_cable_specs',
+    sql: '',
+    run: runMigration0004Data,
   },
 ];
 

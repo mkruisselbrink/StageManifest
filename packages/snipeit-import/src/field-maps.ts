@@ -173,8 +173,6 @@ export const SNIPEIT_CUSTOM_FIELD_MAP: Readonly<Record<string, string>> = {
   'lens tags': 'tags',
   'wireless type': 'wirelessType',
   '#outputs': 'outputCount',
-  connectors: 'connectors',
-  length: 'lengthFt',
   height: 'height',
 };
 

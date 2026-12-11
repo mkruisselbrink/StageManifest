@@ -23,7 +23,7 @@ export interface SnipeItCustomFieldDef {
   readonly dbColumn: string;
 }
 
-const ARRAY_SPEC_KEYS = new Set(['pickupPatterns', 'useCases', 'tags', 'connectors']);
+const ARRAY_SPEC_KEYS = new Set(['pickupPatterns', 'useCases', 'tags']);
 const NUMBER_SPEC_KEYS = new Set([
   'preampCount',
   'monoInputs',
@@ -32,8 +32,6 @@ const NUMBER_SPEC_KEYS = new Set([
   'usbCaptures',
   'usbPlaybacks',
   'recorderTracks',
-  'lengthFt',
-  'channels',
   'maxSplDb',
   'rfChannelCount',
   'batteryCount',
@@ -49,6 +47,28 @@ function applyFieldValue(
   if (!trimmed) return;
 
   const normName = fieldName.trim().toLowerCase();
+  if (normName === 'length') {
+    const numMatch = /-?\d+(?:\.\d+)?/.exec(trimmed);
+    if (numMatch) {
+      const ft = Math.max(0, Number(numMatch[0]));
+      if (Number.isFinite(ft)) {
+        const prev = (target.interconnect as Record<string, unknown> | undefined) ?? {
+          signalTypes: [],
+          endA: { form: 'flying', connectors: [] },
+          endB: { form: 'flying', connectors: [] },
+        };
+        target.interconnect = {
+          ...prev,
+          lengthFt: ft,
+          lengthM: Math.round(ft * 0.3048 * 100) / 100,
+        };
+        return;
+      }
+    }
+    custom[fieldName.trim()] = trimmed;
+    return;
+  }
+
   const mappedKey = SNIPEIT_CUSTOM_FIELD_MAP[normName];
   if (!mappedKey) {
     custom[fieldName.trim()] = trimmed;

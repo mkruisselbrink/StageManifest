@@ -16,6 +16,7 @@ import {
   type ConnectorTypeRecord,
   type InterconnectSpec,
   type SignalTypeRecord,
+  type UnitSystem,
 } from '@stagemanifest/core';
 import { css, html, LitElement } from 'lit';
 import { baseControlStyles } from './base-styles.css.js';
@@ -53,26 +54,40 @@ const interconnectCss = css`
     margin-top: 0.4rem;
     align-items: center;
   }
-  .sig-chips {
+  .sig-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 0.35rem;
+  }
+  .sig-group-row {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 0.35rem;
-    margin-top: 0.35rem;
+  }
+  .sig-group-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--sm-text-muted);
+    min-width: 118px;
   }
   .sig-chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
     padding: 0.2rem 0.5rem;
     border-radius: 999px;
     border: 1px solid var(--sm-border);
     font-size: 0.76rem;
     cursor: pointer;
     background: var(--sm-surface);
+    color: inherit;
+    font-family: inherit;
   }
   .sig-chip.active {
     background: var(--sm-accent);
-    color: var(--sm-accent-contrast);
+    color: var(--sm-accent-text);
     border-color: var(--sm-accent);
   }
 `;
@@ -95,12 +110,14 @@ export class SmInterconnectEditor extends LitElement {
     value: { attribute: false },
     signalTypes: { attribute: false },
     connectorTypes: { attribute: false },
+    unitSystem: { type: String },
     readonly: { type: Boolean },
   };
 
   public value: InterconnectSpec | undefined = undefined;
   public signalTypes: readonly SignalTypeRecord[] = DEFAULT_SIGNAL_TYPES;
   public connectorTypes: readonly ConnectorTypeRecord[] = DEFAULT_CONNECTOR_TYPES;
+  public unitSystem: UnitSystem = 'imperial';
   public readonly = false;
 
   private get current(): InterconnectSpec {
@@ -137,6 +154,7 @@ export class SmInterconnectEditor extends LitElement {
           <strong style="font-size:0.88rem">${title}</strong>
           <select
             class="select"
+            aria-label="${title} termination form"
             style="width:auto;padding:0.2rem 0.45rem;font-size:0.8rem"
             .value=${end.form}
             @change=${(e: Event) =>
@@ -159,6 +177,7 @@ export class SmInterconnectEditor extends LitElement {
             <div class="conn-row">
               <select
                 class="select"
+                aria-label="${title} connector ${idx + 1}"
                 .value=${c.connectorType}
                 @change=${(e: Event) => {
                   const next = end.connectors.map((item, i) =>
@@ -180,6 +199,7 @@ export class SmInterconnectEditor extends LitElement {
                 class="input tabular"
                 type="number"
                 min="1"
+                aria-label="${title} connector ${idx + 1} count"
                 .value=${String(c.count)}
                 @input=${(e: Event) => {
                   const cnt = Math.max(1, Number((e.target as HTMLInputElement).value) || 1);
@@ -192,6 +212,7 @@ export class SmInterconnectEditor extends LitElement {
               <button
                 type="button"
                 class="btn btn-sm"
+                aria-label="Remove connector"
                 @click=${() =>
                   this.updateEnd(which, {
                     ...end,
@@ -236,6 +257,23 @@ export class SmInterconnectEditor extends LitElement {
       `;
     }
 
+    const isMetric = this.unitSystem === 'metric';
+    const primaryVal = isMetric ? cur.lengthM : cur.lengthFt;
+    const secondaryHint = isMetric
+      ? cur.lengthFt != null
+        ? `≈ ${cur.lengthFt} ft`
+        : ''
+      : cur.lengthM != null
+        ? `≈ ${cur.lengthM} m`
+        : '';
+
+    const groupedSignals = new Map<string, SignalTypeRecord[]>();
+    for (const st of this.signalTypes) {
+      const list = groupedSignals.get(st.groupName) ?? [];
+      list.push(st);
+      groupedSignals.set(st.groupName, list);
+    }
+
     return html`
       <div>
         <div class="diagram">
@@ -243,45 +281,51 @@ export class SmInterconnectEditor extends LitElement {
           <span style="font-size:0.86rem;font-weight:600">${summary}</span>
         </div>
 
-        <div
-          style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.75rem;margin-top:0.75rem"
-        >
-          <div class="field">
-            <label for="ic-ft">Length (ft) — 0 for adapter/box</label>
+        <div style="display:flex;flex-wrap:wrap;gap:1rem;align-items:end;margin-top:0.75rem">
+          <div class="field" style="flex:0 1 240px">
+            <label for="ic-len">
+              Length (${isMetric ? 'm' : 'ft'}) — 0 for adapter/box
+              ${
+                secondaryHint
+                  ? html`<span style="font-weight:400;color:var(--sm-text-muted)"
+                      >(${secondaryHint})</span
+                    >`
+                  : ''
+              }
+            </label>
             <input
-              id="ic-ft"
+              id="ic-len"
               class="input tabular"
               type="number"
               min="0"
               step="any"
-              .value=${cur.lengthFt === null ? '' : String(cur.lengthFt)}
+              placeholder=${isMetric ? 'e.g. 7.5' : 'e.g. 25'}
+              .value=${primaryVal === null ? '' : String(primaryVal)}
               @input=${(e: Event) => {
                 const raw = (e.target as HTMLInputElement).value;
-                const ft = raw === '' ? null : Math.max(0, Number(raw));
-                const m = ft === null ? null : Math.round(ft * 0.3048 * 100) / 100;
-                this.emitChange({ ...cur, lengthFt: ft, lengthM: m });
-              }}
-            />
-          </div>
-          <div class="field">
-            <label for="ic-m">Length (m)</label>
-            <input
-              id="ic-m"
-              class="input tabular"
-              type="number"
-              min="0"
-              step="any"
-              .value=${cur.lengthM === null ? '' : String(cur.lengthM)}
-              @input=${(e: Event) => {
-                const raw = (e.target as HTMLInputElement).value;
-                const m = raw === '' ? null : Math.max(0, Number(raw));
-                const ft = m === null ? null : Math.round((m / 0.3048) * 100) / 100;
-                this.emitChange({ ...cur, lengthM: m, lengthFt: ft });
+                if (raw === '') {
+                  this.emitChange({ ...cur, lengthFt: null, lengthM: null });
+                  return;
+                }
+                const v = Math.max(0, Number(raw));
+                if (isMetric) {
+                  this.emitChange({
+                    ...cur,
+                    lengthM: v,
+                    lengthFt: Math.round((v / 0.3048) * 100) / 100,
+                  });
+                } else {
+                  this.emitChange({
+                    ...cur,
+                    lengthFt: v,
+                    lengthM: Math.round(v * 0.3048 * 100) / 100,
+                  });
+                }
               }}
             />
           </div>
           <label
-            style="display:flex;align-items:center;gap:0.5rem;padding-top:1.4rem;font-weight:500"
+            style="display:flex;align-items:center;gap:0.5rem;padding-bottom:0.45rem;font-weight:500"
           >
             <input
               type="checkbox"
@@ -298,19 +342,27 @@ export class SmInterconnectEditor extends LitElement {
 
         <div class="field" style="margin-top:0.75rem">
           <label>Signal Types</label>
-          <div class="sig-chips">
-            ${this.signalTypes.map((st) => {
-              const active = cur.signalTypes.includes(st.id);
-              return html`
-                <button
-                  type="button"
-                  class="sig-chip ${active ? 'active' : ''}"
-                  @click=${() => this.toggleSignal(st.id)}
-                >
-                  ${st.label}
-                </button>
-              `;
-            })}
+          <div class="sig-groups">
+            ${[...groupedSignals.entries()].map(
+              ([grp, items]) => html`
+                <div class="sig-group-row">
+                  <span class="sig-group-label">${grp}</span>
+                  ${items.map((st) => {
+                    const active = cur.signalTypes.includes(st.id);
+                    return html`
+                      <button
+                        type="button"
+                        class="sig-chip ${active ? 'active' : ''}"
+                        aria-pressed=${String(active)}
+                        @click=${() => this.toggleSignal(st.id)}
+                      >
+                        ${st.label}
+                      </button>
+                    `;
+                  })}
+                </div>
+              `,
+            )}
           </div>
         </div>
 

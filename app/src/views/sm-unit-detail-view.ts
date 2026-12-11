@@ -28,6 +28,8 @@ export class SmUnitDetailView extends LitElement {
     idOrTag: { type: String },
     detail: { state: true },
     editing: { state: true },
+    isDirty: { state: true },
+    confirmDiscard: { state: true },
     confirmDelete: { state: true },
   };
 
@@ -37,12 +39,24 @@ export class SmUnitDetailView extends LitElement {
 
   private detail: UnitDetailResponse | null = null;
   private editing = false;
+  private isDirty = false;
+  private confirmDiscard = false;
   private confirmDelete = false;
 
   protected override updated(changed: Map<string, unknown>): void {
     if (changed.has('idOrTag') && this.idOrTag) {
       this.editing = false;
+      this.isDirty = false;
       void this.loadUnit();
+    }
+  }
+
+  private requestCancelEdit(): void {
+    if (this.editing && this.isDirty) {
+      this.confirmDiscard = true;
+    } else {
+      this.editing = false;
+      this.isDirty = false;
     }
   }
 
@@ -139,13 +153,26 @@ export class SmUnitDetailView extends LitElement {
           ${
             this.isAdmin
               ? html`
-                  <button
-                    type="button"
-                    class="btn btn-sm ${this.editing ? '' : 'btn-primary'}"
-                    @click=${() => (this.editing = !this.editing)}
-                  >
-                    ${this.editing ? 'Done Editing' : 'Edit Unit'}
-                  </button>
+                  ${
+                    !this.editing
+                      ? html`<button
+                          type="button"
+                          class="btn btn-primary btn-sm"
+                          @click=${() => {
+                            this.editing = true;
+                            this.isDirty = false;
+                          }}
+                        >
+                          Edit Unit
+                        </button>`
+                      : html`<button
+                          type="button"
+                          class="btn btn-sm"
+                          @click=${() => this.requestCancelEdit()}
+                        >
+                          Cancel Editing
+                        </button>`
+                  }
                   <button
                     type="button"
                     class="btn btn-danger btn-sm"
@@ -224,9 +251,11 @@ export class SmUnitDetailView extends LitElement {
                   .state=${s}
                   .unit=${unit}
                   .model=${model}
-                  @sm-cancel-edit=${() => (this.editing = false)}
+                  @sm-dirty=${() => (this.isDirty = true)}
+                  @sm-cancel-edit=${() => this.requestCancelEdit()}
                   @sm-unit-saved=${async () => {
                     this.editing = false;
+                    this.isDirty = false;
                     await this.store.refreshAll();
                     await this.loadUnit();
                   }}
@@ -245,6 +274,20 @@ export class SmUnitDetailView extends LitElement {
           @sm-unit-refresh=${() => void this.loadUnit()}
         ></sm-unit-sidebar>
       </div>
+
+      <sm-confirm-dialog
+        heading="Discard unsaved changes?"
+        message="You have unsaved edits on this unit. Leaving edit mode will discard them."
+        confirm-label="Discard"
+        danger
+        ?open=${this.confirmDiscard}
+        @sm-cancel=${() => (this.confirmDiscard = false)}
+        @sm-confirm=${() => {
+          this.confirmDiscard = false;
+          this.editing = false;
+          this.isDirty = false;
+        }}
+      ></sm-confirm-dialog>
 
       <sm-confirm-dialog
         heading="Delete Unit?"

@@ -118,8 +118,23 @@ export async function mapAccessoriesAndComponents(
         wssBuiltinSpeakerId: null,
         specs: {
           ...emptyModelSpecs(),
-          ...(isXlr ? { cableType: 'xlr' } : {}),
-          ...(lenMatch ? { lengthFt: Number(lenMatch[1]) } : {}),
+          ...(isXlr || lenMatch
+            ? {
+                interconnect: {
+                  signalTypes: isXlr ? ['audio-analog-mic-line'] : [],
+                  lengthFt: lenMatch ? Number(lenMatch[1]) : null,
+                  lengthM: lenMatch ? Math.round(Number(lenMatch[1]) * 0.3048 * 100) / 100 : null,
+                  endA: {
+                    form: 'flying',
+                    connectors: isXlr ? [{ connectorType: 'xlr-3f', count: 1 }] : [],
+                  },
+                  endB: {
+                    form: 'flying',
+                    connectors: isXlr ? [{ connectorType: 'xlr-3m', count: 1 }] : [],
+                  },
+                },
+              }
+            : {}),
         },
         ports: emptyVersionedList(),
         requirements: emptyVersionedList(),

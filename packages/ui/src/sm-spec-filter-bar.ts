@@ -3,10 +3,16 @@
 
 /**
  * Category-aware faceted specification filter bar (`<sm-spec-filter-bar>`)
- * driven by `CATEGORY_SPEC_SCHEMAS`.
+ * driven by `CATEGORY_SPEC_SCHEMAS` and `InterconnectSpec` for cables.
  */
 
-import { CATEGORY_SPEC_SCHEMAS, type ItemModel, type SpecSchemaKey } from '@stagemanifest/core';
+import {
+  CATEGORY_SPEC_SCHEMAS,
+  type ConnectorTypeRecord,
+  type ItemModel,
+  type SignalTypeRecord,
+  type SpecSchemaKey,
+} from '@stagemanifest/core';
 import { css, html, LitElement } from 'lit';
 import { baseControlStyles } from './base-styles.css.js';
 
@@ -42,7 +48,13 @@ const filterBarCss = css`
   }
 `;
 
-/** Renders dynamic facet dropdowns for the active category's `facetable` spec fields (`<sm-spec-filter-bar>`). */
+interface FacetGroup {
+  readonly key: string;
+  readonly label: string;
+  readonly options: readonly { readonly value: string; readonly label: string }[];
+}
+
+/** Renders dynamic facet dropdowns for the active category's spec or interconnect fields. */
 export class SmSpecFilterBar extends LitElement {
   public static override styles = [baseControlStyles, filterBarCss];
 
@@ -50,28 +62,96 @@ export class SmSpecFilterBar extends LitElement {
     schemaKey: { type: String },
     models: { attribute: false },
     selectedFacets: { attribute: false },
+    signalTypes: { attribute: false },
+    connectorTypes: { attribute: false },
   };
 
   public schemaKey: SpecSchemaKey | '' = '';
   public models: readonly ItemModel[] = [];
   public selectedFacets: Readonly<Record<string, string>> = {};
+  public signalTypes: readonly SignalTypeRecord[] = [];
+  public connectorTypes: readonly ConnectorTypeRecord[] = [];
 
-  private collectValues(key: string): string[] {
-    const set = new Set<string>();
+  private collectCableFacets(): FacetGroup[] {
+    const sigById = new Map(this.signalTypes.map((s) => [s.id, s.label]));
+    const connById = new Map(this.connectorTypes.map((c) => [c.id, c.label]));
+    const sigs = new Set<string>();
+    const conns = new Set<string>();
+    const lengths = new Set<string>();
+
     for (const m of this.models) {
-      const val = (m.specs as unknown as Record<string, unknown>)[key];
-      if (val === undefined || val === null || val === '') continue;
-      if (Array.isArray(val)) {
-        for (const v of val) {
-          if (String(v).trim()) set.add(String(v).trim());
-        }
-      } else if (typeof val === 'boolean') {
-        set.add(val ? 'true' : 'false');
-      } else {
-        set.add(String(val));
-      }
+      const ic = m.specs.interconnect;
+      if (!ic) continue;
+      for (const s of ic.signalTypes) sigs.add(s);
+      for (const c of [...ic.endA.connectors, ...ic.endB.connectors]) conns.add(c.connectorType);
+      if (ic.lengthFt != null) lengths.add(String(ic.lengthFt));
     }
-    return [...set].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+    const groups: FacetGroup[] = [];
+    if (sigs.size > 0) {
+      groups.push({
+        key: 'interconnect.signalType',
+        label: 'Signal',
+        options: [...sigs]
+          .map((v) => ({ value: v, label: sigById.get(v) ?? v }))
+          .sort((a, b) => a.label.localeCompare(b.label)),
+      });
+    }
+    if (conns.size > 0) {
+      groups.push({
+        key: 'interconnect.connector',
+        label: 'Connector',
+        options: [...conns]
+          .map((v) => ({ value: v, label: connById.get(v) ?? v }))
+          .sort((a, b) => a.label.localeCompare(b.label)),
+      });
+    }
+    if (lengths.size > 0) {
+      groups.push({
+        key: 'interconnect.lengthFt',
+        label: 'Length',
+        options: [...lengths]
+          .sort((a, b) => Number(a) - Number(b))
+          .map((v) => ({ value: v, label: v === '0' ? '0 ft (adapter/box)' : `${v} ft` })),
+      });
+    }
+    return groups;
+  }
+
+  private collectSchemaFacets(schemaKey: SpecSchemaKey): FacetGroup[] {
+    if (schemaKey === 'cable') return this.collectCableFacets();
+    const schema = CATEGORY_SPEC_SCHEMAS[schemaKey];
+    const groups: FacetGroup[] = [];
+
+    for (const field of schema.fields) {
+      if (!field.facetable) continue;
+      const set = new Set<string>();
+      for (const m of this.models) {
+        const val = (m.specs as unknown as Record<string, unknown>)[field.key];
+        if (val === undefined || val === null || val === '') continue;
+        if (Array.isArray(val)) {
+          for (const v of val) {
+            if (String(v).trim()) set.add(String(v).trim());
+          }
+        } else if (typeof val === 'boolean') {
+          set.add(val ? 'true' : 'false');
+        } else {
+          set.add(String(val));
+        }
+      }
+      if (set.size === 0) continue;
+      groups.push({
+        key: String(field.key),
+        label: field.label,
+        options: [...set]
+          .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+          .map((v) => ({
+            value: v,
+            label: field.valueType === 'boolean' ? (v === 'true' ? 'Yes' : 'No') : v,
+          })),
+      });
+    }
+    return groups;
   }
 
   private updateFacet(key: string, value: string): void {
@@ -92,13 +172,10 @@ export class SmSpecFilterBar extends LitElement {
 
   protected override render() {
     if (!this.schemaKey || !(this.schemaKey in CATEGORY_SPEC_SCHEMAS)) return html``;
-    const schema = CATEGORY_SPEC_SCHEMAS[this.schemaKey as SpecSchemaKey];
-    const facetFields = schema.fields
-      .filter((f) => f.facetable)
-      .map((f) => ({ field: f, values: this.collectValues(String(f.key)) }))
-      .filter((x) => x.values.length > 0);
-
-    if (facetFields.length === 0) return html``;
+    const key = this.schemaKey as SpecSchemaKey;
+    const schema = CATEGORY_SPEC_SCHEMAS[key];
+    const groups = this.collectSchemaFacets(key);
+    if (groups.length === 0) return html``;
     const activeCount = Object.keys(this.selectedFacets).length;
 
     return html`
@@ -108,23 +185,23 @@ export class SmSpecFilterBar extends LitElement {
         >
           ${schema.label} Filters
         </span>
-        ${facetFields.map(({ field, values }) => {
-          const cur = this.selectedFacets[String(field.key)] ?? '';
+        ${groups.map((grp) => {
+          const cur = this.selectedFacets[grp.key] ?? '';
           return html`
             <div class="facet">
-              <label for="facet-${field.key}">${field.label}</label>
+              <label for="facet-${grp.key}">${grp.label}</label>
               <select
-                id="facet-${field.key}"
+                id="facet-${grp.key}"
                 class="select"
                 .value=${cur}
                 @change=${(e: Event) =>
-                  this.updateFacet(String(field.key), (e.target as HTMLSelectElement).value)}
+                  this.updateFacet(grp.key, (e.target as HTMLSelectElement).value)}
               >
                 <option value="" ?selected=${cur === ''}>Any</option>
-                ${values.map(
-                  (v) =>
-                    html`<option value=${v} ?selected=${v === cur}>
-                      ${field.valueType === 'boolean' ? (v === 'true' ? 'Yes' : 'No') : v}
+                ${grp.options.map(
+                  (opt) =>
+                    html`<option value=${opt.value} ?selected=${opt.value === cur}>
+                      ${opt.label}
                     </option>`,
                 )}
               </select>

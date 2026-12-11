@@ -1,0 +1,244 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * Bulk & Consumable event pack/return checklist panel (`<sm-event-pack-bulk>`)
+ * supporting source pool selection, `−1` / `+1` / `Pack All`, and `Return All`
+ * check-offs during active event packing and return windows.
+ */
+
+import type { EventItem } from '@stagemanifest/core';
+import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
+import { baseControlStyles } from '@stagemanifest/ui';
+import { css, html, LitElement } from 'lit';
+import { navigateTo } from '../router.js';
+
+const bulkPackCss = css`
+  .item-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    padding: 0.55rem 0.7rem;
+    border-bottom: 1px solid var(--sm-border);
+  }
+  .item-row:last-child {
+    border-bottom: none;
+  }
+  .link-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--sm-accent);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+  }
+  @media print {
+    .no-print {
+      display: none !important;
+    }
+  }
+`;
+
+/** Bulk & Consumable items checklist inside `<sm-event-pack-tab>`. */
+export class SmEventPackBulk extends LitElement {
+  public static override styles = [baseControlStyles, bulkPackCss];
+
+  public static override properties = {
+    store: { attribute: false },
+    state: { attribute: false },
+    eventId: { type: String },
+    bulkItems: { attribute: false },
+    canPack: { type: Boolean },
+    canReturn: { type: Boolean },
+  };
+
+  public store!: AppStateStore;
+  public state!: AppStateSnapshot;
+  public eventId = '';
+  public bulkItems: readonly EventItem[] = [];
+  public canPack = false;
+  public canReturn = false;
+
+  private async updateBulkItem(
+    itemId: string,
+    patch: {
+      readonly packedQuantity?: number;
+      readonly returnedQuantity?: number;
+      readonly sourceBulkStockId?: string | null;
+    },
+  ): Promise<void> {
+    try {
+      await this.store.client.updateEventItem(this.eventId, itemId, patch);
+      this.dispatchEvent(new CustomEvent('sm-event-refresh', { bubbles: true, composed: true }));
+    } catch (err) {
+      this.dispatchEvent(
+        new CustomEvent('sm-toast', {
+          detail: {
+            message: err instanceof Error ? err.message : 'Failed to update bulk item',
+            variant: 'error',
+          },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    }
+  }
+
+  protected override render() {
+    if (this.bulkItems.length === 0) return '';
+    const s = this.state;
+    const modelById = new Map(s.models.map((m) => [m.id, m]));
+    const unitById = new Map(s.units.map((u) => [u.id, u]));
+    const locById = new Map(s.locations.map((l) => [l.id, l.name]));
+
+    return html`
+      <div class="card">
+        <h2 style="margin:0 0 0.6rem;font-size:1.05rem">
+          Bulk &amp; Consumable Items (${this.bulkItems.length})
+        </h2>
+        ${this.bulkItems.map((it) => {
+          const m = modelById.get(it.modelId);
+          const isConsumable = m?.trackingMode === 'consumable';
+          const pools = s.bulkStock.filter((b) => b.modelId === it.modelId && b.quantity > 0);
+          return html`
+            <div class="item-row">
+              <div style="display:flex;flex-direction:column;gap:0.25rem">
+                <div>
+                  <button
+                    type="button"
+                    class="link-btn"
+                    @click=${() => navigateTo(`/models/${encodeURIComponent(it.modelId)}`)}
+                  >
+                    ${m?.name ?? it.modelId}
+                  </button>
+                  <span class="badge">${isConsumable ? 'Consumable' : 'Bulk'}</span>
+                  <span class="tabular" style="font-size:0.85rem;margin-left:0.3rem">
+                    Packed: <strong>${it.packedQuantity}/${it.quantity}</strong>
+                    ${
+                      !isConsumable
+                        ? html` · Returned:
+                            <strong>${it.returnedQuantity}/${it.packedQuantity}</strong>`
+                        : html` ·
+                            <span style="color:var(--sm-text-muted)">decremented on close</span>`
+                    }
+                  </span>
+                </div>
+                ${
+                  pools.length > 1 && this.canPack
+                    ? html`
+                        <select
+                          class="select"
+                          aria-label="Source stock pool for ${m?.name ?? it.modelId}"
+                          style="width:auto;max-width:300px;padding:0.2rem 0.45rem;font-size:0.8rem"
+                          .value=${it.sourceBulkStockId ?? ''}
+                          @change=${(e: Event) =>
+                            void this.updateBulkItem(it.id, {
+                              sourceBulkStockId: (e.target as HTMLSelectElement).value || null,
+                            })}
+                        >
+                          <option value="">Select source pool…</option>
+                          ${pools.map((p) => {
+                            const place = p.locationId
+                              ? (locById.get(p.locationId) ?? 'Location')
+                              : p.containerUnitId
+                                ? `Container: ${unitById.get(p.containerUnitId)?.name ?? p.containerUnitId}`
+                                : 'Unassigned';
+                            return html`<option
+                              value=${p.id}
+                              ?selected=${it.sourceBulkStockId === p.id}
+                            >
+                              ${place} (${p.quantity} avail)
+                            </option>`;
+                          })}
+                        </select>
+                      `
+                    : ''
+                }
+              </div>
+
+              <div class="no-print" style="display:flex;gap:0.35rem;align-items:center">
+                ${
+                  this.canPack
+                    ? html`
+                        <button
+                          type="button"
+                          class="btn btn-sm"
+                          aria-label="Decrease packed quantity"
+                          ?disabled=${it.packedQuantity <= 0}
+                          @click=${() =>
+                            void this.updateBulkItem(it.id, {
+                              packedQuantity: Math.max(0, it.packedQuantity - 1),
+                            })}
+                        >
+                          −1
+                        </button>
+                        <button
+                          type="button"
+                          class="btn btn-sm"
+                          aria-label="Increase packed quantity"
+                          @click=${() =>
+                            void this.updateBulkItem(it.id, {
+                              packedQuantity: it.packedQuantity + 1,
+                            })}
+                        >
+                          +1
+                        </button>
+                        <button
+                          type="button"
+                          class="btn btn-sm ${it.packedQuantity >= it.quantity ? 'btn-primary' : ''}"
+                          @click=${() =>
+                            void this.updateBulkItem(it.id, { packedQuantity: it.quantity })}
+                        >
+                          ${it.packedQuantity >= it.quantity ? '✓ Packed' : 'Pack All'}
+                        </button>
+                      `
+                    : ''
+                }
+                ${
+                  this.canReturn && !isConsumable
+                    ? html`
+                        <button
+                          type="button"
+                          class="btn btn-sm"
+                          aria-label="Decrease returned quantity"
+                          ?disabled=${it.returnedQuantity <= 0}
+                          @click=${() =>
+                            void this.updateBulkItem(it.id, {
+                              returnedQuantity: Math.max(0, it.returnedQuantity - 1),
+                            })}
+                        >
+                          −1
+                        </button>
+                        <button
+                          type="button"
+                          class="btn btn-sm ${it.returnedQuantity >= it.packedQuantity && it.packedQuantity > 0 ? 'btn-primary' : ''}"
+                          @click=${() =>
+                            void this.updateBulkItem(it.id, {
+                              returnedQuantity: it.packedQuantity,
+                            })}
+                        >
+                          ${
+                            it.returnedQuantity >= it.packedQuantity && it.packedQuantity > 0
+                              ? '✓ Returned'
+                              : 'Return All'
+                          }
+                        </button>
+                      `
+                    : ''
+                }
+              </div>
+            </div>
+          `;
+        })}
+      </div>
+    `;
+  }
+}
+
+if (!customElements.get('sm-event-pack-bulk')) {
+  customElements.define('sm-event-pack-bulk', SmEventPackBulk);
+}

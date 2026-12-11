@@ -12,11 +12,15 @@ import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import { navigateTo } from '../router.js';
-import { getCategorySpecColumns, matchesSpecFacets } from './catalog-columns.js';
+import {
+  formatModelSpecChips,
+  getCategorySpecColumns,
+  matchesSpecFacets,
+  sortCatalogModels,
+  type CatalogSortKey,
+} from './catalog-columns.js';
 import './sm-catalog-modals.js';
 import { catalogStyles } from './sm-catalog-view.css.js';
-
-type SortKey = 'name' | 'category' | 'stock' | 'weight' | 'cost';
 
 /** Equipment Catalog (Models) view (`<sm-catalog-view>`). */
 export class SmCatalogView extends LitElement {
@@ -56,7 +60,7 @@ export class SmCatalogView extends LitElement {
   private missingCostOnly = false;
   private containersOnly = false;
   private specFacets: Record<string, string> = {};
-  private sortKey: SortKey = 'name';
+  private sortKey: CatalogSortKey = 'name';
   private sortDir: 'asc' | 'desc' = 'asc';
   private showAddModel = false;
   private showAddUnit = false;
@@ -74,24 +78,13 @@ export class SmCatalogView extends LitElement {
     return this.state.user?.role === 'admin' && !this.state.offlineMode;
   }
 
-  private toggleSort(key: SortKey): void {
+  private toggleSort(key: CatalogSortKey): void {
     if (this.sortKey === key) {
       this.sortDir = this.sortDir === 'asc' ? 'desc' : 'asc';
     } else {
       this.sortKey = key;
       this.sortDir = key === 'name' || key === 'category' ? 'asc' : 'desc';
     }
-  }
-
-  private formatSpecChips(m: ItemModel): string[] {
-    const chips: string[] = [];
-    const s = m.specs;
-    if (s.role) chips.push(String(s.role));
-    if (s.band) chips.push(`Band ${s.band}`);
-    if (s.wirelessType) chips.push(String(s.wirelessType));
-    if (s.maxSplDb) chips.push(`${s.maxSplDb} dB`);
-    if (s.lengthFt) chips.push(`${s.lengthFt} ft`);
-    return chips.slice(0, 3);
   }
 
   protected override render() {
@@ -141,30 +134,10 @@ export class SmCatalogView extends LitElement {
       return true;
     });
 
-    filtered.sort((a, b) => {
-      const mult = this.sortDir === 'asc' ? 1 : -1;
-      switch (this.sortKey) {
-        case 'name':
-          return a.name.localeCompare(b.name) * mult;
-        case 'category':
-          return (
-            (catById.get(a.categoryId)?.name ?? '').localeCompare(
-              catById.get(b.categoryId)?.name ?? '',
-            ) * mult
-          );
-        case 'stock':
-          return (stockOf(a) - stockOf(b)) * mult;
-        case 'weight':
-          return ((a.weightGrams ?? -1) - (b.weightGrams ?? -1)) * mult;
-        case 'cost':
-          return (
-            ((a.defaultReplacementCostCents ?? -1) - (b.defaultReplacementCostCents ?? -1)) * mult
-          );
-      }
-    });
+    sortCatalogModels(filtered, this.sortKey, this.sortDir, catById, stockOf);
 
     const showCosts = s.user?.role === 'admin' && !s.offlineMode;
-    const arrow = (k: SortKey) =>
+    const arrow = (k: CatalogSortKey) =>
       this.sortKey === k ? (this.sortDir === 'asc' ? ' ▲' : ' ▼') : '';
 
     return html`
@@ -335,6 +308,8 @@ export class SmCatalogView extends LitElement {
                 style="margin-bottom:0.85rem"
                 schemaKey=${activeCat.specSchemaKey}
                 .models=${catModels}
+                .signalTypes=${s.signalTypes}
+                .connectorTypes=${s.connectorTypes}
                 .selectedFacets=${this.specFacets}
                 @sm-facets-change=${(e: CustomEvent<{ facets: Record<string, string> }>) => {
                   this.specFacets = e.detail.facets;
@@ -353,9 +328,17 @@ export class SmCatalogView extends LitElement {
                       <th scope="col" class="sortable" @click=${() => this.toggleSort('name')}>
                         Model${arrow('name')}
                       </th>
-                      <th scope="col" class="sortable" @click=${() => this.toggleSort('category')}>
-                        Category${arrow('category')}
-                      </th>
+                      ${
+                        !this.categoryFilter
+                          ? html`<th
+                              scope="col"
+                              class="sortable"
+                              @click=${() => this.toggleSort('category')}
+                            >
+                              Category${arrow('category')}
+                            </th>`
+                          : ''
+                      }
                       ${
                         specCols
                           ? specCols.map((col) => html`<th scope="col">${col.header}</th>`)
@@ -384,7 +367,7 @@ export class SmCatalogView extends LitElement {
                     ${filtered.map((m) => {
                       const count = stockOf(m);
                       const mfr = m.manufacturerId ? mfrById.get(m.manufacturerId)?.name : null;
-                      const chips = this.formatSpecChips(m);
+                      const chips = formatModelSpecChips(m);
                       return html`
                         <tr
                           style="cursor:pointer"
@@ -406,7 +389,11 @@ export class SmCatalogView extends LitElement {
                               </div>
                             </div>
                           </td>
-                          <td>${catById.get(m.categoryId)?.name ?? '—'}</td>
+                          ${
+                            !this.categoryFilter
+                              ? html`<td>${catById.get(m.categoryId)?.name ?? '—'}</td>`
+                              : ''
+                          }
                           ${
                             specCols
                               ? specCols.map(
@@ -425,7 +412,11 @@ export class SmCatalogView extends LitElement {
                                 </td>`
                           }
                           <td class="tabular">
-                            ${m.trackingMode === 'serialized' ? `${count} units` : `${count} qty`}
+                            ${
+                              m.trackingMode === 'serialized'
+                                ? `${count} ${count === 1 ? 'unit' : 'units'}`
+                                : `${count} qty`
+                            }
                           </td>
                           <td class="tabular">
                             ${m.weightGrams !== null ? formatWeight(m.weightGrams, s.unitSystem) : '—'}
@@ -489,7 +480,11 @@ export class SmCatalogView extends LitElement {
                       <div style="display:flex;gap:0.4rem;flex-wrap:wrap" class="tabular">
                         <span class="badge">${catById.get(m.categoryId)?.name ?? '—'}</span>
                         <span class="badge">
-                          ${m.trackingMode === 'serialized' ? `${count} units` : `${count} qty`}
+                          ${
+                            m.trackingMode === 'serialized'
+                              ? `${count} ${count === 1 ? 'unit' : 'units'}`
+                              : `${count} qty`
+                          }
                         </span>
                         ${
                           m.weightGrams !== null

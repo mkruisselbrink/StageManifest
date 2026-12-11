@@ -164,13 +164,16 @@ export function registerEventItemsRoutes(router: Router): void {
       quantity?: number;
       packedQuantity?: number;
       returnedQuantity?: number;
+      sourceBulkStockId?: string | null;
       notes?: string;
     }>(ctx.req);
 
     const isCheckoffOnly =
       body.quantity === undefined &&
       body.notes === undefined &&
-      (body.packedQuantity !== undefined || body.returnedQuantity !== undefined);
+      (body.packedQuantity !== undefined ||
+        body.returnedQuantity !== undefined ||
+        body.sourceBulkStockId !== undefined);
     requireAuth(ctx, isCheckoffOnly ? 'events:pack_checkoff' : 'events:plan_write');
 
     if (body.packedQuantity !== undefined && !canWritePackedCheckoffs(ev.status)) {
@@ -189,7 +192,8 @@ export function registerEventItemsRoutes(router: Router): void {
     }
 
     ctx.db.run(
-      `UPDATE event_items SET quantity = ?, packed_quantity = ?, returned_quantity = ?, notes = ?
+      `UPDATE event_items
+       SET quantity = ?, packed_quantity = ?, returned_quantity = ?, source_bulk_stock_id = ?, notes = ?
        WHERE id = ?`,
       body.quantity !== undefined ? Math.max(1, Math.trunc(body.quantity)) : existing.quantity,
       body.packedQuantity !== undefined
@@ -198,6 +202,7 @@ export function registerEventItemsRoutes(router: Router): void {
       body.returnedQuantity !== undefined
         ? Math.max(0, Math.trunc(body.returnedQuantity))
         : existing.returned_quantity,
+      body.sourceBulkStockId !== undefined ? body.sourceBulkStockId : existing.source_bulk_stock_id,
       body.notes !== undefined ? body.notes : existing.notes,
       existing.id,
     );

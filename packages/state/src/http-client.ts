@@ -20,6 +20,7 @@ import type {
   EventConflict,
   EventContainerOverride,
   EventItem,
+  EventItemSource,
   EventKind,
   EventReadinessReport,
   EventRequirementOverride,
@@ -338,6 +339,7 @@ export class StageManifestClient extends ApiTransportBase {
     body: {
       readonly modelId: string;
       readonly quantity?: number;
+      readonly source?: EventItemSource;
       readonly pinnedUnitId?: string | null;
       readonly notes?: string;
     },
@@ -351,6 +353,7 @@ export class StageManifestClient extends ApiTransportBase {
       readonly quantity?: number;
       readonly packedQuantity?: number;
       readonly returnedQuantity?: number;
+      readonly sourceBulkStockId?: string | null;
       readonly notes?: string;
     },
   ): Promise<{ readonly item: EventItem }> {
@@ -420,6 +423,12 @@ export class StageManifestClient extends ApiTransportBase {
       body,
     );
   }
+  public deleteContainerOverride(eventId: string, overrideId: string): Promise<void> {
+    return this.request(
+      'DELETE',
+      `/api/events/${encodeURIComponent(eventId)}/container-overrides/${encodeURIComponent(overrideId)}`,
+    );
+  }
   public getEventReadiness(eventId: string): Promise<{ readonly readiness: EventReadinessReport }> {
     return this.request('GET', `/api/events/${encodeURIComponent(eventId)}/readiness`);
   }
@@ -433,6 +442,12 @@ export class StageManifestClient extends ApiTransportBase {
       'PUT',
       `/api/events/${encodeURIComponent(eventId)}/waivers/${encodeURIComponent(kind)}`,
       { waivedQuantity, reason },
+    );
+  }
+  public deleteWaiver(eventId: string, kind: string): Promise<void> {
+    return this.request(
+      'DELETE',
+      `/api/events/${encodeURIComponent(eventId)}/waivers/${encodeURIComponent(kind)}`,
     );
   }
   public getEventConflicts(

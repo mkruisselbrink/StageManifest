@@ -25,6 +25,7 @@ export class SmCatalogModals extends LitElement {
     state: { attribute: false },
     openModel: { type: Boolean },
     openUnit: { type: Boolean },
+    defaultUnitModelId: { type: String },
     draftModelName: { state: true },
     draftModelNumber: { state: true },
     draftCategoryId: { state: true },
@@ -42,6 +43,7 @@ export class SmCatalogModals extends LitElement {
   public state!: AppStateSnapshot;
   public openModel = false;
   public openUnit = false;
+  public defaultUnitModelId = '';
 
   private draftModelName = '';
   private draftModelNumber = '';
@@ -55,6 +57,14 @@ export class SmCatalogModals extends LitElement {
   private draftUnitSerial = '';
   private draftUnitParentId = '';
   private draftUnitLocationId = '';
+
+  protected override willUpdate(changed: Map<string, unknown>): void {
+    if ((changed.has('openUnit') || changed.has('defaultUnitModelId')) && this.openUnit) {
+      if (this.defaultUnitModelId) {
+        this.draftUnitModelId = this.defaultUnitModelId;
+      }
+    }
+  }
 
   private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
     this.dispatchEvent(
@@ -110,6 +120,7 @@ export class SmCatalogModals extends LitElement {
       this.draftUnitSerial = '';
       this.closeAll();
       await this.store.refreshAll();
+      this.dispatchEvent(new CustomEvent('sm-unit-created', { bubbles: true, composed: true }));
       this.emitToast(`Created unit ${res.unit.assetTag}`, 'success');
     } catch (err) {
       this.emitToast(err instanceof Error ? err.message : 'Failed to create unit', 'error');

@@ -8,9 +8,6 @@
  */
 
 import {
-  CATEGORY_SPEC_SCHEMAS,
-  formatCents,
-  formatWeight,
   WSS_BUILTIN_SPEAKERS,
   type Attachment,
   type ItemModel,
@@ -20,6 +17,7 @@ import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import { modelOverviewStyles } from './sm-model-overview-tab.css.js';
+import './sm-model-readonly-overview.js';
 
 /** Read-only overview and editable metadata form for one `ItemModel` (`<sm-model-overview-tab>`). */
 export class SmModelOverviewTab extends LitElement {
@@ -113,261 +111,40 @@ export class SmModelOverviewTab extends LitElement {
     }
   }
 
-  private renderReadOnly() {
-    const s = this.state;
-    const m = this.model;
-    const mfr = s.manufacturers.find((x) => x.id === m.manufacturerId);
-    const cat = s.categories.find((c) => c.id === m.categoryId);
-    const schema = cat?.specSchemaKey ? CATEGORY_SPEC_SCHEMAS[cat.specSchemaKey] : null;
-    const wssBuiltin = WSS_BUILTIN_SPEAKERS.find((b) => b.id === m.wssBuiltinSpeakerId);
-
-    const specEntries: Array<{ label: string; value: string }> = [];
-    if (schema) {
-      for (const f of schema.fields) {
-        const raw = (m.specs as unknown as Record<string, unknown>)[f.key];
-        if (raw === undefined || raw === null || raw === '') continue;
-        const formatted = Array.isArray(raw)
-          ? raw.join(', ')
-          : typeof raw === 'boolean'
-            ? raw
-              ? 'Yes'
-              : 'No'
-            : String(raw);
-        specEntries.push({ label: f.label, value: formatted });
-      }
-    }
-    for (const [k, v] of Object.entries(m.specs.custom ?? {})) {
-      specEntries.push({ label: k, value: Array.isArray(v) ? v.join(', ') : String(v) });
-    }
-
-    const docs = this.attachments.filter((a) => a.id !== m.imageAttachmentId);
-
-    return html`
-      <div class="ro-layout">
-        <div style="display:flex;flex-direction:column;gap:1rem">
-          <section class="card">
-            <h2 style="margin:0 0 0.75rem;font-size:1.02rem">Model Summary</h2>
-            <div class="kv-grid">
-              <div>
-                <div class="kv-label">Manufacturer</div>
-                <div class="kv-val">${mfr?.name ?? '—'}</div>
-              </div>
-              <div>
-                <div class="kv-label">Model / Part #</div>
-                <div class="kv-val mono">${m.modelNumber ?? '—'}</div>
-              </div>
-              <div>
-                <div class="kv-label">Category</div>
-                <div class="kv-val">${cat?.name ?? '—'}</div>
-              </div>
-              <div>
-                <div class="kv-label">Tracking Mode</div>
-                <div class="kv-val">${m.trackingMode}</div>
-              </div>
-              <div>
-                <div class="kv-label">Weight</div>
-                <div class="kv-val tabular">
-                  ${m.weightGrams !== null ? formatWeight(m.weightGrams, s.unitSystem) : '—'}
-                </div>
-              </div>
-              ${
-                this.canEdit
-                  ? html`
-                      <div>
-                        <div class="kv-label">Default Replacement Cost</div>
-                        <div class="kv-val tabular">
-                          ${
-                            m.defaultReplacementCostCents !== null
-                              ? formatCents(m.defaultReplacementCostCents, s.instanceCurrency)
-                              : '—'
-                          }
-                        </div>
-                      </div>
-                    `
-                  : ''
-              }
-              ${
-                wssBuiltin
-                  ? html`
-                      <div>
-                        <div class="kv-label">WebSpeakerSim Built-In</div>
-                        <div class="kv-val">${wssBuiltin.name}</div>
-                      </div>
-                    `
-                  : ''
-              }
-            </div>
-            ${
-              m.notes
-                ? html`
-                    <div
-                      style="margin-top:0.9rem;padding-top:0.75rem;border-top:1px solid var(--sm-border)"
-                    >
-                      <div class="kv-label">Notes</div>
-                      <div style="white-space:pre-wrap;font-size:0.88rem">${m.notes}</div>
-                    </div>
-                  `
-                : ''
-            }
-          </section>
-
-          ${
-            m.specs.interconnect
-              ? html`
-                  <section class="card">
-                    <h2 style="margin:0 0 0.6rem;font-size:1.02rem">Interconnect</h2>
-                    <sm-interconnect-editor
-                      readonly
-                      .value=${m.specs.interconnect}
-                      .signalTypes=${s.signalTypes}
-                      .connectorTypes=${s.connectorTypes}
-                    ></sm-interconnect-editor>
-                  </section>
-                `
-              : ''
-          }
-
-          <section class="card">
-            <div
-              style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.7rem"
-            >
-              <h2 style="margin:0;font-size:1.02rem">
-                AV Specifications ${schema ? html`<span class="badge">${schema.label}</span>` : ''}
-              </h2>
-              <button
-                type="button"
-                class="btn btn-sm"
-                @click=${() =>
-                  this.dispatchEvent(
-                    new CustomEvent('sm-open-tab', {
-                      detail: { tab: 'specs' },
-                      bubbles: true,
-                      composed: true,
-                    }),
-                  )}
-              >
-                Full Specs &amp; Readiness →
-              </button>
-            </div>
-            ${
-              specEntries.length > 0
-                ? html`
-                    <div class="kv-grid">
-                      ${specEntries.map(
-                        (e) => html`
-                          <div>
-                            <div class="kv-label">${e.label}</div>
-                            <div class="kv-val">${e.value}</div>
-                          </div>
-                        `,
-                      )}
-                    </div>
-                  `
-                : html`<p style="margin:0;color:var(--sm-text-muted);font-size:0.86rem">
-                    No specifications recorded yet.
-                  </p>`
-            }
-          </section>
-        </div>
-
-        <div style="display:flex;flex-direction:column;gap:1rem">
-          <section class="card">
-            <h2 style="margin:0 0 0.6rem;font-size:1rem">Readiness &amp; Ports</h2>
-            <div style="display:flex;flex-direction:column;gap:0.45rem;font-size:0.85rem">
-              <div>
-                <span class="kv-label">Ports (${m.ports.items.length})</span>
-                <div style="display:flex;flex-wrap:wrap;gap:0.3rem;margin-top:0.2rem">
-                  ${
-                    m.ports.items.length > 0
-                      ? m.ports.items.map(
-                          (p) =>
-                            html`<span class="badge"
-                              >${p.count}× ${p.connector} (${p.direction})</span
-                            >`,
-                        )
-                      : html`<span style="color:var(--sm-text-muted)">None declared</span>`
-                  }
-                </div>
-              </div>
-              <div>
-                <span class="kv-label">Needs (${m.requirements.items.length})</span>
-                <div style="display:flex;flex-wrap:wrap;gap:0.3rem;margin-top:0.2rem">
-                  ${
-                    m.requirements.items.length > 0
-                      ? m.requirements.items.map(
-                          (r) => html`<span class="badge">${r.kind} ×${r.quantity}</span>`,
-                        )
-                      : html`<span style="color:var(--sm-text-muted)">None</span>`
-                  }
-                </div>
-              </div>
-              <div>
-                <span class="kv-label">Provides (${m.provides.items.length})</span>
-                <div style="display:flex;flex-wrap:wrap;gap:0.3rem;margin-top:0.2rem">
-                  ${
-                    m.provides.items.length > 0
-                      ? m.provides.items.map(
-                          (p) => html`<span class="badge">${p.kind} (cap ${p.capacity})</span>`,
-                        )
-                      : html`<span style="color:var(--sm-text-muted)">None</span>`
-                  }
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section class="card">
-            <div
-              style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem"
-            >
-              <h2 style="margin:0;font-size:1rem">Manuals &amp; Files (${docs.length})</h2>
-              <button
-                type="button"
-                class="btn btn-sm"
-                @click=${() =>
-                  this.dispatchEvent(
-                    new CustomEvent('sm-open-tab', {
-                      detail: { tab: 'files' },
-                      bubbles: true,
-                      composed: true,
-                    }),
-                  )}
-              >
-                Manage →
-              </button>
-            </div>
-            ${
-              docs.length > 0
-                ? docs.map(
-                    (a) => html`
-                      <div class="att-row">
-                        <a
-                          href=${this.store.client.attachmentFileUrl(a.id)}
-                          target="_blank"
-                          rel="noopener"
-                          style="color:var(--sm-accent);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"
-                        >
-                          ${a.filename}
-                        </a>
-                        <span class="badge">${a.kind}</span>
-                      </div>
-                    `,
-                  )
-                : html`<p style="margin:0;color:var(--sm-text-muted);font-size:0.84rem">
-                    No manuals or reference files attached yet.
-                  </p>`
-            }
-          </section>
-        </div>
-      </div>
-    `;
-  }
-
   protected override render() {
-    if (!this.editing || !this.canEdit) return this.renderReadOnly();
+    if (!this.editing || !this.canEdit) {
+      return html`
+        <sm-model-readonly-overview
+          .store=${this.store}
+          .state=${this.state}
+          .model=${this.model}
+          .attachments=${this.attachments}
+          ?canEdit=${this.canEdit}
+        ></sm-model-readonly-overview>
+      `;
+    }
     const s = this.state;
     return html`
-      <form class="card" @submit=${this.handleSave}>
+      <form
+        class="card"
+        @input=${() => this.emit('sm-dirty')}
+        @change=${() => this.emit('sm-dirty')}
+        @sm-change=${() => this.emit('sm-dirty')}
+        @submit=${this.handleSave}
+      >
+        <div
+          style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.85rem;padding-bottom:0.65rem;border-bottom:1px solid var(--sm-border)"
+        >
+          <strong style="font-size:0.95rem">Edit Model Overview</strong>
+          <div style="display:flex;gap:0.45rem">
+            <button type="button" class="btn btn-sm" @click=${() => this.emit('sm-cancel-edit')}>
+              Cancel
+            </button>
+            <button type="submit" class="btn btn-primary btn-sm" ?disabled=${this.saving}>
+              ${this.saving ? 'Saving…' : 'Save Changes'}
+            </button>
+          </div>
+        </div>
         <div class="form-grid">
           <div class="field">
             <label for="md-name">Model Name</label>

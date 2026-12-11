@@ -153,8 +153,36 @@ export class SmUnitEditForm extends LitElement {
     const schema = cat?.specSchemaKey ? CATEGORY_SPEC_SCHEMAS[cat.specSchemaKey] : null;
 
     return html`
-      <form class="card" @submit=${this.handleSave}>
-        <h2 style="margin:0 0 0.8rem;font-size:1.05rem">Edit Unit Details</h2>
+      <form
+        class="card"
+        @input=${() =>
+          this.dispatchEvent(new CustomEvent('sm-dirty', { bubbles: true, composed: true }))}
+        @change=${() =>
+          this.dispatchEvent(new CustomEvent('sm-dirty', { bubbles: true, composed: true }))}
+        @sm-change=${() =>
+          this.dispatchEvent(new CustomEvent('sm-dirty', { bubbles: true, composed: true }))}
+        @submit=${this.handleSave}
+      >
+        <div
+          style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.8rem;padding-bottom:0.6rem;border-bottom:1px solid var(--sm-border)"
+        >
+          <h2 style="margin:0;font-size:1.05rem">Edit Unit Details</h2>
+          <div style="display:flex;gap:0.45rem">
+            <button
+              type="button"
+              class="btn btn-sm"
+              @click=${() =>
+                this.dispatchEvent(
+                  new CustomEvent('sm-cancel-edit', { bubbles: true, composed: true }),
+                )}
+            >
+              Cancel
+            </button>
+            <button type="submit" class="btn btn-primary btn-sm" ?disabled=${this.saving}>
+              ${this.saving ? 'Saving…' : 'Save Unit'}
+            </button>
+          </div>
+        </div>
         <div class="form-grid">
           <div class="field">
             <label for="u-tag">Asset Tag</label>
@@ -302,7 +330,7 @@ export class SmUnitEditForm extends LitElement {
         </div>
 
         ${
-          schema
+          schema && schema.fields.length > 0
             ? html`
                 <div
                   style="margin-top:0.9rem;padding-top:0.8rem;border-top:1px solid var(--sm-border)"
@@ -311,14 +339,71 @@ export class SmUnitEditForm extends LitElement {
                     Unit Spec Overrides (${schema.label})
                   </div>
                   <div class="form-grid">
-                    ${schema.fields.slice(0, 6).map((f) => {
+                    ${schema.fields.map((f) => {
                       const val = this.draftSpecOverrides[f.key];
+                      if (f.allowedValues && f.allowedValues.length > 0) {
+                        return html`
+                          <div class="field">
+                            <label for="ov-${f.key}">${f.label}</label>
+                            <select
+                              id="ov-${f.key}"
+                              class="select"
+                              .value=${val == null ? '' : String(val)}
+                              @change=${(e: Event) => {
+                                const v = (e.target as HTMLSelectElement).value;
+                                this.draftSpecOverrides = {
+                                  ...this.draftSpecOverrides,
+                                  [f.key]: v || undefined,
+                                };
+                              }}
+                            >
+                              <option value="" ?selected=${val == null || val === ''}>
+                                Inherit from model
+                              </option>
+                              ${f.allowedValues.map(
+                                (ev) =>
+                                  html`<option value=${ev} ?selected=${String(val) === ev}>
+                                    ${ev}
+                                  </option>`,
+                              )}
+                            </select>
+                          </div>
+                        `;
+                      }
+                      if (f.valueType === 'boolean') {
+                        const strVal = val === true ? 'true' : val === false ? 'false' : '';
+                        return html`
+                          <div class="field">
+                            <label for="ov-${f.key}">${f.label}</label>
+                            <select
+                              id="ov-${f.key}"
+                              class="select"
+                              .value=${strVal}
+                              @change=${(e: Event) => {
+                                const v = (e.target as HTMLSelectElement).value;
+                                this.draftSpecOverrides = {
+                                  ...this.draftSpecOverrides,
+                                  [f.key]: v === '' ? undefined : v === 'true',
+                                };
+                              }}
+                            >
+                              <option value="" ?selected=${strVal === ''}>
+                                Inherit from model
+                              </option>
+                              <option value="true" ?selected=${strVal === 'true'}>Yes</option>
+                              <option value="false" ?selected=${strVal === 'false'}>No</option>
+                            </select>
+                          </div>
+                        `;
+                      }
                       return html`
                         <div class="field">
                           <label for="ov-${f.key}">${f.label}</label>
                           <input
                             id="ov-${f.key}"
-                            class="input"
+                            class="input ${f.valueType === 'number' ? 'tabular' : ''}"
+                            type=${f.valueType === 'number' ? 'number' : 'text'}
+                            step="any"
                             placeholder="Inherit from model"
                             .value=${
                               val === undefined || val === null
@@ -336,7 +421,12 @@ export class SmUnitEditForm extends LitElement {
                                     ? undefined
                                     : f.valueType === 'number'
                                       ? Number(raw)
-                                      : raw,
+                                      : f.valueType === 'string[]'
+                                        ? raw
+                                            .split(',')
+                                            .map((x) => x.trim())
+                                            .filter(Boolean)
+                                        : raw,
                               };
                             }}
                           />

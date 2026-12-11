@@ -94,13 +94,8 @@ export interface ModelSpecs {
   readonly lensMount?: string;
   readonly frameSize?: string;
 
-  // Cables & Interconnects
+  // Cables & Interconnects (unified physical model)
   readonly interconnect?: InterconnectSpec;
-  readonly connectors?: readonly string[];
-  readonly lengthFt?: number;
-  readonly lengthM?: number;
-  readonly channels?: number;
-  readonly cableType?: string;
 
   // Stands
   readonly standType?: string;

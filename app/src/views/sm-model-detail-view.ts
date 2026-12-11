@@ -8,7 +8,6 @@
  */
 
 import {
-  formatCents,
   formatWeight,
   type AcousticProfileSummary,
   type AttachmentKind,
@@ -17,8 +16,10 @@ import type { AppStateSnapshot, AppStateStore, ModelDetailResponse } from '@stag
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
 import { navigateTo } from '../router.js';
+import './sm-catalog-modals.js';
 import './sm-model-overview-tab.js';
 import './sm-model-specs-tab.js';
+import './sm-model-units-tab.js';
 
 const detailCss = css`
   .hero {
@@ -56,6 +57,9 @@ export class SmModelDetailView extends LitElement {
     detail: { state: true },
     tab: { state: true },
     editing: { state: true },
+    isDirty: { state: true },
+    pendingDiscardAction: { state: true },
+    showAddUnit: { state: true },
     uploading: { state: true },
     confirmDelete: { state: true },
   };
@@ -67,13 +71,25 @@ export class SmModelDetailView extends LitElement {
   private detail: ModelDetailResponse | null = null;
   private tab: 'overview' | 'units' | 'specs' | 'files' = 'overview';
   private editing = false;
+  private isDirty = false;
+  private pendingDiscardAction: (() => void) | null = null;
+  private showAddUnit = false;
   private uploading = false;
   private confirmDelete = false;
 
   protected override updated(changed: Map<string, unknown>): void {
     if (changed.has('modelId') && this.modelId) {
       this.editing = false;
+      this.isDirty = false;
       void this.loadModel();
+    }
+  }
+
+  private guardDiscard(action: () => void): void {
+    if (this.editing && this.isDirty) {
+      this.pendingDiscardAction = action;
+    } else {
+      action();
     }
   }
 
@@ -103,18 +119,6 @@ export class SmModelDetailView extends LitElement {
       this.detail = await this.store.client.getModel(this.modelId);
     } catch (err) {
       this.emitToast(err instanceof Error ? err.message : 'Failed to load model', 'error');
-    }
-  }
-
-  private async handleQuickAddUnit(): Promise<void> {
-    if (!this.detail) return;
-    try {
-      const res = await this.store.client.createUnit({ modelId: this.detail.model.id });
-      await this.store.refreshAll();
-      await this.loadModel();
-      this.emitToast(`Created unit ${res.unit.assetTag}`, 'success');
-    } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to create unit', 'error');
     }
   }
 
@@ -175,7 +179,6 @@ export class SmModelDetailView extends LitElement {
     const { model, units, attachments } = this.detail;
     const s = this.state;
     const cat = s.categories.find((c) => c.id === model.categoryId) ?? null;
-    const locById = new Map(s.locations.map((l) => [l.id, l.name]));
     const bulkPools = s.bulkStock.filter((b) => b.modelId === model.id);
     const acousticAtt = attachments.find(
       (a) => a.kind === 'wss_speaker' && a.metadata?.acousticSummary,
@@ -217,19 +220,36 @@ export class SmModelDetailView extends LitElement {
           this.isAdmin
             ? html`
                 <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
-                  <button
-                    type="button"
-                    class="btn btn-sm ${this.editing ? '' : 'btn-primary'}"
-                    @click=${() => (this.editing = !this.editing)}
-                  >
-                    ${this.editing ? 'Done Editing' : 'Edit Model'}
-                  </button>
+                  ${
+                    !this.editing
+                      ? html`<button
+                          type="button"
+                          class="btn btn-primary btn-sm"
+                          @click=${() => {
+                            this.editing = true;
+                            this.isDirty = false;
+                          }}
+                        >
+                          Edit Model
+                        </button>`
+                      : html`<button
+                          type="button"
+                          class="btn btn-sm"
+                          @click=${() =>
+                            this.guardDiscard(() => {
+                              this.editing = false;
+                              this.isDirty = false;
+                            })}
+                        >
+                          Cancel Editing
+                        </button>`
+                  }
                   ${
                     model.trackingMode === 'serialized'
                       ? html`<button
                           type="button"
                           class="btn btn-sm"
-                          @click=${() => void this.handleQuickAddUnit()}
+                          @click=${() => (this.showAddUnit = true)}
                         >
                           + Add Unit
                         </button>`
@@ -252,14 +272,22 @@ export class SmModelDetailView extends LitElement {
         <button
           type="button"
           class="btn btn-sm ${this.tab === 'overview' ? 'btn-primary' : ''}"
-          @click=${() => (this.tab = 'overview')}
+          @click=${() =>
+            this.guardDiscard(() => {
+              this.tab = 'overview';
+              this.isDirty = false;
+            })}
         >
           Overview
         </button>
         <button
           type="button"
           class="btn btn-sm ${this.tab === 'units' ? 'btn-primary' : ''}"
-          @click=${() => (this.tab = 'units')}
+          @click=${() =>
+            this.guardDiscard(() => {
+              this.tab = 'units';
+              this.isDirty = false;
+            })}
         >
           ${
             model.trackingMode === 'serialized'
@@ -270,14 +298,22 @@ export class SmModelDetailView extends LitElement {
         <button
           type="button"
           class="btn btn-sm ${this.tab === 'specs' ? 'btn-primary' : ''}"
-          @click=${() => (this.tab = 'specs')}
+          @click=${() =>
+            this.guardDiscard(() => {
+              this.tab = 'specs';
+              this.isDirty = false;
+            })}
         >
           AV Specs &amp; Readiness
         </button>
         <button
           type="button"
           class="btn btn-sm ${this.tab === 'files' ? 'btn-primary' : ''}"
-          @click=${() => (this.tab = 'files')}
+          @click=${() =>
+            this.guardDiscard(() => {
+              this.tab = 'files';
+              this.isDirty = false;
+            })}
         >
           Files &amp; Acoustics (${attachments.length})
         </button>
@@ -293,117 +329,36 @@ export class SmModelDetailView extends LitElement {
                 .attachments=${attachments}
                 ?canEdit=${this.isAdmin}
                 ?editing=${this.editing}
-                @sm-cancel-edit=${() => (this.editing = false)}
+                @sm-dirty=${() => (this.isDirty = true)}
+                @sm-cancel-edit=${() =>
+                  this.guardDiscard(() => {
+                    this.editing = false;
+                    this.isDirty = false;
+                  })}
                 @sm-open-tab=${(
                   e: CustomEvent<{ tab: 'overview' | 'units' | 'specs' | 'files' }>,
-                ) => (this.tab = e.detail.tab)}
+                ) =>
+                  this.guardDiscard(() => {
+                    this.tab = e.detail.tab;
+                    this.isDirty = false;
+                  })}
                 @sm-model-saved=${async () => {
                   this.editing = false;
+                  this.isDirty = false;
                   await this.store.refreshAll();
                   await this.loadModel();
                 }}
               ></sm-model-overview-tab>
             `
           : this.tab === 'units'
-            ? model.trackingMode === 'serialized'
-              ? html`
-                  <div class="table-wrap" tabindex="0">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th scope="col">Asset Tag</th>
-                          <th scope="col">Name</th>
-                          <th scope="col">Serial</th>
-                          <th scope="col">Status</th>
-                          <th scope="col">Home Location</th>
-                          ${this.isAdmin ? html`<th scope="col">Purchase Cost</th>` : ''}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        ${units.map(
-                          (u) => html`
-                            <tr
-                              style="cursor:pointer"
-                              @click=${() => navigateTo(`/u/${encodeURIComponent(u.assetTag)}`)}
-                            >
-                              <td class="mono"><strong>${u.assetTag}</strong></td>
-                              <td>${u.name ?? '—'}</td>
-                              <td class="mono">${u.serial ?? '—'}</td>
-                              <td>
-                                <span
-                                  class="badge ${
-                                    u.status === 'available'
-                                      ? 'badge-success'
-                                      : u.status === 'needs_repair'
-                                        ? 'badge-warning'
-                                        : 'badge-danger'
-                                  }"
-                                  >${u.status}</span
-                                >
-                              </td>
-                              <td>
-                                ${u.homeLocationId ? (locById.get(u.homeLocationId) ?? '—') : '—'}
-                              </td>
-                              ${
-                                this.isAdmin
-                                  ? html`<td class="tabular">
-                                      ${
-                                        u.purchaseCostCents !== null
-                                          ? formatCents(u.purchaseCostCents, s.instanceCurrency)
-                                          : '—'
-                                      }
-                                    </td>`
-                                  : ''
-                              }
-                            </tr>
-                          `,
-                        )}
-                        ${
-                          units.length === 0
-                            ? html`<tr>
-                                <td
-                                  colspan="6"
-                                  style="text-align:center;color:var(--sm-text-muted)"
-                                >
-                                  No serialized units for this model yet.
-                                </td>
-                              </tr>`
-                            : ''
-                        }
-                      </tbody>
-                    </table>
-                  </div>
-                `
-              : html`
-                  <div class="card">
-                    <div
-                      style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.6rem"
-                    >
-                      <strong>Bulk Stock Pools</strong>
-                      <button type="button" class="btn btn-sm" @click=${() => navigateTo('/bulk')}>
-                        Manage in Bulk Stock →
-                      </button>
-                    </div>
-                    ${bulkPools.map(
-                      (b) => html`
-                        <div
-                          style="display:flex;justify-content:space-between;padding:0.45rem 0;border-bottom:1px solid var(--sm-border)"
-                        >
-                          <span>
-                            ${
-                              b.locationId
-                                ? locById.get(b.locationId)
-                                : b.containerUnitId
-                                  ? `Container ${b.containerUnitId}`
-                                  : 'Unassigned'
-                            }
-                          </span>
-                          <strong class="tabular">${b.quantity} qty</strong>
-                        </div>
-                      `,
-                    )}
-                  </div>
-                `
+            ? html`
+                <sm-model-units-tab
+                  .state=${s}
+                  .model=${model}
+                  .units=${units}
+                  ?isAdmin=${this.isAdmin}
+                ></sm-model-units-tab>
+              `
             : this.tab === 'specs'
               ? html`
                   <sm-model-specs-tab
@@ -413,10 +368,15 @@ export class SmModelDetailView extends LitElement {
                     .category=${cat}
                     ?canEdit=${this.isAdmin}
                     ?editing=${this.editing}
-                    @sm-start-edit=${() => (this.editing = true)}
-                    @sm-cancel-edit=${() => (this.editing = false)}
+                    @sm-dirty=${() => (this.isDirty = true)}
+                    @sm-cancel-edit=${() =>
+                      this.guardDiscard(() => {
+                        this.editing = false;
+                        this.isDirty = false;
+                      })}
                     @sm-model-saved=${async () => {
                       this.editing = false;
+                      this.isDirty = false;
                       await this.store.refreshAll();
                       await this.loadModel();
                     }}
@@ -469,6 +429,29 @@ export class SmModelDetailView extends LitElement {
                   </div>
                 `
       }
+
+      <sm-catalog-modals
+        .store=${this.store}
+        .state=${s}
+        ?openUnit=${this.showAddUnit}
+        defaultUnitModelId=${model.id}
+        @sm-modals-close=${() => (this.showAddUnit = false)}
+        @sm-unit-created=${() => void this.loadModel()}
+      ></sm-catalog-modals>
+
+      <sm-confirm-dialog
+        heading="Discard unsaved changes?"
+        message="You have unsaved edits on this model. Leaving edit mode will discard them."
+        confirm-label="Discard"
+        danger
+        ?open=${this.pendingDiscardAction !== null}
+        @sm-cancel=${() => (this.pendingDiscardAction = null)}
+        @sm-confirm=${() => {
+          const fn = this.pendingDiscardAction;
+          this.pendingDiscardAction = null;
+          fn?.();
+        }}
+      ></sm-confirm-dialog>
 
       <sm-confirm-dialog
         heading="Archive or Delete Model?"

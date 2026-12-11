@@ -118,6 +118,40 @@ export class SmModelSpecsTab extends LitElement {
     return html`
       <div style="display:flex;flex-direction:column;gap:1rem">
         ${
+          isEditing
+            ? html`
+                <div
+                  class="card"
+                  style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;padding:0.65rem 0.9rem;position:sticky;top:0.5rem;z-index:5;background:var(--sm-surface)"
+                >
+                  <span style="font-size:0.88rem;font-weight:600">
+                    Editing AV Specs, Ports &amp; Readiness
+                  </span>
+                  <div style="display:flex;gap:0.45rem">
+                    <button
+                      type="button"
+                      class="btn btn-sm"
+                      @click=${() =>
+                        this.dispatchEvent(
+                          new CustomEvent('sm-cancel-edit', { bubbles: true, composed: true }),
+                        )}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-primary btn-sm"
+                      ?disabled=${this.saving}
+                      @click=${() => void this.handleSave()}
+                    >
+                      ${this.saving ? 'Saving…' : 'Save Specs & Rules'}
+                    </button>
+                  </div>
+                </div>
+              `
+            : ''
+        }
+        ${
           schemaKey === 'cable' || this.draftInterconnect
             ? html`
                 <section class="card">
@@ -131,191 +165,157 @@ export class SmModelSpecsTab extends LitElement {
                     .value=${this.draftInterconnect}
                     .signalTypes=${s.signalTypes}
                     .connectorTypes=${s.connectorTypes}
+                    unitSystem=${s.unitSystem}
                     @sm-change=${(e: CustomEvent<{ interconnect: InterconnectSpec }>) => {
                       this.draftInterconnect = e.detail.interconnect;
-                      this.draftSpecs = {
-                        ...this.draftSpecs,
-                        lengthFt: e.detail.interconnect.lengthFt ?? undefined,
-                        lengthM: e.detail.interconnect.lengthM ?? undefined,
-                      };
+                      this.dispatchEvent(
+                        new CustomEvent('sm-dirty', { bubbles: true, composed: true }),
+                      );
                     }}
                   ></sm-interconnect-editor>
                 </section>
               `
             : ''
         }
+        ${
+          schemaKey !== 'cable'
+            ? html` <section class="card">
+                <div
+                  style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem"
+                >
+                  <h2 style="margin:0;font-size:1.05rem">
+                    Structured AV Specs
+                    ${schema ? html`<span class="badge">${schema.label}</span>` : ''}
+                  </h2>
+                </div>
 
-        <section class="card">
-          <div
-            style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem"
-          >
-            <h2 style="margin:0;font-size:1.05rem">
-              Structured AV Specs ${schema ? html`<span class="badge">${schema.label}</span>` : ''}
-            </h2>
-            ${
-              isEditing
-                ? html`
-                    <div style="display:flex;gap:0.45rem">
-                      <button
-                        type="button"
-                        class="btn btn-sm"
-                        @click=${() =>
-                          this.dispatchEvent(
-                            new CustomEvent('sm-cancel-edit', { bubbles: true, composed: true }),
-                          )}
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        class="btn btn-primary btn-sm"
-                        ?disabled=${this.saving}
-                        @click=${() => void this.handleSave()}
-                      >
-                        ${this.saving ? 'Saving…' : 'Save Specs & Rules'}
-                      </button>
-                    </div>
-                  `
-                : this.canEdit
-                  ? html`<button
-                      type="button"
-                      class="btn btn-sm"
-                      @click=${() =>
-                        this.dispatchEvent(
-                          new CustomEvent('sm-start-edit', { bubbles: true, composed: true }),
-                        )}
-                    >
-                      Edit Specs
-                    </button>`
-                  : ''
-            }
-          </div>
-
-          ${
-            !schema
-              ? html`<p style="margin:0;color:var(--sm-text-muted);font-size:0.88rem">
-                  This category does not have a specialized AV spec schema. Assign a schema key in
-                  Taxonomy to enable typed fields.
-                </p>`
-              : !isEditing
-                ? html`
-                    <div class="kv-grid">
-                      ${schema.fields.map((f) => {
-                        const val = this.draftSpecs[f.key];
-                        const formatted =
-                          val === undefined || val === null || val === ''
-                            ? '—'
-                            : Array.isArray(val)
-                              ? val.join(', ')
-                              : typeof val === 'boolean'
-                                ? val
-                                  ? 'Yes'
-                                  : 'No'
-                                : String(val);
-                        return html`
-                          <div>
-                            <div class="kv-label">${f.label}</div>
-                            <div style="font-size:0.9rem;font-weight:500">${formatted}</div>
-                          </div>
-                        `;
-                      })}
-                    </div>
-                  `
-                : html`
-                    <div class="form-grid">
-                      ${schema.fields.map((f) => {
-                        const val = this.draftSpecs[f.key];
-                        if (f.allowedValues && f.allowedValues.length > 0) {
-                          return html`
-                            <div class="field">
-                              <label for="spec-${f.key}">${f.label}</label>
-                              <select
-                                id="spec-${f.key}"
-                                class="select"
-                                .value=${val === undefined || val === null ? '' : String(val)}
-                                @change=${(e: Event) => {
-                                  const next = (e.target as HTMLSelectElement).value;
-                                  this.draftSpecs = {
-                                    ...this.draftSpecs,
-                                    [f.key]: next || undefined,
-                                  };
-                                }}
-                              >
-                                <option
-                                  value=""
-                                  ?selected=${val === undefined || val === null || val === ''}
-                                >
-                                  — Unset —
-                                </option>
-                                ${f.allowedValues.map(
-                                  (ev) =>
-                                    html`<option value=${ev} ?selected=${String(val) === ev}>
-                                      ${ev}
-                                    </option>`,
-                                )}
-                              </select>
-                            </div>
-                          `;
-                        }
-                        if (f.valueType === 'boolean') {
-                          return html`
-                            <label
-                              style="display:flex;align-items:center;gap:0.5rem;padding-top:1.4rem;font-weight:500"
-                            >
-                              <input
-                                type="checkbox"
-                                .checked=${Boolean(val)}
-                                @change=${(e: Event) => {
-                                  this.draftSpecs = {
-                                    ...this.draftSpecs,
-                                    [f.key]: (e.target as HTMLInputElement).checked,
-                                  };
-                                }}
-                              />
-                              ${f.label}
-                            </label>
-                          `;
-                        }
-                        return html`
-                          <div class="field">
-                            <label for="spec-${f.key}">${f.label}</label>
-                            <input
-                              id="spec-${f.key}"
-                              class="input ${f.valueType === 'number' ? 'tabular' : ''}"
-                              type=${f.valueType === 'number' ? 'number' : 'text'}
-                              step="any"
-                              .value=${
-                                val === undefined || val === null
-                                  ? ''
+                ${
+                  !schema
+                    ? html`<p style="margin:0;color:var(--sm-text-muted);font-size:0.88rem">
+                        This category does not have a specialized AV spec schema. Assign a schema
+                        key in Taxonomy to enable typed fields.
+                      </p>`
+                    : !isEditing
+                      ? html`
+                          <div class="kv-grid">
+                            ${schema.fields.map((f) => {
+                              const val = this.draftSpecs[f.key];
+                              const formatted =
+                                val === undefined || val === null || val === ''
+                                  ? '—'
                                   : Array.isArray(val)
                                     ? val.join(', ')
-                                    : String(val)
-                              }
-                              @input=${(e: Event) => {
-                                const raw = (e.target as HTMLInputElement).value;
-                                this.draftSpecs = {
-                                  ...this.draftSpecs,
-                                  [f.key]:
-                                    raw === ''
-                                      ? undefined
-                                      : f.valueType === 'number'
-                                        ? Number(raw)
-                                        : f.valueType === 'string[]'
-                                          ? raw
-                                              .split(',')
-                                              .map((x) => x.trim())
-                                              .filter(Boolean)
-                                          : raw,
-                                };
-                              }}
-                            />
+                                    : typeof val === 'boolean'
+                                      ? val
+                                        ? 'Yes'
+                                        : 'No'
+                                      : String(val);
+                              return html`
+                                <div>
+                                  <div class="kv-label">${f.label}</div>
+                                  <div style="font-size:0.9rem;font-weight:500">${formatted}</div>
+                                </div>
+                              `;
+                            })}
                           </div>
-                        `;
-                      })}
-                    </div>
-                  `
-          }
-        </section>
+                        `
+                      : html`
+                          <div class="form-grid">
+                            ${schema.fields.map((f) => {
+                              const val = this.draftSpecs[f.key];
+                              if (f.allowedValues && f.allowedValues.length > 0) {
+                                return html`
+                                  <div class="field">
+                                    <label for="spec-${f.key}">${f.label}</label>
+                                    <select
+                                      id="spec-${f.key}"
+                                      class="select"
+                                      .value=${val === undefined || val === null ? '' : String(val)}
+                                      @change=${(e: Event) => {
+                                        const next = (e.target as HTMLSelectElement).value;
+                                        this.draftSpecs = {
+                                          ...this.draftSpecs,
+                                          [f.key]: next || undefined,
+                                        };
+                                      }}
+                                    >
+                                      <option
+                                        value=""
+                                        ?selected=${val === undefined || val === null || val === ''}
+                                      >
+                                        — Unset —
+                                      </option>
+                                      ${f.allowedValues.map(
+                                        (ev) =>
+                                          html`<option value=${ev} ?selected=${String(val) === ev}>
+                                            ${ev}
+                                          </option>`,
+                                      )}
+                                    </select>
+                                  </div>
+                                `;
+                              }
+                              if (f.valueType === 'boolean') {
+                                return html`
+                                  <label
+                                    style="display:flex;align-items:center;gap:0.5rem;padding-top:1.4rem;font-weight:500"
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      .checked=${Boolean(val)}
+                                      @change=${(e: Event) => {
+                                        this.draftSpecs = {
+                                          ...this.draftSpecs,
+                                          [f.key]: (e.target as HTMLInputElement).checked,
+                                        };
+                                      }}
+                                    />
+                                    ${f.label}
+                                  </label>
+                                `;
+                              }
+                              return html`
+                                <div class="field">
+                                  <label for="spec-${f.key}">${f.label}</label>
+                                  <input
+                                    id="spec-${f.key}"
+                                    class="input ${f.valueType === 'number' ? 'tabular' : ''}"
+                                    type=${f.valueType === 'number' ? 'number' : 'text'}
+                                    step="any"
+                                    .value=${
+                                      val === undefined || val === null
+                                        ? ''
+                                        : Array.isArray(val)
+                                          ? val.join(', ')
+                                          : String(val)
+                                    }
+                                    @input=${(e: Event) => {
+                                      const raw = (e.target as HTMLInputElement).value;
+                                      this.draftSpecs = {
+                                        ...this.draftSpecs,
+                                        [f.key]:
+                                          raw === ''
+                                            ? undefined
+                                            : f.valueType === 'number'
+                                              ? Number(raw)
+                                              : f.valueType === 'string[]'
+                                                ? raw
+                                                    .split(',')
+                                                    .map((x) => x.trim())
+                                                    .filter(Boolean)
+                                                : raw,
+                                      };
+                                    }}
+                                  />
+                                </div>
+                              `;
+                            })}
+                          </div>
+                        `
+                }
+              </section>`
+            : ''
+        }
 
         <sm-model-ports-panel
           .ports=${this.draftPorts}
