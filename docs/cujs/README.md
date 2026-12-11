@@ -135,7 +135,7 @@ npm run build:app && npm run docs:cujs
 ## CUJ-8 — Event Planning, Creation, Readiness, Waivers & Container Exclusions (`/events`, `/events/:id`)
 
 1. **Events & Pack Lists** (`/events`) lists upcoming events with kind filter (`All kinds`), dates, venues, clients, status badges, **Duplicate**, and **+ New Event**.
-2. Clicking **+ New Event** opens the creation modal supporting Gig, Rental, Loan, and Repair event kinds.
+2. Clicking **+ New Event** opens the creation modal supporting Gig, Loan, and Repair event kinds.
 3. Opening **Civic Center Summer Gala** shows the formatted window, venue, address, client, contact, and crew notes alongside **Edit Event**, **Import WSS**, **Export WSS**, **Pin Offline**, and **Print Pack Sheet**, plus Gear List, **Cable & RF Readiness**, **Availability & Conflicts** (including live detection of the newly reported `00002` blocking issue), and **Container Children & Exclusions**.
 4. Clicking **Edit Event** opens the full metadata & crew notes editor.
 5. Clicking **Waive (House)** on `Speaker Stand` resolves the shortfall with `Waived 2 (house)` + **Clear Waiver**, and clicking **Exclude** on broken `00012 (EW-D Ch 2)` removes it from this event's pack list without unmounting it from `RF Rack A`.
@@ -198,7 +198,7 @@ npm run build:app && npm run docs:cujs
 2. **Taxonomy → Locations → Merge & Delete** opens the safe destination-picker modal to reassign units and merge bulk pools before deleting an in-use location.
 3. **Taxonomy → Connector Types** provides search & family filtering, an inline `warn` compatibility legend, and an **Edit Connector** modal (`trs-6.35-m`) powered by `<sm-connector-multi-picker>` for both `Mates With` and `Warning Mates With`.
 4. **Insurance & Valuation** documents the bulk replacement-value fallback alongside Purchase Cost, Replacement Value, Missing Cost Audit, CSV export, and print.
-5. **AI Enrichment Review Queue** provides per-field `Apply` checkboxes wired to `approvedFields`, friendly field labels, clickable model links, and 1-click **Approve All** / **Approve Selected**.
+5. **AI Enrichment Review Queue** provides per-field `Apply` checkboxes wired to `approvedFields`, friendly field labels, clickable model links, and 1-click **Approve All** (or **Approve Selected** when only a subset of fields is checked).
 
 ![CUJ-11a Taxonomy Categories](images/cuj11-taxonomy-categories.png)
 
