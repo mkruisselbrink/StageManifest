@@ -243,12 +243,8 @@ export class SmEventPackUnits extends LitElement {
         const descendants = collectSubtree(a.unitId);
         const remainingToPack = descendants.filter((d) => !d.packedAt);
         const remainingToReturn = descendants.filter((d) => d.packedAt !== null && !d.returnedAt);
-        const showPackContents =
-          this.canPack && descendants.length > 0 && (!a.packedAt || remainingToPack.length > 0);
-        const showReturnContents =
-          this.canReturn &&
-          descendants.length > 0 &&
-          ((a.packedAt !== null && !a.returnedAt) || remainingToReturn.length > 0);
+        const showPackContents = this.canPack && remainingToPack.length > 0;
+        const showReturnContents = this.canReturn && remainingToReturn.length > 0;
 
         return html`
           <div class="item-row ${nested ? 'nested' : ''}">

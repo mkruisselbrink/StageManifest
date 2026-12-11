@@ -150,34 +150,26 @@ export class SmModelPortsPanel extends LitElement {
                           Bidirectional
                         </option>
                       </select>
-                      <select
-                        class="select"
-                        aria-label="Port connector type"
+                      <sm-connector-picker
+                        accessible-label="Port connector type"
+                        placeholder="Connector type…"
+                        .allowEmpty=${false}
+                        .connectorTypes=${this.connectorTypes}
                         .value=${this.newConn}
-                        @change=${(e: Event) =>
-                          (this.newConn = (e.target as HTMLSelectElement).value)}
-                      >
-                        ${this.connectorTypes.map(
-                          (c) =>
-                            html`<option value=${c.id} ?selected=${c.id === this.newConn}>
-                              ${c.label}
-                            </option>`,
-                        )}
-                      </select>
-                      <select
-                        class="select"
-                        aria-label="Port signal type"
+                        @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+                          if (e.detail.value) this.newConn = e.detail.value;
+                        }}
+                      ></sm-connector-picker>
+                      <sm-signal-picker
+                        accessible-label="Port signal type"
+                        placeholder="Signal type…"
+                        .allowEmpty=${false}
+                        .signalTypes=${this.signalTypes}
                         .value=${this.newSig}
-                        @change=${(e: Event) =>
-                          (this.newSig = (e.target as HTMLSelectElement).value)}
-                      >
-                        ${this.signalTypes.map(
-                          (s) =>
-                            html`<option value=${s.id} ?selected=${s.id === this.newSig}>
-                              ${s.label}
-                            </option>`,
-                        )}
-                      </select>
+                        @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+                          if (e.detail.value) this.newSig = e.detail.value;
+                        }}
+                      ></sm-signal-picker>
                       <input
                         class="input tabular"
                         type="number"

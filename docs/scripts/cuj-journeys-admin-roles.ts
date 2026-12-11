@@ -3,11 +3,15 @@
 
 /**
  * Automated verification & screenshot steps for CUJ-10 through CUJ-12
- * (RF Overview, Maintenance Issues + Resolve loop, Taxonomy Categories /
- * Hierarchical Locations Merge / Connectors Edit, Valuation, Enrichment partial
- * Approve Selected, Settings scoped API tokens + Full Admin caution, Real Sign
- * Out -> Crew RBAC, Crew Report Issue, Crew Pack N2 Blocking Issue Override
- * modal, Mobile 390x844 Pack + Native Nav Drawer + Unit Detail, Dark Mode).
+ * (RF Overview, Maintenance Issues Open default + Resolve Issue modal with
+ * Resolution Notes & unit recovery + Reopen, Taxonomy Categories / REAL
+ * Hierarchical Location Merge with child reparenting / Connectors Edit,
+ * Valuation with inline Missing Cost Audit, AI Enrichment partial Approve
+ * Selected live submission, Settings Metric persistence + Token Mint & Revoke,
+ * Real Sign Out -> Crew RBAC incl. Order #/Purchase Date hiding + Crew Change
+ * Password round-trip + Crew Report Issue + Crew Pack N2 Override modal,
+ * Mobile 390x844 compact 1-row topbar / expandable scanner / Nav Drawer / Unit
+ * Detail, Dark Mode Dashboard + Pack Mode).
  */
 
 import { expect } from '@playwright/test';
@@ -15,10 +19,10 @@ import type { CujRunnerContext } from './cuj-journeys-inventory.js';
 
 /** Executes CUJ-10 through CUJ-12 with real mutating UI interactions. */
 export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void> {
-  const { page, baseUrl, snap } = c;
+  const { page, baseUrl, db, snap } = c;
   const nav = () => page.getByLabel('Primary navigation');
 
-  // CUJ-10: RF Overview + Maintenance Issues (open + real Resolve -> Resolved filter)
+  // CUJ-10: RF Overview + Maintenance Issues (Open default -> Resolve Issue modal -> Resolved tab)
   await nav()
     .getByRole('button', { name: /RF Overview/ })
     .click();
@@ -29,14 +33,30 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
     .getByRole('button', { name: /^Issues/ })
     .click();
   await page.getByRole('heading', { name: /Maintenance & Issues/ }).waitFor();
+  await expect(page.getByRole('button', { name: 'Open (2)' })).toHaveClass(/btn-primary/);
   await snap('cuj10-issues');
 
-  await page.getByRole('button', { name: 'Resolve', exact: true }).first().click();
+  // Click Resolve on 00002 -> opens Resolve Issue modal with pre-checked 'Also mark unit Available'
+  const ev2IssueRow = page.locator('tr', { hasText: '00002' });
+  await ev2IssueRow.getByRole('button', { name: 'Resolve', exact: true }).click();
+  await page.getByRole('heading', { name: 'Resolve Issue' }).waitFor();
+  await expect(page.getByLabel(/Also mark unit Available/)).toBeChecked();
+  await page
+    .getByLabel('Resolution Notes (optional)')
+    .fill('Replaced HF compression driver diaphragm and verified sweep clean.');
+  await snap('cuj10-issue-resolve-modal');
+  await page.getByRole('button', { name: 'Resolve Issue', exact: true }).click();
+  await page.getByRole('heading', { name: 'Resolve Issue' }).waitFor({ state: 'hidden' });
+  expect(
+    db.get<{ status: string }>(`SELECT status FROM asset_units WHERE id = 'u-ev2'`)?.status,
+  ).toBe('available');
   await expect(page.getByRole('button', { name: 'Resolved (1)' })).toBeVisible();
   await page.getByRole('button', { name: 'Resolved (1)' }).click();
+  await expect(page.getByText(/Replaced HF compression driver/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reopen' })).toBeVisible();
   await snap('cuj10-issues-resolved');
 
-  // CUJ-11: Taxonomy (Categories, Hierarchical Locations Merge, Connectors + Edit), Valuation, Enrichment
+  // CUJ-11: Taxonomy (Categories, REAL Hierarchical Location Merge + child reparenting, Connectors)
   await nav()
     .getByRole('button', { name: /Taxonomy/ })
     .click();
@@ -46,10 +66,53 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
 
   await page.getByRole('button', { name: /Locations/ }).click();
   await expect(page.getByText(/↳/)).toBeVisible();
-  await page.getByRole('button', { name: 'Merge & Delete' }).first().click();
+  // Create temporary parent + nested child location to verify REAL Merge & Delete reparenting (R3-P0-4)
+  await page.getByLabel('New location name').fill('Staging Bay');
+  await page.getByRole('combobox', { name: 'Parent Location (optional)' }).click();
+  await page
+    .getByRole('listbox', { name: 'Parent Location (optional)' })
+    .getByRole('option', { name: 'Main Warehouse', exact: true })
+    .click();
+  await page.getByRole('button', { name: '+ Add' }).click();
+  await expect(page.getByText('Staging Bay', { exact: true })).toBeVisible();
+
+  await page.getByLabel('New location name').fill('Staging Shelf');
+  await page.getByRole('combobox', { name: 'Parent Location (optional)' }).click();
+  await page
+    .getByRole('listbox', { name: 'Parent Location (optional)' })
+    .getByRole('option', { name: /Staging Bay/ })
+    .click();
+  await page.getByRole('button', { name: '+ Add' }).click();
+  await expect(page.getByText('Staging Shelf', { exact: true })).toBeVisible();
+
+  const stagingBayRow = page.locator('tr', { hasText: 'Staging Bay' });
+  await stagingBayRow.getByRole('button', { name: 'Merge & Delete' }).click();
   await page.getByRole('heading', { name: /Merge & Delete/ }).waitFor();
+  await expect(
+    page.locator('sm-modal[open]').getByText('1 sub-location', { exact: true }),
+  ).toBeVisible();
+  await page.getByRole('combobox', { name: 'Merge into Location' }).click();
+  await page
+    .getByRole('listbox', { name: 'Merge into Location' })
+    .getByRole('option', { name: 'Main Warehouse', exact: true })
+    .click();
   await snap('cuj11-taxonomy-location-merge');
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page
+    .locator('sm-modal[open]')
+    .getByRole('button', { name: 'Merge & Delete', exact: true })
+    .click();
+  await page.getByRole('heading', { name: /Merge & Delete/ }).waitFor({ state: 'hidden' });
+  await expect(page.getByText('Staging Bay', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Staging Shelf', { exact: true })).toBeVisible();
+  // Clean up Staging Shelf via confirmed Delete
+  const shelfRow = page.locator('tr', { hasText: 'Staging Shelf' });
+  await shelfRow.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByRole('heading', { name: /Delete Taxonomy Entry/ }).waitFor();
+  await page
+    .locator('sm-confirm-dialog[open]')
+    .getByRole('button', { name: 'Delete', exact: true })
+    .click();
+  await expect(page.getByText('Staging Shelf', { exact: true })).toHaveCount(0);
 
   await page.getByRole('button', { name: /Connector Types/ }).click();
   await snap('cuj11-taxonomy-connectors');
@@ -61,27 +124,38 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
   await snap('cuj11-taxonomy-connector-edit');
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
 
+  // Valuation (inline Missing Cost Audit + Totals row)
   await nav()
     .getByRole('button', { name: /Valuation/ })
     .click();
   await page.getByRole('heading', { name: /Valuation/ }).waitFor();
+  await expect(page.getByRole('heading', { name: /Missing Cost Audit/ })).toBeVisible();
   await snap('cuj11-valuation');
 
+  // AI Enrichment — partial selection + REAL Approve Selected submission!
   await nav()
     .getByRole('button', { name: /Enrichment/ })
     .click();
   await page.getByRole('heading', { name: /Enrichment/ }).waitFor();
-  // Uncheck one proposed field to verify partial Approve Selected (1 of 2) & humanized values
-  await page.getByRole('checkbox').first().uncheck();
+  // Uncheck the first field checkbox (index 1 because index 0 is the Select-All header checkbox)
+  await page.locator('tbody input[type="checkbox"]').first().uncheck();
   await expect(page.getByRole('button', { name: /Approve Selected \(1 of 2\)/ })).toBeVisible();
   await expect(page.getByText('XLR 3-pin Male (xlr-3m)')).toBeVisible();
   await snap('cuj11-enrichment');
+  await page.getByRole('button', { name: /Approve Selected \(1 of 2\)/ }).click();
+  await expect(page.getByText(/No pending AI enrichment proposals/)).toBeVisible();
 
-  // CUJ-12a: Settings (Change Password + Live Scoped API Token Mint + Full Admin caution)
+  // CUJ-12a: Settings (Metric persistence + Live Scoped API Token Mint, Full Admin caution & Revoke)
   await nav()
     .getByRole('button', { name: /Settings/ })
     .click();
   await page.getByRole('heading', { name: /Settings/ }).waitFor();
+  await page.getByLabel('Measurement Units').selectOption('metric');
+  await page.reload();
+  await page.getByRole('heading', { name: /Settings/ }).waitFor();
+  await expect(page.getByLabel('Measurement Units')).toHaveValue('metric');
+  await page.getByLabel('Measurement Units').selectOption('imperial');
+
   await page.getByLabel('Token Name').fill('Claude MCP');
   await page.getByRole('button', { name: 'Mint Token' }).click();
   await page.getByText('Copy now (shown once):').waitFor();
@@ -90,6 +164,14 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
   await expect(page.getByText(/unrestricted access/i)).toBeVisible();
   await snap('cuj12-settings');
   await page.getByLabel('Full Admin').uncheck();
+  await page.getByRole('button', { name: 'Dismiss', exact: true }).click();
+  await page.getByRole('button', { name: 'Revoke' }).first().click();
+  await page.getByRole('heading', { name: /Revoke API Token/ }).waitFor();
+  await page
+    .locator('sm-confirm-dialog[open]')
+    .getByRole('button', { name: 'Revoke Token', exact: true })
+    .click();
+  await expect(page.getByText('Revoked', { exact: true }).first()).toBeVisible();
 
   // CUJ-12b: REAL Sign Out from /settings -> route resets to / -> Crew Sign In
   await page.getByRole('button', { name: 'Sign out' }).click();
@@ -106,12 +188,14 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
   await page.getByRole('heading', { name: 'Inventory Dashboard' }).waitFor();
   expect(new URL(page.url()).pathname).toBe('/');
 
-  // CUJ-12c: Crew Unit Detail (Report Issue live as crew; Edit/Delete/Costs hidden)
+  // CUJ-12c: Crew Unit Detail (Report Issue live as crew; Edit/Delete/Costs/Order #/Purchase Date hidden)
   await page.goto(`${baseUrl}/u/00001`);
   await page.getByRole('heading', { name: '00001' }).waitFor();
   await expect(page.getByRole('button', { name: '+ Report Issue' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Edit Unit' })).toHaveCount(0);
   await expect(page.getByText('Purchase Cost')).toHaveCount(0);
+  await expect(page.getByText('Order #')).toHaveCount(0);
+  await expect(page.getByText('Purchase Date')).toHaveCount(0);
   await page.getByRole('button', { name: '+ Report Issue' }).click();
   await page.getByLabel('Issue Title').fill('Minor scuff on grill corner');
   await page.getByLabel('Severity').selectOption('info');
@@ -119,13 +203,18 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
   await expect(page.getByText('Minor scuff on grill corner', { exact: true })).toBeVisible();
   await snap('cuj12-crew-unit-detail');
 
-  // CUJ-12d: Crew Settings
+  // CUJ-12d: Crew Settings (single-column + REAL Change Password verification)
   await nav()
     .getByRole('button', { name: /Settings/ })
     .click();
   await page.getByRole('heading', { name: 'Change Password' }).waitFor();
   await expect(page.getByRole('heading', { name: /API Tokens/ })).toHaveCount(0);
   await snap('cuj12-crew-settings');
+  await page.getByLabel('Current Password').fill('crew-pass-123');
+  await page.getByLabel('New Password (min 8 characters)').fill('crew-pass-456');
+  await page.getByLabel('Confirm New Password').fill('crew-pass-456');
+  await page.getByRole('button', { name: 'Update Password' }).click();
+  await page.getByText('Password updated successfully').waitFor();
 
   // CUJ-12e: Crew Event Pack Mode (admin controls hidden + N2 Blocking Issue Override modal)
   await nav()
@@ -151,9 +240,13 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
   await snap('cuj12-crew-override-modal');
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
 
-  // CUJ-12f: Mobile Viewport (390x844) Pack Mode, Native Nav Drawer & Mobile Unit Detail
+  // CUJ-12f: Mobile Viewport (390x844) 1-row sticky topbar, expandable scan, Nav Drawer & Unit Detail
   await page.setViewportSize({ width: 390, height: 844 });
   await snap('cuj12-mobile-pack');
+  // Verify compact mobile search toggle expands global scanner cleanly
+  await page.getByRole('button', { name: 'Search or scan asset tag' }).click();
+  await expect(page.locator('header.topbar').getByRole('searchbox')).toBeVisible();
+  await page.getByRole('button', { name: 'Search or scan asset tag' }).click();
 
   await page.getByRole('button', { name: 'Open navigation menu' }).click();
   await page.locator('dialog#mobile-nav-drawer[open]').waitFor();

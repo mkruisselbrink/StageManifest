@@ -5,7 +5,7 @@
  * Location hierarchy formatting and session-scoped default home location helpers.
  */
 
-import type { Location } from '@stagemanifest/core';
+import type { AssetUnit, Location } from '@stagemanifest/core';
 
 const LAST_LOCATION_STORAGE_KEY = 'sm-last-location-id';
 
@@ -82,4 +82,19 @@ export function getDefaultHomeLocationId(locations: readonly Location[]): string
     .sort((a, b) => a.name.localeCompare(b.name));
   if (roots.length > 0) return roots[0]!.id;
   return [...locations].sort((a, b) => a.name.localeCompare(b.name))[0]!.id;
+}
+
+/** Walks up a unit's parent container chain to find the inherited `homeLocationId`. */
+export function resolveInheritedLocationId(
+  parentUnitId: string | null | undefined,
+  unitsById: ReadonlyMap<string, AssetUnit>,
+): string {
+  const seen = new Set<string>();
+  let cur = parentUnitId ? unitsById.get(parentUnitId) : undefined;
+  while (cur && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    if (!cur.parentUnitId) return cur.homeLocationId ?? '';
+    cur = unitsById.get(cur.parentUnitId);
+  }
+  return '';
 }

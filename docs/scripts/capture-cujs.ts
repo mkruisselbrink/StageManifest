@@ -27,6 +27,7 @@ async function main(): Promise<void> {
     DATA_DIR: tmpDir,
     STATIC_DIR: path.resolve(process.cwd(), 'app/dist'),
     PUBLIC_ORIGIN: 'http://127.0.0.1',
+    INSTANCE_TIMEZONE: 'America/Los_Angeles',
   });
   const handle = createAppServer(config, { quiet: true });
   const started = await handle.start();
@@ -48,8 +49,13 @@ async function main(): Promise<void> {
       await page.screenshot({ path: path.join(OUT_DIR, `${name}.png`) });
       shotCount += 1;
     };
+    const snapFull = async (name: string) => {
+      await page.waitForTimeout(240);
+      await page.screenshot({ path: path.join(OUT_DIR, `${name}.png`), fullPage: true });
+      shotCount += 1;
+    };
 
-    const runnerCtx = { page, baseUrl: started.url, db: handle.db, snap };
+    const runnerCtx = { page, baseUrl: started.url, db: handle.db, snap, snapFull };
     await runInventoryJourneys(runnerCtx);
     await runEventLifecycleJourneys(runnerCtx, ctx);
     await runAdminAndRoleJourneys(runnerCtx);

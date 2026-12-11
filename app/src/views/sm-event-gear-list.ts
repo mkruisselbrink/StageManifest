@@ -199,6 +199,7 @@ export class SmEventGearList extends LitElement {
                   style="display:grid;grid-template-columns:1fr 72px auto;gap:0.45rem;margin-bottom:0.75rem;align-items:end"
                 >
                   <sm-model-picker
+                    accessible-label="Choose equipment model"
                     .models=${s.models}
                     .value=${this.pickModelId}
                     placeholder="Choose equipment model…"
@@ -232,6 +233,7 @@ export class SmEventGearList extends LitElement {
                           style="display:grid;grid-template-columns:1fr auto;gap:0.45rem;margin-bottom:0.75rem;align-items:end"
                         >
                           <sm-kit-picker
+                            accessible-label="Apply kit"
                             .kits=${s.kits}
                             .value=${this.pickKitId}
                             placeholder="Apply a gear kit…"

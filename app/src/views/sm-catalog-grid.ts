@@ -48,9 +48,13 @@ export function renderCatalogCardGrid(params: {
               ></sm-thumbnail>
               <div style="min-width:0">
                 <strong style="display:block">${m.name}</strong>
-                <span style="font-size:0.82rem;color:var(--sm-text-muted)">
-                  ${mfr ?? catById.get(m.categoryId)?.name ?? ''}
-                </span>
+                ${
+                  mfr || m.modelNumber
+                    ? html`<span style="font-size:0.82rem;color:var(--sm-text-muted)">
+                        ${[mfr, m.modelNumber].filter(Boolean).join(' · ')}
+                      </span>`
+                    : ''
+                }
               </div>
             </div>
             <div style="display:flex;gap:0.4rem;flex-wrap:wrap" class="tabular">

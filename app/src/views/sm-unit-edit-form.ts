@@ -20,7 +20,7 @@ import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
 import { formatSpecValue } from '../formatters.js';
-import { rememberLastLocationId } from '../location-helpers.js';
+import { rememberLastLocationId, resolveInheritedLocationId } from '../location-helpers.js';
 
 const formCss = css`
   .form-grid {
@@ -251,8 +251,9 @@ export class SmUnitEditForm extends LitElement {
             <sm-location-picker
               label="Home Location"
               .locations=${s.locations}
-              .value=${isNested ? '' : this.draftLocationId}
+              .value=${isNested ? resolveInheritedLocationId(this.draftParentUnitId, unitsById) : this.draftLocationId}
               ?disabled=${isNested}
+              placeholder=${isNested ? 'Inherited from parent container' : 'Search or select…'}
               empty-label=${isNested ? 'Inherited from parent container' : '— Unassigned —'}
               @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
                 this.draftLocationId = e.detail.value ?? '';

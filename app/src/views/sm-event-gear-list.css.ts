@@ -74,6 +74,17 @@ export const gearListStyles = css`
     align-items: center;
     gap: 0.35rem;
     flex-wrap: wrap;
+    list-style: none;
+  }
+  details.child-box summary::-webkit-details-marker {
+    display: none;
+  }
+  details.child-box summary::before {
+    content: '▸';
+    font-size: 0.78rem;
+  }
+  details.child-box[open] summary::before {
+    content: '▾';
   }
   .child-list {
     display: flex;

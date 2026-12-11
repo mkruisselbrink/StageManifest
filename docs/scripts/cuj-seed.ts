@@ -17,6 +17,14 @@ export function buildSampleManualPdf(): Buffer {
   );
 }
 
+/** Builds a minimal valid 1×1 PNG image buffer for live photo upload verification. */
+export function buildSamplePng(): Buffer {
+  return Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    'base64',
+  );
+}
+
 /** Builds a realistic `.wss-speaker.json` payload for live upload in CUJ-3. */
 export function buildSampleWssSpeakerJson(): string {
   const frequenciesHz = [125, 250, 500, 1000, 2000, 4000, 8000];

@@ -258,7 +258,7 @@ export class SmTaxonomyInterconnect extends LitElement {
         <input
           class="input"
           type="search"
-          style="max-width:260px"
+          style="width:280px;max-width:100%"
           aria-label="Filter ${isSig ? 'signal types' : 'connector types'}"
           placeholder=${isSig ? 'Search signals…' : 'Search connectors or families…'}
           .value=${this.searchQuery}

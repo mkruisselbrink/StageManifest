@@ -158,13 +158,18 @@ export class SmCatalogView extends LitElement {
     sortCatalogModels(filtered, this.sortKey, this.sortDir, catById, stockOf);
 
     const showCosts = s.user?.role === 'admin' && !s.offlineMode;
+    const filteredUnitCount = filtered.reduce(
+      (sum, m) => sum + (unitsByModel.get(m.id)?.length ?? 0),
+      0,
+    );
 
     return html`
       <div class="toolbar">
         <div>
           <h1 style="margin:0;font-size:1.35rem">Equipment Catalog</h1>
           <span style="color:var(--sm-text-muted);font-size:0.86rem" class="tabular">
-            ${filtered.length} of ${s.models.length} models · ${s.units.length} serialized units
+            ${filtered.length} of ${s.models.length} models · ${filteredUnitCount} serialized
+            ${filteredUnitCount === 1 ? 'unit' : 'units'}
           </span>
         </div>
         <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center">

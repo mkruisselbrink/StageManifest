@@ -295,13 +295,6 @@ export class SmIssuesView extends LitElement {
                     }
                   </td>
                 </tr>
-                <sm-issue-resolve-modal
-                  .store=${this.store}
-                  .state=${s}
-                  .issue=${this.resolvingIssue}
-                  @sm-close=${() => (this.resolvingIssue = null)}
-                  @sm-issue-resolved=${() => void this.loadAffectedEvents()}
-                ></sm-issue-resolve-modal>
               `;
             })}
             ${

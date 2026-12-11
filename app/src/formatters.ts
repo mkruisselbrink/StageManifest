@@ -124,9 +124,11 @@ export function formatItemSource(source: string): string {
     case 'kit':
       return 'Kit';
     case 'requirement':
+    case 'auto_requirement':
       return 'Readiness';
     case 'wss':
-      return 'WSS';
+    case 'wss_import':
+      return 'WSS Import';
     case 'container_child':
       return 'Container';
     default:

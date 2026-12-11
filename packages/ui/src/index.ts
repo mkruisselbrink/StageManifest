@@ -11,16 +11,17 @@ export { SmOfflineBanner } from './sm-offline-banner.js';
 export { SmMoneyInput } from './sm-money-input.js';
 export { SmWeightInput } from './sm-weight-input.js';
 export { SmTagScannerInput } from './sm-tag-scanner-input.js';
+export { SmComboboxBase, type ComboboxOption } from './sm-combobox.js';
 export {
-  SmComboboxBase,
+  SmConnectorPicker,
   SmKitPicker,
   SmLocationPicker,
   SmManufacturerPicker,
   SmModelPicker,
+  SmSignalPicker,
   SmSupplierPicker,
   SmUnitPicker,
-  type ComboboxOption,
-} from './sm-combobox.js';
+} from './sm-pickers.js';
 export { SmSpeakerAcousticsCard } from './sm-speaker-acoustics-card.js';
 export { SmThumbnail } from './sm-thumbnail.js';
 export { SmConfirmDialog } from './sm-confirm-dialog.js';

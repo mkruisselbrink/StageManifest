@@ -25,6 +25,7 @@ const config = loadServerConfig({
   DATA_DIR: dataDir,
   STATIC_DIR: staticDir,
   PUBLIC_ORIGIN: 'http://127.0.0.1',
+  INSTANCE_TIMEZONE: 'America/Los_Angeles',
   SCRYPT_COST_N: '16384',
 });
 
@@ -190,7 +191,7 @@ try {
   await page.screenshot({ path: path.join(outDir, 'assets.png') });
 
   await page.getByText('00001', { exact: true }).click();
-  await page.getByText('Current Placement (Derived)').waitFor();
+  await page.getByText('Current Location', { exact: true }).waitFor();
   await page.screenshot({ path: path.join(outDir, 'unit-detail.png') });
 
   await page.getByRole('button', { name: 'Containers & Labels' }).click();

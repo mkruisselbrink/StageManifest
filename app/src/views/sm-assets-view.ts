@@ -10,7 +10,7 @@
 import { formatCents, type AssetUnit, type UnitStatus } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import {
   ariaSortValue,
   formatMountKind,
@@ -19,53 +19,14 @@ import {
 } from '../formatters.js';
 import { formatLocationPath } from '../location-helpers.js';
 import { navigateTo } from '../router.js';
+import { assetsStyles } from './sm-assets-view.css.js';
 import './sm-catalog-modals.js';
-
-const assetsCss = css`
-  .toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 0.85rem;
-  }
-  .filters {
-    display: grid;
-    grid-template-columns: minmax(220px, 1.8fr) repeat(auto-fit, minmax(145px, 1fr));
-    gap: 0.55rem;
-    margin-bottom: 0.85rem;
-  }
-  .batch-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-    padding: 0.6rem 0.85rem;
-    margin-bottom: 0.75rem;
-    border-radius: var(--sm-radius-sm);
-    border: 1px solid var(--sm-accent);
-    background: var(--sm-surface-raised);
-  }
-  .unit-cell {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-  }
-  th.sortable {
-    cursor: pointer;
-    user-select: none;
-  }
-  th.sortable:hover {
-    color: var(--sm-text);
-  }
-`;
 
 type AssetSortKey = 'tag' | 'model' | 'status' | 'location' | 'cost';
 
 /** All Serialized Assets table view (`<sm-assets-view>`). */
 export class SmAssetsView extends LitElement {
-  public static override styles = [baseControlStyles, assetsCss];
+  public static override styles = [baseControlStyles, assetsStyles];
 
   public static override properties = {
     store: { attribute: false },
@@ -252,8 +213,13 @@ export class SmAssetsView extends LitElement {
             this.categoryFilter = (e.target as HTMLSelectElement).value;
           }}
         >
-          <option value="">All categories</option>
-          ${s.categories.map((c) => html`<option value=${c.id}>${c.name}</option>`)}
+          <option value="" ?selected=${this.categoryFilter === ''}>All categories</option>
+          ${s.categories.map(
+            (c) =>
+              html`<option value=${c.id} ?selected=${c.id === this.categoryFilter}>
+                ${c.name}
+              </option>`,
+          )}
         </select>
         <select
           class="select"
@@ -263,11 +229,15 @@ export class SmAssetsView extends LitElement {
             this.statusFilter = (e.target as HTMLSelectElement).value;
           }}
         >
-          <option value="">All statuses</option>
-          <option value="available">Available</option>
-          <option value="needs_repair">Needs repair</option>
-          <option value="missing">Missing</option>
-          <option value="retired">Retired</option>
+          <option value="" ?selected=${this.statusFilter === ''}>All statuses</option>
+          <option value="available" ?selected=${this.statusFilter === 'available'}>
+            Available
+          </option>
+          <option value="needs_repair" ?selected=${this.statusFilter === 'needs_repair'}>
+            Needs repair
+          </option>
+          <option value="missing" ?selected=${this.statusFilter === 'missing'}>Missing</option>
+          <option value="retired" ?selected=${this.statusFilter === 'retired'}>Retired</option>
         </select>
         <select
           class="select"
@@ -277,8 +247,13 @@ export class SmAssetsView extends LitElement {
             this.locationFilter = (e.target as HTMLSelectElement).value;
           }}
         >
-          <option value="">All locations</option>
-          ${s.locations.map((l) => html`<option value=${l.id}>${l.name}</option>`)}
+          <option value="" ?selected=${this.locationFilter === ''}>All locations</option>
+          ${s.locations.map(
+            (l) =>
+              html`<option value=${l.id} ?selected=${l.id === this.locationFilter}>
+                ${formatLocationPath(l.id, s.locations)}
+              </option>`,
+          )}
         </select>
         <select
           class="select"

@@ -4,19 +4,10 @@
 /**
  * Single-control ARIA 1.2 searchable combobox base class (`SmComboboxBase`)
  * using a top-layer `popover="manual"` listbox positioned relative to the input
- * (never clipped by modal `overflow-y: auto`) and first-class domain siblings
- * (`<sm-model-picker>`, `<sm-unit-picker>`, `<sm-location-picker>`,
- * `<sm-manufacturer-picker>`, `<sm-supplier-picker>`).
+ * (never clipped by modal `overflow-y: auto`). Concrete domain siblings live in
+ * `sm-pickers.ts`.
  */
 
-import type {
-  AssetUnit,
-  ItemModel,
-  Kit,
-  Location,
-  Manufacturer,
-  Supplier,
-} from '@stagemanifest/core';
 import { html, LitElement } from 'lit';
 import { baseControlStyles } from './base-styles.css.js';
 import { comboboxStyles } from './sm-combobox.css.js';
@@ -34,6 +25,7 @@ export abstract class SmComboboxBase extends LitElement {
 
   public static override properties = {
     label: { type: String },
+    accessibleLabel: { type: String, attribute: 'accessible-label' },
     value: { type: String },
     placeholder: { type: String },
     allowEmpty: { type: Boolean, attribute: 'allow-empty' },
@@ -46,6 +38,7 @@ export abstract class SmComboboxBase extends LitElement {
   };
 
   public label = '';
+  public accessibleLabel = '';
   public value = '';
   public placeholder = 'Search or select…';
   public allowEmpty = true;
@@ -232,6 +225,7 @@ export abstract class SmComboboxBase extends LitElement {
             type="text"
             role="combobox"
             autocomplete="off"
+            aria-label=${this.label || this.accessibleLabel || this.placeholder}
             aria-autocomplete="list"
             aria-expanded=${this.open ? 'true' : 'false'}
             aria-controls=${listId}
@@ -301,7 +295,7 @@ export abstract class SmComboboxBase extends LitElement {
           popover="manual"
           role="listbox"
           class="combo-listbox ${this.open ? 'open' : ''}"
-          aria-label=${this.label || 'Options'}
+          aria-label=${this.label || this.accessibleLabel || 'Options'}
         >
           ${
             this.open
@@ -354,137 +348,4 @@ export abstract class SmComboboxBase extends LitElement {
       </div>
     `;
   }
-}
-
-/** First-class searchable ItemModel picker (`<sm-model-picker>`). */
-export class SmModelPicker extends SmComboboxBase {
-  public static override properties = {
-    ...SmComboboxBase.properties,
-    models: { attribute: false },
-  };
-  public models: readonly ItemModel[] = [];
-  protected override getOptions(): readonly ComboboxOption[] {
-    return this.models.map((m) => ({
-      id: m.id,
-      label: m.name,
-      sublabel: m.modelNumber ?? undefined,
-    }));
-  }
-}
-
-/** First-class searchable AssetUnit picker (`<sm-unit-picker>`), optionally sorting containers first. */
-export class SmUnitPicker extends SmComboboxBase {
-  public static override properties = {
-    ...SmComboboxBase.properties,
-    units: { attribute: false },
-    models: { attribute: false },
-    modelNamesById: { attribute: false },
-    containersFirst: { type: Boolean, attribute: 'containers-first' },
-  };
-  public units: readonly AssetUnit[] = [];
-  public models: readonly ItemModel[] = [];
-  public modelNamesById?: ReadonlyMap<string, string>;
-  public containersFirst = false;
-
-  protected override getOptions(): readonly ComboboxOption[] {
-    const modelById = new Map(this.models.map((m) => [m.id, m]));
-    const ordered = this.containersFirst
-      ? [...this.units].sort((a, b) => {
-          const aCont = modelById.get(a.modelId)?.isContainer ? 0 : 1;
-          const bCont = modelById.get(b.modelId)?.isContainer ? 0 : 1;
-          return aCont - bCont || a.assetTag.localeCompare(b.assetTag);
-        })
-      : this.units;
-    return ordered.map((u) => {
-      const m = modelById.get(u.modelId);
-      const isCont = m?.isContainer ?? false;
-      const modelLabel = m?.name ?? this.modelNamesById?.get(u.modelId) ?? '';
-      const subParts = [
-        isCont ? 'Container' : '',
-        u.status !== 'available' ? u.status.replace(/_/g, ' ') : '',
-        u.serial ?? '',
-      ].filter(Boolean);
-      return {
-        id: u.id,
-        label: u.name ? `${u.assetTag} — ${u.name}` : u.assetTag,
-        sublabel: subParts.length > 0 ? subParts.join(' · ') : modelLabel || undefined,
-      };
-    });
-  }
-}
-
-/** First-class searchable Location picker (`<sm-location-picker>`), sorted hierarchically. */
-export class SmLocationPicker extends SmComboboxBase {
-  public static override properties = {
-    ...SmComboboxBase.properties,
-    locations: { attribute: false },
-  };
-  public locations: readonly Location[] = [];
-  protected override getOptions(): readonly ComboboxOption[] {
-    const byId = new Map(this.locations.map((l) => [l.id, l]));
-    return this.locations
-      .map((l) => {
-        const parts: string[] = [];
-        const seen = new Set<string>();
-        let cur: Location | undefined = l;
-        while (cur && !seen.has(cur.id)) {
-          seen.add(cur.id);
-          parts.unshift(cur.name);
-          cur = cur.parentLocationId ? byId.get(cur.parentLocationId) : undefined;
-        }
-        return { id: l.id, label: parts.join(' › ') };
-      })
-      .sort((a, b) => a.label.localeCompare(b.label));
-  }
-}
-
-/** First-class searchable Manufacturer picker (`<sm-manufacturer-picker>`). */
-export class SmManufacturerPicker extends SmComboboxBase {
-  public static override properties = {
-    ...SmComboboxBase.properties,
-    manufacturers: { attribute: false },
-  };
-  public manufacturers: readonly Manufacturer[] = [];
-  protected override getOptions(): readonly ComboboxOption[] {
-    return this.manufacturers.map((m) => ({ id: m.id, label: m.name }));
-  }
-}
-
-/** First-class searchable Supplier picker (`<sm-supplier-picker>`). */
-export class SmSupplierPicker extends SmComboboxBase {
-  public static override properties = {
-    ...SmComboboxBase.properties,
-    suppliers: { attribute: false },
-  };
-  public suppliers: readonly Supplier[] = [];
-  protected override getOptions(): readonly ComboboxOption[] {
-    return this.suppliers.map((s) => ({ id: s.id, label: s.name }));
-  }
-}
-
-/** First-class searchable Kit picker (`<sm-kit-picker>`). */
-export class SmKitPicker extends SmComboboxBase {
-  public static override properties = {
-    ...SmComboboxBase.properties,
-    kits: { attribute: false },
-  };
-  public kits: readonly Kit[] = [];
-  protected override getOptions(): readonly ComboboxOption[] {
-    return this.kits.map((k) => ({ id: k.id, label: k.name }));
-  }
-}
-
-if (!customElements.get('sm-model-picker')) customElements.define('sm-model-picker', SmModelPicker);
-if (!customElements.get('sm-unit-picker')) customElements.define('sm-unit-picker', SmUnitPicker);
-if (!customElements.get('sm-location-picker')) {
-  customElements.define('sm-location-picker', SmLocationPicker);
-}
-if (!customElements.get('sm-manufacturer-picker')) {
-  customElements.define('sm-manufacturer-picker', SmManufacturerPicker);
-}
-if (!customElements.get('sm-supplier-picker')) {
-  customElements.define('sm-supplier-picker', SmSupplierPicker);
-}
-if (!customElements.get('sm-kit-picker')) {
-  customElements.define('sm-kit-picker', SmKitPicker);
 }

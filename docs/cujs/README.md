@@ -1,25 +1,26 @@
 # StageManifest Critical User Journeys (CUJ-1 – CUJ-12)
 
-Reproducible end-to-end **mutating** verification and visual walkthrough of all 12 Critical User Journeys implemented in StageManifest — covering first-run bootstrap, sign-in, dashboard triage, category-aware catalog browsing (table, applied facet, grid, and top-bar free-text search), redesigned model & serialized unit onboarding (`Save & Configure →`, searchable combobox pickers, live next-tag placeholder), model editing with locked tracking mode, Units tab, live PDF manual + `.wss-speaker.json` acoustics upload (with labeled FR/polar axes & H/V legend), unified cable/snake interconnect editing + post-save verification, bulk & consumable stock pools + segmented location/container modals, top-bar barcode jump, assets power table & blocking issue reporting (`Needs Repair`), containers tree + Move modal + Code128 labels (defaulting to none selected), kits pin preservation (`N1`) + creation + confirmed delete, events list with overlap warnings & `Past & Closed` grouping + live Repair event creation + Duplicate + Apply Kit + Event Plan/Edit/Waiver/inline Container Exclusions, full event pack → print pack sheet → offline venue mode → `409` incomplete pack assertion (`N3`) → on-site → return check-off → `409` unreturned assertion (`P0-1` + `N5` bulk write-off + consumable auto-decrement DB verification) → `Returned`, RF overview, maintenance issues + live Resolve loop, taxonomy categories/hierarchical locations merge/connectors edit, valuation, AI enrichment partial `Approve Selected`, settings + humanized token scopes + Full Admin caution, real `Sign out` → `crew` RBAC + live issue report + server `409` blocking-issue override modal (`N2`), `390×844` mobile Pack Mode / native `<dialog>` nav drawer / mobile Unit Detail, and Dark Mode Dashboard + Pack Mode.
+Reproducible end-to-end **mutating** verification and visual walkthrough of all 12 Critical User Journeys implemented in StageManifest — covering first-run bootstrap (wrapped CLI + Copy + disabled form), sign-in, dashboard triage, category-aware catalog browsing (table, applied facet, grid, and top-bar free-text search), redesigned model & serialized unit onboarding (`Save & Configure →`, searchable combobox pickers, default root Home Location, live next-tag placeholder), model editing with locked tracking mode, Units tab, live PDF manual + `.wss-speaker.json` acoustics upload (applying canonical `coverage`/`frequencyRange`), unified cable/snake interconnect editing + post-save verification, real Bulk & Consumable Add (`+`)/Set (`=`)/inline/Transfer mutations, top-bar barcode jump + live photo upload, Assets batch → Print Labels handoff & blocking issue reporting (`Needs Repair`), Containers tree + real Move + Code128 & Avery 5160 print labels, Kits pin preservation (`N1`) + creation + confirmed delete, Events list with overlap warnings & `Past & Closed` grouping + live Repair event creation + searchable Apply Kit + `Back to Planned` confirm + Duplicate + confirmed `Cancel Event` + closed-event notes-only immutability + WSS Export/Import round-trip + Event Plan notes/Waiver/unified inline Container Exclusions, full event pack → `N4` unplanned scan override → full-page 3-section `@media print` Pack Sheet → Offline Venue Mode → `409` incomplete pack assertion (`N3`) → On-Site → Return check-off → `409` unreturned assertion (`P0-1` + `N5` bulk write-off + consumable auto-decrement DB verification) → `Returned`, RF overview, Maintenance Issues (`Open` default + **Resolve Issue** modal with resolution notes & unit recovery + `Reopen`), Taxonomy Categories / real Hierarchical Location Merge with child reparenting / Connectors Edit, Valuation with inline **Missing Cost Audit**, AI Enrichment partial `Approve Selected` live submission, Settings Metric persistence + Token Mint/Full Admin caution/Revoke, real `Sign out` → `crew` RBAC (hiding costs, `Order #`, `Purchase Date`, and `receipt` attachments) + Crew Change Password + live issue report + server `409` blocking-issue override modal (`N2`), `390×844` mobile 1-row sticky topbar / expandable scanner / native `<dialog>` nav drawer / mobile Unit Detail, and WCAG AA Dark Mode Dashboard + Pack Mode.
 
-Regenerate and verify all **63** Retina screenshots and programmatic assertions at any time with:
+Regenerate and verify all **65** Retina screenshots and programmatic assertions at any time with:
 
 ```bash
 npm run build:app && npm run docs:cujs
 ```
 
-> **Note on Non-Visual Automated Coverage:** Offline `401` cache preservation / session-expiration handling is verified directly in `@stagemanifest/state` unit tests (`npx vitest run --project @stagemanifest/state`), and server-side assignment/return/tracking-lock guards (`N2`–`N6`) have dedicated API integration tests in `packages/server/src/event-guards.test.ts`.
+> **Note on Non-Visual Automated Coverage:** Offline `401` cache preservation / session-expiration handling is verified directly in `@stagemanifest/state` unit tests (`npx vitest run --project @stagemanifest/state`), and server-side assignment/return/tracking-lock/RBAC/closed-event/reparenting guards have dedicated API integration tests in `packages/server/src/event-guards.test.ts` and `packages/server/src/round3-invariants.test.ts`.
 
 - Round 1 UX improvements (implemented & verified): [../design/ux-improvement-plan.md](../design/ux-improvement-plan.md)
 - Round 2 UX & workflow improvements (implemented & verified): [../design/ux-improvement-plan-round2.md](../design/ux-improvement-plan-round2.md)
+- Round 3 UX, accessibility & consistency improvements: [../design/ux-improvement-plan-round3.md](../design/ux-improvement-plan-round3.md)
 
 ---
 
 ## CUJ-1 — First-Run Bootstrap, Sign-In & Dashboard Triage (`/`)
 
-1. Visiting a fresh instance with zero users renders the CLI admin bootstrap instructions (`No users configured yet.`).
+1. Visiting a fresh instance with zero users renders the wrapped CLI admin bootstrap command with a **Copy** button and disabled sign-in controls (`No users configured yet.`).
 2. Once users exist, unauthenticated visits render the Sign-In card.
-3. Signing in lands on the **Inventory Dashboard** with 6 KPI cards (`Assets`, `Models`, `Categories`, `Bulk Items` aligned with the sidebar `Bulk & Consumables` badge, `Active Events`, `Open Issues`), a keyboard-accessible sortable **Categories Overview** table with humanized Schema badges, **Metadata & Directory**, **Upcoming Events** formatted in the configured `INSTANCE_TIMEZONE`, and **Recent Activity**.
+3. Signing in lands on the **Inventory Dashboard** with 6 KPI cards (`Assets (Units)`, `Models`, `Categories`, `Bulk & Consumables`, `Active Events`, `Open Issues`), a keyboard-accessible sortable **Categories Overview** table with humanized Schema badges, clickable **Metadata & Directory** links, **Upcoming Events** formatted in the configured `INSTANCE_TIMEZONE`, and **Recent Activity**.
 
 ![CUJ-1a First-Run 0-User Bootstrap Screen](images/cuj01-first-run.png)
 
@@ -72,8 +73,8 @@ npm run build:app && npm run docs:cujs
 ## CUJ-4 — Defining & Stocking Cables, Snakes & Bulk/Consumable Stock (`/models/:id`, `/bulk`)
 
 1. Clicking **Edit Model** on **AV Specs & Readiness** opens the unified `<sm-interconnect-editor>` (single preferred-unit length input with secondary metric/imperial hint, **Coiled cable** checkbox updating the summary live, domain-grouped Signal Type chips, `Flying` vs `Chassis` ends, and sticky top **Cancel** / **Save Specs & Rules** bar).
-2. Saving returns cleanly to the **Read-Only Overview**, confirming the persisted `30 ft coiled` interconnect summary and bottom-center non-blocking toast (`P0-3`).
-3. **Bulk & Consumables** (`/bulk`) shows clickable model links, multi-pool model totals (`Model total: 16 across 2 pools`), humanized `Bulk` and `Consumable` (`Black Gaffer Tape 2"`) badges, inline `−1` / `+1`, **+ Add / Set Stock Pool** modal (segmented `Storage Location` | `Inside Container`), and **Transfer Bulk Stock** modal (source summary banner + segmented destination picker).
+2. Saving returns cleanly to the **Read-Only Overview**, confirming the persisted `30 ft coiled` interconnect summary and top-right non-blocking toast.
+3. **Bulk & Consumables** (`/bulk`) shows clickable model links, multi-pool model totals (`Model total: 16 across 2 pools`), humanized `Bulk` and `Consumable` (`Black Gaffer Tape 2"`) badges, inline direct quantity inputs + `−1` / `+1`, **+ Add / Adjust Stock Pool** modal (live existing-pool detection with **Add (`+`)** vs **Set exact (`=`)** toggle and `"12 → 14"` preview), and validated **Transfer Stock** modal (source summary banner + segmented destination picker, submitted and verified live).
 
 ![CUJ-4a Unified Interconnect Editor](images/cuj04-interconnect-editor.png)
 
@@ -89,11 +90,11 @@ npm run build:app && npm run docs:cujs
 
 ## CUJ-5 — Barcode Jump, Assets Power Table, Unit Detail, Report Issue & Spec Overrides (`/assets`, `/u/:tag`)
 
-1. Entering asset tag `00001` in the persistent top-bar **Scan tag or search catalog…** input jumps directly to `/u/00001` (`EV Everse 8 Powered Speaker · Everse 8 #1`) with its attached tote bag (`00003`, humanized `Attached` badge) and humanized `Main / FOH` role.
-2. **All Assets** (`/assets`) supports keyboard-accessible sorting, humanized container mount badges (`Attached`, `Mounted`), **Select All**, batch status updates, and batch **Print Labels**.
-3. Clicking **+ Report Issue** on `00002` opens the **Report Unit Issue** modal; submitting a `Blocking` issue (`Crackling HF compression driver`) immediately marks `00002` as `Status: Needs Repair` and displays the open blocking issue card.
-4. Viewing `00011` renders the **Read-Only Unit View** separating stored condition (`Status: Available`) from derived placement (`Current Placement (Derived): In Container`), with inline Code128 barcode, humanized `Mic Receiver` & `Mounted` badges, highlighted `UNIT` RF overrides, and collapsible **Activity Timeline**.
-5. Clicking **Edit Unit** uses single-control searchable comboboxes for Home Location, Parent Container, and Supplier alongside `Inherit from model` weight and typed **Unit Spec Overrides**.
+1. Entering asset tag `00001` in the persistent top-bar **Scan tag or search catalog…** input jumps directly to `/u/00001` (`EV Everse 8 Powered Speaker · Everse 8 #1`) with its attached tote bag (`00003`, humanized `Attached` badge), live photo upload (`everse-front.png`), and humanized `Main / FOH` role.
+2. **All Assets** (`/assets`) supports keyboard-accessible sorting, hierarchical location filters, humanized container mount badges (`Attached`, `Mounted`), **Select All**, batch status updates, and verified batch **Print Labels** deep-link handoff.
+3. Clicking **+ Report Issue** on `00002` opens the **Report Unit Issue** modal; submitting a `Blocking` issue (`Crackling HF compression driver`) immediately marks `00002` as `Needs Repair` and displays the open blocking issue card with inline **Resolve**.
+4. Viewing `00011` renders the **Read-Only Unit View** separating stored condition (`Available`) from **Current Location** (`In Container` + `Inside RF Rack A` + `Home`), with inline Code128 barcode, humanized `Mic Receiver` & `Mounted` badges, highlighted `UNIT` RF overrides, and collapsible **Activity Timeline**.
+5. Clicking **Edit Unit** disables inherited `Home Location` while nested, uses single-control searchable comboboxes for cycle-guarded Parent Container and Supplier, syncs `unitSystem` on weight override (`Inherit from model`), and shows humanized inherited hints on **Unit Spec Overrides**.
 
 ![CUJ-5a Top-Bar Barcode Jump to Unit 00001](images/cuj05-barcode-jump.png)
 
@@ -112,14 +113,16 @@ npm run build:app && npm run docs:cujs
 ## CUJ-6 — Organizing Containers, Racks & Configurable Code128 Labels (`/containers`)
 
 1. Hierarchical container tree provides clickable unit links, accurate child counts (`2 children`), humanized `Attached` / `Mounted` badges, expandable nested bulk cable rows (`▾ 4 bulk`), and weight/value rollups.
-2. Clicking **Move** on any unit opens the **Move Placement** modal displaying full tag + name (`Move 00011 · EW-D Ch 1`, `00010 — RF Rack A`) and humanized attachment kinds.
-3. **Printable Code128 Labels** starts with **zero labels selected** by default when opened directly (preserving pre-selection from Assets batch Print Labels), renders uniform-height cards with custom unit subtitles (`Everse 8 #1`, `FOH SQ-5`, `RF Rack A`), and supports **Standard Grid**, **Avery 5160**, and **Thermal Roll** print layouts.
+2. Clicking **Move** on any unit opens the **Move Placement** modal displaying full tag + name (`Move 00003 · Everse 8 Bag #1`) with cycle-guarded `<sm-unit-picker>` supporting both containers and attachable units (`00003` moved live onto `00002` and verified).
+3. **Printable Code128 Labels** starts with **zero labels selected** by default when opened directly (preserving pre-selection from Assets batch Print Labels and across filter changes), renders uniform-height cards with custom unit subtitles, and supports **Standard Grid**, **Avery 5160** (verified full-page `@media print` 3×10 layout), and **Thermal Roll** print layouts.
 
 ![CUJ-6a Containers & Racks Tree with Expanded Bulk Contents](images/cuj06-containers.png)
 
 ![CUJ-6b Container Move Placement Modal](images/cuj06-container-move-modal.png)
 
 ![CUJ-6c Configurable Code128 Label Sheet](images/cuj06-labels.png)
+
+![CUJ-6d Avery 5160 Code128 Labels Print Layout (@media print)](images/cuj06-labels-avery5160-print.png)
 
 ---
 
@@ -137,10 +140,10 @@ npm run build:app && npm run docs:cujs
 ## CUJ-8 — Event Planning, Creation, Readiness, Waivers & Container Exclusions (`/events`, `/events/:id`)
 
 1. **Events & Pack Lists** (`/events`) groups events into **Upcoming & Active** and **Past & Closed**, displays full `Start – End` windows, surfaces `Overlaps: Courtyard Jazz Quartet` warning pills on overlapping shows, and provides **Duplicate** and **+ New Event**.
-2. Submitting **+ New Event** creates `Repair Bench: EW-D Ch 2` (`Repair` kind) live; applying `Small Acoustic PA` from the empty default `— Apply a gear kit… —` selector merges kit items with pinned `00005` (`N1`), and duplicating + cancelling a copy populates **Past & Closed**.
-3. Opening **Civic Center Summer Gala** shows the formatted window, venue, address, client, contact, crew notes, humanized `Manual` source pills, inline `▸ Contains 2 units` container disclosure, **Cable & RF Readiness**, **Availability & Conflicts** (clearly distinguishing `Shortage` from `Overbooked` with `Needs Repair: 00002`), and **Container Children & Exclusions**.
-4. Clicking **Edit Event** opens the unified event metadata & crew notes editor.
-5. Clicking **Waive (House)** on `Speaker Stand` shows `2 needed · 2 waived (house)` + **Clear Waiver**, and expanding `▾ Contains 2 units` + clicking **Exclude** on broken `00012 (EW-D Ch 2)` (`Needs Repair`, `Blocking Issue`, `In 00010 · RF Rack A`) excludes it cleanly from this event.
+2. Submitting **+ New Event** creates `Repair Bench: EW-D Ch 2` (`Repair` kind) live; applying `Small Acoustic PA` via the searchable `<sm-kit-picker>` merges kit items with pinned `00005` (`N1`); **Back to Planned** confirmation and duplicating + confirmed **Cancel Event** (enforcing closed-event notes-only immutability) populate **Past & Closed**.
+3. Opening **Civic Center Summer Gala** shows the formatted window with timezone abbreviation (`PDT`), venue, address, client, contact, crew notes, verified **Export WSS** / **Import WSS** round-trip, humanized `Manual` source pills, inline unit pinning & line notes, unified inline `▸ Contains 2 units + 1 bulk pool` container disclosure with health badges, **Cable & RF Readiness**, and **Availability & Conflicts**.
+4. Clicking **Edit Event** opens the unified timezone-consistent event metadata & crew notes editor.
+5. Clicking **Waive (House)** on `Speaker Stand` shows `2 needed · 2 waived (house)` + **Clear Waiver**, and expanding `▾ Contains 2 units + 1 bulk pool` directly under the Gear List lets admins **Exclude** broken `00012 (EW-D Ch 2)` (`Needs Repair`, `Blocking Issue`) cleanly without a duplicate side panel.
 
 ![CUJ-8a Events & Pack Lists Directory with Overlap Warnings](images/cuj08-events-list.png)
 
@@ -159,11 +162,11 @@ npm run build:app && npm run docs:cujs
 ## CUJ-9 — Packing, Print Pack Sheet, Offline Mode, `409` Gates & Return Lifecycle (`/events/:id` → `Pack & Return`)
 
 1. While an event is `planned`, **Pack & Return** presents **Start Packing** alongside an expanded **Planned Gear Preview** showing mounted/contained children (`00011`, excluded `00012`, and `Container Bulk` XLRs) and consumables (`Black Gaffer Tape 2"`).
-2. Clicking **Start Packing** materializes the pack snapshot: barcode scanning `00001` assigns & packs it (auto-nesting `↳ 00003`), packing `00010` keeps `↳ 00011` nested underneath, and **Bulk & Consumable Items** clearly distinguishes `Loose / Manual` from `In 00010 · RF Rack A` and marks consumables `decremented on close`.
-3. Switching to `@media print` renders the clean **Pack Sheet** (`<sm-event-pack-sheet>`) with zero floating toasts, **Standalone Gear** first, sorted container sections, an **Unassigned Serialized Gear** callout, accurate `PACKED / RET` counts, and total weight & replacement value.
-4. Clicking **Pin Offline** caches the read-only venue bundle so switching offline displays the **Offline — Read-Only Venue Mode** banner (localized timestamp) with mutations cleanly disabled.
+2. Clicking **Start Packing** materializes the pack snapshot: scanning unplanned `00020` triggers the `409` **Unplanned Unit Scanned** gate (`N4`); scanning `00001` assigns & packs it (auto-nesting `↳ 00003`); `00010` offers both individual `Pack` and **`Pack + Contents`**; green `✓ Packed` states highlight progress while hiding dead `Return` buttons during Packing; and **Bulk & Consumable Items** distinguishes `Loose / Manual` from `In 00010 · RF Rack A` with stock-capped quantities.
+3. Switching to `@media print` renders the full-page 3-section fixed-column **Pack Sheet** (`<sm-event-pack-sheet>`): **1. Serialized Gear & Containers** (nested child units, container bulk, and struck-through `EXCLUDED` mounted children), **2. Unassigned Serialized Gear** (write-in blanks), and **3. Loose Bulk & Consumables** (resolved storage bin, `—` IN for consumables), plus effective unit weight, replacement value, and print timestamp.
+4. Clicking **Pin Offline** caches the read-only venue bundle so switching offline displays the **Offline — Read-Only Venue Mode** banner while preserving accurate pack/return status badges.
 5. Attempting **Mark Packed** with unchecked items triggers the server `409` **Incomplete Pack — Confirm Transition** modal enumerating both unpacked units (`00003`, `00011`: `Not packed`) and unassigned serialized models (`EV Everse 8`: `1 of 2 assigned`, `SQ-5`: `0 of 1 assigned`, `N3`) plus provenance-labeled bulk items.
-6. Advancing to **Load Out (On Site)** disables `Return` on never-packed units (`00003`, `00011`) while enabling return check-off on packed units (`00001` returned live; `00010` and `1×` loose XLR left unreturned).
+6. Advancing to **Load Out (On Site)** shows static `Packed` badges on packed units, hides `Return` on never-packed units (`00003`, `00011`, labeled `Not packed`), and provides individual `Return` plus **`Return + Contents`** shortcuts (`00001` returned live; `00010` and `1×` loose XLR left unreturned).
 7. Attempting **Mark Returned** triggers the server `409` **Unreturned Items — Confirm Return** modal listing **only** packed-and-unreturned items (`00010` + `1× XLR Cable 25 ft`; never-packed `00003` and `00011` are programmatically verified absent — `P0-1`), offering both **Mark unreturned serialized units as Missing** and **Deduct unreturned bulk items from stock (write off loss)** (`N5`).
 8. Confirming transitions the event to `Returned`: DB assertions verify `00010` is `Missing`, unpacked `00011` remains `Available`, consumable `Black Gaffer Tape 2"` auto-decremented `10 → 8`, and written-off `XLR Cable 25 ft` decremented `12 → 11` (sidebar total `26 → 23`).
 
@@ -188,24 +191,26 @@ npm run build:app && npm run docs:cujs
 ## CUJ-10 — RF Coordination & Maintenance Issues Resolution Loop (`/rf`, `/issues`)
 
 1. **RF Overview** displays friendly family names (`Sennheiser EW-D`), `Unmatched Mic (RX 1 / TX 0)` warnings, standardized `ch` tallies, clickable asset/model/event links, and `Needs Repair` + `Blocking Issue` status badges.
-2. **Maintenance & Issues** lists both open blocking issues (`00002` created in CUJ-5 and seeded `00012`) with `Open / Resolved / All` filter pills and an **Affected Upcoming Events** column linking directly to impacted shows (`Courtyard Jazz Quartet`).
-3. Clicking **Resolve** on `00002` transitions the issue to `Resolved`, updates the counter pills (`Open (1)` / `Resolved (1)`), and displays the resolved record under the **Resolved** tab.
+2. **Maintenance & Issues** defaults to the **Open** tab (`Open (2)`) listing open blocking issues (`00002` created in CUJ-5 and seeded `00012`) with an **Affected Upcoming Events** column linking directly to impacted shows (`Courtyard Jazz Quartet`).
+3. Clicking **Resolve** on `00002` opens the **Resolve Issue** modal with optional **Resolution Notes** and a pre-checked **Also mark unit Available** checkbox (since it is the last open blocking issue on a `Needs Repair` unit); submitting resolves the issue, restores `00002` to `Available`, and renders the recorded notes + **Reopen** button under **Resolved (1)**.
 
 ![CUJ-10a RF & Wireless Overview](images/cuj10-rf.png)
 
 ![CUJ-10b Maintenance & Issues (Open Blocking Issues)](images/cuj10-issues.png)
 
-![CUJ-10c Maintenance & Issues Resolved Tab (Post-Resolve)](images/cuj10-issues-resolved.png)
+![CUJ-10c Resolve Issue Modal with Resolution Notes & Unit Recovery](images/cuj10-issue-resolve-modal.png)
+
+![CUJ-10d Maintenance & Issues Resolved Tab (Post-Resolve)](images/cuj10-issues-resolved.png)
 
 ---
 
 ## CUJ-11 — Taxonomy CRUD, Insurance Valuation & AI Enrichment Review (`/taxonomy`, `/valuation`, `/enrichment`)
 
 1. **Taxonomy → Categories** displays `New category name`, spec schema bindings, humanized `Serialized` / `Bulk` / `Consumable` default tracking modes, singular/plural model counts (`1 model`), and inline create/edit/delete controls.
-2. **Taxonomy → Locations** displays hierarchical parent/child indentation (`↳ Cable Bin A` under `Main Warehouse`) and **Merge & Delete** to safely reassign units and merge bulk pools before deleting an in-use location.
-3. **Taxonomy → Connector Types** provides search & family filtering, an inline `warn` compatibility legend, and an **Edit Connector** modal (`trs-6.35-m`) powered by the single-control `<sm-connector-multi-picker>` for both `Mates With` and `Warning Mates With`.
-4. **Insurance & Valuation** displays updated post-write-off totals, singularized clickable **Missing Cost Audit →** (`1 item`), category breakdown, CSV export, and print.
-5. **AI Enrichment Review Queue** formats null values as `—`, unquotes strings, resolves connector IDs (`XLR 3-pin Male (xlr-3m)`), and updates the action button live to **Approve Selected (1 of 2)** when a subset of fields is checked.
+2. **Taxonomy → Locations** supports creating/editing **Parent Location**, displays hierarchical parent/child indentation (`↳ Cable Bin A` under `Main Warehouse`), and executes **Merge & Delete** live — displaying the count of moved units, bulk pools, and sub-locations and safely reparenting child locations before deleting the old location.
+3. **Taxonomy → Connector Types** provides search & family filtering, humanized `Male`/`Female` genders, an inline `warn` compatibility legend, and an **Edit Connector** modal (`trs-6.35-m`) powered by `<sm-connector-multi-picker>`.
+4. **Insurance & Valuation** displays updated post-write-off totals, right-aligned financials with a **Totals** footer row, and an inline **Missing Cost Audit** table listing every unpriced unit/model with direct clickable links matching the KPI count 100%.
+5. **AI Enrichment Review Queue** provides a Select-All checkbox, formats null values as `—`, formats weights/currency cleanly, resolves connector IDs (`XLR 3-pin Male (xlr-3m)`), confirms `Reject` via `<sm-confirm-dialog>`, and submits **Approve Selected (1 of 2)** live.
 
 ![CUJ-11a Taxonomy Categories](images/cuj11-taxonomy-categories.png)
 
@@ -223,13 +228,13 @@ npm run build:app && npm run docs:cujs
 
 ## CUJ-12 — Settings, Real Sign-Out → Crew RBAC, Mobile Drawer & Dark Theme (`/settings`, `crew`)
 
-1. **Settings** (Admin) provides **Theme**, **Measurement Units**, **Change Password**, and scoped/expiring **MCP / CLI API Tokens** with humanized scope pills (`Catalog Read`, `Enrichment Propose`, `Events Read`) and an explicit amber warning banner when **Full Admin** is selected.
-2. Clicking **Sign out** from `/settings` revokes the server session, clears toasts and offline caches, and resets the route to `/`; signing in as `crew` lands cleanly on the **Crew Dashboard** (hiding `Taxonomy`, `Valuation`, `Enrichment`, and costs; displaying humanized `Planned → Packing` and stock write-off activity) and enforces deep-link route guards (`/valuation` redirects to `/`).
-3. **Crew Unit Detail** (`/u/00001`) allows live issue reporting (`Minor scuff on grill corner`, `Info`) and photo upload while hiding `Edit Unit`, `Delete Unit`, and `Purchase Cost`.
-4. **Crew Settings** (`/settings`) allows Display Preferences and **Change Password** while hiding admin-only **MCP / CLI API Tokens**.
+1. **Settings** (Admin) persists **Theme** and **Measurement Units** (`Metric (kg, m)` verified across reload), supports **Change Password**, and manages scoped/expiring **MCP / CLI API Tokens** with humanized scope pills (`Catalog Read`, `Enrichment Propose`, `Events Read`), an explicit amber warning banner when **Full Admin** is selected, **Dismiss**, and confirmed **Revoke**.
+2. Clicking **Sign out** from `/settings` revokes the server session, clears toasts and offline caches, and resets the route to `/`; signing in as `crew` lands cleanly on the **Crew Dashboard** (hiding `Taxonomy`, `Valuation`, `Enrichment`, and costs; routing `Categories` to `/catalog`) and enforces deep-link route guards (`/valuation` redirects to `/`).
+3. **Crew Unit Detail** (`/u/00001`) allows live issue reporting (`Minor scuff on grill corner`, `Info`) and photo upload while hiding `Edit Unit`, `Delete Unit`, `Purchase Cost`, `Order #`, `Purchase Date`, and `receipt` attachments.
+4. **Crew Settings** (`/settings`) renders a clean single-column layout (`560px` max-width) for Display Preferences and verified live **Change Password** while hiding admin-only **MCP / CLI API Tokens**.
 5. **Crew Event Pack Mode** (`Courtyard Jazz Quartet`) hides admin-only controls (`Edit Event`, `Export WSS`, `Back to Planned`, `Cancel Event`), surfaces `Needs Repair` / `Blocking Issue` and `Open issue: Loose BNC antenna jack` inline on `00012`, and triggers the server-enforced `409` **Unit Has Blocking Issue / Needs Repair** (`Override & Pack`) modal when scanning `00012` (`N2`).
-6. **Mobile (`390×844`)** renders a compact sticky topbar with **☰ Menu**, a full-width scanner, a native `<dialog>` slide-over navigation drawer, and responsive **Pack Mode** and **Unit Detail** layouts.
-7. **Dark Theme** verifies contrast and legibility across both **Dashboard** and **Pack Mode** (including amber/red status and blocking-issue warnings).
+6. **Mobile (`390×844`)** renders a compact 1-row sticky topbar (`☰ Menu`, `StageManifest`, expandable `🔍` search/scan toggle), a native `<dialog>` slide-over navigation drawer with user identity & `Sign out` pinned to the bottom, `>= 44px` touch targets, and responsive 2-column **Unit Detail** and **Pack Mode** layouts.
+7. **Dark Theme** verifies WCAG AA contrast (`>= 4.5:1` filled primary buttons and distinct input/card borders) across both **Dashboard** and **Pack Mode**.
 
 ![CUJ-12a Admin Settings, Scoped API Token Mint & Full Admin Warning](images/cuj12-settings.png)
 

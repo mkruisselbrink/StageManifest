@@ -34,9 +34,10 @@ export const catalogStyles = css`
   .seg-btn + .seg-btn {
     border-left: 1px solid var(--sm-border);
   }
-  .seg-btn.active {
-    background: var(--sm-surface-raised);
-    color: var(--sm-accent);
+  .seg-btn.active,
+  .seg-btn.active:hover {
+    background: var(--sm-accent-fill);
+    color: var(--sm-accent-text);
     font-weight: 700;
   }
   .pill-bar {

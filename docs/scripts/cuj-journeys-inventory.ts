@@ -4,15 +4,21 @@
 /**
  * Automated verification & screenshot steps for CUJ-1 through CUJ-7
  * (First-run, Login, Dashboard, Catalog facets/grid/free-text search, redesigned
- * Add Model & Add Unit onboarding, Model Edit/Units/Files & Acoustics,
- * Interconnect save, Bulk modals, Barcode jump, Assets batch bar, Unit Detail /
- * Report Issue / Needs Repair / Edit, Containers Move & Labels defaults, Kits
- * create/edit pin preservation/confirmed delete).
+ * Add Model & Add Unit onboarding with default Home Location, Model Edit/Units/
+ * Files & Acoustics with canonical spec verification, Interconnect save, real
+ * Bulk Add/Inline/Transfer mutations, Barcode jump, Assets batch -> Labels
+ * handoff, Unit photo upload / Report Issue / Needs Repair / Edit, real
+ * Container Move & Avery 5160 print labels, Kits pin preservation & delete).
  */
 
 import { expect, type Page } from '@playwright/test';
 import type { DatabaseAdapter } from '@stagemanifest/server';
-import { buildSampleManualPdf, buildSampleWssSpeakerJson, seedCujDatabase } from './cuj-seed.js';
+import {
+  buildSampleManualPdf,
+  buildSamplePng,
+  buildSampleWssSpeakerJson,
+  seedCujDatabase,
+} from './cuj-seed.js';
 
 /** Context passed into each CUJ journey module. */
 export interface CujRunnerContext {
@@ -20,16 +26,19 @@ export interface CujRunnerContext {
   readonly baseUrl: string;
   readonly db: DatabaseAdapter;
   readonly snap: (name: string) => Promise<void>;
+  readonly snapFull: (name: string) => Promise<void>;
 }
 
 /** Executes CUJ-1 through CUJ-7 with real mutating UI interactions. */
 export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
-  const { page, baseUrl, db, snap } = c;
+  const { page, baseUrl, db, snap, snapFull } = c;
   const nav = () => page.getByLabel('Primary navigation');
 
-  // CUJ-1a: First-Run 0-user screen
+  // CUJ-1a: First-Run 0-user screen (wrapped CLI command + Copy button + disabled form)
   await page.goto(baseUrl);
   await page.getByText(/No users configured yet/i).waitFor();
+  await expect(page.getByRole('button', { name: 'Copy' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeDisabled();
   await snap('cuj01-first-run');
 
   // Seed database with admin + crew + rich AV inventory
@@ -71,7 +80,7 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await expect(page.locator('table').getByText('Allen & Heath SQ-5 Console')).toHaveCount(0);
   await page.getByRole('button', { name: 'Reset filters' }).click();
 
-  // CUJ-3a: Redesigned Add Model (combobox manufacturer + Save & Configure ->) & Add Unit
+  // CUJ-3a: Add Model (combobox manufacturer + Save & Configure ->) & Add Unit (default Home Location)
   await page.getByRole('button', { name: '+ Add Model' }).click();
   await page.getByRole('heading', { name: 'Add Equipment Model' }).waitFor();
   await page.getByLabel('Model Name').fill('Shure Beta 52A Kick Mic');
@@ -86,14 +95,17 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.getByRole('button', { name: 'Save & Configure →' }).click();
   await page.getByRole('heading', { name: 'Shure Beta 52A Kick Mic' }).waitFor();
   await expect(page.getByRole('button', { name: 'Save Specs & Rules' }).first()).toBeVisible();
-  await page.getByRole('button', { name: 'Cancel Editing' }).click();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).first().click();
 
-  // Onboard first serialized unit via Add Unit modal (verifying live next-tag hint & custom name)
+  // Onboard first serialized unit via Add Unit modal (verifying default Main Warehouse & next tag)
   await page.getByRole('button', { name: '+ Add Unit' }).first().click();
   await page.getByRole('heading', { name: 'Add Serialized Unit' }).waitFor();
   await expect(page.getByLabel('Asset Tag (blank for auto)')).toHaveAttribute(
     'placeholder',
     /00031/,
+  );
+  await expect(page.getByRole('combobox', { name: 'Home Location', exact: true })).toHaveValue(
+    'Main Warehouse',
   );
   await page.getByLabel('Custom Name / Label').fill('Beta 52A #1');
   await page.getByLabel('Serial Number').fill('B52-9001');
@@ -135,7 +147,7 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.getByRole('button', { name: 'Edit Model' }).click();
   await expect(page.locator('#md-track')).toBeDisabled();
   await snap('cuj03-model-edit-overview');
-  await page.getByRole('button', { name: 'Cancel Editing' }).click();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
 
   await page.getByRole('button', { name: 'Units (2)' }).click();
   await snap('cuj03-model-units-tab');
@@ -156,9 +168,17 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   });
   await page.getByText(/121 dB/).waitFor();
   await page.getByRole('button', { name: 'Apply Specs to Model' }).click();
+  await page.getByText('Applied acoustic specs to model').waitFor();
+  // Verify canonical R3-P0-7 keys persisted in DB
+  const ev8Specs = JSON.parse(
+    db.get<{ specs_json: string }>(`SELECT specs_json FROM item_models WHERE id = 'mod-ev8'`)!
+      .specs_json,
+  ) as { coverage?: string; frequencyRange?: string };
+  expect(ev8Specs.coverage).toBe('100° × 100°');
+  expect(ev8Specs.frequencyRange).toMatch(/60–18500 Hz/);
   await snap('cuj03-model-files-acoustics');
 
-  // CUJ-4b: Bulk & Consumables + Segmented Add/Transfer modals
+  // CUJ-4b: Bulk & Consumables — REAL Add (+), Inline Qty Edit, and Transfer Stock verification!
   await nav()
     .getByRole('button', { name: /Bulk & Consumables/ })
     .click();
@@ -166,21 +186,98 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await expect(page.getByText('Black Gaffer Tape 2"')).toBeVisible();
   await snap('cuj04-bulk-stock');
 
-  await page.getByRole('button', { name: '+ Add / Set Stock Pool' }).click();
-  await page.getByRole('heading', { name: 'Add / Set Bulk Stock Pool' }).waitFor();
+  await page.getByRole('button', { name: '+ Add / Adjust Stock Pool' }).click();
+  await page.getByRole('heading', { name: /Stock Pool/ }).waitFor();
+  // Select XLR Cable 25 ft + Main Warehouse › Cable Bin A to trigger live existing-pool detection (12)
+  await page.getByRole('combobox', { name: 'Bulk / Consumable Model', exact: true }).click();
+  await page
+    .getByRole('listbox', { name: 'Bulk / Consumable Model' })
+    .getByRole('option', { name: /XLR Cable 25 ft/ })
+    .click();
+  await page.getByRole('combobox', { name: 'Storage Location', exact: true }).click();
+  await page
+    .getByRole('listbox', { name: 'Storage Location' })
+    .getByRole('option', { name: /Cable Bin A/ })
+    .click();
+  await expect(page.getByText(/Existing pool in/)).toBeVisible();
+  await page.getByLabel('Quantity to add').fill('2');
+  await expect(page.getByText(/12 → 14/)).toBeVisible();
   await snap('cuj04-bulk-add-modal');
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: /Add 2/ }).click();
+  await page.getByRole('heading', { name: /Stock Pool/ }).waitFor({ state: 'hidden' });
+  expect(
+    db.get<{ quantity: number }>(`SELECT quantity FROM bulk_stock WHERE id = 'bs-xlr-shop'`)
+      ?.quantity,
+  ).toBe(14);
 
-  await page.getByRole('button', { name: 'Transfer' }).first().click();
-  await page.getByRole('heading', { name: 'Transfer Bulk Stock' }).waitFor();
+  // Restore via inline direct quantity input (14 -> 12)
+  const xlrShopRow = page
+    .locator('tr', { hasText: 'Cable Bin A' })
+    .filter({ hasText: 'XLR Cable' });
+  const inlineQty = xlrShopRow.getByLabel(/Quantity for XLR Cable/);
+  await inlineQty.fill('12');
+  await inlineQty.dispatchEvent('change');
+  await expect
+    .poll(
+      () =>
+        db.get<{ quantity: number }>(`SELECT quantity FROM bulk_stock WHERE id = 'bs-xlr-shop'`)
+          ?.quantity,
+    )
+    .toBe(12);
+
+  // Real Transfer Stock modal: transfer 1 XLR from Cable Bin A -> RF Rack A, verify, then transfer back
+  await xlrShopRow.getByRole('button', { name: 'Transfer' }).click();
+  await page.getByRole('heading', { name: 'Transfer Stock' }).waitFor();
+  await page.getByRole('combobox', { name: 'Target Container', exact: true }).click();
+  await page
+    .getByRole('listbox', { name: 'Target Container' })
+    .getByRole('option', { name: /00010/ })
+    .click();
   await snap('cuj04-bulk-transfer-modal');
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page
+    .locator('sm-modal[open]')
+    .getByRole('button', { name: 'Transfer', exact: true })
+    .click();
+  await page.getByRole('heading', { name: 'Transfer Stock' }).waitFor({ state: 'hidden' });
+  expect(
+    db.get<{ quantity: number }>(`SELECT quantity FROM bulk_stock WHERE id = 'bs-xlr-shop'`)
+      ?.quantity,
+  ).toBe(11);
+  expect(
+    db.get<{ quantity: number }>(`SELECT quantity FROM bulk_stock WHERE id = 'bs-xlr-rack'`)
+      ?.quantity,
+  ).toBe(5);
+  // Transfer 1 back from RF Rack A -> Cable Bin A so CUJ-9 starts from 12 / 4 cleanly
+  const xlrRackRow = page.locator('tr', { hasText: 'RF Rack A' }).filter({ hasText: 'XLR Cable' });
+  await xlrRackRow.getByRole('button', { name: 'Transfer' }).click();
+  await page.getByRole('heading', { name: 'Transfer Stock' }).waitFor();
+  await page.getByRole('combobox', { name: 'Target Location', exact: true }).click();
+  await page
+    .getByRole('listbox', { name: 'Target Location' })
+    .getByRole('option', { name: /Cable Bin A/ })
+    .click();
+  await page
+    .locator('sm-modal[open]')
+    .getByRole('button', { name: 'Transfer', exact: true })
+    .click();
+  await page.getByRole('heading', { name: 'Transfer Stock' }).waitFor({ state: 'hidden' });
+  expect(
+    db.get<{ quantity: number }>(`SELECT quantity FROM bulk_stock WHERE id = 'bs-xlr-shop'`)
+      ?.quantity,
+  ).toBe(12);
 
-  // CUJ-5: Barcode Jump -> Assets -> Unit Report Blocking Issue -> Post-Submit Needs Repair -> 00011
+  // CUJ-5: Barcode Jump + Live Photo Upload -> Assets batch -> Print Labels handoff -> Report Issue -> 00011
   await topSearch.fill('00001');
   await topSearch.press('Enter');
   await page.getByRole('heading', { name: '00001' }).waitFor();
   expect(new URL(page.url()).pathname).toBe('/u/00001');
+  // Upload real unit photo (verifies auto-hidden single-option kind select + attachment upload)
+  await page.locator('sm-unit-sidebar input[type="file"]').setInputFiles({
+    name: 'everse-front.png',
+    mimeType: 'image/png',
+    buffer: buildSamplePng(),
+  });
+  await page.getByText('everse-front.png', { exact: true }).waitFor();
   await snap('cuj05-barcode-jump');
 
   await nav()
@@ -192,6 +289,14 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.getByRole('button', { name: 'Print Labels' }).waitFor();
   await snap('cuj05-assets');
 
+  // Verify Assets -> Labels deep-link handoff preserves batch selection
+  await page.getByRole('button', { name: 'Print Labels' }).click();
+  await page.getByLabel('Label print layout').waitFor();
+  await expect(page.getByRole('button', { name: 'Print 2 Labels' })).toBeEnabled();
+
+  await nav()
+    .getByRole('button', { name: /Assets \(Units\)/ })
+    .click();
   await page.getByText('00002', { exact: true }).click();
   await page.getByRole('heading', { name: '00002' }).waitFor();
   await page.getByRole('button', { name: '+ Report Issue' }).click();
@@ -200,7 +305,7 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.getByLabel('Details').fill('Distorts above -6 dB during soundcheck');
   await snap('cuj05-unit-report-issue');
   await page.getByRole('button', { name: 'Submit Issue' }).click();
-  await expect(page.getByText('Status: Needs Repair')).toBeVisible();
+  await expect(page.getByText('Needs Repair', { exact: true }).first()).toBeVisible();
   await snap('cuj05-unit-needs-repair');
 
   await nav()
@@ -208,14 +313,14 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
     .click();
   await page.getByText('00011', { exact: true }).click();
   await page.getByRole('heading', { name: '00011' }).waitFor();
-  await expect(page.getByText('Current Placement (Derived)')).toBeVisible();
+  await expect(page.getByText('Current Location', { exact: true })).toBeVisible();
   await snap('cuj05-unit-readonly');
 
   await page.getByRole('button', { name: 'Edit Unit' }).click();
   await snap('cuj05-unit-edit');
-  await page.getByRole('button', { name: 'Cancel Editing' }).click();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).first().click();
 
-  // CUJ-6: Containers (expand nested bulk + Move modal) & Code128 Labels (default none selected)
+  // CUJ-6: Containers (expand nested bulk + REAL Move submit + restore) & Code128 Labels + Avery 5160 print
   await nav()
     .getByRole('button', { name: /Containers & Labels/ })
     .click();
@@ -223,10 +328,36 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.getByRole('button', { name: /4 bulk/ }).click();
   await snap('cuj06-containers');
 
-  await page.getByRole('button', { name: 'Move' }).nth(3).click();
-  await page.getByRole('heading', { name: /Move / }).waitFor();
+  // REAL Move submit (testing non-container attachable parent 00002!) + restore back to 00001
+  const bagRow = page.locator('.node-card', { hasText: '00003' }).first();
+  await bagRow.getByRole('button', { name: 'Move' }).click();
+  await page.getByRole('heading', { name: /Move 00003/ }).waitFor();
+  await page.getByRole('combobox', { name: /Parent Container \/ Unit/ }).click();
+  await page
+    .getByRole('listbox', { name: /Parent Container \/ Unit/ })
+    .getByRole('option', { name: /00002/ })
+    .click();
   await snap('cuj06-container-move-modal');
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Save Placement' }).click();
+  await page.getByRole('heading', { name: /Move 00003/ }).waitFor({ state: 'hidden' });
+  expect(
+    db.get<{ parent_unit_id: string | null }>(
+      `SELECT parent_unit_id FROM asset_units WHERE id = 'u-bag1'`,
+    )?.parent_unit_id,
+  ).toBe('u-ev2');
+  // Move 00003 back onto 00001 so CUJ-9 packs 00001 + attached 00003 cleanly
+  await page
+    .locator('.node-card', { hasText: '00003' })
+    .first()
+    .getByRole('button', { name: 'Move' })
+    .click();
+  await page.getByRole('combobox', { name: /Parent Container \/ Unit/ }).click();
+  await page
+    .getByRole('listbox', { name: /Parent Container \/ Unit/ })
+    .getByRole('option', { name: /00001/ })
+    .click();
+  await page.getByRole('button', { name: 'Save Placement' }).click();
+  await page.getByRole('heading', { name: /Move 00003/ }).waitFor({ state: 'hidden' });
 
   await page.getByRole('button', { name: 'Printable Code128 Labels' }).click();
   await page.getByLabel('Label print layout').waitFor();
@@ -236,11 +367,15 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.getByLabel('Include label for 00010').check();
   await expect(page.getByRole('button', { name: 'Print 3 Labels' })).toBeEnabled();
   await snap('cuj06-labels');
+  await page.getByLabel('Label print layout').selectOption('avery5160');
+  await page.emulateMedia({ media: 'print' });
+  await snapFull('cuj06-labels-avery5160-print');
+  await page.emulateMedia({ media: 'screen' });
 
   // CUJ-7: Kits (Pin preservation on edit N1, Create New Kit, Confirmed Delete)
   await nav().getByRole('button', { name: /^Kits/ }).click();
   await page.getByRole('heading', { name: /Kits/ }).waitFor();
-  await expect(page.getByText('Pin: 00005', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pin: 00005' })).toBeVisible();
   await snap('cuj07-kits');
 
   await page.getByRole('button', { name: 'Edit', exact: true }).first().click();
@@ -248,7 +383,7 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await snap('cuj07-kit-edit-modal');
   await page.getByRole('button', { name: 'Save Changes' }).click();
   await page.getByRole('heading', { name: 'Edit Gear Kit' }).waitFor({ state: 'hidden' });
-  await expect(page.getByText('Pin: 00005', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pin: 00005' })).toBeVisible();
 
   await page.getByRole('button', { name: '+ New Kit' }).click();
   await page.getByRole('heading', { name: 'Create Gear Kit' }).waitFor();
@@ -262,7 +397,6 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.getByRole('button', { name: 'Create Kit' }).click();
   await expect(page.getByText('Vocal Duo Mic Pack', { exact: true })).toBeVisible();
 
-  // Delete the newly created temporary kit via confirmed dialog
   const duoCard = page.locator('.card', { hasText: 'Vocal Duo Mic Pack' });
   await duoCard.getByRole('button', { name: 'Delete' }).click();
   await page.getByRole('heading', { name: /Delete Gear Kit/i }).waitFor();
