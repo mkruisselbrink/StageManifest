@@ -3,7 +3,8 @@
 
 /**
  * Shared Shadow DOM CSS utilities: native control inheritance (`font: inherit; color: inherit`),
- * tabular numeric alignment, responsive tables, badges, buttons, and form controls.
+ * tabular numeric alignment, responsive tables, badges, buttons, link-buttons, focus rings,
+ * accessible screen-reader helpers, and mobile touch targets.
  */
 
 import { css } from 'lit';
@@ -24,6 +25,11 @@ export const baseControlStyles = css`
     color: inherit;
   }
 
+  ::placeholder {
+    color: var(--sm-placeholder);
+    opacity: 1;
+  }
+
   .tabular {
     font-variant-numeric: tabular-nums;
   }
@@ -31,6 +37,48 @@ export const baseControlStyles = css`
   .mono {
     font-family: var(--sm-font-mono);
     font-variant-numeric: tabular-nums;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .file-trigger {
+    cursor: pointer;
+    position: relative;
+  }
+  .file-trigger:focus-within {
+    outline: 2px solid var(--sm-accent);
+    outline-offset: 2px;
+  }
+
+  .link-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--sm-accent);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    text-decoration: none;
+  }
+  .link-btn:hover:not(:disabled) {
+    text-decoration: underline;
+  }
+  .link-btn:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--sm-accent);
+    outline-offset: 2px;
+    border-radius: 3px;
   }
 
   .btn {
@@ -52,17 +100,31 @@ export const baseControlStyles = css`
   .btn:hover:not(:disabled) {
     background: var(--sm-surface-hover);
   }
+  .btn:focus-visible {
+    outline: 2px solid var(--sm-accent);
+    outline-offset: 2px;
+  }
   .btn:disabled {
     opacity: 0.55;
     cursor: not-allowed;
   }
   .btn-primary {
-    background: var(--sm-accent);
-    border-color: var(--sm-accent);
+    background: var(--sm-accent-fill);
+    border-color: var(--sm-accent-fill);
     color: var(--sm-accent-text);
   }
   .btn-primary:hover:not(:disabled) {
-    background: var(--sm-accent-strong);
+    background: var(--sm-accent-fill-hover);
+    border-color: var(--sm-accent-fill-hover);
+  }
+  .btn-success {
+    background: var(--sm-success-bg);
+    border-color: var(--sm-success);
+    color: var(--sm-success);
+    font-weight: 600;
+  }
+  .btn-success:hover:not(:disabled) {
+    filter: brightness(0.95);
   }
   .btn-danger {
     background: var(--sm-danger-bg);
@@ -102,6 +164,13 @@ export const baseControlStyles = css`
     outline: 2px solid var(--sm-accent);
     outline-offset: 1px;
   }
+  .input:disabled,
+  .select:disabled,
+  .textarea:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+    background: var(--sm-surface-raised);
+  }
 
   .card {
     background: var(--sm-surface);
@@ -124,11 +193,13 @@ export const baseControlStyles = css`
     color: var(--sm-text);
     white-space: nowrap;
   }
+  .badge-ok,
   .badge-success {
     background: var(--sm-success-bg);
     border-color: var(--sm-success);
     color: var(--sm-success);
   }
+  .badge-warn,
   .badge-warning {
     background: var(--sm-warning-bg);
     border-color: var(--sm-warning);
@@ -139,6 +210,16 @@ export const baseControlStyles = css`
     border-color: var(--sm-danger);
     color: var(--sm-danger);
   }
+  .badge-accent {
+    background: var(--sm-accent-bg);
+    border-color: var(--sm-accent);
+    color: var(--sm-accent);
+  }
+  .badge-info {
+    background: var(--sm-info-bg);
+    border-color: var(--sm-info);
+    color: var(--sm-info);
+  }
 
   .table-wrap {
     width: 100%;
@@ -146,6 +227,10 @@ export const baseControlStyles = css`
     border: 1px solid var(--sm-border);
     border-radius: var(--sm-radius);
     background: var(--sm-surface);
+  }
+  .table-wrap:focus-visible {
+    outline: 2px solid var(--sm-accent);
+    outline-offset: 2px;
   }
   table {
     width: 100%;
@@ -193,5 +278,17 @@ export const baseControlStyles = css`
     outline: 2px solid var(--sm-accent);
     outline-offset: 2px;
     border-radius: 2px;
+  }
+
+  @media (max-width: 720px) {
+    .btn,
+    .input,
+    .select {
+      min-height: 44px;
+    }
+    .btn-sm {
+      min-height: 40px;
+      padding: 0.35rem 0.7rem;
+    }
   }
 `;

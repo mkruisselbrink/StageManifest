@@ -11,6 +11,7 @@ import {
   buildContainerTree,
   formatCents,
   formatWeight,
+  validateParentAssignment,
   type AssetUnit,
   type ContainerTreeNode,
   type MountKind,
@@ -18,7 +19,8 @@ import {
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement, type TemplateResult } from 'lit';
-import { formatMountKind } from '../formatters.js';
+import { formatMountKind, formatUnitStatus, unitStatusBadgeClass } from '../formatters.js';
+import { formatLocationPath } from '../location-helpers.js';
 import { navigateTo } from '../router.js';
 import './sm-label-sheet-panel.js';
 
@@ -45,16 +47,9 @@ const viewCss = css`
     border: 1px solid var(--sm-border);
     background: var(--sm-surface);
   }
-  .link-btn {
-    background: none;
-    border: none;
-    padding: 0;
-    color: var(--sm-accent);
-    cursor: pointer;
-    font: inherit;
-    font-weight: 600;
-    text-decoration: underline;
-    text-align: left;
+  .node-sub {
+    font-size: 0.78rem;
+    color: var(--sm-text-muted);
   }
   @media print {
     .no-print {
@@ -95,8 +90,8 @@ export class SmContainersView extends LitElement {
   private savingMove = false;
 
   protected override willUpdate(changed: Map<string, unknown>): void {
-    if (changed.has('initialLabels') && this.initialLabels) {
-      this.showLabelSheet = true;
+    if (changed.has('initialLabels')) {
+      this.showLabelSheet = this.initialLabels;
     }
   }
 
@@ -152,6 +147,15 @@ export class SmContainersView extends LitElement {
     const childCount = Math.max(0, node.rollups.unitCount - 1);
     const hasBulk = node.bulkPools.length > 0;
     const bulkExpanded = this.expandedBulkIds.has(node.unit.id);
+    const hasBlockingIssue = s.issues.some(
+      (i) => i.unitId === node.unit.id && i.status === 'open' && i.severity === 'blocking',
+    );
+    const showModelSubtitle =
+      Boolean(node.unit.name && node.model?.name) && node.unit.name !== node.model?.name;
+    const rootLoc =
+      isRoot && node.unit.homeLocationId
+        ? formatLocationPath(node.unit.homeLocationId, s.locations)
+        : '';
 
     return html`
       <div class="tree-node ${isRoot ? 'tree-root' : ''}">
@@ -165,7 +169,17 @@ export class SmContainersView extends LitElement {
               ${node.unit.assetTag}
             </button>
             <span>${node.unit.name ?? node.model?.name ?? 'Unit'}</span>
+            ${showModelSubtitle ? html`<span class="node-sub">(${node.model?.name})</span>` : ''}
             ${node.unit.mountKind ? html`<span class="badge">${formatMountKind(node.unit.mountKind)}</span>` : ''}
+            ${
+              node.unit.status !== 'available'
+                ? html`<span class="badge ${unitStatusBadgeClass(node.unit.status)}"
+                    >${formatUnitStatus(node.unit.status)}</span
+                  >`
+                : ''
+            }
+            ${hasBlockingIssue ? html`<span class="badge badge-danger">Blocking Issue</span>` : ''}
+            ${rootLoc ? html`<span class="node-sub">· ${rootLoc}</span>` : ''}
           </div>
           <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center" class="tabular">
             ${
@@ -187,7 +201,20 @@ export class SmContainersView extends LitElement {
                   </button>`
                 : ''
             }
-            <span class="badge">${formatWeight(node.rollups.totalWeightGrams, s.unitSystem)}</span>
+            <span
+              class="badge"
+              title=${
+                node.rollups.missingWeightCount > 0
+                  ? `${node.rollups.missingWeightCount} item(s) missing weight`
+                  : ''
+              }
+            >
+              ${formatWeight(node.rollups.totalWeightGrams, s.unitSystem)}${
+                node.rollups.missingWeightCount > 0
+                  ? ` (+${node.rollups.missingWeightCount} unweighed)`
+                  : ''
+              }
+            </span>
             ${
               showCosts && node.rollups.totalValueCents > 0
                 ? html`<span class="badge"
@@ -247,9 +274,14 @@ export class SmContainersView extends LitElement {
     const containerRoots = tree.filter(
       (n) => n.model?.isContainer || n.childUnits.length > 0 || n.bulkPools.length > 0,
     );
-    const containerCandidates = s.units.filter(
-      (u) => u.id !== this.movingUnit?.id && modelById.get(u.modelId)?.isContainer,
-    );
+    const unitsById = new Map(s.units.map((u) => [u.id, u]));
+    const parentCandidates = this.movingUnit
+      ? s.units.filter(
+          (u) =>
+            u.status !== 'retired' &&
+            validateParentAssignment(this.movingUnit!.id, u.id, unitsById).ok,
+        )
+      : [];
 
     return html`
       <div
@@ -265,12 +297,12 @@ export class SmContainersView extends LitElement {
         <div style="display:flex;gap:0.5rem">
           <button
             type="button"
-            class="btn ${this.showLabelSheet ? 'btn-primary' : ''}"
+            class="btn"
             @click=${() => {
               this.showLabelSheet = !this.showLabelSheet;
             }}
           >
-            ${this.showLabelSheet ? 'Back to Container Tree' : 'Printable Code128 Labels'}
+            ${this.showLabelSheet ? '← Back to Container Tree' : 'Printable Code128 Labels'}
           </button>
         </div>
       </div>
@@ -303,25 +335,23 @@ export class SmContainersView extends LitElement {
         ?open=${this.movingUnit !== null}
         @sm-close=${() => (this.movingUnit = null)}
       >
-        <form style="display:flex;flex-direction:column;gap:0.75rem" @submit=${this.handleSaveMove}>
-          <div class="field">
-            <label for="mv-parent">Parent Container / Rack (leave empty for top-level)</label>
-            <select
-              id="mv-parent"
-              class="select"
-              .value=${this.moveParentId}
-              @change=${(e: Event) => (this.moveParentId = (e.target as HTMLSelectElement).value)}
-            >
-              <option value="">— Top-level (not inside a container) —</option>
-              ${containerCandidates.map(
-                (c) => html`
-                  <option value=${c.id} ?selected=${c.id === this.moveParentId}>
-                    ${c.assetTag} — ${c.name ?? modelById.get(c.modelId)?.name ?? 'Container'}
-                  </option>
-                `,
-              )}
-            </select>
-          </div>
+        <form
+          id="container-move-form"
+          style="display:flex;flex-direction:column;gap:0.75rem"
+          @submit=${this.handleSaveMove}
+        >
+          <sm-unit-picker
+            label="Parent Container / Unit (leave empty for top-level)"
+            .units=${parentCandidates}
+            .models=${s.models}
+            containers-first
+            .value=${this.moveParentId}
+            empty-label="— Top-level (not inside a container) —"
+            placeholder="Search rack, case, or parent unit…"
+            @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+              this.moveParentId = e.detail.value ?? '';
+            }}
+          ></sm-unit-picker>
           ${
             this.moveParentId
               ? html`
@@ -341,36 +371,29 @@ export class SmContainersView extends LitElement {
                   </div>
                 `
               : html`
-                  <div class="field">
-                    <label for="mv-loc">Home Location</label>
-                    <select
-                      id="mv-loc"
-                      class="select"
-                      .value=${this.moveLocationId}
-                      @change=${(e: Event) =>
-                        (this.moveLocationId = (e.target as HTMLSelectElement).value)}
-                    >
-                      <option value="">— Unassigned —</option>
-                      ${s.locations.map(
-                        (l) => html`
-                          <option value=${l.id} ?selected=${l.id === this.moveLocationId}>
-                            ${l.name}
-                          </option>
-                        `,
-                      )}
-                    </select>
-                  </div>
+                  <sm-location-picker
+                    label="Home Location"
+                    .locations=${s.locations}
+                    .value=${this.moveLocationId}
+                    empty-label="— Unassigned —"
+                    @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+                      this.moveLocationId = e.detail.value ?? '';
+                    }}
+                  ></sm-location-picker>
                 `
           }
-          <div style="display:flex;justify-content:flex-end;gap:0.5rem">
-            <button type="button" class="btn" @click=${() => (this.movingUnit = null)}>
-              Cancel
-            </button>
-            <button type="submit" class="btn btn-primary" ?disabled=${this.savingMove}>
-              ${this.savingMove ? 'Saving…' : 'Save Placement'}
-            </button>
-          </div>
         </form>
+        <div slot="footer">
+          <button type="button" class="btn" @click=${() => (this.movingUnit = null)}>Cancel</button>
+          <button
+            type="submit"
+            form="container-move-form"
+            class="btn btn-primary"
+            ?disabled=${this.savingMove}
+          >
+            ${this.savingMove ? 'Saving…' : 'Save Placement'}
+          </button>
+        </div>
       </sm-modal>
     `;
   }

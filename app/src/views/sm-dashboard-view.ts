@@ -13,6 +13,7 @@ import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
 import {
   ariaSortValue,
+  eventStatusBadgeClass,
   formatDateTime,
   formatEventStatus,
   formatSchemaLabel,
@@ -37,6 +38,10 @@ const dashCss = css`
   }
   .kpi-card:hover {
     border-color: var(--sm-accent);
+  }
+  .kpi-card:focus-visible {
+    outline: 2px solid var(--sm-accent);
+    outline-offset: 2px;
   }
   .kpi-label {
     font-size: 0.78rem;
@@ -77,18 +82,6 @@ const dashCss = css`
   }
   .mini-row:last-child {
     border-bottom: none;
-  }
-  .link-btn {
-    background: none;
-    border: none;
-    padding: 0;
-    color: var(--sm-accent);
-    cursor: pointer;
-    font-weight: 600;
-    text-align: left;
-  }
-  .link-btn:hover {
-    text-decoration: underline;
   }
   th.sortable {
     cursor: pointer;
@@ -146,7 +139,8 @@ export class SmDashboardView extends LitElement {
 
   protected override render() {
     const s = this.state;
-    const showCosts = s.user?.role === 'admin' && !s.offlineMode;
+    const isAdmin = s.user?.role === 'admin' && !s.offlineMode;
+    const showCosts = isAdmin;
     const totalBulkQty = s.bulkStock.reduce((acc, b) => acc + b.quantity, 0);
     const openIssues = s.issues.filter((i) => i.status === 'open').length;
     const activeEvents = s.events.filter(
@@ -218,12 +212,16 @@ export class SmDashboardView extends LitElement {
           <span class="kpi-label">Models</span>
           <span class="kpi-num tabular">${s.models.length}</span>
         </button>
-        <button type="button" class="card kpi-card" @click=${() => navigateTo('/taxonomy')}>
+        <button
+          type="button"
+          class="card kpi-card"
+          @click=${() => navigateTo(isAdmin ? '/taxonomy?tab=categories' : '/catalog')}
+        >
           <span class="kpi-label">Categories</span>
           <span class="kpi-num tabular">${s.categories.length}</span>
         </button>
         <button type="button" class="card kpi-card" @click=${() => navigateTo('/bulk')}>
-          <span class="kpi-label">Bulk Items</span>
+          <span class="kpi-label">Bulk &amp; Consumables</span>
           <span class="kpi-num tabular">${totalBulkQty}</span>
         </button>
         <button type="button" class="card kpi-card" @click=${() => navigateTo('/events')}>
@@ -245,7 +243,7 @@ export class SmDashboardView extends LitElement {
           >
             <h2 style="margin:0;font-size:1.05rem">Categories Overview</h2>
             ${
-              s.user?.role === 'admin'
+              isAdmin
                 ? html`<button
                     type="button"
                     class="btn btn-sm"
@@ -266,7 +264,11 @@ export class SmDashboardView extends LitElement {
                     </button>
                   </th>
                   <th scope="col">Schema</th>
-                  <th scope="col" aria-sort=${ariaSortValue(this.sortKey, 'models', this.sortDir)}>
+                  <th
+                    scope="col"
+                    style="text-align:right"
+                    aria-sort=${ariaSortValue(this.sortKey, 'models', this.sortDir)}
+                  >
                     <button
                       type="button"
                       class="sort-btn"
@@ -275,12 +277,20 @@ export class SmDashboardView extends LitElement {
                       Models${arrow('models')}
                     </button>
                   </th>
-                  <th scope="col" aria-sort=${ariaSortValue(this.sortKey, 'units', this.sortDir)}>
+                  <th
+                    scope="col"
+                    style="text-align:right"
+                    aria-sort=${ariaSortValue(this.sortKey, 'units', this.sortDir)}
+                  >
                     <button type="button" class="sort-btn" @click=${() => this.toggleSort('units')}>
                       Units${arrow('units')}
                     </button>
                   </th>
-                  <th scope="col" aria-sort=${ariaSortValue(this.sortKey, 'bulk', this.sortDir)}>
+                  <th
+                    scope="col"
+                    style="text-align:right"
+                    aria-sort=${ariaSortValue(this.sortKey, 'bulk', this.sortDir)}
+                  >
                     <button type="button" class="sort-btn" @click=${() => this.toggleSort('bulk')}>
                       Bulk${arrow('bulk')}
                     </button>
@@ -289,6 +299,7 @@ export class SmDashboardView extends LitElement {
                     showCosts
                       ? html`<th
                           scope="col"
+                          style="text-align:right"
                           aria-sort=${ariaSortValue(this.sortKey, 'value', this.sortDir)}
                         >
                           <button
@@ -326,7 +337,7 @@ export class SmDashboardView extends LitElement {
                             : html`<span style="color:var(--sm-text-muted)">—</span>`
                         }
                       </td>
-                      <td class="tabular">
+                      <td class="tabular" style="text-align:right">
                         <button
                           type="button"
                           class="link-btn"
@@ -336,7 +347,7 @@ export class SmDashboardView extends LitElement {
                           ${row.modelCount}
                         </button>
                       </td>
-                      <td class="tabular">
+                      <td class="tabular" style="text-align:right">
                         <button
                           type="button"
                           class="link-btn"
@@ -346,10 +357,10 @@ export class SmDashboardView extends LitElement {
                           ${row.unitCount}
                         </button>
                       </td>
-                      <td class="tabular">${row.bulkQty || '—'}</td>
+                      <td class="tabular" style="text-align:right">${row.bulkQty || '—'}</td>
                       ${
                         showCosts
-                          ? html`<td class="tabular">
+                          ? html`<td class="tabular" style="text-align:right">
                               ${
                                 row.valueCents > 0
                                   ? formatCents(row.valueCents, s.instanceCurrency)
@@ -373,7 +384,7 @@ export class SmDashboardView extends LitElement {
             >
               <h2 style="margin:0;font-size:1rem">Metadata &amp; Directory</h2>
               ${
-                s.user?.role === 'admin'
+                isAdmin
                   ? html`<button
                       type="button"
                       class="link-btn"
@@ -386,19 +397,51 @@ export class SmDashboardView extends LitElement {
               }
             </div>
             <div class="mini-row">
-              <span>Manufacturers</span>
+              ${
+                isAdmin
+                  ? html`<button
+                      type="button"
+                      class="link-btn"
+                      @click=${() => navigateTo('/taxonomy?tab=manufacturers')}
+                    >
+                      Manufacturers
+                    </button>`
+                  : html`<span>Manufacturers</span>`
+              }
               <strong class="tabular">${s.manufacturers.length}</strong>
             </div>
             <div class="mini-row">
-              <span>Suppliers</span>
+              ${
+                isAdmin
+                  ? html`<button
+                      type="button"
+                      class="link-btn"
+                      @click=${() => navigateTo('/taxonomy?tab=suppliers')}
+                    >
+                      Suppliers
+                    </button>`
+                  : html`<span>Suppliers</span>`
+              }
               <strong class="tabular">${s.suppliers.length}</strong>
             </div>
             <div class="mini-row">
-              <span>Locations</span>
+              ${
+                isAdmin
+                  ? html`<button
+                      type="button"
+                      class="link-btn"
+                      @click=${() => navigateTo('/taxonomy?tab=locations')}
+                    >
+                      Locations
+                    </button>`
+                  : html`<span>Locations</span>`
+              }
               <strong class="tabular">${s.locations.length}</strong>
             </div>
             <div class="mini-row">
-              <span>Reusable Kits</span>
+              <button type="button" class="link-btn" @click=${() => navigateTo('/kits')}>
+                Reusable Kits
+              </button>
               <strong class="tabular">${s.kits.length}</strong>
             </div>
           </section>
@@ -437,7 +480,9 @@ export class SmDashboardView extends LitElement {
                             ${formatShortDate(ev.startAt, s.instanceTimezone)}${ev.venue ? ` · ${ev.venue}` : ''}
                           </div>
                         </div>
-                        <span class="badge">${formatEventStatus(ev.status)}</span>
+                        <span class="badge ${eventStatusBadgeClass(ev.status)}"
+                          >${formatEventStatus(ev.status)}</span
+                        >
                       </div>
                     `,
                   )

@@ -60,6 +60,13 @@ const modalStyles = css`
     border-top: 1px solid var(--sm-border);
     background: var(--sm-surface-raised);
   }
+  ::slotted([slot='footer']) {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+  }
 `;
 
 /** Native `<dialog>` modal container component (`<sm-modal>`). */
@@ -84,6 +91,7 @@ export class SmModal extends LitElement {
     if (!dialog) return;
     if (this.open && !dialog.open) {
       dialog.showModal();
+      this.dispatchEvent(new CustomEvent('sm-modal-open', { bubbles: true, composed: true }));
     } else if (!this.open && dialog.open) {
       dialog.close();
     }
@@ -104,13 +112,17 @@ export class SmModal extends LitElement {
   private handlePointerDown(e: PointerEvent): void {
     if (!this.lightDismiss || 'closedBy' in HTMLDialogElement.prototype) return;
     const dialog = e.currentTarget as HTMLDialogElement;
+    if (e.target !== dialog) {
+      this.pressedOutside = false;
+      return;
+    }
     this.pressedOutside = this.isOutsideDialog(e, dialog);
   }
 
   private handlePointerUp(e: PointerEvent): void {
     if (!this.lightDismiss || 'closedBy' in HTMLDialogElement.prototype) return;
     const dialog = e.currentTarget as HTMLDialogElement;
-    if (this.pressedOutside && this.isOutsideDialog(e, dialog)) {
+    if (e.target === dialog && this.pressedOutside && this.isOutsideDialog(e, dialog)) {
       dialog.close();
     }
     this.pressedOutside = false;

@@ -13,7 +13,7 @@ import type { EventItem, EventUnitAssignment } from '@stagemanifest/core';
 import type { AppStateSnapshot } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
-import { formatUnitStatus } from '../formatters.js';
+import { formatBindingMode, formatUnitStatus, unitStatusBadgeClass } from '../formatters.js';
 import { navigateTo } from '../router.js';
 
 const unitsPackCss = css`
@@ -32,16 +32,6 @@ const unitsPackCss = css`
   .item-row.nested {
     padding-left: 1.85rem;
     background: color-mix(in srgb, var(--sm-surface-raised) 50%, transparent);
-  }
-  .link-btn {
-    background: none;
-    border: none;
-    padding: 0;
-    color: var(--sm-accent);
-    cursor: pointer;
-    font: inherit;
-    font-weight: 600;
-    text-decoration: underline;
   }
   .issue-note {
     font-size: 0.78rem;
@@ -65,6 +55,7 @@ export class SmEventPackUnits extends LitElement {
     assignments: { attribute: false },
     canPack: { type: Boolean },
     canReturn: { type: Boolean },
+    isPackingPhase: { type: Boolean },
     isReturnPhase: { type: Boolean },
   };
 
@@ -73,6 +64,7 @@ export class SmEventPackUnits extends LitElement {
   public assignments: readonly EventUnitAssignment[] = [];
   public canPack = false;
   public canReturn = false;
+  public isPackingPhase = false;
   public isReturnPhase = false;
 
   private emit(name: string, detail?: unknown): void {
@@ -139,7 +131,7 @@ export class SmEventPackUnits extends LitElement {
         const m = modelById.get(it.modelId);
         const lineAssigned = this.assignments.filter((a) => a.eventItemId === it.id);
         const remainingNeed = Math.max(0, it.quantity - lineAssigned.length);
-        if (remainingNeed === 0 || !this.canPack) return '';
+        if (remainingNeed === 0 || (!this.canPack && !this.isPackingPhase)) return '';
         const candidates = s.units
           .filter(
             (u) => u.modelId === it.modelId && u.status !== 'retired' && !assignedUnitIds.has(u.id),
@@ -153,40 +145,44 @@ export class SmEventPackUnits extends LitElement {
           <div class="item-row" style="background:var(--sm-surface-raised)">
             <div>
               <strong>${m?.name ?? it.modelId}</strong>
-              <span class="badge badge-warning">
+              <span class="badge badge-warn">
                 Needs ${remainingNeed} more unit${remainingNeed === 1 ? '' : 's'}
               </span>
             </div>
             ${
-              candidates.length > 0
-                ? html`
-                    <select
-                      class="select"
-                      aria-label="Assign unit for ${m?.name ?? it.modelId}"
-                      style="width:auto;min-width:210px"
-                      @change=${(e: Event) => {
-                        const sel = e.target as HTMLSelectElement;
-                        const uid = sel.value;
-                        if (!uid) return;
-                        sel.value = '';
-                        this.emit('sm-pack-assign', { unitId: uid, eventItemId: it.id });
-                      }}
-                    >
-                      <option value="">+ Assign &amp; pack unit…</option>
-                      ${candidates.map((u) => {
-                        const tags: string[] = [];
-                        if (u.status !== 'available') tags.push(formatUnitStatus(u.status));
-                        if (openBlockingByUnit.has(u.id)) tags.push('Blocking Issue');
-                        const suffix = tags.length > 0 ? ` [${tags.join(', ')}]` : '';
-                        return html`<option value=${u.id}>
-                          ${u.assetTag}${u.name ? ` — ${u.name}` : ''}${suffix}
-                        </option>`;
-                      })}
-                    </select>
-                  `
-                : html`<span style="font-size:0.82rem;color:var(--sm-text-muted)">
-                    No unassigned units available
+              !this.canPack
+                ? html`<span style="font-size:0.82rem;color:var(--sm-text-muted)">
+                    Unassigned (read-only offline)
                   </span>`
+                : candidates.length > 0
+                  ? html`
+                      <select
+                        class="select"
+                        aria-label="Assign unit for ${m?.name ?? it.modelId}"
+                        style="width:auto;min-width:210px"
+                        @change=${(e: Event) => {
+                          const sel = e.target as HTMLSelectElement;
+                          const uid = sel.value;
+                          if (!uid) return;
+                          sel.value = '';
+                          this.emit('sm-pack-assign', { unitId: uid, eventItemId: it.id });
+                        }}
+                      >
+                        <option value="">+ Assign &amp; pack unit…</option>
+                        ${candidates.map((u) => {
+                          const tags: string[] = [];
+                          if (u.status !== 'available') tags.push(formatUnitStatus(u.status));
+                          if (openBlockingByUnit.has(u.id)) tags.push('Blocking Issue');
+                          const suffix = tags.length > 0 ? ` [${tags.join(', ')}]` : '';
+                          return html`<option value=${u.id}>
+                            ${u.assetTag}${u.name ? ` — ${u.name}` : ''}${suffix}
+                          </option>`;
+                        })}
+                      </select>
+                    `
+                  : html`<span style="font-size:0.82rem;color:var(--sm-text-muted)">
+                      No unassigned units available
+                    </span>`
             }
           </div>
         `;
@@ -210,10 +206,12 @@ export class SmEventPackUnits extends LitElement {
                   ${u?.assetTag ?? a.unitId}
                 </button>
                 <span>${m?.name ?? ''}${u?.name ? ` · ${u.name}` : ''}</span>
-                <span class="badge">${a.bindingMode.replace('_', ' ')}</span>
+                <span class="badge">${formatBindingMode(a.bindingMode)}</span>
                 ${
                   badStatus
-                    ? html`<span class="badge badge-warning">${formatUnitStatus(u.status)}</span>`
+                    ? html`<span class="badge ${unitStatusBadgeClass(u.status)}"
+                        >${formatUnitStatus(u.status)}</span
+                      >`
                     : ''
                 }
                 ${

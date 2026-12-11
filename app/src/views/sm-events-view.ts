@@ -12,7 +12,12 @@ import type { StageEvent } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
-import { formatDateRange, formatEventKind, formatEventStatus } from '../formatters.js';
+import {
+  eventStatusBadgeClass,
+  formatDateRange,
+  formatEventKind,
+  formatEventStatus,
+} from '../formatters.js';
 import './sm-event-edit-modal.js';
 
 const eventsCss = css`
@@ -41,13 +46,6 @@ const eventsCss = css`
     margin-top: 0;
   }
 `;
-
-function statusBadgeClass(status: StageEvent['status']): string {
-  if (status === 'packed' || status === 'returned') return 'badge-success';
-  if (status === 'packing' || status === 'on_site') return 'badge-warning';
-  if (status === 'cancelled') return 'badge-danger';
-  return '';
-}
 
 function isActiveStatus(status: StageEvent['status']): boolean {
   return status !== 'returned' && status !== 'cancelled';
@@ -82,9 +80,22 @@ export class SmEventsView extends LitElement {
 
   private async handleDuplicate(e: Event, ev: StageEvent): Promise<void> {
     e.stopPropagation();
-    const res = await this.store.client.duplicateEvent(ev.id);
-    await this.store.refreshAll();
-    this.openEvent(res.event.id);
+    try {
+      const res = await this.store.client.duplicateEvent(ev.id);
+      await this.store.refreshAll();
+      this.openEvent(res.event.id);
+    } catch (err) {
+      this.dispatchEvent(
+        new CustomEvent('sm-toast', {
+          detail: {
+            message: err instanceof Error ? err.message : 'Failed to duplicate event',
+            variant: 'error',
+          },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    }
   }
 
   private renderCard(
@@ -97,8 +108,18 @@ export class SmEventsView extends LitElement {
     return html`
       <article class="card event-card" @click=${() => this.openEvent(ev.id)}>
         <div style="display:flex;justify-content:space-between;align-items:start;gap:0.5rem">
-          <strong>${ev.name}</strong>
-          <span class="badge ${statusBadgeClass(ev.status)}">
+          <button
+            type="button"
+            class="link-btn"
+            style="font-size:1rem"
+            @click=${(e: Event) => {
+              e.stopPropagation();
+              this.openEvent(ev.id);
+            }}
+          >
+            ${ev.name}
+          </button>
+          <span class="badge ${eventStatusBadgeClass(ev.status)}">
             ${formatEventStatus(ev.status)}
           </span>
         </div>

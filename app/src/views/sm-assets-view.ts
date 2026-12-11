@@ -11,7 +11,13 @@ import { formatCents, type AssetUnit, type UnitStatus } from '@stagemanifest/cor
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
-import { ariaSortValue, formatMountKind, formatUnitStatus } from '../formatters.js';
+import {
+  ariaSortValue,
+  formatMountKind,
+  formatUnitStatus,
+  unitStatusBadgeClass,
+} from '../formatters.js';
+import { formatLocationPath } from '../location-helpers.js';
 import { navigateTo } from '../router.js';
 import './sm-catalog-modals.js';
 
@@ -26,7 +32,7 @@ const assetsCss = css`
   }
   .filters {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    grid-template-columns: minmax(220px, 1.8fr) repeat(auto-fit, minmax(145px, 1fr));
     gap: 0.55rem;
     margin-bottom: 0.85rem;
   }
@@ -97,13 +103,13 @@ export class SmAssetsView extends LitElement {
   private showAddUnit = false;
 
   protected override willUpdate(changed: Map<string, unknown>): void {
-    if (changed.has('initialCategoryId') && this.initialCategoryId) {
+    if (changed.has('initialCategoryId')) {
       this.categoryFilter = this.initialCategoryId;
     }
-    if (changed.has('initialStatus') && this.initialStatus) {
+    if (changed.has('initialStatus')) {
       this.statusFilter = this.initialStatus;
     }
-    if (changed.has('initialLocationId') && this.initialLocationId) {
+    if (changed.has('initialLocationId')) {
       this.locationFilter = this.initialLocationId;
     }
   }
@@ -153,7 +159,6 @@ export class SmAssetsView extends LitElement {
     const s = this.state;
     const modelById = new Map(s.models.map((m) => [m.id, m]));
     const unitById = new Map(s.units.map((u) => [u.id, u]));
-    const locById = new Map(s.locations.map((l) => [l.id, l.name]));
     const showCosts = s.user?.role === 'admin' && !s.offlineMode;
 
     const locationLabel = (u: AssetUnit): string => {
@@ -162,7 +167,7 @@ export class SmAssetsView extends LitElement {
         const mountLabel = u.mountKind ? formatMountKind(u.mountKind) : 'In Container';
         return `↳ ${parent?.name ?? parent?.assetTag ?? 'Container'} (${mountLabel})`;
       }
-      return u.homeLocationId ? (locById.get(u.homeLocationId) ?? '—') : 'Unassigned';
+      return u.homeLocationId ? formatLocationPath(u.homeLocationId, s.locations) : 'Unassigned';
     };
 
     const q = this.searchQuery.trim().toLowerCase();
@@ -385,6 +390,7 @@ export class SmAssetsView extends LitElement {
                 showCosts
                   ? html`<th
                       scope="col"
+                      style="text-align:right"
                       aria-sort=${ariaSortValue(this.sortKey, 'cost', this.sortDir)}
                     >
                       <button
@@ -419,7 +425,18 @@ export class SmAssetsView extends LitElement {
                         </td>`
                       : ''
                   }
-                  <td class="mono"><strong>${u.assetTag}</strong></td>
+                  <td class="mono">
+                    <button
+                      type="button"
+                      class="link-btn mono"
+                      @click=${(e: Event) => {
+                        e.stopPropagation();
+                        navigateTo(`/u/${encodeURIComponent(u.assetTag)}`);
+                      }}
+                    >
+                      ${u.assetTag}
+                    </button>
+                  </td>
                   <td>
                     <div class="unit-cell">
                       <sm-thumbnail
@@ -441,21 +458,14 @@ export class SmAssetsView extends LitElement {
                   </td>
                   <td class="mono" style="font-size:0.84rem">${u.serial ?? '—'}</td>
                   <td>
-                    <span
-                      class="badge ${
-                        u.status === 'available'
-                          ? 'badge-success'
-                          : u.status === 'needs_repair'
-                            ? 'badge-warning'
-                            : 'badge-danger'
-                      }"
+                    <span class="badge ${unitStatusBadgeClass(u.status)}"
                       >${formatUnitStatus(u.status)}</span
                     >
                   </td>
                   <td style="font-size:0.86rem">${locationLabel(u)}</td>
                   ${
                     showCosts
-                      ? html`<td class="tabular">
+                      ? html`<td class="tabular" style="text-align:right">
                           ${
                             u.purchaseCostCents !== null
                               ? formatCents(u.purchaseCostCents, s.instanceCurrency)

@@ -84,6 +84,7 @@ export class SmAttachmentManager extends LitElement {
     canDelete: { type: Boolean, attribute: 'can-delete' },
     allowedKinds: { attribute: false },
     selectedKind: { state: true },
+    confirmDeleteAttachment: { state: true },
     uploading: { type: Boolean },
   };
 
@@ -99,17 +100,48 @@ export class SmAttachmentManager extends LitElement {
   ];
   public uploading = false;
   private selectedKind: AttachmentKind = 'photo';
+  private kindManuallyChosen = false;
+  private confirmDeleteAttachment: Attachment | null = null;
+
+  protected override willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has('allowedKinds') && this.allowedKinds.length > 0) {
+      if (!this.allowedKinds.includes(this.selectedKind)) {
+        this.selectedKind = this.allowedKinds[0]!;
+        this.kindManuallyChosen = false;
+      }
+    }
+  }
+
+  private inferAttachmentKind(file: File): AttachmentKind {
+    if (this.allowedKinds.length === 1) return this.allowedKinds[0]!;
+    if (this.kindManuallyChosen) return this.selectedKind;
+    const lower = file.name.toLowerCase();
+    if (lower.endsWith('.wss-speaker.json') && this.allowedKinds.includes('wss_speaker')) {
+      return 'wss_speaker';
+    }
+    if (
+      (lower.endsWith('.pdf') || file.type === 'application/pdf') &&
+      this.allowedKinds.includes('manual_pdf')
+    ) {
+      return 'manual_pdf';
+    }
+    if (file.type.startsWith('image/') && this.allowedKinds.includes('photo')) {
+      return 'photo';
+    }
+    return this.selectedKind;
+  }
 
   private async handleFileChange(e: Event): Promise<void> {
     const input = e.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
+    const detectedKind = this.inferAttachmentKind(file);
     const buf = new Uint8Array(await file.arrayBuffer());
     input.value = '';
     this.dispatchEvent(
       new CustomEvent('sm-upload', {
         detail: {
-          kind: this.selectedKind,
+          kind: detectedKind,
           filename: file.name,
           contentType: file.type || 'application/octet-stream',
           data: buf,
@@ -126,24 +158,36 @@ export class SmAttachmentManager extends LitElement {
         this.canUpload
           ? html`
               <div class="upload-bar">
-                <select
-                  class="select"
-                  style="width:auto"
-                  aria-label="Attachment kind"
-                  .value=${this.selectedKind}
-                  @change=${(e: Event) => {
-                    this.selectedKind = (e.target as HTMLSelectElement).value as AttachmentKind;
-                  }}
-                >
-                  ${this.allowedKinds.map(
-                    (k) => html`<option value=${k}>${formatAttachmentKind(k)}</option>`,
-                  )}
-                </select>
-                <label class="btn btn-primary btn-sm">
-                  ${this.uploading ? 'Uploading…' : '+ Upload File'}
+                ${
+                  this.allowedKinds.length > 1
+                    ? html`<select
+                        class="select"
+                        style="width:auto"
+                        aria-label="Attachment kind"
+                        .value=${this.selectedKind}
+                        @change=${(e: Event) => {
+                          this.selectedKind = (e.target as HTMLSelectElement)
+                            .value as AttachmentKind;
+                          this.kindManuallyChosen = true;
+                        }}
+                      >
+                        ${this.allowedKinds.map(
+                          (k) => html`<option value=${k}>${formatAttachmentKind(k)}</option>`,
+                        )}
+                      </select>`
+                    : ''
+                }
+                <label class="btn btn-primary btn-sm file-trigger">
+                  ${
+                    this.uploading
+                      ? 'Uploading…'
+                      : this.allowedKinds.length === 1 && this.allowedKinds[0] === 'photo'
+                        ? '+ Upload Photo'
+                        : '+ Upload File'
+                  }
                   <input
                     type="file"
-                    style="display:none"
+                    class="sr-only"
                     ?disabled=${this.uploading}
                     @change=${(e: Event) => void this.handleFileChange(e)}
                   />
@@ -188,14 +232,9 @@ export class SmAttachmentManager extends LitElement {
                     ? html`<button
                         type="button"
                         class="btn btn-danger btn-sm"
-                        @click=${() =>
-                          this.dispatchEvent(
-                            new CustomEvent('sm-delete', {
-                              detail: { attachmentId: a.id },
-                              bubbles: true,
-                              composed: true,
-                            }),
-                          )}
+                        @click=${() => {
+                          this.confirmDeleteAttachment = a;
+                        }}
                       >
                         Delete
                       </button>`
@@ -213,6 +252,31 @@ export class SmAttachmentManager extends LitElement {
             : ''
         }
       </div>
+
+      <sm-confirm-dialog
+        heading="Delete Attachment?"
+        message=${
+          this.confirmDeleteAttachment
+            ? `Permanently delete "${this.confirmDeleteAttachment.filename}"?`
+            : ''
+        }
+        confirm-label="Delete"
+        danger
+        ?open=${this.confirmDeleteAttachment !== null}
+        @sm-cancel=${() => (this.confirmDeleteAttachment = null)}
+        @sm-confirm=${() => {
+          const target = this.confirmDeleteAttachment;
+          this.confirmDeleteAttachment = null;
+          if (!target) return;
+          this.dispatchEvent(
+            new CustomEvent('sm-delete', {
+              detail: { attachmentId: target.id },
+              bubbles: true,
+              composed: true,
+            }),
+          );
+        }}
+      ></sm-confirm-dialog>
     `;
   }
 }

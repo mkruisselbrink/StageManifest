@@ -3,9 +3,9 @@
 
 /**
  * Non-blocking, auto-dismissing status toast notification (`<sm-toast>`).
- * Positioned bottom-center so right-aligned row controls remain clickable,
- * hidden in `@media print`, pauses auto-dismiss on hover/focus, and uses
- * `role="alert"` for errors (`role="status"` for info/success).
+ * Positioned top-right aligned with the header bar on desktop and bottom-center
+ * on mobile, hidden in `@media print`, pauses auto-dismiss on hover/focus, and
+ * uses `role="alert"` for errors (`role="status"` for info/success).
  */
 
 import { css, html, LitElement } from 'lit';
@@ -14,12 +14,20 @@ import { baseControlStyles } from './base-styles.css.js';
 const toastStyles = css`
   :host {
     position: fixed;
-    left: 50%;
-    bottom: 1rem;
-    transform: translateX(-50%);
+    top: 0.65rem;
+    right: 1rem;
     z-index: 1000;
     pointer-events: none;
-    max-width: min(460px, calc(100vw - 2rem));
+    max-width: min(440px, calc(100vw - 2rem));
+  }
+  @media (max-width: 720px) {
+    :host {
+      top: auto;
+      right: auto;
+      left: 50%;
+      bottom: 1rem;
+      transform: translateX(-50%);
+    }
   }
   .toast {
     pointer-events: auto;

@@ -20,6 +20,7 @@ import {
   sortCatalogModels,
   type CatalogSortKey,
 } from './catalog-columns.js';
+import { renderCatalogCardGrid } from './sm-catalog-grid.js';
 import './sm-catalog-modals.js';
 import { catalogStyles } from './sm-catalog-view.css.js';
 
@@ -69,14 +70,15 @@ export class SmCatalogView extends LitElement {
   private showAddUnit = false;
 
   protected override willUpdate(changed: Map<string, unknown>): void {
-    if (changed.has('initialCategoryId') && this.initialCategoryId) {
+    if (changed.has('initialCategoryId')) {
       this.categoryFilter = this.initialCategoryId;
+      this.specFacets = {};
     }
-    if (changed.has('initialQuery') && this.initialQuery) {
+    if (changed.has('initialQuery')) {
       this.searchQuery = this.initialQuery;
     }
-    if (changed.has('initialMissingCost') && this.initialMissingCost) {
-      this.missingCostOnly = true;
+    if (changed.has('initialMissingCost')) {
+      this.missingCostOnly = this.initialMissingCost;
     }
   }
 
@@ -93,9 +95,13 @@ export class SmCatalogView extends LitElement {
     }
   }
 
-  private renderSortTh(key: CatalogSortKey, label: string) {
+  private renderSortTh(key: CatalogSortKey, label: string, rightAlign = false) {
     const arrow = this.sortKey === key ? (this.sortDir === 'asc' ? ' ▲' : ' ▼') : '';
-    return html`<th scope="col" aria-sort=${ariaSortValue(this.sortKey, key, this.sortDir)}>
+    return html`<th
+      scope="col"
+      style=${rightAlign ? 'text-align:right' : ''}
+      aria-sort=${ariaSortValue(this.sortKey, key, this.sortDir)}
+    >
       <button type="button" class="sort-btn" @click=${() => this.toggleSort(key)}>
         ${label}${arrow}
       </button>
@@ -161,21 +167,25 @@ export class SmCatalogView extends LitElement {
             ${filtered.length} of ${s.models.length} models · ${s.units.length} serialized units
           </span>
         </div>
-        <div style="display:flex;gap:0.45rem;flex-wrap:wrap">
-          <button
-            type="button"
-            class="btn btn-sm ${this.viewMode === 'table' ? 'btn-primary' : ''}"
-            @click=${() => (this.viewMode = 'table')}
-          >
-            Table
-          </button>
-          <button
-            type="button"
-            class="btn btn-sm ${this.viewMode === 'grid' ? 'btn-primary' : ''}"
-            @click=${() => (this.viewMode = 'grid')}
-          >
-            Grid
-          </button>
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center">
+          <div class="seg-group" role="group" aria-label="Catalog view mode">
+            <button
+              type="button"
+              class="btn btn-sm seg-btn ${this.viewMode === 'table' ? 'active' : ''}"
+              aria-pressed=${String(this.viewMode === 'table')}
+              @click=${() => (this.viewMode = 'table')}
+            >
+              Table
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm seg-btn ${this.viewMode === 'grid' ? 'active' : ''}"
+              aria-pressed=${String(this.viewMode === 'grid')}
+              @click=${() => (this.viewMode = 'grid')}
+            >
+              Grid
+            </button>
+          </div>
           ${
             this.isAdmin
               ? html`
@@ -345,9 +355,9 @@ export class SmCatalogView extends LitElement {
                           ? specCols.map((col) => html`<th scope="col">${col.header}</th>`)
                           : html`<th scope="col">Specs</th>`
                       }
-                      ${this.renderSortTh('stock', 'Stock')}
-                      ${this.renderSortTh('weight', 'Weight')}
-                      ${showCosts ? this.renderSortTh('cost', 'Replacement') : ''}
+                      ${this.renderSortTh('stock', 'Stock', true)}
+                      ${this.renderSortTh('weight', 'Weight', true)}
+                      ${showCosts ? this.renderSortTh('cost', 'Replacement', true) : ''}
                     </tr>
                   </thead>
                   <tbody>
@@ -368,10 +378,19 @@ export class SmCatalogView extends LitElement {
                                 size="sm"
                               ></sm-thumbnail>
                               <div>
-                                <strong>${m.name}</strong>
+                                <button
+                                  type="button"
+                                  class="link-btn"
+                                  @click=${(e: Event) => {
+                                    e.stopPropagation();
+                                    navigateTo(`/models/${encodeURIComponent(m.id)}`);
+                                  }}
+                                >
+                                  ${m.name}
+                                </button>
                                 ${m.isContainer ? html`<span class="badge">Container</span>` : ''}
                                 <div style="font-size:0.8rem;color:var(--sm-text-muted)">
-                                  ${[mfr, m.modelNumber].filter(Boolean).join(' · ') || m.trackingMode}
+                                  ${[mfr, m.modelNumber].filter(Boolean).join(' · ') || formatTrackingMode(m.trackingMode)}
                                 </div>
                               </div>
                             </div>
@@ -400,19 +419,19 @@ export class SmCatalogView extends LitElement {
                                   }
                                 </td>`
                           }
-                          <td class="tabular">
+                          <td class="tabular" style="text-align:right">
                             ${
                               m.trackingMode === 'serialized'
                                 ? `${count} ${count === 1 ? 'unit' : 'units'}`
                                 : `${count} qty`
                             }
                           </td>
-                          <td class="tabular">
+                          <td class="tabular" style="text-align:right">
                             ${m.weightGrams !== null ? formatWeight(m.weightGrams, s.unitSystem) : '—'}
                           </td>
                           ${
                             showCosts
-                              ? html`<td class="tabular">
+                              ? html`<td class="tabular" style="text-align:right">
                                   ${
                                     m.defaultReplacementCostCents !== null
                                       ? formatCents(
@@ -443,51 +462,13 @@ export class SmCatalogView extends LitElement {
                 </table>
               </div>
             `
-          : html`
-              <div class="card-grid">
-                ${filtered.map((m) => {
-                  const count = stockOf(m);
-                  const mfr = m.manufacturerId ? mfrById.get(m.manufacturerId)?.name : null;
-                  return html`
-                    <article
-                      class="card model-card"
-                      @click=${() => navigateTo(`/models/${encodeURIComponent(m.id)}`)}
-                    >
-                      <div style="display:flex;gap:0.75rem;align-items:center">
-                        <sm-thumbnail
-                          attachment-id=${m.imageAttachmentId ?? ''}
-                          label=${m.name}
-                          size="md"
-                        ></sm-thumbnail>
-                        <div style="min-width:0">
-                          <strong style="display:block">${m.name}</strong>
-                          <span style="font-size:0.82rem;color:var(--sm-text-muted)">
-                            ${mfr ?? catById.get(m.categoryId)?.name ?? ''}
-                          </span>
-                        </div>
-                      </div>
-                      <div style="display:flex;gap:0.4rem;flex-wrap:wrap" class="tabular">
-                        <span class="badge">${catById.get(m.categoryId)?.name ?? '—'}</span>
-                        <span class="badge">
-                          ${
-                            m.trackingMode === 'serialized'
-                              ? `${count} ${count === 1 ? 'unit' : 'units'}`
-                              : `${count} qty`
-                          }
-                        </span>
-                        ${
-                          m.weightGrams !== null
-                            ? html`<span class="badge"
-                                >${formatWeight(m.weightGrams, s.unitSystem)}</span
-                              >`
-                            : ''
-                        }
-                      </div>
-                    </article>
-                  `;
-                })}
-              </div>
-            `
+          : renderCatalogCardGrid({
+              models: filtered,
+              catById,
+              mfrById,
+              stockOf,
+              unitSystem: s.unitSystem,
+            })
       }
 
       <sm-catalog-modals

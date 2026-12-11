@@ -10,7 +10,6 @@ import type { EventConflict, EventReadinessReport } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore, EventDetailResponse } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
-import { formatUnitStatus } from '../formatters.js';
 import { navigateTo } from '../router.js';
 
 const panelCss = css`
@@ -24,16 +23,6 @@ const panelCss = css`
   }
   .item-row:last-child {
     border-bottom: none;
-  }
-  .link-btn {
-    background: none;
-    border: none;
-    padding: 0;
-    color: var(--sm-accent);
-    cursor: pointer;
-    font: inherit;
-    font-weight: 600;
-    text-decoration: underline;
   }
 `;
 
@@ -102,20 +91,7 @@ export class SmEventReadinessPanel extends LitElement {
   protected override render() {
     const s = this.state;
     const eventId = this.detail.event.id;
-    const modelById = new Map(s.models.map((m) => [m.id, m]));
     const eventById = new Map(s.events.map((e) => [e.id, e]));
-
-    // Find container children present on this event (via pinned/container models)
-    const eventModelIds = new Set(this.detail.items.map((i) => i.modelId));
-    const containerUnitsOnEvent = s.units.filter(
-      (u) => eventModelIds.has(u.modelId) && modelById.get(u.modelId)?.isContainer,
-    );
-    const containerChildUnits = s.units.filter(
-      (u) => u.parentUnitId && containerUnitsOnEvent.some((c) => c.id === u.parentUnitId),
-    );
-    const overrideByUnitId = new Map(
-      this.detail.containerOverrides.filter((o) => o.targetUnitId).map((o) => [o.targetUnitId!, o]),
-    );
 
     return html`
       <div style="display:flex;flex-direction:column;gap:1rem">
@@ -125,252 +101,205 @@ export class SmEventReadinessPanel extends LitElement {
           >
             <h2 style="margin:0;font-size:1.05rem">Cable &amp; RF Readiness</h2>
             ${
-              this.readiness
-                ? html`<span
-                    class="badge ${this.readiness.isReady ? 'badge-success' : 'badge-warning'}"
-                  >
+              !s.offlineMode && this.readiness
+                ? html`<span class="badge ${this.readiness.isReady ? 'badge-ok' : 'badge-warn'}">
                     ${this.readiness.isReady ? 'Ready' : 'Shortfalls'}
                   </span>`
                 : ''
             }
           </div>
           ${
-            this.readiness && this.readiness.items.length > 0
-              ? this.readiness.items.map((ri) => {
-                  const sources = this.requirementSources(ri.kind);
-                  return html`
-                    <div class="item-row">
-                      <div style="min-width:0;flex:1">
-                        <strong>${ri.label}</strong>
-                        <div class="tabular" style="font-size:0.8rem;color:var(--sm-text-muted)">
+            s.offlineMode
+              ? html`<div style="color:var(--sm-text-muted);font-size:0.88rem">
+                  Offline — live cable &amp; RF readiness checks are unavailable until reconnected.
+                </div>`
+              : this.readiness && this.readiness.items.length > 0
+                ? this.readiness.items.map((ri) => {
+                    const sources = this.requirementSources(ri.kind);
+                    return html`
+                      <div class="item-row">
+                        <div style="min-width:0;flex:1">
+                          <strong>${ri.label}</strong>
+                          <div class="tabular" style="font-size:0.8rem;color:var(--sm-text-muted)">
+                            ${
+                              ri.waived > 0
+                                ? html`${ri.netNeeded + ri.waived} needed · ${ri.waived} waived
+                                  (house)${ri.covered > 0 ? ` · ${ri.covered} covered` : ''}`
+                                : html`Covered ${ri.covered} / ${ri.netNeeded}`
+                            }
+                          </div>
                           ${
-                            ri.waived > 0
-                              ? html`${ri.netNeeded + ri.waived} needed · ${ri.waived} waived
-                                (house)${ri.covered > 0 ? ` · ${ri.covered} covered` : ''}`
-                              : html`Covered ${ri.covered} / ${ri.netNeeded}`
+                            sources.length > 0
+                              ? html`<div style="font-size:0.78rem;color:var(--sm-text-muted)">
+                                  Required by: ${sources.join(', ')}
+                                </div>`
+                              : ''
+                          }
+                          ${
+                            this.isAdmin && ri.shortfall > 0 && ri.candidateModels.length > 0
+                              ? html`
+                                  <div
+                                    class="no-print"
+                                    style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-top:0.35rem"
+                                  >
+                                    ${ri.candidateModels.slice(0, 2).map(
+                                      (sug) => html`
+                                        <button
+                                          type="button"
+                                          class="btn btn-sm"
+                                          @click=${async () => {
+                                            try {
+                                              await this.store.client.addEventItem(eventId, {
+                                                modelId: sug.modelId,
+                                                quantity: Math.min(
+                                                  ri.shortfall,
+                                                  sug.availableQuantity || ri.shortfall,
+                                                ),
+                                                source: 'requirement',
+                                              });
+                                              this.emitRefresh();
+                                              this.emitToast(`Added ${sug.modelName}`, 'success');
+                                            } catch (err) {
+                                              this.emitToast(
+                                                err instanceof Error
+                                                  ? err.message
+                                                  : 'Failed to add item',
+                                                'error',
+                                              );
+                                            }
+                                          }}
+                                        >
+                                          + Add ${sug.modelName}
+                                          ${
+                                            sug.introducesRequirements.length > 0
+                                              ? ` (+needs ${sug.introducesRequirements.map((r) => r.label).join(', ')})`
+                                              : ''
+                                          }
+                                        </button>
+                                      `,
+                                    )}
+                                  </div>
+                                `
+                              : ''
                           }
                         </div>
-                        ${
-                          sources.length > 0
-                            ? html`<div style="font-size:0.78rem;color:var(--sm-text-muted)">
-                                Required by: ${sources.join(', ')}
-                              </div>`
-                            : ''
-                        }
-                        ${
-                          this.isAdmin && ri.shortfall > 0 && ri.candidateModels.length > 0
-                            ? html`
-                                <div
-                                  class="no-print"
-                                  style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-top:0.35rem"
-                                >
-                                  ${ri.candidateModels.slice(0, 2).map(
-                                    (sug) => html`
-                                      <button
-                                        type="button"
-                                        class="btn btn-sm"
-                                        @click=${async () => {
-                                          await this.store.client.addEventItem(eventId, {
-                                            modelId: sug.modelId,
-                                            quantity: Math.min(
-                                              ri.shortfall,
-                                              sug.availableQuantity || ri.shortfall,
-                                            ),
-                                            source: 'requirement',
-                                          });
-                                          this.emitRefresh();
-                                          this.emitToast(`Added ${sug.modelName}`, 'success');
-                                        }}
-                                      >
-                                        + Add ${sug.modelName}
-                                        ${
-                                          sug.introducesRequirements.length > 0
-                                            ? ` (+needs ${sug.introducesRequirements.map((r) => r.label).join(', ')})`
-                                            : ''
-                                        }
-                                      </button>
-                                    `,
-                                  )}
-                                </div>
-                              `
-                            : ''
-                        }
-                      </div>
-                      <div
-                        style="display:flex;flex-direction:column;align-items:flex-end;gap:0.35rem"
-                      >
-                        <span
-                          class="badge ${ri.shortfall === 0 ? 'badge-success' : 'badge-danger'}"
+                        <div
+                          style="display:flex;flex-direction:column;align-items:flex-end;gap:0.35rem"
                         >
-                          ${ri.shortfall === 0 ? 'OK' : `Short ${ri.shortfall}`}
-                        </span>
-                        ${
-                          this.isAdmin && ri.shortfall > 0
-                            ? html`<button
-                                type="button"
-                                class="btn btn-sm no-print"
-                                @click=${async () => {
-                                  await this.store.client.setWaiver(
-                                    eventId,
-                                    ri.kind,
-                                    ri.waived + ri.shortfall,
-                                    'House / venue provided',
-                                  );
-                                  this.emitRefresh();
-                                  this.emitToast(`Waived ${ri.label} (house provided)`, 'info');
-                                }}
-                              >
-                                Waive (House)
-                              </button>`
-                            : this.isAdmin && ri.waived > 0
+                          <span class="badge ${ri.shortfall === 0 ? 'badge-ok' : 'badge-danger'}">
+                            ${ri.shortfall === 0 ? 'OK' : `Short ${ri.shortfall}`}
+                          </span>
+                          ${
+                            this.isAdmin && ri.shortfall > 0
                               ? html`<button
                                   type="button"
                                   class="btn btn-sm no-print"
                                   @click=${async () => {
-                                    await this.store.client.deleteWaiver(eventId, ri.kind);
-                                    this.emitRefresh();
-                                    this.emitToast(`Cleared waiver for ${ri.label}`, 'info');
+                                    try {
+                                      await this.store.client.setWaiver(
+                                        eventId,
+                                        ri.kind,
+                                        ri.waived + ri.shortfall,
+                                        'House / venue provided',
+                                      );
+                                      this.emitRefresh();
+                                      this.emitToast(`Waived ${ri.label} (house provided)`, 'info');
+                                    } catch (err) {
+                                      this.emitToast(
+                                        err instanceof Error ? err.message : 'Failed to waive',
+                                        'error',
+                                      );
+                                    }
                                   }}
                                 >
-                                  Clear Waiver
+                                  Waive (House)
                                 </button>`
-                              : ''
-                        }
+                              : this.isAdmin && ri.waived > 0
+                                ? html`<button
+                                    type="button"
+                                    class="btn btn-sm no-print"
+                                    @click=${async () => {
+                                      try {
+                                        await this.store.client.deleteWaiver(eventId, ri.kind);
+                                        this.emitRefresh();
+                                        this.emitToast(`Cleared waiver for ${ri.label}`, 'info');
+                                      } catch (err) {
+                                        this.emitToast(
+                                          err instanceof Error
+                                            ? err.message
+                                            : 'Failed to clear waiver',
+                                          'error',
+                                        );
+                                      }
+                                    }}
+                                  >
+                                    Clear Waiver
+                                  </button>`
+                                : ''
+                          }
+                        </div>
                       </div>
-                    </div>
-                  `;
-                })
-              : html`<div style="color:var(--sm-text-muted);font-size:0.88rem">
-                  No cable or wireless requirements on this event yet.
-                </div>`
+                    `;
+                  })
+                : html`<div style="color:var(--sm-text-muted);font-size:0.88rem">
+                    No cable or wireless requirements on this event yet.
+                  </div>`
           }
         </section>
 
         <section class="card">
           <h2 style="margin:0 0 0.6rem;font-size:1.05rem">
-            Availability &amp; Conflicts (${this.conflicts.length})
+            Availability &amp; Conflicts${s.offlineMode ? '' : ` (${this.conflicts.length})`}
           </h2>
           ${
-            this.conflicts.length === 0
-              ? html`<div style="color:var(--sm-success);font-size:0.88rem">
-                  No scheduling conflicts or blocking unit issues.
+            s.offlineMode
+              ? html`<div style="color:var(--sm-text-muted);font-size:0.88rem">
+                  Offline — live scheduling conflict checks are unavailable until reconnected.
                 </div>`
-              : this.conflicts.map((c) => {
-                  const otherEvents = (c.conflictingEventIds ?? [])
-                    .filter((id) => id !== eventId)
-                    .map((id) => eventById.get(id))
-                    .filter((e): e is NonNullable<typeof e> => Boolean(e));
-                  return html`
-                    <div class="item-row">
-                      <div>
-                        <div>${c.message}</div>
-                        ${
-                          otherEvents.length > 0
-                            ? html`<div style="font-size:0.8rem;margin-top:0.2rem">
-                                Overlaps with:
-                                ${otherEvents.map(
-                                  (ev, idx) => html`
-                                    ${idx > 0 ? ', ' : ''}
-                                    <button
-                                      type="button"
-                                      class="link-btn"
-                                      @click=${() =>
-                                        navigateTo(`/events/${encodeURIComponent(ev.id)}`)}
-                                    >
-                                      ${ev.name}
-                                    </button>
-                                  `,
-                                )}
-                              </div>`
-                            : ''
-                        }
-                      </div>
-                      <span
-                        class="badge ${c.severity === 'error' ? 'badge-danger' : 'badge-warning'}"
-                      >
-                        ${conflictBadgeLabel(c.kind, otherEvents.length > 0)}
-                      </span>
-                    </div>
-                  `;
-                })
-          }
-        </section>
-
-        ${
-          this.isAdmin && containerChildUnits.length > 0
-            ? html`
-                <section class="card no-print">
-                  <h2 style="margin:0 0 0.5rem;font-size:1rem">
-                    Container Children &amp; Exclusions (${containerChildUnits.length})
-                  </h2>
-                  <p style="margin:0 0 0.5rem;font-size:0.8rem;color:var(--sm-text-muted)">
-                    Exclude specific mounted/stored children from this event's pack list without
-                    unmounting them from the rack.
-                  </p>
-                  ${containerChildUnits.map((u) => {
-                    const ov = overrideByUnitId.get(u.id);
-                    const m = modelById.get(u.modelId);
-                    const parent = u.parentUnitId
-                      ? s.units.find((p) => p.id === u.parentUnitId)
-                      : null;
-                    const hasBlocking = s.issues.some(
-                      (i) => i.unitId === u.id && i.status === 'open' && i.severity === 'blocking',
-                    );
+              : this.conflicts.length === 0
+                ? html`<div style="color:var(--sm-success);font-size:0.88rem">
+                    No scheduling conflicts or blocking unit issues.
+                  </div>`
+                : this.conflicts.map((c) => {
+                    const otherEvents = (c.conflictingEventIds ?? [])
+                      .filter((id) => id !== eventId)
+                      .map((id) => eventById.get(id))
+                      .filter((e): e is NonNullable<typeof e> => Boolean(e));
                     return html`
                       <div class="item-row">
                         <div>
-                          <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap">
-                            <strong class="mono">${u.assetTag}</strong>
-                            <span>${u.name ?? m?.name ?? ''}</span>
-                            ${ov ? html`<span class="badge badge-warning">Excluded</span>` : ''}
-                            ${
-                              u.status !== 'available'
-                                ? html`<span class="badge badge-warning">
-                                    ${formatUnitStatus(u.status)}
-                                  </span>`
-                                : ''
-                            }
-                            ${
-                              hasBlocking
-                                ? html`<span class="badge badge-danger">Blocking Issue</span>`
-                                : ''
-                            }
-                          </div>
+                          <div>${c.message}</div>
                           ${
-                            parent
-                              ? html`<div style="font-size:0.78rem;color:var(--sm-text-muted)">
-                                  In ${parent.assetTag}${parent.name ? ` · ${parent.name}` : ''}
+                            otherEvents.length > 0
+                              ? html`<div style="font-size:0.8rem;margin-top:0.2rem">
+                                  Overlaps with:
+                                  ${otherEvents.map(
+                                    (ev, idx) => html`
+                                      ${idx > 0 ? ', ' : ''}
+                                      <button
+                                        type="button"
+                                        class="link-btn"
+                                        @click=${() =>
+                                          navigateTo(`/events/${encodeURIComponent(ev.id)}`)}
+                                      >
+                                        ${ev.name}
+                                      </button>
+                                    `,
+                                  )}
                                 </div>`
                               : ''
                           }
                         </div>
-                        <button
-                          type="button"
-                          class="btn btn-sm"
-                          @click=${async () => {
-                            if (ov) {
-                              await this.store.client.deleteContainerOverride(eventId, ov.id);
-                              this.emitToast(`Included ${u.assetTag} in pack list`, 'info');
-                            } else {
-                              await this.store.client.setContainerOverride(eventId, {
-                                targetUnitId: u.id,
-                                action: 'exclude',
-                                reason: 'Excluded for this event',
-                              });
-                              this.emitToast(`Excluded ${u.assetTag} for this event`, 'info');
-                            }
-                            this.emitRefresh();
-                          }}
+                        <span
+                          class="badge ${c.severity === 'error' ? 'badge-danger' : 'badge-warn'}"
                         >
-                          ${ov ? 'Restore' : 'Exclude'}
-                        </button>
+                          ${conflictBadgeLabel(c.kind, otherEvents.length > 0)}
+                        </span>
                       </div>
                     `;
-                  })}
-                </section>
-              `
-            : ''
-        }
+                  })
+          }
+        </section>
       </div>
     `;
   }

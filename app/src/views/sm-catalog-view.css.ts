@@ -17,9 +17,27 @@ export const catalogStyles = css`
   }
   .filters {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    grid-template-columns: minmax(220px, 1.8fr) repeat(auto-fit, minmax(150px, 1fr));
     gap: 0.55rem;
     margin-bottom: 0.7rem;
+  }
+  .seg-group {
+    display: inline-flex;
+    border: 1px solid var(--sm-border);
+    border-radius: var(--sm-radius-sm);
+    overflow: hidden;
+  }
+  .seg-btn {
+    border: none;
+    border-radius: 0;
+  }
+  .seg-btn + .seg-btn {
+    border-left: 1px solid var(--sm-border);
+  }
+  .seg-btn.active {
+    background: var(--sm-surface-raised);
+    color: var(--sm-accent);
+    font-weight: 700;
   }
   .pill-bar {
     display: flex;
@@ -39,9 +57,13 @@ export const catalogStyles = css`
     font-weight: 500;
   }
   .pill[aria-pressed='true'] {
-    background: var(--sm-accent);
-    border-color: var(--sm-accent);
+    background: var(--sm-accent-fill);
+    border-color: var(--sm-accent-fill);
     color: var(--sm-accent-text);
+  }
+  .pill:focus-visible {
+    outline: 2px solid var(--sm-accent);
+    outline-offset: 2px;
   }
   .model-cell {
     display: flex;
@@ -62,6 +84,10 @@ export const catalogStyles = css`
   }
   .model-card:hover {
     border-color: var(--sm-accent);
+  }
+  .model-card:focus-visible {
+    outline: 2px solid var(--sm-accent);
+    outline-offset: 2px;
   }
   th.sortable {
     cursor: pointer;

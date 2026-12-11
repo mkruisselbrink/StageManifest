@@ -12,6 +12,7 @@ import type { EventItem } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
+import { formatLocationPath } from '../location-helpers.js';
 import { navigateTo } from '../router.js';
 
 const bulkPackCss = css`
@@ -26,16 +27,6 @@ const bulkPackCss = css`
   }
   .item-row:last-child {
     border-bottom: none;
-  }
-  .link-btn {
-    background: none;
-    border: none;
-    padding: 0;
-    color: var(--sm-accent);
-    cursor: pointer;
-    font: inherit;
-    font-weight: 600;
-    text-decoration: underline;
   }
   @media print {
     .no-print {
@@ -55,6 +46,8 @@ export class SmEventPackBulk extends LitElement {
     bulkItems: { attribute: false },
     canPack: { type: Boolean },
     canReturn: { type: Boolean },
+    isReturnPhase: { type: Boolean },
+    isClosed: { type: Boolean },
   };
 
   public store!: AppStateStore;
@@ -63,6 +56,8 @@ export class SmEventPackBulk extends LitElement {
   public bulkItems: readonly EventItem[] = [];
   public canPack = false;
   public canReturn = false;
+  public isReturnPhase = false;
+  public isClosed = false;
 
   private async updateBulkItem(
     itemId: string,
@@ -95,7 +90,6 @@ export class SmEventPackBulk extends LitElement {
     const modelById = new Map(s.models.map((m) => [m.id, m]));
     const unitById = new Map(s.units.map((u) => [u.id, u]));
     const stockById = new Map(s.bulkStock.map((b) => [b.id, b]));
-    const locById = new Map(s.locations.map((l) => [l.id, l.name]));
 
     return html`
       <div class="card">
@@ -109,13 +103,19 @@ export class SmEventPackBulk extends LitElement {
           const boundPool = it.sourceBulkStockId ? stockById.get(it.sourceBulkStockId) : null;
           const containerId = it.packContainerUnitId ?? boundPool?.containerUnitId ?? null;
           const containerUnit = containerId ? unitById.get(containerId) : null;
-          const isContainerChild = it.source === 'container_child' || Boolean(containerUnit);
+          const isContainerChild = it.source === 'container_child';
           const sourceBadge = containerUnit
             ? `In ${containerUnit.assetTag} · ${containerUnit.name ?? 'Container'}`
-            : it.source === 'container_child'
-              ? 'Container Contents'
-              : 'Loose / Manual';
-          const showReturnStats = this.canReturn || (!this.canPack && it.packedQuantity > 0);
+            : boundPool?.locationId
+              ? `From ${formatLocationPath(boundPool.locationId, s.locations)}`
+              : isContainerChild
+                ? 'Container Contents'
+                : 'Loose / Manual';
+          const maxAvail = boundPool
+            ? boundPool.quantity
+            : pools.reduce((acc, p) => acc + p.quantity, 0);
+          const overStock = maxAvail > 0 && it.packedQuantity > maxAvail;
+          const showReturnStats = this.isReturnPhase;
 
           return html`
             <div class="item-row">
@@ -129,13 +129,18 @@ export class SmEventPackBulk extends LitElement {
                     ${m?.name ?? it.modelId}
                   </button>
                   <span class="badge">${isConsumable ? 'Consumable' : 'Bulk'}</span>
-                  <span class="badge ${isContainerChild ? 'badge-info' : ''}">${sourceBadge}</span>
+                  <span class="badge ${isContainerChild || containerUnit ? 'badge-info' : ''}"
+                    >${sourceBadge}</span
+                  >
+                  ${overStock ? html`<span class="badge badge-warn">Exceeds pool (${maxAvail})</span>` : ''}
                   <span class="tabular" style="font-size:0.85rem">
                     Packed: <strong>${it.packedQuantity}/${it.quantity}</strong>
                     ${
                       isConsumable
                         ? html` ·
-                            <span style="color:var(--sm-text-muted)">decremented on close</span>`
+                            <span style="color:var(--sm-text-muted)"
+                              >${this.isClosed ? 'deducted from stock' : 'decremented on close'}</span
+                            >`
                         : showReturnStats
                           ? html` · Returned:
                               <strong>${it.returnedQuantity}/${it.packedQuantity}</strong>`
@@ -159,7 +164,7 @@ export class SmEventPackBulk extends LitElement {
                           <option value="">Select source pool…</option>
                           ${pools.map((p) => {
                             const place = p.locationId
-                              ? (locById.get(p.locationId) ?? 'Location')
+                              ? formatLocationPath(p.locationId, s.locations)
                               : p.containerUnitId
                                 ? `Container: ${unitById.get(p.containerUnitId)?.name ?? p.containerUnitId}`
                                 : 'Unassigned';
@@ -196,6 +201,7 @@ export class SmEventPackBulk extends LitElement {
                           type="button"
                           class="btn btn-sm"
                           aria-label="Increase packed quantity"
+                          ?disabled=${maxAvail > 0 && it.packedQuantity >= Math.max(it.quantity, maxAvail)}
                           @click=${() =>
                             void this.updateBulkItem(it.id, {
                               packedQuantity: it.packedQuantity + 1,
@@ -205,7 +211,7 @@ export class SmEventPackBulk extends LitElement {
                         </button>
                         <button
                           type="button"
-                          class="btn btn-sm ${it.packedQuantity >= it.quantity ? 'btn-primary' : ''}"
+                          class="btn btn-sm ${it.packedQuantity >= it.quantity ? 'btn-success' : ''}"
                           @click=${() =>
                             void this.updateBulkItem(it.id, { packedQuantity: it.quantity })}
                         >
@@ -246,7 +252,7 @@ export class SmEventPackBulk extends LitElement {
                         </button>
                         <button
                           type="button"
-                          class="btn btn-sm ${it.returnedQuantity >= it.packedQuantity && it.packedQuantity > 0 ? 'btn-primary' : ''}"
+                          class="btn btn-sm ${it.returnedQuantity >= it.packedQuantity && it.packedQuantity > 0 ? 'btn-success' : ''}"
                           ?disabled=${it.packedQuantity <= 0}
                           @click=${() =>
                             void this.updateBulkItem(it.id, {

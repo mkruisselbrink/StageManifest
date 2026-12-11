@@ -22,6 +22,7 @@ import {
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
+import { formatSpecValue } from '../formatters.js';
 import './sm-model-ports-panel.js';
 import { modelSpecsStyles } from './sm-model-specs-tab.css.js';
 
@@ -77,6 +78,10 @@ export class SmModelSpecsTab extends LitElement {
       this.draftReqs = [...this.model.requirements.items];
       this.draftProvides = [...this.model.provides.items];
     }
+  }
+
+  private markDirty(): void {
+    this.dispatchEvent(new CustomEvent('sm-dirty', { bubbles: true, composed: true }));
   }
 
   private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
@@ -168,9 +173,7 @@ export class SmModelSpecsTab extends LitElement {
                     unitSystem=${s.unitSystem}
                     @sm-change=${(e: CustomEvent<{ interconnect: InterconnectSpec }>) => {
                       this.draftInterconnect = e.detail.interconnect;
-                      this.dispatchEvent(
-                        new CustomEvent('sm-dirty', { bubbles: true, composed: true }),
-                      );
+                      this.markDirty();
                     }}
                   ></sm-interconnect-editor>
                 </section>
@@ -200,16 +203,7 @@ export class SmModelSpecsTab extends LitElement {
                           <div class="kv-grid">
                             ${schema.fields.map((f) => {
                               const val = this.draftSpecs[f.key];
-                              const formatted =
-                                val === undefined || val === null || val === ''
-                                  ? '—'
-                                  : Array.isArray(val)
-                                    ? val.join(', ')
-                                    : typeof val === 'boolean'
-                                      ? val
-                                        ? 'Yes'
-                                        : 'No'
-                                      : String(val);
+                              const formatted = formatSpecValue(f.key, val);
                               return html`
                                 <div>
                                   <div class="kv-label">${f.label}</div>
@@ -237,6 +231,7 @@ export class SmModelSpecsTab extends LitElement {
                                           ...this.draftSpecs,
                                           [f.key]: next || undefined,
                                         };
+                                        this.markDirty();
                                       }}
                                     >
                                       <option
@@ -248,7 +243,7 @@ export class SmModelSpecsTab extends LitElement {
                                       ${f.allowedValues.map(
                                         (ev) =>
                                           html`<option value=${ev} ?selected=${String(val) === ev}>
-                                            ${ev}
+                                            ${formatSpecValue(f.key, ev)}
                                           </option>`,
                                       )}
                                     </select>
@@ -268,6 +263,7 @@ export class SmModelSpecsTab extends LitElement {
                                           ...this.draftSpecs,
                                           [f.key]: (e.target as HTMLInputElement).checked,
                                         };
+                                        this.markDirty();
                                       }}
                                     />
                                     ${f.label}
@@ -305,6 +301,7 @@ export class SmModelSpecsTab extends LitElement {
                                                     .filter(Boolean)
                                                 : raw,
                                       };
+                                      this.markDirty();
                                     }}
                                   />
                                 </div>
@@ -323,10 +320,14 @@ export class SmModelSpecsTab extends LitElement {
           .signalTypes=${s.signalTypes}
           .connectorTypes=${s.connectorTypes}
           ?editing=${isEditing}
-          @sm-ports-change=${(e: CustomEvent<{ ports: ModelPort[] }>) =>
-            (this.draftPorts = e.detail.ports)}
-          @sm-custom-change=${(e: CustomEvent<{ custom: Record<string, SpecCustomValue> }>) =>
-            (this.draftCustom = e.detail.custom)}
+          @sm-ports-change=${(e: CustomEvent<{ ports: ModelPort[] }>) => {
+            this.draftPorts = e.detail.ports;
+            this.markDirty();
+          }}
+          @sm-custom-change=${(e: CustomEvent<{ custom: Record<string, SpecCustomValue> }>) => {
+            this.draftCustom = e.detail.custom;
+            this.markDirty();
+          }}
         ></sm-model-ports-panel>
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1rem">
@@ -346,6 +347,7 @@ export class SmModelSpecsTab extends LitElement {
                             class="btn btn-sm"
                             @click=${() => {
                               this.draftReqs = this.draftReqs.filter((_, i) => i !== idx);
+                              this.markDirty();
                             }}
                           >
                             ✕
@@ -395,6 +397,7 @@ export class SmModelSpecsTab extends LitElement {
                               ...this.draftReqs,
                               { kind: this.newReqKind, quantity: this.newReqQty },
                             ];
+                            this.markDirty();
                           }}
                         >
                           + Add
@@ -422,6 +425,7 @@ export class SmModelSpecsTab extends LitElement {
                             class="btn btn-sm"
                             @click=${() => {
                               this.draftProvides = this.draftProvides.filter((_, i) => i !== idx);
+                              this.markDirty();
                             }}
                           >
                             ✕
@@ -471,6 +475,7 @@ export class SmModelSpecsTab extends LitElement {
                               ...this.draftProvides,
                               { kind: this.newProvKind, capacity: this.newProvCap },
                             ];
+                            this.markDirty();
                           }}
                         >
                           + Add

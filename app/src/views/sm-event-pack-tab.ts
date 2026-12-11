@@ -389,6 +389,7 @@ export class SmEventPackTab extends LitElement {
                     .assignments=${assignments}
                     ?canPack=${canPack}
                     ?canReturn=${canReturn}
+                    ?isPackingPhase=${event.status === 'packing'}
                     ?isReturnPhase=${isReturnPhase}
                     @sm-pack-assign=${(e: CustomEvent<{ unitId: string; eventItemId: string }>) =>
                       void this.runPackAction({
@@ -417,6 +418,8 @@ export class SmEventPackTab extends LitElement {
                   .bulkItems=${bulkItems}
                   ?canPack=${canPack}
                   ?canReturn=${canReturn}
+                  ?isReturnPhase=${isReturnPhase}
+                  ?isClosed=${event.status === 'returned' || event.status === 'cancelled'}
                 ></sm-event-pack-bulk>
               `
             : ''

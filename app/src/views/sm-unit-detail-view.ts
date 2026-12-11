@@ -12,7 +12,8 @@ import type { AppStateSnapshot, AppStateStore, UnitDetailResponse } from '@stage
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
-import { formatLocationState, formatUnitStatus } from '../formatters.js';
+import { formatLocationState, formatUnitStatus, unitStatusBadgeClass } from '../formatters.js';
+import { formatLocationPath } from '../location-helpers.js';
 import { navigateTo } from '../router.js';
 import { unitDetailStyles } from './sm-unit-detail-view.css.js';
 import './sm-unit-edit-form.js';
@@ -30,7 +31,7 @@ export class SmUnitDetailView extends LitElement {
     detail: { state: true },
     editing: { state: true },
     isDirty: { state: true },
-    confirmDiscard: { state: true },
+    pendingDiscardAction: { state: true },
     confirmDelete: { state: true },
   };
 
@@ -41,7 +42,7 @@ export class SmUnitDetailView extends LitElement {
   private detail: UnitDetailResponse | null = null;
   private editing = false;
   private isDirty = false;
-  private confirmDiscard = false;
+  private pendingDiscardAction: (() => void) | null = null;
   private confirmDelete = false;
 
   protected override updated(changed: Map<string, unknown>): void {
@@ -52,13 +53,19 @@ export class SmUnitDetailView extends LitElement {
     }
   }
 
-  private requestCancelEdit(): void {
+  private guardDiscard(action: () => void): void {
     if (this.editing && this.isDirty) {
-      this.confirmDiscard = true;
+      this.pendingDiscardAction = action;
     } else {
+      action();
+    }
+  }
+
+  private requestCancelEdit(): void {
+    this.guardDiscard(() => {
       this.editing = false;
       this.isDirty = false;
-    }
+    });
   }
 
   private get isAdmin(): boolean {
@@ -104,7 +111,11 @@ export class SmUnitDetailView extends LitElement {
 
     return html`
       <div style="display:flex;gap:0.5rem;margin-bottom:0.6rem;flex-wrap:wrap">
-        <button type="button" class="btn btn-sm" @click=${() => navigateTo('/assets')}>
+        <button
+          type="button"
+          class="btn btn-sm"
+          @click=${() => this.guardDiscard(() => navigateTo('/assets'))}
+        >
           ← All Assets
         </button>
         ${
@@ -112,7 +123,8 @@ export class SmUnitDetailView extends LitElement {
             ? html`<button
                 type="button"
                 class="btn btn-sm"
-                @click=${() => navigateTo(`/models/${encodeURIComponent(model.id)}`)}
+                @click=${() =>
+                  this.guardDiscard(() => navigateTo(`/models/${encodeURIComponent(model.id)}`))}
               >
                 View Model: ${model.name}
               </button>`
@@ -131,15 +143,9 @@ export class SmUnitDetailView extends LitElement {
             <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap">
               <h1 style="margin:0;font-size:1.35rem" class="mono">${unit.assetTag}</h1>
               <span
-                class="badge ${
-                  unit.status === 'available'
-                    ? 'badge-success'
-                    : unit.status === 'needs_repair'
-                      ? 'badge-warning'
-                      : 'badge-danger'
-                }"
+                class="badge ${unitStatusBadgeClass(unit.status)}"
                 title="Stored operational condition"
-                >Status: ${formatUnitStatus(unit.status)}</span
+                >${formatUnitStatus(unit.status)}</span
               >
             </div>
             <div style="color:var(--sm-text-muted);font-size:0.9rem">
@@ -193,13 +199,16 @@ export class SmUnitDetailView extends LitElement {
           <div
             style="font-size:0.76rem;font-weight:700;text-transform:uppercase;color:var(--sm-text-muted)"
           >
-            Current Placement (Derived)
+            Current Location
           </div>
-          <div style="margin-top:0.2rem;font-weight:600">
+          <div
+            style="margin-top:0.2rem;font-weight:600;display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center"
+          >
             <span class="badge">${formatLocationState(locationState.state)}</span>
             ${
               locationState.activeEvent
-                ? html` Active on
+                ? html`<span>
+                    Active on
                     <button
                       type="button"
                       class="link-btn"
@@ -207,30 +216,40 @@ export class SmUnitDetailView extends LitElement {
                         navigateTo(`/events/${encodeURIComponent(locationState.activeEvent!.id)}`)}
                     >
                       ${locationState.activeEvent.name}
-                    </button>`
+                    </button>
+                  </span>`
                 : ''
             }
             ${
               locationState.containerChain.length > 0
-                ? html` Inside
-                  ${locationState.containerChain.map(
-                    (c, idx) => html`
-                      ${idx > 0 ? ' → ' : ''}
-                      <button
-                        type="button"
-                        class="link-btn"
-                        @click=${() => navigateTo(`/u/${encodeURIComponent(c.assetTag)}`)}
-                      >
-                        ${c.name ?? c.assetTag}
-                      </button>
-                    `,
-                  )}`
+                ? html`<span>
+                    Inside
+                    ${locationState.containerChain.map(
+                      (c, idx) => html`
+                        ${idx > 0 ? ' → ' : ''}
+                        <button
+                          type="button"
+                          class="link-btn"
+                          @click=${() => navigateTo(`/u/${encodeURIComponent(c.assetTag)}`)}
+                        >
+                          ${c.name ?? c.assetTag}
+                        </button>
+                      `,
+                    )}
+                  </span>`
                 : ''
             }
             ${
               locationState.homeLocation
-                ? html` · Home: <strong>${locationState.homeLocation.name}</strong>`
-                : ''
+                ? html`<span>
+                    ${locationState.activeEvent || locationState.containerChain.length > 0 ? '· ' : ''}Home:
+                    <strong
+                      >${formatLocationPath(locationState.homeLocation.id, s.locations)}</strong
+                    >
+                  </span>`
+                : !locationState.activeEvent && locationState.containerChain.length === 0
+                  ? html`<span style="color:var(--sm-text-muted)">No home location assigned</span>`
+                  : ''
             }
           </div>
         </div>
@@ -282,12 +301,14 @@ export class SmUnitDetailView extends LitElement {
         message="You have unsaved edits on this unit. Leaving edit mode will discard them."
         confirm-label="Discard"
         danger
-        ?open=${this.confirmDiscard}
-        @sm-cancel=${() => (this.confirmDiscard = false)}
+        ?open=${this.pendingDiscardAction !== null}
+        @sm-cancel=${() => (this.pendingDiscardAction = null)}
         @sm-confirm=${() => {
-          this.confirmDiscard = false;
+          const fn = this.pendingDiscardAction;
+          this.pendingDiscardAction = null;
           this.editing = false;
           this.isDirty = false;
+          fn?.();
         }}
       ></sm-confirm-dialog>
 

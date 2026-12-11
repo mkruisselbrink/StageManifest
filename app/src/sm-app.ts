@@ -12,7 +12,8 @@ import { clearManualCache } from '@stagemanifest/pwa/client';
 import type { AppStateSnapshot, AppStateStore, ThemeMode } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
-import { formatDateTime } from './formatters.js';
+import { formatDateTime, formatUserRole } from './formatters.js';
+import { NAV_ENTRIES, type NavEntry } from './nav-config.js';
 import { navigateTo, parseAppRoute, type AppRoute } from './router.js';
 import { appShellStyles } from './sm-app.css.js';
 import './views/sm-assets-view.js';
@@ -33,62 +34,6 @@ import './views/sm-taxonomy-view.js';
 import './views/sm-unit-detail-view.js';
 import './views/sm-valuation-view.js';
 
-interface NavEntry {
-  readonly id: AppRoute['name'];
-  readonly path: string;
-  readonly label: string;
-  readonly group: 'Overview' | 'Inventory' | 'Operations' | 'Manage';
-  readonly adminOnly?: boolean;
-  readonly count?: (s: AppStateSnapshot) => number | null;
-}
-
-const NAV_ENTRIES: readonly NavEntry[] = [
-  { id: 'dashboard', path: '/', label: 'Dashboard', group: 'Overview' },
-  {
-    id: 'catalog',
-    path: '/catalog',
-    label: 'Catalog (Models)',
-    group: 'Inventory',
-    count: (s) => s.models.length,
-  },
-  {
-    id: 'assets',
-    path: '/assets',
-    label: 'Assets (Units)',
-    group: 'Inventory',
-    count: (s) => s.units.length,
-  },
-  {
-    id: 'bulk',
-    path: '/bulk',
-    label: 'Bulk & Consumables',
-    group: 'Inventory',
-    count: (s) => s.bulkStock.reduce((acc, b) => acc + b.quantity, 0),
-  },
-  { id: 'containers', path: '/containers', label: 'Containers & Labels', group: 'Inventory' },
-  { id: 'kits', path: '/kits', label: 'Kits', group: 'Inventory', count: (s) => s.kits.length },
-  {
-    id: 'events',
-    path: '/events',
-    label: 'Events',
-    group: 'Operations',
-    count: (s) =>
-      s.events.filter((e) => e.status !== 'returned' && e.status !== 'cancelled').length,
-  },
-  { id: 'rf', path: '/rf', label: 'RF Overview', group: 'Operations' },
-  {
-    id: 'issues',
-    path: '/issues',
-    label: 'Issues',
-    group: 'Operations',
-    count: (s) => s.issues.filter((i) => i.status === 'open').length || null,
-  },
-  { id: 'taxonomy', path: '/taxonomy', label: 'Taxonomy', group: 'Manage', adminOnly: true },
-  { id: 'valuation', path: '/valuation', label: 'Valuation', group: 'Manage', adminOnly: true },
-  { id: 'enrichment', path: '/enrichment', label: 'Enrichment', group: 'Manage', adminOnly: true },
-  { id: 'settings', path: '/settings', label: 'Settings', group: 'Manage' },
-];
-
 /** Root StageManifest SPA element (`<sm-app>`). */
 export class SmApp extends LitElement {
   public static override styles = [baseControlStyles, appShellStyles];
@@ -103,6 +48,7 @@ export class SmApp extends LitElement {
     toastVariant: { state: true },
     toastSeq: { state: true },
     mobileNavOpen: { state: true },
+    mobileSearchOpen: { state: true },
   };
 
   public store!: AppStateStore;
@@ -114,11 +60,13 @@ export class SmApp extends LitElement {
   private toastVariant: 'info' | 'success' | 'error' = 'info';
   private toastSeq = 0;
   private mobileNavOpen = false;
+  private mobileSearchOpen = false;
   private unsub: (() => void) | null = null;
 
   private readonly onRouteChange = () => {
     this.route = parseAppRoute(window.location.pathname, window.location.search);
     this.toastMessage = '';
+    this.mobileSearchOpen = false;
     this.closeMobileNav();
   };
 
@@ -129,6 +77,10 @@ export class SmApp extends LitElement {
     window.addEventListener('sm-navigate', this.onRouteChange);
     const savedTheme = (localStorage.getItem('sm-theme') as ThemeMode | null) ?? 'system';
     this.applyTheme(savedTheme);
+    const savedUnit = localStorage.getItem('sm-unit-system');
+    if (this.store && (savedUnit === 'metric' || savedUnit === 'imperial')) {
+      this.store.setUnitSystem(savedUnit);
+    }
   }
 
   public override disconnectedCallback(): void {
@@ -145,6 +97,12 @@ export class SmApp extends LitElement {
 
   private bindStore(): void {
     if (!this.store || this.unsub) return;
+    const savedTheme = (localStorage.getItem('sm-theme') as ThemeMode | null) ?? 'system';
+    this.store.setTheme(savedTheme);
+    const savedUnit = localStorage.getItem('sm-unit-system');
+    if (savedUnit === 'metric' || savedUnit === 'imperial') {
+      this.store.setUnitSystem(savedUnit);
+    }
     this.state = this.store.getSnapshot();
     this.unsub = this.store.subscribe((next) => {
       this.state = next;
@@ -153,6 +111,7 @@ export class SmApp extends LitElement {
 
   private applyTheme(theme: ThemeMode): void {
     localStorage.setItem('sm-theme', theme);
+    this.store?.setTheme(theme);
     if (theme === 'system') document.documentElement.removeAttribute('data-theme');
     else document.documentElement.setAttribute('data-theme', theme);
   }
@@ -363,6 +322,9 @@ export class SmApp extends LitElement {
     return html`
       <div
         style="display:contents"
+        @sm-modal-open=${() => {
+          this.toastMessage = '';
+        }}
         @sm-toast=${(
           e: CustomEvent<{ message: string; variant?: 'info' | 'success' | 'error' }>,
         ) => {
@@ -410,7 +372,24 @@ export class SmApp extends LitElement {
                   StageManifest
                 </button>
               </div>
-              <div class="topbar-search">
+              <button
+                type="button"
+                class="btn btn-sm mobile-search-toggle"
+                aria-label="Search or scan asset tag"
+                aria-expanded=${this.mobileSearchOpen ? 'true' : 'false'}
+                @click=${() => {
+                  this.mobileSearchOpen = !this.mobileSearchOpen;
+                  if (this.mobileSearchOpen) {
+                    void this.updateComplete.then(() => {
+                      const scan = this.renderRoot.querySelector('sm-tag-scanner-input');
+                      scan?.shadowRoot?.querySelector<HTMLInputElement>('input')?.focus();
+                    });
+                  }
+                }}
+              >
+                ${this.mobileSearchOpen ? '✕' : '🔍'}
+              </button>
+              <div class="topbar-search ${this.mobileSearchOpen ? 'mobile-open' : ''}">
                 <sm-tag-scanner-input
                   placeholder="Scan tag or search catalog…"
                   button-label="Go / Scan"
@@ -418,7 +397,8 @@ export class SmApp extends LitElement {
                 ></sm-tag-scanner-input>
               </div>
               <div class="topbar-user">
-                ${s.user?.name ?? ''} <span class="badge">${s.user?.role ?? 'offline'}</span>
+                ${s.user?.name ?? ''}
+                <span class="badge"> ${s.user ? formatUserRole(s.user.role) : 'Offline'} </span>
               </div>
             </header>
             <main>${this.renderView()}</main>
@@ -450,7 +430,11 @@ export class SmApp extends LitElement {
           </div>
           <nav class="drawer-nav" aria-label="Mobile menu">
             ${this.renderNavGroups(s, isAdmin)}
-            <div class="sidebar-footer" style="margin-top:0.75rem">
+            <div class="sidebar-footer">
+              <div class="drawer-user">
+                <span>${s.user?.name ?? 'Offline session'}</span>
+                <span class="badge">${s.user ? formatUserRole(s.user.role) : 'Offline'}</span>
+              </div>
               <button
                 type="button"
                 class="btn btn-sm"

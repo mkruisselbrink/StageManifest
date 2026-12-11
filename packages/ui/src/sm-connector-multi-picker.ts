@@ -182,17 +182,28 @@ export class SmConnectorMultiPicker extends LitElement {
     this.emit(this.value.filter((x) => x !== id));
   }
 
+  private scrollActiveIntoView(): void {
+    void this.updateComplete.then(() => {
+      const opt = this.renderRoot.querySelector<HTMLElement>(`#conn-opt-${this.activeIndex}`);
+      opt?.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
   private handleKeyDown(e: KeyboardEvent): void {
     const list = this.getCandidates();
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (!this.open) this.openDropdown();
-      else if (list.length > 0) this.activeIndex = (this.activeIndex + 1) % list.length;
+      else if (list.length > 0) {
+        this.activeIndex = (this.activeIndex + 1) % list.length;
+        this.scrollActiveIntoView();
+      }
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       if (!this.open) this.openDropdown();
       else if (list.length > 0) {
         this.activeIndex = (this.activeIndex - 1 + list.length) % list.length;
+        this.scrollActiveIntoView();
       }
     } else if (e.key === 'Enter' && this.open) {
       e.preventDefault();
@@ -217,6 +228,14 @@ export class SmConnectorMultiPicker extends LitElement {
       list.push({ rec, flatIdx });
       grouped.set(rec.family, list);
     });
+
+    const activeDescendant =
+      this.open &&
+      candidates.length > 0 &&
+      this.activeIndex >= 0 &&
+      this.activeIndex < candidates.length
+        ? `conn-opt-${this.activeIndex}`
+        : '';
 
     return html`
       <div class="wrap">
@@ -254,10 +273,14 @@ export class SmConnectorMultiPicker extends LitElement {
             aria-autocomplete="list"
             aria-expanded=${this.open ? 'true' : 'false'}
             aria-controls="conn-listbox"
+            aria-activedescendant=${activeDescendant}
             aria-label="Add to ${this.label}"
             placeholder="+ Search &amp; add connector…"
             .value=${this.searchQuery}
             @focus=${() => this.openDropdown()}
+            @click=${() => {
+              if (!this.open) this.openDropdown();
+            }}
             @input=${(e: Event) => {
               this.searchQuery = (e.target as HTMLInputElement).value;
               this.activeIndex = 0;
@@ -295,10 +318,12 @@ export class SmConnectorMultiPicker extends LitElement {
                       ${entries.map(
                         ({ rec, flatIdx }) => html`
                           <div
+                            id="conn-opt-${flatIdx}"
                             role="option"
                             class="combo-option ${this.activeIndex === flatIdx ? 'active' : ''}"
                             aria-selected="false"
-                            @mousedown=${(e: Event) => {
+                            @mousedown=${(e: MouseEvent) => {
+                              if (e.button !== 0) return;
                               e.preventDefault();
                               this.addId(rec.id);
                             }}

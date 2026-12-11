@@ -160,17 +160,30 @@ export abstract class SmComboboxBase extends LitElement {
     );
   }
 
+  private scrollActiveIntoView(): void {
+    void this.updateComplete.then(() => {
+      const opt = this.renderRoot.querySelector<HTMLElement>(`#combo-opt-${this.activeIndex}`);
+      opt?.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
   private handleKeyDown(e: KeyboardEvent): void {
     const filtered = this.getFilteredOptions();
     const total = filtered.length + (this.allowEmpty ? 1 : 0);
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (!this.open) this.openDropdown();
-      else if (total > 0) this.activeIndex = (this.activeIndex + 1) % total;
+      else if (total > 0) {
+        this.activeIndex = (this.activeIndex + 1) % total;
+        this.scrollActiveIntoView();
+      }
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       if (!this.open) this.openDropdown();
-      else if (total > 0) this.activeIndex = (this.activeIndex - 1 + total) % total;
+      else if (total > 0) {
+        this.activeIndex = (this.activeIndex - 1 + total) % total;
+        this.scrollActiveIntoView();
+      }
     } else if (e.key === 'Enter' && this.open) {
       e.preventDefault();
       if (this.allowEmpty && this.activeIndex === 0) {
@@ -191,13 +204,16 @@ export abstract class SmComboboxBase extends LitElement {
   protected override render() {
     const all = this.getOptions();
     const selected = all.find((o) => o.id === this.value);
-    const displayValue = this.editingText
-      ? this.query
-      : selected
-        ? this.formatOption(selected)
-        : '';
+    const displayValue = this.editingText ? this.query : selected ? selected.label : '';
+    const fullTitle = selected ? this.formatOption(selected) : '';
     const filtered = this.getFilteredOptions();
     const listId = 'combo-listbox';
+    const hasClear = Boolean(this.allowEmpty && this.value && !this.disabled);
+    const totalOpts = filtered.length + (this.allowEmpty ? 1 : 0);
+    const activeDescendant =
+      this.open && totalOpts > 0 && this.activeIndex >= 0 && this.activeIndex < totalOpts
+        ? `combo-opt-${this.activeIndex}`
+        : '';
 
     return html`
       <div class="field">
@@ -205,20 +221,31 @@ export abstract class SmComboboxBase extends LitElement {
         <div class="combo-control">
           <input
             id="combo-input"
-            class="input combo-input"
+            class="input combo-input ${hasClear ? 'has-clear' : ''}"
             type="text"
             role="combobox"
             autocomplete="off"
             aria-autocomplete="list"
             aria-expanded=${this.open ? 'true' : 'false'}
             aria-controls=${listId}
+            aria-activedescendant=${activeDescendant}
+            title=${fullTitle}
             placeholder=${this.placeholder}
             ?disabled=${this.disabled}
             .value=${displayValue}
-            @focus=${() => {
+            @focus=${(e: FocusEvent) => {
               this.editingText = false;
               this.query = '';
               this.openDropdown();
+              const inp = e.target as HTMLInputElement;
+              requestAnimationFrame(() => {
+                if (document.activeElement === this || this.shadowRoot?.activeElement === inp) {
+                  inp.select();
+                }
+              });
+            }}
+            @click=${() => {
+              if (!this.open && !this.disabled) this.openDropdown();
             }}
             @input=${(e: Event) => {
               this.editingText = true;
@@ -231,7 +258,7 @@ export abstract class SmComboboxBase extends LitElement {
           />
           <div class="combo-actions">
             ${
-              this.allowEmpty && this.value && !this.disabled
+              hasClear
                 ? html`<button
                     type="button"
                     class="combo-icon-btn"
@@ -275,10 +302,12 @@ export abstract class SmComboboxBase extends LitElement {
                   ${
                     this.allowEmpty
                       ? html`<div
+                          id="combo-opt-0"
                           role="option"
                           class="combo-option ${this.activeIndex === 0 ? 'active' : ''}"
                           aria-selected=${!this.value ? 'true' : 'false'}
-                          @mousedown=${(e: Event) => {
+                          @mousedown=${(e: MouseEvent) => {
+                            if (e.button !== 0) return;
                             e.preventDefault();
                             this.selectValue('');
                           }}
@@ -291,10 +320,12 @@ export abstract class SmComboboxBase extends LitElement {
                     const optionIdx = this.allowEmpty ? idx + 1 : idx;
                     return html`
                       <div
+                        id="combo-opt-${optionIdx}"
                         role="option"
                         class="combo-option ${this.activeIndex === optionIdx ? 'active' : ''}"
                         aria-selected=${o.id === this.value ? 'true' : 'false'}
-                        @mousedown=${(e: Event) => {
+                        @mousedown=${(e: MouseEvent) => {
+                          if (e.button !== 0) return;
                           e.preventDefault();
                           this.selectValue(o.id);
                         }}

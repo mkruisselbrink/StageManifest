@@ -3,7 +3,7 @@
 
 /**
  * Exact integer-cent currency input (`<sm-money-input>`) converting user decimal
- * entry into integer cents without floating-point drift.
+ * entry into integer cents without floating-point drift, committing live on `@input`.
  */
 
 import { parseDecimalToCents } from '@stagemanifest/core';
@@ -19,6 +19,7 @@ export class SmMoneyInput extends LitElement {
     valueCents: { type: Number, attribute: 'value-cents' },
     currency: { type: String },
     disabled: { type: Boolean },
+    draftText: { state: true },
   };
 
   public label = 'Amount';
@@ -26,36 +27,43 @@ export class SmMoneyInput extends LitElement {
   public currency = 'USD';
   public disabled = false;
 
+  private draftText: string | null = null;
+
   private formatDisplay(): string {
+    if (this.draftText !== null) return this.draftText;
     if (this.valueCents === null || !Number.isFinite(this.valueCents)) return '';
     return (this.valueCents / 100).toFixed(2);
   }
 
-  private handleChange(e: Event): void {
-    const raw = (e.target as HTMLInputElement).value.trim();
-    if (!raw) {
-      this.valueCents = null;
-      this.dispatchEvent(
-        new CustomEvent('sm-change', {
-          detail: { valueCents: null },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+  private commitRaw(raw: string): void {
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      if (this.valueCents !== null) {
+        this.valueCents = null;
+        this.dispatchEvent(
+          new CustomEvent('sm-change', {
+            detail: { valueCents: null },
+            bubbles: true,
+            composed: true,
+          }),
+        );
+      }
       return;
     }
     try {
-      const cents = parseDecimalToCents(raw);
-      this.valueCents = cents;
-      this.dispatchEvent(
-        new CustomEvent('sm-change', {
-          detail: { valueCents: cents },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+      const cents = parseDecimalToCents(trimmed);
+      if (cents !== this.valueCents) {
+        this.valueCents = cents;
+        this.dispatchEvent(
+          new CustomEvent('sm-change', {
+            detail: { valueCents: cents },
+            bubbles: true,
+            composed: true,
+          }),
+        );
+      }
     } catch {
-      // Leave previous valid value on invalid decimal string
+      // Wait for complete decimal input while typing
     }
   }
 
@@ -71,7 +79,14 @@ export class SmMoneyInput extends LitElement {
           placeholder="0.00"
           .value=${this.formatDisplay()}
           ?disabled=${this.disabled}
-          @change=${this.handleChange}
+          @input=${(e: Event) => {
+            const raw = (e.target as HTMLInputElement).value;
+            this.draftText = raw;
+            this.commitRaw(raw);
+          }}
+          @blur=${() => {
+            this.draftText = null;
+          }}
         />
       </div>
     `;

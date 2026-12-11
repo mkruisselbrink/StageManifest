@@ -62,8 +62,13 @@ export const appShellStyles = css`
   .nav-btn:hover {
     background: var(--sm-surface-raised);
   }
+  .nav-btn:focus-visible,
+  .brand:focus-visible {
+    outline: 2px solid var(--sm-accent);
+    outline-offset: 2px;
+  }
   .nav-btn[aria-current='page'] {
-    background: var(--sm-accent);
+    background: var(--sm-accent-fill);
     color: var(--sm-accent-text);
   }
   .nav-count {
@@ -97,6 +102,18 @@ export const appShellStyles = css`
     display: none;
     align-items: center;
     gap: 0.5rem;
+  }
+  .mobile-search-toggle {
+    display: none;
+  }
+  .drawer-user {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+    color: var(--sm-text-muted);
+    padding: 0 0.25rem 0.25rem;
   }
   .topbar-search {
     flex: 1 1 320px;
@@ -172,13 +189,21 @@ export const appShellStyles = css`
     .mobile-bar-left {
       display: flex;
     }
-    .topbar-user {
+    .mobile-search-toggle {
+      display: inline-flex;
       margin-left: auto;
     }
+    .topbar-user {
+      display: none;
+    }
     .topbar-search {
+      display: none;
       order: 3;
       flex: 1 0 100%;
       max-width: none;
+    }
+    .topbar-search.mobile-open {
+      display: block;
     }
     main {
       padding: 0.85rem 0.75rem;

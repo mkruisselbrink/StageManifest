@@ -18,6 +18,11 @@ export const comboboxStyles = css`
   }
   .combo-input {
     width: 100%;
+    padding-right: 1.9rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .combo-input.has-clear {
     padding-right: 3.1rem;
   }
   .combo-actions {
