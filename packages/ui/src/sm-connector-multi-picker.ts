@@ -286,30 +286,36 @@ export class SmConnectorMultiPicker extends LitElement {
           class="combo-listbox ${this.open ? 'open' : ''}"
           aria-label="Connector options"
         >
-          ${[...grouped.entries()].map(
-            ([fam, entries]) => html`
-              <div class="fam-header">${fam}</div>
-              ${entries.map(
-                ({ rec, flatIdx }) => html`
-                  <div
-                    role="option"
-                    class="combo-option ${this.activeIndex === flatIdx ? 'active' : ''}"
-                    aria-selected="false"
-                    @mousedown=${(e: Event) => {
-                      e.preventDefault();
-                      this.addId(rec.id);
-                    }}
-                  >
-                    <span>${rec.label}</span>
-                    <span class="combo-sub mono">${rec.id}</span>
-                  </div>
-                `,
-              )}
-            `,
-          )}
           ${
-            candidates.length === 0
-              ? html`<div class="combo-empty">No matching connectors</div>`
+            this.open
+              ? html`
+                  ${[...grouped.entries()].map(
+                    ([fam, entries]) => html`
+                      <div class="fam-header">${fam}</div>
+                      ${entries.map(
+                        ({ rec, flatIdx }) => html`
+                          <div
+                            role="option"
+                            class="combo-option ${this.activeIndex === flatIdx ? 'active' : ''}"
+                            aria-selected="false"
+                            @mousedown=${(e: Event) => {
+                              e.preventDefault();
+                              this.addId(rec.id);
+                            }}
+                          >
+                            <span>${rec.label}</span>
+                            <span class="combo-sub mono">${rec.id}</span>
+                          </div>
+                        `,
+                      )}
+                    `,
+                  )}
+                  ${
+                    candidates.length === 0
+                      ? html`<div class="combo-empty">No matching connectors</div>`
+                      : ''
+                  }
+                `
               : ''
           }
         </div>

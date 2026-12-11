@@ -63,9 +63,12 @@ const cardCss = css`
     margin-top: 0.4rem;
   }
   svg {
-    width: 100%;
+    width: auto;
+    max-width: 100%;
+    max-height: 210px;
     height: auto;
     display: block;
+    margin: 0 auto;
   }
 `;
 

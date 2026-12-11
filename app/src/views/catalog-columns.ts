@@ -14,6 +14,7 @@ import {
   type SignalTypeRecord,
   type SpecSchemaKey,
 } from '@stagemanifest/core';
+import { formatSpecValue } from '../formatters.js';
 
 /** Dynamic spec column descriptor rendered in the Catalog table when filtered to a category. */
 export interface CatalogSpecColumn {
@@ -87,7 +88,10 @@ export function getCategorySpecColumns(
       ];
     case 'wireless':
       return [
-        { header: 'Role', renderValue: (m) => m.specs.wirelessType ?? '—' },
+        {
+          header: 'Role',
+          renderValue: (m) => formatSpecValue('wirelessType', m.specs.wirelessType),
+        },
         { header: 'Family', renderValue: (m) => m.specs.systemFamily ?? '—' },
         { header: 'Band', renderValue: (m) => m.specs.band ?? '—' },
         {
@@ -114,7 +118,7 @@ export function getCategorySpecColumns(
       ];
     case 'speaker':
       return [
-        { header: 'Role', renderValue: (m) => m.specs.role ?? '—' },
+        { header: 'Role', renderValue: (m) => formatSpecValue('role', m.specs.role) },
         {
           header: 'Powered',
           renderValue: (m) =>
@@ -196,9 +200,9 @@ export type CatalogSortKey = 'name' | 'category' | 'stock' | 'weight' | 'cost';
 export function formatModelSpecChips(m: ItemModel): string[] {
   const chips: string[] = [];
   const s = m.specs;
-  if (s.role) chips.push(String(s.role));
+  if (s.role) chips.push(formatSpecValue('role', s.role));
   if (s.band) chips.push(`Band ${s.band}`);
-  if (s.wirelessType) chips.push(String(s.wirelessType));
+  if (s.wirelessType) chips.push(formatSpecValue('wirelessType', s.wirelessType));
   if (s.maxSplDb) chips.push(`${s.maxSplDb} dB`);
   if (s.interconnect) {
     const ft = s.interconnect.lengthFt;

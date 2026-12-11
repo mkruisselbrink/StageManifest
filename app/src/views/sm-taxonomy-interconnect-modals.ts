@@ -207,6 +207,11 @@ export class SmTaxonomyInterconnectModals extends LitElement {
                           .sort()
                           .map((fam) => html`<option value=${fam}></option>`)}
                       </datalist>
+                      <datalist id="ec-family-suggestions">
+                        ${[...new Set(s.connectorTypes.map((c) => c.family))]
+                          .sort()
+                          .map((fam) => html`<option value=${fam}></option>`)}
+                      </datalist>
                     </div>
                     <div class="field">
                       <label for="ec-gen">Gender</label>

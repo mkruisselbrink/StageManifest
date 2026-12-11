@@ -11,7 +11,7 @@ import { formatCents, type AssetUnit, type UnitStatus } from '@stagemanifest/cor
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
-import { ariaSortValue, formatUnitStatus } from '../formatters.js';
+import { ariaSortValue, formatMountKind, formatUnitStatus } from '../formatters.js';
 import { navigateTo } from '../router.js';
 import './sm-catalog-modals.js';
 
@@ -159,7 +159,8 @@ export class SmAssetsView extends LitElement {
     const locationLabel = (u: AssetUnit): string => {
       if (u.parentUnitId) {
         const parent = unitById.get(u.parentUnitId);
-        return `↳ ${parent?.name ?? parent?.assetTag ?? 'Container'} (${u.mountKind ?? 'in'})`;
+        const mountLabel = u.mountKind ? formatMountKind(u.mountKind) : 'In Container';
+        return `↳ ${parent?.name ?? parent?.assetTag ?? 'Container'} (${mountLabel})`;
       }
       return u.homeLocationId ? (locById.get(u.homeLocationId) ?? '—') : 'Unassigned';
     };

@@ -270,38 +270,48 @@ export abstract class SmComboboxBase extends LitElement {
           aria-label=${this.label || 'Options'}
         >
           ${
-            this.allowEmpty
-              ? html`<div
-                  role="option"
-                  class="combo-option ${this.activeIndex === 0 ? 'active' : ''}"
-                  aria-selected=${!this.value ? 'true' : 'false'}
-                  @mousedown=${(e: Event) => {
-                    e.preventDefault();
-                    this.selectValue('');
-                  }}
-                >
-                  <span>${this.emptyLabel}</span>
-                </div>`
+            this.open
+              ? html`
+                  ${
+                    this.allowEmpty
+                      ? html`<div
+                          role="option"
+                          class="combo-option ${this.activeIndex === 0 ? 'active' : ''}"
+                          aria-selected=${!this.value ? 'true' : 'false'}
+                          @mousedown=${(e: Event) => {
+                            e.preventDefault();
+                            this.selectValue('');
+                          }}
+                        >
+                          <span>${this.emptyLabel}</span>
+                        </div>`
+                      : ''
+                  }
+                  ${filtered.map((o, idx) => {
+                    const optionIdx = this.allowEmpty ? idx + 1 : idx;
+                    return html`
+                      <div
+                        role="option"
+                        class="combo-option ${this.activeIndex === optionIdx ? 'active' : ''}"
+                        aria-selected=${o.id === this.value ? 'true' : 'false'}
+                        @mousedown=${(e: Event) => {
+                          e.preventDefault();
+                          this.selectValue(o.id);
+                        }}
+                      >
+                        <span>${o.label}</span>
+                        ${o.sublabel ? html`<span class="combo-sub">${o.sublabel}</span>` : ''}
+                      </div>
+                    `;
+                  })}
+                  ${
+                    filtered.length === 0
+                      ? html`<div class="combo-empty">No matching options</div>`
+                      : ''
+                  }
+                `
               : ''
           }
-          ${filtered.map((o, idx) => {
-            const optionIdx = this.allowEmpty ? idx + 1 : idx;
-            return html`
-              <div
-                role="option"
-                class="combo-option ${this.activeIndex === optionIdx ? 'active' : ''}"
-                aria-selected=${o.id === this.value ? 'true' : 'false'}
-                @mousedown=${(e: Event) => {
-                  e.preventDefault();
-                  this.selectValue(o.id);
-                }}
-              >
-                <span>${o.label}</span>
-                ${o.sublabel ? html`<span class="combo-sub">${o.sublabel}</span>` : ''}
-              </div>
-            `;
-          })}
-          ${filtered.length === 0 ? html`<div class="combo-empty">No matching options</div>` : ''}
         </div>
       </div>
     `;

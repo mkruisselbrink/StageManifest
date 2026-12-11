@@ -115,7 +115,7 @@ export class SmEventPackBulk extends LitElement {
             : it.source === 'container_child'
               ? 'Container Contents'
               : 'Loose / Manual';
-          const showReturnStats = this.canReturn || (!this.canPack && it.returnedQuantity > 0);
+          const showReturnStats = this.canReturn || (!this.canPack && it.packedQuantity > 0);
 
           return html`
             <div class="item-row">
