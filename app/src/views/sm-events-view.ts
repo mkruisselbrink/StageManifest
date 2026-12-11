@@ -2,20 +2,23 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Events list view (`<sm-events-view>`) for gigs, loans, and repairs, with
- * Create Event and Duplicate Event modals and offline-pin badges.
+ * Events list view (`<sm-events-view>`) for gigs, loans, and repairs, grouped
+ * into Upcoming/Active vs Past/Closed, surfacing overlapping-window warnings,
+ * full instance-timezone date ranges, unified `<sm-event-edit-modal>` creation,
+ * Duplicate Event, and offline-pin badges.
  */
 
-import { todayIsoDate, type EventKind, type StageEvent } from '@stagemanifest/core';
+import type { StageEvent } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
-import { formatEventStatus } from '../formatters.js';
+import { formatDateRange, formatEventKind, formatEventStatus } from '../formatters.js';
+import './sm-event-edit-modal.js';
 
 const eventsCss = css`
   .event-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
     gap: 0.85rem;
   }
   .event-card {
@@ -27,10 +30,15 @@ const eventsCss = css`
   .event-card:hover {
     border-color: var(--sm-accent);
   }
-  .form-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 0.75rem;
+  .section-heading {
+    margin: 1.25rem 0 0.65rem;
+    font-size: 0.95rem;
+    color: var(--sm-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .section-heading:first-of-type {
+    margin-top: 0;
   }
 `;
 
@@ -39,6 +47,10 @@ function statusBadgeClass(status: StageEvent['status']): string {
   if (status === 'packing' || status === 'on_site') return 'badge-warning';
   if (status === 'cancelled') return 'badge-danger';
   return '';
+}
+
+function isActiveStatus(status: StageEvent['status']): boolean {
+  return status !== 'returned' && status !== 'cancelled';
 }
 
 /** Event list and creation view (`<sm-events-view>`). */
@@ -50,12 +62,6 @@ export class SmEventsView extends LitElement {
     state: { attribute: false },
     kindFilter: { state: true },
     showCreate: { state: true },
-    draftName: { state: true },
-    draftKind: { state: true },
-    draftVenue: { state: true },
-    draftClient: { state: true },
-    draftStart: { state: true },
-    draftEnd: { state: true },
   };
 
   public store!: AppStateStore;
@@ -63,37 +69,14 @@ export class SmEventsView extends LitElement {
 
   private kindFilter = '';
   private showCreate = false;
-  private draftName = '';
-  private draftKind: EventKind = 'gig';
-  private draftVenue = '';
-  private draftClient = '';
-  private draftStart = `${todayIsoDate()}T18:00`;
-  private draftEnd = `${todayIsoDate()}T22:00`;
 
   private get isAdmin(): boolean {
     return this.state.user?.role === 'admin' && !this.state.offlineMode;
   }
 
-  private async handleCreate(e: Event): Promise<void> {
-    e.preventDefault();
-    if (!this.draftName.trim()) return;
-    const res = await this.store.client.createEvent({
-      name: this.draftName.trim(),
-      eventKind: this.draftKind,
-      venue: this.draftVenue.trim(),
-      client: this.draftClient.trim(),
-      startAt: new Date(this.draftStart).toISOString(),
-      endAt: new Date(this.draftEnd).toISOString(),
-    });
-    this.showCreate = false;
-    this.draftName = '';
-    await this.store.refreshAll();
+  private openEvent(eventId: string): void {
     this.dispatchEvent(
-      new CustomEvent('sm-open-event', {
-        detail: { eventId: res.event.id },
-        bubbles: true,
-        composed: true,
-      }),
+      new CustomEvent('sm-open-event', { detail: { eventId }, bubbles: true, composed: true }),
     );
   }
 
@@ -101,13 +84,64 @@ export class SmEventsView extends LitElement {
     e.stopPropagation();
     const res = await this.store.client.duplicateEvent(ev.id);
     await this.store.refreshAll();
-    this.dispatchEvent(
-      new CustomEvent('sm-open-event', {
-        detail: { eventId: res.event.id },
-        bubbles: true,
-        composed: true,
-      }),
-    );
+    this.openEvent(res.event.id);
+  }
+
+  private renderCard(
+    ev: StageEvent,
+    pinnedSet: ReadonlySet<string>,
+    overlapsById: ReadonlyMap<string, readonly string[]>,
+  ) {
+    const overlaps = overlapsById.get(ev.id) ?? [];
+    const tz = this.state.instanceTimezone;
+    return html`
+      <article class="card event-card" @click=${() => this.openEvent(ev.id)}>
+        <div style="display:flex;justify-content:space-between;align-items:start;gap:0.5rem">
+          <strong>${ev.name}</strong>
+          <span class="badge ${statusBadgeClass(ev.status)}">
+            ${formatEventStatus(ev.status)}
+          </span>
+        </div>
+        <div style="font-size:0.85rem;color:var(--sm-text-muted)">
+          ${ev.venue || 'No venue'} ${ev.client ? `· ${ev.client}` : ''}
+        </div>
+        <div class="tabular" style="font-size:0.82rem;color:var(--sm-text-muted)">
+          ${formatDateRange(ev.startAt, ev.endAt, tz)}
+        </div>
+        ${
+          overlaps.length > 0
+            ? html`<div style="display:flex;gap:0.35rem;flex-wrap:wrap">
+                <span class="badge badge-warning" title=${`Overlaps with: ${overlaps.join(', ')}`}>
+                  Overlaps: ${overlaps[0]}${overlaps.length > 1 ? ` +${overlaps.length - 1}` : ''}
+                </span>
+              </div>`
+            : ''
+        }
+        <div
+          style="display:flex;justify-content:space-between;align-items:center;margin-top:0.25rem"
+        >
+          <div style="display:flex;gap:0.4rem;flex-wrap:wrap">
+            <span class="badge">${formatEventKind(ev.eventKind)}</span>
+            ${
+              pinnedSet.has(ev.id)
+                ? html`<span class="badge badge-success">Pinned Offline</span>`
+                : ''
+            }
+          </div>
+          ${
+            this.isAdmin
+              ? html`<button
+                  type="button"
+                  class="btn btn-sm"
+                  @click=${(e: Event) => void this.handleDuplicate(e, ev)}
+                >
+                  Duplicate
+                </button>`
+              : ''
+          }
+        </div>
+      </article>
+    `;
   }
 
   protected override render() {
@@ -116,6 +150,27 @@ export class SmEventsView extends LitElement {
     const filtered = this.kindFilter
       ? s.events.filter((e) => e.eventKind === this.kindFilter)
       : s.events;
+
+    // Detect overlapping windows among active events
+    const activeAll = s.events.filter((e) => isActiveStatus(e.status));
+    const overlapsById = new Map<string, string[]>();
+    for (const a of activeAll) {
+      for (const b of activeAll) {
+        if (a.id === b.id) continue;
+        if (a.startAt < b.endAt && a.endAt > b.startAt) {
+          const list = overlapsById.get(a.id) ?? [];
+          list.push(b.name);
+          overlapsById.set(a.id, list);
+        }
+      }
+    }
+
+    const upcoming = filtered
+      .filter((e) => isActiveStatus(e.status))
+      .sort((a, b) => a.startAt.localeCompare(b.startAt));
+    const past = filtered
+      .filter((e) => !isActiveStatus(e.status))
+      .sort((a, b) => b.startAt.localeCompare(a.startAt));
 
     return html`
       <div
@@ -151,156 +206,44 @@ export class SmEventsView extends LitElement {
         }
       </div>
 
-      <div class="event-grid">
-        ${filtered.map(
-          (ev) => html`
-            <article
-              class="card event-card"
-              @click=${() =>
-                this.dispatchEvent(
-                  new CustomEvent('sm-open-event', {
-                    detail: { eventId: ev.id },
-                    bubbles: true,
-                    composed: true,
-                  }),
-                )}
-            >
-              <div style="display:flex;justify-content:space-between;align-items:start;gap:0.5rem">
-                <strong>${ev.name}</strong>
-                <span class="badge ${statusBadgeClass(ev.status)}">
-                  ${formatEventStatus(ev.status)}
-                </span>
+      ${
+        upcoming.length > 0
+          ? html`
+              <h2 class="section-heading">Upcoming &amp; Active (${upcoming.length})</h2>
+              <div class="event-grid">
+                ${upcoming.map((ev) => this.renderCard(ev, pinnedSet, overlapsById))}
               </div>
-              <div style="font-size:0.85rem;color:var(--sm-text-muted)">
-                ${ev.venue || 'No venue'} ${ev.client ? `· ${ev.client}` : ''}
+            `
+          : ''
+      }
+      ${
+        past.length > 0
+          ? html`
+              <h2 class="section-heading">Past &amp; Closed (${past.length})</h2>
+              <div class="event-grid">
+                ${past.map((ev) => this.renderCard(ev, pinnedSet, overlapsById))}
               </div>
-              <div class="tabular" style="font-size:0.82rem;color:var(--sm-text-muted)">
-                ${new Date(ev.startAt).toLocaleString()}
-              </div>
-              <div
-                style="display:flex;justify-content:space-between;align-items:center;margin-top:0.25rem"
-              >
-                <div style="display:flex;gap:0.4rem">
-                  <span class="badge">
-                    ${ev.eventKind.charAt(0).toUpperCase() + ev.eventKind.slice(1)}
-                  </span>
-                  ${
-                    pinnedSet.has(ev.id)
-                      ? html`<span class="badge badge-success">Pinned Offline</span>`
-                      : ''
-                  }
-                </div>
-                ${
-                  this.isAdmin
-                    ? html`<button
-                        type="button"
-                        class="btn btn-sm"
-                        @click=${(e: Event) => void this.handleDuplicate(e, ev)}
-                      >
-                        Duplicate
-                      </button>`
-                    : ''
-                }
-              </div>
-            </article>
-          `,
-        )}
-        ${
-          filtered.length === 0
-            ? html`<div class="card" style="color:var(--sm-text-muted)">No events scheduled.</div>`
-            : ''
-        }
-      </div>
+            `
+          : ''
+      }
+      ${
+        filtered.length === 0
+          ? html`<div class="card" style="color:var(--sm-text-muted)">
+              No events match this filter yet.
+            </div>`
+          : ''
+      }
 
-      <sm-modal
-        heading="New Event"
+      <sm-event-edit-modal
+        .store=${this.store}
+        .event=${null}
         ?open=${this.showCreate}
         @sm-close=${() => (this.showCreate = false)}
-      >
-        <form id="new-event-form" class="form-grid" @submit=${this.handleCreate}>
-          <div class="field">
-            <label for="ev-name">Event Name</label>
-            <input
-              id="ev-name"
-              class="input"
-              required
-              .value=${this.draftName}
-              @input=${(e: Event) => {
-                this.draftName = (e.target as HTMLInputElement).value;
-              }}
-            />
-          </div>
-          <div class="field">
-            <label for="ev-kind">Kind</label>
-            <select
-              id="ev-kind"
-              class="select"
-              .value=${this.draftKind}
-              @change=${(e: Event) => {
-                this.draftKind = (e.target as HTMLSelectElement).value as EventKind;
-              }}
-            >
-              <option value="gig">Gig</option>
-              <option value="loan">Loan</option>
-              <option value="repair">Repair</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="ev-venue">Venue</label>
-            <input
-              id="ev-venue"
-              class="input"
-              .value=${this.draftVenue}
-              @input=${(e: Event) => {
-                this.draftVenue = (e.target as HTMLInputElement).value;
-              }}
-            />
-          </div>
-          <div class="field">
-            <label for="ev-client">Client</label>
-            <input
-              id="ev-client"
-              class="input"
-              .value=${this.draftClient}
-              @input=${(e: Event) => {
-                this.draftClient = (e.target as HTMLInputElement).value;
-              }}
-            />
-          </div>
-          <div class="field">
-            <label for="ev-start">Start</label>
-            <input
-              id="ev-start"
-              class="input"
-              type="datetime-local"
-              required
-              .value=${this.draftStart}
-              @input=${(e: Event) => {
-                this.draftStart = (e.target as HTMLInputElement).value;
-              }}
-            />
-          </div>
-          <div class="field">
-            <label for="ev-end">End</label>
-            <input
-              id="ev-end"
-              class="input"
-              type="datetime-local"
-              required
-              .value=${this.draftEnd}
-              @input=${(e: Event) => {
-                this.draftEnd = (e.target as HTMLInputElement).value;
-              }}
-            />
-          </div>
-        </form>
-        <div slot="footer">
-          <button type="button" class="btn" @click=${() => (this.showCreate = false)}>
-            Cancel
-          </button>
-          <button type="submit" form="new-event-form" class="btn btn-primary">Create Event</button>
-        </div>
-      </sm-modal>
+        @sm-event-created=${(e: CustomEvent<{ eventId: string }>) => {
+          this.showCreate = false;
+          this.openEvent(e.detail.eventId);
+        }}
+      ></sm-event-edit-modal>
     `;
   }
 }

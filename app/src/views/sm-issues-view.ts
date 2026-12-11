@@ -10,6 +10,7 @@ import type { IssueSeverity } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
+import { formatShortDate } from '../formatters.js';
 import { navigateTo } from '../router.js';
 
 interface AffectedEventRef {
@@ -258,7 +259,7 @@ export class SmIssuesView extends LitElement {
                                   class="tabular"
                                   style="font-size:0.76rem;color:var(--sm-text-muted)"
                                 >
-                                  (${ev.startAt.slice(0, 10)})
+                                  (${formatShortDate(ev.startAt, s.instanceTimezone)})
                                 </span>
                               </div>
                             `,

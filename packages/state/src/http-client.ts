@@ -287,7 +287,10 @@ export class StageManifestClient extends ApiTransportBase {
     readonly name: string;
     readonly eventKind?: EventKind;
     readonly venue?: string;
+    readonly address?: string;
     readonly client?: string;
+    readonly contactName?: string;
+    readonly contactPhone?: string;
     readonly startAt: string;
     readonly endAt: string;
     readonly notes?: string;

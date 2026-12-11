@@ -148,7 +148,6 @@ export class SmUnitEditForm extends LitElement {
 
   protected override render() {
     const s = this.state;
-    const modelNamesById = new Map(s.models.map((m) => [m.id, m.name]));
     const cat = this.model ? s.categories.find((c) => c.id === this.model!.categoryId) : null;
     const schema = cat?.specSchemaKey ? CATEGORY_SPEC_SCHEMAS[cat.specSchemaKey] : null;
 
@@ -242,7 +241,8 @@ export class SmUnitEditForm extends LitElement {
           <sm-unit-picker
             label="Parent Container"
             .units=${s.units.filter((x) => x.id !== this.unit.id)}
-            .modelNamesById=${modelNamesById}
+            .models=${s.models}
+            containers-first
             .value=${this.draftParentUnitId}
             @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
               this.draftParentUnitId = e.detail.value ?? '';
@@ -274,24 +274,15 @@ export class SmUnitEditForm extends LitElement {
                 `
               : ''
           }
-          <div class="field">
-            <label for="u-sup">Supplier</label>
-            <select
-              id="u-sup"
-              class="select"
-              .value=${this.draftSupplierId}
-              @change=${(e: Event) =>
-                (this.draftSupplierId = (e.target as HTMLSelectElement).value)}
-            >
-              <option value="" ?selected=${this.draftSupplierId === ''}>— None —</option>
-              ${s.suppliers.map(
-                (sup) =>
-                  html`<option value=${sup.id} ?selected=${sup.id === this.draftSupplierId}>
-                    ${sup.name}
-                  </option>`,
-              )}
-            </select>
-          </div>
+          <sm-supplier-picker
+            label="Supplier"
+            .suppliers=${s.suppliers}
+            .value=${this.draftSupplierId}
+            placeholder="Search supplier…"
+            @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+              this.draftSupplierId = e.detail.value ?? '';
+            }}
+          ></sm-supplier-picker>
           <div class="field">
             <label for="u-order">Order Number</label>
             <input

@@ -13,16 +13,18 @@ import { cacheManualUrls, requestPersistentStorage } from '@stagemanifest/pwa/cl
 import type { AppStateSnapshot, AppStateStore, EventDetailResponse } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
+import {
+  formatDateRange,
+  formatEventKind,
+  formatEventStatus,
+  formatItemSource,
+} from '../formatters.js';
 import { navigateTo } from '../router.js';
 import { eventDetailStyles } from './sm-event-detail-view.css.js';
 import './sm-event-edit-modal.js';
 import './sm-event-pack-sheet.js';
 import './sm-event-pack-tab.js';
 import './sm-event-readiness-panel.js';
-
-function formatStatusLabel(status: string): string {
-  return status.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-}
 
 /** Event Plan & Pack/Return detail workspace (`<sm-event-detail-view>`). */
 export class SmEventDetailView extends LitElement {
@@ -120,10 +122,15 @@ export class SmEventDetailView extends LitElement {
 
   private async handleApplyKit(): Promise<void> {
     if (!this.pickKitId || !this.eventId) return;
+    const kitName = this.state.kits.find((k) => k.id === this.pickKitId)?.name ?? 'kit';
     try {
-      await this.store.client.applyKitToEvent(this.eventId, this.pickKitId);
+      const res = await this.store.client.applyKitToEvent(this.eventId, this.pickKitId);
+      this.pickKitId = '';
       await this.loadEvent();
-      this.emitToast('Applied kit to event', 'success');
+      this.emitToast(
+        `Applied "${kitName}" (${res.appliedCount} ${res.appliedCount === 1 ? 'item' : 'items'})`,
+        'success',
+      );
     } catch (err) {
       this.emitToast(err instanceof Error ? err.message : 'Failed to apply kit', 'error');
     }
@@ -181,14 +188,6 @@ export class SmEventDetailView extends LitElement {
     const modelById = new Map(s.models.map((m) => [m.id, m]));
     const isAdmin = s.user?.role === 'admin' && !s.offlineMode;
     const isPinned = s.pinnedEventIds.includes(event.id);
-    const fmtDate = (iso: string) =>
-      new Date(iso).toLocaleString(undefined, {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-      });
 
     return html`
       <div class="screen-only">
@@ -209,10 +208,10 @@ export class SmEventDetailView extends LitElement {
             <div
               style="display:flex;gap:0.5rem;align-items:center;margin-top:0.3rem;flex-wrap:wrap;font-size:0.88rem"
             >
-              <span class="badge">${formatStatusLabel(event.status)}</span>
-              <span class="badge">${formatStatusLabel(event.eventKind)}</span>
+              <span class="badge">${formatEventStatus(event.status)}</span>
+              <span class="badge">${formatEventKind(event.eventKind)}</span>
               <span class="tabular" style="color:var(--sm-text-muted)">
-                ${fmtDate(event.startAt)} – ${fmtDate(event.endAt)}
+                ${formatDateRange(event.startAt, event.endAt, s.instanceTimezone)}
               </span>
             </div>
             <div style="font-size:0.86rem;color:var(--sm-text-muted);margin-top:0.2rem">
@@ -362,6 +361,7 @@ export class SmEventDetailView extends LitElement {
                                           this.pickKitId = (e.target as HTMLSelectElement).value;
                                         }}
                                       >
+                                        <option value="">— Apply a gear kit… —</option>
                                         ${s.kits.map(
                                           (k) =>
                                             html`<option
@@ -376,6 +376,7 @@ export class SmEventDetailView extends LitElement {
                                         type="button"
                                         class="btn"
                                         style="white-space:nowrap"
+                                        ?disabled=${!this.pickKitId}
                                         @click=${() => void this.handleApplyKit()}
                                       >
                                         Apply Kit
@@ -399,7 +400,7 @@ export class SmEventDetailView extends LitElement {
                             >
                               ${m?.name ?? it.modelId}
                             </button>
-                            <span class="badge">${it.source.replace('_', ' ')}</span>
+                            <span class="badge">${formatItemSource(it.source)}</span>
                           </div>
                           <div style="display:flex;align-items:center;gap:0.35rem">
                             ${

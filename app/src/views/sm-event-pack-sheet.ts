@@ -13,7 +13,12 @@ import { formatCents, formatWeight } from '@stagemanifest/core';
 import type { AppStateSnapshot, EventDetailResponse } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
-import { formatEventKind, formatEventStatus, formatTrackingMode } from '../formatters.js';
+import {
+  formatDateRange,
+  formatEventKind,
+  formatEventStatus,
+  formatTrackingMode,
+} from '../formatters.js';
 
 const sheetCss = css`
   :host {
@@ -161,15 +166,6 @@ export class SmEventPackSheet extends LitElement {
       return it.source === 'container_child' ? 'Container Contents' : 'Loose / Manual';
     };
 
-    const fmtDate = (iso: string) =>
-      new Date(iso).toLocaleString(undefined, {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-      });
-
     return html`
       <div
         style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:0.4rem"
@@ -183,7 +179,7 @@ export class SmEventPackSheet extends LitElement {
       <div class="meta-grid">
         <div>
           <strong>Window:</strong><br />
-          ${fmtDate(event.startAt)} – ${fmtDate(event.endAt)}
+          ${formatDateRange(event.startAt, event.endAt, s.instanceTimezone)}
         </div>
         <div>
           <strong>Venue:</strong><br />

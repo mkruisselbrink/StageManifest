@@ -10,8 +10,18 @@
 /** Top-level route identifiers for StageManifest. */
 export type AppRoute =
   | { readonly name: 'dashboard' }
-  | { readonly name: 'catalog'; readonly categoryId?: string; readonly q?: string }
-  | { readonly name: 'model-detail'; readonly modelId: string }
+  | {
+      readonly name: 'catalog';
+      readonly categoryId?: string;
+      readonly q?: string;
+      readonly missingCost?: boolean;
+    }
+  | {
+      readonly name: 'model-detail';
+      readonly modelId: string;
+      readonly tab?: 'overview' | 'units' | 'specs' | 'files';
+      readonly edit?: boolean;
+    }
   | {
       readonly name: 'assets';
       readonly categoryId?: string;
@@ -46,10 +56,23 @@ export function parseAppRoute(pathname: string, search = ''): AppRoute {
       name: 'catalog',
       categoryId: params.get('category') ?? undefined,
       q: params.get('q') ?? undefined,
+      missingCost: params.get('missingCost') === '1',
     };
   }
   const modelMatch = /^\/models\/([^/]+)$/.exec(clean);
-  if (modelMatch) return { name: 'model-detail', modelId: decodeURIComponent(modelMatch[1]) };
+  if (modelMatch) {
+    const rawTab = params.get('tab');
+    const tab =
+      rawTab === 'overview' || rawTab === 'units' || rawTab === 'specs' || rawTab === 'files'
+        ? rawTab
+        : undefined;
+    return {
+      name: 'model-detail',
+      modelId: decodeURIComponent(modelMatch[1]),
+      tab,
+      edit: params.get('edit') === '1',
+    };
+  }
 
   if (clean === '/assets') {
     return {

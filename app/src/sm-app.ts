@@ -12,6 +12,7 @@ import { clearManualCache } from '@stagemanifest/pwa/client';
 import type { AppStateSnapshot, AppStateStore, ThemeMode } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
+import { formatDateTime } from './formatters.js';
 import { navigateTo, parseAppRoute, type AppRoute } from './router.js';
 import { appShellStyles } from './sm-app.css.js';
 import './views/sm-assets-view.js';
@@ -222,12 +223,15 @@ export class SmApp extends LitElement {
           .state=${s}
           .initialCategoryId=${r.categoryId ?? ''}
           .initialQuery=${r.q ?? ''}
+          ?initialMissingCost=${Boolean(r.missingCost)}
         ></sm-catalog-view>`;
       case 'model-detail':
         return html`<sm-model-detail-view
           .store=${this.store}
           .state=${s}
           .modelId=${r.modelId}
+          .initialTab=${r.tab ?? 'overview'}
+          ?initialEdit=${Boolean(r.edit)}
         ></sm-model-detail-view>`;
       case 'assets':
         return html`<sm-assets-view
@@ -359,7 +363,7 @@ export class SmApp extends LitElement {
           <div class="content-col">
             <sm-offline-banner
               ?offline=${s.offlineMode}
-              synced-at=${s.lastSyncedAt ?? ''}
+              synced-at=${s.lastSyncedAt ? formatDateTime(s.lastSyncedAt, s.instanceTimezone) : ''}
             ></sm-offline-banner>
             <header class="topbar">
               <div class="topbar-search">

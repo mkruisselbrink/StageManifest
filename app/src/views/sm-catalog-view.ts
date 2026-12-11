@@ -32,6 +32,7 @@ export class SmCatalogView extends LitElement {
     state: { attribute: false },
     initialCategoryId: { type: String },
     initialQuery: { type: String },
+    initialMissingCost: { type: Boolean },
     viewMode: { state: true },
     searchQuery: { state: true },
     categoryFilter: { state: true },
@@ -51,6 +52,7 @@ export class SmCatalogView extends LitElement {
   public state!: AppStateSnapshot;
   public initialCategoryId = '';
   public initialQuery = '';
+  public initialMissingCost = false;
 
   private viewMode: 'table' | 'grid' = 'table';
   private searchQuery = '';
@@ -72,6 +74,9 @@ export class SmCatalogView extends LitElement {
     }
     if (changed.has('initialQuery') && this.initialQuery) {
       this.searchQuery = this.initialQuery;
+    }
+    if (changed.has('initialMissingCost') && this.initialMissingCost) {
+      this.missingCostOnly = true;
     }
   }
 
@@ -490,6 +495,7 @@ export class SmCatalogView extends LitElement {
         .state=${s}
         ?openModel=${this.showAddModel}
         ?openUnit=${this.showAddUnit}
+        defaultCategoryId=${this.categoryFilter}
         @sm-modals-close=${() => {
           this.showAddModel = false;
           this.showAddUnit = false;

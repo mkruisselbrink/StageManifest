@@ -169,24 +169,15 @@ export class SmModelOverviewTab extends LitElement {
               @input=${(e: Event) => (this.draftModelNumber = (e.target as HTMLInputElement).value)}
             />
           </div>
-          <div class="field">
-            <label for="md-mfr">Manufacturer</label>
-            <select
-              id="md-mfr"
-              class="select"
-              .value=${this.draftManufacturerId}
-              @change=${(e: Event) =>
-                (this.draftManufacturerId = (e.target as HTMLSelectElement).value)}
-            >
-              <option value="" ?selected=${this.draftManufacturerId === ''}>— None —</option>
-              ${s.manufacturers.map(
-                (m) =>
-                  html`<option value=${m.id} ?selected=${m.id === this.draftManufacturerId}>
-                    ${m.name}
-                  </option>`,
-              )}
-            </select>
-          </div>
+          <sm-manufacturer-picker
+            label="Manufacturer"
+            .manufacturers=${s.manufacturers}
+            .value=${this.draftManufacturerId}
+            placeholder="Search manufacturer…"
+            @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+              this.draftManufacturerId = e.detail.value ?? '';
+            }}
+          ></sm-manufacturer-picker>
           <div class="field">
             <label for="md-cat">Category</label>
             <select

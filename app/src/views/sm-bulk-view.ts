@@ -38,9 +38,11 @@ export class SmBulkView extends LitElement {
     showAdd: { state: true },
     transferSource: { state: true },
     draftModelId: { state: true },
+    draftHolderMode: { state: true },
     draftLocationId: { state: true },
     draftContainerId: { state: true },
     draftQty: { state: true },
+    transferMode: { state: true },
     transferLocId: { state: true },
     transferContainerId: { state: true },
     transferQty: { state: true },
@@ -52,9 +54,11 @@ export class SmBulkView extends LitElement {
   private showAdd = false;
   private transferSource: BulkStock | null = null;
   private draftModelId = '';
+  private draftHolderMode: 'location' | 'container' = 'location';
   private draftLocationId = '';
   private draftContainerId = '';
   private draftQty = 1;
+  private transferMode: 'location' | 'container' = 'location';
   private transferLocId = '';
   private transferContainerId = '';
   private transferQty = 1;
@@ -92,8 +96,9 @@ export class SmBulkView extends LitElement {
     try {
       await this.store.client.upsertBulkStock({
         modelId,
-        locationId: this.draftContainerId ? null : this.draftLocationId || null,
-        containerUnitId: this.draftContainerId || null,
+        locationId: this.draftHolderMode === 'location' ? this.draftLocationId || null : null,
+        containerUnitId:
+          this.draftHolderMode === 'container' ? this.draftContainerId || null : null,
         quantity: this.draftQty,
       });
       this.showAdd = false;
@@ -110,8 +115,9 @@ export class SmBulkView extends LitElement {
     try {
       await this.store.client.transferBulkStock({
         sourceBulkStockId: this.transferSource.id,
-        targetLocationId: this.transferContainerId ? null : this.transferLocId || null,
-        targetContainerUnitId: this.transferContainerId || null,
+        targetLocationId: this.transferMode === 'location' ? this.transferLocId || null : null,
+        targetContainerUnitId:
+          this.transferMode === 'container' ? this.transferContainerId || null : null,
         quantity: this.transferQty,
       });
       this.transferSource = null;
@@ -159,6 +165,9 @@ export class SmBulkView extends LitElement {
                 class="btn btn-primary btn-sm"
                 @click=${() => {
                   this.draftModelId = bulkModels[0]?.id ?? '';
+                  this.draftHolderMode = 'location';
+                  this.draftLocationId = s.locations[0]?.id ?? '';
+                  this.draftContainerId = '';
                   this.draftQty = 1;
                   this.showAdd = true;
                 }}
@@ -252,6 +261,7 @@ export class SmBulkView extends LitElement {
                               @click=${() => {
                                 this.transferSource = pool;
                                 this.transferQty = Math.min(1, pool.quantity);
+                                this.transferMode = pool.containerUnitId ? 'location' : 'container';
                                 this.transferLocId = '';
                                 this.transferContainerId = '';
                               }}
@@ -292,26 +302,56 @@ export class SmBulkView extends LitElement {
             label="Bulk / Consumable Model"
             .models=${bulkModels}
             .value=${this.draftModelId}
+            .allowEmpty=${false}
             @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
               this.draftModelId = e.detail.value ?? '';
             }}
           ></sm-model-picker>
-          <sm-location-picker
-            label="Location (optional)"
-            .locations=${s.locations}
-            .value=${this.draftLocationId}
-            @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
-              this.draftLocationId = e.detail.value ?? '';
-            }}
-          ></sm-location-picker>
-          <sm-unit-picker
-            label="Or Container Unit (overrides location)"
-            .units=${s.units}
-            .value=${this.draftContainerId}
-            @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
-              this.draftContainerId = e.detail.value ?? '';
-            }}
-          ></sm-unit-picker>
+          <div style="display:flex;gap:1rem;font-size:0.88rem">
+            <label style="display:inline-flex;align-items:center;gap:0.35rem;cursor:pointer">
+              <input
+                type="radio"
+                name="add-pool-mode"
+                .checked=${this.draftHolderMode === 'location'}
+                @change=${() => (this.draftHolderMode = 'location')}
+              />
+              Storage Location
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:0.35rem;cursor:pointer">
+              <input
+                type="radio"
+                name="add-pool-mode"
+                .checked=${this.draftHolderMode === 'container'}
+                @change=${() => (this.draftHolderMode = 'container')}
+              />
+              Inside Container
+            </label>
+          </div>
+          ${
+            this.draftHolderMode === 'location'
+              ? html`
+                  <sm-location-picker
+                    label="Storage Location"
+                    .locations=${s.locations}
+                    .value=${this.draftLocationId}
+                    @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+                      this.draftLocationId = e.detail.value ?? '';
+                    }}
+                  ></sm-location-picker>
+                `
+              : html`
+                  <sm-unit-picker
+                    label="Container Unit"
+                    .units=${s.units}
+                    .models=${s.models}
+                    containers-first
+                    .value=${this.draftContainerId}
+                    @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+                      this.draftContainerId = e.detail.value ?? '';
+                    }}
+                  ></sm-unit-picker>
+                `
+          }
           <div class="field">
             <label for="b-qty">Quantity</label>
             <input
@@ -338,6 +378,28 @@ export class SmBulkView extends LitElement {
         ?open=${this.transferSource !== null}
         @sm-close=${() => (this.transferSource = null)}
       >
+        ${
+          this.transferSource
+            ? html`<div
+                style="padding:0.55rem 0.75rem;margin-bottom:0.75rem;border-radius:var(--sm-radius-sm);background:var(--sm-surface-raised);border:1px solid var(--sm-border);font-size:0.86rem"
+              >
+                <strong
+                  >${modelById.get(this.transferSource.modelId)?.name ?? this.transferSource.modelId}</strong
+                >
+                · From:
+                <strong>
+                  ${
+                    this.transferSource.locationId
+                      ? (locById.get(this.transferSource.locationId) ?? 'Location')
+                      : this.transferSource.containerUnitId
+                        ? `Container: ${unitById.get(this.transferSource.containerUnitId)?.name ?? unitById.get(this.transferSource.containerUnitId)?.assetTag ?? 'Container'}`
+                        : 'Unassigned'
+                  }
+                </strong>
+                (${this.transferSource.quantity} available)
+              </div>`
+            : ''
+        }
         <form
           id="bulk-tx-form"
           style="display:flex;flex-direction:column;gap:0.75rem"
@@ -360,22 +422,51 @@ export class SmBulkView extends LitElement {
               }}
             />
           </div>
-          <sm-location-picker
-            label="Target Location"
-            .locations=${s.locations}
-            .value=${this.transferLocId}
-            @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
-              this.transferLocId = e.detail.value ?? '';
-            }}
-          ></sm-location-picker>
-          <sm-unit-picker
-            label="Or Target Container"
-            .units=${s.units}
-            .value=${this.transferContainerId}
-            @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
-              this.transferContainerId = e.detail.value ?? '';
-            }}
-          ></sm-unit-picker>
+          <div style="display:flex;gap:1rem;font-size:0.88rem">
+            <label style="display:inline-flex;align-items:center;gap:0.35rem;cursor:pointer">
+              <input
+                type="radio"
+                name="tx-dest-mode"
+                .checked=${this.transferMode === 'location'}
+                @change=${() => (this.transferMode = 'location')}
+              />
+              Storage Location
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:0.35rem;cursor:pointer">
+              <input
+                type="radio"
+                name="tx-dest-mode"
+                .checked=${this.transferMode === 'container'}
+                @change=${() => (this.transferMode = 'container')}
+              />
+              Inside Container
+            </label>
+          </div>
+          ${
+            this.transferMode === 'location'
+              ? html`
+                  <sm-location-picker
+                    label="Target Location"
+                    .locations=${s.locations.filter((l) => l.id !== this.transferSource?.locationId)}
+                    .value=${this.transferLocId}
+                    @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+                      this.transferLocId = e.detail.value ?? '';
+                    }}
+                  ></sm-location-picker>
+                `
+              : html`
+                  <sm-unit-picker
+                    label="Target Container"
+                    .units=${s.units.filter((u) => u.id !== this.transferSource?.containerUnitId)}
+                    .models=${s.models}
+                    containers-first
+                    .value=${this.transferContainerId}
+                    @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+                      this.transferContainerId = e.detail.value ?? '';
+                    }}
+                  ></sm-unit-picker>
+                `
+          }
         </form>
         <div slot="footer">
           <button type="button" class="btn" @click=${() => (this.transferSource = null)}>

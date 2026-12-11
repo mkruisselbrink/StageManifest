@@ -11,7 +11,13 @@ import { formatCents, type ActivityLog } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
-import { ariaSortValue, formatEventStatus, formatSchemaLabel } from '../formatters.js';
+import {
+  ariaSortValue,
+  formatDateTime,
+  formatEventStatus,
+  formatSchemaLabel,
+  formatShortDate,
+} from '../formatters.js';
 import { navigateTo } from '../router.js';
 
 const dashCss = css`
@@ -428,10 +434,7 @@ export class SmDashboardView extends LitElement {
                             ${ev.name}
                           </button>
                           <div class="tabular" style="font-size:0.76rem;color:var(--sm-text-muted)">
-                            ${new Date(ev.startAt).toLocaleDateString(undefined, {
-                              month: 'short',
-                              day: 'numeric',
-                            })}${ev.venue ? ` · ${ev.venue}` : ''}
+                            ${formatShortDate(ev.startAt, s.instanceTimezone)}${ev.venue ? ` · ${ev.venue}` : ''}
                           </div>
                         </div>
                         <span class="badge">${formatEventStatus(ev.status)}</span>
@@ -454,9 +457,15 @@ export class SmDashboardView extends LitElement {
                         class="mini-row"
                         style="flex-direction:column;align-items:start;gap:0.15rem"
                       >
-                        <span>${a.summary}</span>
+                        <span>
+                          ${a.summary.replace(
+                            /\b(planned|packing|packed|on_site|returned|cancelled)\s*->\s*(planned|packing|packed|on_site|returned|cancelled)\b/g,
+                            (_m, from: string, to: string) =>
+                              `${formatEventStatus(from)}\u00A0→\u00A0${formatEventStatus(to)}`,
+                          )}
+                        </span>
                         <span style="font-size:0.75rem;color:var(--sm-text-muted)" class="tabular">
-                          ${new Date(a.createdAt).toLocaleString()}
+                          ${formatDateTime(a.createdAt, s.instanceTimezone)}
                         </span>
                       </div>
                     `,

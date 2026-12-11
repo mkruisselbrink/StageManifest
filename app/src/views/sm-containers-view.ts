@@ -18,6 +18,7 @@ import {
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement, type TemplateResult } from 'lit';
+import { formatMountKind } from '../formatters.js';
 import { navigateTo } from '../router.js';
 import './sm-label-sheet-panel.js';
 
@@ -164,7 +165,7 @@ export class SmContainersView extends LitElement {
               ${node.unit.assetTag}
             </button>
             <span>${node.unit.name ?? node.model?.name ?? 'Unit'}</span>
-            ${node.unit.mountKind ? html`<span class="badge">${node.unit.mountKind}</span>` : ''}
+            ${node.unit.mountKind ? html`<span class="badge">${formatMountKind(node.unit.mountKind)}</span>` : ''}
           </div>
           <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center" class="tabular">
             ${
@@ -294,7 +295,11 @@ export class SmContainersView extends LitElement {
       }
 
       <sm-modal
-        heading=${this.movingUnit ? `Move ${this.movingUnit.assetTag}` : 'Move Unit'}
+        heading=${
+          this.movingUnit
+            ? `Move ${this.movingUnit.assetTag}${this.movingUnit.name ? ` · ${this.movingUnit.name}` : ''}`
+            : 'Move Unit'
+        }
         ?open=${this.movingUnit !== null}
         @sm-close=${() => (this.movingUnit = null)}
       >

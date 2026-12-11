@@ -14,7 +14,9 @@ export { SmTagScannerInput } from './sm-tag-scanner-input.js';
 export {
   SmComboboxBase,
   SmLocationPicker,
+  SmManufacturerPicker,
   SmModelPicker,
+  SmSupplierPicker,
   SmUnitPicker,
   type ComboboxOption,
 } from './sm-combobox.js';

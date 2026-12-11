@@ -55,6 +55,8 @@ export class SmModelDetailView extends LitElement {
     store: { attribute: false },
     state: { attribute: false },
     modelId: { type: String },
+    initialTab: { type: String },
+    initialEdit: { type: Boolean },
     detail: { state: true },
     tab: { state: true },
     editing: { state: true },
@@ -68,6 +70,8 @@ export class SmModelDetailView extends LitElement {
   public store!: AppStateStore;
   public state!: AppStateSnapshot;
   public modelId = '';
+  public initialTab: 'overview' | 'units' | 'specs' | 'files' = 'overview';
+  public initialEdit = false;
 
   private detail: ModelDetailResponse | null = null;
   private tab: 'overview' | 'units' | 'specs' | 'files' = 'overview';
@@ -80,7 +84,8 @@ export class SmModelDetailView extends LitElement {
 
   protected override updated(changed: Map<string, unknown>): void {
     if (changed.has('modelId') && this.modelId) {
-      this.editing = false;
+      this.tab = this.initialTab || 'overview';
+      this.editing = this.initialEdit && this.isAdmin;
       this.isDirty = false;
       void this.loadModel();
     }
@@ -354,10 +359,12 @@ export class SmModelDetailView extends LitElement {
           : this.tab === 'units'
             ? html`
                 <sm-model-units-tab
+                  .store=${this.store}
                   .state=${s}
                   .model=${model}
                   .units=${units}
                   ?isAdmin=${this.isAdmin}
+                  @sm-open-add-unit=${() => (this.showAddUnit = true)}
                 ></sm-model-units-tab>
               `
             : this.tab === 'specs'
@@ -385,6 +392,24 @@ export class SmModelDetailView extends LitElement {
                 `
               : html`
                   <div style="display:flex;flex-direction:column;gap:1rem">
+                    <div class="card">
+                      <sm-attachment-manager
+                        .attachments=${attachments}
+                        ?can-upload=${this.isAdmin}
+                        ?can-delete=${this.isAdmin}
+                        ?uploading=${this.uploading}
+                        @sm-upload=${(
+                          e: CustomEvent<{
+                            kind: AttachmentKind;
+                            filename: string;
+                            contentType: string;
+                            data: Uint8Array;
+                          }>,
+                        ) => void this.handleUpload(e)}
+                        @sm-delete=${(e: CustomEvent<{ attachmentId: string }>) =>
+                          void this.handleDeleteAttachment(e)}
+                      ></sm-attachment-manager>
+                    </div>
                     ${
                       acousticSummary
                         ? html`
@@ -409,24 +434,6 @@ export class SmModelDetailView extends LitElement {
                           `
                         : ''
                     }
-                    <div class="card">
-                      <sm-attachment-manager
-                        .attachments=${attachments}
-                        ?can-upload=${this.isAdmin}
-                        ?can-delete=${this.isAdmin}
-                        ?uploading=${this.uploading}
-                        @sm-upload=${(
-                          e: CustomEvent<{
-                            kind: AttachmentKind;
-                            filename: string;
-                            contentType: string;
-                            data: Uint8Array;
-                          }>,
-                        ) => void this.handleUpload(e)}
-                        @sm-delete=${(e: CustomEvent<{ attachmentId: string }>) =>
-                          void this.handleDeleteAttachment(e)}
-                      ></sm-attachment-manager>
-                    </div>
                   </div>
                 `
       }
