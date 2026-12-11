@@ -223,39 +223,46 @@ export interface EnrichmentProposalRow {
   reviewed_at: string | null;
 }
 
+function parseVersionedListCol<T>(raw: string | null): VersionedList<T> | null {
+  if (!raw) return null;
+  const parsed = parseJsonCol<unknown>(raw, null);
+  if (Array.isArray(parsed)) return { schemaVersion: 1, items: parsed as T[] };
+  if (
+    parsed &&
+    typeof parsed === 'object' &&
+    Array.isArray((parsed as { items?: unknown }).items)
+  ) {
+    return { schemaVersion: 1, items: (parsed as { items: T[] }).items };
+  }
+  return { schemaVersion: 1, items: [] };
+}
+
 /** Maps an `enrichment_proposals` row to an `EnrichmentProposal`. */
 export function mapEnrichmentProposalRow(r: EnrichmentProposalRow): EnrichmentProposal {
+  const rawSpecs = r.proposed_specs_json
+    ? parseJsonCol<ModelSpecs>(r.proposed_specs_json, { schemaVersion: 1, custom: {} })
+    : null;
+  const proposedSpecs: ModelSpecs | null = rawSpecs
+    ? {
+        ...rawSpecs,
+        schemaVersion: 1,
+        custom:
+          rawSpecs.custom && typeof rawSpecs.custom === 'object' && !Array.isArray(rawSpecs.custom)
+            ? rawSpecs.custom
+            : {},
+      }
+    : null;
   return {
     id: r.id,
     modelId: r.model_id,
     baseUpdatedAt: r.base_updated_at,
-    proposedSpecs: r.proposed_specs_json
-      ? parseJsonCol<ModelSpecs>(r.proposed_specs_json, { schemaVersion: 1, custom: {} })
-      : null,
-    proposedPorts: r.proposed_ports_json
-      ? parseJsonCol<VersionedList<ModelPort>>(r.proposed_ports_json, {
-          schemaVersion: 1,
-          items: [],
-        })
-      : null,
-    proposedRequirements: r.proposed_requirements_json
-      ? parseJsonCol<VersionedList<ModelRequirement>>(r.proposed_requirements_json, {
-          schemaVersion: 1,
-          items: [],
-        })
-      : null,
-    proposedProvides: r.proposed_provides_json
-      ? parseJsonCol<VersionedList<ModelCapability>>(r.proposed_provides_json, {
-          schemaVersion: 1,
-          items: [],
-        })
-      : null,
-    proposedProvidesInternally: r.proposed_provides_internally_json
-      ? parseJsonCol<VersionedList<InternalProvision>>(r.proposed_provides_internally_json, {
-          schemaVersion: 1,
-          items: [],
-        })
-      : null,
+    proposedSpecs,
+    proposedPorts: parseVersionedListCol<ModelPort>(r.proposed_ports_json),
+    proposedRequirements: parseVersionedListCol<ModelRequirement>(r.proposed_requirements_json),
+    proposedProvides: parseVersionedListCol<ModelCapability>(r.proposed_provides_json),
+    proposedProvidesInternally: parseVersionedListCol<InternalProvision>(
+      r.proposed_provides_internally_json,
+    ),
     proposedWeightGrams: r.proposed_weight_grams,
     proposedNotes: r.proposed_notes,
     sourceSummary: r.source_summary,

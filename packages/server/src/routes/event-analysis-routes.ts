@@ -27,12 +27,14 @@ import {
   mapEventRequirementOverrideRow,
   mapEventRow,
   mapEventUnitAssignmentRow,
+  mapLocationRow,
   type AttachmentRow,
   type EventContainerOverrideRow,
   type EventItemRow,
   type EventRequirementOverrideRow,
   type EventRow,
   type EventUnitAssignmentRow,
+  type LocationRow,
 } from '../http/mappers.js';
 import { HttpError, readJsonBody, sendJson, sendNoContent, type Router } from '../http/router.js';
 import { assertEventPlanMutable } from './event-assignment-guards.js';
@@ -236,7 +238,7 @@ export function registerEventAnalysisRoutes(router: Router): void {
     const attachedByModelId = new Map<string, WssSpeakerJson>();
     for (const att of wssAttachments) {
       if (attachedByModelId.has(att.entity_id)) continue;
-      const fullPath = path.join(ctx.config.dataDir, 'uploads', att.storage_path);
+      const fullPath = path.join(ctx.config.uploadsDir, att.storage_path);
       if (!fs.existsSync(fullPath)) continue;
       try {
         attachedByModelId.set(
@@ -311,8 +313,13 @@ export function registerEventAnalysisRoutes(router: Router): void {
           (a.entityType === 'event' && a.entityId === event.id),
       );
 
+    const locations = ctx.db
+      .all<LocationRow>('SELECT * FROM locations ORDER BY name ASC')
+      .map(mapLocationRow);
+
     sendJson(ctx.res, 200, {
       syncedAt: new Date().toISOString(),
+      instanceTimezone: ctx.config.instanceTimezone,
       event,
       items,
       assignments,
@@ -321,6 +328,9 @@ export function registerEventAnalysisRoutes(router: Router): void {
       models: graph.models,
       units: graph.units,
       categories: graph.categories,
+      locations,
+      bulkStock: graph.bulkStock,
+      issues: graph.openIssues,
       attachments,
     });
   });

@@ -72,8 +72,8 @@ export async function runCli(argv: readonly string[]): Promise<number> {
   }
 
   fs.mkdirSync(config.dataDir, { recursive: true });
-  const dbPath = path.join(config.dataDir, 'stagemanifest.sqlite');
-  const db = openDatabase(dbPath);
+  fs.mkdirSync(path.dirname(config.dbPath), { recursive: true });
+  const db = openDatabase(config.dbPath);
   try {
     const applied = runMigrations(db);
 
@@ -250,7 +250,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
       const parsed = await parseSnipeItBackupZip(bytes);
       const summary = await applySnipeItImportPlan(
         db,
-        path.join(config.dataDir, 'uploads'),
+        config.uploadsDir,
         parsed,
         path.basename(zipPath),
       );
@@ -266,7 +266,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
         return 1;
       }
       const verify = hasFlag(allArgs, '--verify');
-      const result = await createBackup(db, path.join(config.dataDir, 'uploads'), outDir, {
+      const result = await createBackup(db, config.uploadsDir, outDir, {
         verify,
       });
       process.stdout.write(JSON.stringify(result, null, 2) + '\n');
@@ -276,7 +276,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
     if (cmd === 'gc-blobs') {
       const allArgs = [sub ?? '', ...rest];
       const mins = Number(getFlag(allArgs, '--min-age-minutes') ?? 15);
-      const res = gcOrphanBlobs(db, path.join(config.dataDir, 'uploads'), mins * 60 * 1000);
+      const res = gcOrphanBlobs(db, config.uploadsDir, mins * 60 * 1000);
       process.stdout.write(JSON.stringify(res) + '\n');
       return 0;
     }

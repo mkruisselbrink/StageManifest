@@ -107,10 +107,22 @@ export function registerEventItemsRoutes(router: Router): void {
       body.notes === undefined &&
       (body.packedQuantity !== undefined ||
         body.returnedQuantity !== undefined ||
-        body.sourceBulkStockId !== undefined);
+        (body.sourceBulkStockId !== undefined && canWritePackedCheckoffs(ev.status)));
     requireAuth(ctx, isCheckoffOnly ? 'events:pack_checkoff' : 'events:plan_write');
     if (!isCheckoffOnly) {
       assertEventPlanMutable(ev);
+    }
+
+    if (
+      body.sourceBulkStockId !== undefined &&
+      ev.status !== 'planned' &&
+      !canWritePackedCheckoffs(ev.status)
+    ) {
+      throw new HttpError(
+        409,
+        'checkoff_window_closed',
+        'Bulk stock source can only be changed while planned or packing.',
+      );
     }
 
     if (body.packedQuantity !== undefined && !canWritePackedCheckoffs(ev.status)) {
@@ -214,6 +226,15 @@ export function registerEventItemsRoutes(router: Router): void {
     const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
     assertEventPlanMutable(ev);
+    if (ev.status === 'planned') {
+      requireAuth(ctx, 'events:plan_write');
+    } else if (ev.status !== 'packing') {
+      throw new HttpError(
+        409,
+        'checkoff_window_closed',
+        'Unit assignments can only be added while planned or packing.',
+      );
+    }
     const body = await readJsonBody<{
       unitId?: string;
       eventItemId?: string;
@@ -442,12 +463,46 @@ export function registerEventItemsRoutes(router: Router): void {
 
   router.delete('/api/events/:id/assignments/:assignmentId', (ctx) => {
     requireAuth(ctx, 'events:pack_checkoff');
-    const res = ctx.db.run(
-      'DELETE FROM event_unit_assignments WHERE id = ? AND event_id = ?',
+    const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
+    if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
+    assertEventPlanMutable(ev);
+    const existing = ctx.db.get<EventUnitAssignmentRow>(
+      'SELECT * FROM event_unit_assignments WHERE id = ? AND event_id = ?',
       ctx.params.assignmentId,
-      ctx.params.id,
+      ev.id,
     );
-    if (res.changes === 0) throw new HttpError(404, 'not_found', 'Assignment not found.');
+    if (!existing) throw new HttpError(404, 'not_found', 'Assignment not found.');
+    if (ev.status === 'planned') {
+      requireAuth(ctx, 'events:plan_write');
+    } else if (ev.status !== 'packing') {
+      throw new HttpError(
+        409,
+        'checkoff_window_closed',
+        'Assignments cannot be removed after packing is complete.',
+      );
+    }
+    if (existing.packed_at !== null) {
+      throw new HttpError(
+        409,
+        'unit_already_packed',
+        'Unpack this unit before removing its assignment.',
+      );
+    }
+    if (existing.binding_mode === 'container_child') {
+      throw new HttpError(
+        409,
+        'container_child_assignment',
+        'Container children must be excluded via Container Exclusions rather than unassigned.',
+      );
+    }
+    if (existing.binding_mode === 'pinned' && ev.status === 'packing') {
+      requireAuth(ctx, 'events:plan_write');
+    }
+    ctx.db.run(
+      'DELETE FROM event_unit_assignments WHERE id = ? AND event_id = ?',
+      existing.id,
+      ev.id,
+    );
     sendNoContent(ctx.res);
   });
 

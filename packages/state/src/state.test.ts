@@ -114,4 +114,70 @@ describe('@stagemanifest/state', () => {
     expect(seenHeaders[0]['X-StageManifest-Request']).toBeUndefined();
     expect(seenHeaders[1]['X-StageManifest-Request']).toBe('1');
   });
+
+  it('hydrates pinned events, locations, and instanceTimezone on cold offline launch', async () => {
+    const failingFetch: typeof fetch = async () => {
+      throw new TypeError('Failed to fetch');
+    };
+    const store = new AppStateStore({ fetchImpl: failingFetch, offlineMode: 'memory' });
+    await store.offline.saveCatalogSnapshot({
+      syncedAt: '2026-06-01T12:00:00.000Z',
+      instanceTimezone: 'America/Los_Angeles',
+      categories: [],
+      models: [makeModelWithCost()],
+      units: [],
+      locations: [
+        {
+          id: 'loc-1',
+          name: 'Main Shop',
+          parentLocationId: null,
+          notes: '',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+      bulkStock: [],
+      issues: [],
+    });
+    await store.offline.saveEventBundle({
+      syncedAt: '2026-06-01T12:00:00.000Z',
+      instanceTimezone: 'America/Los_Angeles',
+      event: {
+        id: 'ev-pinned',
+        name: 'Offline Venue Gig',
+        eventKind: 'gig',
+        venue: 'Basement Hall',
+        address: '',
+        client: '',
+        contactName: '',
+        contactPhone: '',
+        startAt: '2026-06-10T18:00:00.000Z',
+        endAt: '2026-06-10T23:00:00.000Z',
+        loadOutAt: null,
+        returnAt: null,
+        status: 'packing',
+        packingSnapshotAt: '2026-06-10T10:00:00.000Z',
+        notes: '',
+        crewNotes: '',
+        createdAt: '2026-06-01T00:00:00.000Z',
+        updatedAt: '2026-06-01T00:00:00.000Z',
+      },
+      items: [],
+      assignments: [],
+      containerOverrides: [],
+      waivers: [],
+      models: [makeModelWithCost()],
+      units: [],
+      categories: [],
+      attachments: [],
+    });
+
+    await store.init();
+    const snap = store.getSnapshot();
+    expect(snap.offlineMode).toBe(true);
+    expect(snap.instanceTimezone).toBe('America/Los_Angeles');
+    expect(snap.locations).toHaveLength(1);
+    expect(snap.events.map((e) => e.id)).toEqual(['ev-pinned']);
+    expect(snap.models[0]!.defaultReplacementCostCents).toBeNull();
+  });
 });

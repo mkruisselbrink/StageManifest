@@ -218,10 +218,20 @@ export function registerAuthRoutes(router: Router, rateLimiter: LoginRateLimiter
     if (scopes.length === 0) {
       throw new HttpError(400, 'invalid_input', 'At least one valid scope is required.');
     }
-    const expiresAt = body.expiresAt ? normalizeInstant(body.expiresAt) : null;
+    const nowIso = new Date().toISOString();
+    let expiresAt: string | null = null;
+    if (body.expiresAt) {
+      try {
+        expiresAt = normalizeInstant(body.expiresAt);
+      } catch {
+        throw new HttpError(400, 'invalid_input', 'Invalid expiresAt timestamp.');
+      }
+      if (expiresAt <= nowIso) {
+        throw new HttpError(400, 'invalid_input', 'Token expiration must be in the future.');
+      }
+    }
     const plaintext = generateOpaqueToken('smt_');
     const id = createId();
-    const nowIso = new Date().toISOString();
 
     ctx.db.run(
       `INSERT INTO api_tokens (id, user_id, name, token_prefix, token_hash, scopes_json, expires_at, created_at)

@@ -131,7 +131,7 @@ export function computeInventoryValuation(
       row.purchaseCostCents += value;
       row.replacementValueCents += value;
     } else {
-      row.missingCostItemCount += qty;
+      row.missingCostItemCount += 1;
       missingCostItems.push({
         kind: 'model',
         id: model.id,

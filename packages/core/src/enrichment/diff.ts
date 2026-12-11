@@ -11,10 +11,26 @@ import type {
   EnrichmentFieldDiff,
   EnrichmentProposal,
 } from '../types/enrichment.js';
-import { JSON_SCHEMA_VERSION, type ModelSpecs, type SpecCustomValue } from '../types/specs.js';
+import {
+  JSON_SCHEMA_VERSION,
+  type ModelSpecs,
+  type SpecCustomValue,
+  type VersionedList,
+} from '../types/specs.js';
 
 function stableEqual(a: unknown, b: unknown): boolean {
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+}
+
+function normalizeList<T>(val: VersionedList<T> | null): VersionedList<T> | null {
+  if (!val || typeof val !== 'object') return null;
+  if (Array.isArray(val)) {
+    return { schemaVersion: JSON_SCHEMA_VERSION, items: val as readonly T[] };
+  }
+  const items = Array.isArray((val as { items?: unknown }).items)
+    ? (val.items as readonly T[])
+    : [];
+  return { schemaVersion: JSON_SCHEMA_VERSION, items };
 }
 
 /**
@@ -60,8 +76,11 @@ export function computeEnrichmentDiff(
       }
     }
 
-    const curCustom = model.specs.custom;
-    const propCustom = proposal.proposedSpecs.custom;
+    const curCustom = model.specs.custom ?? {};
+    const propCustom =
+      proposal.proposedSpecs.custom && typeof proposal.proposedSpecs.custom === 'object'
+        ? proposal.proposedSpecs.custom
+        : {};
     for (const key of Object.keys(propCustom).sort()) {
       if (!stableEqual(curCustom[key], propCustom[key])) {
         changes.push({
@@ -134,15 +153,19 @@ export function applyApprovedEnrichment(
 ): ItemModel {
   const approved = new Set(approvedFieldPaths);
   const nextSpecsObj: Record<string, unknown> = { ...model.specs };
-  const nextCustom: Record<string, SpecCustomValue> = { ...model.specs.custom };
+  const nextCustom: Record<string, SpecCustomValue> = { ...(model.specs.custom ?? {}) };
 
   if (proposal.proposedSpecs) {
     const propSpecs = proposal.proposedSpecs as unknown as Record<string, unknown>;
+    const propCustom =
+      proposal.proposedSpecs.custom && typeof proposal.proposedSpecs.custom === 'object'
+        ? proposal.proposedSpecs.custom
+        : {};
     for (const path of approved) {
       if (path.startsWith('specs.custom.')) {
         const key = path.slice('specs.custom.'.length);
-        if (key in proposal.proposedSpecs.custom) {
-          nextCustom[key] = proposal.proposedSpecs.custom[key];
+        if (key in propCustom) {
+          nextCustom[key] = propCustom[key]!;
         }
       } else if (path.startsWith('specs.')) {
         const key = path.slice('specs.'.length);
@@ -156,6 +179,11 @@ export function applyApprovedEnrichment(
   nextSpecsObj.schemaVersion = JSON_SCHEMA_VERSION;
   nextSpecsObj.custom = nextCustom;
 
+  const normPorts = normalizeList(proposal.proposedPorts);
+  const normReqs = normalizeList(proposal.proposedRequirements);
+  const normProv = normalizeList(proposal.proposedProvides);
+  const normProvInt = normalizeList(proposal.proposedProvidesInternally);
+
   return {
     ...model,
     weightGrams:
@@ -167,21 +195,12 @@ export function applyApprovedEnrichment(
         ? proposal.proposedNotes
         : model.notes,
     specs: nextSpecsObj as unknown as ModelSpecs,
-    ports:
-      approved.has('ports') && proposal.proposedPorts !== null
-        ? proposal.proposedPorts
-        : model.ports,
-    requirements:
-      approved.has('requirements') && proposal.proposedRequirements !== null
-        ? proposal.proposedRequirements
-        : model.requirements,
-    provides:
-      approved.has('provides') && proposal.proposedProvides !== null
-        ? proposal.proposedProvides
-        : model.provides,
+    ports: approved.has('ports') && normPorts !== null ? normPorts : model.ports,
+    requirements: approved.has('requirements') && normReqs !== null ? normReqs : model.requirements,
+    provides: approved.has('provides') && normProv !== null ? normProv : model.provides,
     providesInternally:
-      approved.has('providesInternally') && proposal.proposedProvidesInternally !== null
-        ? proposal.proposedProvidesInternally
+      approved.has('providesInternally') && normProvInt !== null
+        ? normProvInt
         : model.providesInternally,
     enrichmentStatus: 'verified',
     updatedAt: nowIso,

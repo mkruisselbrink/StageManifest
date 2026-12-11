@@ -59,11 +59,14 @@ export function assertUnitAssignableOrPackable(
     );
   }
 
-  const blockingIssues = db.all<BlockingIssueRow>(
-    "SELECT id, title FROM unit_issues WHERE unit_id = ? AND status = 'open' AND severity = 'blocking'",
-    unit.id,
-  );
-  const badStatus = unit.status === 'needs_repair' || unit.status === 'missing';
+  const isRepairEvent = ev.event_kind === 'repair';
+  const blockingIssues = isRepairEvent
+    ? []
+    : db.all<BlockingIssueRow>(
+        "SELECT id, title FROM unit_issues WHERE unit_id = ? AND status = 'open' AND severity = 'blocking'",
+        unit.id,
+      );
+  const badStatus = unit.status === 'missing' || (!isRepairEvent && unit.status === 'needs_repair');
   if ((badStatus || blockingIssues.length > 0) && !options.overrideBlockingIssue) {
     const reasons: string[] = [];
     if (unit.status === 'needs_repair') reasons.push('status is Needs Repair');

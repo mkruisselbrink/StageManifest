@@ -328,14 +328,38 @@ export function registerUnitRoutes(router: Router): void {
       'SELECT COUNT(*) AS c FROM event_unit_assignments WHERE unit_id = ?',
       existing.id,
     );
-    if ((children?.c ?? 0) > 0 || (assigned?.c ?? 0) > 0) {
+    const bulkPools = ctx.db.get<{ c: number }>(
+      'SELECT COUNT(*) AS c FROM bulk_stock WHERE container_unit_id = ?',
+      existing.id,
+    );
+    const kitPins = ctx.db.get<{ c: number }>(
+      'SELECT COUNT(*) AS c FROM kit_items WHERE pinned_unit_id = ?',
+      existing.id,
+    );
+    const overrides = ctx.db.get<{ c: number }>(
+      'SELECT COUNT(*) AS c FROM event_container_overrides WHERE target_unit_id = ?',
+      existing.id,
+    );
+    if (
+      (children?.c ?? 0) > 0 ||
+      (assigned?.c ?? 0) > 0 ||
+      (bulkPools?.c ?? 0) > 0 ||
+      (kitPins?.c ?? 0) > 0 ||
+      (overrides?.c ?? 0) > 0
+    ) {
       throw new HttpError(
         409,
         'in_use',
-        'Unit has child units or event assignments; retire it instead.',
+        'Unit is referenced by child units, bulk stock, kits, or events; retire it instead.',
       );
     }
-    ctx.db.run('DELETE FROM asset_units WHERE id = ?', existing.id);
+    ctx.db.transaction(() => {
+      ctx.db.run(
+        "DELETE FROM attachments WHERE entity_type = 'unit' AND entity_id = ?",
+        existing.id,
+      );
+      ctx.db.run('DELETE FROM asset_units WHERE id = ?', existing.id);
+    });
     sendNoContent(ctx.res);
   });
 }

@@ -37,6 +37,7 @@ export interface EventConflict {
   readonly conflictingEventIds?: readonly string[];
   readonly peakDemand?: number;
   readonly availableSupply?: number;
+  readonly overdueSince?: string;
 }
 
 /** Inputs required by `evaluateEventConflicts`. */
@@ -82,7 +83,8 @@ export function evaluateEventConflicts(input: EvaluateEventConflictsInput): Even
     conflicts.push({
       kind: 'event_overdue',
       severity: 'warning',
-      message: `Event "${targetEvent.name}" is past its scheduled return time (${targetWin.rawEnd}).`,
+      overdueSince: targetWin.rawEnd,
+      message: `Event "${targetEvent.name}" is past its scheduled return time.`,
     });
   }
 

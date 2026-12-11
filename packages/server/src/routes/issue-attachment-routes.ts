@@ -10,19 +10,30 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   createId,
+  expandPlannedEventContainers,
   type AttachmentEntityType,
   type AttachmentKind,
   type IssueSeverity,
   type IssueStatus,
 } from '@stagemanifest/core';
-import { canViewCosts } from '../auth/permissions.js';
+import { authorize, canViewCosts } from '../auth/permissions.js';
 import { recordActivity, requireAuth } from '../http/auth-context.js';
 import {
   mapActivityLogRow,
+  mapAssetUnitRow,
   mapAttachmentRow,
+  mapEventContainerOverrideRow,
+  mapEventItemRow,
+  mapEventRow,
+  mapEventUnitAssignmentRow,
   mapUnitIssueRow,
   type ActivityLogRow,
+  type AssetUnitRow,
   type AttachmentRow,
+  type EventContainerOverrideRow,
+  type EventItemRow,
+  type EventRow,
+  type EventUnitAssignmentRow,
   type UnitIssueRow,
 } from '../http/mappers.js';
 import {
@@ -74,7 +85,7 @@ async function handleAttachmentUpload(
     throw new HttpError(400, 'empty_upload', 'Upload body is empty.');
   }
 
-  const uploadsDir = path.join(ctx.config.dataDir, 'uploads');
+  const uploadsDir = ctx.config.uploadsDir;
   const attachment = saveAttachment(ctx.db, uploadsDir, {
     entityType,
     entityId,
@@ -134,15 +145,56 @@ export function registerIssueAndAttachmentRoutes(router: Router): void {
       string,
       Array<{ id: string; name: string; startAt: string; status: string }>
     > = {};
+    const addAffected = (
+      uid: string,
+      ev: { id: string; name: string; startAt: string; status: string },
+    ) => {
+      const list = affectedEventsByUnitId[uid] ?? [];
+      if (!list.some((x) => x.id === ev.id)) {
+        list.push(ev);
+        affectedEventsByUnitId[uid] = list;
+      }
+    };
     for (const row of activeEventLinks) {
-      const list = affectedEventsByUnitId[row.unit_id] ?? [];
-      list.push({
+      addAffected(row.unit_id, {
         id: row.event_id,
         name: row.event_name,
         startAt: row.start_at,
         status: row.status,
       });
-      affectedEventsByUnitId[row.unit_id] = list;
+    }
+    const plannedEvents = ctx.db
+      .all<EventRow>("SELECT * FROM events WHERE status = 'planned' ORDER BY start_at ASC")
+      .map(mapEventRow);
+    if (plannedEvents.length > 0) {
+      const allUnits = ctx.db
+        .all<AssetUnitRow>('SELECT * FROM asset_units')
+        .map((u) => mapAssetUnitRow(u, false));
+      const allItems = ctx.db.all<EventItemRow>('SELECT * FROM event_items').map(mapEventItemRow);
+      const allAssigns = ctx.db
+        .all<EventUnitAssignmentRow>('SELECT * FROM event_unit_assignments')
+        .map(mapEventUnitAssignmentRow);
+      const allOverrides = ctx.db
+        .all<EventContainerOverrideRow>('SELECT * FROM event_container_overrides')
+        .map(mapEventContainerOverrideRow);
+      for (const ev of plannedEvents) {
+        const exp = expandPlannedEventContainers({
+          eventId: ev.id,
+          eventItems: allItems.filter((i) => i.eventId === ev.id),
+          assignments: allAssigns.filter((a) => a.eventId === ev.id),
+          overrides: allOverrides.filter((o) => o.eventId === ev.id),
+          units: allUnits,
+          bulkStock: [],
+        });
+        for (const cu of exp.childUnits) {
+          addAffected(cu.unit.id, {
+            id: ev.id,
+            name: ev.name,
+            startAt: ev.startAt,
+            status: ev.status,
+          });
+        }
+      }
     }
 
     sendJson(ctx.res, 200, { issues: rows, affectedEventsByUnitId });
@@ -180,7 +232,7 @@ export function registerIssueAndAttachmentRoutes(router: Router): void {
       );
       if (body.markNeedsRepair || severity === 'blocking') {
         ctx.db.run(
-          "UPDATE asset_units SET status = 'needs_repair', updated_at = ? WHERE id = ?",
+          "UPDATE asset_units SET status = 'needs_repair', updated_at = ? WHERE id = ? AND status = 'available'",
           now,
           body.unitId!,
         );
@@ -215,6 +267,7 @@ export function registerIssueAndAttachmentRoutes(router: Router): void {
     }>(ctx.req);
 
     const nextStatus = body.status ?? existing.status;
+    const nextSeverity = body.severity ?? existing.severity;
     const now = new Date().toISOString();
     const resolvedAt = nextStatus === 'resolved' ? (existing.resolved_at ?? now) : null;
 
@@ -224,7 +277,7 @@ export function registerIssueAndAttachmentRoutes(router: Router): void {
          resolved_at = ?, resolution_notes = ? WHERE id = ?`,
         body.title?.trim() || existing.title,
         body.description !== undefined ? body.description : existing.description,
-        body.severity ?? existing.severity,
+        nextSeverity,
         nextStatus,
         resolvedAt,
         body.resolutionNotes !== undefined ? body.resolutionNotes : existing.resolution_notes,
@@ -238,6 +291,14 @@ export function registerIssueAndAttachmentRoutes(router: Router): void {
         principal,
         summary: `${nextStatus === 'resolved' ? 'Resolved' : 'Updated'} issue: ${existing.title}`,
       });
+
+      if (nextStatus === 'open' && nextSeverity === 'blocking') {
+        ctx.db.run(
+          "UPDATE asset_units SET status = 'needs_repair', updated_at = ? WHERE id = ? AND status = 'available'",
+          now,
+          existing.unit_id,
+        );
+      }
 
       if (nextStatus === 'resolved' && body.markUnitAvailable) {
         const remainingBlocking = ctx.db.get<{ cnt: number }>(
@@ -320,7 +381,10 @@ export function registerIssueAndAttachmentRoutes(router: Router): void {
     if (row.kind === 'receipt' && !canViewCosts(principal)) {
       throw new HttpError(403, 'forbidden', 'Financial receipts require admin access.');
     }
-    const fullPath = path.join(ctx.config.dataDir, 'uploads', row.storage_path);
+    if (row.kind === 'import_dump' && !authorize('admin:manage', principal)) {
+      throw new HttpError(403, 'forbidden', 'Import dumps require full admin access.');
+    }
+    const fullPath = path.join(ctx.config.uploadsDir, row.storage_path);
     if (!fs.existsSync(fullPath)) {
       throw new HttpError(404, 'blob_missing', 'Attachment file is missing on disk.');
     }

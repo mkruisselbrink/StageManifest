@@ -113,8 +113,8 @@ export function createAppServer(
   options: { readonly quiet?: boolean; readonly db?: DatabaseAdapter } = {},
 ): AppServerHandle {
   fs.mkdirSync(config.dataDir, { recursive: true });
-  const dbPath = path.join(config.dataDir, 'stagemanifest.sqlite');
-  const db = options.db ?? openDatabase(dbPath);
+  fs.mkdirSync(path.dirname(config.dbPath), { recursive: true });
+  const db = options.db ?? openDatabase(config.dbPath);
   const ownsDb = !options.db;
   runMigrations(db);
 

@@ -152,11 +152,51 @@ export function registerEventOverrideRoutes(router: Router): void {
       );
       if (ev.status === 'packing' && body.action === 'exclude') {
         if (body.targetUnitId) {
-          ctx.db.run(
-            "DELETE FROM event_unit_assignments WHERE event_id = ? AND unit_id = ? AND binding_mode = 'container_child'",
-            ev.id,
-            body.targetUnitId,
-          );
+          // Collect excluded unit and any nested sub-container descendants
+          const excludedUnitIds: string[] = [body.targetUnitId];
+          const seen = new Set<string>(excludedUnitIds);
+          for (let i = 0; i < excludedUnitIds.length; i++) {
+            const kids = ctx.db.all<{ id: string }>(
+              'SELECT id FROM asset_units WHERE parent_unit_id = ?',
+              excludedUnitIds[i]!,
+            );
+            for (const kid of kids) {
+              if (!seen.has(kid.id)) {
+                seen.add(kid.id);
+                excludedUnitIds.push(kid.id);
+              }
+            }
+          }
+          for (const unitId of excludedUnitIds) {
+            const childAssigns = ctx.db.all<EventUnitAssignmentRow>(
+              "SELECT * FROM event_unit_assignments WHERE event_id = ? AND unit_id = ? AND binding_mode = 'container_child'",
+              ev.id,
+              unitId,
+            );
+            for (const ca of childAssigns) {
+              ctx.db.run('DELETE FROM event_unit_assignments WHERE id = ?', ca.id);
+              const childItem = ctx.db.get<EventItemRow>(
+                "SELECT * FROM event_items WHERE id = ? AND source = 'container_child'",
+                ca.event_item_id,
+              );
+              if (childItem) {
+                if (childItem.quantity <= 1) {
+                  ctx.db.run('DELETE FROM event_items WHERE id = ?', childItem.id);
+                } else {
+                  ctx.db.run(
+                    'UPDATE event_items SET quantity = ? WHERE id = ?',
+                    childItem.quantity - 1,
+                    childItem.id,
+                  );
+                }
+              }
+            }
+            ctx.db.run(
+              "DELETE FROM event_items WHERE event_id = ? AND pack_container_unit_id = ? AND source = 'container_child' AND source_bulk_stock_id IS NOT NULL",
+              ev.id,
+              unitId,
+            );
+          }
         }
         if (body.targetBulkStockId) {
           ctx.db.run(
@@ -180,12 +220,18 @@ export function registerEventOverrideRoutes(router: Router): void {
     const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
     assertEventPlanMutable(ev);
-    const res = ctx.db.run(
-      'DELETE FROM event_container_overrides WHERE id = ? AND event_id = ?',
-      ctx.params.overrideId,
-      ctx.params.id,
-    );
-    if (res.changes === 0) throw new HttpError(404, 'not_found', 'Container override not found.');
+    const now = new Date().toISOString();
+    ctx.db.transaction(() => {
+      const res = ctx.db.run(
+        'DELETE FROM event_container_overrides WHERE id = ? AND event_id = ?',
+        ctx.params.overrideId,
+        ev.id,
+      );
+      if (res.changes === 0) throw new HttpError(404, 'not_found', 'Container override not found.');
+      if (ev.status === 'packing') {
+        persistMaterializedSnapshot(ctx.db, ev.id, now);
+      }
+    });
     sendNoContent(ctx.res);
   });
 }

@@ -354,8 +354,24 @@ export function registerTaxonomyRoutes(router: Router): void {
       parentLocationId?: string | null;
       notes?: string;
     }>(ctx.req);
-    if (body.parentLocationId === existing.id) {
-      throw new HttpError(400, 'cycle_detected', 'Location cannot be its own parent.');
+    if (body.parentLocationId) {
+      let curId: string | null = body.parentLocationId;
+      const seen = new Set<string>([existing.id]);
+      while (curId) {
+        if (seen.has(curId)) {
+          throw new HttpError(
+            400,
+            'cycle_detected',
+            'Location cannot be moved under itself or a descendant.',
+          );
+        }
+        seen.add(curId);
+        const parentRow: { parent_location_id: string | null } | undefined = ctx.db.get(
+          'SELECT parent_location_id FROM locations WHERE id = ?',
+          curId,
+        );
+        curId = parentRow?.parent_location_id ?? null;
+      }
     }
     ctx.db.run(
       'UPDATE locations SET name = ?, parent_location_id = ?, notes = ?, updated_at = ? WHERE id = ?',

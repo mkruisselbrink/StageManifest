@@ -6,10 +6,16 @@
  * by effective normalized RF band, system family, and upcoming event assignments.
  */
 
+import { expandPlannedEventContainers } from '../containers/expand-event.js';
 import { getEffectiveUnitSpecs } from '../specs/effective-specs.js';
 import { normalizeBand, normalizeSystemFamily } from '../specs/schema-registry.js';
 import type { AssetUnit, ItemModel } from '../types/catalog.js';
-import type { EventUnitAssignment, StageEvent } from '../types/events.js';
+import type {
+  EventContainerOverride,
+  EventItem,
+  EventUnitAssignment,
+  StageEvent,
+} from '../types/events.js';
 import type { WirelessType } from '../types/specs.js';
 
 /** Single wireless unit entry inside an RF band group. */
@@ -44,6 +50,8 @@ export interface BuildRfOverviewInput {
   readonly wirelessCategoryIds: ReadonlySet<string>;
   readonly events: readonly StageEvent[];
   readonly assignments: readonly EventUnitAssignment[];
+  readonly eventItems?: readonly EventItem[];
+  readonly containerOverrides?: readonly EventContainerOverride[];
 }
 
 /**
@@ -57,12 +65,34 @@ export function buildRfOverview(input: BuildRfOverviewInput): RfBandGroup[] {
     string,
     Pick<StageEvent, 'id' | 'name' | 'startAt' | 'status'>[]
   >();
+  const addUnitEvent = (unitId: string, ev: StageEvent) => {
+    const list = activeEventsByUnit.get(unitId) ?? [];
+    if (!list.some((x) => x.id === ev.id)) {
+      list.push({ id: ev.id, name: ev.name, startAt: ev.startAt, status: ev.status });
+      activeEventsByUnit.set(unitId, list);
+    }
+  };
   for (const a of input.assignments) {
     const ev = eventsById.get(a.eventId);
     if (!ev || ev.status === 'returned' || ev.status === 'cancelled') continue;
-    const list = activeEventsByUnit.get(a.unitId) ?? [];
-    list.push({ id: ev.id, name: ev.name, startAt: ev.startAt, status: ev.status });
-    activeEventsByUnit.set(a.unitId, list);
+    addUnitEvent(a.unitId, ev);
+  }
+  if (input.eventItems && input.eventItems.length > 0) {
+    const overrides = input.containerOverrides ?? [];
+    for (const ev of input.events) {
+      if (ev.status !== 'planned') continue;
+      const expanded = expandPlannedEventContainers({
+        eventId: ev.id,
+        eventItems: input.eventItems.filter((i) => i.eventId === ev.id),
+        assignments: input.assignments.filter((a) => a.eventId === ev.id),
+        overrides: overrides.filter((o) => o.eventId === ev.id),
+        units: input.units,
+        bulkStock: [],
+      });
+      for (const cu of expanded.childUnits) {
+        addUnitEvent(cu.unit.id, ev);
+      }
+    }
   }
 
   const groupMap = new Map<

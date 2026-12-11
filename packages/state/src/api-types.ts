@@ -8,6 +8,7 @@
 import type {
   AssetUnit,
   Attachment,
+  BulkStock,
   Category,
   DerivedUnitLocation,
   EventContainerOverride,
@@ -15,6 +16,7 @@ import type {
   EventRequirementOverride,
   EventUnitAssignment,
   ItemModel,
+  Location,
   StageEvent,
   UnitIssue,
   UserSummary,
@@ -46,6 +48,7 @@ export interface AuthMeResponse {
 /** Cost-free read-only venue event bundle returned by `GET /api/offline/event-bundle/:eventId`. */
 export interface OfflineEventBundle {
   readonly syncedAt: string;
+  readonly instanceTimezone?: string;
   readonly event: StageEvent;
   readonly items: readonly EventItem[];
   readonly assignments: readonly EventUnitAssignment[];
@@ -54,6 +57,9 @@ export interface OfflineEventBundle {
   readonly models: readonly ItemModel[];
   readonly units: readonly AssetUnit[];
   readonly categories: readonly Category[];
+  readonly locations?: readonly Location[];
+  readonly bulkStock?: readonly BulkStock[];
+  readonly issues?: readonly UnitIssue[];
   readonly attachments: readonly Attachment[];
 }
 

@@ -180,4 +180,155 @@ describe('RF overview, valuation & enrichment diff', () => {
     expect(updated.specs.custom).toEqual({ impedance: '150 Ohm', switch: false });
     expect(updated.enrichmentStatus).toBe('verified');
   });
+
+  it('handles missing custom object and bare-array lists in enrichment proposals without crashing', () => {
+    const model = makeModel('m-raw', 'SQ-5', {
+      specs: { schemaVersion: 1 } as unknown as ItemModel['specs'],
+    });
+    const malformedProposal = {
+      id: 'p-raw',
+      modelId: 'm-raw',
+      baseUpdatedAt: model.updatedAt,
+      proposedSpecs: { schemaVersion: 1, preampCount: 16 } as unknown as ItemModel['specs'],
+      proposedPorts: [
+        { label: 'Input 1-16', connectorTypeId: 'xlr-3f', direction: 'in', count: 16 },
+      ] as unknown as EnrichmentProposal['proposedPorts'],
+      proposedRequirements: null,
+      proposedProvides: null,
+      proposedProvidesInternally: null,
+      proposedWeightGrams: null,
+      proposedNotes: null,
+      sourceSummary: 'MCP test',
+      createdByTokenId: null,
+      status: 'pending' as const,
+      createdAt: '2026-01-15T00:00:00.000Z',
+      reviewedAt: null,
+    };
+
+    const diff = computeEnrichmentDiff(model, malformedProposal);
+    expect(diff.changes.map((c) => c.fieldPath)).toEqual(['specs.preampCount', 'ports']);
+    const applied = applyApprovedEnrichment(
+      model,
+      malformedProposal,
+      ['specs.preampCount', 'ports'],
+      '2026-02-01T00:00:00.000Z',
+    );
+    expect(applied.specs.preampCount).toBe(16);
+    expect(applied.specs.custom).toEqual({});
+    expect(applied.ports.schemaVersion).toBe(1);
+    expect(applied.ports.items).toHaveLength(1);
+  });
+
+  it('counts unpriced bulk model once per model in category missingCostItemCount to match missingCostItems.length', () => {
+    const cat: Category = {
+      id: 'cat-cables',
+      slug: 'cables',
+      name: 'Cables',
+      specSchemaKey: 'cable',
+      defaultTrackingMode: 'bulk',
+      sortOrder: 1,
+    };
+    const mUnpriced = makeModel('m-bulk', '25ft XLR', {
+      categoryId: 'cat-cables',
+      trackingMode: 'bulk',
+      defaultReplacementCostCents: null,
+    });
+    const bulk: BulkStock = {
+      id: 'b-1',
+      modelId: 'm-bulk',
+      locationId: null,
+      containerUnitId: null,
+      quantity: 12,
+      notes: '',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const report = computeInventoryValuation([cat], [mUnpriced], [], [bulk]);
+    expect(report.missingCostItems).toHaveLength(1);
+    expect(report.byCategory[0]!.missingCostItemCount).toBe(1);
+  });
+
+  it('includes planned container children in RF overview assignedEvents', () => {
+    const rackModel = makeModel('m-rack', '4U RF Rack', {
+      categoryId: 'cat-cases',
+      isContainer: true,
+    });
+    const rxModel = makeModel('m-rx', 'EW-D EM', {
+      categoryId: 'cat-wireless',
+      specs: {
+        ...emptyModelSpecs(),
+        wirelessType: 'mic-rx',
+        systemFamily: 'Sennheiser EW-D',
+        band: 'Q1-6',
+        rfChannelCount: 1,
+      },
+    });
+    const rack = makeUnit('u-rack', 'm-rack');
+    const rx = makeUnit('u-rx', 'm-rx', { parentUnitId: 'u-rack', mountKind: 'mounted' });
+    const groups = buildRfOverview({
+      models: [rackModel, rxModel],
+      units: [rack, rx],
+      wirelessCategoryIds: new Set(['cat-wireless']),
+      events: [
+        {
+          id: 'ev-1',
+          name: 'Spring Gala',
+          eventKind: 'gig',
+          venue: '',
+          address: '',
+          client: '',
+          contactName: '',
+          contactPhone: '',
+          startAt: '2026-06-01T10:00:00.000Z',
+          endAt: '2026-06-01T18:00:00.000Z',
+          loadOutAt: null,
+          returnAt: null,
+          status: 'planned',
+          packingSnapshotAt: null,
+          notes: '',
+          crewNotes: '',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+      eventItems: [
+        {
+          id: 'ei-1',
+          eventId: 'ev-1',
+          modelId: 'm-rack',
+          quantity: 1,
+          packedQuantity: 0,
+          returnedQuantity: 0,
+          packContainerUnitId: null,
+          source: 'manual',
+          parentEventItemId: null,
+          sourceBulkStockId: null,
+          notes: '',
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+      assignments: [
+        {
+          id: 'a-1',
+          eventId: 'ev-1',
+          eventItemId: 'ei-1',
+          unitId: 'u-rack',
+          bindingMode: 'pinned',
+          packContainerUnitId: null,
+          overrideBlockingIssue: false,
+          packedAt: null,
+          returnedAt: null,
+        },
+      ],
+      containerOverrides: [],
+    });
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.units[0]!.assignedEvents).toEqual([
+      {
+        id: 'ev-1',
+        name: 'Spring Gala',
+        startAt: '2026-06-01T10:00:00.000Z',
+        status: 'planned',
+      },
+    ]);
+  });
 });

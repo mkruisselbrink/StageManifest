@@ -97,7 +97,9 @@ export function registerCatalogRoutes(router: Router): void {
       .map((u) => mapAssetUnitRow(u, includeCosts));
     const attachments = ctx.db
       .all<AttachmentRow>(
-        "SELECT * FROM attachments WHERE entity_type = 'model' AND entity_id = ? ORDER BY created_at DESC",
+        includeCosts
+          ? "SELECT * FROM attachments WHERE entity_type = 'model' AND entity_id = ? ORDER BY created_at DESC"
+          : "SELECT * FROM attachments WHERE entity_type = 'model' AND entity_id = ? AND kind != 'receipt' ORDER BY created_at DESC",
         row.id,
       )
       .map(mapAttachmentRow);

@@ -18,17 +18,41 @@ import { recordActivity, requireAuth } from '../http/auth-context.js';
 import {
   loadCatalogGraph,
   mapEnrichmentProposalRow,
+  mapEventContainerOverrideRow,
   mapEventItemRow,
   mapEventRow,
   mapEventUnitAssignmentRow,
   mapItemModelRow,
   type EnrichmentProposalRow,
+  type EventContainerOverrideRow,
   type EventItemRow,
   type EventRow,
   type EventUnitAssignmentRow,
   type ItemModelRow,
 } from '../http/mappers.js';
 import { HttpError, readJsonBody, sendJson, type Router } from '../http/router.js';
+
+function normalizeProposedSpecs(raw: unknown): Record<string, unknown> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { schemaVersion: 1, custom: {} };
+  }
+  const obj = raw as Record<string, unknown>;
+  const custom =
+    obj.custom && typeof obj.custom === 'object' && !Array.isArray(obj.custom)
+      ? (obj.custom as Record<string, unknown>)
+      : {};
+  return { schemaVersion: 1, ...obj, custom };
+}
+
+function normalizeProposedList(raw: unknown): { schemaVersion: 1; items: unknown[] } {
+  if (Array.isArray(raw)) {
+    return { schemaVersion: 1, items: raw };
+  }
+  if (raw && typeof raw === 'object' && Array.isArray((raw as { items?: unknown }).items)) {
+    return { schemaVersion: 1, items: (raw as { items: unknown[] }).items };
+  }
+  return { schemaVersion: 1, items: [] };
+}
 
 /** Registers enrichment proposal, RF overview, and valuation routes on `router`. */
 export function registerEnrichmentAndDashboardRoutes(router: Router): void {
@@ -100,12 +124,20 @@ export function registerEnrichmentAndDashboardRoutes(router: Router): void {
         id,
         modelRow.id,
         modelRow.updated_at,
-        body.proposedSpecs !== undefined ? JSON.stringify(body.proposedSpecs) : null,
-        body.proposedPorts !== undefined ? JSON.stringify(body.proposedPorts) : null,
-        body.proposedRequirements !== undefined ? JSON.stringify(body.proposedRequirements) : null,
-        body.proposedProvides !== undefined ? JSON.stringify(body.proposedProvides) : null,
-        body.proposedProvidesInternally !== undefined
-          ? JSON.stringify(body.proposedProvidesInternally)
+        body.proposedSpecs !== undefined && body.proposedSpecs !== null
+          ? JSON.stringify(normalizeProposedSpecs(body.proposedSpecs))
+          : null,
+        body.proposedPorts !== undefined && body.proposedPorts !== null
+          ? JSON.stringify(normalizeProposedList(body.proposedPorts))
+          : null,
+        body.proposedRequirements !== undefined && body.proposedRequirements !== null
+          ? JSON.stringify(normalizeProposedList(body.proposedRequirements))
+          : null,
+        body.proposedProvides !== undefined && body.proposedProvides !== null
+          ? JSON.stringify(normalizeProposedList(body.proposedProvides))
+          : null,
+        body.proposedProvidesInternally !== undefined && body.proposedProvidesInternally !== null
+          ? JSON.stringify(normalizeProposedList(body.proposedProvidesInternally))
           : null,
         body.proposedWeightGrams ?? null,
         body.proposedNotes ?? null,
@@ -220,16 +252,22 @@ export function registerEnrichmentAndDashboardRoutes(router: Router): void {
       graph.categories.filter((c) => c.specSchemaKey === 'wireless').map((c) => c.id),
     );
     const events = ctx.db.all<EventRow>('SELECT * FROM events').map(mapEventRow);
+    const eventItems = ctx.db.all<EventItemRow>('SELECT * FROM event_items').map(mapEventItemRow);
     const assignments = ctx.db
       .all<EventUnitAssignmentRow>('SELECT * FROM event_unit_assignments')
       .map(mapEventUnitAssignmentRow);
+    const containerOverrides = ctx.db
+      .all<EventContainerOverrideRow>('SELECT * FROM event_container_overrides')
+      .map(mapEventContainerOverrideRow);
 
     const groups = buildRfOverview({
       models: graph.models,
       units: graph.units,
       wirelessCategoryIds,
       events,
+      eventItems,
       assignments,
+      containerOverrides,
     });
     sendJson(ctx.res, 200, { groups });
   });

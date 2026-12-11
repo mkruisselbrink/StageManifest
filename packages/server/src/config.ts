@@ -57,8 +57,12 @@ export function loadServerConfig(
   }
 
   const dataDir = path.resolve(env.DATA_DIR?.trim() || './data');
-  const dbPath = env.DB_PATH?.trim() || path.join(dataDir, 'stagemanifest.db');
-  const uploadsDir = env.UPLOADS_DIR?.trim() || path.join(dataDir, 'uploads');
+  const dbPath = env.DB_PATH?.trim()
+    ? path.resolve(env.DB_PATH.trim())
+    : path.join(dataDir, 'stagemanifest.sqlite');
+  const uploadsDir = env.UPLOADS_DIR?.trim()
+    ? path.resolve(env.UPLOADS_DIR.trim())
+    : path.join(dataDir, 'uploads');
   const publicOrigin = (
     env.PUBLIC_ORIGIN?.trim() || `http://${host === '0.0.0.0' ? 'localhost' : host}:${port || 3100}`
   ).replace(/\/+$/, '');

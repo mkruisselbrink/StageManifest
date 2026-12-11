@@ -130,9 +130,24 @@ export class AppStateStore {
     }
   }
 
-  /** Updates online/offline connectivity state. */
+  /** Updates online/offline connectivity state and re-validates session on reconnect. */
   public setOnline(online: boolean): void {
-    this.setState({ online, offlineMode: !online });
+    if (!online) {
+      this.setState({ online: false, offlineMode: true });
+      return;
+    }
+    if (this.state.offlineMode && !this.state.authenticated) {
+      this.setState({ online: true });
+      void this.init();
+      return;
+    }
+    const wasOffline = this.state.offlineMode;
+    this.setState({ online: true, offlineMode: false });
+    if (wasOffline && this.state.authenticated) {
+      void this.refreshAll().catch(() => {
+        // Ignore transient reconnect error; next action will surface status
+      });
+    }
   }
 
   /** Updates display unit system (`imperial` or `metric`). */
@@ -178,19 +193,29 @@ export class AppStateStore {
         await this.refreshAll();
       }
     } catch {
-      const cached = await this.offline.loadCatalogSnapshot();
+      const [cached, bundles] = await Promise.all([
+        this.offline.loadCatalogSnapshot(),
+        Promise.all(pinnedEventIds.map((id) => this.offline.loadEventBundle(id))),
+      ]);
+      const validBundles = bundles.filter((b): b is OfflineEventBundle => b !== null);
+      const firstBundle = validBundles[0] ?? null;
+      const pinnedEvents = validBundles
+        .map((b) => b.event)
+        .sort((a, b) => a.startAt.localeCompare(b.startAt));
       this.setState({
         authLoading: false,
         online: false,
         offlineMode: true,
-        ...(cached
-          ? {
-              categories: cached.categories,
-              models: cached.models,
-              units: cached.units,
-              lastSyncedAt: cached.syncedAt,
-            }
-          : {}),
+        instanceTimezone:
+          cached?.instanceTimezone ?? firstBundle?.instanceTimezone ?? this.state.instanceTimezone,
+        categories: cached?.categories ?? firstBundle?.categories ?? this.state.categories,
+        models: cached?.models ?? firstBundle?.models ?? this.state.models,
+        units: cached?.units ?? firstBundle?.units ?? this.state.units,
+        locations: cached?.locations ?? firstBundle?.locations ?? this.state.locations,
+        bulkStock: cached?.bulkStock ?? firstBundle?.bulkStock ?? this.state.bulkStock,
+        issues: cached?.issues ?? firstBundle?.issues ?? this.state.issues,
+        events: pinnedEvents.length > 0 ? pinnedEvents : this.state.events,
+        lastSyncedAt: cached?.syncedAt ?? firstBundle?.syncedAt ?? this.state.lastSyncedAt,
       });
     }
   }
@@ -283,9 +308,13 @@ export class AppStateStore {
     });
     await this.offline.saveCatalogSnapshot({
       syncedAt,
+      instanceTimezone: this.state.instanceTimezone,
       categories: cats.categories,
       models: mods.models,
       units: units.units,
+      locations: locs.locations,
+      bulkStock: bulk.bulkStock,
+      issues: issues.issues,
     });
   }
 

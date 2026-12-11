@@ -6,7 +6,14 @@
  * and an automatic `'memory'` fallback in Node test environments.
  */
 
-import type { AssetUnit, Category, ItemModel } from '@stagemanifest/core';
+import type {
+  AssetUnit,
+  BulkStock,
+  Category,
+  ItemModel,
+  Location,
+  UnitIssue,
+} from '@stagemanifest/core';
 import type { OfflineEventBundle } from './http-client.js';
 
 const DB_NAME = 'stagemanifest-offline-v1';
@@ -17,9 +24,13 @@ const STORE_BUNDLES = 'event_bundles';
 /** Cost-free catalog snapshot stored in the offline mirror. */
 export interface OfflineCatalogSnapshot {
   readonly syncedAt: string;
+  readonly instanceTimezone?: string;
   readonly categories: readonly Category[];
   readonly models: readonly ItemModel[];
   readonly units: readonly AssetUnit[];
+  readonly locations?: readonly Location[];
+  readonly bulkStock?: readonly BulkStock[];
+  readonly issues?: readonly UnitIssue[];
 }
 
 /** Defensively strips all financial cost fields before persisting offline (`SEC5`). */
@@ -121,9 +132,13 @@ export class OfflineMirrorStore {
   public async saveCatalogSnapshot(snapshot: OfflineCatalogSnapshot): Promise<void> {
     const clean: OfflineCatalogSnapshot = {
       syncedAt: snapshot.syncedAt,
+      ...(snapshot.instanceTimezone ? { instanceTimezone: snapshot.instanceTimezone } : {}),
       categories: snapshot.categories,
       models: stripCostsFromModels(snapshot.models),
       units: stripCostsFromUnits(snapshot.units),
+      ...(snapshot.locations ? { locations: snapshot.locations } : {}),
+      ...(snapshot.bulkStock ? { bulkStock: snapshot.bulkStock } : {}),
+      ...(snapshot.issues ? { issues: snapshot.issues } : {}),
     };
     if (this.mode === 'memory') {
       this.memKv.set('catalog_snapshot', clean);
