@@ -1,83 +1,115 @@
-# StageManifest UX Audit & Improvement Plan
+# StageManifest UX Audit & Improvement Plan (Revised)
 
-Prioritized improvements identified by executing and visually auditing all 12 Critical User Journeys in [../cujs/README.md](../cujs/README.md). Each item includes a **Cross-CUJ Guard** ensuring fixes improve clarity without regressing other journeys.
-
----
-
-## P0 — Broken Flows & High-Confusion Blockers (Fix First)
-
-### 1. Fix Sign-Out Session Clearing, Reset Route on Logout & Guard Admin Routes for `crew` (CUJ-12)
-
-- **Problem:** Signing out from `/settings`, `/valuation`, or `/enrichment` leaves the URL on that path, and reloading right after sign-out can retain the session if `POST /api/auth/logout` fails or doesn't clear the cookie cleanly.
-- **Fix:** Verify/fix `POST /api/auth/logout` session revocation & cookie clearing, call `navigateTo('/')` in `sm-app.ts` on logout, and redirect `crew` users away from admin-only routes (`/valuation`, `/enrichment`) to `/`.
-- **Cross-CUJ Guard:** Preserve deep-link navigation when an already-authenticated user reloads a valid URL (`/u/00011`, `/events/:id`).
-
-### 2. Remove Legacy Flat Cable Specs Entirely & Add Top Save Bar in `AV Specs & Readiness` (CUJ-4)
-
-- **Problem:** On `Cables` models, both **Interconnect (Cable / Snake / Box)** and the old flat **Structured AV Specs (Cables)** card render together (duplicating `Length` and `Connectors`), and the **Save Specs & Rules** button sits below the fold in the second card.
-- **Fix:** Remove `cableType`, `connectors`, `lengthFt`, `lengthM`, and `channels` from `ModelSpecs` and `CATEGORY_SPEC_SCHEMAS.cable` completely (migrating existing values into `specs.interconnect` via SQLite migration and updating `snipeit-import` to write `specs.interconnect` directly), and place a unified **Edit / Cancel / Save Specs & Rules** bar at the top of `sm-model-specs-tab`.
-- **Cross-CUJ Guard:** Non-cable categories (`mixer_interface`, `microphone`, `speaker`, `wireless`, etc.) continue rendering their typed `CATEGORY_SPEC_SCHEMAS` fields identically, now with the same convenient top Save bar.
-
-### 3. Humanize `Pack & Return` Tab When Event Is Still `planned` (CUJ-9)
-
-- **Problem:** Opening **Pack & Return** on a `planned` event displays cryptic `→ packing` / `→ cancelled` buttons and `Assigned Units (0)`, making it look like planned gear is missing.
-- **Fix:** Use human-readable transition buttons (**Start Packing**, **Mark Packed**, **Load Out (On Site)**, **Mark Returned**, **Cancel Event**). While `planned`, show a clear callout explaining that clicking **Start Packing** materializes the pack list from planned items and expands containers, plus a read-only preview of planned items.
-- **Cross-CUJ Guard:** Keep the `packing` / `packed` / `on_site` / `returned` barcode check-off workflow fast and unchanged once packing starts.
-
-### 4. Complete Settings View: Change Password + Scoped API Tokens (CUJ-12)
-
-- **Problem:** Settings lacks a **Change Password** form (endpoint `POST /api/auth/password` already exists), and the API Token card has no scope checkboxes, expiry selector, or usage hint.
-- **Fix:** Add a **Change Password** card (available to both `admin` and `crew`) and add scope checkboxes (`catalog:read`, `enrichment:write`, `events:read`, etc.) + optional expiry + one-line MCP/CLI usage hint to the admin API Token card.
-- **Cross-CUJ Guard:** Keep API Token management strictly hidden from `crew` users.
+Prioritized, cross-CUJ-verified improvement plan incorporating our initial walkthrough of [../cujs/README.md](../cujs/README.md) **and** every verified finding from the independent CUJ UX verification audit.
 
 ---
 
-## P1 — High-Friction Workflows & Navigation Gaps
+## P0 — Data Integrity, Silent Data Loss & Broken Core Flows
 
-### 5. Event Plan & Readiness Actionability (CUJ-8)
+### P0-1. Enforce Event Transition Confirmation Gates (Stop Bypassing `409`)
 
-- **Fix:**
-  - Add inline **Waive (House)** toggle and **+ Add Suggested** button directly on shortfall rows in **Cable & RF Readiness** (wiring existing `/api/events/:id/waivers/:kind` and readiness suggestions).
-  - Fix `Apply Kit` button text wrapping (`white-space: nowrap`), allow inline quantity editing (`-` / `+`) on gear list rows, and make model names clickable to `/models/:id`.
-  - Replace raw `error` conflict badge with `Overbooked` / `Conflict` and link to the overlapping event.
-- **Cross-CUJ Guard:** Keep the Plan tab compact enough to scan Gear List + Readiness + Conflicts side-by-side at 1440px.
+- **Problem:** `SmEventPackTab.handleTransition` hardcodes `confirmIncomplete: true` (`app/src/views/sm-event-pack-tab.ts#L65-L68`). Clicking `→ returned` or `→ packed` silently bypasses the server's `409` incomplete/unreturned check, closing events with missing gear without asking.
+- **Fix:** Send `confirmIncomplete: false` first; on `409` with `incompleteItems`, open an `<sm-confirm-dialog>` listing the unpacked/unreturned items and only re-submit with `confirmIncomplete: true` upon explicit user confirmation (plus allow marking missing units or confirming consumable decrement cleanly).
+- **Cross-CUJ Guard:** Fast-path transitions where all units & bulk items are already checked off remain single-click.
 
-### 6. Cable Facets & Cleaner Category-Filtered Catalog Table (CUJ-2, CUJ-4)
+### P0-2. Support Bulk & Consumable Packing / Returning in Pack Mode
 
-- **Fix:**
-  - Extend `<sm-spec-filter-bar>` for `cable` to facet by **Signal Type** and **Connector** (from `specs.interconnect`) in addition to **Length**.
-  - Hide the redundant `CATEGORY` column when `/catalog` is filtered to a single category.
-  - Fix `1 units` → `1 unit` pluralization across Catalog and Containers.
-- **Cross-CUJ Guard:** When viewing `All categories`, keep the `CATEGORY` column visible and sortable as before.
+- **Problem:** `SmEventPackTab` only renders serialized `assignments`; bulk & consumable `event_items` (`packedQuantity`, `returnedQuantity`, `sourceBulkStockId` pool picker) cannot be packed or returned at all.
+- **Fix:** Add a **Bulk & Consumable Items** section to `SmEventPackTab` with `-` / `+` / **Pack All** / **Return All** controls wired to `updateEventItem`, plus a source stock-pool selector when a bulk model exists in multiple locations/containers.
+- **Cross-CUJ Guard:** Keep serialized barcode check-off prominent at the top and group items cleanly by container/rack.
 
-### 7. Make Every Tag & Model Reference Clickable Across Operations Views (CUJ-4, CUJ-6, CUJ-7, CUJ-10)
+### P0-3. Fix Silent Data Loss on `"Done Editing"` & Unify Edit Mode Bar
 
-- **Fix:**
-  - **Containers (`/containers`):** Make container & child rows clickable to `/u/:tag`; hide redundant `1 unit` pill on leaf children.
-  - **Bulk (`/bulk`):** Make model names clickable to `/models/:id`.
-  - **RF Overview (`/rf`):** Display friendly system family name (not raw slug `sennheiser-ew-d`) and make asset tags clickable to `/u/:tag`.
-  - **Issues (`/issues`):** Make asset tags clickable to `/u/:tag`, show unit/model name, and add an `Open / Resolved / All` filter.
-  - **Kits (`/kits`):** Add an **Edit Kit** modal, confirm before deleting (`<sm-confirm-dialog>`), and make model names clickable.
-- **Cross-CUJ Guard:** Ensure click targets don't interfere with row action buttons (`Resolve`, `Transfer`, `-1`/`+1`, `Delete`).
+- **Problem:** Clicking `"Done Editing"` on `/models/:id` and `/u/:tag` silently discards unsaved form edits while the real **Save** button sits below the fold; Model Detail also has two overlapping edit controls (header **Edit Model** + tab **Edit Specs**).
+- **Fix:** Replace `"Done Editing"` with an unambiguous **Cancel** / **Save Changes** bar (sticky or top-right header) backed by a dirty-state guard (`<sm-confirm-dialog>` if leaving with unsaved changes), and use one single edit-mode toggle per detail page.
+- **Cross-CUJ Guard:** Read-only view remains the clean default on both `/models/:id` and `/u/:tag`.
 
-### 8. Taxonomy Search/Filter & Confirmation + Selective Enrichment Approval (CUJ-11)
+### P0-4. Make Events Editable & Display Event Dates / Details in Event Header
 
-- **Fix:**
-  - Add a search/family filter input to **Signal Types** and **Connector Types** tabs in `/taxonomy`, fix the `Family` placeholder width, and require `<sm-confirm-dialog>` before deleting built-in entries.
-  - Add per-field checkboxes to **AI Enrichment Review Queue** (`/enrichment`) with friendly field labels (wiring the existing selective `approvedKeys` API).
-- **Cross-CUJ Guard:** Keep `Approve All` as a 1-click default so fast review stays effortless.
+- **Problem:** `updateEvent` is unused in the UI — after creating an event, its dates, venue, client, contact, address, and crew notes can never be viewed in full or edited, and the Event Detail header omits the event date/time window.
+- **Fix:** Display the formatted date/time window, venue, client, and contact summary in the Event Detail header, and add an **Edit Event** modal (`admin` only) wired to `updateEvent`.
+- **Cross-CUJ Guard:** Crew users see full read-only venue/contact/crew-notes details without edit controls.
+
+### P0-5. Remove Legacy Flat Cable Specs Completely + Move Catalog Cable Facets onto `interconnect` (Atomic Change)
+
+- **Problem:** Flat legacy fields (`cableType`, `connectors`, `lengthFt`, `lengthM`, `channels`) still exist on `ModelSpecs` and `CATEGORY_SPEC_SCHEMAS.cable`, causing duplicate fields on both Read-Only Overview (`AV Specifications → Length (ft) 30`) and Edit Mode (`AV Specs & Readiness`), while Catalog's `Length (ft)` facet/chips/column still read legacy `specs.lengthFt`.
+- **Fix (shipped together so facets never regress):**
+  1. Remove `cableType`, `connectors`, `lengthFt`, `lengthM`, and `channels` from `ModelSpecs` and `CATEGORY_SPEC_SCHEMAS.cable`.
+  2. Add SQLite migration `0004_migrate_legacy_cable_specs` migrating any existing legacy cable fields into `specs.interconnect` and stripping the flat keys; update `@stagemanifest/snipeit-import` and `capture-cujs.ts` to write `specs.interconnect` directly.
+  3. Update `<sm-spec-filter-bar>`, `catalog-columns.ts`, and `sm-catalog-view.ts` to read & facet **Signal Type**, **Connector**, and **Length** directly from `specs.interconnect`.
+  4. Remove the redundant `AV Specifications (Cables)` card on Overview & Specs tabs so **Interconnect** is the sole source of truth for cables/snakes/boxes.
 
 ---
 
-## P2 — Ergonomics & Visual Consistency
+## P1 — High-Friction UX, Role Gating & Operational Completeness
 
-### 9. Humanize Status Badges & Complete Unit Spec Overrides Editor (CUJ-5)
+### P1-1. Sign-Out Error Surfacing, Route Reset & `crew` Route Guard (CUJ-12)
+
+- **Fix:** Surface errors from `POST /api/auth/logout` (instead of silently swallowing failures and leaving a live cookie), reset route to `/` on successful logout, and guard `/valuation`, `/enrichment`, and `/taxonomy` in `sm-app.ts` `renderView()` so `crew` deep-links redirect cleanly to `/`. Also fix `capture-cujs.ts` `PUBLIC_ORIGIN` so real sign-out → sign-in is exercised end-to-end.
+- **Cross-CUJ Guard:** Preserve deep-link URLs on normal browser reloads for authenticated users.
+
+### P1-2. Role-Gate All Admin-Only Actions & Humanize Pack Mode Transitions (CUJ-9, CUJ-12)
 
 - **Fix:**
-  - Map raw snake_case statuses (`in_container`, `at_location`, `needs_repair`, `on_site`) to clean display labels (`In Container`, `At Location`, `Needs Repair`, `On Site`) via a shared formatter helper.
-  - Remove the `.slice(0, 6)` cap in `sm-unit-edit-form.ts` so all category schema fields are overridable, using proper `<select>` / checkbox controls for enum & boolean fields.
-- **Cross-CUJ Guard:** Keep underlying API enum values unchanged.
+  - Hide admin-only buttons from `crew` (`Cancel Event`, `Export WSS`, `Delete`, etc.) so crew never hit `403` toasts.
+  - Replace raw `→ packing` / `→ cancelled` labels with human actions (**Start Packing**, **Mark Packed**, **Load Out (On Site)**, **Mark Returned**, **Cancel Event**).
+  - While an event is `planned`, show a concise explanation callout (_"Start Packing locks in a snapshot of planned gear and expands containers for barcode check-off"_) plus a read-only preview of planned items.
 
-### 10. Sidebar Bulk Count Alignment (CUJ-1, CUJ-4)
+### P1-3. Dedicated Printable Pack Sheet & Configurable Code128 Label Sheet (CUJ-6, CUJ-9)
 
-- **Fix:** Show total bulk item quantity (`16`) or clarify tooltip on the sidebar `Bulk & Consumables` badge so it matches the Dashboard `Bulk Items` KPI.
+- **Fix:**
+  - **Print Pack Sheet:** Render a dedicated `@media print` pack-sheet layout with venue/date/client/contact header, case/rack grouping, serialized & bulk checkboxes, cable summary, and optional admin value subtotal (instead of printing whatever tab is open).
+  - **Code128 Label Sheet:** Remove the hard 60-unit cap, exclude `retired` units by default, add unit selection (plus a **"Print Labels"** batch action from `/assets`), and add Avery-sheet / thermal-roll `@page` layout settings.
+
+### P1-4. Unify `+ Add Unit` Behavior & Add Report Issue / Activity to Unit Page (CUJ-3, CUJ-5, CUJ-10)
+
+- **Fix:**
+  - Make **+ Add Unit** on Model Detail open the same **Add Unit** modal (pre-filled with that model) instead of silently allocating & burning an asset tag on a single click.
+  - Add a **+ Report Issue** button directly inside the Unit Detail `Unit Issues` card (available to both `admin` and `crew`) and add a collapsible per-unit **Activity Timeline** card.
+
+### P1-5. Event Plan & Readiness Actionability + Container Overrides & WSS Import (CUJ-8)
+
+- **Fix:**
+  - In **Cable & RF Readiness**, show _which_ gear created each requirement (`Speaker Stand ×2 ← EV Everse 8 ×2`), plus inline **Waive (House)** toggle and **+ Add Suggested** (showing any `introducesRequirements` hint).
+  - Fix `Apply Kit` button wrapping (`white-space: nowrap`), don't pre-select a model in the Gear List picker without user selection, add inline quantity edit (`-`/`+`) and accessible confirmed remove buttons (`aria-label`), replace raw `error` badge with `Overbooked` + clickable link to the overlapping event.
+  - Add UI for **Container Child Overrides** (`exclude`/`swap` inside packed racks) and **Import WSS** (`.wss-project.json` import alongside Export WSS).
+
+### P1-6. Settings Completeness: Change Password + Scoped/Expiring API Tokens (CUJ-12)
+
+- **Fix:** Add **Change Password** form (`POST /api/auth/password`, both roles), plus scope checkboxes, expiry selector, error handling, **Copy** button, token metadata (scopes, expiry, last-used), accessible labels, and `<sm-confirm-dialog>` on **Revoke** for admin API tokens. Also expand unit system selector to cover both **weight** (`lb`/`kg`) and **length** (`ft`/`m`).
+
+### P1-7. Full CRUD, Search/Filter & Delete Confirmations Across Taxonomy, Kits, RF, Issues, Bulk & Containers (CUJ-4, CUJ-6, CUJ-7, CUJ-10, CUJ-11)
+
+- **Taxonomy (`/taxonomy`):** Add inline/modal **Edit** for Manufacturers, Suppliers, Locations (and location delete with bulk-merge picker), add search/family filter on Signal/Connector Types, replace free-text `Mates With` with a shared multi-select connector picker, explain `warn:` mating badges, and guard **every** tab's Delete button with `<sm-confirm-dialog>`.
+- **Enrichment (`/enrichment`):** Add per-field checkboxes wired to `approvedFields` with friendly field labels while keeping `Approve All` as 1-click default.
+- **Kits (`/kits`):** Add **Edit Kit** modal, confirm before Delete, and link model names to `/models/:id`.
+- **Containers (`/containers`):** Make container & child rows clickable to `/u/:tag`, fix misleading rollup count (show e.g. `2 children` instead of `3 units` counting the rack itself), allow expanding `bulk` contents inside containers, hide redundant `1 unit` pill on leaf rows, and allow moving units/bulk directly.
+- **RF Overview (`/rf`):** Show friendly system family label (not raw slug `sennheiser-ew-d`), link tags to `/u/:tag`, standardize `ch` labels, flag unmatched RX/TX bands (`RX 1 / TX 0`), and surface `needs_repair` / blocking-issue badges.
+- **Issues (`/issues`):** Link unit tags to `/u/:tag`, display unit/model names, add `Open / Resolved / All` filter, and show **affected upcoming events**.
+- **Bulk (`/bulk`):** Link model names to `/models/:id`, group/show total quantity per model, and humanize tracking badge (`Bulk` / `Consumable`).
+- **Global Search Bar:** Shorten/clarify placeholder, rename button dynamically or to **Go / Search**, and support `/hardware/:snipeitId` legacy QR redirects in `handleGlobalScan`.
+
+---
+
+## P2 — Visual Polish, Layout & Accessibility
+
+- **Fix `.shell` bottom band (`sm-app.ts`):** Move `<sm-toast>` outside `.shell` so the 2-column CSS grid doesn't create a second implicit row eating the bottom ~12% of the viewport!
+- **Humanize all status & schema badges:** Map `in_container`, `at_location`, `needs_repair`, `on_site`, `mixer_interface` to human labels (`In Container`, `At Location`, `Needs Repair`, `On Site`, `Mixer / Interface`), and visually separate stored operational status (`Available` / `Needs Repair`) from derived location state (`In Container`).
+- **Complete Unit Spec Overrides (`sm-unit-edit-form.ts`):** Remove `.slice(0, 6)` cap and render proper `<select>` / checkbox inputs for enum & boolean schema fields.
+- **Catalog & Dashboard polish:** Hide redundant `CATEGORY` column when filtered to 1 category, drop redundant `Length` column on Cables (already inside Interconnect summary), clarify `Inputs (M/S)` (`16 Mono / 3 Stereo`), fix `1 units` → `1 unit`, show dates on Dashboard **Upcoming Events**, align sidebar `Bulk & Consumables` count with total bulk items, and label Valuation's bulk replacement fallback clearly.
+- **Interconnect Editor ergonomics:** Single length input respecting the user's `ft`/`m` preference (with live secondary unit hint) instead of two competing inputs, and group Signal Type chips by domain (`Audio Analog`, `Audio Digital`, `Network & Control`, `Power`, `RF`, `Video & Data`).
+- **Form & A11y polish:** Replace misleading `0.00` placeholder on Weight Override with `Inherit from model`, humanize upload kind options (`Photo`, `Manual (PDF)`, `Datasheet (PDF)`, `Receipt`, `WebSpeakerSim`), add **Select All** checkbox on `/assets`, make sortable `<th>` headers keyboard-accessible (`<button>` + `aria-sort`), and convert the clickable `<div class="brand">` to a `<button>` / `<a>`.
+
+---
+
+## Expanded CUJ Verification Suite (`docs/scripts/capture-cujs.ts`)
+
+After implementing the fixes above, expand `docs/scripts/capture-cujs.ts` and [../cujs/README.md](../cujs/README.md) to genuinely exercise and capture every mutating and operational workflow (not just read-only views):
+
+1. **Onboarding New Gear:** Add Model modal → Add Unit modal (atomic tag) → Printable Code128 Label Sheet.
+2. **Event Creation & Full Show Lifecycle:** New Event modal → Edit Event → Apply Kit → Readiness Waive & Quick-Add → `planned → packing` (snapshot) → Pack serialized (barcode scan) + Pack bulk → Incomplete confirmation gate (`409` dialog) → `packed → on_site → returned` → Print Pack Sheet.
+3. **Offline Venue Mode:** Pin Offline → offline banner → read-only pack list & cached manuals.
+4. **Field Issue & Repair Loop:** Unit Detail → Report Issue modal → `needs_repair` status → Issues view showing affected upcoming event → Resolve.
+5. **Models, Specs, Interconnect & Attachments:** Edit Model → Interconnect Editor (post-save) → Upload Manual PDF / `.wss-speaker.json` acoustics card → Bulk Stock Add/Set & Transfer modals.
+6. **Crew Role & Real Sign-Out → Sign-In:** Real `Sign out` from `/settings` (verifying route reset to `/` & session revocation) → Sign in as `crew` → verify Crew Dashboard, Unit Detail (Report Issue & Photo allowed, Edit/Costs hidden), Event Pack Mode (`Cancel Event` & `Export WSS` hidden), and Settings (Change Password allowed, Tokens hidden).
+7. **Responsive & Dark Mode:** Mobile viewport (`390×844`) Pack Mode + Dark theme screenshot + zero-user First Run login screen.
