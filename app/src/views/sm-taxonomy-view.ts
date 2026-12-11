@@ -16,6 +16,7 @@ import {
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
+import { formatTrackingMode } from '../formatters.js';
 import './sm-taxonomy-interconnect.js';
 import './sm-taxonomy-modals.js';
 import type { TaxonomyEditTarget } from './sm-taxonomy-modals.js';
@@ -40,6 +41,30 @@ const taxCss = css`
     margin-bottom: 1rem;
   }
 `;
+
+function orderLocationsHierarchically(
+  locations: readonly Location[],
+): ReadonlyArray<{ readonly loc: Location; readonly depth: number }> {
+  const locById = new Map(locations.map((l) => [l.id, l]));
+  const childrenByParent = new Map<string, Location[]>();
+  const roots: Location[] = [];
+  for (const loc of locations) {
+    if (loc.parentLocationId && locById.has(loc.parentLocationId)) {
+      const list = childrenByParent.get(loc.parentLocationId) ?? [];
+      list.push(loc);
+      childrenByParent.set(loc.parentLocationId, list);
+    } else {
+      roots.push(loc);
+    }
+  }
+  const ordered: Array<{ loc: Location; depth: number }> = [];
+  const walk = (loc: Location, depth: number) => {
+    ordered.push({ loc, depth });
+    for (const child of childrenByParent.get(loc.id) ?? []) walk(child, depth + 1);
+  };
+  for (const r of roots) walk(r, 0);
+  return ordered;
+}
 
 /** Admin CRUD workspace for Categories, Manufacturers, Suppliers, Locations & Interconnects. */
 export class SmTaxonomyView extends LitElement {
@@ -146,6 +171,29 @@ export class SmTaxonomyView extends LitElement {
     }
   }
 
+  private renderRowActions(
+    isAdmin: boolean,
+    onEdit: () => void,
+    onDelete: () => void,
+    deleteDisabled: boolean,
+    deleteLabel = 'Delete',
+  ) {
+    if (!isAdmin) return '';
+    return html`<td>
+      <div style="display:flex;gap:0.35rem">
+        <button type="button" class="btn btn-sm" @click=${onEdit}>Edit</button>
+        <button
+          type="button"
+          class="btn btn-danger btn-sm"
+          ?disabled=${deleteDisabled}
+          @click=${onDelete}
+        >
+          ${deleteLabel}
+        </button>
+      </div>
+    </td>`;
+  }
+
   protected override render() {
     const s = this.state;
     const isAdmin = s.user?.role === 'admin' && !s.offlineMode;
@@ -193,7 +241,19 @@ export class SmTaxonomyView extends LitElement {
                   ? html`
                       <form class="card inline-form" @submit=${this.handleCreate}>
                         <div class="field" style="flex:1 1 200px">
-                          <label for="tax-name">New ${this.tab.slice(0, -1)} name</label>
+                          <label for="tax-name"
+                            >New
+                            ${
+                              this.tab === 'categories'
+                                ? 'category'
+                                : this.tab === 'manufacturers'
+                                  ? 'manufacturer'
+                                  : this.tab === 'suppliers'
+                                    ? 'supplier'
+                                    : 'location'
+                            }
+                            name</label
+                          >
                           <input
                             id="tax-name"
                             class="input"
@@ -301,37 +361,19 @@ export class SmTaxonomyView extends LitElement {
                                         </span> `
                                       : ''
                                   }
-                                  <span class="badge">${c.defaultTrackingMode}</span>
+                                  <span class="badge">
+                                    ${formatTrackingMode(c.defaultTrackingMode)}
+                                  </span>
                                 </td>
-                                <td class="tabular">${count} models</td>
-                                ${
-                                  isAdmin
-                                    ? html`<td>
-                                        <div style="display:flex;gap:0.35rem">
-                                          <button
-                                            type="button"
-                                            class="btn btn-sm"
-                                            @click=${() =>
-                                              (this.editTarget = { kind: 'category', item: c })}
-                                          >
-                                            Edit
-                                          </button>
-                                          <button
-                                            type="button"
-                                            class="btn btn-danger btn-sm"
-                                            ?disabled=${count > 0}
-                                            @click=${() =>
-                                              (this.confirmDeleteEntry = {
-                                                id: c.id,
-                                                name: c.name,
-                                              })}
-                                          >
-                                            Delete
-                                          </button>
-                                        </div>
-                                      </td>`
-                                    : ''
-                                }
+                                <td class="tabular">
+                                  ${count} ${count === 1 ? 'model' : 'models'}
+                                </td>
+                                ${this.renderRowActions(
+                                  isAdmin,
+                                  () => (this.editTarget = { kind: 'category', item: c }),
+                                  () => (this.confirmDeleteEntry = { id: c.id, name: c.name }),
+                                  count > 0,
+                                )}
                               </tr>
                             `;
                           })
@@ -344,38 +386,15 @@ export class SmTaxonomyView extends LitElement {
                                 <tr>
                                   <td><strong>${m.name}</strong></td>
                                   <td>${m.url ?? '—'}</td>
-                                  <td class="tabular">${count} models</td>
-                                  ${
-                                    isAdmin
-                                      ? html`<td>
-                                          <div style="display:flex;gap:0.35rem">
-                                            <button
-                                              type="button"
-                                              class="btn btn-sm"
-                                              @click=${() =>
-                                                (this.editTarget = {
-                                                  kind: 'manufacturer',
-                                                  item: m,
-                                                })}
-                                            >
-                                              Edit
-                                            </button>
-                                            <button
-                                              type="button"
-                                              class="btn btn-danger btn-sm"
-                                              ?disabled=${count > 0}
-                                              @click=${() =>
-                                                (this.confirmDeleteEntry = {
-                                                  id: m.id,
-                                                  name: m.name,
-                                                })}
-                                            >
-                                              Delete
-                                            </button>
-                                          </div>
-                                        </td>`
-                                      : ''
-                                  }
+                                  <td class="tabular">
+                                    ${count} ${count === 1 ? 'model' : 'models'}
+                                  </td>
+                                  ${this.renderRowActions(
+                                    isAdmin,
+                                    () => (this.editTarget = { kind: 'manufacturer', item: m }),
+                                    () => (this.confirmDeleteEntry = { id: m.id, name: m.name }),
+                                    count > 0,
+                                  )}
                                 </tr>
                               `;
                             })
@@ -386,42 +405,20 @@ export class SmTaxonomyView extends LitElement {
                                   <tr>
                                     <td><strong>${sup.name}</strong></td>
                                     <td>${sup.url ?? (sup.contactInfo || '—')}</td>
-                                    <td class="tabular">${count} units</td>
-                                    ${
-                                      isAdmin
-                                        ? html`<td>
-                                            <div style="display:flex;gap:0.35rem">
-                                              <button
-                                                type="button"
-                                                class="btn btn-sm"
-                                                @click=${() =>
-                                                  (this.editTarget = {
-                                                    kind: 'supplier',
-                                                    item: sup,
-                                                  })}
-                                              >
-                                                Edit
-                                              </button>
-                                              <button
-                                                type="button"
-                                                class="btn btn-danger btn-sm"
-                                                ?disabled=${count > 0}
-                                                @click=${() =>
-                                                  (this.confirmDeleteEntry = {
-                                                    id: sup.id,
-                                                    name: sup.name,
-                                                  })}
-                                              >
-                                                Delete
-                                              </button>
-                                            </div>
-                                          </td>`
-                                        : ''
-                                    }
+                                    <td class="tabular">
+                                      ${count} ${count === 1 ? 'unit' : 'units'}
+                                    </td>
+                                    ${this.renderRowActions(
+                                      isAdmin,
+                                      () => (this.editTarget = { kind: 'supplier', item: sup }),
+                                      () =>
+                                        (this.confirmDeleteEntry = { id: sup.id, name: sup.name }),
+                                      count > 0,
+                                    )}
                                   </tr>
                                 `;
                               })
-                            : s.locations.map((loc) => {
+                            : orderLocationsHierarchically(s.locations).map(({ loc, depth }) => {
                                 const uCount = s.units.filter(
                                   (u) => u.homeLocationId === loc.id,
                                 ).length;
@@ -431,45 +428,34 @@ export class SmTaxonomyView extends LitElement {
                                 const inUse = uCount > 0 || bCount > 0;
                                 return html`
                                   <tr>
-                                    <td><strong>${loc.name}</strong></td>
+                                    <td
+                                      style=${
+                                        depth > 0 ? `padding-left:${0.75 + depth * 1.1}rem` : ''
+                                      }
+                                    >
+                                      ${
+                                        depth > 0
+                                          ? html`<span style="color:var(--sm-text-muted)">↳ </span>`
+                                          : ''
+                                      }
+                                      <strong>${loc.name}</strong>
+                                    </td>
                                     <td>${loc.notes || '—'}</td>
-                                    <td class="tabular">${uCount} units · ${bCount} bulk pools</td>
-                                    ${
-                                      isAdmin
-                                        ? html`<td>
-                                            <div style="display:flex;gap:0.35rem">
-                                              <button
-                                                type="button"
-                                                class="btn btn-sm"
-                                                @click=${() =>
-                                                  (this.editTarget = {
-                                                    kind: 'location',
-                                                    item: loc,
-                                                  })}
-                                              >
-                                                Edit
-                                              </button>
-                                              <button
-                                                type="button"
-                                                class="btn btn-danger btn-sm"
-                                                ?disabled=${inUse && s.locations.length < 2}
-                                                @click=${() => {
-                                                  if (inUse) {
-                                                    this.mergeDeleteLocation = loc;
-                                                  } else {
-                                                    this.confirmDeleteEntry = {
-                                                      id: loc.id,
-                                                      name: loc.name,
-                                                    };
-                                                  }
-                                                }}
-                                              >
-                                                ${inUse ? 'Merge & Delete' : 'Delete'}
-                                              </button>
-                                            </div>
-                                          </td>`
-                                        : ''
-                                    }
+                                    <td class="tabular">
+                                      ${uCount} ${uCount === 1 ? 'unit' : 'units'} · ${bCount} bulk
+                                      ${bCount === 1 ? 'pool' : 'pools'}
+                                    </td>
+                                    ${this.renderRowActions(
+                                      isAdmin,
+                                      () => (this.editTarget = { kind: 'location', item: loc }),
+                                      () => {
+                                        if (inUse) this.mergeDeleteLocation = loc;
+                                        else
+                                          this.confirmDeleteEntry = { id: loc.id, name: loc.name };
+                                      },
+                                      inUse && s.locations.length < 2,
+                                      inUse ? 'Merge & Delete' : 'Delete',
+                                    )}
                                   </tr>
                                 `;
                               })

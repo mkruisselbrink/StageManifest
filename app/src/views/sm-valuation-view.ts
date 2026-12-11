@@ -7,6 +7,7 @@ import { formatCents, type InventoryValuationReport } from '@stagemanifest/core'
 import type { AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
+import { navigateTo } from '../router.js';
 
 const valCss = css`
   .kpis {
@@ -19,6 +20,15 @@ const valCss = css`
     font-size: 1.6rem;
     font-weight: 700;
     margin-top: 0.25rem;
+  }
+  .kpi-btn {
+    text-align: left;
+    cursor: pointer;
+    width: 100%;
+    transition: border-color 120ms ease;
+  }
+  .kpi-btn:hover {
+    border-color: var(--sm-accent);
   }
 `;
 
@@ -109,10 +119,16 @@ export class SmValuationView extends LitElement {
             ${formatCents(r.totalReplacementValueCents, this.currency)}
           </div>
         </div>
-        <div class="card">
-          <div style="color:var(--sm-text-muted);font-size:0.84rem">Missing Cost Audit</div>
-          <div class="kpi-val tabular">${r.missingCostItems.length} items</div>
-        </div>
+        <button
+          type="button"
+          class="card kpi-btn"
+          @click=${() => navigateTo('/catalog?missingCost=1')}
+        >
+          <div style="color:var(--sm-text-muted);font-size:0.84rem">Missing Cost Audit →</div>
+          <div class="kpi-val tabular">
+            ${r.missingCostItems.length} ${r.missingCostItems.length === 1 ? 'item' : 'items'}
+          </div>
+        </button>
       </div>
 
       <p style="margin:0 0 0.75rem;font-size:0.82rem;color:var(--sm-text-muted)">

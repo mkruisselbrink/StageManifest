@@ -46,9 +46,33 @@ const labelCss = css`
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: space-between;
+    min-height: 118px;
     gap: 0.2rem;
     break-inside: avoid;
     position: relative;
+  }
+  .label-title {
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-align: center;
+    padding: 0 1.4rem;
+    line-height: 1.25;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .label-subtitle {
+    font-size: 0.68rem;
+    color: #4b5563;
+    text-align: center;
+    padding: 0 1rem;
+    line-height: 1.2;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .label-card.unselected {
     opacity: 0.4;
@@ -113,8 +137,8 @@ export class SmLabelSheetPanel extends LitElement {
     }
   }
 
-  private toggleUnit(id: string, allVisibleIds: readonly string[]): void {
-    const base = this.selectedIds ? new Set(this.selectedIds) : new Set(allVisibleIds);
+  private toggleUnit(id: string): void {
+    const base = this.selectedIds ? new Set(this.selectedIds) : new Set<string>();
     if (base.has(id)) base.delete(id);
     else base.add(id);
     this.selectedIds = base;
@@ -140,7 +164,7 @@ export class SmLabelSheetPanel extends LitElement {
     });
 
     const visibleIds = visibleUnits.map((u) => u.id);
-    const activeSelection = this.selectedIds ?? new Set(visibleIds);
+    const activeSelection = this.selectedIds ?? new Set<string>();
     const printableCount = visibleUnits.filter((u) => activeSelection.has(u.id)).length;
 
     return html`
@@ -191,8 +215,13 @@ export class SmLabelSheetPanel extends LitElement {
           style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;font-size:0.85rem"
         >
           <span class="tabular" style="color:var(--sm-text-muted)">
-            Showing ${visibleUnits.length} active unit(s) ·
+            Showing ${visibleUnits.length} active unit${visibleUnits.length === 1 ? '' : 's'} ·
             <strong>${printableCount}</strong> selected to print
+            ${
+              printableCount === 0 && visibleUnits.length > 0
+                ? ' — pick units below or click Select All Visible'
+                : ''
+            }
           </span>
           <div style="display:flex;gap:0.4rem">
             <button
@@ -220,6 +249,9 @@ export class SmLabelSheetPanel extends LitElement {
       <div class="label-grid ${this.layout}">
         ${visibleUnits.map((u) => {
           const isPicked = activeSelection.has(u.id);
+          const modelName = modelById.get(u.modelId)?.name ?? u.assetTag;
+          const subtitle =
+            u.name && u.name.trim() && u.name.trim() !== modelName ? u.name.trim() : '';
           const svgStr = renderCode128Svg(u.assetTag, {
             barHeightPx: this.layout === 'avery5160' ? 32 : 40,
             moduleWidthPx: this.layout === 'avery5160' ? 1.25 : 1.5,
@@ -232,12 +264,11 @@ export class SmLabelSheetPanel extends LitElement {
                 type="checkbox"
                 aria-label="Include label for ${u.assetTag}"
                 .checked=${isPicked}
-                @change=${() => this.toggleUnit(u.id, visibleIds)}
+                @change=${() => this.toggleUnit(u.id)}
               />
-              <div
-                style="font-size:0.74rem;font-weight:700;text-align:center;padding:0 1.4rem;line-height:1.25"
-              >
-                ${modelById.get(u.modelId)?.name ?? u.assetTag}
+              <div>
+                <div class="label-title">${modelName}</div>
+                ${subtitle ? html`<div class="label-subtitle">${subtitle}</div>` : ''}
               </div>
               <div>${unsafeHTML(svgStr)}</div>
               <div class="mono" style="font-size:0.78rem;font-weight:600">${u.assetTag}</div>

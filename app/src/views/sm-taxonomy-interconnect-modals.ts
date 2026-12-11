@@ -194,6 +194,7 @@ export class SmTaxonomyInterconnectModals extends LitElement {
                       <input
                         id="ec-fam"
                         class="input"
+                        list="ec-family-suggestions"
                         .value=${this.draftConnector.family}
                         @input=${(e: Event) =>
                           (this.draftConnector = {
@@ -201,6 +202,11 @@ export class SmTaxonomyInterconnectModals extends LitElement {
                             family: (e.target as HTMLInputElement).value,
                           })}
                       />
+                      <datalist id="ec-family-suggestions">
+                        ${[...new Set(s.connectorTypes.map((c) => c.family))]
+                          .sort()
+                          .map((fam) => html`<option value=${fam}></option>`)}
+                      </datalist>
                     </div>
                     <div class="field">
                       <label for="ec-gen">Gender</label>

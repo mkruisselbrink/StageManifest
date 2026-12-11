@@ -18,7 +18,7 @@ import {
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
-import { formatTrackingMode } from '../formatters.js';
+import { formatSpecValue, formatTrackingMode } from '../formatters.js';
 import { modelOverviewStyles } from './sm-model-overview-tab.css.js';
 
 /** Read-only summary layout for one `ItemModel` (`<sm-model-readonly-overview>`). */
@@ -58,14 +58,7 @@ export class SmModelReadonlyOverview extends LitElement {
       for (const f of schema.fields) {
         const raw = (m.specs as unknown as Record<string, unknown>)[f.key];
         if (raw === undefined || raw === null || raw === '') continue;
-        const formatted = Array.isArray(raw)
-          ? raw.join(', ')
-          : typeof raw === 'boolean'
-            ? raw
-              ? 'Yes'
-              : 'No'
-            : String(raw);
-        specEntries.push({ label: f.label, value: formatted });
+        specEntries.push({ label: f.label, value: formatSpecValue(f.key, raw) });
       }
     }
     for (const [k, v] of Object.entries(m.specs.custom ?? {})) {

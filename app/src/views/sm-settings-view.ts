@@ -10,6 +10,7 @@ import type { ApiTokenSummary, TokenScope, UnitSystem } from '@stagemanifest/cor
 import type { AppStateSnapshot, AppStateStore, ThemeMode } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
+import { formatShortDate } from '../formatters.js';
 
 const ALL_TOKEN_SCOPES: readonly { readonly scope: TokenScope; readonly label: string }[] = [
   { scope: 'catalog:read', label: 'Catalog Read' },
@@ -20,6 +21,11 @@ const ALL_TOKEN_SCOPES: readonly { readonly scope: TokenScope; readonly label: s
   { scope: 'events:write', label: 'Events Write' },
   { scope: 'admin', label: 'Full Admin' },
 ];
+
+const SCOPE_LABELS: ReadonlyMap<string, string> = new Map([
+  ...ALL_TOKEN_SCOPES.map(({ scope, label }): readonly [string, string] => [scope, label]),
+  ['*', 'Full Admin'],
+]);
 
 const settingsCss = css`
   .scope-grid {
@@ -45,6 +51,14 @@ const settingsCss = css`
   }
   .tok-row:last-child {
     border-bottom: none;
+  }
+  .admin-warn {
+    margin-top: 0.35rem;
+    padding: 0.45rem 0.65rem;
+    border-radius: var(--sm-radius-sm);
+    background: var(--sm-warning-bg);
+    border: 1px solid var(--sm-warning);
+    font-size: 0.8rem;
   }
 `;
 
@@ -192,7 +206,8 @@ export class SmSettingsView extends LitElement {
   protected override render() {
     const s = this.state;
     const isAdmin = s.user?.role === 'admin' && !s.offlineMode;
-    const fmtDate = (iso: string | null) => (iso ? iso.slice(0, 10) : 'Never');
+    const fmtDate = (iso: string | null) =>
+      iso ? formatShortDate(iso, s.instanceTimezone) : 'Never';
 
     return html`
       <h1 style="margin:0 0 1rem;font-size:1.35rem">Settings &amp; Preferences</h1>
@@ -240,7 +255,9 @@ export class SmSettingsView extends LitElement {
             </div>
             <div style="font-size:0.85rem;color:var(--sm-text-muted)">
               Signed in as <strong>${s.user?.name}</strong> (${s.user?.email}) · Role:
-              <span class="badge">${s.user?.role}</span>
+              <span class="badge">
+                ${s.user?.role === 'admin' ? 'Admin' : s.user?.role === 'crew' ? 'Crew' : s.user?.role}
+              </span>
             </div>
           </section>
 
@@ -361,6 +378,15 @@ export class SmSettingsView extends LitElement {
                           `,
                         )}
                       </div>
+                      ${
+                        this.selectedScopes.has('admin')
+                          ? html`<div class="admin-warn" role="note">
+                              <strong>Full Admin</strong> grants unrestricted access to all catalog,
+                              event, user, and token endpoints. Prefer scoped permissions for MCP or
+                              automation clients.
+                            </div>`
+                          : ''
+                      }
                     </div>
 
                     <div>
@@ -417,7 +443,12 @@ export class SmSettingsView extends LitElement {
                               </span>
                             </div>
                             <div style="display:flex;gap:0.25rem;flex-wrap:wrap;margin-top:0.25rem">
-                              ${t.scopes.map((sc) => html`<span class="badge">${sc}</span>`)}
+                              ${t.scopes.map(
+                                (sc) =>
+                                  html`<span class="badge ${sc === 'admin' ? 'badge-warning' : ''}"
+                                    >${SCOPE_LABELS.get(sc) ?? sc}</span
+                                  >`,
+                              )}
                             </div>
                             <div
                               style="font-size:0.76rem;color:var(--sm-text-muted);margin-top:0.2rem"

@@ -10,6 +10,7 @@
 Expanding the CUJ verification suite from 33 to **56 screenshots** — paired with a line-by-line server/core/UI code audit — uncovered **10 Phase 1 correctness, safety, and data-integrity fixes** (`P0-1`–`P0-4` + `N1`–`N6`), **12 Phase 2–3 workflow, combobox, timezone, and mobile redesigns**, and **13 Phase 4 visual/chart/copy polish items**, plus expanded CUJ & User Guide coverage with programmatic `409` content assertions.
 
 ### Confirmed Product Decisions
+
 1. **`N5` (Unreturned Reusable Bulk Stock on Forced Return):** Show an explicit opt-in checkbox in the `409 Unreturned Items` modal — **"Deduct unreturned bulk items from stock (write off loss)"** (`deductUnreturnedBulk?: boolean`) — deducting from `sourceBulkStockId` (or largest pool fallback) and writing an `activity_log` entry when checked, rather than deducting silently.
 2. **`"Back to Planned"` in Pack Mode:** Admin-only (`events:plan_write`, matching `Cancel Event`) AND gated behind `<sm-confirm-dialog>` explaining that reverting to `Planned` discards the materialized pack snapshot.
 3. **Printable Code128 Labels Default Selection:** Start with **no units selected** when opened directly from **Containers & Labels** (keeping **Select All Visible** / **Select None** buttons), and pre-select the user's chosen rows when launched via **Assets → Batch Print Labels**.
@@ -150,6 +151,7 @@ Expanding the CUJ verification suite from 33 to **56 screenshots** — paired wi
 ## Phase 4 — Visual Polish, Charts & Expanded CUJ Regression Gate
 
 ### P2 Polish Items
+
 - **P2-1:** Fix `New categorie name` → `New category name` (`sm-taxonomy-view.ts:196`); fix pluralization (`1 model`, `1 item`); make Valuation's **Missing Cost Audit** card clickable to `/catalog?missingCost=1`.
 - **P2-2:** Humanize remaining raw strings: `manual` → `Manual` on Event Gear List, `main` / `mic-rx` / `attached` / `mounted` / `stored`, `serialized` / `bulk` pills in Taxonomy, `"needs_repair"` → `"Needs Repair"` in conflicts, `Planned → Packing` non-breaking arrows in activity log, localized timestamp in Offline banner, and `—` / unquoted values in Enrichment.
 - **P2-3:** Eliminate triple Cancel buttons on Model Edit Overview (`sm-model-overview-tab.ts`), keeping one clean form action bar. Also fix the empty grey footer band in `409` modals by putting modal action buttons inside `slot="footer"`, and replace clunky `"Unit (0/1)"` with `"Not packed"` / `"Not returned"` (and `"1 of 2 assigned"` for unassigned models).
@@ -158,6 +160,7 @@ Expanding the CUJ verification suite from 33 to **56 screenshots** — paired wi
 - **P2-6:** Default **Apply Kit** to empty `— Apply a gear kit… —` with merge toast feedback; use human scope labels on API Token pills + add a clear caution note beside **Full Admin**; add `<datalist>` family suggestions in Connector Edit; display Location hierarchy (`↳ Cable Bin A` indented under `Main Warehouse`); distinguish **Approve Selected (1/2)** when partial fields are checked in Enrichment.
 
 ### Phase 4 CUJ Expansion & Programmatic Regression Gate
+
 - Fix [docs/cujs/README.md](../cujs/README.md) inaccuracies (`Rental` removed from `EventKind`; accurate Enrichment `Approve Selected` screenshot).
 - Add programmatic `expect` assertions in `cuj-journeys-ops.ts` verifying the **exact contents** of both `409` dialogs (ensuring unpacked units never appear in the Return `409` dialog and unassigned models DO appear in the Pack `409` dialog) plus post-Confirm unit status (`Available` vs `Missing`) and bulk write-off deduction.
 - Add the missing CUJ flows & screenshots:

@@ -62,6 +62,25 @@ function humanFieldPath(path: string): string {
     .replace(/^\w/, (c) => c.toUpperCase());
 }
 
+function formatDiffValue(val: unknown, connectorLabels: ReadonlyMap<string, string>): string {
+  if (val === null || val === undefined) return '—';
+  if (typeof val === 'boolean') return val ? 'Yes' : 'No';
+  if (typeof val === 'number') return String(val);
+  if (typeof val === 'string') {
+    if (!val.trim()) return '—';
+    const connName = connectorLabels.get(val);
+    return connName ? `${connName} (${val})` : val;
+  }
+  if (Array.isArray(val)) {
+    if (val.length === 0) return '—';
+    if (val.every((item) => item === null || typeof item !== 'object')) {
+      return val.map((item) => formatDiffValue(item, connectorLabels)).join(', ');
+    }
+    return JSON.stringify(val);
+  }
+  return JSON.stringify(val);
+}
+
 /** AI enrichment proposal review queue (`<sm-enrichment-view>`). */
 export class SmEnrichmentView extends LitElement {
   public static override styles = [baseControlStyles, enrichCss];
@@ -114,6 +133,9 @@ export class SmEnrichmentView extends LitElement {
   }
 
   protected override render() {
+    const connectorLabels = new Map(
+      this.store.getSnapshot().connectorTypes.map((c) => [c.id, c.label]),
+    );
     return html`
       <h1 style="margin:0 0 1rem;font-size:1.35rem">AI Enrichment Review Queue</h1>
       ${
@@ -178,7 +200,11 @@ export class SmEnrichmentView extends LitElement {
                                 }
                               }}
                             >
-                              ${allChecked ? 'Approve All' : `Approve Selected (${selected.size})`}
+                              ${
+                                allChecked
+                                  ? 'Approve All'
+                                  : `Approve Selected (${selected.size} of ${allFields.length})`
+                              }
                             </button>
                             <button
                               type="button"
@@ -231,9 +257,13 @@ export class SmEnrichmentView extends LitElement {
                                                 ${c.fieldPath}
                                               </div>
                                             </td>
-                                            <td>${JSON.stringify(c.currentValue)}</td>
                                             <td>
-                                              <strong>${JSON.stringify(c.proposedValue)}</strong>
+                                              ${formatDiffValue(c.currentValue, connectorLabels)}
+                                            </td>
+                                            <td>
+                                              <strong>
+                                                ${formatDiffValue(c.proposedValue, connectorLabels)}
+                                              </strong>
                                             </td>
                                           </tr>
                                         `,

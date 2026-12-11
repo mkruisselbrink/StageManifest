@@ -18,6 +18,7 @@ import {
 import type { AppStateSnapshot } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
+import { formatMountKind, formatSpecValue } from '../formatters.js';
 import { navigateTo } from '../router.js';
 
 const roCss = css`
@@ -87,13 +88,7 @@ export class SmUnitReadonlyCard extends LitElement {
         const overridden = ovRaw !== undefined && ovRaw !== null && ovRaw !== '';
         specRows.push({
           label: f.label,
-          value: Array.isArray(raw)
-            ? raw.join(', ')
-            : typeof raw === 'boolean'
-              ? raw
-                ? 'Yes'
-                : 'No'
-              : String(raw),
+          value: formatSpecValue(f.key, raw),
           overridden,
         });
       }
@@ -139,7 +134,11 @@ export class SmUnitReadonlyCard extends LitElement {
                         >
                           ${parent.name ?? parent.assetTag}
                         </button>
-                        ${u.mountKind ? html`<span class="badge">${u.mountKind}</span>` : ''}`
+                        ${
+                          u.mountKind
+                            ? html`<span class="badge">${formatMountKind(u.mountKind)}</span>`
+                            : ''
+                        }`
                     : '—'
                 }
               </div>

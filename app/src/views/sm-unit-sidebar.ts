@@ -18,6 +18,7 @@ import type {
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
+import { formatDateTime, formatMountKind } from '../formatters.js';
 import { navigateTo } from '../router.js';
 
 const sideCss = css`
@@ -202,7 +203,9 @@ export class SmUnitSidebar extends LitElement {
                         <span class="mono">${c.assetTag}</span> ·
                         ${c.name ?? modelNamesById.get(c.modelId) ?? 'Unit'}
                       </button>
-                      <span class="badge">${c.mountKind ?? 'in'}</span>
+                      <span class="badge">
+                        ${c.mountKind ? formatMountKind(c.mountKind) : 'In Container'}
+                      </span>
                     </div>
                   `,
                 )
@@ -254,12 +257,12 @@ export class SmUnitSidebar extends LitElement {
                                 : ''
                           }"
                         >
-                          ${i.severity}
+                          ${i.severity === 'blocking' ? 'Blocking' : i.severity === 'warning' ? 'Warning' : 'Info'}
                         </span>
                         <span
                           class="badge ${i.status === 'resolved' ? 'badge-success' : 'badge-warning'}"
                         >
-                          ${i.status}
+                          ${i.status === 'resolved' ? 'Resolved' : 'Open'}
                         </span>
                       </div>
                     </div>
@@ -324,7 +327,7 @@ export class SmUnitSidebar extends LitElement {
                                       class="tabular"
                                       style="font-size:0.75rem;color:var(--sm-text-muted)"
                                     >
-                                      ${new Date(a.createdAt).toLocaleString()}
+                                      ${formatDateTime(a.createdAt, this.state.instanceTimezone)}
                                     </div>
                                   </div>
                                 `,

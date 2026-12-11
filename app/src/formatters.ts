@@ -201,6 +201,34 @@ export function formatSchemaLabel(key: SpecSchemaKey | null | undefined): string
   return CATEGORY_SPEC_SCHEMAS[key]?.label ?? key.replace(/_/g, ' ');
 }
 
+const SPEC_ENUM_LABELS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  role: {
+    main: 'Main / FOH',
+    sub: 'Subwoofer',
+    monitor: 'Monitor / Wedge',
+    fill: 'Fill / Delay',
+  },
+  wirelessType: {
+    'mic-tx': 'Mic Transmitter',
+    'mic-rx': 'Mic Receiver',
+    'iem-tx': 'IEM Transmitter',
+    'iem-rx': 'IEM Receiver',
+    antenna: 'Antenna',
+    distro: 'RF Distro',
+    capsule: 'Mic Capsule',
+    other: 'Other',
+  },
+};
+
+/** Formats a structured AV specification value, humanizing known enum tokens. */
+export function formatSpecValue(fieldKey: string, val: unknown): string {
+  if (val === null || val === undefined || val === '') return '—';
+  if (Array.isArray(val)) return val.map((item) => formatSpecValue(fieldKey, item)).join(', ');
+  if (typeof val === 'boolean') return val ? 'Yes' : 'No';
+  const str = String(val);
+  return SPEC_ENUM_LABELS[fieldKey]?.[str] ?? str;
+}
+
 /** Returns ARIA `aria-sort` attribute value for a sortable table column. */
 export function ariaSortValue(
   activeKey: string,
