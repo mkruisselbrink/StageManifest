@@ -6,16 +6,16 @@ Prioritized improvements identified by executing and visually auditing all 12 Cr
 
 ## P0 — Broken Flows & High-Confusion Blockers (Fix First)
 
-### 1. Reset Route on Logout & Guard Admin-Only Routes for `crew` (CUJ-12)
+### 1. Fix Sign-Out Session Clearing, Reset Route on Logout & Guard Admin Routes for `crew` (CUJ-12)
 
-- **Problem:** Signing out from `/settings`, `/valuation`, or `/enrichment` leaves the URL on that path; when a `crew` user subsequently signs in, they do not land on `/` (`Inventory Dashboard`).
-- **Fix:** Call `navigateTo('/')` in `sm-app.ts` on logout, and redirect `crew` users away from admin-only routes (`/valuation`, `/enrichment`) to `/`.
+- **Problem:** Signing out from `/settings`, `/valuation`, or `/enrichment` leaves the URL on that path, and reloading right after sign-out can retain the session if `POST /api/auth/logout` fails or doesn't clear the cookie cleanly.
+- **Fix:** Verify/fix `POST /api/auth/logout` session revocation & cookie clearing, call `navigateTo('/')` in `sm-app.ts` on logout, and redirect `crew` users away from admin-only routes (`/valuation`, `/enrichment`) to `/`.
 - **Cross-CUJ Guard:** Preserve deep-link navigation when an already-authenticated user reloads a valid URL (`/u/00011`, `/events/:id`).
 
-### 2. Remove Duplicate Legacy Cable Specs & Add Top Save Bar in `AV Specs & Readiness` (CUJ-4)
+### 2. Remove Legacy Flat Cable Specs Entirely & Add Top Save Bar in `AV Specs & Readiness` (CUJ-4)
 
-- **Problem:** On `Cables` models, both **Interconnect (Cable / Snake / Box)** and the legacy flat **Structured AV Specs (Cables)** card render together (duplicating `Length` and `Connectors`), and the **Save Specs & Rules** button sits below the fold in the second card.
-- **Fix:** When `schemaKey === 'cable'`, render the **Interconnect** card as the primary spec editor (hiding the redundant flat fields unless migrating legacy unset values), and place a unified **Edit / Cancel / Save Specs & Rules** action bar at the top of `sm-model-specs-tab`.
+- **Problem:** On `Cables` models, both **Interconnect (Cable / Snake / Box)** and the old flat **Structured AV Specs (Cables)** card render together (duplicating `Length` and `Connectors`), and the **Save Specs & Rules** button sits below the fold in the second card.
+- **Fix:** Remove `cableType`, `connectors`, `lengthFt`, `lengthM`, and `channels` from `ModelSpecs` and `CATEGORY_SPEC_SCHEMAS.cable` completely (migrating existing values into `specs.interconnect` via SQLite migration and updating `snipeit-import` to write `specs.interconnect` directly), and place a unified **Edit / Cancel / Save Specs & Rules** bar at the top of `sm-model-specs-tab`.
 - **Cross-CUJ Guard:** Non-cable categories (`mixer_interface`, `microphone`, `speaker`, `wireless`, etc.) continue rendering their typed `CATEGORY_SPEC_SCHEMAS` fields identically, now with the same convenient top Save bar.
 
 ### 3. Humanize `Pack & Return` Tab When Event Is Still `planned` (CUJ-9)
