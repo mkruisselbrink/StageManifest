@@ -99,7 +99,9 @@ export function registerUnitRoutes(router: Router): void {
       .map(mapUnitIssueRow);
     const attachments = ctx.db
       .all<AttachmentRow>(
-        "SELECT * FROM attachments WHERE entity_type = 'unit' AND entity_id = ? ORDER BY created_at DESC",
+        includeCosts
+          ? "SELECT * FROM attachments WHERE entity_type = 'unit' AND entity_id = ? ORDER BY created_at DESC"
+          : "SELECT * FROM attachments WHERE entity_type = 'unit' AND entity_id = ? AND kind != 'receipt' ORDER BY created_at DESC",
         unit.id,
       )
       .map(mapAttachmentRow);

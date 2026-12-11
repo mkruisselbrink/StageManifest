@@ -3,28 +3,30 @@
 
 /**
  * Bulk & Consumable Stock Manager (`/bulk`, `<sm-bulk-view>`) with inline
- * quantity +/- controls, Add/Set Pool modal, and Transfer modal.
+ * quantity +/- and direct number editing, smart Add/Adjust Pool modal, and
+ * validated Transfer Stock modal.
  */
 
 import type { BulkStock } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
+import { formatLocationPath } from '../location-helpers.js';
 import { navigateTo } from '../router.js';
+import './sm-bulk-pool-modal.js';
 
 const bulkCss = css`
-  .link-btn {
-    background: none;
-    border: none;
-    padding: 0;
-    color: var(--sm-accent);
-    cursor: pointer;
-    font: inherit;
-    font-weight: 600;
-    text-align: left;
+  .qty-cell {
+    text-align: right;
   }
-  .link-btn:hover {
-    text-decoration: underline;
+  .qty-inline {
+    width: 72px;
+    text-align: right;
+    padding: 0.25rem 0.45rem;
+  }
+  .inline-error {
+    color: var(--sm-danger);
+    font-size: 0.82rem;
   }
 `;
 
@@ -37,15 +39,11 @@ export class SmBulkView extends LitElement {
     state: { attribute: false },
     showAdd: { state: true },
     transferSource: { state: true },
-    draftModelId: { state: true },
-    draftHolderMode: { state: true },
-    draftLocationId: { state: true },
-    draftContainerId: { state: true },
-    draftQty: { state: true },
     transferMode: { state: true },
     transferLocId: { state: true },
     transferContainerId: { state: true },
     transferQty: { state: true },
+    transferring: { state: true },
   };
 
   public store!: AppStateStore;
@@ -53,15 +51,11 @@ export class SmBulkView extends LitElement {
 
   private showAdd = false;
   private transferSource: BulkStock | null = null;
-  private draftModelId = '';
-  private draftHolderMode: 'location' | 'container' = 'location';
-  private draftLocationId = '';
-  private draftContainerId = '';
-  private draftQty = 1;
   private transferMode: 'location' | 'container' = 'location';
   private transferLocId = '';
   private transferContainerId = '';
   private transferQty = 1;
+  private transferring = false;
 
   private get isAdmin(): boolean {
     return this.state.user?.role === 'admin' && !this.state.offlineMode;
@@ -73,14 +67,15 @@ export class SmBulkView extends LitElement {
     );
   }
 
-  private async adjustQty(pool: BulkStock, delta: number): Promise<void> {
-    const next = Math.max(0, pool.quantity + delta);
+  private async setPoolQty(pool: BulkStock, nextQty: number): Promise<void> {
+    const clean = Math.max(0, Math.trunc(nextQty));
+    if (clean === pool.quantity) return;
     try {
       await this.store.client.upsertBulkStock({
         modelId: pool.modelId,
         locationId: pool.locationId,
         containerUnitId: pool.containerUnitId,
-        quantity: next,
+        quantity: clean,
       });
       await this.store.refreshAll();
     } catch (err) {
@@ -88,30 +83,22 @@ export class SmBulkView extends LitElement {
     }
   }
 
-  private async handleAddPool(e: Event): Promise<void> {
-    e.preventDefault();
-    const modelId =
-      this.draftModelId || this.state.models.find((m) => m.trackingMode !== 'serialized')?.id || '';
-    if (!modelId) return;
-    try {
-      await this.store.client.upsertBulkStock({
-        modelId,
-        locationId: this.draftHolderMode === 'location' ? this.draftLocationId || null : null,
-        containerUnitId:
-          this.draftHolderMode === 'container' ? this.draftContainerId || null : null,
-        quantity: this.draftQty,
-      });
-      this.showAdd = false;
-      await this.store.refreshAll();
-      this.emitToast('Bulk stock saved', 'success');
-    } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Save failed', 'error');
-    }
-  }
-
   private async handleTransfer(e: Event): Promise<void> {
     e.preventDefault();
-    if (!this.transferSource) return;
+    if (!this.transferSource || this.transferring) return;
+    const hasDest =
+      this.transferMode === 'location'
+        ? Boolean(this.transferLocId)
+        : Boolean(this.transferContainerId);
+    if (!hasDest) {
+      this.emitToast('Select a destination location or container.', 'error');
+      return;
+    }
+    if (this.transferQty < 1 || this.transferQty > this.transferSource.quantity) {
+      this.emitToast(`Enter a quantity between 1 and ${this.transferSource.quantity}.`, 'error');
+      return;
+    }
+    this.transferring = true;
     try {
       await this.store.client.transferBulkStock({
         sourceBulkStockId: this.transferSource.id,
@@ -122,18 +109,19 @@ export class SmBulkView extends LitElement {
       });
       this.transferSource = null;
       await this.store.refreshAll();
-      this.emitToast('Transferred bulk stock', 'success');
+      this.emitToast('Transferred stock', 'success');
     } catch (err) {
       this.emitToast(err instanceof Error ? err.message : 'Transfer failed', 'error');
+    } finally {
+      this.transferring = false;
     }
   }
 
   protected override render() {
     const s = this.state;
     const modelById = new Map(s.models.map((m) => [m.id, m]));
-    const locById = new Map(s.locations.map((l) => [l.id, l.name]));
     const unitById = new Map(s.units.map((u) => [u.id, u]));
-    const bulkModels = s.models.filter((m) => m.trackingMode !== 'serialized');
+    const containerModelIds = new Set(s.models.filter((m) => m.isContainer).map((m) => m.id));
     const totalsByModel = new Map<string, { qty: number; pools: number }>();
     for (const pool of s.bulkStock) {
       const cur = totalsByModel.get(pool.modelId) ?? { qty: 0, pools: 0 };
@@ -146,6 +134,26 @@ export class SmBulkView extends LitElement {
         modelById.get(b.modelId)?.name ?? b.modelId,
       ),
     );
+    const transferDestValid =
+      this.transferSource !== null &&
+      this.transferQty >= 1 &&
+      this.transferQty <= this.transferSource.quantity &&
+      (this.transferMode === 'location'
+        ? Boolean(this.transferLocId)
+        : Boolean(this.transferContainerId));
+
+    const containerUnits = s.units.filter(
+      (u) =>
+        u.id !== this.transferSource?.containerUnitId &&
+        u.status !== 'retired' &&
+        containerModelIds.has(u.modelId),
+    );
+    const targetContainers =
+      containerUnits.length > 0
+        ? containerUnits
+        : s.units.filter(
+            (u) => u.id !== this.transferSource?.containerUnitId && u.status !== 'retired',
+          );
 
     return html`
       <div
@@ -163,16 +171,9 @@ export class SmBulkView extends LitElement {
             ? html`<button
                 type="button"
                 class="btn btn-primary btn-sm"
-                @click=${() => {
-                  this.draftModelId = bulkModels[0]?.id ?? '';
-                  this.draftHolderMode = 'location';
-                  this.draftLocationId = s.locations[0]?.id ?? '';
-                  this.draftContainerId = '';
-                  this.draftQty = 1;
-                  this.showAdd = true;
-                }}
+                @click=${() => (this.showAdd = true)}
               >
-                + Add / Set Stock Pool
+                + Add / Adjust Stock Pool
               </button>`
             : ''
         }
@@ -185,7 +186,7 @@ export class SmBulkView extends LitElement {
               <th scope="col">Model</th>
               <th scope="col">Type</th>
               <th scope="col">Location / Container</th>
-              <th scope="col">Quantity</th>
+              <th scope="col" class="qty-cell">Quantity</th>
               ${this.isAdmin ? html`<th scope="col">Actions</th>` : ''}
             </tr>
           </thead>
@@ -194,7 +195,7 @@ export class SmBulkView extends LitElement {
               const m = modelById.get(pool.modelId);
               const totals = totalsByModel.get(pool.modelId);
               const holder = pool.locationId
-                ? (locById.get(pool.locationId) ?? pool.locationId)
+                ? formatLocationPath(pool.locationId, s.locations)
                 : pool.containerUnitId
                   ? `Container: ${unitById.get(pool.containerUnitId)?.name ?? unitById.get(pool.containerUnitId)?.assetTag ?? pool.containerUnitId}`
                   : 'Unassigned';
@@ -234,7 +235,23 @@ export class SmBulkView extends LitElement {
                     </span>
                   </td>
                   <td>${holder}</td>
-                  <td class="tabular"><strong>${pool.quantity}</strong></td>
+                  <td class="tabular qty-cell">
+                    ${
+                      this.isAdmin
+                        ? html`<input
+                            class="input tabular qty-inline"
+                            type="number"
+                            min="0"
+                            aria-label="Quantity for ${m?.name ?? pool.modelId}"
+                            .value=${String(pool.quantity)}
+                            @change=${(e: Event) => {
+                              const val = Number((e.target as HTMLInputElement).value);
+                              if (!Number.isNaN(val)) void this.setPoolQty(pool, val);
+                            }}
+                          />`
+                        : html`<strong>${pool.quantity}</strong>`
+                    }
+                  </td>
                   ${
                     this.isAdmin
                       ? html`<td>
@@ -243,7 +260,8 @@ export class SmBulkView extends LitElement {
                               type="button"
                               class="btn btn-sm"
                               aria-label="Decrease quantity"
-                              @click=${() => void this.adjustQty(pool, -1)}
+                              ?disabled=${pool.quantity <= 0}
+                              @click=${() => void this.setPoolQty(pool, pool.quantity - 1)}
                             >
                               −1
                             </button>
@@ -251,13 +269,14 @@ export class SmBulkView extends LitElement {
                               type="button"
                               class="btn btn-sm"
                               aria-label="Increase quantity"
-                              @click=${() => void this.adjustQty(pool, 1)}
+                              @click=${() => void this.setPoolQty(pool, pool.quantity + 1)}
                             >
                               +1
                             </button>
                             <button
                               type="button"
                               class="btn btn-sm"
+                              ?disabled=${pool.quantity <= 0}
                               @click=${() => {
                                 this.transferSource = pool;
                                 this.transferQty = Math.min(1, pool.quantity);
@@ -288,93 +307,15 @@ export class SmBulkView extends LitElement {
         </table>
       </div>
 
-      <sm-modal
-        heading="Add / Set Bulk Stock Pool"
+      <sm-bulk-pool-modal
+        .store=${this.store}
+        .state=${s}
         ?open=${this.showAdd}
         @sm-close=${() => (this.showAdd = false)}
-      >
-        <form
-          id="bulk-add-form"
-          style="display:flex;flex-direction:column;gap:0.75rem"
-          @submit=${this.handleAddPool}
-        >
-          <sm-model-picker
-            label="Bulk / Consumable Model"
-            .models=${bulkModels}
-            .value=${this.draftModelId}
-            .allowEmpty=${false}
-            @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
-              this.draftModelId = e.detail.value ?? '';
-            }}
-          ></sm-model-picker>
-          <div style="display:flex;gap:1rem;font-size:0.88rem">
-            <label style="display:inline-flex;align-items:center;gap:0.35rem;cursor:pointer">
-              <input
-                type="radio"
-                name="add-pool-mode"
-                .checked=${this.draftHolderMode === 'location'}
-                @change=${() => (this.draftHolderMode = 'location')}
-              />
-              Storage Location
-            </label>
-            <label style="display:inline-flex;align-items:center;gap:0.35rem;cursor:pointer">
-              <input
-                type="radio"
-                name="add-pool-mode"
-                .checked=${this.draftHolderMode === 'container'}
-                @change=${() => (this.draftHolderMode = 'container')}
-              />
-              Inside Container
-            </label>
-          </div>
-          ${
-            this.draftHolderMode === 'location'
-              ? html`
-                  <sm-location-picker
-                    label="Storage Location"
-                    .locations=${s.locations}
-                    .value=${this.draftLocationId}
-                    @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
-                      this.draftLocationId = e.detail.value ?? '';
-                    }}
-                  ></sm-location-picker>
-                `
-              : html`
-                  <sm-unit-picker
-                    label="Container Unit"
-                    .units=${s.units}
-                    .models=${s.models}
-                    containers-first
-                    .value=${this.draftContainerId}
-                    @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
-                      this.draftContainerId = e.detail.value ?? '';
-                    }}
-                  ></sm-unit-picker>
-                `
-          }
-          <div class="field">
-            <label for="b-qty">Quantity</label>
-            <input
-              id="b-qty"
-              class="input tabular"
-              type="number"
-              min="0"
-              required
-              .value=${String(this.draftQty)}
-              @input=${(e: Event) => {
-                this.draftQty = Math.max(0, Number((e.target as HTMLInputElement).value) || 0);
-              }}
-            />
-          </div>
-        </form>
-        <div slot="footer">
-          <button type="button" class="btn" @click=${() => (this.showAdd = false)}>Cancel</button>
-          <button type="submit" form="bulk-add-form" class="btn btn-primary">Save Pool</button>
-        </div>
-      </sm-modal>
+      ></sm-bulk-pool-modal>
 
       <sm-modal
-        heading="Transfer Bulk Stock"
+        heading="Transfer Stock"
         ?open=${this.transferSource !== null}
         @sm-close=${() => (this.transferSource = null)}
       >
@@ -390,7 +331,7 @@ export class SmBulkView extends LitElement {
                 <strong>
                   ${
                     this.transferSource.locationId
-                      ? (locById.get(this.transferSource.locationId) ?? 'Location')
+                      ? formatLocationPath(this.transferSource.locationId, s.locations)
                       : this.transferSource.containerUnitId
                         ? `Container: ${unitById.get(this.transferSource.containerUnitId)?.name ?? unitById.get(this.transferSource.containerUnitId)?.assetTag ?? 'Container'}`
                         : 'Unassigned'
@@ -418,7 +359,10 @@ export class SmBulkView extends LitElement {
               required
               .value=${String(this.transferQty)}
               @input=${(e: Event) => {
-                this.transferQty = Math.max(1, Number((e.target as HTMLInputElement).value) || 1);
+                this.transferQty = Math.max(
+                  1,
+                  Math.trunc(Number((e.target as HTMLInputElement).value) || 1),
+                );
               }}
             />
           </div>
@@ -457,7 +401,7 @@ export class SmBulkView extends LitElement {
               : html`
                   <sm-unit-picker
                     label="Target Container"
-                    .units=${s.units.filter((u) => u.id !== this.transferSource?.containerUnitId)}
+                    .units=${targetContainers}
                     .models=${s.models}
                     containers-first
                     .value=${this.transferContainerId}
@@ -467,12 +411,27 @@ export class SmBulkView extends LitElement {
                   ></sm-unit-picker>
                 `
           }
+          ${
+            !transferDestValid
+              ? html`<div class="inline-error">
+                  Select a target ${this.transferMode === 'location' ? 'location' : 'container'} and
+                  valid quantity to transfer.
+                </div>`
+              : ''
+          }
         </form>
         <div slot="footer">
           <button type="button" class="btn" @click=${() => (this.transferSource = null)}>
             Cancel
           </button>
-          <button type="submit" form="bulk-tx-form" class="btn btn-primary">Transfer</button>
+          <button
+            type="submit"
+            form="bulk-tx-form"
+            class="btn btn-primary"
+            ?disabled=${!transferDestValid || this.transferring}
+          >
+            ${this.transferring ? 'Transferring…' : 'Transfer'}
+          </button>
         </div>
       </sm-modal>
     `;

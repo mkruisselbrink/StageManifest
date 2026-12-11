@@ -12,6 +12,7 @@ import { formatCents, type MountKind } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
+import { getDefaultHomeLocationId, rememberLastLocationId } from '../location-helpers.js';
 
 const addUnitCss = css`
   .form-grid {
@@ -82,7 +83,8 @@ export class SmAddUnitModal extends LitElement {
   private draftPurchaseDate = '';
 
   protected override willUpdate(changed: Map<string, unknown>): void {
-    if ((changed.has('open') || changed.has('defaultModelId')) && this.open) {
+    const justOpened = changed.has('open') && this.open && !changed.get('open');
+    if (justOpened || (changed.has('defaultModelId') && this.open)) {
       const firstSerialized =
         this.defaultModelId ||
         this.state.models.find((m) => m.trackingMode === 'serialized')?.id ||
@@ -94,10 +96,12 @@ export class SmAddUnitModal extends LitElement {
       this.draftSerial = '';
       this.draftParentId = '';
       this.draftMountKind = 'stored';
-      this.draftLocationId = this.state.locations[0]?.id ?? '';
+      this.draftLocationId = getDefaultHomeLocationId(this.state.locations);
       this.draftSupplierId = '';
       this.draftPurchaseCostCents = null;
       this.draftPurchaseDate = '';
+      const det = this.renderRoot.querySelector('details');
+      if (det) det.open = false;
       void this.loadNextTag();
     }
   }
@@ -146,6 +150,9 @@ export class SmAddUnitModal extends LitElement {
           purchaseDate: this.draftPurchaseDate || null,
         });
         createdTags.push(res.unit.assetTag);
+      }
+      if (!this.draftParentId && this.draftLocationId) {
+        rememberLastLocationId(this.draftLocationId);
       }
       this.close();
       await this.store.refreshAll();

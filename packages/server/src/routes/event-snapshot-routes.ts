@@ -23,6 +23,7 @@ import {
   type EventUnitAssignmentRow,
 } from '../http/mappers.js';
 import { HttpError, readJsonBody, sendJson, sendNoContent, type Router } from '../http/router.js';
+import { assertEventPlanMutable } from './event-assignment-guards.js';
 
 /** Idempotently materializes container child rows into `event_items` and `event_unit_assignments`. */
 export function persistMaterializedSnapshot(
@@ -76,6 +77,9 @@ export function persistMaterializedSnapshot(
       item.createdAt,
     );
   }
+  for (const upd of snap.updatedEventItemQuantities) {
+    db.run('UPDATE event_items SET quantity = ? WHERE id = ?', upd.quantity, upd.id);
+  }
   for (const a of snap.newAssignments) {
     db.run(
       `INSERT OR IGNORE INTO event_unit_assignments (
@@ -101,6 +105,7 @@ export function registerEventOverrideRoutes(router: Router): void {
     requireAuth(ctx, 'events:plan_write');
     const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
+    assertEventPlanMutable(ev);
     const body = await readJsonBody<{
       targetUnitId?: string | null;
       targetBulkStockId?: string | null;
@@ -172,6 +177,9 @@ export function registerEventOverrideRoutes(router: Router): void {
 
   router.delete('/api/events/:id/container-overrides/:overrideId', (ctx) => {
     requireAuth(ctx, 'events:plan_write');
+    const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
+    if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
+    assertEventPlanMutable(ev);
     const res = ctx.db.run(
       'DELETE FROM event_container_overrides WHERE id = ? AND event_id = ?',
       ctx.params.overrideId,

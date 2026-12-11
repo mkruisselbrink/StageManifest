@@ -36,6 +36,7 @@ import type {
   RfBandGroup,
   StageEvent,
   Supplier,
+  UnitBindingMode,
   UnitIssue,
   WssProjectExportResult,
 } from '@stagemanifest/core';
@@ -246,6 +247,7 @@ export class StageManifestClient extends ApiTransportBase {
       readonly status?: IssueStatus;
       readonly resolutionNotes?: string;
       readonly severity?: IssueSeverity;
+      readonly markUnitAvailable?: boolean;
     },
   ): Promise<{ readonly issue: UnitIssue }> {
     return this.request('PATCH', `/api/issues/${encodeURIComponent(id)}`, body);
@@ -367,6 +369,7 @@ export class StageManifestClient extends ApiTransportBase {
     body: {
       readonly unitId: string;
       readonly eventItemId?: string;
+      readonly bindingMode?: UnitBindingMode;
       readonly packed?: boolean;
       readonly overrideBlockingIssue?: boolean;
       readonly overrideConflict?: boolean;

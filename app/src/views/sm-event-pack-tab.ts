@@ -23,45 +23,13 @@ import {
   type EventDetailResponse,
 } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import { formatTrackingMode } from '../formatters.js';
 import './sm-event-pack-bulk.js';
 import './sm-event-pack-modals.js';
 import type { PendingPackOverride } from './sm-event-pack-modals.js';
+import { eventPackTabStyles } from './sm-event-pack-tab.css.js';
 import './sm-event-pack-units.js';
-
-const packCss = css`
-  .item-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.6rem;
-    flex-wrap: wrap;
-    padding: 0.55rem 0.7rem;
-    border-bottom: 1px solid var(--sm-border);
-  }
-  .item-row:last-child {
-    border-bottom: none;
-  }
-  .item-row.nested {
-    padding-left: 1.75rem;
-    font-size: 0.86rem;
-    color: var(--sm-text-muted);
-  }
-  .callout {
-    padding: 0.85rem 1rem;
-    border-radius: var(--sm-radius-sm);
-    background: var(--sm-surface-raised);
-    border: 1px solid var(--sm-border);
-    margin-bottom: 0.9rem;
-    font-size: 0.9rem;
-  }
-  @media print {
-    .no-print {
-      display: none !important;
-    }
-  }
-`;
 
 function transitionLabel(from: EventStatus, to: EventStatus): string {
   if (to === 'planned') return 'Back to Planned';
@@ -75,7 +43,7 @@ function transitionLabel(from: EventStatus, to: EventStatus): string {
 
 /** Pack & Return checklist tab for an active event (`<sm-event-pack-tab>`). */
 export class SmEventPackTab extends LitElement {
-  public static override styles = [baseControlStyles, packCss];
+  public static override styles = [baseControlStyles, eventPackTabStyles];
 
   public static override properties = {
     store: { attribute: false },
@@ -86,6 +54,8 @@ export class SmEventPackTab extends LitElement {
     confirmReason: { state: true },
     pendingOverride: { state: true },
     confirmRevertPlanned: { state: true },
+    confirmCancelEvent: { state: true },
+    transitioning: { state: true },
   };
 
   public store!: AppStateStore;
@@ -97,6 +67,8 @@ export class SmEventPackTab extends LitElement {
   private confirmReason = '';
   private pendingOverride: PendingPackOverride | null = null;
   private confirmRevertPlanned = false;
+  private confirmCancelEvent = false;
+  private transitioning = false;
 
   private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
     this.dispatchEvent(
@@ -114,6 +86,8 @@ export class SmEventPackTab extends LitElement {
     markUnreturnedMissing = false,
     deductUnreturnedBulk = false,
   ): Promise<void> {
+    if (this.transitioning) return;
+    this.transitioning = true;
     try {
       await this.store.client.transitionEvent(this.detail.event.id, {
         targetStatus,
@@ -124,6 +98,7 @@ export class SmEventPackTab extends LitElement {
       this.pendingTransition = null;
       this.incompleteItems = [];
       this.confirmRevertPlanned = false;
+      this.confirmCancelEvent = false;
       await this.store.refreshAll();
       this.emitRefresh();
       this.emitToast(`Event moved to ${targetStatus.replace('_', ' ')}`, 'success');
@@ -136,6 +111,8 @@ export class SmEventPackTab extends LitElement {
         return;
       }
       this.emitToast(err instanceof Error ? err.message : 'Transition failed', 'error');
+    } finally {
+      this.transitioning = false;
     }
   }
 
@@ -211,7 +188,11 @@ export class SmEventPackTab extends LitElement {
       await this.runPackAction({ unitId: unit.id, assignmentId: existing?.id, packed: true });
       return;
     }
-    if (canWriteReturnCheckoffs(status) && existing) {
+    if (canWriteReturnCheckoffs(status)) {
+      if (!existing) {
+        this.emitToast(`Unit ${unit.assetTag} is not assigned to this event`, 'error');
+        return;
+      }
       if (!existing.packedAt) {
         this.emitToast(`Unit ${unit.assetTag} was never packed for this event`, 'error');
         return;
@@ -251,6 +232,12 @@ export class SmEventPackTab extends LitElement {
     const nextTransitions = ALLOWED_EVENT_TRANSITIONS[event.status].filter(
       (t) => (t !== 'cancelled' && t !== 'planned') || isAdmin,
     );
+    const isDestructiveOrRevert = (next: EventStatus) =>
+      next === 'cancelled' ||
+      next === 'planned' ||
+      (next === 'packing' && event.status !== 'planned');
+    const primaryTransitions = nextTransitions.filter((t) => !isDestructiveOrRevert(t));
+    const secondaryTransitions = nextTransitions.filter((t) => isDestructiveOrRevert(t));
 
     const bulkItems = items.filter((it) => {
       const m = modelById.get(it.modelId);
@@ -269,33 +256,47 @@ export class SmEventPackTab extends LitElement {
     return html`
       <div style="display:flex;flex-direction:column;gap:1rem">
         <div class="card">
-          <div
-            class="no-print"
-            style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.85rem"
-          >
+          <div class="no-print transition-bar">
             ${
               !s.offlineMode
-                ? nextTransitions.map(
-                    (next) => html`
-                      <button
-                        type="button"
-                        class="btn ${
-                          next === 'cancelled'
-                            ? 'btn-danger'
-                            : next === 'planned' ||
-                                (next === 'packing' && event.status !== 'planned')
-                              ? ''
-                              : 'btn-primary'
-                        } btn-sm"
-                        @click=${() => {
-                          if (next === 'planned') this.confirmRevertPlanned = true;
-                          else void this.handleTransition(next, false);
-                        }}
-                      >
-                        ${transitionLabel(event.status, next)}
-                      </button>
-                    `,
-                  )
+                ? html`
+                    <div class="transition-group">
+                      ${primaryTransitions.map(
+                        (next) => html`
+                          <button
+                            type="button"
+                            class="btn btn-primary btn-sm"
+                            ?disabled=${this.transitioning}
+                            @click=${() => void this.handleTransition(next, false)}
+                          >
+                            ${transitionLabel(event.status, next)}
+                          </button>
+                        `,
+                      )}
+                    </div>
+                    ${
+                      secondaryTransitions.length > 0
+                        ? html`<div class="transition-group">
+                            ${secondaryTransitions.map(
+                              (next) => html`
+                                <button
+                                  type="button"
+                                  class="btn ${next === 'cancelled' ? 'btn-danger' : ''} btn-sm"
+                                  ?disabled=${this.transitioning}
+                                  @click=${() => {
+                                    if (next === 'planned') this.confirmRevertPlanned = true;
+                                    else if (next === 'cancelled') this.confirmCancelEvent = true;
+                                    else void this.handleTransition(next, false);
+                                  }}
+                                >
+                                  ${transitionLabel(event.status, next)}
+                                </button>
+                              `,
+                            )}
+                          </div>`
+                        : ''
+                    }
+                  `
                 : ''
             }
           </div>
@@ -342,7 +343,7 @@ export class SmEventPackTab extends LitElement {
                             <span>
                               ↳ <span class="mono">${cu.assetTag}</span>
                               ${modelById.get(cu.modelId)?.name ?? ''}${cu.name ? ` · ${cu.name}` : ''}
-                              ${excluded ? html`<span class="badge badge-warning">Excluded</span>` : ''}
+                              ${excluded ? html`<span class="badge badge-warn">Excluded</span>` : ''}
                             </span>
                             <span class="tabular">${excluded ? '—' : '×1'}</span>
                           </div>
@@ -430,6 +431,8 @@ export class SmEventPackTab extends LitElement {
         .confirmReason=${this.confirmReason}
         .pendingOverride=${this.pendingOverride}
         ?confirmRevertPlanned=${this.confirmRevertPlanned}
+        ?confirmCancelEvent=${this.confirmCancelEvent}
+        ?busy=${this.transitioning}
         @sm-close-transition=${() => {
           this.pendingTransition = null;
           this.incompleteItems = [];
@@ -471,6 +474,12 @@ export class SmEventPackTab extends LitElement {
         }}
         @sm-confirm-revert=${() => {
           void this.handleTransition('planned', true);
+        }}
+        @sm-close-cancel-event=${() => {
+          this.confirmCancelEvent = false;
+        }}
+        @sm-confirm-cancel-event=${() => {
+          void this.handleTransition('cancelled', true);
         }}
       ></sm-event-pack-modals>
     `;

@@ -35,6 +35,7 @@ import {
   type EventUnitAssignmentRow,
 } from '../http/mappers.js';
 import { HttpError, readJsonBody, sendJson, sendNoContent, type Router } from '../http/router.js';
+import { assertEventPlanMutable } from './event-assignment-guards.js';
 
 /** Registers readiness, waivers, conflicts, WSS project import/export, and offline bundle routes. */
 export function registerEventAnalysisRoutes(router: Router): void {
@@ -83,6 +84,7 @@ export function registerEventAnalysisRoutes(router: Router): void {
     requireAuth(ctx, 'events:plan_write');
     const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
+    assertEventPlanMutable(ev);
     const body = await readJsonBody<{ waivedQuantity?: number; reason?: string }>(ctx.req);
     const qty = Math.max(0, Math.trunc(body.waivedQuantity ?? 0));
     const kind = ctx.params.kind;
@@ -120,6 +122,9 @@ export function registerEventAnalysisRoutes(router: Router): void {
 
   router.delete('/api/events/:id/waivers/:kind', (ctx) => {
     requireAuth(ctx, 'events:plan_write');
+    const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
+    if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
+    assertEventPlanMutable(ev);
     ctx.db.run(
       'DELETE FROM event_requirement_overrides WHERE event_id = ? AND requirement_kind = ?',
       ctx.params.id,
@@ -162,6 +167,7 @@ export function registerEventAnalysisRoutes(router: Router): void {
     requireAuth(ctx, 'events:plan_write');
     const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
+    assertEventPlanMutable(ev);
     const body = await readJsonBody<{
       projectJson?: string;
       mapping?: Record<string, string>;

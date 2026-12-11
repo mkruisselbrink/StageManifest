@@ -194,7 +194,11 @@ export class SmModelDetailView extends LitElement {
 
     return html`
       <div style="margin-bottom:0.5rem">
-        <button type="button" class="btn btn-sm" @click=${() => navigateTo('/catalog')}>
+        <button
+          type="button"
+          class="btn btn-sm"
+          @click=${() => this.guardDiscard(() => navigateTo('/catalog'))}
+        >
           ← Back to Catalog
         </button>
       </div>
@@ -232,6 +236,9 @@ export class SmModelDetailView extends LitElement {
                           type="button"
                           class="btn btn-primary btn-sm"
                           @click=${() => {
+                            if (this.tab === 'units' || this.tab === 'files') {
+                              this.tab = 'overview';
+                            }
                             this.editing = true;
                             this.isDirty = false;
                           }}
@@ -418,17 +425,26 @@ export class SmModelDetailView extends LitElement {
                               ?can-apply=${this.isAdmin}
                               @sm-apply-specs=${async (e: CustomEvent<AcousticProfileSummary>) => {
                                 const sum = e.detail;
-                                await this.store.client.updateModel(model.id, {
-                                  specs: {
-                                    ...model.specs,
-                                    maxSplDb: sum.maxContinuousSpl1mDb,
-                                    coverageH: sum.nominalDispersionDeg.horizontal,
-                                    coverageV: sum.nominalDispersionDeg.vertical,
-                                  },
-                                });
-                                await this.store.refreshAll();
-                                await this.loadModel();
-                                this.emitToast('Applied acoustic specs to model', 'success');
+                                try {
+                                  await this.store.client.updateModel(model.id, {
+                                    specs: {
+                                      ...model.specs,
+                                      maxSplDb: Math.round(sum.maxContinuousSpl1mDb),
+                                      coverage: `${Math.round(sum.nominalDispersionDeg.horizontal)}° × ${Math.round(sum.nominalDispersionDeg.vertical)}°`,
+                                      frequencyRange: `${Math.round(sum.passbandHz.low3dB)}–${Math.round(sum.passbandHz.high3dB)} Hz`,
+                                    },
+                                  });
+                                  await this.store.refreshAll();
+                                  await this.loadModel();
+                                  this.emitToast('Applied acoustic specs to model', 'success');
+                                } catch (err) {
+                                  this.emitToast(
+                                    err instanceof Error
+                                      ? err.message
+                                      : 'Failed to apply acoustic specs',
+                                    'error',
+                                  );
+                                }
                               }}
                             ></sm-speaker-acoustics-card>
                           `

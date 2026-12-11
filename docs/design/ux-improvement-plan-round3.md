@@ -23,6 +23,7 @@ Synthesized from 5 independent fresh-context subagent audits of all **63 Retina 
 ## Execution Phases
 
 ### Phase A — P0 Security, Data Integrity, Timezones & Print Fixes
+
 - `R3-P0-1`: Server `INSTANCE_TIMEZONE` host-local default (`packages/server/src/config.ts`), TZ-aware `datetime-local` helpers (`formatters.ts` / `sm-event-edit-modal.ts`), `timeZoneName: 'short'`, `endAt > startAt` client + server validation (`400`), prevent draft wipe while modal open.
 - `R3-P0-2`: Bulk Stock Add/Set existing-pool detection, `Add (+)` vs `Set exact (=)` mode with live preview, inline row quantity edit, prevent empty-destination & 0-qty Transfer traps (`sm-bulk-view.ts`, `sm-model-units-tab.ts`).
 - `R3-P0-3`: `Cancel Event` `<sm-confirm-dialog danger>` + visual separation of destructive transitions + in-flight transition/override disabled states (`sm-event-pack-tab.ts`, `sm-event-pack-modals.ts`).
@@ -35,6 +36,7 @@ Synthesized from 5 independent fresh-context subagent audits of all **63 Retina 
 - Plus `expand-event.ts` 2nd-container-child quantity fix & `event-items-routes.ts` duplicate-line scan lookup fix.
 
 ### Phase B — Dark Mode WCAG, Offline Mode, Sticky Routes, Combobox & Core A11y
+
 - `R3-P0-5`: Single-source token system (`--sm-accent-fill`, stronger dark borders, placeholder token, `.badge-accent`, `.badge-info`, `.input:disabled`, shared `.link-btn`, `:focus-visible` across buttons/nav/links, `::slotted([slot='footer'])` flex gap in `sm-modal.ts`).
 - `R3-P0-9`: Offline Venue Mode fixes (decouple phase from editability in `sm-event-pack-units.ts` and `sm-event-pack-bulk.ts`; explicit offline readiness/conflicts notice in `sm-event-readiness-panel.ts`).
 - `R3-P0-11`: Unconditional URL query sync in `sm-catalog-view.ts`, `sm-assets-view.ts`, `sm-containers-view.ts`; fix crew `Categories` KPI route + offline gating in `sm-dashboard-view.ts`.
@@ -42,6 +44,7 @@ Synthesized from 5 independent fresh-context subagent audits of all **63 Retina 
 - `R3-P1-2` / `R3-P1-17`: Top-right desktop / bottom-center mobile `<sm-toast>` with auto-clear on modal open.
 
 ### Phase C — Pack Sheet, Pack/Return, Exclusions, Issues, Mobile & Cross-View Consistency
+
 - `R3-P1-1`: 3-section fixed-column Print Pack Sheet (`sm-event-pack-sheet.ts`) with nested container bulk & `EXCLUDED` mounted units, consumable `—` IN, planned container expansion, effective weights/costs, `@page` rules.
 - `R3-P1-2` / `R3-P1-3` / `R3-P1-8`: Bulk source pool `it.source !== 'container_child'` + bin badge + stock cap; Return/Pack green completed states, `Pack + Contents` / `Return + Contents`, `Unassign`, `Remaining only`, accurate return-scan & Snipe-IT QR scan, `409` consequence copy + `Cancel` autofocus + crew `403` missing-items modal + override `activity_logs` entry.
 - `R3-P1-4` / `R3-P1-5`: Single inline Container Exclusions + container bulk + health alerts on Gear List; show/edit pinned units & item notes on Gear List (`sm-event-gear-list.ts`, `sm-event-readiness-panel.ts`).
@@ -51,5 +54,6 @@ Synthesized from 5 independent fresh-context subagent audits of all **63 Retina 
 - Cross-view consistency normalization: unify `Missing` (`badge-danger`), event status badge colors, Title Case enums (`Admin`/`Crew`, `Assigned`/`Pinned`/`Container Child`, `Mic Receiver`, `Male`/`Female`, `Manual (PDF)`), and Rule-of-Two `<sm-combobox>` adoption (Container Move, Location Merge, Apply Kit, Pack Assign, Kit Pin, Model Ports).
 
 ### Phase D — P2 Polish, Real-Mutating CUJs, User Guide & Round 4 Fresh Audit Loop
+
 - Right-aligned numeric/currency columns across tables, stop uppercasing `dB`, wider search tracks, `AH` monogram fix, Catalog Grid/subtitle/segmented toggle cleanup, Dashboard row links & `Bulk & Consumables` label, Crew Settings width cap & single-option photo uploader, duplicate `<datalist>` fix, missing `try/catch` guards.
 - Upgrade CUJ suite so every modal is actually submitted & verified (Location Merge, Bulk Transfer/Add/Inline, Container Move, Enrichment Approve, WSS Export/Import, `Back to Planned`, `Cancel Event` confirm, `N2` conflict & `N4` stray-scan overrides, `Measurement Units` Metric, Change Password, Token Revoke, Photo upload, Assets → Labels handoff, full-page print capture), update `docs/cujs/README.md` & `docs/user-guide.md`, visually inspect all refreshed PNGs, and run a fresh-context Round 4 UX audit!

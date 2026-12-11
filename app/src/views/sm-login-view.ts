@@ -52,15 +52,26 @@ const loginCss = css`
   }
   pre {
     margin: 0.5rem 0 0;
-    padding: 0.5rem;
+    padding: 0.55rem 0.65rem;
     background: var(--sm-bg);
+    border: 1px solid var(--sm-border);
     border-radius: var(--sm-radius-sm);
-    overflow-x: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     font-family: var(--sm-font-mono);
     font-size: 0.78rem;
+    line-height: 1.45;
     color: var(--sm-text);
   }
+  .hint-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 0.5rem;
+  }
 `;
+
+const FIRST_USER_CMD =
+  'npm run cli -- user create --email you@example.com --name "Admin" --role admin --password "..."';
 
 /** Authentication form view emitting `sm-login` with `{ email, password }`. */
 export class SmLoginView extends LitElement {
@@ -72,6 +83,7 @@ export class SmLoginView extends LitElement {
     submitting: { type: Boolean },
     email: { state: true },
     password: { state: true },
+    copiedCmd: { state: true },
   };
 
   public hasUsers = true;
@@ -79,9 +91,23 @@ export class SmLoginView extends LitElement {
   public submitting = false;
   private email = '';
   private password = '';
+  private copiedCmd = false;
+
+  private async copyCommand(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(FIRST_USER_CMD);
+      this.copiedCmd = true;
+      window.setTimeout(() => {
+        this.copiedCmd = false;
+      }, 2000);
+    } catch {
+      this.copiedCmd = false;
+    }
+  }
 
   private handleSubmit(e: Event): void {
     e.preventDefault();
+    if (!this.hasUsers) return;
     this.dispatchEvent(
       new CustomEvent('sm-login', {
         detail: { email: this.email.trim(), password: this.password },
@@ -105,9 +131,17 @@ export class SmLoginView extends LitElement {
               ? html`
                   <div class="hint">
                     <strong>No users configured yet.</strong> Create your first admin account from
-                    the server CLI:
-                    <pre>
-npm run cli -- user create --email you@example.com --name "Admin" --role admin --password "..."</pre>
+                    the server CLI, then refresh this page to sign in:
+                    <pre>${FIRST_USER_CMD}</pre>
+                    <div class="hint-actions">
+                      <button
+                        type="button"
+                        class="btn btn-sm"
+                        @click=${() => void this.copyCommand()}
+                      >
+                        ${this.copiedCmd ? '✓ Copied' : 'Copy command'}
+                      </button>
+                    </div>
                   </div>
                 `
               : ''
@@ -123,6 +157,7 @@ npm run cli -- user create --email you@example.com --name "Admin" --role admin -
                 type="email"
                 autocomplete="username"
                 required
+                ?disabled=${!this.hasUsers || this.submitting}
                 .value=${this.email}
                 @input=${(e: Event) => {
                   this.email = (e.target as HTMLInputElement).value;
@@ -137,13 +172,18 @@ npm run cli -- user create --email you@example.com --name "Admin" --role admin -
                 type="password"
                 autocomplete="current-password"
                 required
+                ?disabled=${!this.hasUsers || this.submitting}
                 .value=${this.password}
                 @input=${(e: Event) => {
                   this.password = (e.target as HTMLInputElement).value;
                 }}
               />
             </div>
-            <button type="submit" class="btn btn-primary" ?disabled=${this.submitting}>
+            <button
+              type="submit"
+              class="btn btn-primary"
+              ?disabled=${!this.hasUsers || this.submitting}
+            >
               ${this.submitting ? 'Signing in…' : 'Sign in'}
             </button>
           </form>

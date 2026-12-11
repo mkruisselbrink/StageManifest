@@ -37,10 +37,16 @@ const modalsCss = css`
   }
   .chk-row {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 0.5rem;
     margin-top: 0.65rem;
     font-size: 0.88rem;
+  }
+  .chk-help {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--sm-text-muted);
+    margin-top: 0.15rem;
   }
 `;
 
@@ -56,6 +62,8 @@ export class SmEventPackModals extends LitElement {
     confirmReason: { type: String },
     pendingOverride: { attribute: false },
     confirmRevertPlanned: { type: Boolean },
+    confirmCancelEvent: { type: Boolean },
+    busy: { type: Boolean },
     markMissing: { state: true },
     deductBulk: { state: true },
   };
@@ -67,6 +75,8 @@ export class SmEventPackModals extends LitElement {
   public confirmReason = '';
   public pendingOverride: PendingPackOverride | null = null;
   public confirmRevertPlanned = false;
+  public confirmCancelEvent = false;
+  public busy = false;
 
   private markMissing = false;
   private deductBulk = false;
@@ -137,8 +147,9 @@ export class SmEventPackModals extends LitElement {
                     if (inc.kind === 'unit') {
                       if (u) {
                         const stateText = isReturnGate ? 'Not returned' : 'Not packed';
+                        const nick = u.name ? ` · ${u.name}` : '';
                         return html`<li>
-                          <strong>${u.assetTag} (${m?.name ?? ''})</strong>: ${stateText}
+                          <strong>${u.assetTag}${nick}</strong> (${m?.name ?? ''}): ${stateText}
                         </li>`;
                       }
                       return html`<li>
@@ -163,11 +174,18 @@ export class SmEventPackModals extends LitElement {
                 <label class="chk-row">
                   <input
                     type="checkbox"
+                    style="margin-top:0.2rem"
                     .checked=${this.markMissing}
                     @change=${(e: Event) =>
                       (this.markMissing = (e.target as HTMLInputElement).checked)}
                   />
-                  Mark unreturned serialized units as Missing
+                  <span>
+                    Mark unreturned serialized units as Missing
+                    <span class="chk-help">
+                      Sets each unreturned unit's status to Missing across inventory until
+                      recovered.
+                    </span>
+                  </span>
                 </label>
               `
             : ''
@@ -178,22 +196,35 @@ export class SmEventPackModals extends LitElement {
                 <label class="chk-row">
                   <input
                     type="checkbox"
+                    style="margin-top:0.2rem"
                     .checked=${this.deductBulk}
                     @change=${(e: Event) =>
                       (this.deductBulk = (e.target as HTMLInputElement).checked)}
                   />
-                  Deduct unreturned bulk items from stock (write off loss)
+                  <span>
+                    Deduct unreturned bulk items from stock (write off loss)
+                    <span class="chk-help">
+                      Permanently subtracts unreturned reusable bulk quantities from their warehouse
+                      or container stock pools.
+                    </span>
+                  </span>
                 </label>
               `
             : ''
         }
         <div slot="footer">
-          <button type="button" class="btn" @click=${() => this.emit('sm-close-transition')}>
+          <button
+            type="button"
+            class="btn"
+            autofocus
+            @click=${() => this.emit('sm-close-transition')}
+          >
             Cancel
           </button>
           <button
             type="button"
             class="btn btn-danger"
+            ?disabled=${this.busy}
             @click=${() =>
               this.emit('sm-confirm-transition', {
                 targetStatus: this.pendingTransition,
@@ -201,7 +232,13 @@ export class SmEventPackModals extends LitElement {
                 deductUnreturnedBulk: this.deductBulk,
               })}
           >
-            Confirm Anyway
+            ${
+              this.busy
+                ? 'Working…'
+                : isReturnGate
+                  ? 'Confirm & Close Event'
+                  : 'Confirm & Mark Packed'
+            }
           </button>
         </div>
       </sm-modal>
@@ -213,12 +250,18 @@ export class SmEventPackModals extends LitElement {
       >
         <p style="margin:0;font-size:0.9rem">${this.pendingOverride?.message ?? ''}</p>
         <div slot="footer">
-          <button type="button" class="btn" @click=${() => this.emit('sm-close-override')}>
+          <button
+            type="button"
+            class="btn"
+            autofocus
+            @click=${() => this.emit('sm-close-override')}
+          >
             Cancel
           </button>
           <button
             type="button"
             class="btn ${this.pendingOverride?.code === 'unplanned_unit_scan' ? 'btn-primary' : 'btn-danger'}"
+            ?disabled=${this.busy}
             @click=${() => this.emit('sm-confirm-override', this.pendingOverride)}
           >
             ${overrideAction}
@@ -234,6 +277,16 @@ export class SmEventPackModals extends LitElement {
         ?open=${this.confirmRevertPlanned}
         @sm-cancel=${() => this.emit('sm-close-revert')}
         @sm-confirm=${() => this.emit('sm-confirm-revert')}
+      ></sm-confirm-dialog>
+
+      <sm-confirm-dialog
+        heading="Cancel Event?"
+        message="Cancelling locks this event's gear list, releases its scheduled gear holds, and moves the event to Cancelled. You can still edit post-show notes afterward."
+        confirm-label="Cancel Event"
+        danger
+        ?open=${this.confirmCancelEvent}
+        @sm-cancel=${() => this.emit('sm-close-cancel-event')}
+        @sm-confirm=${() => this.emit('sm-confirm-cancel-event')}
       ></sm-confirm-dialog>
     `;
   }

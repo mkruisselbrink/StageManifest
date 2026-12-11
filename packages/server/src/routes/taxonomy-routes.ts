@@ -432,6 +432,32 @@ export function registerTaxonomyRoutes(router: Router): void {
           'Location has assigned units or bulk stock. Pass ?mergeBulkIntoLocationId=<id> to merge before deleting.',
         );
       }
+      // Reparent child locations before deleting so ON DELETE RESTRICT never fails (avoiding cycles).
+      const nowReparent = new Date().toISOString();
+      let childParentId: string | null = existing.parent_location_id;
+      if (mergeInto) {
+        let cursor: string | null = mergeInto;
+        let targetIsDescendant = false;
+        const seen = new Set<string>();
+        while (cursor && !seen.has(cursor)) {
+          seen.add(cursor);
+          if (cursor === id) {
+            targetIsDescendant = true;
+            break;
+          }
+          const parentRow: { parent_location_id: string | null } | undefined = ctx.db.get<{
+            parent_location_id: string | null;
+          }>('SELECT parent_location_id FROM locations WHERE id = ?', cursor);
+          cursor = parentRow?.parent_location_id ?? null;
+        }
+        childParentId = targetIsDescendant ? existing.parent_location_id : mergeInto;
+      }
+      ctx.db.run(
+        'UPDATE locations SET parent_location_id = ?, updated_at = ? WHERE parent_location_id = ?',
+        childParentId,
+        nowReparent,
+        id,
+      );
       ctx.db.run('DELETE FROM locations WHERE id = ?', id);
     });
     sendNoContent(ctx.res);

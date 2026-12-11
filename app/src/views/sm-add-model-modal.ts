@@ -11,6 +11,7 @@ import type { TrackingMode } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
+import { getDefaultHomeLocationId, rememberLastLocationId } from '../location-helpers.js';
 import { navigateTo } from '../router.js';
 
 const addModelCss = css`
@@ -95,7 +96,8 @@ export class SmAddModelModal extends LitElement {
   private initialContainerId = '';
 
   protected override willUpdate(changed: Map<string, unknown>): void {
-    if (changed.has('open') && this.open) {
+    const justOpened = changed.has('open') && this.open && !changed.get('open');
+    if (justOpened) {
       const catId = this.defaultCategoryId || this.state.categories[0]?.id || '';
       const cat = this.state.categories.find((c) => c.id === catId);
       this.draftName = '';
@@ -111,8 +113,10 @@ export class SmAddModelModal extends LitElement {
       this.initialQty = 0;
       this.initialSerial = '';
       this.initialHolderMode = 'location';
-      this.initialLocationId = this.state.locations[0]?.id ?? '';
+      this.initialLocationId = getDefaultHomeLocationId(this.state.locations);
       this.initialContainerId = '';
+      const det = this.renderRoot.querySelector('details');
+      if (det) det.open = false;
     }
   }
 
@@ -145,6 +149,12 @@ export class SmAddModelModal extends LitElement {
 
       const qty = Math.max(0, Math.trunc(this.initialQty));
       if (qty > 0) {
+        if (
+          this.initialLocationId &&
+          (this.draftTrackingMode === 'serialized' || this.initialHolderMode === 'location')
+        ) {
+          rememberLastLocationId(this.initialLocationId);
+        }
         if (this.draftTrackingMode === 'serialized') {
           for (let i = 0; i < qty; i += 1) {
             await this.store.client.createUnit({
@@ -286,6 +296,7 @@ export class SmAddModelModal extends LitElement {
             ></sm-money-input>
             <sm-weight-input
               label="Weight"
+              unit-system=${s.unitSystem}
               .weightGrams=${this.draftWeightGrams}
               @sm-change=${(e: CustomEvent<{ weightGrams: number | null }>) => {
                 this.draftWeightGrams = e.detail.weightGrams;
@@ -418,7 +429,11 @@ export class SmAddModelModal extends LitElement {
             type="button"
             class="btn"
             ?disabled=${this.saving}
-            @click=${() => void this.submitModel(false)}
+            @click=${() => {
+              const form = this.renderRoot.querySelector<HTMLFormElement>('#add-model-form');
+              if (form && !form.reportValidity()) return;
+              void this.submitModel(false);
+            }}
           >
             Save &amp; Stay
           </button>

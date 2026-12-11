@@ -7,10 +7,17 @@
  * address, client/contact info, and crew notes accessible in both workflows.
  */
 
-import { todayIsoDate, type EventKind, type StageEvent } from '@stagemanifest/core';
+import type { EventKind, StageEvent } from '@stagemanifest/core';
 import type { AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
+import {
+  formatEventStatus,
+  formatIsoForDatetimeInput,
+  formatTimezoneShort,
+  parseDatetimeInputInTimezone,
+  todayDateInTimeZone,
+} from '../formatters.js';
 
 const modalCss = css`
   .form-grid {
@@ -18,15 +25,21 @@ const modalCss = css`
     grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
     gap: 0.75rem;
   }
+  .inline-error {
+    color: var(--sm-danger);
+    font-size: 0.82rem;
+    margin-top: 0.45rem;
+  }
+  .locked-note {
+    padding: 0.65rem 0.8rem;
+    border-radius: var(--sm-radius-sm);
+    background: var(--sm-surface-raised);
+    border: 1px solid var(--sm-border);
+    font-size: 0.85rem;
+    color: var(--sm-text-muted);
+    margin-bottom: 0.75rem;
+  }
 `;
-
-function toLocalDatetimeInput(iso: string): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
 
 /** Unified create/edit modal for `StageEvent` metadata, window, contact, and crew notes. */
 export class SmEventEditModal extends LitElement {
@@ -48,6 +61,7 @@ export class SmEventEditModal extends LitElement {
     draftEnd: { state: true },
     draftNotes: { state: true },
     draftCrewNotes: { state: true },
+    validationError: { state: true },
   };
 
   public store!: AppStateStore;
@@ -66,9 +80,22 @@ export class SmEventEditModal extends LitElement {
   private draftEnd = '';
   private draftNotes = '';
   private draftCrewNotes = '';
+  private validationError = '';
+
+  private get activeTimeZone(): string {
+    return this.store?.getSnapshot().instanceTimezone || 'UTC';
+  }
+
+  private get isClosedEvent(): boolean {
+    return this.event?.status === 'returned' || this.event?.status === 'cancelled';
+  }
 
   protected override willUpdate(changed: Map<string, unknown>): void {
-    if ((changed.has('open') || changed.has('event')) && this.open) {
+    const justOpened = changed.has('open') && this.open && !changed.get('open');
+    const switchedEventWhileClosed = changed.has('event') && !this.open;
+    if (justOpened || (switchedEventWhileClosed && this.open)) {
+      this.validationError = '';
+      const tz = this.activeTimeZone;
       if (this.event) {
         const ev = this.event;
         this.draftName = ev.name;
@@ -78,12 +105,12 @@ export class SmEventEditModal extends LitElement {
         this.draftClient = ev.client;
         this.draftContactName = ev.contactName;
         this.draftContactPhone = ev.contactPhone;
-        this.draftStart = toLocalDatetimeInput(ev.startAt);
-        this.draftEnd = toLocalDatetimeInput(ev.endAt);
+        this.draftStart = formatIsoForDatetimeInput(ev.startAt, tz);
+        this.draftEnd = formatIsoForDatetimeInput(ev.endAt, tz);
         this.draftNotes = ev.notes;
         this.draftCrewNotes = ev.crewNotes;
       } else {
-        const today = todayIsoDate();
+        const today = todayDateInTimeZone(tz);
         this.draftName = '';
         this.draftKind = 'gig';
         this.draftVenue = '';
@@ -105,17 +132,39 @@ export class SmEventEditModal extends LitElement {
 
   private async handleSave(e: Event): Promise<void> {
     e.preventDefault();
-    if (!this.draftName.trim() || this.saving) return;
+    if (this.saving) return;
+    if (!this.isClosedEvent && !this.draftName.trim()) return;
+    this.validationError = '';
+
+    const tz = this.activeTimeZone;
+    let startIso = this.event?.startAt ?? new Date().toISOString();
+    let endIso = this.event?.endAt ?? new Date().toISOString();
+    if (!this.isClosedEvent) {
+      if (this.draftStart) startIso = parseDatetimeInputInTimezone(this.draftStart, tz);
+      if (this.draftEnd) endIso = parseDatetimeInputInTimezone(this.draftEnd, tz);
+      if (Date.parse(endIso) <= Date.parse(startIso)) {
+        this.validationError = 'End time must be after start time.';
+        return;
+      }
+    }
+
     this.saving = true;
     try {
-      const startIso = this.draftStart
-        ? new Date(this.draftStart).toISOString()
-        : (this.event?.startAt ?? new Date().toISOString());
-      const endIso = this.draftEnd
-        ? new Date(this.draftEnd).toISOString()
-        : (this.event?.endAt ?? new Date().toISOString());
-
-      if (this.event) {
+      if (this.event && this.isClosedEvent) {
+        await this.store.client.updateEvent(this.event.id, {
+          notes: this.draftNotes,
+          crewNotes: this.draftCrewNotes,
+        });
+        this.close();
+        this.dispatchEvent(new CustomEvent('sm-event-updated', { bubbles: true, composed: true }));
+        this.dispatchEvent(
+          new CustomEvent('sm-toast', {
+            detail: { message: 'Event notes updated', variant: 'success' },
+            bubbles: true,
+            composed: true,
+          }),
+        );
+      } else if (this.event) {
         await this.store.client.updateEvent(this.event.id, {
           name: this.draftName.trim(),
           eventKind: this.draftKind,
@@ -187,108 +236,135 @@ export class SmEventEditModal extends LitElement {
 
   protected override render() {
     const isEdit = this.event !== null;
+    const closed = this.isClosedEvent;
+    const tz = this.activeTimeZone;
+    const tzShort = formatTimezoneShort(tz, this.event ? new Date(this.event.startAt) : new Date());
+    const heading = !isEdit ? 'New Event' : closed ? 'Edit Event Notes' : 'Edit Event';
+
     return html`
-      <sm-modal
-        heading=${isEdit ? 'Edit Event' : 'New Event'}
-        ?open=${this.open}
-        @sm-close=${this.close}
-      >
+      <sm-modal heading=${heading} ?open=${this.open} @sm-close=${this.close}>
         <form id="edit-event-form" @submit=${this.handleSave}>
-          <div class="form-grid">
-            <div class="field">
-              <label for="ev-name">Event Name</label>
-              <input
-                id="ev-name"
-                class="input"
-                required
-                .value=${this.draftName}
-                @input=${(e: Event) => (this.draftName = (e.target as HTMLInputElement).value)}
-              />
-            </div>
-            <div class="field">
-              <label for="ev-kind">Kind</label>
-              <select
-                id="ev-kind"
-                class="select"
-                .value=${this.draftKind}
-                @change=${(e: Event) =>
-                  (this.draftKind = (e.target as HTMLSelectElement).value as EventKind)}
-              >
-                <option value="gig" ?selected=${this.draftKind === 'gig'}>Gig</option>
-                <option value="loan" ?selected=${this.draftKind === 'loan'}>Loan</option>
-                <option value="repair" ?selected=${this.draftKind === 'repair'}>Repair</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="ev-start">Start</label>
-              <input
-                id="ev-start"
-                class="input"
-                type="datetime-local"
-                required
-                .value=${this.draftStart}
-                @input=${(e: Event) => (this.draftStart = (e.target as HTMLInputElement).value)}
-              />
-            </div>
-            <div class="field">
-              <label for="ev-end">End</label>
-              <input
-                id="ev-end"
-                class="input"
-                type="datetime-local"
-                required
-                .value=${this.draftEnd}
-                @input=${(e: Event) => (this.draftEnd = (e.target as HTMLInputElement).value)}
-              />
-            </div>
-            <div class="field">
-              <label for="ev-venue">Venue</label>
-              <input
-                id="ev-venue"
-                class="input"
-                .value=${this.draftVenue}
-                @input=${(e: Event) => (this.draftVenue = (e.target as HTMLInputElement).value)}
-              />
-            </div>
-            <div class="field">
-              <label for="ev-addr">Address</label>
-              <input
-                id="ev-addr"
-                class="input"
-                .value=${this.draftAddress}
-                @input=${(e: Event) => (this.draftAddress = (e.target as HTMLInputElement).value)}
-              />
-            </div>
-            <div class="field">
-              <label for="ev-client">Client</label>
-              <input
-                id="ev-client"
-                class="input"
-                .value=${this.draftClient}
-                @input=${(e: Event) => (this.draftClient = (e.target as HTMLInputElement).value)}
-              />
-            </div>
-            <div class="field">
-              <label for="ev-cname">Contact Name</label>
-              <input
-                id="ev-cname"
-                class="input"
-                .value=${this.draftContactName}
-                @input=${(e: Event) =>
-                  (this.draftContactName = (e.target as HTMLInputElement).value)}
-              />
-            </div>
-            <div class="field">
-              <label for="ev-cphone">Contact Phone</label>
-              <input
-                id="ev-cphone"
-                class="input"
-                .value=${this.draftContactPhone}
-                @input=${(e: Event) =>
-                  (this.draftContactPhone = (e.target as HTMLInputElement).value)}
-              />
-            </div>
-          </div>
+          ${
+            closed && this.event
+              ? html`<div class="locked-note">
+                  This event is <strong>${formatEventStatus(this.event.status)}</strong>. Schedule,
+                  venue, and gear list are locked; you can still update post-show notes.
+                </div>`
+              : html`
+                  <div class="form-grid">
+                    <div class="field">
+                      <label for="ev-name">Event Name</label>
+                      <input
+                        id="ev-name"
+                        class="input"
+                        required
+                        .value=${this.draftName}
+                        @input=${(e: Event) =>
+                          (this.draftName = (e.target as HTMLInputElement).value)}
+                      />
+                    </div>
+                    <div class="field">
+                      <label for="ev-kind">Kind</label>
+                      <select
+                        id="ev-kind"
+                        class="select"
+                        .value=${this.draftKind}
+                        @change=${(e: Event) =>
+                          (this.draftKind = (e.target as HTMLSelectElement).value as EventKind)}
+                      >
+                        <option value="gig" ?selected=${this.draftKind === 'gig'}>Gig</option>
+                        <option value="loan" ?selected=${this.draftKind === 'loan'}>Loan</option>
+                        <option value="repair" ?selected=${this.draftKind === 'repair'}>
+                          Repair
+                        </option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="ev-start">Start (${tzShort})</label>
+                      <input
+                        id="ev-start"
+                        class="input"
+                        type="datetime-local"
+                        required
+                        .value=${this.draftStart}
+                        @input=${(e: Event) => {
+                          this.draftStart = (e.target as HTMLInputElement).value;
+                          this.validationError = '';
+                        }}
+                      />
+                    </div>
+                    <div class="field">
+                      <label for="ev-end">End (${tzShort})</label>
+                      <input
+                        id="ev-end"
+                        class="input"
+                        type="datetime-local"
+                        required
+                        .value=${this.draftEnd}
+                        @input=${(e: Event) => {
+                          this.draftEnd = (e.target as HTMLInputElement).value;
+                          this.validationError = '';
+                        }}
+                      />
+                    </div>
+                    <div class="field">
+                      <label for="ev-venue">Venue</label>
+                      <input
+                        id="ev-venue"
+                        class="input"
+                        .value=${this.draftVenue}
+                        @input=${(e: Event) =>
+                          (this.draftVenue = (e.target as HTMLInputElement).value)}
+                      />
+                    </div>
+                    <div class="field">
+                      <label for="ev-addr">Address</label>
+                      <input
+                        id="ev-addr"
+                        class="input"
+                        .value=${this.draftAddress}
+                        @input=${(e: Event) =>
+                          (this.draftAddress = (e.target as HTMLInputElement).value)}
+                      />
+                    </div>
+                    <div class="field">
+                      <label for="ev-client">Client</label>
+                      <input
+                        id="ev-client"
+                        class="input"
+                        .value=${this.draftClient}
+                        @input=${(e: Event) =>
+                          (this.draftClient = (e.target as HTMLInputElement).value)}
+                      />
+                    </div>
+                    <div class="field">
+                      <label for="ev-cname">Contact Name</label>
+                      <input
+                        id="ev-cname"
+                        class="input"
+                        .value=${this.draftContactName}
+                        @input=${(e: Event) =>
+                          (this.draftContactName = (e.target as HTMLInputElement).value)}
+                      />
+                    </div>
+                    <div class="field">
+                      <label for="ev-cphone">Contact Phone</label>
+                      <input
+                        id="ev-cphone"
+                        class="input"
+                        .value=${this.draftContactPhone}
+                        @input=${(e: Event) =>
+                          (this.draftContactPhone = (e.target as HTMLInputElement).value)}
+                      />
+                    </div>
+                  </div>
+                  ${
+                    this.validationError
+                      ? html`<div class="inline-error" role="alert">${this.validationError}</div>`
+                      : ''
+                  }
+                `
+          }
           <div class="field" style="margin-top:0.75rem">
             <label for="ev-cnotes">Crew Notes (shown on Pack Sheet)</label>
             <textarea
@@ -319,7 +395,7 @@ export class SmEventEditModal extends LitElement {
             class="btn btn-primary"
             ?disabled=${this.saving}
           >
-            ${this.saving ? 'Saving…' : isEdit ? 'Save Event' : 'Create Event'}
+            ${this.saving ? 'Saving…' : closed ? 'Save Notes' : isEdit ? 'Save Event' : 'Create Event'}
           </button>
         </div>
       </sm-modal>

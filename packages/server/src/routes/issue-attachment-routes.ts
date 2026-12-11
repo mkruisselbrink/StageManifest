@@ -211,30 +211,58 @@ export function registerIssueAndAttachmentRoutes(router: Router): void {
       severity?: IssueSeverity;
       status?: IssueStatus;
       resolutionNotes?: string;
+      markUnitAvailable?: boolean;
     }>(ctx.req);
 
     const nextStatus = body.status ?? existing.status;
     const now = new Date().toISOString();
     const resolvedAt = nextStatus === 'resolved' ? (existing.resolved_at ?? now) : null;
 
-    ctx.db.run(
-      `UPDATE unit_issues SET title = ?, description = ?, severity = ?, status = ?,
-       resolved_at = ?, resolution_notes = ? WHERE id = ?`,
-      body.title?.trim() || existing.title,
-      body.description !== undefined ? body.description : existing.description,
-      body.severity ?? existing.severity,
-      nextStatus,
-      resolvedAt,
-      body.resolutionNotes !== undefined ? body.resolutionNotes : existing.resolution_notes,
-      existing.id,
-    );
+    ctx.db.transaction(() => {
+      ctx.db.run(
+        `UPDATE unit_issues SET title = ?, description = ?, severity = ?, status = ?,
+         resolved_at = ?, resolution_notes = ? WHERE id = ?`,
+        body.title?.trim() || existing.title,
+        body.description !== undefined ? body.description : existing.description,
+        body.severity ?? existing.severity,
+        nextStatus,
+        resolvedAt,
+        body.resolutionNotes !== undefined ? body.resolutionNotes : existing.resolution_notes,
+        existing.id,
+      );
 
-    recordActivity(ctx.db, {
-      entityType: 'unit',
-      entityId: existing.unit_id,
-      action: nextStatus === 'resolved' ? 'issue_resolved' : 'issue_updated',
-      principal,
-      summary: `${nextStatus === 'resolved' ? 'Resolved' : 'Updated'} issue: ${existing.title}`,
+      recordActivity(ctx.db, {
+        entityType: 'unit',
+        entityId: existing.unit_id,
+        action: nextStatus === 'resolved' ? 'issue_resolved' : 'issue_updated',
+        principal,
+        summary: `${nextStatus === 'resolved' ? 'Resolved' : 'Updated'} issue: ${existing.title}`,
+      });
+
+      if (nextStatus === 'resolved' && body.markUnitAvailable) {
+        const remainingBlocking = ctx.db.get<{ cnt: number }>(
+          "SELECT COUNT(*) AS cnt FROM unit_issues WHERE unit_id = ? AND status = 'open' AND severity = 'blocking'",
+          existing.unit_id,
+        );
+        const unitRow = ctx.db.get<{ status: string; asset_tag: string }>(
+          'SELECT status, asset_tag FROM asset_units WHERE id = ?',
+          existing.unit_id,
+        );
+        if ((remainingBlocking?.cnt ?? 0) === 0 && unitRow?.status === 'needs_repair') {
+          ctx.db.run(
+            "UPDATE asset_units SET status = 'available', updated_at = ? WHERE id = ?",
+            now,
+            existing.unit_id,
+          );
+          recordActivity(ctx.db, {
+            entityType: 'unit',
+            entityId: existing.unit_id,
+            action: 'status_restored',
+            principal,
+            summary: `Restored unit ${unitRow.asset_tag} to Available after resolving issue`,
+          });
+        }
+      }
     });
 
     const updated = ctx.db.get<UnitIssueRow>(
@@ -286,9 +314,12 @@ export function registerIssueAndAttachmentRoutes(router: Router): void {
   );
 
   router.get('/api/attachments/:id/file', (ctx) => {
-    requireAuth(ctx, 'catalog:read');
+    const principal = requireAuth(ctx, 'catalog:read');
     const row = ctx.db.get<AttachmentRow>('SELECT * FROM attachments WHERE id = ?', ctx.params.id);
     if (!row) throw new HttpError(404, 'not_found', 'Attachment not found.');
+    if (row.kind === 'receipt' && !canViewCosts(principal)) {
+      throw new HttpError(403, 'forbidden', 'Financial receipts require admin access.');
+    }
     const fullPath = path.join(ctx.config.dataDir, 'uploads', row.storage_path);
     if (!fs.existsSync(fullPath)) {
       throw new HttpError(404, 'blob_missing', 'Attachment file is missing on disk.');

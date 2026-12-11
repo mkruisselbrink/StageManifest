@@ -47,6 +47,10 @@ export interface ExpandEventContainersInput {
 export interface MaterializedPackSnapshot {
   readonly newEventItems: readonly EventItem[];
   readonly newAssignments: readonly EventUnitAssignment[];
+  readonly updatedEventItemQuantities: ReadonlyArray<{
+    readonly id: string;
+    readonly quantity: number;
+  }>;
 }
 
 /**
@@ -159,6 +163,7 @@ export function materializeEventPackSnapshot(
   const expanded = expandPlannedEventContainers(input);
   const newEventItems: EventItem[] = [];
   const newAssignments: EventUnitAssignment[] = [];
+  const updatedEventItemQuantities: Array<{ readonly id: string; readonly quantity: number }> = [];
 
   // Group implied child units by (parentEventItemId, modelId) for clean line items.
   const childUnitGroups = new Map<string, ExpandedChildUnit[]>();
@@ -195,6 +200,14 @@ export function materializeEventPackSnapshot(
         notes: '',
         createdAt: nowIso,
       });
+    } else {
+      const existingCount = input.assignments.filter(
+        (a) => a.eventItemId === existingItem.id,
+      ).length;
+      const neededQty = existingCount + group.length;
+      if (neededQty > existingItem.quantity) {
+        updatedEventItemQuantities.push({ id: existingItem.id, quantity: neededQty });
+      }
     }
 
     for (const entry of group) {
@@ -229,5 +242,5 @@ export function materializeEventPackSnapshot(
     });
   }
 
-  return { newEventItems, newAssignments };
+  return { newEventItems, newAssignments, updatedEventItemQuantities };
 }

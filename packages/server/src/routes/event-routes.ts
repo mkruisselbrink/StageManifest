@@ -102,6 +102,11 @@ export function registerEventRoutes(router: Router): void {
     if (!name || !body.startAt || !body.endAt) {
       throw new HttpError(400, 'invalid_input', 'Event name, startAt, and endAt are required.');
     }
+    const startIso = normalizeInstant(body.startAt);
+    const endIso = normalizeInstant(body.endAt);
+    if (endIso <= startIso) {
+      throw new HttpError(400, 'invalid_input', 'Event end time must be after start time.');
+    }
     const id = createId();
     const now = new Date().toISOString();
     ctx.db.run(
@@ -117,8 +122,8 @@ export function registerEventRoutes(router: Router): void {
       body.client ?? '',
       body.contactName ?? '',
       body.contactPhone ?? '',
-      normalizeInstant(body.startAt),
-      normalizeInstant(body.endAt),
+      startIso,
+      endIso,
       body.loadOutAt ? normalizeInstant(body.loadOutAt) : null,
       body.returnAt ? normalizeInstant(body.returnAt) : null,
       body.notes ?? '',
@@ -143,6 +148,38 @@ export function registerEventRoutes(router: Router): void {
     if (!existing) throw new HttpError(404, 'not_found', 'Event not found.');
     const body = await readJsonBody<Record<string, unknown>>(ctx.req);
 
+    const isClosed = existing.status === 'returned' || existing.status === 'cancelled';
+    if (isClosed) {
+      const restrictedKeys = [
+        'name',
+        'eventKind',
+        'venue',
+        'address',
+        'client',
+        'contactName',
+        'contactPhone',
+        'startAt',
+        'endAt',
+        'loadOutAt',
+        'returnAt',
+      ];
+      const touchesLocked = restrictedKeys.some((k) => body[k] !== undefined);
+      if (touchesLocked) {
+        throw new HttpError(
+          409,
+          'event_closed',
+          'Closed events only allow editing notes and crew notes.',
+        );
+      }
+    }
+
+    const nextStart =
+      typeof body.startAt === 'string' ? normalizeInstant(body.startAt) : existing.start_at;
+    const nextEnd = typeof body.endAt === 'string' ? normalizeInstant(body.endAt) : existing.end_at;
+    if (nextEnd <= nextStart) {
+      throw new HttpError(400, 'invalid_input', 'Event end time must be after start time.');
+    }
+
     ctx.db.run(
       `UPDATE events SET
          name = ?, event_kind = ?, venue = ?, address = ?, client = ?,
@@ -156,8 +193,8 @@ export function registerEventRoutes(router: Router): void {
       typeof body.client === 'string' ? body.client : existing.client,
       typeof body.contactName === 'string' ? body.contactName : existing.contact_name,
       typeof body.contactPhone === 'string' ? body.contactPhone : existing.contact_phone,
-      typeof body.startAt === 'string' ? normalizeInstant(body.startAt) : existing.start_at,
-      typeof body.endAt === 'string' ? normalizeInstant(body.endAt) : existing.end_at,
+      nextStart,
+      nextEnd,
       body.loadOutAt !== undefined
         ? body.loadOutAt
           ? normalizeInstant(String(body.loadOutAt))

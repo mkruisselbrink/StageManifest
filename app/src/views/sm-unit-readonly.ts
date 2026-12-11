@@ -18,20 +18,20 @@ import {
 import type { AppStateSnapshot } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
-import { formatMountKind, formatSpecValue } from '../formatters.js';
+import { formatMountKind, formatShortDate, formatSpecValue } from '../formatters.js';
+import { formatLocationPath } from '../location-helpers.js';
 import { navigateTo } from '../router.js';
 
 const roCss = css`
   .kv-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
     gap: 0.75rem 1rem;
   }
   .kv-label {
     font-size: 0.74rem;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.02em;
     color: var(--sm-text-muted);
     margin-bottom: 0.15rem;
   }
@@ -71,7 +71,6 @@ export class SmUnitReadonlyCard extends LitElement {
     const s = this.state;
     const u = this.unit;
     const m = this.model;
-    const loc = s.locations.find((l) => l.id === u.homeLocationId);
     const sup = s.suppliers.find((x) => x.id === u.supplierId);
     const parent = s.units.find((x) => x.id === u.parentUnitId);
     const cat = m ? s.categories.find((c) => c.id === m.categoryId) : null;
@@ -120,7 +119,7 @@ export class SmUnitReadonlyCard extends LitElement {
             </div>
             <div>
               <div class="kv-label">Home Location</div>
-              <div class="kv-val">${loc?.name ?? '—'}</div>
+              <div class="kv-val">${formatLocationPath(u.homeLocationId, s.locations)}</div>
             </div>
             <div>
               <div class="kv-label">Parent Container</div>
@@ -154,17 +153,17 @@ export class SmUnitReadonlyCard extends LitElement {
               <div class="kv-label">Supplier</div>
               <div class="kv-val">${sup?.name ?? '—'}</div>
             </div>
-            <div>
-              <div class="kv-label">Order #</div>
-              <div class="kv-val">${u.orderNumber ?? '—'}</div>
-            </div>
-            <div>
-              <div class="kv-label">Purchase Date</div>
-              <div class="kv-val tabular">${u.purchaseDate ?? '—'}</div>
-            </div>
             ${
               this.isAdmin
                 ? html`
+                    <div>
+                      <div class="kv-label">Order #</div>
+                      <div class="kv-val">${u.orderNumber ?? '—'}</div>
+                    </div>
+                    <div>
+                      <div class="kv-label">Purchase Date</div>
+                      <div class="kv-val tabular">${formatShortDate(u.purchaseDate)}</div>
+                    </div>
                     <div>
                       <div class="kv-label">Purchase Cost</div>
                       <div class="kv-val tabular">

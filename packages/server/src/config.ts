@@ -87,7 +87,8 @@ export function loadServerConfig(
     isHttpsOrigin: publicOrigin.startsWith('https://'),
     clientIpHeader: env.CLIENT_IP_HEADER?.trim().toLowerCase() || null,
     trustedProxyCidrs: parseCidrSource(env.TRUSTED_PROXY_CIDRS),
-    instanceTimezone: env.INSTANCE_TIMEZONE?.trim() || 'UTC',
+    instanceTimezone:
+      env.INSTANCE_TIMEZONE?.trim() || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
     instanceCurrency: env.INSTANCE_CURRENCY?.trim() || 'USD',
     turnaroundBufferHours,
     maxUploadBytes: Math.round(maxUploadMb * 1024 * 1024),

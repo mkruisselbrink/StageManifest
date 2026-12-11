@@ -13,7 +13,12 @@ import { cacheManualUrls, requestPersistentStorage } from '@stagemanifest/pwa/cl
 import type { AppStateSnapshot, AppStateStore, EventDetailResponse } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
-import { formatDateRange, formatEventKind, formatEventStatus } from '../formatters.js';
+import {
+  eventStatusBadgeClass,
+  formatDateRange,
+  formatEventKind,
+  formatEventStatus,
+} from '../formatters.js';
 import { eventDetailStyles } from './sm-event-detail-view.css.js';
 import './sm-event-edit-modal.js';
 import './sm-event-gear-list.js';
@@ -139,6 +144,8 @@ export class SmEventDetailView extends LitElement {
     const { event } = this.detail;
     const s = this.state;
     const isAdmin = s.user?.role === 'admin' && !s.offlineMode;
+    const isClosed = event.status === 'returned' || event.status === 'cancelled';
+    const canEditPlan = isAdmin && !isClosed;
     const isPinned = s.pinnedEventIds.includes(event.id);
 
     return html`
@@ -160,7 +167,9 @@ export class SmEventDetailView extends LitElement {
             <div
               style="display:flex;gap:0.5rem;align-items:center;margin-top:0.3rem;flex-wrap:wrap;font-size:0.88rem"
             >
-              <span class="badge">${formatEventStatus(event.status)}</span>
+              <span class="badge ${eventStatusBadgeClass(event.status)}"
+                >${formatEventStatus(event.status)}</span
+              >
               <span class="badge">${formatEventKind(event.eventKind)}</span>
               <span class="tabular" style="color:var(--sm-text-muted)">
                 ${formatDateRange(event.startAt, event.endAt, s.instanceTimezone)}
@@ -196,20 +205,24 @@ export class SmEventDetailView extends LitElement {
                       class="btn btn-primary btn-sm"
                       @click=${() => (this.showEditEvent = true)}
                     >
-                      Edit Event
+                      ${isClosed ? 'Edit Notes' : 'Edit Event'}
                     </button>
                     ${
                       event.eventKind === 'gig'
                         ? html`
-                            <label class="btn btn-sm" style="cursor:pointer">
-                              Import WSS
-                              <input
-                                type="file"
-                                accept=".json"
-                                style="display:none"
-                                @change=${(e: Event) => void this.handleImportWss(e)}
-                              />
-                            </label>
+                            ${
+                              !isClosed
+                                ? html`<label class="btn btn-sm file-trigger">
+                                    Import WSS
+                                    <input
+                                      type="file"
+                                      accept=".json"
+                                      class="sr-only"
+                                      @change=${(e: Event) => void this.handleImportWss(e)}
+                                    />
+                                  </label>`
+                                : ''
+                            }
                             <button
                               type="button"
                               class="btn btn-sm"
@@ -265,7 +278,7 @@ export class SmEventDetailView extends LitElement {
                     .store=${this.store}
                     .state=${s}
                     .detail=${this.detail}
-                    ?isAdmin=${isAdmin}
+                    ?isAdmin=${canEditPlan}
                     @sm-event-refresh=${() => void this.loadEvent()}
                     @sm-request-remove-item=${(e: CustomEvent<{ itemId: string }>) => {
                       this.confirmRemoveItemId = e.detail.itemId;
@@ -278,7 +291,7 @@ export class SmEventDetailView extends LitElement {
                     .detail=${this.detail}
                     .readiness=${this.readiness}
                     .conflicts=${this.conflicts}
-                    ?isAdmin=${isAdmin}
+                    ?isAdmin=${canEditPlan}
                     @sm-event-refresh=${() => void this.loadEvent()}
                   ></sm-event-readiness-panel>
                 </div>
@@ -318,9 +331,13 @@ export class SmEventDetailView extends LitElement {
           const id = this.confirmRemoveItemId;
           this.confirmRemoveItemId = null;
           if (!id) return;
-          await this.store.client.deleteEventItem(this.eventId, id);
-          await this.loadEvent();
-          this.emitToast('Removed item from event', 'info');
+          try {
+            await this.store.client.deleteEventItem(this.eventId, id);
+            await this.loadEvent();
+            this.emitToast('Removed item from event', 'info');
+          } catch (err) {
+            this.emitToast(err instanceof Error ? err.message : 'Failed to remove item', 'error');
+          }
         }}
       ></sm-confirm-dialog>
     `;

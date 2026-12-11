@@ -313,5 +313,86 @@ describe('expandPlannedEventContainers & idempotent materializeEventPackSnapshot
     );
     expect(snap2.newEventItems).toHaveLength(0);
     expect(snap2.newAssignments).toHaveLength(0);
+    expect(snap2.updatedEventItemQuantities).toHaveLength(0);
+  });
+
+  it('increments container_child event item quantity when a second unit with attached child is assigned', () => {
+    const spk1 = makeUnit('u-spk1', 'm-spk');
+    const bag1 = makeUnit('u-bag1', 'm-bag', { parentUnitId: 'u-spk1', mountKind: 'attached' });
+    const spk2 = makeUnit('u-spk2', 'm-spk');
+    const bag2 = makeUnit('u-bag2', 'm-bag', { parentUnitId: 'u-spk2', mountKind: 'attached' });
+
+    const baseItems: EventItem[] = [
+      {
+        id: 'ei-spk',
+        eventId: 'ev-1',
+        modelId: 'm-spk',
+        quantity: 2,
+        packedQuantity: 0,
+        returnedQuantity: 0,
+        packContainerUnitId: null,
+        source: 'manual',
+        parentEventItemId: null,
+        sourceBulkStockId: null,
+        notes: '',
+        createdAt: '2026-06-01T00:00:00.000Z',
+      },
+    ];
+    const firstAssign: EventUnitAssignment[] = [
+      {
+        id: 'a-spk1',
+        eventId: 'ev-1',
+        eventItemId: 'ei-spk',
+        unitId: 'u-spk1',
+        bindingMode: 'assigned',
+        packContainerUnitId: null,
+        overrideBlockingIssue: false,
+        packedAt: null,
+        returnedAt: null,
+      },
+    ];
+    const snap1 = materializeEventPackSnapshot(
+      {
+        eventId: 'ev-1',
+        eventItems: baseItems,
+        assignments: firstAssign,
+        overrides: [],
+        units: [spk1, bag1, spk2, bag2],
+        bulkStock: [],
+      },
+      '2026-06-05T10:00:00.000Z',
+    );
+    expect(snap1.newEventItems).toHaveLength(1);
+    expect(snap1.newEventItems[0]!.quantity).toBe(1);
+
+    // Assign second speaker with attached bag2 -> existing container_child item should bump to quantity 2
+    const secondAssign: EventUnitAssignment = {
+      id: 'a-spk2',
+      eventId: 'ev-1',
+      eventItemId: 'ei-spk',
+      unitId: 'u-spk2',
+      bindingMode: 'assigned',
+      packContainerUnitId: null,
+      overrideBlockingIssue: false,
+      packedAt: null,
+      returnedAt: null,
+    };
+    const snap2 = materializeEventPackSnapshot(
+      {
+        eventId: 'ev-1',
+        eventItems: [...baseItems, ...snap1.newEventItems],
+        assignments: [...firstAssign, ...snap1.newAssignments, secondAssign],
+        overrides: [],
+        units: [spk1, bag1, spk2, bag2],
+        bulkStock: [],
+      },
+      '2026-06-05T10:05:00.000Z',
+    );
+    expect(snap2.newEventItems).toHaveLength(0);
+    expect(snap2.newAssignments).toHaveLength(1);
+    expect(snap2.newAssignments[0]!.unitId).toBe('u-bag2');
+    expect(snap2.updatedEventItemQuantities).toEqual([
+      { id: snap1.newEventItems[0]!.id, quantity: 2 },
+    ]);
   });
 });

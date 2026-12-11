@@ -39,6 +39,7 @@ export class SmTaxonomyModals extends LitElement {
     draftUrl: { state: true },
     draftContact: { state: true },
     draftNotes: { state: true },
+    draftParentLocationId: { state: true },
     draftSchemaKey: { state: true },
     draftTracking: { state: true },
     mergeTargetId: { state: true },
@@ -54,6 +55,7 @@ export class SmTaxonomyModals extends LitElement {
   private draftUrl = '';
   private draftContact = '';
   private draftNotes = '';
+  private draftParentLocationId = '';
   private draftSchemaKey: SpecSchemaKey | '' = '';
   private draftTracking: TrackingMode = 'serialized';
   private mergeTargetId = '';
@@ -75,6 +77,7 @@ export class SmTaxonomyModals extends LitElement {
         this.draftNotes = t.item.notes;
       } else {
         this.draftNotes = t.item.notes;
+        this.draftParentLocationId = t.item.parentLocationId ?? '';
       }
     }
     if (changed.has('mergeDeleteLocation') && this.mergeDeleteLocation) {
@@ -115,6 +118,7 @@ export class SmTaxonomyModals extends LitElement {
       } else {
         await this.store.client.updateLocation(t.item.id, {
           name: this.draftName.trim(),
+          parentLocationId: this.draftParentLocationId || null,
           notes: this.draftNotes.trim(),
         });
       }
@@ -153,12 +157,56 @@ export class SmTaxonomyModals extends LitElement {
     }
   }
 
+  private getDescendantLocationIds(rootId: string): Set<string> {
+    const blocked = new Set<string>([rootId]);
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const l of this.state.locations) {
+        if (l.parentLocationId && blocked.has(l.parentLocationId) && !blocked.has(l.id)) {
+          blocked.add(l.id);
+          grew = true;
+        }
+      }
+    }
+    return blocked;
+  }
+
   protected override render() {
     const schemaKeys = Object.keys(CATEGORY_SPEC_SCHEMAS) as SpecSchemaKey[];
     const t = this.editTarget;
+    const validParentLocs =
+      t?.kind === 'location'
+        ? (() => {
+            const blocked = this.getDescendantLocationIds(t.item.id);
+            return this.state.locations.filter((l) => !blocked.has(l.id));
+          })()
+        : [];
     const otherLocs = this.mergeDeleteLocation
       ? this.state.locations.filter((l) => l.id !== this.mergeDeleteLocation!.id)
       : [];
+    const mergeImpact = this.mergeDeleteLocation
+      ? {
+          units: this.state.units.filter((u) => u.homeLocationId === this.mergeDeleteLocation!.id)
+            .length,
+          bulk: this.state.bulkStock.filter((b) => b.locationId === this.mergeDeleteLocation!.id)
+            .length,
+          children: this.state.locations.filter(
+            (l) => l.parentLocationId === this.mergeDeleteLocation!.id,
+          ).length,
+        }
+      : { units: 0, bulk: 0, children: 0 };
+    const impactParts = [
+      mergeImpact.units > 0
+        ? `${mergeImpact.units} ${mergeImpact.units === 1 ? 'unit' : 'units'}`
+        : '',
+      mergeImpact.bulk > 0
+        ? `${mergeImpact.bulk} bulk ${mergeImpact.bulk === 1 ? 'pool' : 'pools'}`
+        : '',
+      mergeImpact.children > 0
+        ? `${mergeImpact.children} ${mergeImpact.children === 1 ? 'sub-location' : 'sub-locations'}`
+        : '',
+    ].filter(Boolean);
 
     return html`
       <sm-modal
@@ -255,6 +303,21 @@ export class SmTaxonomyModals extends LitElement {
               : ''
           }
           ${
+            t?.kind === 'location'
+              ? html`
+                  <sm-location-picker
+                    label="Parent Location (optional)"
+                    .locations=${validParentLocs}
+                    .value=${this.draftParentLocationId}
+                    empty-label="— Top-level location —"
+                    @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+                      this.draftParentLocationId = e.detail.value ?? '';
+                    }}
+                  ></sm-location-picker>
+                `
+              : ''
+          }
+          ${
             t && t.kind !== 'category'
               ? html`
                   <div class="field">
@@ -302,26 +365,23 @@ export class SmTaxonomyModals extends LitElement {
           @submit=${this.handleMergeDelete}
         >
           <p style="margin:0;font-size:0.88rem">
-            This location currently holds units or bulk stock. Select a destination location to
-            reassign all units and merge bulk stock pools before deleting it.
+            ${
+              impactParts.length > 0
+                ? html`Deleting <strong>${this.mergeDeleteLocation?.name}</strong> will move
+                    <strong>${impactParts.join(', ')}</strong> into the selected destination
+                    location.`
+                : 'Select a destination location to receive reassigned items before deleting.'
+            }
           </p>
-          <div class="field">
-            <label for="loc-merge-target">Merge into Location</label>
-            <select
-              id="loc-merge-target"
-              class="select"
-              required
-              .value=${this.mergeTargetId}
-              @change=${(e: Event) => (this.mergeTargetId = (e.target as HTMLSelectElement).value)}
-            >
-              ${otherLocs.map(
-                (l) =>
-                  html`<option value=${l.id} ?selected=${l.id === this.mergeTargetId}>
-                    ${l.name}
-                  </option>`,
-              )}
-            </select>
-          </div>
+          <sm-location-picker
+            label="Merge into Location"
+            .locations=${otherLocs}
+            .value=${this.mergeTargetId}
+            .allowEmpty=${false}
+            @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+              this.mergeTargetId = e.detail.value ?? '';
+            }}
+          ></sm-location-picker>
         </form>
         <div slot="footer">
           <button type="button" class="btn" @click=${() => this.emit('sm-close-modals')}>

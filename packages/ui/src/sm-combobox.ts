@@ -371,7 +371,7 @@ export class SmUnitPicker extends SmComboboxBase {
   }
 }
 
-/** First-class searchable Location picker (`<sm-location-picker>`). */
+/** First-class searchable Location picker (`<sm-location-picker>`), sorted hierarchically. */
 export class SmLocationPicker extends SmComboboxBase {
   public static override properties = {
     ...SmComboboxBase.properties,
@@ -379,7 +379,20 @@ export class SmLocationPicker extends SmComboboxBase {
   };
   public locations: readonly Location[] = [];
   protected override getOptions(): readonly ComboboxOption[] {
-    return this.locations.map((l) => ({ id: l.id, label: l.name }));
+    const byId = new Map(this.locations.map((l) => [l.id, l]));
+    return this.locations
+      .map((l) => {
+        const parts: string[] = [];
+        const seen = new Set<string>();
+        let cur: Location | undefined = l;
+        while (cur && !seen.has(cur.id)) {
+          seen.add(cur.id);
+          parts.unshift(cur.name);
+          cur = cur.parentLocationId ? byId.get(cur.parentLocationId) : undefined;
+        }
+        return { id: l.id, label: parts.join(' › ') };
+      })
+      .sort((a, b) => a.label.localeCompare(b.label));
   }
 }
 

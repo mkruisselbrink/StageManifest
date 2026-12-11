@@ -80,6 +80,7 @@ export class SmTaxonomyView extends LitElement {
     draftTracking: { state: true },
     draftUrl: { state: true },
     draftNotes: { state: true },
+    draftParentLocationId: { state: true },
     editTarget: { state: true },
     mergeDeleteLocation: { state: true },
     confirmDeleteEntry: { state: true },
@@ -95,6 +96,7 @@ export class SmTaxonomyView extends LitElement {
   private draftTracking: TrackingMode = 'serialized';
   private draftUrl = '';
   private draftNotes = '';
+  private draftParentLocationId = '';
   private editTarget: TaxonomyEditTarget | null = null;
   private mergeDeleteLocation: Location | null = null;
   private confirmDeleteEntry: { readonly id: string; readonly name: string } | null = null;
@@ -145,12 +147,14 @@ export class SmTaxonomyView extends LitElement {
       } else {
         await this.store.client.createLocation({
           name,
+          parentLocationId: this.draftParentLocationId || null,
           notes: this.draftNotes.trim(),
         });
       }
       this.draftName = '';
       this.draftUrl = '';
       this.draftNotes = '';
+      this.draftParentLocationId = '';
       await this.store.refreshAll();
       this.emitToast(`Added ${name}`, 'success');
     } catch (err) {
@@ -316,6 +320,17 @@ export class SmTaxonomyView extends LitElement {
                                   </div>
                                 `
                               : html`
+                                  <div style="flex:1 1 200px">
+                                    <sm-location-picker
+                                      label="Parent Location (optional)"
+                                      .locations=${s.locations}
+                                      .value=${this.draftParentLocationId}
+                                      empty-label="— Top-level —"
+                                      @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+                                        this.draftParentLocationId = e.detail.value ?? '';
+                                      }}
+                                    ></sm-location-picker>
+                                  </div>
                                   <div class="field" style="flex:1 1 180px">
                                     <label for="tax-notes">Notes</label>
                                     <input
@@ -425,7 +440,10 @@ export class SmTaxonomyView extends LitElement {
                                 const bCount = s.bulkStock.filter(
                                   (b) => b.locationId === loc.id,
                                 ).length;
-                                const inUse = uCount > 0 || bCount > 0;
+                                const childCount = s.locations.filter(
+                                  (c) => c.parentLocationId === loc.id,
+                                ).length;
+                                const inUse = uCount > 0 || bCount > 0 || childCount > 0;
                                 return html`
                                   <tr>
                                     <td
@@ -443,7 +461,11 @@ export class SmTaxonomyView extends LitElement {
                                     <td>${loc.notes || '—'}</td>
                                     <td class="tabular">
                                       ${uCount} ${uCount === 1 ? 'unit' : 'units'} · ${bCount} bulk
-                                      ${bCount === 1 ? 'pool' : 'pools'}
+                                      ${bCount === 1 ? 'pool' : 'pools'}${
+                                        childCount > 0
+                                          ? ` · ${childCount} ${childCount === 1 ? 'sub-location' : 'sub-locations'}`
+                                          : ''
+                                      }
                                     </td>
                                     ${this.renderRowActions(
                                       isAdmin,
