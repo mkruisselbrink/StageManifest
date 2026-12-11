@@ -25,14 +25,13 @@ export const modelOverviewStyles = css`
   }
   .kv-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
     gap: 0.75rem 1.1rem;
   }
   .kv-label {
-    font-size: 0.74rem;
+    font-size: 0.76rem;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.02em;
     color: var(--sm-text-muted);
     margin-bottom: 0.15rem;
   }

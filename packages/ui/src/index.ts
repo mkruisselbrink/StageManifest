@@ -13,6 +13,7 @@ export { SmWeightInput } from './sm-weight-input.js';
 export { SmTagScannerInput } from './sm-tag-scanner-input.js';
 export {
   SmComboboxBase,
+  SmKitPicker,
   SmLocationPicker,
   SmManufacturerPicker,
   SmModelPicker,

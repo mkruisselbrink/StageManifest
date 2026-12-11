@@ -72,10 +72,21 @@ export class SmThumbnail extends LitElement {
   }
 
   private get initials(): string {
-    const words = this.label.trim().split(/\s+/).filter(Boolean);
+    const words = this.label
+      .trim()
+      .split(/\s+/)
+      .filter((w) => /[A-Za-z0-9]/.test(w));
     if (words.length === 0) return 'AV';
-    if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-    return (words[0][0] + words[1][0]).toUpperCase();
+    if (words.length === 1)
+      return (
+        words[0]
+          .replace(/[^A-Za-z0-9]/g, '')
+          .slice(0, 2)
+          .toUpperCase() || 'AV'
+      );
+    const a = words[0].replace(/[^A-Za-z0-9]/g, '')[0] ?? words[0][0];
+    const b = words[1].replace(/[^A-Za-z0-9]/g, '')[0] ?? words[1][0];
+    return `${a}${b}`.toUpperCase();
   }
 
   protected override render() {

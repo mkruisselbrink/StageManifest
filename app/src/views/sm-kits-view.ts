@@ -30,19 +30,6 @@ const kitsCss = css`
   .item-row:last-child {
     border-bottom: none;
   }
-  .link-btn {
-    background: none;
-    border: none;
-    padding: 0;
-    color: var(--sm-accent);
-    cursor: pointer;
-    font: inherit;
-    font-weight: 500;
-    text-align: left;
-  }
-  .link-btn:hover {
-    text-decoration: underline;
-  }
 `;
 
 /** Kits management view (`<sm-kits-view>`). */
@@ -224,9 +211,16 @@ export class SmKitsView extends LitElement {
                           </button>
                           ${
                             pinnedUnit
-                              ? html`<span class="badge mono" title="Pinned unit">
+                              ? html`<button
+                                  type="button"
+                                  class="badge mono"
+                                  style="cursor:pointer"
+                                  title="Open pinned unit"
+                                  @click=${() =>
+                                    navigateTo(`/u/${encodeURIComponent(pinnedUnit.assetTag)}`)}
+                                >
                                   Pin: ${pinnedUnit.assetTag}
-                                </span>`
+                                </button>`
                               : ''
                           }
                         </div>
@@ -383,32 +377,27 @@ export class SmKitsView extends LitElement {
                     ${
                       modelUnits.length > 0
                         ? html`
-                            <select
-                              class="select"
-                              aria-label="Pinned unit for ${m?.name ?? di.modelId}"
-                              style="flex:1 1 160px;padding:0.22rem 0.45rem;font-size:0.8rem"
-                              .value=${di.pinnedUnitId ?? ''}
-                              @change=${(e: Event) => {
-                                const uid = (e.target as HTMLSelectElement).value || null;
-                                this.draftItems = this.draftItems.map((row, i) =>
-                                  i === idx
-                                    ? {
-                                        ...row,
-                                        pinnedUnitId: uid,
-                                        quantity: uid ? 1 : row.quantity,
-                                      }
-                                    : row,
-                                );
-                              }}
-                            >
-                              <option value="">Any unit (unpinned)</option>
-                              ${modelUnits.map(
-                                (u) =>
-                                  html`<option value=${u.id} ?selected=${di.pinnedUnitId === u.id}>
-                                    Pin: ${u.assetTag}${u.name ? ` — ${u.name}` : ''}
-                                  </option>`,
-                              )}
-                            </select>
+                            <div style="flex:1 1 200px">
+                              <sm-unit-picker
+                                .units=${modelUnits}
+                                .models=${s.models}
+                                .value=${di.pinnedUnitId ?? ''}
+                                empty-label="Any unit (unpinned)"
+                                placeholder="Any unit (unpinned)"
+                                @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+                                  const uid = e.detail.value || null;
+                                  this.draftItems = this.draftItems.map((row, i) =>
+                                    i === idx
+                                      ? {
+                                          ...row,
+                                          pinnedUnitId: uid,
+                                          quantity: uid ? 1 : row.quantity,
+                                        }
+                                      : row,
+                                  );
+                                }}
+                              ></sm-unit-picker>
+                            </div>
                           `
                         : ''
                     }

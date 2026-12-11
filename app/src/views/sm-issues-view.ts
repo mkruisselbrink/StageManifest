@@ -6,12 +6,13 @@
  * filters, clickable unit/model labels, and affected upcoming events.
  */
 
-import type { IssueSeverity } from '@stagemanifest/core';
+import type { IssueSeverity, UnitIssue } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
 import { formatShortDate } from '../formatters.js';
 import { navigateTo } from '../router.js';
+import './sm-issue-resolve-modal.js';
 
 interface AffectedEventRef {
   readonly id: string;
@@ -21,19 +22,6 @@ interface AffectedEventRef {
 }
 
 const issuesCss = css`
-  .link-btn {
-    background: none;
-    border: none;
-    padding: 0;
-    color: var(--sm-accent);
-    cursor: pointer;
-    font: inherit;
-    font-weight: 600;
-    text-align: left;
-  }
-  .link-btn:hover {
-    text-decoration: underline;
-  }
   .filter-bar {
     display: flex;
     gap: 0.45rem;
@@ -52,6 +40,7 @@ export class SmIssuesView extends LitElement {
     statusFilter: { state: true },
     affectedEventsByUnitId: { state: true },
     showCreate: { state: true },
+    resolvingIssue: { state: true },
     draftUnitId: { state: true },
     draftTitle: { state: true },
     draftSeverity: { state: true },
@@ -60,9 +49,10 @@ export class SmIssuesView extends LitElement {
 
   public store!: AppStateStore;
   public state!: AppStateSnapshot;
-  private statusFilter: 'open' | 'resolved' | 'all' = 'all';
+  private statusFilter: 'open' | 'resolved' | 'all' = 'open';
   private affectedEventsByUnitId: Readonly<Record<string, readonly AffectedEventRef[]>> = {};
   private showCreate = false;
+  private resolvingIssue: UnitIssue | null = null;
   private draftUnitId = '';
   private draftTitle = '';
   private draftSeverity: IssueSeverity = 'warning';
@@ -213,6 +203,13 @@ export class SmIssuesView extends LitElement {
                           </div>`
                         : ''
                     }
+                    ${
+                      iss.resolutionNotes
+                        ? html`<div style="font-size:0.8rem;color:var(--sm-success)">
+                            Resolution: ${iss.resolutionNotes}
+                          </div>`
+                        : ''
+                    }
                   </td>
                   <td>
                     <span
@@ -220,7 +217,7 @@ export class SmIssuesView extends LitElement {
                         iss.severity === 'blocking'
                           ? 'badge-danger'
                           : iss.severity === 'warning'
-                            ? 'badge-warning'
+                            ? 'badge-warn'
                             : ''
                       }"
                     >
@@ -234,9 +231,7 @@ export class SmIssuesView extends LitElement {
                     </span>
                   </td>
                   <td>
-                    <span
-                      class="badge ${iss.status === 'resolved' ? 'badge-success' : 'badge-warning'}"
-                    >
+                    <span class="badge ${iss.status === 'resolved' ? 'badge-ok' : 'badge-warn'}">
                       ${iss.status === 'resolved' ? 'Resolved' : 'Open'}
                     </span>
                   </td>
@@ -268,23 +263,45 @@ export class SmIssuesView extends LitElement {
                   </td>
                   <td>
                     ${
-                      iss.status === 'open' && !s.offlineMode
-                        ? html`<button
-                            type="button"
-                            class="btn btn-sm"
-                            @click=${async () => {
-                              await this.store.client.updateIssue(iss.id, { status: 'resolved' });
-                              await this.store.refreshAll();
-                              await this.loadAffectedEvents();
-                              this.emitToast('Issue marked resolved', 'success');
-                            }}
-                          >
-                            Resolve
-                          </button>`
+                      !s.offlineMode
+                        ? iss.status === 'open'
+                          ? html`<button
+                              type="button"
+                              class="btn btn-sm"
+                              @click=${() => (this.resolvingIssue = iss)}
+                            >
+                              Resolve
+                            </button>`
+                          : html`<button
+                              type="button"
+                              class="btn btn-sm"
+                              @click=${async () => {
+                                try {
+                                  await this.store.client.updateIssue(iss.id, { status: 'open' });
+                                  await this.store.refreshAll();
+                                  await this.loadAffectedEvents();
+                                  this.emitToast('Issue reopened', 'info');
+                                } catch (err) {
+                                  this.emitToast(
+                                    err instanceof Error ? err.message : 'Failed to reopen issue',
+                                    'error',
+                                  );
+                                }
+                              }}
+                            >
+                              Reopen
+                            </button>`
                         : '—'
                     }
                   </td>
                 </tr>
+                <sm-issue-resolve-modal
+                  .store=${this.store}
+                  .state=${s}
+                  .issue=${this.resolvingIssue}
+                  @sm-close=${() => (this.resolvingIssue = null)}
+                  @sm-issue-resolved=${() => void this.loadAffectedEvents()}
+                ></sm-issue-resolve-modal>
               `;
             })}
             ${
@@ -366,6 +383,13 @@ export class SmIssuesView extends LitElement {
           <button type="submit" form="issue-form" class="btn btn-primary">Submit Issue</button>
         </div>
       </sm-modal>
+      <sm-issue-resolve-modal
+        .store=${this.store}
+        .state=${s}
+        .issue=${this.resolvingIssue}
+        @sm-close=${() => (this.resolvingIssue = null)}
+        @sm-issue-resolved=${() => void this.loadAffectedEvents()}
+      ></sm-issue-resolve-modal>
     `;
   }
 }

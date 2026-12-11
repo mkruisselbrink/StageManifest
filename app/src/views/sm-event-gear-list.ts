@@ -3,77 +3,21 @@
 
 /**
  * Event Plan Gear List panel (`<sm-event-gear-list>`) with equipment picker,
- * empty-default Apply Kit control, inline quantity adjustment, confirmed removal,
- * and expandable inline Container Child Exclusion disclosures directly beneath
- * pinned rack/container items.
+ * searchable Apply Kit picker, inline quantity & notes editing, specific unit
+ * pinning, and unified inline Container Child (units + bulk) Exclusions.
  */
 
 import type { AppStateSnapshot, AppStateStore, EventDetailResponse } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
-import { css, html, LitElement } from 'lit';
-import { formatItemSource, formatUnitStatus } from '../formatters.js';
+import { html, LitElement } from 'lit';
+import { formatItemSource } from '../formatters.js';
 import { navigateTo } from '../router.js';
+import { renderGearContainerChildren } from './sm-event-gear-children.js';
+import { gearListStyles } from './sm-event-gear-list.css.js';
 
-const gearListCss = css`
-  .item-row {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    padding: 0.55rem 0;
-    border-bottom: 1px solid var(--sm-border);
-  }
-  .item-row:last-child {
-    border-bottom: none;
-  }
-  .item-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-  }
-  .link-btn {
-    background: none;
-    border: none;
-    padding: 0;
-    color: var(--sm-accent);
-    cursor: pointer;
-    font: inherit;
-    font-weight: 500;
-    text-align: left;
-  }
-  .link-btn:hover {
-    text-decoration: underline;
-  }
-  details.child-box {
-    margin-left: 0.45rem;
-    font-size: 0.82rem;
-    color: var(--sm-text-muted);
-  }
-  details.child-box summary {
-    cursor: pointer;
-    font-weight: 500;
-  }
-  .child-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.3rem;
-    margin-top: 0.35rem;
-    padding-left: 0.55rem;
-    border-left: 2px solid var(--sm-border);
-  }
-  .child-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.45rem;
-    color: var(--sm-text);
-  }
-`;
-
-/** Event Gear List card with inline container child exclusions (`<sm-event-gear-list>`). */
+/** Event Gear List card with unit pinning, notes, and inline container exclusions. */
 export class SmEventGearList extends LitElement {
-  public static override styles = [baseControlStyles, gearListCss];
+  public static override styles = [baseControlStyles, gearListStyles];
 
   public static override properties = {
     store: { attribute: false },
@@ -83,6 +27,9 @@ export class SmEventGearList extends LitElement {
     pickModelId: { state: true },
     pickQty: { state: true },
     pickKitId: { state: true },
+    pinningItemId: { state: true },
+    editingNoteItemId: { state: true },
+    draftNote: { state: true },
   };
 
   public store!: AppStateStore;
@@ -93,6 +40,9 @@ export class SmEventGearList extends LitElement {
   private pickModelId = '';
   private pickQty = 1;
   private pickKitId = '';
+  private pinningItemId: string | null = null;
+  private editingNoteItemId: string | null = null;
+  private draftNote = '';
 
   private emitRefresh(): void {
     this.dispatchEvent(new CustomEvent('sm-event-refresh', { bubbles: true, composed: true }));
@@ -136,10 +86,108 @@ export class SmEventGearList extends LitElement {
     }
   }
 
+  private async updateQty(itemId: string, quantity: number): Promise<void> {
+    try {
+      await this.store.client.updateEventItem(this.detail.event.id, itemId, { quantity });
+      this.emitRefresh();
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Failed to update quantity', 'error');
+    }
+  }
+
+  private async saveNote(itemId: string): Promise<void> {
+    try {
+      await this.store.client.updateEventItem(this.detail.event.id, itemId, {
+        notes: this.draftNote.trim(),
+      });
+      this.editingNoteItemId = null;
+      this.emitRefresh();
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Failed to save note', 'error');
+    }
+  }
+
+  private async pinUnit(itemId: string, unitId: string): Promise<void> {
+    if (!unitId) return;
+    try {
+      await this.store.client.addEventAssignment(this.detail.event.id, {
+        unitId,
+        eventItemId: itemId,
+        bindingMode: 'pinned',
+      });
+      this.pinningItemId = null;
+      this.emitRefresh();
+      this.emitToast('Pinned unit to gear line', 'success');
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Failed to pin unit', 'error');
+    }
+  }
+
+  private async unpinAssignment(assignmentId: string): Promise<void> {
+    try {
+      await this.store.client.deleteEventAssignment(this.detail.event.id, assignmentId);
+      this.emitRefresh();
+      this.emitToast('Unpinned unit', 'info');
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Failed to unpin unit', 'error');
+    }
+  }
+
+  private async toggleUnitExclusion(
+    unitId: string,
+    assetTag: string,
+    existingOvId?: string,
+  ): Promise<void> {
+    try {
+      if (existingOvId) {
+        await this.store.client.deleteContainerOverride(this.detail.event.id, existingOvId);
+        this.emitToast(`Included ${assetTag} in pack list`, 'info');
+      } else {
+        await this.store.client.setContainerOverride(this.detail.event.id, {
+          targetUnitId: unitId,
+          action: 'exclude',
+          reason: 'Excluded for this event',
+        });
+        this.emitToast(`Excluded ${assetTag} for this event`, 'info');
+      }
+      this.emitRefresh();
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Failed to update exclusion', 'error');
+    }
+  }
+
+  private async toggleBulkExclusion(
+    bulkId: string,
+    label: string,
+    existingOvId?: string,
+  ): Promise<void> {
+    try {
+      if (existingOvId) {
+        await this.store.client.deleteContainerOverride(this.detail.event.id, existingOvId);
+        this.emitToast(`Included ${label} in pack list`, 'info');
+      } else {
+        await this.store.client.setContainerOverride(this.detail.event.id, {
+          targetBulkStockId: bulkId,
+          action: 'exclude',
+          reason: 'Excluded for this event',
+        });
+        this.emitToast(`Excluded ${label} for this event`, 'info');
+      }
+      this.emitRefresh();
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Failed to update exclusion', 'error');
+    }
+  }
+
   protected override render() {
     const s = this.state;
-    const { event, items, assignments, containerOverrides } = this.detail;
+    const { items, assignments, containerOverrides } = this.detail;
     const modelById = new Map(s.models.map((m) => [m.id, m]));
+    const unitById = new Map(s.units.map((u) => [u.id, u]));
+    const assignedUnitIds = new Set(assignments.map((a) => a.unitId));
+    const blockingUnitIds = new Set(
+      s.issues.filter((i) => i.status === 'open' && i.severity === 'blocking').map((i) => i.unitId),
+    );
 
     return html`
       <div class="card">
@@ -180,23 +228,18 @@ export class SmEventGearList extends LitElement {
                 ${
                   s.kits.length > 0
                     ? html`
-                        <div style="display:flex;gap:0.45rem;margin-bottom:0.75rem">
-                          <select
-                            class="select"
-                            aria-label="Apply kit"
+                        <div
+                          style="display:grid;grid-template-columns:1fr auto;gap:0.45rem;margin-bottom:0.75rem;align-items:end"
+                        >
+                          <sm-kit-picker
+                            .kits=${s.kits}
                             .value=${this.pickKitId}
-                            @change=${(e: Event) => {
-                              this.pickKitId = (e.target as HTMLSelectElement).value;
+                            placeholder="Apply a gear kit…"
+                            empty-label="— Select kit —"
+                            @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+                              this.pickKitId = e.detail.value ?? '';
                             }}
-                          >
-                            <option value="">— Apply a gear kit… —</option>
-                            ${s.kits.map(
-                              (k) =>
-                                html`<option value=${k.id} ?selected=${k.id === this.pickKitId}>
-                                  ${k.name}
-                                </option>`,
-                            )}
-                          </select>
+                          ></sm-kit-picker>
                           <button
                             type="button"
                             class="btn"
@@ -215,15 +258,36 @@ export class SmEventGearList extends LitElement {
         }
         ${items.map((it) => {
           const m = modelById.get(it.modelId);
-          const pinnedUnitIds = assignments
-            .filter((a) => a.eventItemId === it.id)
-            .map((a) => a.unitId);
-          const inlineChildren = s.units.filter(
-            (u) => u.parentUnitId && pinnedUnitIds.includes(u.parentUnitId),
+          const isSerialized = !m || m.trackingMode === 'serialized';
+          const lineAssignments = assignments.filter((a) => a.eventItemId === it.id);
+          const pinnedUnitIds = lineAssignments.map((a) => a.unitId);
+
+          // For single-unit container models not yet pinned, preview its contents too
+          const modelUnits = s.units.filter(
+            (u) => u.modelId === it.modelId && u.status !== 'retired',
           );
-          const excludedCount = inlineChildren.filter((cu) =>
-            containerOverrides.some((o) => o.action === 'exclude' && o.targetUnitId === cu.id),
-          ).length;
+          const effectiveContainerIds =
+            pinnedUnitIds.length > 0
+              ? pinnedUnitIds
+              : m?.isContainer && modelUnits.length === 1
+                ? [modelUnits[0]!.id]
+                : [];
+          const inlineChildren = s.units.filter(
+            (u) => u.parentUnitId && effectiveContainerIds.includes(u.parentUnitId),
+          );
+          const inlineChildBulk = s.bulkStock.filter(
+            (b) =>
+              b.containerUnitId &&
+              effectiveContainerIds.includes(b.containerUnitId) &&
+              b.quantity > 0,
+          );
+
+          const pinCandidates = isSerialized
+            ? s.units.filter(
+                (u) =>
+                  u.modelId === it.modelId && u.status !== 'retired' && !assignedUnitIds.has(u.id),
+              )
+            : [];
 
           return html`
             <div class="item-row">
@@ -245,14 +309,21 @@ export class SmEventGearList extends LitElement {
                           <button
                             type="button"
                             class="btn btn-sm"
+                            aria-label="Edit note for ${m?.name ?? it.modelId}"
+                            @click=${() => {
+                              this.editingNoteItemId =
+                                this.editingNoteItemId === it.id ? null : it.id;
+                              this.draftNote = it.notes ?? '';
+                            }}
+                          >
+                            Note
+                          </button>
+                          <button
+                            type="button"
+                            class="btn btn-sm"
                             aria-label="Decrease quantity of ${m?.name ?? it.modelId}"
                             ?disabled=${it.quantity <= 1}
-                            @click=${async () => {
-                              await this.store.client.updateEventItem(event.id, it.id, {
-                                quantity: Math.max(1, it.quantity - 1),
-                              });
-                              this.emitRefresh();
-                            }}
+                            @click=${() => void this.updateQty(it.id, Math.max(1, it.quantity - 1))}
                           >
                             −
                           </button>
@@ -263,12 +334,7 @@ export class SmEventGearList extends LitElement {
                             type="button"
                             class="btn btn-sm"
                             aria-label="Increase quantity of ${m?.name ?? it.modelId}"
-                            @click=${async () => {
-                              await this.store.client.updateEventItem(event.id, it.id, {
-                                quantity: it.quantity + 1,
-                              });
-                              this.emitRefresh();
-                            }}
+                            @click=${() => void this.updateQty(it.id, it.quantity + 1)}
                           >
                             +
                           </button>
@@ -292,76 +358,129 @@ export class SmEventGearList extends LitElement {
                   }
                 </div>
               </div>
+
               ${
-                inlineChildren.length > 0
+                isSerialized &&
+                (lineAssignments.length > 0 || (this.isAdmin && pinCandidates.length > 0))
                   ? html`
-                      <details class="child-box">
-                        <summary>
-                          Contains ${inlineChildren.length}
-                          unit${inlineChildren.length === 1 ? '' : 's'}
-                          ${excludedCount > 0 ? ` (${excludedCount} excluded)` : ''}
-                        </summary>
-                        <div class="child-list">
-                          ${inlineChildren.map((cu) => {
-                            const ov = containerOverrides.find(
-                              (o) => o.action === 'exclude' && o.targetUnitId === cu.id,
-                            );
-                            return html`
-                              <div class="child-row">
-                                <span>
-                                  <strong class="mono">${cu.assetTag}</strong>
-                                  ${cu.name ?? modelById.get(cu.modelId)?.name ?? ''}
-                                  ${
-                                    cu.status !== 'available'
-                                      ? html`<span class="badge badge-warning">
-                                          ${formatUnitStatus(cu.status)}
-                                        </span>`
-                                      : ''
-                                  }
-                                  ${ov ? html`<span class="badge badge-warning">Excluded</span>` : ''}
-                                </span>
-                                ${
-                                  this.isAdmin
-                                    ? html`<button
-                                        type="button"
-                                        class="btn btn-sm"
-                                        style="padding:0.12rem 0.45rem;font-size:0.76rem"
-                                        @click=${async () => {
-                                          if (ov) {
-                                            await this.store.client.deleteContainerOverride(
-                                              event.id,
-                                              ov.id,
-                                            );
-                                            this.emitToast(
-                                              `Included ${cu.assetTag} in pack list`,
-                                              'info',
-                                            );
-                                          } else {
-                                            await this.store.client.setContainerOverride(event.id, {
-                                              targetUnitId: cu.id,
-                                              action: 'exclude',
-                                              reason: 'Excluded for this event',
-                                            });
-                                            this.emitToast(
-                                              `Excluded ${cu.assetTag} for this event`,
-                                              'info',
-                                            );
-                                          }
-                                          this.emitRefresh();
-                                        }}
-                                      >
-                                        ${ov ? 'Restore' : 'Exclude'}
-                                      </button>`
-                                    : ''
-                                }
-                              </div>
-                            `;
-                          })}
-                        </div>
-                      </details>
+                      <div class="pin-bar">
+                        ${lineAssignments.map((a) => {
+                          const u = unitById.get(a.unitId);
+                          return html`
+                            <span class="pin-chip">
+                              <button
+                                type="button"
+                                class="link-btn mono"
+                                @click=${() =>
+                                  navigateTo(`/u/${encodeURIComponent(u?.assetTag ?? a.unitId)}`)}
+                              >
+                                ${u?.assetTag ?? a.unitId}
+                              </button>
+                              ${u?.name ? html`<span>· ${u.name}</span>` : ''}
+                              ${
+                                this.isAdmin && !a.packedAt
+                                  ? html`<button
+                                      type="button"
+                                      class="x-btn"
+                                      aria-label="Unpin ${u?.assetTag ?? a.unitId}"
+                                      @click=${() => void this.unpinAssignment(a.id)}
+                                    >
+                                      ✕
+                                    </button>`
+                                  : ''
+                              }
+                            </span>
+                          `;
+                        })}
+                        ${
+                          this.isAdmin &&
+                          lineAssignments.length < it.quantity &&
+                          pinCandidates.length > 0
+                            ? this.pinningItemId === it.id
+                              ? html`
+                                  <div style="min-width:220px;flex:0 1 260px">
+                                    <sm-unit-picker
+                                      .units=${pinCandidates}
+                                      .models=${s.models}
+                                      placeholder="Select unit to pin…"
+                                      @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+                                        if (e.detail.value)
+                                          void this.pinUnit(it.id, e.detail.value);
+                                      }}
+                                    ></sm-unit-picker>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    class="btn btn-sm"
+                                    @click=${() => (this.pinningItemId = null)}
+                                  >
+                                    Cancel
+                                  </button>
+                                `
+                              : html`<button
+                                  type="button"
+                                  class="link-btn"
+                                  style="font-size:0.78rem"
+                                  @click=${() => (this.pinningItemId = it.id)}
+                                >
+                                  + Pin unit
+                                </button>`
+                            : ''
+                        }
+                      </div>
                     `
                   : ''
               }
+              ${
+                this.editingNoteItemId === it.id
+                  ? html`
+                      <div class="note-editor">
+                        <input
+                          class="input"
+                          style="min-height:30px;padding:0.2rem 0.5rem;font-size:0.82rem"
+                          placeholder="Line note (e.g. stage left, backup)…"
+                          .value=${this.draftNote}
+                          @input=${(e: Event) =>
+                            (this.draftNote = (e.target as HTMLInputElement).value)}
+                          @keydown=${(e: KeyboardEvent) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              void this.saveNote(it.id);
+                            }
+                          }}
+                        />
+                        <button
+                          type="button"
+                          class="btn btn-primary btn-sm"
+                          @click=${() => void this.saveNote(it.id)}
+                        >
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          class="btn btn-sm"
+                          @click=${() => (this.editingNoteItemId = null)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    `
+                  : it.notes
+                    ? html`<div class="item-note">Note: ${it.notes}</div>`
+                    : ''
+              }
+              ${renderGearContainerChildren({
+                inlineChildren,
+                inlineChildBulk,
+                containerOverrides,
+                blockingUnitIds,
+                modelById,
+                isAdmin: this.isAdmin,
+                onToggleUnitExclusion: (uid, tag, ovId) =>
+                  void this.toggleUnitExclusion(uid, tag, ovId),
+                onToggleBulkExclusion: (bid, lbl, ovId) =>
+                  void this.toggleBulkExclusion(bid, lbl, ovId),
+              })}
             </div>
           `;
         })}

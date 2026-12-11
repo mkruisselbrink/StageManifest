@@ -20,21 +20,9 @@ import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
 import { formatDateTime, formatMountKind } from '../formatters.js';
 import { navigateTo } from '../router.js';
+import './sm-issue-resolve-modal.js';
 
 const sideCss = css`
-  .link-btn {
-    background: none;
-    border: none;
-    padding: 0;
-    color: var(--sm-accent);
-    cursor: pointer;
-    font: inherit;
-    font-weight: 600;
-    text-align: left;
-  }
-  .link-btn:hover {
-    text-decoration: underline;
-  }
   .act-row {
     padding: 0.4rem 0;
     border-bottom: 1px solid var(--sm-border);
@@ -65,6 +53,7 @@ export class SmUnitSidebar extends LitElement {
     isAdmin: { type: Boolean },
     uploading: { state: true },
     showReportIssue: { state: true },
+    resolvingIssue: { state: true },
     issueTitle: { state: true },
     issueSeverity: { state: true },
     issueDescription: { state: true },
@@ -84,6 +73,7 @@ export class SmUnitSidebar extends LitElement {
 
   private uploading = false;
   private showReportIssue = false;
+  private resolvingIssue: UnitIssue | null = null;
   private issueTitle = '';
   private issueSeverity: IssueSeverity = 'warning';
   private issueDescription = '';
@@ -214,20 +204,30 @@ export class SmUnitSidebar extends LitElement {
 
         <section class="card">
           <div
-            style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.6rem"
+            style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.6rem;flex-wrap:wrap"
           >
             <h2 style="margin:0;font-size:1rem">Unit Issues (${this.issues.length})</h2>
-            ${
-              canReport
-                ? html`<button
-                    type="button"
-                    class="btn btn-sm"
-                    @click=${() => (this.showReportIssue = true)}
-                  >
-                    + Report Issue
-                  </button>`
-                : ''
-            }
+            <div style="display:flex;gap:0.4rem;align-items:center">
+              <button
+                type="button"
+                class="link-btn"
+                style="font-size:0.82rem"
+                @click=${() => navigateTo('/issues')}
+              >
+                View all →
+              </button>
+              ${
+                canReport
+                  ? html`<button
+                      type="button"
+                      class="btn btn-sm"
+                      @click=${() => (this.showReportIssue = true)}
+                    >
+                      + Report Issue
+                    </button>`
+                  : ''
+              }
+            </div>
           </div>
           ${
             this.issues.length === 0
@@ -235,7 +235,7 @@ export class SmUnitSidebar extends LitElement {
               : this.issues.map(
                   (i) => html`
                     <div
-                      style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;padding:0.35rem 0;border-bottom:1px solid var(--sm-border)"
+                      style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;padding:0.4rem 0;border-bottom:1px solid var(--sm-border);flex-wrap:wrap"
                     >
                       <div>
                         <div>${i.title}</div>
@@ -246,24 +246,40 @@ export class SmUnitSidebar extends LitElement {
                               </div>`
                             : ''
                         }
+                        ${
+                          i.resolutionNotes
+                            ? html`<div style="font-size:0.76rem;color:var(--sm-success)">
+                                Resolution: ${i.resolutionNotes}
+                              </div>`
+                            : ''
+                        }
                       </div>
-                      <div style="display:flex;gap:0.3rem;align-items:center">
+                      <div style="display:flex;gap:0.3rem;align-items:center;flex-wrap:wrap">
                         <span
                           class="badge ${
                             i.severity === 'blocking'
                               ? 'badge-danger'
                               : i.severity === 'warning'
-                                ? 'badge-warning'
+                                ? 'badge-warn'
                                 : ''
                           }"
                         >
                           ${i.severity === 'blocking' ? 'Blocking' : i.severity === 'warning' ? 'Warning' : 'Info'}
                         </span>
-                        <span
-                          class="badge ${i.status === 'resolved' ? 'badge-success' : 'badge-warning'}"
-                        >
+                        <span class="badge ${i.status === 'resolved' ? 'badge-ok' : 'badge-warn'}">
                           ${i.status === 'resolved' ? 'Resolved' : 'Open'}
                         </span>
+                        ${
+                          canReport && i.status === 'open'
+                            ? html`<button
+                                type="button"
+                                class="btn btn-sm"
+                                @click=${() => (this.resolvingIssue = i)}
+                              >
+                                Resolve
+                              </button>`
+                            : ''
+                        }
                       </div>
                     </div>
                   `,
@@ -288,10 +304,18 @@ export class SmUnitSidebar extends LitElement {
               }>,
             ) => void this.handleUpload(e)}
             @sm-delete=${async (e: CustomEvent<{ attachmentId: string }>) => {
-              await this.store.client.deleteAttachment(e.detail.attachmentId);
-              this.dispatchEvent(
-                new CustomEvent('sm-unit-refresh', { bubbles: true, composed: true }),
-              );
+              try {
+                await this.store.client.deleteAttachment(e.detail.attachmentId);
+                this.dispatchEvent(
+                  new CustomEvent('sm-unit-refresh', { bubbles: true, composed: true }),
+                );
+                this.emitToast('Attachment removed', 'info');
+              } catch (err) {
+                this.emitToast(
+                  err instanceof Error ? err.message : 'Failed to delete attachment',
+                  'error',
+                );
+              }
             }}
           ></sm-attachment-manager>
         </section>
@@ -402,6 +426,17 @@ export class SmUnitSidebar extends LitElement {
           </button>
         </div>
       </sm-modal>
+
+      <sm-issue-resolve-modal
+        .store=${this.store}
+        .state=${this.state}
+        .issue=${this.resolvingIssue}
+        @sm-close=${() => (this.resolvingIssue = null)}
+        @sm-issue-resolved=${() => {
+          this.activityLoaded = false;
+          this.dispatchEvent(new CustomEvent('sm-unit-refresh', { bubbles: true, composed: true }));
+        }}
+      ></sm-issue-resolve-modal>
     `;
   }
 }

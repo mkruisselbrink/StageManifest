@@ -72,15 +72,15 @@ const cardCss = css`
   }
 `;
 
-const FR_X_LEFT = 34;
-const FR_WIDTH = 234;
+const FR_X_LEFT = 36;
+const FR_WIDTH = 230;
 const FR_Y_TOP = 14;
-const FR_HEIGHT = 102;
+const FR_HEIGHT = 100;
 const FR_TICKS: readonly { readonly hz: number; readonly label: string }[] = [
-  { hz: 50, label: '50 Hz' },
-  { hz: 200, label: '200 Hz' },
-  { hz: 1000, label: '1 kHz' },
-  { hz: 5000, label: '5 kHz' },
+  { hz: 50, label: '50' },
+  { hz: 200, label: '200' },
+  { hz: 1000, label: '1k' },
+  { hz: 5000, label: '5k' },
   { hz: 20000, label: '20 kHz' },
 ];
 
@@ -241,7 +241,7 @@ export class SmSpeakerAcousticsCard extends LitElement {
                 <text x="152" y="85" text-anchor="start" font-size="8" fill="currentColor" fill-opacity="0.72">90°</text>
                 <text x="88" y="154" text-anchor="middle" font-size="8" fill="currentColor" fill-opacity="0.72">180°</text>
                 <text x="24" y="85" text-anchor="end" font-size="8" fill="currentColor" fill-opacity="0.72">-90°</text>
-                <text x="91" y="57" text-anchor="start" font-size="7" fill="currentColor" fill-opacity="0.6">-12 dB</text>
+                <text x="111" y="108" text-anchor="start" font-size="7" fill="currentColor" fill-opacity="0.65">-12 dB</text>
                 ${hCurve ? svg`<polygon points="${buildPolarPolygon(hCurve)}" fill="var(--sm-accent)" fill-opacity="0.18" stroke="var(--sm-accent)" stroke-width="1.8" />` : ''}
                 ${vCurve ? svg`<polygon points="${buildPolarPolygon(vCurve)}" fill="none" stroke="var(--sm-warning)" stroke-width="1.6" stroke-dasharray="4 3" />` : ''}
               `}

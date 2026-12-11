@@ -9,8 +9,14 @@
 import type { ApiTokenSummary, TokenScope, UnitSystem } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore, ThemeMode } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
-import { css, html, LitElement } from 'lit';
-import { formatShortDate } from '../formatters.js';
+import { html, LitElement } from 'lit';
+import {
+  formatShortDate,
+  formatUserRole,
+  parseDatetimeInputInTimezone,
+  todayDateInTimeZone,
+} from '../formatters.js';
+import { settingsStyles } from './sm-settings-view.css.js';
 
 const ALL_TOKEN_SCOPES: readonly { readonly scope: TokenScope; readonly label: string }[] = [
   { scope: 'catalog:read', label: 'Catalog Read' },
@@ -27,44 +33,9 @@ const SCOPE_LABELS: ReadonlyMap<string, string> = new Map([
   ['*', 'Full Admin'],
 ]);
 
-const settingsCss = css`
-  .scope-grid {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem 0.85rem;
-    font-size: 0.84rem;
-  }
-  .scope-grid label {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    font-weight: 500;
-    cursor: pointer;
-  }
-  .tok-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 0.65rem;
-    padding: 0.55rem 0;
-    border-bottom: 1px solid var(--sm-border);
-  }
-  .tok-row:last-child {
-    border-bottom: none;
-  }
-  .admin-warn {
-    margin-top: 0.35rem;
-    padding: 0.45rem 0.65rem;
-    border-radius: var(--sm-radius-sm);
-    background: var(--sm-warning-bg);
-    border: 1px solid var(--sm-warning);
-    font-size: 0.8rem;
-  }
-`;
-
 /** Application preferences, password update, and admin API token management (`<sm-settings-view>`). */
 export class SmSettingsView extends LitElement {
-  public static override styles = [baseControlStyles, settingsCss];
+  public static override styles = [baseControlStyles, settingsStyles];
 
   public static override properties = {
     store: { attribute: false },
@@ -141,7 +112,10 @@ export class SmSettingsView extends LitElement {
     this.minting = true;
     try {
       const expiresAt = this.newTokenExpiresDate
-        ? `${this.newTokenExpiresDate}T23:59:59.000Z`
+        ? parseDatetimeInputInTimezone(
+            `${this.newTokenExpiresDate}T23:59:59`,
+            this.state.instanceTimezone,
+          )
         : null;
       const res = await this.store.client.createToken({
         name: this.newTokenName.trim(),
@@ -206,13 +180,14 @@ export class SmSettingsView extends LitElement {
   protected override render() {
     const s = this.state;
     const isAdmin = s.user?.role === 'admin' && !s.offlineMode;
+    const todayMin = todayDateInTimeZone(s.instanceTimezone);
     const fmtDate = (iso: string | null) =>
       iso ? formatShortDate(iso, s.instanceTimezone) : 'Never';
 
     return html`
       <h1 style="margin:0 0 1rem;font-size:1.35rem">Settings &amp; Preferences</h1>
 
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1rem">
+      <div class="settings-grid ${isAdmin ? '' : 'single-col'}">
         <div style="display:flex;flex-direction:column;gap:1rem">
           <section class="card" style="display:flex;flex-direction:column;gap:0.85rem">
             <h2 style="margin:0;font-size:1.05rem">Display Preferences</h2>
@@ -246,7 +221,9 @@ export class SmSettingsView extends LitElement {
                 class="select"
                 .value=${s.unitSystem}
                 @change=${(e: Event) => {
-                  this.store.setUnitSystem((e.target as HTMLSelectElement).value as UnitSystem);
+                  const next = (e.target as HTMLSelectElement).value as UnitSystem;
+                  localStorage.setItem('sm-unit-system', next);
+                  this.store.setUnitSystem(next);
                 }}
               >
                 <option value="imperial">Imperial (lb, ft)</option>
@@ -255,9 +232,7 @@ export class SmSettingsView extends LitElement {
             </div>
             <div style="font-size:0.85rem;color:var(--sm-text-muted)">
               Signed in as <strong>${s.user?.name}</strong> (${s.user?.email}) · Role:
-              <span class="badge">
-                ${s.user?.role === 'admin' ? 'Admin' : s.user?.role === 'crew' ? 'Crew' : s.user?.role}
-              </span>
+              <span class="badge"> ${s.user ? formatUserRole(s.user.role) : 'Offline'} </span>
             </div>
           </section>
 
@@ -355,6 +330,7 @@ export class SmSettingsView extends LitElement {
                           id="tok-exp"
                           type="date"
                           class="input"
+                          min=${todayMin}
                           .value=${this.newTokenExpiresDate}
                           @input=${(e: Event) =>
                             (this.newTokenExpiresDate = (e.target as HTMLInputElement).value)}
@@ -412,13 +388,22 @@ export class SmSettingsView extends LitElement {
                               <span style="font-size:0.8rem;font-weight:600">
                                 Copy now (shown once):
                               </span>
-                              <button
-                                type="button"
-                                class="btn btn-sm"
-                                @click=${() => void this.handleCopyMinted()}
-                              >
-                                Copy
-                              </button>
+                              <div style="display:flex;gap:0.35rem">
+                                <button
+                                  type="button"
+                                  class="btn btn-sm"
+                                  @click=${() => void this.handleCopyMinted()}
+                                >
+                                  Copy
+                                </button>
+                                <button
+                                  type="button"
+                                  class="btn btn-sm"
+                                  @click=${() => (this.mintedToken = '')}
+                                >
+                                  Dismiss
+                                </button>
+                              </div>
                             </div>
                             <code class="mono" style="word-break:break-all;font-size:0.82rem"
                               >${this.mintedToken}</code
@@ -429,8 +414,11 @@ export class SmSettingsView extends LitElement {
                   }
 
                   <div>
-                    ${this.tokens.map(
-                      (t) => html`
+                    ${this.tokens.map((t) => {
+                      const isExpired = Boolean(
+                        !t.revokedAt && t.expiresAt && Date.parse(t.expiresAt) < Date.now(),
+                      );
+                      return html`
                         <div class="tok-row">
                           <div style="min-width:0">
                             <div>
@@ -441,11 +429,12 @@ export class SmSettingsView extends LitElement {
                               >
                                 ${t.tokenPrefix}…
                               </span>
+                              ${isExpired ? html`<span class="badge badge-warn">Expired</span>` : ''}
                             </div>
                             <div style="display:flex;gap:0.25rem;flex-wrap:wrap;margin-top:0.25rem">
                               ${t.scopes.map(
                                 (sc) =>
-                                  html`<span class="badge ${sc === 'admin' ? 'badge-warning' : ''}"
+                                  html`<span class="badge ${sc === 'admin' ? 'badge-warn' : ''}"
                                     >${SCOPE_LABELS.get(sc) ?? sc}</span
                                   >`,
                               )}
@@ -468,8 +457,8 @@ export class SmSettingsView extends LitElement {
                                 </button>`
                           }
                         </div>
-                      `,
-                    )}
+                      `;
+                    })}
                     ${
                       this.tokens.length === 0
                         ? html`<p style="margin:0;font-size:0.86rem;color:var(--sm-text-muted)">

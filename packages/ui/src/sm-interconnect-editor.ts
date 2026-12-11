@@ -32,7 +32,7 @@ const interconnectCss = css`
     flex-wrap: wrap;
     padding: 0.7rem 0.9rem;
     border: 1px solid var(--sm-border);
-    border-radius: var(--sm-radius-md);
+    border-radius: var(--sm-radius-sm);
     background: var(--sm-surface-raised);
   }
   .ends-grid {
@@ -47,11 +47,20 @@ const interconnectCss = css`
     padding: 0.7rem;
     background: var(--sm-surface);
   }
+  .conn-head {
+    display: grid;
+    grid-template-columns: 1fr 64px 32px;
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--sm-text-muted);
+  }
   .conn-row {
     display: grid;
     grid-template-columns: 1fr 64px auto;
     gap: 0.4rem;
-    margin-top: 0.4rem;
+    margin-top: 0.35rem;
     align-items: center;
   }
   .sig-groups {
@@ -86,9 +95,17 @@ const interconnectCss = css`
     font-family: inherit;
   }
   .sig-chip.active {
-    background: var(--sm-accent);
+    background: var(--sm-accent-fill);
     color: var(--sm-accent-text);
-    border-color: var(--sm-accent);
+    border-color: var(--sm-accent-fill);
+  }
+  .sig-chip:focus-visible {
+    outline: 2px solid var(--sm-accent);
+    outline-offset: 2px;
+  }
+  .field-hint {
+    font-size: 0.75rem;
+    color: var(--sm-text-muted);
   }
 `;
 
@@ -164,14 +181,22 @@ export class SmInterconnectEditor extends LitElement {
               })}
           >
             <option value="flying" ?selected=${end.form === 'flying'}>
-              Flying (cable / fanout)
+              Cable / Fanout (flying lead)
             </option>
             <option value="chassis" ?selected=${end.form === 'chassis'}>
-              Chassis (box / panel)
+              Box / Panel (chassis mount)
             </option>
           </select>
         </div>
-
+        ${
+          end.connectors.length > 0
+            ? html`<div class="conn-head">
+                <span>Connector</span>
+                <span>Qty</span>
+                <span></span>
+              </div>`
+            : ''
+        }
         ${end.connectors.map(
           (c, idx) => html`
             <div class="conn-row">
@@ -284,7 +309,7 @@ export class SmInterconnectEditor extends LitElement {
         <div style="display:flex;flex-wrap:wrap;gap:1rem;align-items:end;margin-top:0.75rem">
           <div class="field" style="flex:0 1 240px">
             <label for="ic-len">
-              Length (${isMetric ? 'm' : 'ft'}) — 0 for adapter/box
+              Length (${isMetric ? 'm' : 'ft'})
               ${
                 secondaryHint
                   ? html`<span style="font-weight:400;color:var(--sm-text-muted)"
@@ -323,6 +348,7 @@ export class SmInterconnectEditor extends LitElement {
                 }
               }}
             />
+            <span class="field-hint">Use 0 for adapters or stage boxes without a cable lead.</span>
           </div>
           <label
             style="display:flex;align-items:center;gap:0.5rem;padding-bottom:0.45rem;font-weight:500"

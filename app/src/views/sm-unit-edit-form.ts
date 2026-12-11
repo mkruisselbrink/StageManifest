@@ -9,6 +9,7 @@
 import {
   CATEGORY_SPEC_SCHEMAS,
   JSON_SCHEMA_VERSION,
+  validateParentAssignment,
   type AssetUnit,
   type ItemModel,
   type ModelSpecs,
@@ -18,12 +19,19 @@ import {
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
+import { formatSpecValue } from '../formatters.js';
+import { rememberLastLocationId } from '../location-helpers.js';
 
 const formCss = css`
   .form-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
     gap: 0.8rem;
+  }
+  .hint {
+    font-size: 0.76rem;
+    color: var(--sm-text-muted);
+    margin-top: 0.2rem;
   }
 `;
 
@@ -107,7 +115,7 @@ export class SmUnitEditForm extends LitElement {
         serial: this.draftSerial.trim() || null,
         orderNumber: this.draftOrderNumber.trim() || null,
         status: this.draftStatus,
-        homeLocationId: this.draftLocationId || null,
+        homeLocationId: this.draftParentUnitId ? null : this.draftLocationId || null,
         parentUnitId: this.draftParentUnitId || null,
         mountKind: this.draftParentUnitId ? this.draftMountKind : null,
         supplierId: this.draftSupplierId || null,
@@ -122,6 +130,9 @@ export class SmUnitEditForm extends LitElement {
         },
         notes: this.draftNotes,
       });
+      if (!this.draftParentUnitId && this.draftLocationId) {
+        rememberLastLocationId(this.draftLocationId);
+      }
       this.dispatchEvent(new CustomEvent('sm-unit-saved', { bubbles: true, composed: true }));
       this.dispatchEvent(
         new CustomEvent('sm-toast', {
@@ -150,6 +161,12 @@ export class SmUnitEditForm extends LitElement {
     const s = this.state;
     const cat = this.model ? s.categories.find((c) => c.id === this.model!.categoryId) : null;
     const schema = cat?.specSchemaKey ? CATEGORY_SPEC_SCHEMAS[cat.specSchemaKey] : null;
+    const isNested = Boolean(this.draftParentUnitId);
+    const unitsById = new Map(s.units.map((x) => [x.id, x]));
+    const parentCandidates = s.units.filter(
+      (x) => x.status !== 'retired' && validateParentAssignment(this.unit.id, x.id, unitsById).ok,
+    );
+    const modelSpecsRecord = (this.model?.specs ?? {}) as unknown as Record<string, unknown>;
 
     return html`
       <form
@@ -230,17 +247,28 @@ export class SmUnitEditForm extends LitElement {
               <option value="retired" ?selected=${this.draftStatus === 'retired'}>Retired</option>
             </select>
           </div>
-          <sm-location-picker
-            label="Home Location"
-            .locations=${s.locations}
-            .value=${this.draftLocationId}
-            @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
-              this.draftLocationId = e.detail.value ?? '';
-            }}
-          ></sm-location-picker>
+          <div>
+            <sm-location-picker
+              label="Home Location"
+              .locations=${s.locations}
+              .value=${isNested ? '' : this.draftLocationId}
+              ?disabled=${isNested}
+              empty-label=${isNested ? 'Inherited from parent container' : '— Unassigned —'}
+              @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+                this.draftLocationId = e.detail.value ?? '';
+              }}
+            ></sm-location-picker>
+            ${
+              isNested
+                ? html`<div class="hint">
+                    Home location is inherited from the parent container.
+                  </div>`
+                : ''
+            }
+          </div>
           <sm-unit-picker
             label="Parent Container"
-            .units=${s.units.filter((x) => x.id !== this.unit.id)}
+            .units=${parentCandidates}
             .models=${s.models}
             containers-first
             .value=${this.draftParentUnitId}
@@ -313,6 +341,7 @@ export class SmUnitEditForm extends LitElement {
           ></sm-money-input>
           <sm-weight-input
             label="Weight Override"
+            unit-system=${s.unitSystem}
             placeholder="Inherit from model"
             .weightGrams=${this.draftWeightOverride}
             @sm-change=${(e: CustomEvent<{ weightGrams: number | null }>) => {
@@ -333,6 +362,12 @@ export class SmUnitEditForm extends LitElement {
                   <div class="form-grid">
                     ${schema.fields.map((f) => {
                       const val = this.draftSpecOverrides[f.key];
+                      const modelRaw = modelSpecsRecord[f.key];
+                      const hasModelDefault =
+                        modelRaw !== undefined && modelRaw !== null && modelRaw !== '';
+                      const inheritLabel = hasModelDefault
+                        ? `Inherit from model (${formatSpecValue(f.key, modelRaw)})`
+                        : 'Inherit from model';
                       if (f.allowedValues && f.allowedValues.length > 0) {
                         return html`
                           <div class="field">
@@ -350,12 +385,12 @@ export class SmUnitEditForm extends LitElement {
                               }}
                             >
                               <option value="" ?selected=${val == null || val === ''}>
-                                Inherit from model
+                                ${inheritLabel}
                               </option>
                               ${f.allowedValues.map(
                                 (ev) =>
                                   html`<option value=${ev} ?selected=${String(val) === ev}>
-                                    ${ev}
+                                    ${formatSpecValue(f.key, ev)}
                                   </option>`,
                               )}
                             </select>
@@ -379,9 +414,7 @@ export class SmUnitEditForm extends LitElement {
                                 };
                               }}
                             >
-                              <option value="" ?selected=${strVal === ''}>
-                                Inherit from model
-                              </option>
+                              <option value="" ?selected=${strVal === ''}>${inheritLabel}</option>
                               <option value="true" ?selected=${strVal === 'true'}>Yes</option>
                               <option value="false" ?selected=${strVal === 'false'}>No</option>
                             </select>
@@ -396,7 +429,7 @@ export class SmUnitEditForm extends LitElement {
                             class="input ${f.valueType === 'number' ? 'tabular' : ''}"
                             type=${f.valueType === 'number' ? 'number' : 'text'}
                             step="any"
-                            placeholder="Inherit from model"
+                            placeholder=${inheritLabel}
                             .value=${
                               val === undefined || val === null
                                 ? ''

@@ -18,7 +18,7 @@ import {
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
-import { formatSpecValue, formatTrackingMode } from '../formatters.js';
+import { formatAttachmentKind, formatSpecValue, formatTrackingMode } from '../formatters.js';
 import { modelOverviewStyles } from './sm-model-overview-tab.css.js';
 
 /** Read-only summary layout for one `ItemModel` (`<sm-model-readonly-overview>`). */
@@ -220,12 +220,16 @@ export class SmModelReadonlyOverview extends LitElement {
                 <div style="display:flex;flex-wrap:wrap;gap:0.3rem;margin-top:0.2rem">
                   ${
                     m.ports.items.length > 0
-                      ? m.ports.items.map(
-                          (p) =>
-                            html`<span class="badge"
-                              >${p.count}× ${p.connector} (${p.direction})</span
-                            >`,
-                        )
+                      ? m.ports.items.map((p) => {
+                          const connLabel =
+                            s.connectorTypes.find((c) => c.id === p.connector)?.label ??
+                            p.connector;
+                          const dirLabel =
+                            p.direction === 'in' ? 'In' : p.direction === 'out' ? 'Out' : 'Bidir';
+                          return html`<span class="badge"
+                            >${p.count}× ${connLabel} (${dirLabel})</span
+                          >`;
+                        })
                       : html`<span style="color:var(--sm-text-muted)">None declared</span>`
                   }
                 </div>
@@ -279,7 +283,7 @@ export class SmModelReadonlyOverview extends LitElement {
                         >
                           ${a.filename}
                         </a>
-                        <span class="badge">${a.kind}</span>
+                        <span class="badge">${formatAttachmentKind(a.kind)}</span>
                       </div>
                     `,
                   )

@@ -1,7 +1,11 @@
 // Copyright (C) 2026 StageManifest Contributors
 // SPDX-License-Identifier: MIT
 
-/** Admin-only Insurance & Valuation dashboard (`<sm-valuation-view>`) with CSV export. */
+/**
+ * Admin-only Insurance & Valuation dashboard (`<sm-valuation-view>`) with
+ * right-aligned financial totals, CSV export, print cleanup, and an inline
+ * Missing Cost Audit linking directly to every unpriced unit or model.
+ */
 
 import { formatCents, type InventoryValuationReport } from '@stagemanifest/core';
 import type { AppStateStore } from '@stagemanifest/state';
@@ -29,6 +33,38 @@ const valCss = css`
   }
   .kpi-btn:hover {
     border-color: var(--sm-accent);
+  }
+  .kpi-btn:focus-visible {
+    outline: 2px solid var(--sm-accent);
+    outline-offset: 2px;
+  }
+  .kpi-warn {
+    border-color: var(--sm-warning);
+  }
+  .num-col {
+    text-align: right;
+  }
+  tfoot td {
+    font-weight: 700;
+    border-top: 2px solid var(--sm-border-strong);
+    background: var(--sm-surface-raised);
+  }
+  .audit-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 0;
+    border-bottom: 1px solid var(--sm-border);
+    font-size: 0.88rem;
+  }
+  .audit-row:last-child {
+    border-bottom: none;
+  }
+  @media print {
+    .no-print {
+      display: none !important;
+    }
   }
 `;
 
@@ -89,6 +125,11 @@ export class SmValuationView extends LitElement {
     URL.revokeObjectURL(url);
   }
 
+  private scrollToAudit(): void {
+    const el = this.renderRoot.querySelector<HTMLElement>('#missing-cost-audit');
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   protected override render() {
     if (this.loading) return html`<div class="card">Loading valuation…</div>`;
     if (!this.report) {
@@ -97,12 +138,19 @@ export class SmValuationView extends LitElement {
       </div>`;
     }
     const r = this.report;
+    const snap = this.store.getSnapshot();
+    const catById = new Map(snap.categories.map((c) => [c.id, c.name]));
+    const unitTagById = new Map(snap.units.map((u) => [u.id, u.assetTag]));
+    const totalUnits = r.byCategory.reduce((acc, c) => acc + c.serializedUnitCount, 0);
+    const totalBulk = r.byCategory.reduce((acc, c) => acc + c.bulkQuantity, 0);
+    const missingCount = r.missingCostItems.length;
+
     return html`
       <div
         style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:0.5rem"
       >
         <h1 style="margin:0;font-size:1.35rem">Insurance &amp; Valuation</h1>
-        <div style="display:flex;gap:0.5rem">
+        <div class="no-print" style="display:flex;gap:0.5rem">
           <button type="button" class="btn btn-sm" @click=${this.exportCsv}>Export CSV</button>
           <button type="button" class="btn btn-sm" @click=${() => window.print()}>Print</button>
         </div>
@@ -121,12 +169,17 @@ export class SmValuationView extends LitElement {
         </div>
         <button
           type="button"
-          class="card kpi-btn"
-          @click=${() => navigateTo('/catalog?missingCost=1')}
+          class="card kpi-btn ${missingCount > 0 ? 'kpi-warn' : ''}"
+          @click=${() => (missingCount > 0 ? this.scrollToAudit() : navigateTo('/catalog?missingCost=1'))}
         >
-          <div style="color:var(--sm-text-muted);font-size:0.84rem">Missing Cost Audit →</div>
-          <div class="kpi-val tabular">
-            ${r.missingCostItems.length} ${r.missingCostItems.length === 1 ? 'item' : 'items'}
+          <div style="color:var(--sm-text-muted);font-size:0.84rem">
+            Missing Cost Audit ${missingCount > 0 ? '↓' : '✓'}
+          </div>
+          <div
+            class="kpi-val tabular"
+            style=${missingCount > 0 ? 'color:var(--sm-warning)' : 'color:var(--sm-success)'}
+          >
+            ${missingCount} ${missingCount === 1 ? 'item' : 'items'}
           </div>
         </button>
       </div>
@@ -142,11 +195,11 @@ export class SmValuationView extends LitElement {
           <thead>
             <tr>
               <th scope="col">Category</th>
-              <th scope="col">Units</th>
-              <th scope="col">Bulk Qty</th>
-              <th scope="col">Purchase Cost</th>
-              <th scope="col">Replacement Value</th>
-              <th scope="col">Missing Cost</th>
+              <th scope="col" class="num-col">Units</th>
+              <th scope="col" class="num-col">Bulk Qty</th>
+              <th scope="col" class="num-col">Purchase Cost</th>
+              <th scope="col" class="num-col">Replacement Value</th>
+              <th scope="col" class="num-col">Missing Cost</th>
             </tr>
           </thead>
           <tbody>
@@ -154,17 +207,85 @@ export class SmValuationView extends LitElement {
               (c) => html`
                 <tr>
                   <td><strong>${c.categoryName}</strong></td>
-                  <td class="tabular">${c.serializedUnitCount}</td>
-                  <td class="tabular">${c.bulkQuantity}</td>
-                  <td class="tabular">${formatCents(c.purchaseCostCents, this.currency)}</td>
-                  <td class="tabular">${formatCents(c.replacementValueCents, this.currency)}</td>
-                  <td class="tabular">${c.missingCostItemCount}</td>
+                  <td class="tabular num-col">${c.serializedUnitCount}</td>
+                  <td class="tabular num-col">${c.bulkQuantity}</td>
+                  <td class="tabular num-col">
+                    ${formatCents(c.purchaseCostCents, this.currency)}
+                  </td>
+                  <td class="tabular num-col">
+                    ${formatCents(c.replacementValueCents, this.currency)}
+                  </td>
+                  <td
+                    class="tabular num-col"
+                    style=${c.missingCostItemCount > 0 ? 'color:var(--sm-warning);font-weight:600' : ''}
+                  >
+                    ${c.missingCostItemCount}
+                  </td>
                 </tr>
               `,
             )}
           </tbody>
+          <tfoot>
+            <tr>
+              <td>Total</td>
+              <td class="tabular num-col">${totalUnits}</td>
+              <td class="tabular num-col">${totalBulk}</td>
+              <td class="tabular num-col">
+                ${formatCents(r.totalPurchaseCostCents, this.currency)}
+              </td>
+              <td class="tabular num-col">
+                ${formatCents(r.totalReplacementValueCents, this.currency)}
+              </td>
+              <td class="tabular num-col">${missingCount}</td>
+            </tr>
+          </tfoot>
         </table>
       </div>
+
+      <section id="missing-cost-audit" class="card" style="margin-top:1rem">
+        <div
+          style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.6rem"
+        >
+          <div>
+            <h2 style="margin:0;font-size:1.05rem">Missing Cost Audit (${missingCount})</h2>
+            <div style="font-size:0.82rem;color:var(--sm-text-muted)">
+              Items with neither a unit purchase cost nor a model default replacement cost.
+            </div>
+          </div>
+          <button
+            type="button"
+            class="btn btn-sm no-print"
+            @click=${() => navigateTo('/catalog?missingCost=1')}
+          >
+            View Unpriced Models in Catalog →
+          </button>
+        </div>
+        ${
+          missingCount === 0
+            ? html`<div style="color:var(--sm-success);font-size:0.88rem">
+                All active units and stocked models have valuation costs recorded.
+              </div>`
+            : r.missingCostItems.map((item) => {
+                const targetUrl =
+                  item.kind === 'unit'
+                    ? `/u/${encodeURIComponent(unitTagById.get(item.id) ?? item.id)}`
+                    : `/models/${encodeURIComponent(item.id)}`;
+                return html`
+                  <div class="audit-row">
+                    <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+                      <span class="badge">${item.kind === 'unit' ? 'Unit' : 'Model'}</span>
+                      <button type="button" class="link-btn" @click=${() => navigateTo(targetUrl)}>
+                        ${item.label}
+                      </button>
+                    </div>
+                    <span style="font-size:0.82rem;color:var(--sm-text-muted)">
+                      ${catById.get(item.categoryId) ?? 'Uncategorized'}
+                    </span>
+                  </div>
+                `;
+              })
+        }
+      </section>
     `;
   }
 }

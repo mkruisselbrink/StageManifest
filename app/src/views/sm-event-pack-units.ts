@@ -3,10 +3,10 @@
 
 /**
  * Serialized units checklist panel (`<sm-event-pack-units>`) inside Event Pack &
- * Return: renders unassigned serialized demand pickers (sorted cleanly with status
- * annotations), visually nests container children beneath their parent rack/case,
- * surfaces inline `Needs Repair` / `Missing` / `Blocking Issue` warnings, and
- * disables Return on unpacked units.
+ * Return: renders unassigned serialized demand pickers (`<sm-unit-picker>`),
+ * visually nests container children with explicit `Pack + Contents` / `Return + Contents`
+ * batch shortcuts, green completed buttons, static Return-phase `Packed` pills,
+ * `Unassign (✕)`, and a `Remaining only` filter toggle.
  */
 
 import type { EventItem, EventUnitAssignment } from '@stagemanifest/core';
@@ -17,6 +17,14 @@ import { formatBindingMode, formatUnitStatus, unitStatusBadgeClass } from '../fo
 import { navigateTo } from '../router.js';
 
 const unitsPackCss = css`
+  .section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.6rem;
+  }
   .item-row {
     display: flex;
     justify-content: space-between;
@@ -38,6 +46,13 @@ const unitsPackCss = css`
     color: var(--sm-danger);
     margin-top: 0.15rem;
   }
+  .row-actions {
+    display: flex;
+    gap: 0.4rem;
+    flex-shrink: 0;
+    align-items: center;
+    flex-wrap: wrap;
+  }
   @media print {
     .no-print {
       display: none !important;
@@ -45,7 +60,7 @@ const unitsPackCss = css`
   }
 `;
 
-/** Serialized units checklist with inline warnings and container nesting (`<sm-event-pack-units>`). */
+/** Serialized units checklist with batch container actions and Remaining filter (`<sm-event-pack-units>`). */
 export class SmEventPackUnits extends LitElement {
   public static override styles = [baseControlStyles, unitsPackCss];
 
@@ -57,6 +72,7 @@ export class SmEventPackUnits extends LitElement {
     canReturn: { type: Boolean },
     isPackingPhase: { type: Boolean },
     isReturnPhase: { type: Boolean },
+    remainingOnly: { state: true },
   };
 
   public state!: AppStateSnapshot;
@@ -66,6 +82,8 @@ export class SmEventPackUnits extends LitElement {
   public canReturn = false;
   public isPackingPhase = false;
   public isReturnPhase = false;
+
+  private remainingOnly = false;
 
   private emit(name: string, detail?: unknown): void {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
@@ -100,6 +118,15 @@ export class SmEventPackUnits extends LitElement {
         topLevel.push(a);
       }
     }
+
+    const collectSubtree = (parentUnitId: string): EventUnitAssignment[] => {
+      const result: EventUnitAssignment[] = [];
+      for (const child of childrenByParent.get(parentUnitId) ?? []) {
+        result.push(child, ...collectSubtree(child.unitId));
+      }
+      return result;
+    };
+
     const orderedRows: Array<{ assignment: EventUnitAssignment; nested: boolean }> = [];
     const visit = (a: EventUnitAssignment, nested: boolean) => {
       orderedRows.push({ assignment: a, nested });
@@ -108,6 +135,13 @@ export class SmEventPackUnits extends LitElement {
       }
     };
     for (const a of topLevel) visit(a, false);
+
+    const visibleRows = this.remainingOnly
+      ? orderedRows.filter(({ assignment: a }) => {
+          if (this.isReturnPhase) return a.packedAt !== null && a.returnedAt === null;
+          return a.packedAt === null;
+        })
+      : orderedRows;
 
     const unassignedTotal = this.serializedItems.reduce((sum, it) => {
       const assigned = this.assignments.filter((a) => a.eventItemId === it.id).length;
@@ -125,7 +159,26 @@ export class SmEventPackUnits extends LitElement {
         : `${packedUnitsCount}/${totalNeededUnits} packed`;
 
     return html`
-      <h2 style="margin:0 0 0.6rem;font-size:1.05rem">Serialized Units (${unitsSummary})</h2>
+      <div class="section-head">
+        <h2 style="margin:0;font-size:1.05rem">Serialized Units (${unitsSummary})</h2>
+        ${
+          this.assignments.length > 0
+            ? html`<label
+                class="no-print"
+                style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.84rem;cursor:pointer"
+              >
+                <input
+                  type="checkbox"
+                  .checked=${this.remainingOnly}
+                  @change=${(e: Event) => {
+                    this.remainingOnly = (e.target as HTMLInputElement).checked;
+                  }}
+                />
+                Remaining only
+              </label>`
+            : ''
+        }
+      </div>
 
       ${this.serializedItems.map((it) => {
         const m = modelById.get(it.modelId);
@@ -156,29 +209,23 @@ export class SmEventPackUnits extends LitElement {
                   </span>`
                 : candidates.length > 0
                   ? html`
-                      <select
-                        class="select"
-                        aria-label="Assign unit for ${m?.name ?? it.modelId}"
-                        style="width:auto;min-width:210px"
-                        @change=${(e: Event) => {
-                          const sel = e.target as HTMLSelectElement;
-                          const uid = sel.value;
-                          if (!uid) return;
-                          sel.value = '';
-                          this.emit('sm-pack-assign', { unitId: uid, eventItemId: it.id });
-                        }}
-                      >
-                        <option value="">+ Assign &amp; pack unit…</option>
-                        ${candidates.map((u) => {
-                          const tags: string[] = [];
-                          if (u.status !== 'available') tags.push(formatUnitStatus(u.status));
-                          if (openBlockingByUnit.has(u.id)) tags.push('Blocking Issue');
-                          const suffix = tags.length > 0 ? ` [${tags.join(', ')}]` : '';
-                          return html`<option value=${u.id}>
-                            ${u.assetTag}${u.name ? ` — ${u.name}` : ''}${suffix}
-                          </option>`;
-                        })}
-                      </select>
+                      <div style="min-width:230px;flex:0 1 280px">
+                        <sm-unit-picker
+                          .units=${candidates}
+                          .models=${s.models}
+                          .value=${''}
+                          placeholder="+ Assign & pack unit…"
+                          empty-label="— Select unit —"
+                          @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+                            if (e.detail.value) {
+                              this.emit('sm-pack-assign', {
+                                unitId: e.detail.value,
+                                eventItemId: it.id,
+                              });
+                            }
+                          }}
+                        ></sm-unit-picker>
+                      </div>
                     `
                   : html`<span style="font-size:0.82rem;color:var(--sm-text-muted)">
                       No unassigned units available
@@ -187,12 +234,22 @@ export class SmEventPackUnits extends LitElement {
           </div>
         `;
       })}
-      ${orderedRows.map(({ assignment: a, nested }) => {
+      ${visibleRows.map(({ assignment: a, nested }) => {
         const u = unitById.get(a.unitId);
         const m = u ? modelById.get(u.modelId) : null;
         const blocking = u ? (openBlockingByUnit.get(u.id) ?? []) : [];
         const badStatus = u && u.status !== 'available';
         const unpackedInReturn = this.isReturnPhase && !a.packedAt;
+        const descendants = collectSubtree(a.unitId);
+        const remainingToPack = descendants.filter((d) => !d.packedAt);
+        const remainingToReturn = descendants.filter((d) => d.packedAt !== null && !d.returnedAt);
+        const showPackContents =
+          this.canPack && descendants.length > 0 && (!a.packedAt || remainingToPack.length > 0);
+        const showReturnContents =
+          this.canReturn &&
+          descendants.length > 0 &&
+          ((a.packedAt !== null && !a.returnedAt) || remainingToReturn.length > 0);
+
         return html`
           <div class="item-row ${nested ? 'nested' : ''}">
             <div style="min-width:0;flex:1 1 240px">
@@ -227,42 +284,102 @@ export class SmEventPackUnits extends LitElement {
                   : ''
               }
             </div>
-            <div class="no-print" style="display:flex;gap:0.4rem;flex-shrink:0">
-              <button
-                type="button"
-                class="btn btn-sm ${a.packedAt ? 'btn-primary' : ''}"
-                ?disabled=${!this.canPack}
-                @click=${() =>
-                  this.emit('sm-pack-toggle', {
-                    unitId: a.unitId,
-                    assignmentId: a.id,
-                    packed: !a.packedAt,
-                  })}
-              >
-                ${a.packedAt ? '✓ Packed' : 'Pack'}
-              </button>
-              <button
-                type="button"
-                class="btn btn-sm ${a.returnedAt ? 'btn-primary' : ''}"
-                ?disabled=${!this.canReturn || !a.packedAt}
-                @click=${() =>
-                  this.emit('sm-return-toggle', {
-                    assignmentId: a.id,
-                    returned: !a.returnedAt,
-                  })}
-              >
-                ${a.returnedAt ? '✓ Returned' : 'Return'}
-              </button>
+            <div class="no-print row-actions">
+              ${
+                this.isReturnPhase
+                  ? html`
+                      ${a.packedAt ? html`<span class="badge badge-ok">Packed</span>` : ''}
+                      ${
+                        showReturnContents
+                          ? html`<button
+                              type="button"
+                              class="btn btn-sm"
+                              @click=${() =>
+                                this.emit('sm-return-batch', {
+                                  assignments: [
+                                    ...(a.packedAt && !a.returnedAt ? [a] : []),
+                                    ...remainingToReturn,
+                                  ],
+                                })}
+                            >
+                              Return + Contents
+                            </button>`
+                          : ''
+                      }
+                      ${
+                        a.packedAt
+                          ? html`<button
+                              type="button"
+                              class="btn btn-sm ${a.returnedAt ? 'btn-success' : ''}"
+                              ?disabled=${!this.canReturn}
+                              @click=${() =>
+                                this.emit('sm-return-toggle', {
+                                  assignmentId: a.id,
+                                  returned: !a.returnedAt,
+                                })}
+                            >
+                              ${a.returnedAt ? '✓ Returned' : 'Return'}
+                            </button>`
+                          : ''
+                      }
+                    `
+                  : html`
+                      ${
+                        showPackContents
+                          ? html`<button
+                              type="button"
+                              class="btn btn-sm"
+                              @click=${() =>
+                                this.emit('sm-pack-batch', {
+                                  assignments: [...(!a.packedAt ? [a] : []), ...remainingToPack],
+                                })}
+                            >
+                              Pack + Contents
+                            </button>`
+                          : ''
+                      }
+                      <button
+                        type="button"
+                        class="btn btn-sm ${a.packedAt ? 'btn-success' : ''}"
+                        ?disabled=${!this.canPack}
+                        @click=${() =>
+                          this.emit('sm-pack-toggle', {
+                            unitId: a.unitId,
+                            assignmentId: a.id,
+                            packed: !a.packedAt,
+                          })}
+                      >
+                        ${a.packedAt ? '✓ Packed' : 'Pack'}
+                      </button>
+                      ${
+                        this.canPack && !a.packedAt && a.bindingMode !== 'pinned'
+                          ? html`<button
+                              type="button"
+                              class="btn btn-sm"
+                              aria-label="Unassign ${u?.assetTag ?? a.unitId}"
+                              title="Unassign unit"
+                              @click=${() => this.emit('sm-unassign', { assignmentId: a.id })}
+                            >
+                              ✕
+                            </button>`
+                          : ''
+                      }
+                    `
+              }
             </div>
           </div>
         `;
       })}
       ${
-        this.assignments.length === 0 && this.serializedItems.length === 0
-          ? html`<p style="margin:0;color:var(--sm-text-muted);font-size:0.86rem">
-              No serialized units on this event.
+        visibleRows.length === 0 && this.assignments.length > 0 && this.remainingOnly
+          ? html`<p style="margin:0.4rem 0 0;color:var(--sm-success);font-size:0.88rem">
+              All assigned units in this phase are checked off.
             </p>`
-          : ''
+          : this.assignments.length === 0 && this.serializedItems.length === 0
+            ? html`<p style="margin:0;color:var(--sm-text-muted);font-size:0.86rem">
+                No serialized units on this event.
+              </p>`
+            : ''
       }
     `;
   }

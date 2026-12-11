@@ -40,17 +40,6 @@ export const eventDetailStyles = css`
   .item-row:last-child {
     border-bottom: none;
   }
-  .link-btn {
-    background: none;
-    border: none;
-    padding: 0;
-    color: var(--sm-accent);
-    cursor: pointer;
-    font: inherit;
-    font-weight: 600;
-    text-decoration: underline;
-    text-align: left;
-  }
   @media print {
     .screen-only {
       display: none !important;

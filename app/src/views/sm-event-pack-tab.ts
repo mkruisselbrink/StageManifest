@@ -13,6 +13,7 @@ import {
   canWritePackedCheckoffs,
   canWriteReturnCheckoffs,
   type EventStatus,
+  type EventUnitAssignment,
   type IncompleteCheckoffItem,
   type ParsedScannedCode,
 } from '@stagemanifest/core';
@@ -24,10 +25,10 @@ import {
 } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
-import { formatTrackingMode } from '../formatters.js';
 import './sm-event-pack-bulk.js';
 import './sm-event-pack-modals.js';
 import type { PendingPackOverride } from './sm-event-pack-modals.js';
+import { renderPlannedPackPreview } from './sm-event-pack-planned.js';
 import { eventPackTabStyles } from './sm-event-pack-tab.css.js';
 import './sm-event-pack-units.js';
 
@@ -124,7 +125,7 @@ export class SmEventPackTab extends LitElement {
     readonly overrideBlockingIssue?: boolean;
     readonly overrideConflict?: boolean;
     readonly allowAutoGrow?: boolean;
-  }): Promise<void> {
+  }): Promise<boolean> {
     const eventId = this.detail.event.id;
     const unit = this.state.units.find((u) => u.id === opts.unitId);
     try {
@@ -149,6 +150,7 @@ export class SmEventPackTab extends LitElement {
       if (opts.packed && unit) {
         this.emitToast(`Packed ${unit.assetTag}`, 'success');
       }
+      return true;
     } catch (err) {
       if (
         err instanceof ApiError &&
@@ -168,13 +170,60 @@ export class SmEventPackTab extends LitElement {
           overrideConflict: opts.overrideConflict || err.code === 'conflict_override_required',
           allowAutoGrow: opts.allowAutoGrow || err.code === 'unplanned_unit_scan',
         };
-        return;
+        return false;
       }
       this.emitToast(err instanceof Error ? err.message : 'Pack check-off failed', 'error');
+      return false;
+    }
+  }
+
+  private async handlePackBatch(assignments: readonly EventUnitAssignment[]): Promise<void> {
+    let count = 0;
+    for (const a of assignments) {
+      const ok = await this.runPackAction({ unitId: a.unitId, assignmentId: a.id, packed: true });
+      if (!ok) break;
+      count += 1;
+    }
+    if (count > 1) this.emitToast(`Packed ${count} items (container + contents)`, 'success');
+  }
+
+  private async handleReturnBatch(assignments: readonly EventUnitAssignment[]): Promise<void> {
+    let count = 0;
+    for (const a of assignments) {
+      try {
+        await this.store.client.updateEventAssignment(this.detail.event.id, a.id, {
+          returned: true,
+        });
+        count += 1;
+      } catch (err) {
+        this.emitToast(err instanceof Error ? err.message : 'Return check-off failed', 'error');
+        break;
+      }
+    }
+    if (count > 0) {
+      this.emitRefresh();
+      this.emitToast(`Returned ${count} items (container + contents)`, 'success');
+    }
+  }
+
+  private async handleUnassign(assignmentId: string): Promise<void> {
+    try {
+      await this.store.client.deleteEventAssignment(this.detail.event.id, assignmentId);
+      this.emitRefresh();
+      this.emitToast('Unassigned unit', 'info');
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Failed to unassign unit', 'error');
     }
   }
 
   private async handleScan(e: CustomEvent<ParsedScannedCode>): Promise<void> {
+    if (e.detail.kind === 'snipeit_hardware_id') {
+      this.emitToast(
+        'Legacy Snipe-IT QR scanned — scan the asset tag barcode or look up the unit in the top bar.',
+        'info',
+      );
+      return;
+    }
     if (e.detail.kind !== 'asset_tag') return;
     const tag = e.detail.assetTag;
     const unit = this.state.units.find((u) => u.assetTag.toLowerCase() === tag.toLowerCase());
@@ -220,7 +269,7 @@ export class SmEventPackTab extends LitElement {
   }
 
   protected override render() {
-    const { event, items, assignments, containerOverrides } = this.detail;
+    const { event, items, assignments } = this.detail;
     const s = this.state;
     const isAdmin = s.user?.role === 'admin' && !s.offlineMode;
     const modelById = new Map(s.models.map((m) => [m.id, m]));
@@ -247,11 +296,6 @@ export class SmEventPackTab extends LitElement {
       const m = modelById.get(it.modelId);
       return !m || m.trackingMode === 'serialized';
     });
-    const excludedUnitIds = new Set(
-      containerOverrides
-        .filter((o) => o.action === 'exclude' && o.targetUnitId)
-        .map((o) => o.targetUnitId!),
-    );
 
     return html`
       <div style="display:flex;flex-direction:column;gap:1rem">
@@ -303,80 +347,19 @@ export class SmEventPackTab extends LitElement {
 
           ${
             event.status === 'planned'
-              ? html`
-                  <div class="callout">
-                    <strong>Event is still in Planned status.</strong> Click
-                    <strong>Start Packing</strong> above to lock in a pack snapshot and expand
-                    racked/contained gear for barcode and bulk check-off.
-                  </div>
-                  <h2 style="margin:0 0 0.5rem;font-size:1rem">
-                    Planned Gear Preview (${items.length})
-                  </h2>
-                  ${items.map((it) => {
-                    const m = modelById.get(it.modelId);
-                    const pinnedUnits = assignments
-                      .filter((a) => a.eventItemId === it.id)
-                      .map((a) => a.unitId);
-                    const childUnits = s.units.filter(
-                      (u) => u.parentUnitId && pinnedUnits.includes(u.parentUnitId),
-                    );
-                    const childBulk = s.bulkStock.filter(
-                      (b) =>
-                        b.containerUnitId &&
-                        pinnedUnits.includes(b.containerUnitId) &&
-                        b.quantity > 0,
-                    );
-                    return html`
-                      <div class="item-row">
-                        <div>
-                          <strong>${m?.name ?? it.modelId}</strong>
-                          <span class="badge">
-                            ${formatTrackingMode(m?.trackingMode ?? 'serialized')}
-                          </span>
-                        </div>
-                        <span class="tabular">×${it.quantity}</span>
-                      </div>
-                      ${childUnits.map((cu) => {
-                        const excluded = excludedUnitIds.has(cu.id);
-                        return html`
-                          <div class="item-row nested">
-                            <span>
-                              ↳ <span class="mono">${cu.assetTag}</span>
-                              ${modelById.get(cu.modelId)?.name ?? ''}${cu.name ? ` · ${cu.name}` : ''}
-                              ${excluded ? html`<span class="badge badge-warn">Excluded</span>` : ''}
-                            </span>
-                            <span class="tabular">${excluded ? '—' : '×1'}</span>
-                          </div>
-                        `;
-                      })}
-                      ${childBulk.map(
-                        (cb) => html`
-                          <div class="item-row nested">
-                            <span>
-                              ↳ ${modelById.get(cb.modelId)?.name ?? cb.modelId}
-                              <span class="badge">Container Bulk</span>
-                            </span>
-                            <span class="tabular">×${cb.quantity}</span>
-                          </div>
-                        `,
-                      )}
-                    `;
-                  })}
-                  ${
-                    items.length === 0
-                      ? html`<p style="margin:0;color:var(--sm-text-muted);font-size:0.86rem">
-                          Add gear on the Plan &amp; Readiness tab first.
-                        </p>`
-                      : ''
-                  }
-                `
+              ? renderPlannedPackPreview(s, this.detail, modelById)
               : html`
                   ${
                     canPack || canReturn
                       ? html`
                           <div class="no-print" style="margin-bottom:0.85rem">
                             <sm-tag-scanner-input
-                              placeholder="Scan barcode or enter asset tag to check off…"
+                              placeholder=${
+                                canPack
+                                  ? 'Scan barcode or enter asset tag to pack…'
+                                  : 'Scan barcode or enter asset tag to return…'
+                              }
+                              button-label=${canPack ? 'Pack Tag' : 'Return Tag'}
                               @sm-scan=${this.handleScan}
                             ></sm-tag-scanner-input>
                           </div>
@@ -403,6 +386,14 @@ export class SmEventPackTab extends LitElement {
                     @sm-return-toggle=${(
                       e: CustomEvent<{ assignmentId: string; returned: boolean }>,
                     ) => void this.handleReturnToggle(e.detail.assignmentId, e.detail.returned)}
+                    @sm-pack-batch=${(
+                      e: CustomEvent<{ assignments: readonly EventUnitAssignment[] }>,
+                    ) => void this.handlePackBatch(e.detail.assignments)}
+                    @sm-return-batch=${(
+                      e: CustomEvent<{ assignments: readonly EventUnitAssignment[] }>,
+                    ) => void this.handleReturnBatch(e.detail.assignments)}
+                    @sm-unassign=${(e: CustomEvent<{ assignmentId: string }>) =>
+                      void this.handleUnassign(e.detail.assignmentId)}
                   ></sm-event-pack-units>
                 `
           }

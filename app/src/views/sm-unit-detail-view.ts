@@ -173,13 +173,7 @@ export class SmUnitDetailView extends LitElement {
                         >
                           Edit Unit
                         </button>`
-                      : html`<button
-                          type="button"
-                          class="btn btn-sm"
-                          @click=${() => this.requestCancelEdit()}
-                        >
-                          Cancel Editing
-                        </button>`
+                      : ''
                   }
                   <button
                     type="button"

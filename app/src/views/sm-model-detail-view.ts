@@ -245,17 +245,7 @@ export class SmModelDetailView extends LitElement {
                         >
                           Edit Model
                         </button>`
-                      : html`<button
-                          type="button"
-                          class="btn btn-sm"
-                          @click=${() =>
-                            this.guardDiscard(() => {
-                              this.editing = false;
-                              this.isDirty = false;
-                            })}
-                        >
-                          Cancel Editing
-                        </button>`
+                      : ''
                   }
                   ${
                     model.trackingMode === 'serialized'

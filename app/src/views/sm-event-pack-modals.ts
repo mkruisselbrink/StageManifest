@@ -111,6 +111,7 @@ export class SmEventPackModals extends LitElement {
     const s = this.state;
     const modelById = new Map(s.models.map((m) => [m.id, m]));
     const unitById = new Map(s.units.map((u) => [u.id, u]));
+    const isAdmin = s.user?.role === 'admin' && !s.offlineMode;
     const isReturnGate = this.pendingTransition === 'returned';
     const hasUnreturnedUnits = this.incompleteItems.some((i) => i.kind === 'unit' && i.unitId);
     const hasUnreturnedBulk = this.incompleteItems.some((i) => i.kind === 'bulk');
@@ -169,7 +170,7 @@ export class SmEventPackModals extends LitElement {
             : ''
         }
         ${
-          isReturnGate && hasUnreturnedUnits
+          isReturnGate && hasUnreturnedUnits && isAdmin
             ? html`
                 <label class="chk-row">
                   <input
@@ -191,7 +192,7 @@ export class SmEventPackModals extends LitElement {
             : ''
         }
         ${
-          isReturnGate && hasUnreturnedBulk
+          isReturnGate && hasUnreturnedBulk && isAdmin
             ? html`
                 <label class="chk-row">
                   <input
@@ -210,6 +211,14 @@ export class SmEventPackModals extends LitElement {
                   </span>
                 </label>
               `
+            : ''
+        }
+        ${
+          isReturnGate && !isAdmin && (hasUnreturnedUnits || hasUnreturnedBulk)
+            ? html`<p style="margin:0.65rem 0 0;font-size:0.82rem;color:var(--sm-text-muted)">
+                Only admins can mark units Missing or write off bulk stock. Notify an admin if any
+                unreturned items are permanently lost.
+              </p>`
             : ''
         }
         <div slot="footer">

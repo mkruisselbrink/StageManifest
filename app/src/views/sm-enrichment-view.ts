@@ -6,10 +6,16 @@
  * per-field approval checkboxes (`approvedFields`), and friendly field labels.
  */
 
-import type { EnrichmentDiffResult, EnrichmentProposal } from '@stagemanifest/core';
+import {
+  formatCents,
+  formatWeight,
+  type EnrichmentDiffResult,
+  type EnrichmentProposal,
+  type UnitSystem,
+} from '@stagemanifest/core';
 import type { AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import { navigateTo } from '../router.js';
 
 interface ProposalRowItem {
@@ -18,26 +24,10 @@ interface ProposalRowItem {
   readonly diff: EnrichmentDiffResult | null;
 }
 
-const enrichCss = css`
-  .link-btn {
-    background: none;
-    border: none;
-    padding: 0;
-    color: var(--sm-accent);
-    cursor: pointer;
-    font: inherit;
-    font-weight: 700;
-    text-align: left;
-  }
-  .link-btn:hover {
-    text-decoration: underline;
-  }
-`;
-
 function humanFieldPath(path: string): string {
   const known: Record<string, string> = {
-    weightGrams: 'Weight (grams)',
-    defaultReplacementCostCents: 'Default Replacement Cost (cents)',
+    weightGrams: 'Weight',
+    defaultReplacementCostCents: 'Default Replacement Cost',
     modelNumber: 'Model / Part Number',
     'specs.maxSplDb': 'Max SPL (dB)',
     'specs.coverageH': 'Horizontal Coverage (°)',
@@ -62,10 +52,20 @@ function humanFieldPath(path: string): string {
     .replace(/^\w/, (c) => c.toUpperCase());
 }
 
-function formatDiffValue(val: unknown, connectorLabels: ReadonlyMap<string, string>): string {
+function formatDiffValue(
+  fieldPath: string,
+  val: unknown,
+  connectorLabels: ReadonlyMap<string, string>,
+  unitSystem: UnitSystem,
+  currency: string,
+): string {
   if (val === null || val === undefined) return '—';
   if (typeof val === 'boolean') return val ? 'Yes' : 'No';
-  if (typeof val === 'number') return String(val);
+  if (typeof val === 'number') {
+    if (fieldPath === 'weightGrams') return `${formatWeight(val, unitSystem)} (${val} g)`;
+    if (fieldPath === 'defaultReplacementCostCents') return formatCents(val, currency);
+    return String(val);
+  }
   if (typeof val === 'string') {
     if (!val.trim()) return '—';
     const connName = connectorLabels.get(val);
@@ -74,7 +74,9 @@ function formatDiffValue(val: unknown, connectorLabels: ReadonlyMap<string, stri
   if (Array.isArray(val)) {
     if (val.length === 0) return '—';
     if (val.every((item) => item === null || typeof item !== 'object')) {
-      return val.map((item) => formatDiffValue(item, connectorLabels)).join(', ');
+      return val
+        .map((item) => formatDiffValue(fieldPath, item, connectorLabels, unitSystem, currency))
+        .join(', ');
     }
     return JSON.stringify(val);
   }
@@ -83,19 +85,21 @@ function formatDiffValue(val: unknown, connectorLabels: ReadonlyMap<string, stri
 
 /** AI enrichment proposal review queue (`<sm-enrichment-view>`). */
 export class SmEnrichmentView extends LitElement {
-  public static override styles = [baseControlStyles, enrichCss];
+  public static override styles = [baseControlStyles];
 
   public static override properties = {
     store: { attribute: false },
     items: { state: true },
     loading: { state: true },
     selectedFieldsById: { state: true },
+    confirmRejectItem: { state: true },
   };
 
   public store!: AppStateStore;
   private items: readonly ProposalRowItem[] = [];
   private loading = true;
   private selectedFieldsById: Record<string, Set<string>> = {};
+  private confirmRejectItem: ProposalRowItem | null = null;
 
   public override connectedCallback(): void {
     super.connectedCallback();
@@ -132,10 +136,26 @@ export class SmEnrichmentView extends LitElement {
     this.selectedFieldsById = { ...this.selectedFieldsById, [proposalId]: cur };
   }
 
+  private setAllFields(proposalId: string, fields: readonly string[], checked: boolean): void {
+    this.selectedFieldsById = {
+      ...this.selectedFieldsById,
+      [proposalId]: checked ? new Set(fields) : new Set(),
+    };
+  }
+
+  private async handleReject(proposalId: string): Promise<void> {
+    try {
+      await this.store.client.rejectEnrichmentProposal(proposalId);
+      await this.load();
+      this.emitToast('Rejected proposal', 'info');
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Rejection failed', 'error');
+    }
+  }
+
   protected override render() {
-    const connectorLabels = new Map(
-      this.store.getSnapshot().connectorTypes.map((c) => [c.id, c.label]),
-    );
+    const snap = this.store.getSnapshot();
+    const connectorLabels = new Map(snap.connectorTypes.map((c) => [c.id, c.label]));
     return html`
       <h1 style="margin:0 0 1rem;font-size:1.35rem">AI Enrichment Review Queue</h1>
       ${
@@ -209,11 +229,7 @@ export class SmEnrichmentView extends LitElement {
                             <button
                               type="button"
                               class="btn btn-danger btn-sm"
-                              @click=${async () => {
-                                await this.store.client.rejectEnrichmentProposal(item.proposal.id);
-                                await this.load();
-                                this.emitToast('Rejected proposal', 'info');
-                              }}
+                              @click=${() => (this.confirmRejectItem = item)}
                             >
                               Reject
                             </button>
@@ -229,7 +245,19 @@ export class SmEnrichmentView extends LitElement {
                                   <table>
                                     <thead>
                                       <tr>
-                                        <th scope="col" style="width:32px">Apply</th>
+                                        <th scope="col" style="width:42px">
+                                          <input
+                                            type="checkbox"
+                                            aria-label="Select all fields for ${item.modelName ?? item.proposal.modelId}"
+                                            .checked=${allChecked}
+                                            @change=${(e: Event) =>
+                                              this.setAllFields(
+                                                item.proposal.id,
+                                                allFields,
+                                                (e.target as HTMLInputElement).checked,
+                                              )}
+                                          />
+                                        </th>
                                         <th scope="col">Field</th>
                                         <th scope="col">Current</th>
                                         <th scope="col">Proposed</th>
@@ -258,11 +286,23 @@ export class SmEnrichmentView extends LitElement {
                                               </div>
                                             </td>
                                             <td>
-                                              ${formatDiffValue(c.currentValue, connectorLabels)}
+                                              ${formatDiffValue(
+                                                c.fieldPath,
+                                                c.currentValue,
+                                                connectorLabels,
+                                                snap.unitSystem,
+                                                snap.instanceCurrency,
+                                              )}
                                             </td>
                                             <td>
                                               <strong>
-                                                ${formatDiffValue(c.proposedValue, connectorLabels)}
+                                                ${formatDiffValue(
+                                                  c.fieldPath,
+                                                  c.proposedValue,
+                                                  connectorLabels,
+                                                  snap.unitSystem,
+                                                  snap.instanceCurrency,
+                                                )}
                                               </strong>
                                             </td>
                                           </tr>
@@ -275,11 +315,45 @@ export class SmEnrichmentView extends LitElement {
                             : ''
                         }
                       </section>
+                      <sm-confirm-dialog
+                        heading="Reject Enrichment Proposal?"
+                        message=${
+                          this.confirmRejectItem
+                            ? `Reject proposed updates for "${this.confirmRejectItem.modelName ?? this.confirmRejectItem.proposal.modelId}"?`
+                            : ''
+                        }
+                        confirm-label="Reject"
+                        danger
+                        ?open=${this.confirmRejectItem !== null}
+                        @sm-cancel=${() => (this.confirmRejectItem = null)}
+                        @sm-confirm=${() => {
+                          const id = this.confirmRejectItem?.proposal.id;
+                          this.confirmRejectItem = null;
+                          if (id) void this.handleReject(id);
+                        }}
+                      ></sm-confirm-dialog>
                     `;
                   })}
                 </div>
               `
       }
+      <sm-confirm-dialog
+        heading="Reject Enrichment Proposal?"
+        message=${
+          this.confirmRejectItem
+            ? `Reject proposed updates for "${this.confirmRejectItem.modelName ?? this.confirmRejectItem.proposal.modelId}"?`
+            : ''
+        }
+        confirm-label="Reject"
+        danger
+        ?open=${this.confirmRejectItem !== null}
+        @sm-cancel=${() => (this.confirmRejectItem = null)}
+        @sm-confirm=${() => {
+          const id = this.confirmRejectItem?.proposal.id;
+          this.confirmRejectItem = null;
+          if (id) void this.handleReject(id);
+        }}
+      ></sm-confirm-dialog>
     `;
   }
 }

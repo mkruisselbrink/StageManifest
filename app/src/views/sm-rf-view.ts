@@ -10,25 +10,9 @@
 import type { RfBandGroup } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
-import { css, html, LitElement } from 'lit';
-import { formatUnitStatus } from '../formatters.js';
+import { html, LitElement } from 'lit';
+import { formatSpecValue, formatUnitStatus, unitStatusBadgeClass } from '../formatters.js';
 import { navigateTo } from '../router.js';
-
-const rfCss = css`
-  .link-btn {
-    background: none;
-    border: none;
-    padding: 0;
-    color: var(--sm-accent);
-    cursor: pointer;
-    font: inherit;
-    font-weight: 600;
-    text-align: left;
-  }
-  .link-btn:hover {
-    text-decoration: underline;
-  }
-`;
 
 function formatFamilyName(group: RfBandGroup): string {
   const fromModel = group.units.find((u) => u.model.specs.systemFamily)?.model.specs.systemFamily;
@@ -36,13 +20,9 @@ function formatFamilyName(group: RfBandGroup): string {
   return group.systemFamily.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function formatWirelessType(wt: string): string {
-  return wt.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
 /** Wireless RF band & frequency overview view (`<sm-rf-view>`). */
 export class SmRfView extends LitElement {
-  public static override styles = [baseControlStyles, rfCss];
+  public static override styles = [baseControlStyles];
 
   public static override properties = {
     store: { attribute: false },
@@ -167,19 +147,11 @@ export class SmRfView extends LitElement {
                                     </td>
                                     <td>
                                       <span class="badge"
-                                        >${formatWirelessType(u.wirelessType)}</span
+                                        >${formatSpecValue('wirelessType', u.wirelessType)}</span
                                       >
                                     </td>
                                     <td>
-                                      <span
-                                        class="badge ${
-                                          u.unit.status === 'available'
-                                            ? 'badge-success'
-                                            : u.unit.status === 'needs_repair'
-                                              ? 'badge-warning'
-                                              : 'badge-danger'
-                                        }"
-                                      >
+                                      <span class="badge ${unitStatusBadgeClass(u.unit.status)}">
                                         ${formatUnitStatus(u.unit.status)}
                                       </span>
                                       ${

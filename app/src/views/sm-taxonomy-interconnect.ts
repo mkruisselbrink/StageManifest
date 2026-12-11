@@ -12,6 +12,7 @@ import type { ConnectorGender, ConnectorTypeRecord, SignalTypeRecord } from '@st
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
+import { formatConnectorGender } from '../formatters.js';
 import './sm-taxonomy-interconnect-modals.js';
 
 const icCss = css`
@@ -338,7 +339,7 @@ export class SmTaxonomyInterconnect extends LitElement {
                         <td><strong>${ct.label}</strong></td>
                         <td>
                           <span class="badge">${ct.family}</span>
-                          <span class="badge">${ct.gender}</span>
+                          <span class="badge">${formatConnectorGender(ct.gender)}</span>
                         </td>
                         <td class="mono" style="font-size:0.8rem">
                           ${ct.matesWith.join(', ') || '—'}

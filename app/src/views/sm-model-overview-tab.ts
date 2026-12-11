@@ -124,6 +124,9 @@ export class SmModelOverviewTab extends LitElement {
       `;
     }
     const s = this.state;
+    const activeCat = s.categories.find((c) => c.id === this.draftCategoryId);
+    const showWssMapping =
+      activeCat?.specSchemaKey === 'speaker' || Boolean(this.draftWssBuiltinId);
     const trackingLocked =
       s.units.some((u) => u.modelId === this.model.id) ||
       s.bulkStock.some((b) => b.modelId === this.model.id) ||
@@ -223,6 +226,7 @@ export class SmModelOverviewTab extends LitElement {
           </div>
           <sm-weight-input
             label="Weight"
+            unit-system=${s.unitSystem}
             .weightGrams=${this.draftWeightGrams}
             @sm-change=${(e: CustomEvent<{ weightGrams: number | null }>) => {
               this.draftWeightGrams = e.detail.weightGrams;
@@ -236,24 +240,28 @@ export class SmModelOverviewTab extends LitElement {
               this.draftCostCents = e.detail.valueCents;
             }}
           ></sm-money-input>
-          <div class="field">
-            <label for="md-wss">WebSpeakerSim Built-In Mapping</label>
-            <select
-              id="md-wss"
-              class="select"
-              .value=${this.draftWssBuiltinId}
-              @change=${(e: Event) =>
-                (this.draftWssBuiltinId = (e.target as HTMLSelectElement).value)}
-            >
-              <option value="" ?selected=${this.draftWssBuiltinId === ''}>— None —</option>
-              ${WSS_BUILTIN_SPEAKERS.map(
-                (b) =>
-                  html`<option value=${b.id} ?selected=${b.id === this.draftWssBuiltinId}>
-                    ${b.name}
-                  </option>`,
-              )}
-            </select>
-          </div>
+          ${
+            showWssMapping
+              ? html`<div class="field">
+                  <label for="md-wss">WebSpeakerSim Built-In Mapping</label>
+                  <select
+                    id="md-wss"
+                    class="select"
+                    .value=${this.draftWssBuiltinId}
+                    @change=${(e: Event) =>
+                      (this.draftWssBuiltinId = (e.target as HTMLSelectElement).value)}
+                  >
+                    <option value="" ?selected=${this.draftWssBuiltinId === ''}>— None —</option>
+                    ${WSS_BUILTIN_SPEAKERS.map(
+                      (b) =>
+                        html`<option value=${b.id} ?selected=${b.id === this.draftWssBuiltinId}>
+                          ${b.name}
+                        </option>`,
+                    )}
+                  </select>
+                </div>`
+              : ''
+          }
           <label style="display:flex;align-items:center;gap:0.5rem;padding-top:1.4rem">
             <input
               type="checkbox"

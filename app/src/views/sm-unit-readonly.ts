@@ -39,16 +39,6 @@ const roCss = css`
     font-size: 0.92rem;
     font-weight: 500;
   }
-  .link-btn {
-    background: none;
-    border: none;
-    padding: 0;
-    color: var(--sm-accent);
-    cursor: pointer;
-    font: inherit;
-    font-weight: 600;
-    text-decoration: underline;
-  }
 `;
 
 /** Clean read-only metadata + effective specs card for `/u/:tag` (`<sm-unit-readonly-card>`). */

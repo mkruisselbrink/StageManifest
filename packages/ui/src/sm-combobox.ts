@@ -9,7 +9,14 @@
  * `<sm-manufacturer-picker>`, `<sm-supplier-picker>`).
  */
 
-import type { AssetUnit, ItemModel, Location, Manufacturer, Supplier } from '@stagemanifest/core';
+import type {
+  AssetUnit,
+  ItemModel,
+  Kit,
+  Location,
+  Manufacturer,
+  Supplier,
+} from '@stagemanifest/core';
 import { html, LitElement } from 'lit';
 import { baseControlStyles } from './base-styles.css.js';
 import { comboboxStyles } from './sm-combobox.css.js';
@@ -392,7 +399,11 @@ export class SmUnitPicker extends SmComboboxBase {
       const m = modelById.get(u.modelId);
       const isCont = m?.isContainer ?? false;
       const modelLabel = m?.name ?? this.modelNamesById?.get(u.modelId) ?? '';
-      const subParts = [isCont ? 'Container' : '', u.serial ?? ''].filter(Boolean);
+      const subParts = [
+        isCont ? 'Container' : '',
+        u.status !== 'available' ? u.status.replace(/_/g, ' ') : '',
+        u.serial ?? '',
+      ].filter(Boolean);
       return {
         id: u.id,
         label: u.name ? `${u.assetTag} — ${u.name}` : u.assetTag,
@@ -451,6 +462,18 @@ export class SmSupplierPicker extends SmComboboxBase {
   }
 }
 
+/** First-class searchable Kit picker (`<sm-kit-picker>`). */
+export class SmKitPicker extends SmComboboxBase {
+  public static override properties = {
+    ...SmComboboxBase.properties,
+    kits: { attribute: false },
+  };
+  public kits: readonly Kit[] = [];
+  protected override getOptions(): readonly ComboboxOption[] {
+    return this.kits.map((k) => ({ id: k.id, label: k.name }));
+  }
+}
+
 if (!customElements.get('sm-model-picker')) customElements.define('sm-model-picker', SmModelPicker);
 if (!customElements.get('sm-unit-picker')) customElements.define('sm-unit-picker', SmUnitPicker);
 if (!customElements.get('sm-location-picker')) {
@@ -461,4 +484,7 @@ if (!customElements.get('sm-manufacturer-picker')) {
 }
 if (!customElements.get('sm-supplier-picker')) {
   customElements.define('sm-supplier-picker', SmSupplierPicker);
+}
+if (!customElements.get('sm-kit-picker')) {
+  customElements.define('sm-kit-picker', SmKitPicker);
 }

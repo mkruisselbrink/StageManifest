@@ -53,15 +53,4 @@ export const unitDetailStyles = css`
     flex-direction: column;
     align-items: center;
   }
-  .link-btn {
-    background: none;
-    border: none;
-    padding: 0;
-    color: var(--sm-accent);
-    cursor: pointer;
-    font-weight: 600;
-  }
-  .link-btn:hover {
-    text-decoration: underline;
-  }
 `;

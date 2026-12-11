@@ -102,7 +102,9 @@ export class SmModelPortsPanel extends LitElement {
               (p, idx) => html`
                 <div class="row">
                   <span>
-                    <span class="badge">${p.direction}</span>
+                    <span class="badge">
+                      ${p.direction === 'in' ? 'Input' : p.direction === 'out' ? 'Output' : 'Bidirectional'}
+                    </span>
                     <strong class="tabular">×${p.count}</strong>
                     ${connById.get(p.connector) ?? p.connector}
                     <span style="color:var(--sm-text-muted)">
@@ -136,6 +138,7 @@ export class SmModelPortsPanel extends LitElement {
                     <div class="add-grid">
                       <select
                         class="select"
+                        aria-label="Port direction"
                         .value=${this.newDir}
                         @change=${(e: Event) =>
                           (this.newDir = (e.target as HTMLSelectElement).value as
@@ -149,6 +152,7 @@ export class SmModelPortsPanel extends LitElement {
                       </select>
                       <select
                         class="select"
+                        aria-label="Port connector type"
                         .value=${this.newConn}
                         @change=${(e: Event) =>
                           (this.newConn = (e.target as HTMLSelectElement).value)}
@@ -162,6 +166,7 @@ export class SmModelPortsPanel extends LitElement {
                       </select>
                       <select
                         class="select"
+                        aria-label="Port signal type"
                         .value=${this.newSig}
                         @change=${(e: Event) =>
                           (this.newSig = (e.target as HTMLSelectElement).value)}
@@ -177,6 +182,7 @@ export class SmModelPortsPanel extends LitElement {
                         class="input tabular"
                         type="number"
                         min="1"
+                        aria-label="Port count"
                         .value=${String(this.newCount)}
                         @input=${(e: Event) =>
                           (this.newCount = Math.max(
