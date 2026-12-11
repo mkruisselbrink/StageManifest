@@ -91,6 +91,21 @@ describe('SQLite schema, constraints, Snipe-IT persistence & hot backup', () => 
         expect(pass2.insertedExternalRefs).toBe(0);
         expect(pass2.skippedExistingRefs).toBe(pass1.insertedExternalRefs);
 
+        const attCountAfterPass2 = db.get<{ c: number }>(
+          `SELECT COUNT(*) AS c FROM attachments WHERE entity_type IN ('model', 'unit')`,
+        )?.c;
+        expect(attCountAfterPass2).toBe(4);
+
+        // Simulate a DB imported prior to manual extraction: deleting manual_pdf and re-running
+        // import cleanly backfills it onto the existing model without duplicating other rows.
+        db.run(`DELETE FROM attachments WHERE kind = 'manual_pdf'`);
+        const plan3 = await parseSnipeItBackupZip(buildSyntheticSnipeItZip());
+        await applySnipeItImportPlan(db, uploadsDir, plan3, 'synthetic.zip');
+        const attCountAfterBackfill = db.get<{ c: number }>(
+          `SELECT COUNT(*) AS c FROM attachments WHERE entity_type IN ('model', 'unit')`,
+        )?.c;
+        expect(attCountAfterBackfill).toBe(4);
+
         const backupRes = await createBackup(db, uploadsDir, backupOut, { verify: true });
         expect(backupRes.verified).toBe(true);
         expect(backupRes.integrityCheck).toBe('ok');

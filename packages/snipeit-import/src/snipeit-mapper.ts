@@ -22,6 +22,7 @@ import {
   sha256Hex,
   slugify,
 } from './field-maps.js';
+import { buildZipFileLookup, mapUploadedFilesFromActionLogs } from './mapper-attachments.js';
 import { mapAccessoriesAndComponents } from './mapper-bulk.js';
 import {
   inferMountKind,
@@ -66,17 +67,8 @@ export async function parseSnipeItBackupZip(
     throw new Error('Snipe-IT backup ZIP does not contain a .sql dump file.');
   }
 
-  const filesByBasename = new Map<string, Uint8Array>();
-  for (const e of entries) {
-    if (
-      e.name.includes('uploads/models/') ||
-      e.name.includes('uploads/assets/') ||
-      e.name.includes('private_uploads/')
-    ) {
-      const base = e.name.split('/').pop();
-      if (base) filesByBasename.set(base, e.data);
-    }
-  }
+  const fileLookup = buildZipFileLookup(entries);
+  const filesByBasename = fileLookup.byBasename;
 
   const sqlText = new TextDecoder('utf-8').decode(sqlEntry.data);
   const tables = parseMysqlDump(sqlText);
@@ -378,6 +370,17 @@ export async function parseSnipeItBackupZip(
     nowIso,
     externalRefs,
     tableAccounting,
+    warnings,
+  );
+
+  await mapUploadedFilesFromActionLogs(
+    getRows('action_logs'),
+    fileLookup,
+    modelIdMap,
+    accessoryModelIdMap,
+    assetIdMap,
+    nowIso,
+    attachments,
     warnings,
   );
 

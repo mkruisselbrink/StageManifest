@@ -89,12 +89,14 @@ export async function applySnipeItImportPlan(
 
   // Map internal IDs from plan -> existing internal IDs if already imported
   const skipInternalIds = new Set<string>();
+  const internalIdRemap = new Map<string, string>();
   for (const ref of plan.externalRefs) {
     const key = `${ref.externalEntity}:${ref.externalId}`;
     const prev = existingRefs.get(key);
     if (prev) {
       skippedExistingRefs++;
       skipInternalIds.add(ref.internalId);
+      internalIdRemap.set(ref.internalId, prev.internalId);
       if (prev.sourceRowHash && prev.sourceRowHash !== ref.sourceRowHash) {
         changedSourceHashRefs++;
       }
@@ -160,17 +162,28 @@ export async function applySnipeItImportPlan(
       );
     }
 
-    // Insert attachments first so item_models.image_attachment_id FK succeeds
+    // Insert attachments first so item_models.image_attachment_id FK succeeds.
+    // Remap entityId for already-imported entities so re-running import safely backfills
+    // newly extracted attachments (e.g. PDF manuals) without creating duplicates.
     for (const blob of plan.attachments) {
       const a = blob.attachment;
-      if (skipInternalIds.has(a.entityId)) continue;
+      const targetEntityId = internalIdRemap.get(a.entityId) ?? a.entityId;
+      const existingAtt = db.get<{ id: string }>(
+        `SELECT id FROM attachments
+         WHERE entity_type = ? AND entity_id = ? AND sha256 = ? AND filename = ?`,
+        a.entityType,
+        targetEntityId,
+        a.sha256,
+        a.filename,
+      );
+      if (existingAtt) continue;
       db.run(
         `INSERT OR IGNORE INTO attachments
          (id, entity_type, entity_id, kind, filename, mime_type, byte_size, sha256, storage_path, source_url, metadata_json, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         a.id,
         a.entityType,
-        a.entityId,
+        targetEntityId,
         a.kind,
         a.filename,
         a.mimeType,

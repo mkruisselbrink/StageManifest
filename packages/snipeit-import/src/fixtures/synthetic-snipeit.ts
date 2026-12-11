@@ -96,6 +96,7 @@ export function buildTestZip(
 }
 
 const TINY_PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]);
+const TINY_PDF = new TextEncoder().encode('%PDF-1.4\n% synthetic manual\n');
 
 /** Returns a synthetic Snipe-IT backup `.zip` covering all mapped tables and edge cases. */
 export function buildSyntheticSnipeItZip(): Uint8Array {
@@ -279,14 +280,17 @@ CREATE TABLE \`action_logs\` (
   \`action_type\` varchar(191),
   \`item_type\` varchar(191),
   \`item_id\` int,
+  \`filename\` varchar(191),
   \`note\` text,
   \`log_meta\` text,
   \`created_at\` timestamp,
   \`deleted_at\` timestamp NULL
 ) ENGINE=InnoDB;
 INSERT INTO \`action_logs\` VALUES
-(1,1,'update','App\\\\Models\\\\Asset',101,'Updated price','{"purchase_cost":{"old":"550.00","new":"599.00"}}','2025-02-02 10:00:00',NULL),
-(2,1,'checkout','App\\\\Models\\\\Asset',101,'Mounted in 3U rack',NULL,'2025-02-03 10:00:00',NULL);
+(1,1,'update','App\\\\Models\\\\Asset',101,NULL,'Updated price','{"purchase_cost":{"old":"550.00","new":"599.00"}}','2025-02-02 10:00:00',NULL),
+(2,1,'checkout','App\\\\Models\\\\Asset',101,NULL,'Mounted in 3U rack',NULL,'2025-02-03 10:00:00',NULL),
+(3,1,'uploaded','App\\\\Models\\\\AssetModel',12,'everse8-manual.pdf','User Manual',NULL,'2025-03-02 10:00:00',NULL),
+(4,1,'uploaded','App\\\\Models\\\\Asset',101,'ord-2-receipt.pdf','Sweetwater Invoice',NULL,'2025-03-03 10:00:00',NULL);
 
 CREATE TABLE \`consumables\` (\`id\` int unsigned NOT NULL) ENGINE=InnoDB;
 CREATE TABLE \`licenses\` (\`id\` int unsigned NOT NULL) ENGINE=InnoDB;
@@ -296,5 +300,7 @@ CREATE TABLE \`licenses\` (\`id\` int unsigned NOT NULL) ENGINE=InnoDB;
     { name: 'db-dumps/mysql-snipeit.sql', data: new TextEncoder().encode(sql) },
     { name: 'public/uploads/models/ewd.png', data: TINY_PNG },
     { name: 'public/uploads/assets/unit114.png', data: TINY_PNG },
+    { name: 'storage/private_uploads/assetmodels/everse8-manual.pdf', data: TINY_PDF },
+    { name: 'storage/private_uploads/assets/ord-2-receipt.pdf', data: TINY_PDF },
   ]);
 }

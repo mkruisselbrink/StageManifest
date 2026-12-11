@@ -99,13 +99,19 @@ describe('parseSnipeItBackupZip (synthetic fixture lossless verification)', () =
     expect(plan.issues.find((i) => i.title === 'Annual check')?.status).toBe('resolved');
 
     // Action logs -> activity_logs with legacyActorName and sensitive cost diff separated (P3, N11)
-    expect(plan.activityLogs).toHaveLength(2);
+    expect(plan.activityLogs).toHaveLength(4);
     const priceLog = plan.activityLogs.find((l) => l.summary === 'Updated price')!;
     expect(priceLog.details.legacyActorName).toBe('Alex Engineer');
     expect(priceLog.sensitiveDetails).not.toBeNull();
 
-    // Photos: 1 model photo + 1 unit photo
-    expect(plan.attachments).toHaveLength(2);
-    expect(plan.attachments.every((a) => a.attachment.mimeType === 'image/png')).toBe(true);
+    // Attachments: 1 model photo + 1 unit photo + 1 model manual PDF + 1 unit receipt PDF
+    expect(plan.attachments).toHaveLength(4);
+    const manual = plan.attachments.find((a) => a.attachment.filename === 'everse8-manual.pdf');
+    expect(manual?.attachment.entityType).toBe('model');
+    expect(manual?.attachment.kind).toBe('manual_pdf');
+    expect(manual?.attachment.mimeType).toBe('application/pdf');
+    const receipt = plan.attachments.find((a) => a.attachment.filename === 'ord-2-receipt.pdf');
+    expect(receipt?.attachment.entityType).toBe('unit');
+    expect(receipt?.attachment.kind).toBe('receipt');
   });
 });
