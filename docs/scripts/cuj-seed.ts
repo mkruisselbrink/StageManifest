@@ -9,6 +9,14 @@
 import { createId } from '@stagemanifest/core';
 import { hashPassword, type DatabaseAdapter } from '@stagemanifest/server';
 
+/** Builds a minimal valid PDF byte buffer for live manual upload verification. */
+export function buildSampleManualPdf(): Buffer {
+  return Buffer.from(
+    '%PDF-1.4\n1 0 obj<< /Type /Catalog /Pages 2 0 R >>endobj\n2 0 obj<< /Type /Pages /Kids [3 0 R] /Count 1 >>endobj\n3 0 obj<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 144] >>endobj\ntrailer<< /Root 1 0 R >>\n%%EOF\n',
+    'utf-8',
+  );
+}
+
 /** Builds a realistic `.wss-speaker.json` payload for live upload in CUJ-3. */
 export function buildSampleWssSpeakerJson(): string {
   const frequenciesHz = [125, 250, 500, 1000, 2000, 4000, 8000];
@@ -239,10 +247,11 @@ export async function seedCujDatabase(db: DatabaseAdapter): Promise<void> {
     ('ei-2', 'evt-gala', 'mod-sq5', 1, 'manual', '${now}'),
     ('ei-3', 'evt-gala', 'mod-xlr25', 2, 'manual', '${now}'),
     ('ei-4', 'evt-gala', 'mod-rack', 1, 'manual', '${now}'),
-    ('ei-5', 'evt-jazz', 'mod-sq5', 1, 'manual', '${now}')`);
+    ('ei-5', 'evt-jazz', 'mod-sq5', 1, 'manual', '${now}'),
+    ('ei-6', 'evt-jazz', 'mod-ewd', 1, 'manual', '${now}')`);
 
   // Pin RF Rack A on Civic Center Gala so container child exclusions & affected upcoming event on u-rf2 are active
   db.run(`INSERT INTO event_unit_assignments (id, event_id, event_item_id, unit_id, binding_mode) VALUES
     ('eua-rack', 'evt-gala', 'ei-4', 'u-rack', 'pinned'),
-    ('eua-rf2', 'evt-jazz', 'ei-5', 'u-rf2', 'pinned')`);
+    ('eua-rf2', 'evt-jazz', 'ei-6', 'u-rf2', 'pinned')`);
 }
