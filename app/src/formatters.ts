@@ -8,6 +8,7 @@
 
 import {
   CATEGORY_SPEC_SCHEMAS,
+  type EventKind,
   type EventStatus,
   type SpecSchemaKey,
   type TrackingMode,
@@ -80,6 +81,118 @@ export function formatTrackingMode(mode: TrackingMode | string): string {
     default:
       return mode;
   }
+}
+
+/** Formats an `EventKind` (`gig`, `loan`, `repair`). */
+export function formatEventKind(kind: EventKind | string): string {
+  switch (kind) {
+    case 'gig':
+      return 'Gig';
+    case 'loan':
+      return 'Loan';
+    case 'repair':
+      return 'Repair';
+    default:
+      return kind.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+}
+
+/** Formats a container `mountKind` (`mounted`, `stored`, `attached`). */
+export function formatMountKind(kind: string | null | undefined): string {
+  if (!kind) return '—';
+  switch (kind) {
+    case 'mounted':
+      return 'Mounted';
+    case 'stored':
+      return 'Stored';
+    case 'attached':
+      return 'Attached';
+    default:
+      return kind.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+}
+
+/** Formats an `EventItemSource` (`manual`, `kit`, `requirement`, `wss`, `container_child`). */
+export function formatItemSource(source: string): string {
+  switch (source) {
+    case 'manual':
+      return 'Manual';
+    case 'kit':
+      return 'Kit';
+    case 'requirement':
+      return 'Readiness';
+    case 'wss':
+      return 'WSS';
+    case 'container_child':
+      return 'Container';
+    default:
+      return source.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+}
+
+/** Formats a UTC ISO timestamp in the configured IANA `timeZone` (`INSTANCE_TIMEZONE`). */
+export function formatDateTime(iso: string | null | undefined, timeZone?: string): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      ...(timeZone ? { timeZone } : {}),
+    }).format(d);
+  } catch {
+    return d.toLocaleString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+  }
+}
+
+/** Formats a short calendar date (`Jul 18, 2026`) in the configured `timeZone`. */
+export function formatShortDate(iso: string | null | undefined, timeZone?: string): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      ...(timeZone ? { timeZone } : {}),
+    }).format(d);
+  } catch {
+    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+}
+
+/** Formats a start–end date/time window cleanly in the configured `timeZone`. */
+export function formatDateRange(startIso: string, endIso: string, timeZone?: string): string {
+  const start = new Date(startIso);
+  const end = new Date(endIso);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    return `${startIso} – ${endIso}`;
+  }
+  const sameDay = formatShortDate(startIso, timeZone) === formatShortDate(endIso, timeZone);
+  if (sameDay) {
+    try {
+      const endTime = new Intl.DateTimeFormat(undefined, {
+        hour: 'numeric',
+        minute: '2-digit',
+        ...(timeZone ? { timeZone } : {}),
+      }).format(end);
+      return `${formatDateTime(startIso, timeZone)} – ${endTime}`;
+    } catch {
+      return `${formatDateTime(startIso, timeZone)} – ${formatDateTime(endIso, timeZone)}`;
+    }
+  }
+  return `${formatDateTime(startIso, timeZone)} – ${formatDateTime(endIso, timeZone)}`;
 }
 
 /** Formats a category `SpecSchemaKey` using its friendly registry label. */

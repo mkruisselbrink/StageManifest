@@ -280,9 +280,20 @@ export function registerEventRoutes(router: Router): void {
       targetStatus?: EventStatus;
       confirmIncomplete?: boolean;
       markUnreturnedMissing?: boolean;
+      deductUnreturnedBulk?: boolean;
     }>(ctx.req);
     if (!body.targetStatus) {
       throw new HttpError(400, 'invalid_input', 'targetStatus is required.');
+    }
+    if (
+      (body.targetStatus === 'cancelled' || body.targetStatus === 'planned') &&
+      !authorize('events:plan_write', principal)
+    ) {
+      throw new HttpError(
+        403,
+        'forbidden',
+        `Only admins may transition an event to "${body.targetStatus}".`,
+      );
     }
 
     const event = mapEventRow(row);
@@ -340,6 +351,29 @@ export function registerEventRoutes(router: Router): void {
           now,
           event.id,
         );
+      } else if (event.status === 'packing' && body.targetStatus === 'planned') {
+        ctx.db.run(
+          "DELETE FROM event_unit_assignments WHERE event_id = ? AND binding_mode != 'pinned'",
+          event.id,
+        );
+        ctx.db.run(
+          'UPDATE event_unit_assignments SET packed_at = NULL, returned_at = NULL WHERE event_id = ?',
+          event.id,
+        );
+        ctx.db.run(
+          "DELETE FROM event_items WHERE event_id = ? AND source = 'container_child'",
+          event.id,
+        );
+        ctx.db.run(
+          'UPDATE event_items SET packed_quantity = 0, returned_quantity = 0 WHERE event_id = ?',
+          event.id,
+        );
+        ctx.db.run(
+          'UPDATE events SET status = ?, packing_snapshot_at = NULL, updated_at = ? WHERE id = ?',
+          body.targetStatus,
+          now,
+          event.id,
+        );
       } else {
         ctx.db.run(
           'UPDATE events SET status = ?, updated_at = ? WHERE id = ?',
@@ -363,28 +397,36 @@ export function registerEventRoutes(router: Router): void {
         }
         for (const item of items) {
           const model = modelsById.get(item.modelId);
-          if (model?.trackingMode !== 'consumable') continue;
-          const consumed = Math.max(0, item.packedQuantity - item.returnedQuantity);
-          if (consumed <= 0) continue;
-          if (item.sourceBulkStockId) {
-            ctx.db.run(
-              'UPDATE bulk_stock SET quantity = MAX(0, quantity - ?), updated_at = ? WHERE id = ?',
-              consumed,
-              now,
-              item.sourceBulkStockId,
-            );
-          } else {
+          const isConsumable = model?.trackingMode === 'consumable';
+          const isWriteOffBulk =
+            model?.trackingMode === 'bulk' && Boolean(body.deductUnreturnedBulk);
+          if (!isConsumable && !isWriteOffBulk) continue;
+          const lostOrConsumed = Math.max(0, item.packedQuantity - item.returnedQuantity);
+          if (lostOrConsumed <= 0) continue;
+          let poolId = item.sourceBulkStockId;
+          if (!poolId) {
             const pool = ctx.db.get<{ id: string }>(
               'SELECT id FROM bulk_stock WHERE model_id = ? AND quantity > 0 ORDER BY quantity DESC LIMIT 1',
               item.modelId,
             );
-            if (pool) {
-              ctx.db.run(
-                'UPDATE bulk_stock SET quantity = MAX(0, quantity - ?), updated_at = ? WHERE id = ?',
-                consumed,
-                now,
-                pool.id,
-              );
+            poolId = pool?.id ?? null;
+          }
+          if (poolId) {
+            ctx.db.run(
+              'UPDATE bulk_stock SET quantity = MAX(0, quantity - ?), updated_at = ? WHERE id = ?',
+              lostOrConsumed,
+              now,
+              poolId,
+            );
+            if (isWriteOffBulk) {
+              recordActivity(ctx.db, {
+                entityType: 'event',
+                entityId: event.id,
+                action: 'bulk_write_off',
+                principal,
+                summary: `Wrote off ${lostOrConsumed}× ${model.name} (unreturned on ${event.name})`,
+                details: { modelId: item.modelId, bulkStockId: poolId, quantity: lostOrConsumed },
+              });
             }
           }
         }

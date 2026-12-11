@@ -1,0 +1,183 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * Idempotent event pack-snapshot materialization and container child override routes.
+ */
+
+import {
+  createId,
+  materializeEventPackSnapshot,
+  type ContainerOverrideAction,
+} from '@stagemanifest/core';
+import type { DatabaseAdapter } from '../db/adapter.js';
+import { requireAuth } from '../http/auth-context.js';
+import {
+  loadCatalogGraph,
+  mapEventContainerOverrideRow,
+  mapEventItemRow,
+  mapEventUnitAssignmentRow,
+  type EventContainerOverrideRow,
+  type EventItemRow,
+  type EventRow,
+  type EventUnitAssignmentRow,
+} from '../http/mappers.js';
+import { HttpError, readJsonBody, sendJson, sendNoContent, type Router } from '../http/router.js';
+
+/** Idempotently materializes container child rows into `event_items` and `event_unit_assignments`. */
+export function persistMaterializedSnapshot(
+  db: DatabaseAdapter,
+  eventId: string,
+  nowIso: string,
+): void {
+  const graph = loadCatalogGraph(db, false);
+  const eventItems = db
+    .all<EventItemRow>('SELECT * FROM event_items WHERE event_id = ?', eventId)
+    .map(mapEventItemRow);
+  const assignments = db
+    .all<EventUnitAssignmentRow>('SELECT * FROM event_unit_assignments WHERE event_id = ?', eventId)
+    .map(mapEventUnitAssignmentRow);
+  const overrides = db
+    .all<EventContainerOverrideRow>(
+      'SELECT * FROM event_container_overrides WHERE event_id = ?',
+      eventId,
+    )
+    .map(mapEventContainerOverrideRow);
+
+  const snap = materializeEventPackSnapshot(
+    {
+      eventId,
+      eventItems,
+      assignments,
+      overrides,
+      units: graph.units,
+      bulkStock: graph.bulkStock,
+    },
+    nowIso,
+  );
+
+  for (const item of snap.newEventItems) {
+    db.run(
+      `INSERT INTO event_items (
+         id, event_id, model_id, quantity, packed_quantity, returned_quantity,
+         pack_container_unit_id, source, parent_event_item_id, source_bulk_stock_id, notes, created_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      item.id,
+      item.eventId,
+      item.modelId,
+      item.quantity,
+      item.packedQuantity,
+      item.returnedQuantity,
+      item.packContainerUnitId,
+      item.source,
+      item.parentEventItemId,
+      item.sourceBulkStockId,
+      item.notes,
+      item.createdAt,
+    );
+  }
+  for (const a of snap.newAssignments) {
+    db.run(
+      `INSERT OR IGNORE INTO event_unit_assignments (
+         id, event_id, event_item_id, unit_id, binding_mode, pack_container_unit_id,
+         override_blocking_issue, packed_at, returned_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      a.id,
+      a.eventId,
+      a.eventItemId,
+      a.unitId,
+      a.bindingMode,
+      a.packContainerUnitId,
+      a.overrideBlockingIssue ? 1 : 0,
+      a.packedAt,
+      a.returnedAt,
+    );
+  }
+}
+
+/** Registers event container child override routes. */
+export function registerEventOverrideRoutes(router: Router): void {
+  router.put('/api/events/:id/container-overrides', async (ctx) => {
+    requireAuth(ctx, 'events:plan_write');
+    const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
+    if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
+    const body = await readJsonBody<{
+      targetUnitId?: string | null;
+      targetBulkStockId?: string | null;
+      action?: ContainerOverrideAction;
+      replacementUnitId?: string | null;
+      reason?: string;
+    }>(ctx.req);
+
+    if (!body.action || (!body.targetUnitId && !body.targetBulkStockId)) {
+      throw new HttpError(
+        400,
+        'invalid_input',
+        'action and targetUnitId or targetBulkStockId required.',
+      );
+    }
+    const id = createId();
+    const now = new Date().toISOString();
+    ctx.db.transaction(() => {
+      if (body.targetUnitId) {
+        ctx.db.run(
+          'DELETE FROM event_container_overrides WHERE event_id = ? AND target_unit_id = ?',
+          ev.id,
+          body.targetUnitId,
+        );
+      } else if (body.targetBulkStockId) {
+        ctx.db.run(
+          'DELETE FROM event_container_overrides WHERE event_id = ? AND target_bulk_stock_id = ?',
+          ev.id,
+          body.targetBulkStockId,
+        );
+      }
+      ctx.db.run(
+        `INSERT INTO event_container_overrides
+         (id, event_id, target_unit_id, target_bulk_stock_id, action, replacement_unit_id, reason, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        id,
+        ev.id,
+        body.targetUnitId ?? null,
+        body.targetBulkStockId ?? null,
+        body.action!,
+        body.replacementUnitId ?? null,
+        body.reason ?? '',
+        now,
+      );
+      if (ev.status === 'packing' && body.action === 'exclude') {
+        if (body.targetUnitId) {
+          ctx.db.run(
+            "DELETE FROM event_unit_assignments WHERE event_id = ? AND unit_id = ? AND binding_mode = 'container_child'",
+            ev.id,
+            body.targetUnitId,
+          );
+        }
+        if (body.targetBulkStockId) {
+          ctx.db.run(
+            "DELETE FROM event_items WHERE event_id = ? AND source_bulk_stock_id = ? AND source = 'container_child'",
+            ev.id,
+            body.targetBulkStockId,
+          );
+        }
+      }
+    });
+
+    const row = ctx.db.get<EventContainerOverrideRow>(
+      'SELECT * FROM event_container_overrides WHERE id = ?',
+      id,
+    )!;
+    sendJson(ctx.res, 200, { override: mapEventContainerOverrideRow(row) });
+  });
+
+  router.delete('/api/events/:id/container-overrides/:overrideId', (ctx) => {
+    requireAuth(ctx, 'events:plan_write');
+    const res = ctx.db.run(
+      'DELETE FROM event_container_overrides WHERE id = ? AND event_id = ?',
+      ctx.params.overrideId,
+      ctx.params.id,
+    );
+    if (res.changes === 0) throw new HttpError(404, 'not_found', 'Container override not found.');
+    sendNoContent(ctx.res);
+  });
+}

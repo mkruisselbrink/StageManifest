@@ -196,6 +196,85 @@ describe('event state machine (N2, P2)', () => {
     expect(blocked.requiresAdminConfirmation).toBe(true);
     expect(blocked.incompleteItems).toHaveLength(1); // Only the unreturned mic, NOT the AA batteries!
   });
+
+  it('ignores unpacked serialized units on return (P0-1) and catches unassigned serialized demand on pack (N3)', () => {
+    const mSpk = makeModel('m-spk', 'serialized');
+    const items: EventItem[] = [
+      {
+        id: 'ei-spk',
+        eventId: 'ev-1',
+        modelId: 'm-spk',
+        quantity: 2,
+        packedQuantity: 0,
+        returnedQuantity: 0,
+        packContainerUnitId: null,
+        source: 'manual',
+        parentEventItemId: null,
+        sourceBulkStockId: null,
+        notes: '',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+    const packedOne: EventUnitAssignment[] = [
+      {
+        id: 'a-1',
+        eventId: 'ev-1',
+        eventItemId: 'ei-spk',
+        unitId: 'u-1',
+        bindingMode: 'assigned',
+        packContainerUnitId: null,
+        overrideBlockingIssue: false,
+        packedAt: '2026-06-10T09:00:00.000Z',
+        returnedAt: null,
+      },
+    ];
+    const modelsById = new Map([['m-spk', mSpk]]);
+
+    // N3: 1 of 2 speakers assigned -> packing -> packed must warn about unassigned demand
+    const packingEv = makeEvent(
+      'ev-1',
+      '2026-06-10T10:00:00.000Z',
+      '2026-06-10T18:00:00.000Z',
+      'packing',
+    );
+    const packCheck = validateEventTransition(packingEv, 'packed', items, packedOne, modelsById);
+    expect(packCheck.ok).toBe(false);
+    expect(packCheck.requiresConfirmation).toBe(true);
+    expect(packCheck.incompleteItems).toHaveLength(1);
+    expect(packCheck.incompleteItems?.[0]?.unitId).toBeUndefined();
+    expect(packCheck.incompleteItems?.[0]?.actualQuantity).toBe(1);
+    expect(packCheck.incompleteItems?.[0]?.expectedQuantity).toBe(2);
+
+    // P0-1: u-1 packed & returned, u-2 never packed -> returned must succeed cleanly!
+    const onSiteEv = makeEvent(
+      'ev-1',
+      '2026-06-10T10:00:00.000Z',
+      '2026-06-10T18:00:00.000Z',
+      'on_site',
+    );
+    const returnAssignments: EventUnitAssignment[] = [
+      { ...packedOne[0]!, returnedAt: '2026-06-10T19:00:00.000Z' },
+      {
+        id: 'a-2',
+        eventId: 'ev-1',
+        eventItemId: 'ei-spk',
+        unitId: 'u-2',
+        bindingMode: 'pinned',
+        packContainerUnitId: null,
+        overrideBlockingIssue: false,
+        packedAt: null,
+        returnedAt: null,
+      },
+    ];
+    const retCheck = validateEventTransition(
+      onSiteEv,
+      'returned',
+      items,
+      returnAssignments,
+      modelsById,
+    );
+    expect(retCheck.ok).toBe(true);
+  });
 });
 
 describe('evaluateEventConflicts', () => {

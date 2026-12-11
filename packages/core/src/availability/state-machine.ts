@@ -91,7 +91,20 @@ export function validateEventTransition(
     for (const item of items) {
       if (item.eventId !== event.id) continue;
       const model = modelsById.get(item.modelId);
-      if (model && model.trackingMode !== 'serialized' && item.packedQuantity < item.quantity) {
+      if (!model || model.trackingMode === 'serialized') {
+        const assignedCount = assignments.filter(
+          (a) => a.eventId === event.id && a.eventItemId === item.id,
+        ).length;
+        if (assignedCount < item.quantity) {
+          incomplete.push({
+            kind: 'unit',
+            eventItemId: item.id,
+            modelId: item.modelId,
+            expectedQuantity: item.quantity,
+            actualQuantity: assignedCount,
+          });
+        }
+      } else if (item.packedQuantity < item.quantity) {
         incomplete.push({
           kind: 'bulk',
           eventItemId: item.id,
@@ -114,7 +127,8 @@ export function validateEventTransition(
   if (targetStatus === 'returned') {
     const unreturned: IncompleteCheckoffItem[] = [];
     for (const a of assignments) {
-      if (a.eventId !== event.id || a.returnedAt !== null) continue;
+      // Only units that actually left the warehouse (packedAt !== null) expect return.
+      if (a.eventId !== event.id || a.packedAt === null || a.returnedAt !== null) continue;
       const item = items.find((i) => i.id === a.eventItemId);
       unreturned.push({
         kind: 'unit',

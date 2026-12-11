@@ -188,6 +188,35 @@ export function registerCatalogRoutes(router: Router): void {
     if (!existing) throw new HttpError(404, 'not_found', 'Model not found.');
 
     const body = await readJsonBody<Record<string, unknown>>(ctx.req);
+    if (typeof body.trackingMode === 'string' && body.trackingMode !== existing.tracking_mode) {
+      const unitCount =
+        ctx.db.get<{ c: number }>(
+          'SELECT COUNT(*) AS c FROM asset_units WHERE model_id = ?',
+          existing.id,
+        )?.c ?? 0;
+      const bulkCount =
+        ctx.db.get<{ c: number }>(
+          'SELECT COUNT(*) AS c FROM bulk_stock WHERE model_id = ?',
+          existing.id,
+        )?.c ?? 0;
+      const kitCount =
+        ctx.db.get<{ c: number }>(
+          'SELECT COUNT(*) AS c FROM kit_items WHERE model_id = ?',
+          existing.id,
+        )?.c ?? 0;
+      const eventCount =
+        ctx.db.get<{ c: number }>(
+          'SELECT COUNT(*) AS c FROM event_items WHERE model_id = ?',
+          existing.id,
+        )?.c ?? 0;
+      if (unitCount + bulkCount + kitCount + eventCount > 0) {
+        throw new HttpError(
+          409,
+          'tracking_mode_locked',
+          'Tracking mode cannot be changed while serialized units, bulk stock, kits, or event items reference this model.',
+        );
+      }
+    }
     const now = new Date().toISOString();
     const nextCost =
       body.defaultReplacementCostCents !== undefined

@@ -313,6 +313,7 @@ export class StageManifestClient extends ApiTransportBase {
       readonly targetStatus: EventStatus;
       readonly confirmIncomplete?: boolean;
       readonly markUnreturnedMissing?: boolean;
+      readonly deductUnreturnedBulk?: boolean;
     },
   ): Promise<{ readonly event: StageEvent }> {
     return this.request('POST', `/api/events/${encodeURIComponent(id)}/transition`, body);
@@ -365,6 +366,8 @@ export class StageManifestClient extends ApiTransportBase {
       readonly eventItemId?: string;
       readonly packed?: boolean;
       readonly overrideBlockingIssue?: boolean;
+      readonly overrideConflict?: boolean;
+      readonly allowAutoGrow?: boolean;
     },
   ): Promise<{ readonly assignment: EventUnitAssignment }> {
     return this.request('POST', `/api/events/${encodeURIComponent(eventId)}/assignments`, body);
@@ -376,6 +379,7 @@ export class StageManifestClient extends ApiTransportBase {
       readonly packed?: boolean;
       readonly returned?: boolean;
       readonly overrideBlockingIssue?: boolean;
+      readonly overrideConflict?: boolean;
     },
   ): Promise<{ readonly assignment: EventUnitAssignment }> {
     return this.request(

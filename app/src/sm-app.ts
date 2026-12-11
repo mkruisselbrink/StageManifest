@@ -100,6 +100,7 @@ export class SmApp extends LitElement {
     loginSubmitting: { state: true },
     toastMessage: { state: true },
     toastVariant: { state: true },
+    toastSeq: { state: true },
   };
 
   public store!: AppStateStore;
@@ -109,6 +110,7 @@ export class SmApp extends LitElement {
   private loginSubmitting = false;
   private toastMessage = '';
   private toastVariant: 'info' | 'success' | 'error' = 'info';
+  private toastSeq = 0;
   private unsub: (() => void) | null = null;
 
   private readonly onRouteChange = () => {
@@ -318,6 +320,7 @@ export class SmApp extends LitElement {
         ) => {
           this.toastMessage = e.detail.message;
           this.toastVariant = e.detail.variant ?? 'info';
+          this.toastSeq += 1;
         }}
       >
         <div class="shell">
@@ -377,6 +380,7 @@ export class SmApp extends LitElement {
         <sm-toast
           .message=${this.toastMessage}
           .variant=${this.toastVariant}
+          .seq=${this.toastSeq}
           @sm-dismiss=${() => {
             this.toastMessage = '';
           }}

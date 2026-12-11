@@ -70,7 +70,12 @@ export class SmKitsView extends LitElement {
   private editingKitId: string | null = null;
   private draftName = '';
   private draftDescription = '';
-  private draftItems: Array<{ modelId: string; quantity: number }> = [];
+  private draftItems: Array<{
+    modelId: string;
+    quantity: number;
+    pinnedUnitId?: string | null;
+    notes?: string;
+  }> = [];
   private pickModelId = '';
   private pickQty = 1;
   private confirmDeleteKit: Kit | null = null;
@@ -101,7 +106,12 @@ export class SmKitsView extends LitElement {
     this.editingKitId = kit.id;
     this.draftName = kit.name;
     this.draftDescription = kit.description;
-    this.draftItems = items.map((ki) => ({ modelId: ki.modelId, quantity: ki.quantity }));
+    this.draftItems = items.map((ki) => ({
+      modelId: ki.modelId,
+      quantity: ki.quantity,
+      pinnedUnitId: ki.pinnedUnitId ?? null,
+      notes: ki.notes ?? '',
+    }));
     this.pickModelId = '';
     this.pickQty = 1;
     this.showModal = true;
@@ -147,6 +157,7 @@ export class SmKitsView extends LitElement {
   protected override render() {
     const s = this.state;
     const modelById = new Map(s.models.map((m) => [m.id, m]));
+    const unitById = new Map(s.units.map((u) => [u.id, u]));
 
     return html`
       <div
@@ -198,20 +209,39 @@ export class SmKitsView extends LitElement {
                 }
               </div>
               <div style="margin-top:0.75rem">
-                ${items.map(
-                  (ki) => html`
+                ${items.map((ki) => {
+                  const pinnedUnit = ki.pinnedUnitId ? unitById.get(ki.pinnedUnitId) : null;
+                  return html`
                     <div class="item-row">
-                      <button
-                        type="button"
-                        class="link-btn"
-                        @click=${() => navigateTo(`/models/${encodeURIComponent(ki.modelId)}`)}
-                      >
-                        ${modelById.get(ki.modelId)?.name ?? ki.modelId}
-                      </button>
+                      <div style="min-width:0">
+                        <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap">
+                          <button
+                            type="button"
+                            class="link-btn"
+                            @click=${() => navigateTo(`/models/${encodeURIComponent(ki.modelId)}`)}
+                          >
+                            ${modelById.get(ki.modelId)?.name ?? ki.modelId}
+                          </button>
+                          ${
+                            pinnedUnit
+                              ? html`<span class="badge mono" title="Pinned unit">
+                                  Pin: ${pinnedUnit.assetTag}
+                                </span>`
+                              : ''
+                          }
+                        </div>
+                        ${
+                          ki.notes
+                            ? html`<div style="font-size:0.78rem;color:var(--sm-text-muted)">
+                                ${ki.notes}
+                              </div>`
+                            : ''
+                        }
+                      </div>
                       <strong class="tabular">×${ki.quantity}</strong>
                     </div>
-                  `,
-                )}
+                  `;
+                })}
                 ${
                   items.length === 0
                     ? html`<div style="font-size:0.84rem;color:var(--sm-text-muted)">
@@ -292,7 +322,12 @@ export class SmKitsView extends LitElement {
                 if (!this.pickModelId) return;
                 this.draftItems = [
                   ...this.draftItems,
-                  { modelId: this.pickModelId, quantity: this.pickQty },
+                  {
+                    modelId: this.pickModelId,
+                    quantity: this.pickQty,
+                    pinnedUnitId: null,
+                    notes: '',
+                  },
                 ];
                 this.pickModelId = '';
                 this.pickQty = 1;
@@ -302,38 +337,98 @@ export class SmKitsView extends LitElement {
             </button>
           </div>
           <div>
-            ${this.draftItems.map(
-              (di, idx) => html`
-                <div class="item-row">
-                  <span>${modelById.get(di.modelId)?.name ?? di.modelId}</span>
-                  <div style="display:flex;gap:0.35rem;align-items:center">
+            ${this.draftItems.map((di, idx) => {
+              const m = modelById.get(di.modelId);
+              const modelUnits =
+                m?.trackingMode === 'serialized'
+                  ? s.units.filter((u) => u.modelId === di.modelId && u.status !== 'retired')
+                  : [];
+              return html`
+                <div class="item-row" style="flex-direction:column;align-items:stretch;gap:0.35rem">
+                  <div
+                    style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem"
+                  >
+                    <strong>${m?.name ?? di.modelId}</strong>
+                    <div style="display:flex;gap:0.35rem;align-items:center">
+                      <input
+                        type="number"
+                        min="1"
+                        class="input tabular"
+                        style="width:68px;padding:0.2rem 0.4rem"
+                        aria-label="Quantity for ${m?.name ?? di.modelId}"
+                        ?disabled=${Boolean(di.pinnedUnitId)}
+                        .value=${String(di.pinnedUnitId ? 1 : di.quantity)}
+                        @input=${(e: Event) => {
+                          const qty = Math.max(
+                            1,
+                            Number((e.target as HTMLInputElement).value) || 1,
+                          );
+                          this.draftItems = this.draftItems.map((row, i) =>
+                            i === idx ? { ...row, quantity: qty } : row,
+                          );
+                        }}
+                      />
+                      <button
+                        type="button"
+                        class="btn btn-sm"
+                        @click=${() => {
+                          this.draftItems = this.draftItems.filter((_, i) => i !== idx);
+                        }}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:0.4rem;flex-wrap:wrap">
+                    ${
+                      modelUnits.length > 0
+                        ? html`
+                            <select
+                              class="select"
+                              aria-label="Pinned unit for ${m?.name ?? di.modelId}"
+                              style="flex:1 1 160px;padding:0.22rem 0.45rem;font-size:0.8rem"
+                              .value=${di.pinnedUnitId ?? ''}
+                              @change=${(e: Event) => {
+                                const uid = (e.target as HTMLSelectElement).value || null;
+                                this.draftItems = this.draftItems.map((row, i) =>
+                                  i === idx
+                                    ? {
+                                        ...row,
+                                        pinnedUnitId: uid,
+                                        quantity: uid ? 1 : row.quantity,
+                                      }
+                                    : row,
+                                );
+                              }}
+                            >
+                              <option value="">Any unit (unpinned)</option>
+                              ${modelUnits.map(
+                                (u) =>
+                                  html`<option value=${u.id} ?selected=${di.pinnedUnitId === u.id}>
+                                    Pin: ${u.assetTag}${u.name ? ` — ${u.name}` : ''}
+                                  </option>`,
+                              )}
+                            </select>
+                          `
+                        : ''
+                    }
                     <input
-                      type="number"
-                      min="1"
-                      class="input tabular"
-                      style="width:68px;padding:0.2rem 0.4rem"
-                      aria-label="Quantity for ${modelById.get(di.modelId)?.name ?? di.modelId}"
-                      .value=${String(di.quantity)}
+                      class="input"
+                      style="flex:1 1 160px;padding:0.22rem 0.45rem;font-size:0.8rem"
+                      placeholder="Item notes (e.g. Mains, FOH)…"
+                      aria-label="Notes for ${m?.name ?? di.modelId}"
+                      .value=${di.notes ?? ''}
                       @input=${(e: Event) => {
-                        const qty = Math.max(1, Number((e.target as HTMLInputElement).value) || 1);
+                        const notes = (e.target as HTMLInputElement).value;
                         this.draftItems = this.draftItems.map((row, i) =>
-                          i === idx ? { ...row, quantity: qty } : row,
+                          i === idx ? { ...row, notes } : row,
                         );
                       }}
                     />
-                    <button
-                      type="button"
-                      class="btn btn-sm"
-                      @click=${() => {
-                        this.draftItems = this.draftItems.filter((_, i) => i !== idx);
-                      }}
-                    >
-                      Remove
-                    </button>
                   </div>
                 </div>
-              `,
-            )}
+              `;
+            })}
           </div>
         </form>
         <div slot="footer">

@@ -3,7 +3,8 @@
 
 /**
  * Bulk & Consumable event pack/return checklist panel (`<sm-event-pack-bulk>`)
- * supporting source pool selection, `−1` / `+1` / `Pack All`, and `Return All`
+ * supporting container provenance disambiguation, source pool selection for
+ * loose bulk items, `−1` / `+1` / `Pack All`, and `−1` / `+1` / `Return All`
  * check-offs during active event packing and return windows.
  */
 
@@ -93,6 +94,7 @@ export class SmEventPackBulk extends LitElement {
     const s = this.state;
     const modelById = new Map(s.models.map((m) => [m.id, m]));
     const unitById = new Map(s.units.map((u) => [u.id, u]));
+    const stockById = new Map(s.bulkStock.map((b) => [b.id, b]));
     const locById = new Map(s.locations.map((l) => [l.id, l.name]));
 
     return html`
@@ -104,10 +106,21 @@ export class SmEventPackBulk extends LitElement {
           const m = modelById.get(it.modelId);
           const isConsumable = m?.trackingMode === 'consumable';
           const pools = s.bulkStock.filter((b) => b.modelId === it.modelId && b.quantity > 0);
+          const boundPool = it.sourceBulkStockId ? stockById.get(it.sourceBulkStockId) : null;
+          const containerId = it.packContainerUnitId ?? boundPool?.containerUnitId ?? null;
+          const containerUnit = containerId ? unitById.get(containerId) : null;
+          const isContainerChild = it.source === 'container_child' || Boolean(containerUnit);
+          const sourceBadge = containerUnit
+            ? `In ${containerUnit.assetTag} · ${containerUnit.name ?? 'Container'}`
+            : it.source === 'container_child'
+              ? 'Container Contents'
+              : 'Loose / Manual';
+          const showReturnStats = this.canReturn || (!this.canPack && it.returnedQuantity > 0);
+
           return html`
             <div class="item-row">
               <div style="display:flex;flex-direction:column;gap:0.25rem">
-                <div>
+                <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap">
                   <button
                     type="button"
                     class="link-btn"
@@ -116,19 +129,22 @@ export class SmEventPackBulk extends LitElement {
                     ${m?.name ?? it.modelId}
                   </button>
                   <span class="badge">${isConsumable ? 'Consumable' : 'Bulk'}</span>
-                  <span class="tabular" style="font-size:0.85rem;margin-left:0.3rem">
+                  <span class="badge ${isContainerChild ? 'badge-info' : ''}">${sourceBadge}</span>
+                  <span class="tabular" style="font-size:0.85rem">
                     Packed: <strong>${it.packedQuantity}/${it.quantity}</strong>
                     ${
-                      !isConsumable
-                        ? html` · Returned:
-                            <strong>${it.returnedQuantity}/${it.packedQuantity}</strong>`
-                        : html` ·
+                      isConsumable
+                        ? html` ·
                             <span style="color:var(--sm-text-muted)">decremented on close</span>`
+                        : showReturnStats
+                          ? html` · Returned:
+                              <strong>${it.returnedQuantity}/${it.packedQuantity}</strong>`
+                          : ''
                     }
                   </span>
                 </div>
                 ${
-                  pools.length > 1 && this.canPack
+                  !isContainerChild && pools.length > 1 && this.canPack
                     ? html`
                         <select
                           class="select"
@@ -205,7 +221,7 @@ export class SmEventPackBulk extends LitElement {
                           type="button"
                           class="btn btn-sm"
                           aria-label="Decrease returned quantity"
-                          ?disabled=${it.returnedQuantity <= 0}
+                          ?disabled=${it.packedQuantity <= 0 || it.returnedQuantity <= 0}
                           @click=${() =>
                             void this.updateBulkItem(it.id, {
                               returnedQuantity: Math.max(0, it.returnedQuantity - 1),
@@ -215,7 +231,23 @@ export class SmEventPackBulk extends LitElement {
                         </button>
                         <button
                           type="button"
+                          class="btn btn-sm"
+                          aria-label="Increase returned quantity"
+                          ?disabled=${it.packedQuantity <= 0 || it.returnedQuantity >= it.packedQuantity}
+                          @click=${() =>
+                            void this.updateBulkItem(it.id, {
+                              returnedQuantity: Math.min(
+                                it.packedQuantity,
+                                it.returnedQuantity + 1,
+                              ),
+                            })}
+                        >
+                          +1
+                        </button>
+                        <button
+                          type="button"
                           class="btn btn-sm ${it.returnedQuantity >= it.packedQuantity && it.packedQuantity > 0 ? 'btn-primary' : ''}"
+                          ?disabled=${it.packedQuantity <= 0}
                           @click=${() =>
                             void this.updateBulkItem(it.id, {
                               returnedQuantity: it.packedQuantity,

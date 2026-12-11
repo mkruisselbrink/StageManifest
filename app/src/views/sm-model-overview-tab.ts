@@ -124,6 +124,10 @@ export class SmModelOverviewTab extends LitElement {
       `;
     }
     const s = this.state;
+    const trackingLocked =
+      s.units.some((u) => u.modelId === this.model.id) ||
+      s.bulkStock.some((b) => b.modelId === this.model.id) ||
+      s.kitItems.some((k) => k.modelId === this.model.id);
     return html`
       <form
         class="card"
@@ -205,6 +209,7 @@ export class SmModelOverviewTab extends LitElement {
             <select
               id="md-track"
               class="select"
+              ?disabled=${trackingLocked}
               .value=${this.draftTrackingMode}
               @change=${(e: Event) =>
                 (this.draftTrackingMode = (e.target as HTMLSelectElement).value as TrackingMode)}
@@ -217,6 +222,13 @@ export class SmModelOverviewTab extends LitElement {
                 Consumable
               </option>
             </select>
+            ${
+              trackingLocked
+                ? html`<span style="font-size:0.75rem;color:var(--sm-text-muted)">
+                    Locked while units, stock pools, or kits reference this model.
+                  </span>`
+                : ''
+            }
           </div>
           <sm-weight-input
             label="Weight"
@@ -270,21 +282,6 @@ export class SmModelOverviewTab extends LitElement {
             .value=${this.draftNotes}
             @input=${(e: Event) => (this.draftNotes = (e.target as HTMLTextAreaElement).value)}
           ></textarea>
-        </div>
-        <div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-top:0.9rem">
-          <button
-            type="button"
-            class="btn"
-            @click=${() =>
-              this.dispatchEvent(
-                new CustomEvent('sm-cancel-edit', { bubbles: true, composed: true }),
-              )}
-          >
-            Cancel
-          </button>
-          <button type="submit" class="btn btn-primary" ?disabled=${this.saving}>
-            ${this.saving ? 'Saving…' : 'Save Changes'}
-          </button>
         </div>
       </form>
     `;

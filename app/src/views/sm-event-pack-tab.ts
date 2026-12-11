@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Event Pack & Return tab (`<sm-event-pack-tab>`) providing human-labeled lifecycle
- * transitions with real `409` incomplete/unreturned confirmation gates, serialized
- * unit assignment & barcode check-off, and bulk/consumable quantity & pool packing.
+ * Event Pack & Return tab (`<sm-event-pack-tab>`) coordinating lifecycle
+ * transitions, `409` confirmation & assignment-override gates, barcode scan
+ * check-offs, serialized units checklist (`<sm-event-pack-units>`), and
+ * bulk/consumable check-off (`<sm-event-pack-bulk>`).
  */
 
 import {
@@ -24,8 +25,10 @@ import {
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
 import { formatTrackingMode } from '../formatters.js';
-import { navigateTo } from '../router.js';
 import './sm-event-pack-bulk.js';
+import './sm-event-pack-modals.js';
+import type { PendingPackOverride } from './sm-event-pack-modals.js';
+import './sm-event-pack-units.js';
 
 const packCss = css`
   .item-row {
@@ -40,6 +43,11 @@ const packCss = css`
   .item-row:last-child {
     border-bottom: none;
   }
+  .item-row.nested {
+    padding-left: 1.75rem;
+    font-size: 0.86rem;
+    color: var(--sm-text-muted);
+  }
   .callout {
     padding: 0.85rem 1rem;
     border-radius: var(--sm-radius-sm);
@@ -47,21 +55,6 @@ const packCss = css`
     border: 1px solid var(--sm-border);
     margin-bottom: 0.9rem;
     font-size: 0.9rem;
-  }
-  .link-btn {
-    background: none;
-    border: none;
-    padding: 0;
-    color: var(--sm-accent);
-    cursor: pointer;
-    font: inherit;
-    font-weight: 600;
-    text-decoration: underline;
-  }
-  .inc-list {
-    margin: 0.6rem 0;
-    padding-left: 1.2rem;
-    font-size: 0.88rem;
   }
   @media print {
     .no-print {
@@ -91,7 +84,8 @@ export class SmEventPackTab extends LitElement {
     pendingTransition: { state: true },
     incompleteItems: { state: true },
     confirmReason: { state: true },
-    markMissing: { state: true },
+    pendingOverride: { state: true },
+    confirmRevertPlanned: { state: true },
   };
 
   public store!: AppStateStore;
@@ -101,7 +95,8 @@ export class SmEventPackTab extends LitElement {
   private pendingTransition: EventStatus | null = null;
   private incompleteItems: readonly IncompleteCheckoffItem[] = [];
   private confirmReason = '';
-  private markMissing = false;
+  private pendingOverride: PendingPackOverride | null = null;
+  private confirmRevertPlanned = false;
 
   private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
     this.dispatchEvent(
@@ -117,16 +112,18 @@ export class SmEventPackTab extends LitElement {
     targetStatus: EventStatus,
     confirmIncomplete = false,
     markUnreturnedMissing = false,
+    deductUnreturnedBulk = false,
   ): Promise<void> {
     try {
       await this.store.client.transitionEvent(this.detail.event.id, {
         targetStatus,
         confirmIncomplete,
         markUnreturnedMissing,
+        deductUnreturnedBulk,
       });
       this.pendingTransition = null;
       this.incompleteItems = [];
-      this.markMissing = false;
+      this.confirmRevertPlanned = false;
       await this.store.refreshAll();
       this.emitRefresh();
       this.emitToast(`Event moved to ${targetStatus.replace('_', ' ')}`, 'success');
@@ -136,10 +133,67 @@ export class SmEventPackTab extends LitElement {
         this.pendingTransition = targetStatus;
         this.incompleteItems = details?.incompleteItems ?? [];
         this.confirmReason = err.message;
-        this.markMissing = false;
         return;
       }
       this.emitToast(err instanceof Error ? err.message : 'Transition failed', 'error');
+    }
+  }
+
+  private async runPackAction(opts: {
+    readonly unitId: string;
+    readonly assignmentId?: string;
+    readonly eventItemId?: string;
+    readonly packed: boolean;
+    readonly overrideBlockingIssue?: boolean;
+    readonly overrideConflict?: boolean;
+    readonly allowAutoGrow?: boolean;
+  }): Promise<void> {
+    const eventId = this.detail.event.id;
+    const unit = this.state.units.find((u) => u.id === opts.unitId);
+    try {
+      if (opts.assignmentId) {
+        await this.store.client.updateEventAssignment(eventId, opts.assignmentId, {
+          packed: opts.packed,
+          overrideBlockingIssue: opts.overrideBlockingIssue,
+          overrideConflict: opts.overrideConflict,
+        });
+      } else {
+        await this.store.client.addEventAssignment(eventId, {
+          unitId: opts.unitId,
+          eventItemId: opts.eventItemId,
+          packed: opts.packed,
+          overrideBlockingIssue: opts.overrideBlockingIssue,
+          overrideConflict: opts.overrideConflict,
+          allowAutoGrow: opts.allowAutoGrow,
+        });
+      }
+      this.pendingOverride = null;
+      this.emitRefresh();
+      if (opts.packed && unit) {
+        this.emitToast(`Packed ${unit.assetTag}`, 'success');
+      }
+    } catch (err) {
+      if (
+        err instanceof ApiError &&
+        err.status === 409 &&
+        (err.code === 'blocking_issue_override_required' ||
+          err.code === 'conflict_override_required' ||
+          err.code === 'unplanned_unit_scan')
+      ) {
+        this.pendingOverride = {
+          code: err.code,
+          message: err.message,
+          unitId: opts.unitId,
+          assignmentId: opts.assignmentId,
+          eventItemId: opts.eventItemId,
+          overrideBlockingIssue:
+            opts.overrideBlockingIssue || err.code === 'blocking_issue_override_required',
+          overrideConflict: opts.overrideConflict || err.code === 'conflict_override_required',
+          allowAutoGrow: opts.allowAutoGrow || err.code === 'unplanned_unit_scan',
+        };
+        return;
+      }
+      this.emitToast(err instanceof Error ? err.message : 'Pack check-off failed', 'error');
     }
   }
 
@@ -151,45 +205,53 @@ export class SmEventPackTab extends LitElement {
       this.emitToast(`Unknown asset tag "${tag}"`, 'error');
       return;
     }
-    const eventId = this.detail.event.id;
     const existing = this.detail.assignments.find((a) => a.unitId === unit.id);
     const status = this.detail.event.status;
-    try {
-      if (canWritePackedCheckoffs(status)) {
-        if (existing) {
-          await this.store.client.updateEventAssignment(eventId, existing.id, { packed: true });
-        } else {
-          await this.store.client.addEventAssignment(eventId, { unitId: unit.id, packed: true });
-        }
-        this.emitToast(`Packed ${unit.assetTag}`, 'success');
-      } else if (canWriteReturnCheckoffs(status) && existing) {
-        await this.store.client.updateEventAssignment(eventId, existing.id, { returned: true });
-        this.emitToast(`Returned ${unit.assetTag}`, 'success');
-      } else {
-        this.emitToast(`Cannot check off in "${status}" status`, 'error');
+    if (canWritePackedCheckoffs(status)) {
+      await this.runPackAction({ unitId: unit.id, assignmentId: existing?.id, packed: true });
+      return;
+    }
+    if (canWriteReturnCheckoffs(status) && existing) {
+      if (!existing.packedAt) {
+        this.emitToast(`Unit ${unit.assetTag} was never packed for this event`, 'error');
         return;
       }
+      await this.handleReturnToggle(existing.id, true, unit.assetTag);
+      return;
+    }
+    this.emitToast(`Cannot check off in "${status}" status`, 'error');
+  }
+
+  private async handleReturnToggle(
+    assignmentId: string,
+    returned: boolean,
+    toastTag?: string,
+  ): Promise<void> {
+    try {
+      await this.store.client.updateEventAssignment(this.detail.event.id, assignmentId, {
+        returned,
+      });
+      if (toastTag && returned) this.emitToast(`Returned ${toastTag}`, 'success');
       this.emitRefresh();
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Scan check-off failed', 'error');
+      this.emitToast(err instanceof Error ? err.message : 'Return check-off failed', 'error');
     }
   }
 
   protected override render() {
-    const { event, items, assignments } = this.detail;
+    const { event, items, assignments, containerOverrides } = this.detail;
     const s = this.state;
     const isAdmin = s.user?.role === 'admin' && !s.offlineMode;
     const modelById = new Map(s.models.map((m) => [m.id, m]));
-    const unitById = new Map(s.units.map((u) => [u.id, u]));
     const canPack = !s.offlineMode && canWritePackedCheckoffs(event.status);
     const canReturn = !s.offlineMode && canWriteReturnCheckoffs(event.status);
+    const isReturnPhase =
+      event.status === 'packed' || event.status === 'on_site' || event.status === 'returned';
 
-    // Filter out admin-only Cancel transition for crew so crew never hits 403
     const nextTransitions = ALLOWED_EVENT_TRANSITIONS[event.status].filter(
-      (t) => t !== 'cancelled' || isAdmin,
+      (t) => (t !== 'cancelled' && t !== 'planned') || isAdmin,
     );
 
-    const assignedUnitIds = new Set(assignments.map((a) => a.unitId));
     const bulkItems = items.filter((it) => {
       const m = modelById.get(it.modelId);
       return m && m.trackingMode !== 'serialized';
@@ -198,6 +260,11 @@ export class SmEventPackTab extends LitElement {
       const m = modelById.get(it.modelId);
       return !m || m.trackingMode === 'serialized';
     });
+    const excludedUnitIds = new Set(
+      containerOverrides
+        .filter((o) => o.action === 'exclude' && o.targetUnitId)
+        .map((o) => o.targetUnitId!),
+    );
 
     return html`
       <div style="display:flex;flex-direction:column;gap:1rem">
@@ -220,7 +287,10 @@ export class SmEventPackTab extends LitElement {
                               ? ''
                               : 'btn-primary'
                         } btn-sm"
-                        @click=${() => void this.handleTransition(next, false)}
+                        @click=${() => {
+                          if (next === 'planned') this.confirmRevertPlanned = true;
+                          else void this.handleTransition(next, false);
+                        }}
                       >
                         ${transitionLabel(event.status, next)}
                       </button>
@@ -243,6 +313,18 @@ export class SmEventPackTab extends LitElement {
                   </h2>
                   ${items.map((it) => {
                     const m = modelById.get(it.modelId);
+                    const pinnedUnits = assignments
+                      .filter((a) => a.eventItemId === it.id)
+                      .map((a) => a.unitId);
+                    const childUnits = s.units.filter(
+                      (u) => u.parentUnitId && pinnedUnits.includes(u.parentUnitId),
+                    );
+                    const childBulk = s.bulkStock.filter(
+                      (b) =>
+                        b.containerUnitId &&
+                        pinnedUnits.includes(b.containerUnitId) &&
+                        b.quantity > 0,
+                    );
                     return html`
                       <div class="item-row">
                         <div>
@@ -253,6 +335,30 @@ export class SmEventPackTab extends LitElement {
                         </div>
                         <span class="tabular">×${it.quantity}</span>
                       </div>
+                      ${childUnits.map((cu) => {
+                        const excluded = excludedUnitIds.has(cu.id);
+                        return html`
+                          <div class="item-row nested">
+                            <span>
+                              ↳ <span class="mono">${cu.assetTag}</span>
+                              ${modelById.get(cu.modelId)?.name ?? ''}${cu.name ? ` · ${cu.name}` : ''}
+                              ${excluded ? html`<span class="badge badge-warning">Excluded</span>` : ''}
+                            </span>
+                            <span class="tabular">${excluded ? '—' : '×1'}</span>
+                          </div>
+                        `;
+                      })}
+                      ${childBulk.map(
+                        (cb) => html`
+                          <div class="item-row nested">
+                            <span>
+                              ↳ ${modelById.get(cb.modelId)?.name ?? cb.modelId}
+                              <span class="badge">Container Bulk</span>
+                            </span>
+                            <span class="tabular">×${cb.quantity}</span>
+                          </div>
+                        `,
+                      )}
                     `;
                   })}
                   ${
@@ -276,121 +382,26 @@ export class SmEventPackTab extends LitElement {
                         `
                       : ''
                   }
-
-                  <h2 style="margin:0 0 0.6rem;font-size:1.05rem">
-                    Serialized Units
-                    (${assignments.filter((a) => a.packedAt).length}/${assignments.length} packed)
-                  </h2>
-
-                  ${serializedItems.map((it) => {
-                    const m = modelById.get(it.modelId);
-                    const lineAssigned = assignments.filter((a) => a.eventItemId === it.id);
-                    const remainingNeed = Math.max(0, it.quantity - lineAssigned.length);
-                    const candidates = s.units.filter(
-                      (u) =>
-                        u.modelId === it.modelId &&
-                        u.status !== 'retired' &&
-                        !assignedUnitIds.has(u.id),
-                    );
-                    if (remainingNeed === 0 || !canPack) return '';
-                    return html`
-                      <div class="item-row" style="background:var(--sm-surface-raised)">
-                        <div>
-                          <strong>${m?.name ?? it.modelId}</strong>
-                          <span class="badge badge-warning">
-                            Needs ${remainingNeed} more unit${remainingNeed === 1 ? '' : 's'}
-                          </span>
-                        </div>
-                        ${
-                          candidates.length > 0
-                            ? html`
-                                <select
-                                  class="select"
-                                  aria-label="Assign unit for ${m?.name ?? it.modelId}"
-                                  style="width:auto;min-width:200px"
-                                  @change=${async (e: Event) => {
-                                    const uid = (e.target as HTMLSelectElement).value;
-                                    if (!uid) return;
-                                    await this.store.client.addEventAssignment(event.id, {
-                                      eventItemId: it.id,
-                                      unitId: uid,
-                                      packed: true,
-                                    });
-                                    (e.target as HTMLSelectElement).value = '';
-                                    this.emitRefresh();
-                                  }}
-                                >
-                                  <option value="">+ Assign &amp; pack unit…</option>
-                                  ${candidates.map(
-                                    (u) =>
-                                      html`<option value=${u.id}>
-                                        ${u.assetTag}${u.name ? ` — ${u.name}` : ''}
-                                      </option>`,
-                                  )}
-                                </select>
-                              `
-                            : html`<span style="font-size:0.82rem;color:var(--sm-text-muted)"
-                                >No unassigned units available</span
-                              >`
-                        }
-                      </div>
-                    `;
-                  })}
-                  ${assignments.map((a) => {
-                    const u = unitById.get(a.unitId);
-                    const m = u ? modelById.get(u.modelId) : null;
-                    return html`
-                      <div class="item-row">
-                        <div>
-                          <button
-                            type="button"
-                            class="link-btn mono"
-                            @click=${() =>
-                              navigateTo(`/u/${encodeURIComponent(u?.assetTag ?? a.unitId)}`)}
-                          >
-                            ${u?.assetTag ?? a.unitId}
-                          </button>
-                          <span> ${m?.name ?? ''}${u?.name ? ` · ${u.name}` : ''}</span>
-                          <span class="badge">${a.bindingMode.replace('_', ' ')}</span>
-                        </div>
-                        <div class="no-print" style="display:flex;gap:0.4rem">
-                          <button
-                            type="button"
-                            class="btn btn-sm ${a.packedAt ? 'btn-primary' : ''}"
-                            ?disabled=${!canPack}
-                            @click=${async () => {
-                              await this.store.client.updateEventAssignment(event.id, a.id, {
-                                packed: !a.packedAt,
-                              });
-                              this.emitRefresh();
-                            }}
-                          >
-                            ${a.packedAt ? '✓ Packed' : 'Pack'}
-                          </button>
-                          <button
-                            type="button"
-                            class="btn btn-sm ${a.returnedAt ? 'btn-primary' : ''}"
-                            ?disabled=${!canReturn}
-                            @click=${async () => {
-                              await this.store.client.updateEventAssignment(event.id, a.id, {
-                                returned: !a.returnedAt,
-                              });
-                              this.emitRefresh();
-                            }}
-                          >
-                            ${a.returnedAt ? '✓ Returned' : 'Return'}
-                          </button>
-                        </div>
-                      </div>
-                    `;
-                  })}
-                  ${
-                    assignments.length === 0 && serializedItems.length === 0
-                      ? html`<p style="margin:0;color:var(--sm-text-muted);font-size:0.86rem">
-                          No serialized units on this event.
-                        </p>`
-                      : ''
-                  }
+                  <sm-event-pack-units
+                    .state=${s}
+                    .serializedItems=${serializedItems}
+                    .assignments=${assignments}
+                    ?canPack=${canPack}
+                    ?canReturn=${canReturn}
+                    ?isReturnPhase=${isReturnPhase}
+                    @sm-pack-assign=${(e: CustomEvent<{ unitId: string; eventItemId: string }>) =>
+                      void this.runPackAction({
+                        unitId: e.detail.unitId,
+                        eventItemId: e.detail.eventItemId,
+                        packed: true,
+                      })}
+                    @sm-pack-toggle=${(
+                      e: CustomEvent<{ unitId: string; assignmentId: string; packed: boolean }>,
+                    ) => void this.runPackAction(e.detail)}
+                    @sm-return-toggle=${(
+                      e: CustomEvent<{ assignmentId: string; returned: boolean }>,
+                    ) => void this.handleReturnToggle(e.detail.assignmentId, e.detail.returned)}
+                  ></sm-event-pack-units>
                 `
           }
         </div>
@@ -411,79 +422,57 @@ export class SmEventPackTab extends LitElement {
         }
       </div>
 
-      <sm-modal
-        heading=${
-          this.pendingTransition === 'returned'
-            ? 'Unreturned Items — Confirm Return'
-            : 'Incomplete Pack — Confirm Transition'
-        }
-        ?open=${this.pendingTransition !== null}
-        @sm-close=${() => {
+      <sm-event-pack-modals
+        .state=${s}
+        .detail=${this.detail}
+        .pendingTransition=${this.pendingTransition}
+        .incompleteItems=${this.incompleteItems}
+        .confirmReason=${this.confirmReason}
+        .pendingOverride=${this.pendingOverride}
+        ?confirmRevertPlanned=${this.confirmRevertPlanned}
+        @sm-close-transition=${() => {
           this.pendingTransition = null;
           this.incompleteItems = [];
         }}
-      >
-        <p style="margin:0 0 0.5rem;font-size:0.9rem">${this.confirmReason}</p>
-        ${
-          this.incompleteItems.length > 0
-            ? html`
-                <ul class="inc-list">
-                  ${this.incompleteItems.map((inc) => {
-                    const m = modelById.get(inc.modelId);
-                    const u = inc.unitId ? unitById.get(inc.unitId) : null;
-                    return html`<li>
-                      <strong
-                        >${u ? `${u.assetTag} (${m?.name ?? ''})` : (m?.name ?? inc.modelId)}</strong
-                      >: ${inc.kind === 'unit' ? 'Unit' : 'Bulk'}
-                      (${inc.actualQuantity}/${inc.expectedQuantity})
-                    </li>`;
-                  })}
-                </ul>
-              `
-            : ''
-        }
-        ${
-          this.pendingTransition === 'returned' &&
-          this.incompleteItems.some((i) => i.kind === 'unit')
-            ? html`
-                <label
-                  style="display:flex;align-items:center;gap:0.5rem;margin-top:0.75rem;font-size:0.88rem"
-                >
-                  <input
-                    type="checkbox"
-                    .checked=${this.markMissing}
-                    @change=${(e: Event) =>
-                      (this.markMissing = (e.target as HTMLInputElement).checked)}
-                  />
-                  Mark unreturned serialized units as Missing
-                </label>
-              `
-            : ''
-        }
-        <div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-top:1rem">
-          <button
-            type="button"
-            class="btn"
-            @click=${() => {
-              this.pendingTransition = null;
-              this.incompleteItems = [];
-            }}
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            class="btn btn-danger"
-            @click=${() => {
-              if (this.pendingTransition) {
-                void this.handleTransition(this.pendingTransition, true, this.markMissing);
-              }
-            }}
-          >
-            Confirm Anyway
-          </button>
-        </div>
-      </sm-modal>
+        @sm-confirm-transition=${(
+          e: CustomEvent<{
+            targetStatus: EventStatus;
+            markUnreturnedMissing: boolean;
+            deductUnreturnedBulk: boolean;
+          }>,
+        ) => {
+          if (e.detail.targetStatus) {
+            void this.handleTransition(
+              e.detail.targetStatus,
+              true,
+              e.detail.markUnreturnedMissing,
+              e.detail.deductUnreturnedBulk,
+            );
+          }
+        }}
+        @sm-close-override=${() => {
+          this.pendingOverride = null;
+        }}
+        @sm-confirm-override=${(e: CustomEvent<PendingPackOverride>) => {
+          const ov = e.detail;
+          if (!ov) return;
+          void this.runPackAction({
+            unitId: ov.unitId,
+            assignmentId: ov.assignmentId,
+            eventItemId: ov.eventItemId,
+            packed: true,
+            overrideBlockingIssue: ov.overrideBlockingIssue,
+            overrideConflict: ov.overrideConflict,
+            allowAutoGrow: ov.allowAutoGrow,
+          });
+        }}
+        @sm-close-revert=${() => {
+          this.confirmRevertPlanned = false;
+        }}
+        @sm-confirm-revert=${() => {
+          void this.handleTransition('planned', true);
+        }}
+      ></sm-event-pack-modals>
     `;
   }
 }

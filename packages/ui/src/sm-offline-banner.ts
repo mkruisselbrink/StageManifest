@@ -19,6 +19,11 @@ const bannerStyles = css`
     font-size: 0.86rem;
     font-weight: 500;
   }
+  @media print {
+    :host {
+      display: none !important;
+    }
+  }
 `;
 
 /** Banner displayed when the app is operating in read-only offline venue mode. */
