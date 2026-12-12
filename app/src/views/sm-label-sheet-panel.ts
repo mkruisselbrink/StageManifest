@@ -29,8 +29,13 @@ const labelCss = css`
     gap: 0.65rem;
   }
   .label-grid.avery5160 {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.125in;
+  }
+  @media screen and (max-width: 600px) {
+    .label-grid.avery5160 {
+      grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr));
+    }
   }
   .label-grid.thermal {
     grid-template-columns: 1fr;
@@ -157,10 +162,43 @@ export class SmLabelSheetPanel extends LitElement {
   private layout: LabelLayout = 'grid';
   private selectedIds: Set<string> | null = null;
 
+  public override connectedCallback(): void {
+    super.connectedCallback();
+    this.syncPrintPageStyle();
+  }
+
+  public override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    document.getElementById('sm-label-print-page')?.remove();
+  }
+
   protected override willUpdate(changed: Map<string, unknown>): void {
     if (changed.has('initialSelectedUnitIds') && this.initialSelectedUnitIds.length > 0) {
       this.selectedIds = new Set(this.initialSelectedUnitIds);
     }
+  }
+
+  protected override updated(changed: Map<string, unknown>): void {
+    if (changed.has('layout')) {
+      this.syncPrintPageStyle();
+    }
+  }
+
+  private syncPrintPageStyle(): void {
+    const styleId = 'sm-label-print-page';
+    const existing = document.getElementById(styleId);
+    if (this.layout === 'grid') {
+      existing?.remove();
+      return;
+    }
+    const cssText =
+      this.layout === 'avery5160'
+        ? '@page { size: letter portrait; margin: 0.5in 0.1875in; }'
+        : '@page { size: 2.25in 1.25in; margin: 0; }';
+    const el = existing ?? document.createElement('style');
+    el.id = styleId;
+    el.textContent = cssText;
+    if (!existing) document.head.appendChild(el);
   }
 
   private toggleUnit(id: string): void {
@@ -172,7 +210,7 @@ export class SmLabelSheetPanel extends LitElement {
 
   protected override render() {
     const s = this.state;
-    const modelById = new Map(s.models.map((m) => [m.id, m]));
+    const modelById = new Map(s.allModels.map((m) => [m.id, m]));
     const q = this.searchQuery.trim().toLowerCase();
 
     const visibleUnits = s.units.filter((u) => {

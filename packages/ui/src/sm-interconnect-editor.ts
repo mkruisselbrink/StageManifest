@@ -88,7 +88,7 @@ const interconnectCss = css`
     align-items: center;
     padding: 0.2rem 0.5rem;
     border-radius: 999px;
-    border: 1px solid var(--sm-border);
+    border: 1px solid var(--sm-control-border);
     font-size: 0.76rem;
     cursor: pointer;
     background: var(--sm-surface);

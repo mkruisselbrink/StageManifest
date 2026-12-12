@@ -125,6 +125,7 @@ export class SmConnectorMultiPicker extends LitElement {
     this.open = true;
     this.activeIndex = 0;
     void this.updateComplete.then(() => {
+      if (!this.open) return;
       const box = this.renderRoot.querySelector<HTMLElement>('.combo-listbox');
       if (!box) return;
       this.positionListbox();
@@ -178,8 +179,20 @@ export class SmConnectorMultiPicker extends LitElement {
     this.activeIndex = 0;
   }
 
-  private removeId(id: string): void {
-    this.emit(this.value.filter((x) => x !== id));
+  private removeId(id: string, chipIndex?: number): void {
+    const next = this.value.filter((x) => x !== id);
+    this.emit(next);
+    if (chipIndex !== undefined) {
+      void this.updateComplete.then(() => {
+        const buttons = this.renderRoot.querySelectorAll<HTMLButtonElement>('.chip button');
+        if (buttons.length > 0) {
+          const targetIdx = Math.min(chipIndex, buttons.length - 1);
+          buttons[targetIdx]?.focus();
+        } else {
+          this.renderRoot.querySelector<HTMLInputElement>('#conn-combo')?.focus();
+        }
+      });
+    }
   }
 
   private scrollActiveIntoView(): void {
@@ -267,7 +280,7 @@ export class SmConnectorMultiPicker extends LitElement {
           this.value.length > 0
             ? html`
                 <div class="chips">
-                  ${this.value.map((id) => {
+                  ${this.value.map((id, chipIdx) => {
                     const rec = byId.get(id);
                     return html`
                       <span class="chip">
@@ -275,7 +288,7 @@ export class SmConnectorMultiPicker extends LitElement {
                         <button
                           type="button"
                           aria-label="Remove ${id}"
-                          @click=${() => this.removeId(id)}
+                          @click=${() => this.removeId(id, chipIdx)}
                         >
                           ×
                         </button>
@@ -319,7 +332,13 @@ export class SmConnectorMultiPicker extends LitElement {
               tabindex="-1"
               aria-label="Toggle connectors"
               @mousedown=${(e: Event) => e.preventDefault()}
-              @click=${() => (this.open ? this.closeDropdown() : this.openDropdown())}
+              @click=${() => {
+                if (this.open) this.closeDropdown();
+                else {
+                  this.renderRoot.querySelector<HTMLInputElement>('#conn-combo')?.focus();
+                  this.openDropdown();
+                }
+              }}
             >
               ▾
             </button>
@@ -336,31 +355,37 @@ export class SmConnectorMultiPicker extends LitElement {
             this.open
               ? html`
                   ${groups.map(
-                    ({ family: fam, entries }) => html`
-                      <div class="fam-header">${fam}</div>
-                      ${entries.map(
-                        ({ rec, flatIdx }) => html`
-                          <div
-                            id="conn-opt-${flatIdx}"
-                            role="option"
-                            class="combo-option ${this.activeIndex === flatIdx ? 'active' : ''}"
-                            aria-selected="false"
-                            @mousedown=${(e: MouseEvent) => {
-                              if (e.button !== 0) return;
-                              e.preventDefault();
-                              this.addId(rec.id);
-                            }}
-                          >
-                            <span>${rec.label}</span>
-                            <span class="combo-sub mono">${rec.id}</span>
-                          </div>
-                        `,
-                      )}
+                    ({ family: fam, entries }, famIdx) => html`
+                      <div role="group" aria-labelledby="conn-fam-${famIdx}">
+                        <div id="conn-fam-${famIdx}" class="fam-header" role="presentation">
+                          ${fam}
+                        </div>
+                        ${entries.map(
+                          ({ rec, flatIdx }) => html`
+                            <div
+                              id="conn-opt-${flatIdx}"
+                              role="option"
+                              class="combo-option ${this.activeIndex === flatIdx ? 'active' : ''}"
+                              aria-selected="false"
+                              @mousedown=${(e: MouseEvent) => {
+                                if (e.button !== 0) return;
+                                e.preventDefault();
+                                this.addId(rec.id);
+                              }}
+                            >
+                              <span>${rec.label}</span>
+                              <span class="combo-sub mono">${rec.id}</span>
+                            </div>
+                          `,
+                        )}
+                      </div>
                     `,
                   )}
                   ${
                     candidates.length === 0
-                      ? html`<div class="combo-empty">No matching connectors</div>`
+                      ? html`<div class="combo-empty" role="option" aria-disabled="true">
+                          No matching connectors
+                        </div>`
                       : ''
                   }
                 `

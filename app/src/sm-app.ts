@@ -164,6 +164,7 @@ export class SmApp extends LitElement {
   private openMobileNav(): void {
     this.mobileNavOpen = true;
     void this.updateComplete.then(() => {
+      if (!this.mobileNavOpen) return;
       const dlg = this.renderRoot.querySelector<HTMLDialogElement>('#mobile-nav-drawer');
       if (dlg && !dlg.open) dlg.showModal();
     });

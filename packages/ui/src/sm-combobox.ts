@@ -99,6 +99,7 @@ export abstract class SmComboboxBase extends LitElement {
     this.open = true;
     this.activeIndex = 0;
     void this.updateComplete.then(() => {
+      if (!this.open) return;
       const box = this.renderRoot.querySelector<HTMLElement>('.combo-listbox');
       if (!box) return;
       this.positionListbox();
@@ -271,7 +272,10 @@ export abstract class SmComboboxBase extends LitElement {
                     class="combo-icon-btn"
                     aria-label="Clear selection"
                     @mousedown=${(e: Event) => e.preventDefault()}
-                    @click=${() => this.selectValue('')}
+                    @click=${() => {
+                      this.selectValue('');
+                      this.renderRoot.querySelector<HTMLInputElement>('#combo-input')?.focus();
+                    }}
                   >
                     ✕
                   </button>`
@@ -344,7 +348,9 @@ export abstract class SmComboboxBase extends LitElement {
                   })}
                   ${
                     filtered.length === 0
-                      ? html`<div class="combo-empty">No matching options</div>`
+                      ? html`<div class="combo-empty" role="option" aria-disabled="true">
+                          No matching options
+                        </div>`
                       : ''
                   }
                 `

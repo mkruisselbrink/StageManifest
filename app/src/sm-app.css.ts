@@ -185,6 +185,9 @@ export const appShellStyles = css`
     .shell {
       grid-template-columns: 1fr;
     }
+    .nav-btn {
+      min-height: 44px;
+    }
     .sidebar {
       display: none;
     }

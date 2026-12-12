@@ -73,6 +73,7 @@ export class SmToast extends LitElement {
     variant: { type: String },
     seq: { type: Number },
     durationMs: { type: Number, attribute: 'duration-ms' },
+    announcedMessage: { state: true },
   };
 
   public message = '';
@@ -80,22 +81,42 @@ export class SmToast extends LitElement {
   public seq = 0;
   public durationMs = 0;
 
+  private announcedMessage = '';
   private dismissTimer: ReturnType<typeof setTimeout> | null = null;
+  private announceRaf: number | null = null;
   private paused = false;
 
   public override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.clearTimer();
+    this.clearAnnounceRaf();
+  }
+
+  private supportsAriaNotify(): boolean {
+    const doc = document as Document & {
+      ariaNotify?: (text: string, opts?: { priority?: 'high' | 'normal' }) => void;
+    };
+    return typeof doc.ariaNotify === 'function';
   }
 
   protected override updated(changed: Map<string, unknown>): void {
     if (changed.has('message') || changed.has('seq') || changed.has('variant')) {
       this.clearTimer();
+      this.clearAnnounceRaf();
       this.syncTopLayer();
       if (this.message) {
         this.announceMessage();
         this.scheduleDismiss();
+      } else {
+        this.announcedMessage = '';
       }
+    }
+  }
+
+  private clearAnnounceRaf(): void {
+    if (this.announceRaf !== null) {
+      cancelAnimationFrame(this.announceRaf);
+      this.announceRaf = null;
     }
   }
 
@@ -142,25 +163,35 @@ export class SmToast extends LitElement {
       ariaNotify?: (text: string, opts?: { priority?: 'high' | 'normal' }) => void;
     };
     if (typeof doc.ariaNotify === 'function') {
+      this.announcedMessage = this.message;
       doc.ariaNotify(this.message, { priority: this.variant === 'error' ? 'high' : 'normal' });
+      return;
     }
+    // Fallback for browsers without document.ariaNotify: populate the top-layer live region
+    // on the next frame after showPopover() promotes it above any open <dialog>.
+    const nextMsg = this.message;
+    this.announcedMessage = '';
+    this.announceRaf = requestAnimationFrame(() => {
+      this.announceRaf = null;
+      if (this.message === nextMsg) {
+        this.announcedMessage = nextMsg;
+      }
+    });
   }
 
   private dismiss(): void {
     this.clearTimer();
+    this.clearAnnounceRaf();
     this.message = '';
+    this.announcedMessage = '';
     this.dispatchEvent(new CustomEvent('sm-dismiss', { bubbles: true, composed: true }));
   }
 
   protected override render() {
     const isError = this.variant === 'error';
+    const useDomLive = !this.supportsAriaNotify();
+    const visibleText = useDomLive ? this.announcedMessage : this.message;
     return html`
-      <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">
-        ${this.message && !isError ? this.message : ''}
-      </div>
-      <div class="sr-only" role="alert" aria-live="assertive" aria-atomic="true">
-        ${this.message && isError ? this.message : ''}
-      </div>
       <div class="toast-popover" popover="manual" role="region" aria-label="Notifications">
         ${
           this.message
@@ -184,7 +215,16 @@ export class SmToast extends LitElement {
                     this.scheduleDismiss();
                   }}
                 >
-                  <span aria-hidden="true">${this.message}</span>
+                  ${
+                    useDomLive
+                      ? html`<span
+                          role=${isError ? 'alert' : 'status'}
+                          aria-live=${isError ? 'assertive' : 'polite'}
+                          aria-atomic="true"
+                          >${visibleText}</span
+                        >`
+                      : html`<span>${visibleText}</span>`
+                  }
                   <button
                     type="button"
                     class="btn btn-sm"

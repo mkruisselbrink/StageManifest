@@ -287,12 +287,12 @@ export const baseControlStyles = css`
 
   @media (max-width: 720px) {
     .btn,
+    .btn-sm,
     .input,
     .select {
       min-height: 44px;
     }
     .btn-sm {
-      min-height: 40px;
       padding: 0.35rem 0.7rem;
     }
   }
