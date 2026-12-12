@@ -17,6 +17,7 @@ import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
 import { formatTrackingMode } from '../formatters.js';
+import { sortLocationsHierarchically } from '../location-helpers.js';
 import './sm-taxonomy-interconnect.js';
 import './sm-taxonomy-modals.js';
 import type { TaxonomyEditTarget } from './sm-taxonomy-modals.js';
@@ -41,36 +42,6 @@ const taxCss = css`
     margin-bottom: 1rem;
   }
 `;
-
-function orderLocationsHierarchically(
-  locations: readonly Location[],
-): ReadonlyArray<{ readonly loc: Location; readonly depth: number }> {
-  const locById = new Map(locations.map((l) => [l.id, l]));
-  const childrenByParent = new Map<string, Location[]>();
-  const roots: Location[] = [];
-  for (const loc of locations) {
-    if (loc.parentLocationId && locById.has(loc.parentLocationId)) {
-      const list = childrenByParent.get(loc.parentLocationId) ?? [];
-      list.push(loc);
-      childrenByParent.set(loc.parentLocationId, list);
-    } else {
-      roots.push(loc);
-    }
-  }
-  const ordered: Array<{ loc: Location; depth: number }> = [];
-  const visited = new Set<string>();
-  const walk = (loc: Location, depth: number) => {
-    if (visited.has(loc.id)) return;
-    visited.add(loc.id);
-    ordered.push({ loc, depth });
-    for (const child of childrenByParent.get(loc.id) ?? []) walk(child, depth + 1);
-  };
-  for (const r of roots) walk(r, 0);
-  for (const loc of locations) {
-    if (!visited.has(loc.id)) walk(loc, 0);
-  }
-  return ordered;
-}
 
 /** Admin CRUD workspace for Categories, Manufacturers, Suppliers, Locations & Interconnects. */
 export class SmTaxonomyView extends LitElement {
@@ -439,54 +410,62 @@ export class SmTaxonomyView extends LitElement {
                                   </tr>
                                 `;
                               })
-                            : orderLocationsHierarchically(s.locations).map(({ loc, depth }) => {
-                                const uCount = s.units.filter(
-                                  (u) => u.homeLocationId === loc.id,
-                                ).length;
-                                const bCount = s.bulkStock.filter(
-                                  (b) => b.locationId === loc.id,
-                                ).length;
-                                const childCount = s.locations.filter(
-                                  (c) => c.parentLocationId === loc.id,
-                                ).length;
-                                const inUse = uCount > 0 || bCount > 0 || childCount > 0;
-                                return html`
-                                  <tr>
-                                    <td
-                                      style=${
-                                        depth > 0 ? `padding-left:${0.75 + depth * 1.1}rem` : ''
-                                      }
-                                    >
-                                      ${
-                                        depth > 0
-                                          ? html`<span style="color:var(--sm-text-muted)">↳ </span>`
-                                          : ''
-                                      }
-                                      <strong>${loc.name}</strong>
-                                    </td>
-                                    <td>${loc.notes || '—'}</td>
-                                    <td class="tabular">
-                                      ${uCount} ${uCount === 1 ? 'unit' : 'units'} · ${bCount} bulk
-                                      ${bCount === 1 ? 'pool' : 'pools'}${
-                                        childCount > 0
-                                          ? ` · ${childCount} ${childCount === 1 ? 'sub-location' : 'sub-locations'}`
-                                          : ''
-                                      }
-                                    </td>
-                                    ${this.renderRowActions(
-                                      isAdmin,
-                                      () => (this.editTarget = { kind: 'location', item: loc }),
-                                      () => {
-                                        if (inUse) this.mergeDeleteLocation = loc;
-                                        else
-                                          this.confirmDeleteEntry = { id: loc.id, name: loc.name };
-                                      },
-                                      inUse && s.locations.length < 2,
-                                      inUse ? 'Merge & Delete' : 'Delete',
-                                    )}
-                                  </tr>
-                                `;
-                              })
+                            : sortLocationsHierarchically(s.locations).map(
+                                ({ location: loc, depth }) => {
+                                  const uCount = s.units.filter(
+                                    (u) => u.homeLocationId === loc.id,
+                                  ).length;
+                                  const bCount = s.bulkStock.filter(
+                                    (b) => b.locationId === loc.id,
+                                  ).length;
+                                  const childCount = s.locations.filter(
+                                    (c) => c.parentLocationId === loc.id,
+                                  ).length;
+                                  const inUse = uCount > 0 || bCount > 0 || childCount > 0;
+                                  return html`
+                                    <tr>
+                                      <td
+                                        style=${
+                                          depth > 0 ? `padding-left:${0.75 + depth * 1.1}rem` : ''
+                                        }
+                                      >
+                                        ${
+                                          depth > 0
+                                            ? html`<span style="color:var(--sm-text-muted)"
+                                                >↳
+                                              </span>`
+                                            : ''
+                                        }
+                                        <strong>${loc.name}</strong>
+                                      </td>
+                                      <td>${loc.notes || '—'}</td>
+                                      <td class="tabular">
+                                        ${uCount} ${uCount === 1 ? 'unit' : 'units'} · ${bCount}
+                                        bulk
+                                        ${bCount === 1 ? 'pool' : 'pools'}${
+                                          childCount > 0
+                                            ? ` · ${childCount} ${childCount === 1 ? 'sub-location' : 'sub-locations'}`
+                                            : ''
+                                        }
+                                      </td>
+                                      ${this.renderRowActions(
+                                        isAdmin,
+                                        () => (this.editTarget = { kind: 'location', item: loc }),
+                                        () => {
+                                          if (inUse) this.mergeDeleteLocation = loc;
+                                          else
+                                            this.confirmDeleteEntry = {
+                                              id: loc.id,
+                                              name: loc.name,
+                                            };
+                                        },
+                                        inUse && s.locations.length < 2,
+                                        inUse ? 'Merge & Delete' : 'Delete',
+                                      )}
+                                    </tr>
+                                  `;
+                                },
+                              )
                     }
                   </tbody>
                 </table>

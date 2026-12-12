@@ -3,7 +3,7 @@
 
 /**
  * End-to-end Snipe-IT backup `.zip` mapper producing a complete, verified
- * `SnipeItImportPlan` with per-table row accounting (`S1–S6`).
+ * `SnipeItImportPlan` with per-table row accounting.
  */
 
 import {
@@ -11,6 +11,7 @@ import {
   emptyModelSpecs,
   emptyVersionedList,
   parseDecimalToCents,
+  slugify,
   validateParentAssignment,
   type AssetUnit,
   type ItemModel,
@@ -20,7 +21,6 @@ import {
   detectMimeFromMagicBytes,
   mapSnipeItStatusLabel,
   sha256Hex,
-  slugify,
 } from './field-maps.js';
 import { buildZipFileLookup, mapUploadedFilesFromActionLogs } from './mapper-attachments.js';
 import { mapAccessoriesAndComponents } from './mapper-bulk.js';

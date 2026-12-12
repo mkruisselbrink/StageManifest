@@ -8,6 +8,7 @@
 import {
   deriveInterconnectKindLabel,
   formatInterconnectSummary,
+  matchesModelSpecFacets,
   type Category,
   type ConnectorTypeRecord,
   type ItemModel,
@@ -160,37 +161,7 @@ export function matchesSpecFacets(
   model: ItemModel,
   facets: Readonly<Record<string, string>>,
 ): boolean {
-  const entries = Object.entries(facets);
-  if (entries.length === 0) return true;
-  const specsObj = model.specs as unknown as Record<string, unknown>;
-  for (const [key, expected] of entries) {
-    if (!expected) continue;
-    if (key === 'interconnect.signalType') {
-      if (!model.specs.interconnect?.signalTypes.includes(expected)) return false;
-      continue;
-    }
-    if (key === 'interconnect.connector') {
-      const ic = model.specs.interconnect;
-      if (!ic) return false;
-      const allConns = [...ic.endA.connectors, ...ic.endB.connectors].map((c) => c.connectorType);
-      if (!allConns.includes(expected)) return false;
-      continue;
-    }
-    if (key === 'interconnect.lengthFt') {
-      if (String(model.specs.interconnect?.lengthFt ?? '') !== expected) return false;
-      continue;
-    }
-    const raw = specsObj[key];
-    if (raw === undefined || raw === null) return false;
-    if (Array.isArray(raw)) {
-      if (!raw.map(String).includes(expected)) return false;
-    } else if (typeof raw === 'boolean') {
-      if (String(raw) !== expected) return false;
-    } else if (String(raw) !== expected) {
-      return false;
-    }
-  }
-  return true;
+  return matchesModelSpecFacets(model, facets);
 }
 
 /** Sort keys supported by the Equipment Catalog table. */

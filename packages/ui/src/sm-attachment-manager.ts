@@ -53,7 +53,8 @@ function formatBytes(n: number): string {
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function formatAttachmentKind(kind: AttachmentKind | string): string {
+/** Formats an `AttachmentKind` into a human-readable badge/select label. */
+export function formatAttachmentKind(kind: AttachmentKind | string): string {
   switch (kind) {
     case 'photo':
       return 'Photo';
@@ -65,8 +66,6 @@ function formatAttachmentKind(kind: AttachmentKind | string): string {
       return 'Receipt';
     case 'wss_speaker':
       return 'WebSpeakerSim';
-    case 'gll_summary':
-      return 'GLL Summary';
     case 'other':
       return 'Other';
     default:

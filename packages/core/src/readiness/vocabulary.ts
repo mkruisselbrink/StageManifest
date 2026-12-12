@@ -61,11 +61,6 @@ export function wirelessIemTxKind(
   return `wireless-iem-tx:${family}:${normBand}`;
 }
 
-/** Returns `true` if `kind` is a registered static kind or a valid dynamic wireless link kind. */
-export function isValidRequirementKind(kind: string): boolean {
-  return STATIC_KIND_MAP.has(kind) || DYNAMIC_WIRELESS_REGEX.test(kind);
-}
-
 /** Returns a human-readable label for a static or dynamic requirement kind. */
 export function getRequirementLabel(kind: string, fallbackLabel?: string): string {
   if (fallbackLabel && fallbackLabel.trim().length > 0) {

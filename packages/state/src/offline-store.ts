@@ -45,13 +45,13 @@ export interface OfflineCatalogSnapshot {
   readonly issues?: readonly UnitIssue[];
 }
 
-/** Defensively strips all financial cost fields before persisting offline (`SEC5`). */
-export function stripCostsFromModels(models: readonly ItemModel[]): ItemModel[] {
+/** Defensively strips all financial cost fields before persisting offline. */
+function stripCostsFromModels(models: readonly ItemModel[]): ItemModel[] {
   return models.map((m) => ({ ...m, defaultReplacementCostCents: null }));
 }
 
-/** Defensively strips all purchase cost, order, and date fields from units before persisting offline (`SEC5`). */
-export function stripCostsFromUnits(units: readonly AssetUnit[]): AssetUnit[] {
+/** Defensively strips all purchase cost, order, and date fields from units before persisting offline. */
+function stripCostsFromUnits(units: readonly AssetUnit[]): AssetUnit[] {
   return units.map((u) => ({
     ...u,
     purchaseCostCents: null,

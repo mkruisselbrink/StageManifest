@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
+import { slugify } from '../slug.js';
 import type { AssetUnit, ItemModel } from '../types/catalog.js';
 import { emptyModelSpecs, emptyVersionedList } from '../types/specs.js';
 import { getEffectiveUnitSpecs } from './effective-specs.js';
-import { filterCatalogModels } from './facet-filter.js';
+import { filterCatalogModels, matchesModelSpecFacets } from './facet-filter.js';
 import { normalizeBand, validateModelSpecs, validateVersionedList } from './schema-registry.js';
 
 function makeModel(overrides: Partial<ItemModel> = {}): ItemModel {
@@ -121,5 +122,39 @@ describe('specs registry, normalization & facet filtering', () => {
       validateVersionedList({ schemaVersion: 1, items: ['x'] }, (x) => String(x)).items,
     ).toEqual(['x']);
     expect(() => validateVersionedList([], (x) => x)).toThrow();
+  });
+
+  it('matches interconnect signal, connector, and length facets via matchesModelSpecFacets', () => {
+    const cable = makeModel({
+      id: 'm-xlr-25',
+      slug: 'xlr-25ft',
+      name: '25ft XLR Mic Cable',
+      categoryId: 'cat-cables',
+      specs: {
+        ...emptyModelSpecs(),
+        interconnect: {
+          signalTypes: ['audio-analog-mic-line'],
+          lengthFt: 25,
+          lengthM: null,
+          endA: { form: 'flying', connectors: [{ connectorType: 'xlr-3m', count: 1 }] },
+          endB: { form: 'flying', connectors: [{ connectorType: 'xlr-3f', count: 1 }] },
+        },
+      },
+    });
+    expect(
+      matchesModelSpecFacets(cable, {
+        'interconnect.signalType': 'audio-analog-mic-line',
+        'interconnect.connector': 'xlr-3f',
+        'interconnect.lengthFt': '25',
+      }),
+    ).toBe(true);
+    expect(matchesModelSpecFacets(cable, { 'interconnect.connector': 'ethercon-m' })).toBe(false);
+    expect(matchesModelSpecFacets(cable, { 'interconnect.lengthFt': '50' })).toBe(false);
+  });
+
+  it('slugifies display names with configurable fallback', () => {
+    expect(slugify('  EV Everse 8 (Black) ')).toBe('ev-everse-8-black');
+    expect(slugify('!!!', 'model')).toBe('model');
+    expect(slugify('')).toBe('item');
   });
 });

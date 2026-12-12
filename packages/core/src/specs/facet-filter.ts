@@ -40,6 +40,33 @@ function extractSpecValues(
   specs: Readonly<Record<string, unknown>>,
   facetKey: string,
 ): readonly string[] {
+  if (facetKey.startsWith('interconnect.')) {
+    const ic = specs.interconnect as
+      | {
+          readonly signalTypes?: readonly string[];
+          readonly lengthFt?: number | null;
+          readonly endA?: {
+            readonly connectors?: ReadonlyArray<{ readonly connectorType: string }>;
+          };
+          readonly endB?: {
+            readonly connectors?: ReadonlyArray<{ readonly connectorType: string }>;
+          };
+        }
+      | undefined;
+    if (!ic) return [];
+    if (facetKey === 'interconnect.signalType') {
+      return (ic.signalTypes ?? []).map((s) => normalizeToken(s));
+    }
+    if (facetKey === 'interconnect.connector') {
+      const all = [...(ic.endA?.connectors ?? []), ...(ic.endB?.connectors ?? [])];
+      return all.map((c) => normalizeToken(c.connectorType));
+    }
+    if (facetKey === 'interconnect.lengthFt') {
+      return ic.lengthFt != null ? [normalizeToken(ic.lengthFt)] : [];
+    }
+    return [];
+  }
+
   let raw: unknown;
   if (facetKey.startsWith('custom.')) {
     const customKey = facetKey.slice('custom.'.length);
@@ -91,6 +118,23 @@ function matchesSpecFacet(
     }
   }
   return false;
+}
+
+/**
+ * Returns `true` if `model` (or any of its optional `units` via effective spec overrides)
+ * satisfies every non-empty selected facet value in `facets`.
+ */
+export function matchesModelSpecFacets(
+  model: ItemModel,
+  facets: Readonly<Record<string, string | readonly string[]>>,
+  units: readonly AssetUnit[] = [],
+): boolean {
+  for (const [key, expected] of Object.entries(facets)) {
+    const accepted = Array.isArray(expected) ? expected : expected ? [expected] : [];
+    if (accepted.length === 0) continue;
+    if (!matchesSpecFacet(model, units, key, accepted)) return false;
+  }
+  return true;
 }
 
 /**

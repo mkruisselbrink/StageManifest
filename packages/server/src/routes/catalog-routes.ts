@@ -6,7 +6,7 @@
  * unreferenced hard-delete) and delegation to `registerUnitRoutes`.
  */
 
-import { createId, type TrackingMode } from '@stagemanifest/core';
+import { createId, slugify, type TrackingMode } from '@stagemanifest/core';
 import { authorize, canViewCosts } from '../auth/permissions.js';
 import { recordActivity, requireAuth } from '../http/auth-context.js';
 import {
@@ -19,16 +19,6 @@ import {
 } from '../http/mappers.js';
 import { HttpError, readJsonBody, sendJson, sendNoContent, type Router } from '../http/router.js';
 import { registerUnitRoutes } from './unit-routes.js';
-
-function slugify(input: string): string {
-  return (
-    input
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '') || 'model'
-  );
-}
 
 /** Registers `/api/models*` and `/api/units*` routes on `router`. */
 export function registerCatalogRoutes(router: Router): void {
@@ -142,7 +132,7 @@ export function registerCatalogRoutes(router: Router): void {
     }
     const id = createId();
     const now = new Date().toISOString();
-    const slug = (body.slug ?? `${slugify(name)}-${id.slice(-6)}`).trim();
+    const slug = (body.slug ?? `${slugify(name, 'model')}-${id.slice(-6)}`).trim();
 
     ctx.db.run(
       `INSERT INTO item_models (

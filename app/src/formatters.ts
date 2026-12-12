@@ -8,7 +8,6 @@
 
 import {
   CATEGORY_SPEC_SCHEMAS,
-  type AttachmentKind,
   type ConnectorGender,
   type EventKind,
   type EventStatus,
@@ -18,6 +17,7 @@ import {
   type UnitStatus,
   type UserRole,
 } from '@stagemanifest/core';
+export { formatAttachmentKind } from '@stagemanifest/ui';
 
 /** Formats a stored `UnitStatus` for display badges. */
 export function formatUnitStatus(status: UnitStatus | string): string {
@@ -116,7 +116,7 @@ export function formatMountKind(kind: string | null | undefined): string {
   }
 }
 
-/** Formats an `EventItemSource` (`manual`, `kit`, `requirement`, `wss`, `container_child`). */
+/** Formats an `EventItemSource` (`manual`, `kit`, `requirement`, `wss_import`, `container_child`). */
 export function formatItemSource(source: string): string {
   switch (source) {
     case 'manual':
@@ -124,9 +124,7 @@ export function formatItemSource(source: string): string {
     case 'kit':
       return 'Kit';
     case 'requirement':
-    case 'auto_requirement':
       return 'Readiness';
-    case 'wss':
     case 'wss_import':
       return 'WSS Import';
     case 'container_child':
@@ -159,28 +157,6 @@ export function formatBindingMode(mode: UnitBindingMode | string): string {
       return 'Container Child';
     default:
       return mode.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-  }
-}
-
-/** Formats an `AttachmentKind` (`photo`, `manual_pdf`, `datasheet_pdf`, `wss_speaker`, `receipt`, `other`). */
-export function formatAttachmentKind(kind: AttachmentKind | string): string {
-  switch (kind) {
-    case 'photo':
-      return 'Photo';
-    case 'manual_pdf':
-      return 'Manual (PDF)';
-    case 'datasheet_pdf':
-      return 'Datasheet (PDF)';
-    case 'wss_speaker':
-      return 'WebSpeakerSim';
-    case 'gll_summary':
-      return 'GLL Summary';
-    case 'receipt':
-      return 'Receipt';
-    case 'other':
-      return 'Other';
-    default:
-      return kind.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   }
 }
 

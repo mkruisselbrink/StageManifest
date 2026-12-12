@@ -29,7 +29,7 @@ const PHOTO_ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'i
  * Inspects leading magic bytes ONLY (never filename extension or `Content-Type`)
  * to identify known safe raster image and PDF payloads.
  */
-export function detectStrictMagicMime(bytes: Uint8Array): string | null {
+function detectStrictMagicMime(bytes: Uint8Array): string | null {
   if (bytes.length < 4) return null;
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
   if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {

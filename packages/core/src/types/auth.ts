@@ -18,14 +18,12 @@ export type TokenScope =
   | 'events:write'
   | 'admin';
 
-/** Publicly safe user profile returned by `/api/auth/me`. */
+/** Publicly safe user profile returned by `/api/auth/me` and `/api/auth/login`. */
 export interface UserSummary {
   readonly id: string;
   readonly email: string;
   readonly name: string;
   readonly role: UserRole;
-  readonly disabledAt: string | null;
-  readonly createdAt: string;
 }
 
 /** Redacted API token metadata (never includes plaintext secret or hash). */

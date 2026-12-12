@@ -6,8 +6,7 @@
  * request, explicit `'sm-manuals-v1'` Cache Storage management, and online status.
  */
 
-/** Cache Storage bucket name for pinned venue manuals and photos. */
-export const MANUALS_CACHE_NAME = 'sm-manuals-v1';
+const MANUALS_CACHE_NAME = 'sm-manuals-v1';
 
 /** Registers the StageManifest service worker when supported by the browser. */
 export async function registerServiceWorker(

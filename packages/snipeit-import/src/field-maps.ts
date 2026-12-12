@@ -225,12 +225,3 @@ export async function sha256Hex(data: Uint8Array | string): Promise<string> {
   }
   return hex;
 }
-
-/** Generates a URL-safe lowercase slug from a display name. */
-export function slugify(text: string, fallback: string = 'item'): string {
-  const slug = text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return slug || fallback;
-}

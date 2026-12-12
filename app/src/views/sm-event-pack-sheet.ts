@@ -3,7 +3,7 @@
 
 /**
  * Dedicated printable Pack Sheet (`<sm-event-pack-sheet>`) rendered in
- * `@media print` (or preview mode) with 3 non-redundant fixed-column sections:
+ * `@media print` with 3 non-redundant fixed-column sections:
  * 1. Serialized Gear & Containers (nested child units, container bulk, and struck-through excluded children)
  * 2. Unassigned Serialized Gear (write-in tag blanks)
  * 3. Loose Bulk & Consumables (resolved warehouse bin, `—` IN for consumables)
@@ -56,12 +56,10 @@ export class SmEventPackSheet extends LitElement {
   public static override properties = {
     state: { attribute: false },
     detail: { attribute: false },
-    preview: { type: Boolean, reflect: true },
   };
 
   public state!: AppStateSnapshot;
   public detail!: EventDetailResponse;
-  public preview = false;
 
   protected override render() {
     if (!this.detail || !this.state) return html``;

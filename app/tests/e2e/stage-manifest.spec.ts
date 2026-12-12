@@ -99,9 +99,9 @@ test('admin signs in to Dashboard, navigates Catalog, Model Editor, Assets, Unit
   await page.getByRole('button', { name: /Assets \(Units\)/ }).click();
   await expect(page.getByRole('heading', { name: 'All Assets (Serialized Units)' })).toBeVisible();
   await page.getByText('00001', { exact: true }).click();
-  await expect(page.getByText('Current Placement (Derived)')).toBeVisible();
+  await expect(page.getByText('Current Location')).toBeVisible();
 
-  // Navigate to Taxonomy and add a location
+  // Navigate to Taxonomy and verify directory view
   await page.getByRole('button', { name: 'Taxonomy' }).click();
   await expect(page.getByRole('heading', { name: 'Taxonomy & Directory' })).toBeVisible();
 

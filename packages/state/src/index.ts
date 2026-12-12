@@ -13,12 +13,7 @@ export {
   type OfflineEventBundle,
   type UnitDetailResponse,
 } from './http-client.js';
-export {
-  OfflineMirrorStore,
-  stripCostsFromModels,
-  stripCostsFromUnits,
-  type OfflineCatalogSnapshot,
-} from './offline-store.js';
+export { OfflineMirrorStore, type OfflineCatalogSnapshot } from './offline-store.js';
 export {
   AppStateStore,
   type AppStateSnapshot,

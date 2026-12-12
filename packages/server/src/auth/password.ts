@@ -8,8 +8,8 @@
 
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 
-/** Default production scrypt CPU/memory cost (`2^17 = 131072`, `SEC7`). */
-export const DEFAULT_SCRYPT_N = 131072;
+/** Default production scrypt CPU/memory cost (`2^17 = 131072`). */
+const DEFAULT_SCRYPT_N = 131072;
 const SCRYPT_R = 8;
 const SCRYPT_P = 1;
 const KEY_LEN = 64;

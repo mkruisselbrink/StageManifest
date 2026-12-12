@@ -39,7 +39,6 @@ export interface AppStateSnapshot {
   readonly user: UserSummary | null;
   readonly instanceCurrency: string;
   readonly instanceTimezone: string;
-  readonly online: boolean;
   readonly offlineMode: boolean;
   readonly pinnedEventIds: readonly string[];
   readonly categories: readonly Category[];
@@ -93,7 +92,6 @@ export class AppStateStore {
       user: null,
       instanceCurrency: 'USD',
       instanceTimezone: 'UTC',
-      online: typeof navigator !== 'undefined' ? navigator.onLine : true,
       offlineMode: false,
       pinnedEventIds: [],
       categories: [],
@@ -137,16 +135,15 @@ export class AppStateStore {
   /** Updates online/offline connectivity state and re-validates session on reconnect. */
   public setOnline(online: boolean): void {
     if (!online) {
-      this.setState({ online: false, offlineMode: true });
+      this.setState({ offlineMode: true });
       return;
     }
     if (this.state.offlineMode && !this.state.authenticated) {
-      this.setState({ online: true });
       void this.init();
       return;
     }
     const wasOffline = this.state.offlineMode;
-    this.setState({ online: true, offlineMode: false });
+    this.setState({ offlineMode: false });
     if (wasOffline && this.state.authenticated) {
       void this.refreshAll().catch(() => {
         // Ignore transient reconnect error; next action will surface status
@@ -166,7 +163,7 @@ export class AppStateStore {
 
   /**
    * Handles a `401` unauthorized response: marks the user unauthenticated so the
-   * login screen is shown, while PRESERVING offline pinned bundles (`SEC5`).
+   * login screen is shown, while preserving offline pinned bundles.
    */
   public handleUnauthorized(): void {
     this.setState({
@@ -190,7 +187,6 @@ export class AppStateStore {
         user: me.user ?? null,
         instanceCurrency: me.instanceCurrency,
         instanceTimezone: me.instanceTimezone,
-        online: true,
         offlineMode: false,
       });
       if (me.authenticated) {
@@ -209,7 +205,6 @@ export class AppStateStore {
       const cachedModels = cached?.models ?? firstBundle?.models ?? this.state.allModels;
       this.setState({
         authLoading: false,
-        online: false,
         offlineMode: true,
         instanceTimezone:
           cached?.instanceTimezone ?? firstBundle?.instanceTimezone ?? this.state.instanceTimezone,

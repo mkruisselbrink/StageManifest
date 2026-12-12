@@ -185,15 +185,6 @@ export class StageManifestClient extends ApiTransportBase {
   public transferBulkStock(body: Record<string, unknown>): Promise<unknown> {
     return this.request('POST', '/api/bulk-stock/transfer', body);
   }
-  public mergeBulkStock(
-    sourceBulkStockId: string,
-    targetBulkStockId: string,
-  ): Promise<{ readonly bulkStock: BulkStock }> {
-    return this.request('POST', '/api/bulk-stock/merge', {
-      sourceBulkStockId,
-      targetBulkStockId,
-    });
-  }
   public listKits(): Promise<{
     readonly kits: readonly Kit[];
     readonly kitItems: readonly KitItem[];

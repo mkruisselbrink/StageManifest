@@ -38,11 +38,6 @@ export const unitDetailStyles = css`
       grid-template-columns: 1fr;
     }
   }
-  .form-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 0.8rem;
-  }
   .barcode-box {
     background: #ffffff;
     color: #000000;

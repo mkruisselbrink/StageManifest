@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Routes for bulk/consumable stock (upsert, transfer, P1 merge), reusable kits,
+ * Routes for bulk/consumable stock (upsert, transfer, atomic merge), reusable kits,
  * and delegation to `registerIssueAndAttachmentRoutes`.
  */
 
-import { createId } from '@stagemanifest/core';
+import { createId, slugify } from '@stagemanifest/core';
 import { recordActivity, requireAuth } from '../http/auth-context.js';
 import {
   mapBulkStockRow,
@@ -19,16 +19,6 @@ import {
 import { HttpError, readJsonBody, sendJson, sendNoContent, type Router } from '../http/router.js';
 import { registerIssueAndAttachmentRoutes } from './issue-attachment-routes.js';
 import { mergeBulkStockRows } from './taxonomy-routes.js';
-
-function slugify(input: string): string {
-  return (
-    input
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '') || 'kit'
-  );
-}
 
 /** Registers bulk-stock, kits, issues, activity, attachments, and legacy Snipe-IT redirect routes. */
 export function registerStockKitIssueRoutes(router: Router): void {
@@ -279,7 +269,7 @@ export function registerStockKitIssueRoutes(router: Router): void {
     if (!name) throw new HttpError(400, 'invalid_input', 'Kit name is required.');
     const id = createId();
     const now = new Date().toISOString();
-    const slug = (body.slug ?? `${slugify(name)}-${id.slice(-6)}`).trim();
+    const slug = (body.slug ?? `${slugify(name, 'kit')}-${id.slice(-6)}`).trim();
 
     ctx.db.transaction(() => {
       ctx.db.run(

@@ -52,7 +52,7 @@ export function buildZipFileLookup(
 }
 
 /** Infers a StageManifest `AttachmentKind` from filename, MIME type, and Snipe-IT upload note. */
-export function inferUploadedAttachmentKind(
+function inferUploadedAttachmentKind(
   filename: string,
   mimeType: string,
   note: string,

@@ -12,7 +12,6 @@ export {
   mapSnipeItStatusLabel,
   mapSnipeItWirelessType,
   sha256Hex,
-  slugify,
   type CategoryMergeRule,
 } from './field-maps.js';
 export { buildModelAndUnitSpecs, type SnipeItCustomFieldDef } from './spec-mapper.js';

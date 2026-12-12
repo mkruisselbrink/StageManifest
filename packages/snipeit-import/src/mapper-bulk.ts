@@ -11,12 +11,12 @@ import {
   emptyModelSpecs,
   emptyVersionedList,
   parseDecimalToCents,
+  slugify,
   type AssetUnit,
   type BulkStock,
   type Category,
   type ItemModel,
 } from '@stagemanifest/core';
-import { slugify } from './field-maps.js';
 import {
   intVal,
   isSoftDeleted,

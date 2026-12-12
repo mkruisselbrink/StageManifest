@@ -4,6 +4,7 @@
 /** Public entrypoint for `@stagemanifest/core`. */
 
 export { allocateNextAssetTag, createId } from './id.js';
+export { slugify } from './slug.js';
 export { formatCents, parseDecimalToCents, sumCents } from './money.js';
 export {
   formatWeight,
@@ -100,6 +101,7 @@ export {
 export { getEffectiveUnitSpecs, getEffectiveUnitWeightGrams } from './specs/effective-specs.js';
 export {
   filterCatalogModels,
+  matchesModelSpecFacets,
   type CatalogFilterContext,
   type CatalogFilterQuery,
 } from './specs/facet-filter.js';
@@ -131,7 +133,6 @@ export {
 export {
   REQUIREMENT_VOCABULARY,
   getRequirementLabel,
-  isValidRequirementKind,
   wirelessIemTxKind,
   wirelessMicRxKind,
   type RequirementKindDefinition,

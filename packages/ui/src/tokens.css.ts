@@ -7,8 +7,6 @@
  * live-venue tablets.
  */
 
-import { css, unsafeCSS } from 'lit';
-
 const TOKEN_DECLARATIONS = `
   --sm-bg: light-dark(#f8fafc, #0b0d12);
   --sm-surface: light-dark(#ffffff, #141821);
@@ -21,7 +19,6 @@ const TOKEN_DECLARATIONS = `
   --sm-text-muted: light-dark(#475569, #94a3b8);
   --sm-placeholder: light-dark(#64748b, #94a3b8);
   --sm-accent: light-dark(#2563eb, #60a5fa);
-  --sm-accent-strong: light-dark(#1d4ed8, #3b82f6);
   --sm-accent-fill: #2563eb;
   --sm-accent-fill-hover: #1d4ed8;
   --sm-accent-bg: light-dark(#eff6ff, #172554);
@@ -44,13 +41,6 @@ const TOKEN_DECLARATIONS = `
   --sm-shadow: light-dark(0 1px 3px rgba(15, 23, 42, 0.08), 0 2px 8px rgba(0, 0, 0, 0.4));
   --sm-font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --sm-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-`;
-
-/** Root CSS custom properties applied to shadow hosts when rendered standalone. */
-export const themeTokensCss = css`
-  :host {
-    ${unsafeCSS(TOKEN_DECLARATIONS)}
-  }
 `;
 
 /** Single-source global stylesheet injected onto `:root` at app bootstrap. */

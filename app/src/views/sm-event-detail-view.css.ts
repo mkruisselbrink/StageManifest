@@ -29,17 +29,6 @@ export const eventDetailStyles = css`
     grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
     gap: 1rem;
   }
-  .item-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.6rem;
-    padding: 0.5rem 0.7rem;
-    border-bottom: 1px solid var(--sm-border);
-  }
-  .item-row:last-child {
-    border-bottom: none;
-  }
   @media print {
     .screen-only {
       display: none !important;

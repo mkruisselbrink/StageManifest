@@ -8,6 +8,7 @@
 
 import {
   createId,
+  slugify,
   type ActivityEntityType,
   type ActivityLog,
   type AssetUnit,
@@ -24,7 +25,7 @@ import {
   type UnitIssue,
   type UnitStatus,
 } from '@stagemanifest/core';
-import { sha256Hex, slugify, type CategoryMergeRule } from './field-maps.js';
+import { sha256Hex, type CategoryMergeRule } from './field-maps.js';
 import type { SqlCellValue } from './mysql-dump-parser.js';
 
 /** Per-table accounting record guaranteeing `imported + softDeleted + intentionallySkipped === totalRows`. */

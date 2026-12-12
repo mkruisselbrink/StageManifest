@@ -11,7 +11,7 @@ import { backup, DatabaseSync, type SQLInputValue } from 'node:sqlite';
 /** Supported SQLite parameter value type. */
 export type SqlParam = SQLInputValue;
 
-/** Minimal synchronous SQLite adapter interface (swappable if driver ever changes, `F4`). */
+/** Minimal synchronous SQLite adapter interface (swappable if driver ever changes). */
 export interface DatabaseAdapter {
   readonly path: string;
   exec(sql: string): void;
@@ -26,8 +26,8 @@ export interface DatabaseAdapter {
   close(): void;
 }
 
-/** Verifies the runtime is Node 26 LTS (matching `package.json` `engines`, `P8`). */
-export function assertSupportedNodeVersion(versionStr: string = process.versions.node): void {
+/** Verifies the runtime is Node 26 LTS (matching `package.json` `engines`). */
+function assertSupportedNodeVersion(versionStr: string = process.versions.node): void {
   const major = Number.parseInt(versionStr.split('.')[0] ?? '0', 10);
   if (major !== 26) {
     throw new Error(

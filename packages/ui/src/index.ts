@@ -3,7 +3,7 @@
 
 /** Public entrypoint for `@stagemanifest/ui`. */
 
-export { ROOT_TOKENS_CSS, themeTokensCss } from './tokens.css.js';
+export { ROOT_TOKENS_CSS } from './tokens.css.js';
 export { baseControlStyles } from './base-styles.css.js';
 export { SmModal } from './sm-modal.js';
 export { SmToast } from './sm-toast.js';
@@ -25,7 +25,7 @@ export {
 export { SmSpeakerAcousticsCard } from './sm-speaker-acoustics-card.js';
 export { SmThumbnail } from './sm-thumbnail.js';
 export { SmConfirmDialog } from './sm-confirm-dialog.js';
-export { SmAttachmentManager } from './sm-attachment-manager.js';
+export { SmAttachmentManager, formatAttachmentKind } from './sm-attachment-manager.js';
 export { SmSpecFilterBar } from './sm-spec-filter-bar.js';
 export { SmInterconnectEditor } from './sm-interconnect-editor.js';
 export { SmConnectorMultiPicker } from './sm-connector-multi-picker.js';

@@ -10,15 +10,6 @@ export const packSheetStyles = css`
   :host {
     display: none;
   }
-  :host([preview]) {
-    display: block;
-    border: 1px solid var(--sm-border);
-    border-radius: var(--sm-radius);
-    padding: 1.25rem;
-    background: #ffffff;
-    color: #000000;
-    margin-top: 1rem;
-  }
   @media print {
     :host {
       display: block !important;

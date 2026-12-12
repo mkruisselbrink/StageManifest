@@ -41,8 +41,7 @@ export interface RequestContext {
 /** Route handler signature. */
 export type RouteHandler = (ctx: RequestContext) => Promise<void> | void;
 
-/** Introspectable route descriptor used by docs-integrity tests. */
-export interface RegisteredRoute {
+interface RegisteredRoute {
   readonly method: string;
   readonly pattern: string;
   readonly regex: RegExp;

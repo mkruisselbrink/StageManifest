@@ -3,10 +3,10 @@
 
 /**
  * CRUD routes for categories, manufacturers, suppliers, and locations, plus the
- * shared `mergeBulkStockRows` helper (`P1`) that repoints historical event refs.
+ * shared `mergeBulkStockRows` helper that repoints historical event refs.
  */
 
-import { createId } from '@stagemanifest/core';
+import { createId, slugify } from '@stagemanifest/core';
 import type { DatabaseAdapter } from '../db/adapter.js';
 import { requireAuth } from '../http/auth-context.js';
 import {
@@ -22,18 +22,8 @@ import {
 } from '../http/mappers.js';
 import { HttpError, readJsonBody, sendJson, sendNoContent, type Router } from '../http/router.js';
 
-function slugify(input: string): string {
-  return (
-    input
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '') || 'item'
-  );
-}
-
 /**
- * Merges `sourceBulkId` into `targetBulkId` inside the caller's transaction (`P1`):
+ * Merges `sourceBulkId` into `targetBulkId` inside the caller's transaction:
  * adds quantities, repoints `event_items.source_bulk_stock_id` and
  * `event_container_overrides.target_bulk_stock_id`, and deletes the source row.
  */
