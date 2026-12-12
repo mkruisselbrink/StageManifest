@@ -162,7 +162,7 @@ export function saveAttachment(
 }
 
 /**
- * Returns safe HTTP download/inline headers for an attachment (`SEC4`).
+ * Returns safe HTTP download/inline headers for an attachment.
  * Forces `Content-Disposition: attachment` for SVGs, JSON, GLL, and all non-allowlisted types.
  */
 export function buildAttachmentResponseHeaders(
@@ -172,7 +172,7 @@ export function buildAttachmentResponseHeaders(
   const disposition = isInline ? 'inline' : 'attachment';
   const safeName = attachment.filename.replace(/["\\\r\n]/g, '_');
 
-  // Omit `sandbox` on application/pdf so Chrome's built-in PDF viewer renders inline (SEC4).
+  // Omit `sandbox` on application/pdf so Chrome's built-in PDF viewer renders inline.
   const csp =
     attachment.mimeType === 'application/pdf'
       ? "default-src 'none'; frame-ancestors 'self'"

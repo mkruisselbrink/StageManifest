@@ -149,7 +149,7 @@ export function buildModelAndUnitSpecs(
     unitTargets.set(String(row.id), { target: {}, custom: {} });
   }
 
-  // Evaluate per-asset `_snipeit_*` columns with hoisting rule (S2).
+  // Evaluate per-asset `_snipeit_*` columns with unanimous hoisting rule.
   for (const field of fieldDefs) {
     const col = field.dbColumn;
     if (!col) continue;

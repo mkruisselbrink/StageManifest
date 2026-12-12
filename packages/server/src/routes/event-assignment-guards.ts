@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Server-side event assignment integrity guards (N2, N4): blocks assigning or
+ * Server-side event assignment integrity guards: blocks assigning or
  * packing retired units, enforces explicit override flags for units with
  * `needs_repair` / `missing` status, open blocking issues, or overlapping active
  * events, and requires explicit confirmation before stray scans auto-grow plans.

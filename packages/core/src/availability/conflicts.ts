@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Event availability & conflict evaluator combining sweep-line concurrency (`C1`),
- * raw-end overdue checks (`P9`), container exclusions (`A4`), blocking issues, and
- * non-blocking loose-bulk trunk warnings (`N6`).
+ * Event availability & conflict evaluator combining sweep-line concurrency,
+ * raw-end overdue checks, container exclusions, blocking issues, and
+ * non-blocking loose-bulk trunk warnings.
  */
 
 import { expandPlannedEventContainers } from '../containers/expand-event.js';
@@ -274,7 +274,7 @@ export function evaluateEventConflicts(input: EvaluateEventConflictsInput): Even
     }
   }
 
-  // 2. Model-level exact sweep-line stock shortfall checks (C1).
+  // 2. Model-level exact sweep-line stock shortfall checks.
   const targetModelIds = new Set<string>();
   for (const [modelId, ivs] of modelIntervals.entries()) {
     if (ivs.some((iv) => iv.eventId === targetEvent.id)) {
@@ -350,7 +350,7 @@ export function evaluateEventConflicts(input: EvaluateEventConflictsInput): Even
       });
     }
 
-    // Non-blocking warning if loose bulk demand exceeds non-container stock (N6).
+    // Non-blocking warning if loose bulk demand exceeds non-container stock.
     const looseDemand = targetLooseBulkDemand.get(modelId) ?? 0;
     if (looseDemand > 0 && model.trackingMode !== 'serialized') {
       const looseSupply = input.bulkStock

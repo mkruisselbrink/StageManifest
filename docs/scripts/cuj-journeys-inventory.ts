@@ -175,7 +175,7 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
     .getByRole('region', { name: 'Notifications' })
     .getByText('Applied acoustic specs to model')
     .waitFor();
-  // Verify canonical R3-P0-7 keys persisted in DB
+  // Verify canonical acoustic spec keys persisted in DB
   const ev8Specs = JSON.parse(
     db.get<{ specs_json: string }>(`SELECT specs_json FROM item_models WHERE id = 'mod-ev8'`)!
       .specs_json,
@@ -411,7 +411,7 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await snapFull('cuj06-labels-avery5160-print');
   await page.emulateMedia({ media: 'screen' });
 
-  // CUJ-7: Kits (Pin preservation on edit N1, Create New Kit, Confirmed Delete)
+  // CUJ-7: Kits (Pin preservation on edit, Create New Kit, Confirmed Delete)
   await nav().getByRole('button', { name: /^Kits/ }).click();
   await page.getByRole('heading', { name: /Kits/ }).waitFor();
   await expect(page.getByRole('button', { name: 'Pin: 00005' })).toBeVisible();

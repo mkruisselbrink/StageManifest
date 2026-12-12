@@ -7,9 +7,9 @@
  * creation, searchable Apply Kit, Back to Planned confirmation, Duplicate +
  * confirmed Cancel Event + closed-event notes-only immutability, WSS Export &
  * Import round-trip, Plan Pinning & Line Notes, Waiver & unified inline
- * Container Exclusions, Full Pack -> N4 Unplanned Scan Override -> full-page
+ * Container Exclusions, Full Pack -> Unplanned Scan Override -> full-page
  * 3-section Print Pack Sheet -> Offline Venue Mode -> 409 Incomplete Pack ->
- * On-Site -> Return check-off -> 409 Unreturned (P0-1 + N5) -> Returned DB check).
+ * On-Site -> Return check-off -> 409 Unreturned & Bulk Write-Off -> Returned DB check).
  */
 
 import fs from 'node:fs';
@@ -63,7 +63,7 @@ export async function runEventLifecycleJourneys(
   await page.getByRole('button', { name: 'Revert to Planned' }).click();
   await page.getByText('Event is still in Planned status.').waitFor();
 
-  // Duplicate the Repair event, confirm Cancel Event dialog, verify closed-event immutability (R3-P0-10)
+  // Duplicate the Repair event, confirm Cancel Event dialog, verify closed-event immutability
   await nav()
     .getByRole('button', { name: /^Events/ })
     .click();
@@ -79,7 +79,7 @@ export async function runEventLifecycleJourneys(
     .click();
   await expect(page.getByText('Cancelled', { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Edit Notes' })).toBeVisible();
-  // Verify closed-event notes-only Edit Notes modal submits cleanly (R3-P0-10)
+  // Verify closed-event notes-only Edit Notes modal submits cleanly
   await page.getByRole('button', { name: 'Edit Notes' }).click();
   await page.getByRole('heading', { name: 'Edit Event Notes' }).waitFor();
   await page.getByLabel('Internal Notes').fill('Cancelled — repaired in-house.');
@@ -155,7 +155,7 @@ export async function runEventLifecycleJourneys(
   await snap('cuj08-event-overrides-waiver');
   await page.evaluate(() => window.scrollTo(0, 0));
 
-  // CUJ-9a: Planned preview -> Start Packing -> Scan 00001 + N4 Stray Scan -> Pack 00010 + Bulk
+  // CUJ-9a: Planned preview -> Start Packing -> Scan 00001 + Unplanned Scan -> Pack 00010 + Bulk
   await page.getByRole('button', { name: 'Pack & Return' }).click();
   await page.getByText('Event is still in Planned status.').waitFor();
   await snap('cuj09-event-pack-planned');
@@ -170,7 +170,7 @@ export async function runEventLifecycleJourneys(
   const packUnits = page.locator('sm-event-pack-units');
   const packModals = page.locator('sm-event-pack-modals');
 
-  // N4 Stray/Unplanned Scan verification: scan 00020 (not on Gala) -> triggers 409 modal -> Cancel
+  // Unplanned scan verification: scan 00020 (not on Gala) -> triggers 409 modal -> Cancel
   await packScan.fill('00020');
   await packScan.press('Enter');
   await packModals.getByRole('heading', { name: /Unplanned Gear/ }).waitFor();
@@ -192,7 +192,7 @@ export async function runEventLifecycleJourneys(
       .getByRole('button', { name: '✓ Packed' }),
   ).toBeVisible();
 
-  // Pack RF Rack A (00010) individually (leaving mounted 00011 unpacked for P0-1 test; verify Pack + Contents visible)
+  // Pack RF Rack A (00010) individually (leaving mounted 00011 unpacked to verify unpacked return handling; verify Pack + Contents visible)
   const rackRow = packUnits.locator('.item-row', { hasText: '00010' }).first();
   await expect(rackRow.getByRole('button', { name: 'Pack + Contents' })).toBeVisible();
   await rackRow.getByRole('button', { name: 'Pack', exact: true }).click();
@@ -230,7 +230,7 @@ export async function runEventLifecycleJourneys(
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await page.waitForTimeout(300);
 
-  // CUJ-9d: Trigger 409 Incomplete Pack -> Assert N3 unassigned models listed -> Confirm -> On Site
+  // CUJ-9d: Trigger 409 Incomplete Pack -> Assert unassigned serialized models listed -> Confirm -> On Site
   await page.getByRole('button', { name: 'Mark Packed' }).click();
   await packModals.getByRole('heading', { name: /Incomplete Pack/ }).waitFor();
   const packModalList = packModals.locator('ul.inc-list');
@@ -248,7 +248,7 @@ export async function runEventLifecycleJourneys(
   await page.getByRole('button', { name: 'Load Out (On Site)' }).click();
   await page.getByRole('button', { name: 'Mark Returned' }).waitFor();
 
-  // Verify never-packed 00011 shows 'Not packed' and has no active Return button (P0-1)
+  // Verify never-packed 00011 shows 'Not packed' and has no active Return button
   const rf1Row = packUnits.locator('.item-row', { hasText: '00011' }).first();
   await expect(rf1Row.getByText('Not packed', { exact: true })).toBeVisible();
   await expect(rf1Row.getByRole('button', { name: 'Return' })).toHaveCount(0);
@@ -266,7 +266,7 @@ export async function runEventLifecycleJourneys(
   ).toBeVisible();
   await snap('cuj09-event-return-active');
 
-  // Trigger 409 Unreturned Items -> Programmatically assert P0-1 + N5!
+  // Trigger 409 Unreturned Items -> verify only packed unreturned items are listed + bulk write-off option
   await page.getByRole('button', { name: 'Mark Returned' }).click();
   await packModals.getByRole('heading', { name: /Unreturned Items — Confirm Return/ }).waitFor();
   const returnModalList = packModals.locator('ul.inc-list');
@@ -298,7 +298,7 @@ export async function runEventLifecycleJourneys(
       ?.quantity,
   ).toBe(11);
 
-  // Start packing Courtyard Jazz Quartet so Crew Pack Mode, N2 Override & Dark Pack have an active gig
+  // Start packing Courtyard Jazz Quartet so Crew Pack Mode, Blocking-Issue Override & Dark Pack have an active gig
   await nav()
     .getByRole('button', { name: /^Events/ })
     .click();

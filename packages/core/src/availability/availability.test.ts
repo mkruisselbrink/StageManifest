@@ -70,7 +70,7 @@ function makeModel(id: string, trackingMode: ItemModel['trackingMode'] = 'serial
   };
 }
 
-describe('maxConcurrentDemand (sweep-line C1)', () => {
+describe('maxConcurrentDemand (sweep-line concurrency)', () => {
   it('avoids false shortfall on non-transitive overlaps (Fri + Sun overlapping Fri-Sun)', () => {
     const res = maxConcurrentDemand(
       [
@@ -123,7 +123,7 @@ describe('maxConcurrentDemand (sweep-line C1)', () => {
   });
 });
 
-describe('event state machine (N2, P2)', () => {
+describe('event state machine', () => {
   it('supports planned -> packing <-> packed -> on_site -> returned & on_site -> packing', () => {
     expect(canTransitionEventStatus('planned', 'packing')).toBe(true);
     expect(canTransitionEventStatus('packing', 'planned')).toBe(true);
@@ -197,7 +197,7 @@ describe('event state machine (N2, P2)', () => {
     expect(blocked.incompleteItems).toHaveLength(1); // Only the unreturned mic, NOT the AA batteries!
   });
 
-  it('ignores unpacked serialized units on return (P0-1) and catches unassigned serialized demand on pack (N3)', () => {
+  it('ignores unpacked serialized units on return and catches unassigned serialized demand on pack', () => {
     const mSpk = makeModel('m-spk', 'serialized');
     const items: EventItem[] = [
       {
@@ -230,7 +230,7 @@ describe('event state machine (N2, P2)', () => {
     ];
     const modelsById = new Map([['m-spk', mSpk]]);
 
-    // N3: 1 of 2 speakers assigned -> packing -> packed must warn about unassigned demand
+    // 1 of 2 speakers assigned -> packing -> packed must warn about unassigned demand
     const packingEv = makeEvent(
       'ev-1',
       '2026-06-10T10:00:00.000Z',
@@ -245,7 +245,7 @@ describe('event state machine (N2, P2)', () => {
     expect(packCheck.incompleteItems?.[0]?.actualQuantity).toBe(1);
     expect(packCheck.incompleteItems?.[0]?.expectedQuantity).toBe(2);
 
-    // P0-1: u-1 packed & returned, u-2 never packed -> returned must succeed cleanly!
+    // u-1 packed & returned, u-2 never packed -> returned must succeed cleanly
     const onSiteEv = makeEvent(
       'ev-1',
       '2026-06-10T10:00:00.000Z',
@@ -278,7 +278,7 @@ describe('event state machine (N2, P2)', () => {
 });
 
 describe('evaluateEventConflicts', () => {
-  it('warns when loose bulk demand requires opening a trunk (N6)', () => {
+  it('warns when loose bulk demand requires opening a trunk', () => {
     const ev = makeEvent('ev-1', '2026-06-10T10:00:00.000Z', '2026-06-10T18:00:00.000Z', 'planned');
     const xlr = makeModel('m-xlr', 'bulk');
     const bulkStock: BulkStock[] = [

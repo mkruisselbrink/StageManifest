@@ -83,7 +83,7 @@ function makeModel(id: string, name: string, partial: Partial<ItemModel> = {}): 
   };
 }
 
-describe('WebSpeakerSim pure-JSON codecs (D1, F2, N8, N9)', () => {
+describe('WebSpeakerSim pure-JSON codecs', () => {
   it('parses .wss-speaker.json across all 3 BalloonSymmetry modes and preserves asymmetric vertical lobes', () => {
     for (const sym of ['axial', 'quadrant', 'none'] as const) {
       const spk = makeTestSpeaker(`spk-${sym}`, sym);

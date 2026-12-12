@@ -24,12 +24,12 @@ export function canTransitionEventStatus(from: EventStatus, to: EventStatus): bo
   return ALLOWED_EVENT_TRANSITIONS[from].includes(to);
 }
 
-/** Returns `true` if `packedAt` / `packedQuantity` writes are permitted in `status` (P2.4). */
+/** Returns `true` if `packedAt` / `packedQuantity` writes are permitted in `status`. */
 export function canWritePackedCheckoffs(status: EventStatus): boolean {
   return status === 'packing';
 }
 
-/** Returns `true` if `returnedAt` / `returnedQuantity` writes are permitted in `status` (P2.4). */
+/** Returns `true` if `returnedAt` / `returnedQuantity` writes are permitted in `status`. */
 export function canWriteReturnCheckoffs(status: EventStatus): boolean {
   return status === 'packed' || status === 'on_site';
 }

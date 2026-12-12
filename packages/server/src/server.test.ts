@@ -3,7 +3,7 @@
 
 /**
  * End-to-end HTTP integration tests for `@stagemanifest/server` covering auth/CSRF,
- * role & Bearer scope enforcement, cost redaction, P1 bulk merge, P2 packing state
+ * role & Bearer scope enforcement, cost redaction, atomic bulk merge, packing state
  * machine, enrichment 3-way stale check, CLI commands, and API docs route coverage.
  */
 
@@ -309,7 +309,7 @@ describe('@stagemanifest/server HTTP integration', () => {
     expect(bearerWrite.status).toBe(403);
   });
 
-  it('runs full event packing lifecycle, P1 bulk merge, and 3-way enrichment approval', async () => {
+  it('runs full event packing lifecycle, bulk stock merge, and 3-way enrichment approval', async () => {
     const { handle } = await createTestApp();
     const adminCookie = await login(handle, 'admin@example.com', 'admin-secret-123');
     const crewCookie = await login(handle, 'crew@example.com', 'crew-secret-123');
@@ -367,7 +367,7 @@ describe('@stagemanifest/server HTTP integration', () => {
       body: JSON.stringify({ modelId: tapeModel.id, locationId: locB.id, quantity: 6 }),
     });
 
-    // Delete locA merging bulk into locB (P1)
+    // Delete locA merging bulk into locB
     const delLoc = await dispatch(
       handle,
       'DELETE',

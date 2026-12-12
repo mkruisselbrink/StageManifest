@@ -339,7 +339,7 @@ describe('expandPlannedEventContainers & idempotent materializeEventPackSnapshot
     expect(snap1.newEventItems).toHaveLength(2);
     expect(snap1.newAssignments).toHaveLength(1);
 
-    // Re-materializing with already-present rows produces zero duplicates (P2.3)
+    // Re-materializing with already-present rows produces zero duplicates
     const snap2 = materializeEventPackSnapshot(
       {
         eventId: 'ev-1',

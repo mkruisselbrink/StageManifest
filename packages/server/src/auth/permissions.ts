@@ -3,7 +3,7 @@
 
 /**
  * Central Action × Role authorization matrix (`authorize(action, principal)`),
- * enforcing `token.scopes ∩ owner.role` (`N7`, `P3`), plus role-aware cost redaction.
+ * enforcing `token.scopes ∩ owner.role`, plus role-aware cost redaction.
  */
 
 import type { TokenScope, UserRole } from '@stagemanifest/core';

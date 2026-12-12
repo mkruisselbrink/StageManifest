@@ -144,7 +144,7 @@ interface BackoffEntry {
 
 /**
  * Progressive in-memory login rate limiter applying both per-`(clientIp, email)`
- * backoff and a capped global per-`email` backoff (`SEC2`, Round-2 Nit).
+ * backoff and a capped global per-`email` backoff.
  */
 export class LoginRateLimiter {
   private readonly ipEmailMap = new Map<string, BackoffEntry>();

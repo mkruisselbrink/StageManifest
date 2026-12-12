@@ -268,7 +268,7 @@ export function registerEventAnalysisRoutes(router: Router): void {
     sendJson(ctx.res, 200, exported);
   });
 
-  // Cost-free read-only offline bundle for venue PWA pinning (SEC5)
+  // Cost-free read-only offline bundle for venue PWA pinning
   router.get('/api/offline/event-bundle/:eventId', (ctx) => {
     requireAuth(ctx, 'events:read');
     const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.eventId);

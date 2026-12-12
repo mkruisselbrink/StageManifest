@@ -242,7 +242,7 @@ export class AppStateStore {
 
   /**
    * Explicit user logout: calls `POST /api/auth/logout` AND wipes all offline
-   * IndexedDB caches (`SEC5`). Surfaces non-401 HTTP errors so CSRF/server
+   * IndexedDB caches. Surfaces non-401 HTTP errors so CSRF/server
    * failures do not silently leave an active session cookie behind.
    */
   public async logout(onClearManualCache?: () => Promise<void>): Promise<void> {

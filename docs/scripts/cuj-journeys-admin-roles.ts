@@ -9,7 +9,7 @@
  * Valuation with inline Missing Cost Audit, AI Enrichment partial Approve
  * Selected live submission, Settings Metric persistence + Token Mint & Revoke,
  * Real Sign Out -> Crew RBAC incl. Order #/Purchase Date hiding + Crew Change
- * Password round-trip + Crew Report Issue + Crew Pack N2 Override modal,
+ * Password round-trip + Crew Report Issue + Crew Pack Blocking-Issue Override modal,
  * Mobile 390x844 compact 1-row topbar / expandable scanner / Nav Drawer / Unit
  * Detail, Dark Mode Dashboard + Pack Mode).
  */
@@ -70,7 +70,7 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
 
   await page.getByRole('button', { name: /Locations/ }).click();
   await expect(page.getByText(/↳/)).toBeVisible();
-  // Create temporary parent + nested child location to verify REAL Merge & Delete reparenting (R3-P0-4)
+  // Create temporary parent + nested child location to verify Merge & Delete reparenting
   await page.getByLabel('New location name').fill('Staging Bay');
   await page.getByRole('combobox', { name: 'Parent Location (optional)' }).click();
   await page
@@ -240,7 +240,7 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
     .getByText('Password updated successfully')
     .waitFor();
 
-  // CUJ-12e: Crew Event Pack Mode (admin controls hidden + N2 Blocking Issue Override modal)
+  // CUJ-12e: Crew Event Pack Mode (admin controls hidden + Blocking Issue Override modal)
   await nav()
     .getByRole('button', { name: /^Events/ })
     .click();
@@ -329,7 +329,7 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
   await page.getByRole('button', { name: 'Mark Packed' }).waitFor();
   await snap('cuj12-dark-pack');
 
-  // Verify live N2 Override & Pack submission + override_pack activity log on 00012
+  // Verify live Override & Pack submission + override_pack activity log on 00012
   const darkPackScan = page
     .getByRole('main')
     .getByRole('searchbox', { name: 'Scan barcode or enter asset tag' });

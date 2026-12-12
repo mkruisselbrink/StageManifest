@@ -3,7 +3,7 @@
 
 /**
  * Event unit assignment and pack/return check-off routes (`/api/events/:id/assignments*`),
- * enforcing role boundaries, N2/N4 conflict & override guards, and container descendant cleanup.
+ * enforcing role boundaries, conflict & override guards, and container descendant cleanup.
  */
 
 import {

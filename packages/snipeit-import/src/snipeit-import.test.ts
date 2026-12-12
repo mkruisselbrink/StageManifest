@@ -8,7 +8,7 @@ import { parseSnipeItBackupZip } from './snipeit-mapper.js';
 import { readZipEntries } from './zip-reader.js';
 
 describe('zero-dep ZIP reader & MySQL dump parser', () => {
-  it('rejects encrypted/password-protected ZIP archives clearly (S6)', async () => {
+  it('rejects encrypted/password-protected ZIP archives clearly', async () => {
     const encryptedZip = buildTestZip([
       { name: 'secret.sql', data: new Uint8Array([1, 2, 3]), encrypted: true },
     ]);
@@ -55,7 +55,7 @@ describe('parseSnipeItBackupZip (synthetic fixture lossless verification)', () =
     // 4 asset models + 1 accessory bulk model + 1 component model = 6 models
     expect(plan.models).toHaveLength(6);
 
-    // Unanimous per-asset `_snipeit_form_factor_3 = 'Half-rack'` hoisted to EW-D EM model (S2),
+    // Unanimous per-asset `_snipeit_form_factor_3 = 'Half-rack'` hoisted to EW-D EM model,
     // while differing bands (Q1-6 vs R1-6) stay on per-unit specOverrides!
     const ewdModel = plan.models.find((m) => m.name === 'EW-D EM Receiver')!;
     expect(ewdModel.specs.wirelessType).toBe('mic-rx');

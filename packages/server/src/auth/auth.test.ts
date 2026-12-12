@@ -73,7 +73,7 @@ describe('server auth, permissions & security controls', () => {
     expect(authorize('catalog:enrich_review', enrichToken)).toBe(false);
   });
 
-  it('trusts CLIENT_IP_HEADER only when peer IP matches TRUSTED_PROXY_CIDRS (P6)', () => {
+  it('trusts CLIENT_IP_HEADER only when peer IP matches TRUSTED_PROXY_CIDRS', () => {
     const cidrs = ['173.245.48.0/20', '127.0.0.1/32'];
     const matcher = buildTrustedProxyMatcher(cidrs);
     const cfg = { clientIpHeader: 'cf-connecting-ip', trustedProxyCidrs: cidrs };

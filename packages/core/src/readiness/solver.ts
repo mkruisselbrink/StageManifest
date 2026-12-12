@@ -262,7 +262,7 @@ export function solveEventReadiness(input: SolveEventReadinessInput): EventReadi
       });
     });
 
-    // 3. Derived role- & family-aware wireless mic/IEM pairing (P5)
+    // 3. Derived role- & family-aware wireless mic/IEM pairing
     const specs = getEffectiveUnitSpecs(entry.model, entry.unit);
     if (specs.wirelessType === 'mic-tx') {
       const kind = wirelessMicRxKind(specs.systemFamily, specs.band);
