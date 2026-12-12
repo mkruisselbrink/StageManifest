@@ -59,32 +59,28 @@ function humanFieldPath(path: string): string {
     .replace(/^\w/, (c) => c.toUpperCase());
 }
 
-function formatPortListValue(
+function formatPortListLines(
   val: unknown,
   connectorLabels: ReadonlyMap<string, string>,
   signalLabels: ReadonlyMap<string, string>,
-): string | null {
+): readonly string[] | null {
   const items = Array.isArray(val)
     ? (val as readonly ModelPort[])
     : val && typeof val === 'object' && Array.isArray((val as { items?: unknown }).items)
       ? ((val as { items: readonly ModelPort[] }).items ?? [])
       : null;
   if (!items) return null;
-  if (items.length === 0) return '—';
-  return items
-    .map((p) => {
-      const dir =
-        p.direction === 'in' ? 'Input' : p.direction === 'out' ? 'Output' : 'Bidirectional';
-      const connName = connectorLabels.get(p.connector);
-      const conn = connName ? `${connName} (${p.connector})` : p.connector;
-      const sigs = getPortSignals(p)
-        .map((id) => signalLabels.get(id) ?? id)
-        .join(', ');
-      const formattedLabel = formatPortLabel(p);
-      const labelPart = formattedLabel ? `${formattedLabel} · ` : '';
-      return `${p.count}× ${dir} · ${labelPart}${conn}${sigs ? ` · ${sigs}` : ''}`;
-    })
-    .join('; ');
+  return items.map((p) => {
+    const dir = p.direction === 'in' ? 'Input' : p.direction === 'out' ? 'Output' : 'Bidirectional';
+    const connName = connectorLabels.get(p.connector);
+    const conn = connName ? `${connName} (${p.connector})` : p.connector;
+    const sigs = getPortSignals(p)
+      .map((id) => signalLabels.get(id) ?? id)
+      .join(', ');
+    const formattedLabel = formatPortLabel(p);
+    const labelPart = formattedLabel ? `${formattedLabel} · ` : '';
+    return `${p.count}× ${dir} · ${labelPart}${conn}${sigs ? ` · ${sigs}` : ''}`;
+  });
 }
 
 function formatDiffValue(
@@ -97,8 +93,8 @@ function formatDiffValue(
 ): string {
   if (val === null || val === undefined) return '—';
   if (fieldPath === 'ports') {
-    const formatted = formatPortListValue(val, connectorLabels, signalLabels);
-    if (formatted !== null) return formatted;
+    const lines = formatPortListLines(val, connectorLabels, signalLabels);
+    if (lines !== null) return lines.length === 0 ? '—' : lines.join('; ');
   }
   if (typeof val === 'boolean') return val ? 'Yes' : 'No';
   if (typeof val === 'number') {
@@ -126,6 +122,32 @@ function formatDiffValue(
     return JSON.stringify(val);
   }
   return JSON.stringify(val);
+}
+
+function renderDiffCell(
+  fieldPath: string,
+  val: unknown,
+  connectorLabels: ReadonlyMap<string, string>,
+  signalLabels: ReadonlyMap<string, string>,
+  unitSystem: UnitSystem,
+  currency: string,
+  emphasize: boolean,
+) {
+  if (fieldPath === 'ports') {
+    const lines = formatPortListLines(val, connectorLabels, signalLabels);
+    if (lines !== null) {
+      if (lines.length === 0) return html`—`;
+      return html`
+        <ul
+          style=${`margin:0;padding-left:1.1rem;display:flex;flex-direction:column;gap:0.2rem;${emphasize ? 'font-weight:500;' : ''}`}
+        >
+          ${lines.map((line) => html`<li>${line}</li>`)}
+        </ul>
+      `;
+    }
+  }
+  const text = formatDiffValue(fieldPath, val, connectorLabels, signalLabels, unitSystem, currency);
+  return emphasize ? html`<strong>${text}</strong>` : text;
 }
 
 /** AI enrichment proposal review queue (`<sm-enrichment-view>`). */
@@ -335,26 +357,26 @@ export class SmEnrichmentView extends LitElement {
                                               </div>
                                             </td>
                                             <td>
-                                              ${formatDiffValue(
+                                              ${renderDiffCell(
                                                 c.fieldPath,
                                                 c.currentValue,
                                                 connectorLabels,
                                                 signalLabels,
                                                 snap.unitSystem,
                                                 snap.instanceCurrency,
+                                                false,
                                               )}
                                             </td>
                                             <td>
-                                              <strong>
-                                                ${formatDiffValue(
-                                                  c.fieldPath,
-                                                  c.proposedValue,
-                                                  connectorLabels,
-                                                  signalLabels,
-                                                  snap.unitSystem,
-                                                  snap.instanceCurrency,
-                                                )}
-                                              </strong>
+                                              ${renderDiffCell(
+                                                c.fieldPath,
+                                                c.proposedValue,
+                                                connectorLabels,
+                                                signalLabels,
+                                                snap.unitSystem,
+                                                snap.instanceCurrency,
+                                                true,
+                                              )}
                                             </td>
                                           </tr>
                                         `,
