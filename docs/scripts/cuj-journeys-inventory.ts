@@ -80,22 +80,38 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await expect(page.locator('table').getByText('Allen & Heath SQ-5 Console')).toHaveCount(0);
   await page.getByRole('button', { name: 'Reset filters' }).click();
 
-  // CUJ-3a: Add Model (combobox manufacturer + Save & Configure ->) & Add Unit (default Home Location)
+  // CUJ-3a: Add Model (combobox manufacturer, auto-name from Manufacturer + Part #, manual override, Save & Configure ->)
   await page.getByRole('button', { name: '+ Add Model' }).click();
   await page.getByRole('heading', { name: 'Add Equipment Model' }).waitFor();
-  await page.getByLabel('Model Name').fill('Shure Beta 52A Kick Mic');
-  await page.getByLabel('Model / Part Number').fill('BETA52A');
+  await page.getByLabel('Category', { exact: true }).selectOption('cat-mic');
   await page.getByRole('combobox', { name: 'Manufacturer', exact: true }).click();
   await page
     .getByRole('listbox', { name: 'Manufacturer' })
     .getByRole('option', { name: 'Shure', exact: true })
     .click();
-  await page.getByLabel('Category', { exact: true }).selectOption('cat-mic');
+  await page.getByLabel('Model / Part Number').fill('BETA52A');
+  await expect(page.getByText('Will save as: Shure BETA52A')).toBeVisible();
+  await page.getByLabel('Model Name').fill('Shure Beta 52A Kick Mic');
   await snap('cuj03-add-model-modal');
   await page.getByRole('button', { name: 'Save & Configure →' }).click();
   await page.getByRole('heading', { name: 'Shure Beta 52A Kick Mic' }).waitFor();
   await expect(page.getByRole('button', { name: 'Save Specs & Rules' }).first()).toBeVisible();
-  await page.getByRole('button', { name: 'Cancel', exact: true }).first().click();
+  // Verify signal-first Physical I/O Ports smart direction -> connector gender + Port Name field
+  const portPanel = page.locator('sm-model-ports-panel');
+  await portPanel.scrollIntoViewIfNeeded();
+  await expect(portPanel.getByRole('combobox', { name: 'Connector', exact: true })).toHaveValue(
+    'XLR 3-pin Female',
+  );
+  await portPanel.getByLabel('Direction', { exact: true }).selectOption('out');
+  await expect(portPanel.getByRole('combobox', { name: 'Connector', exact: true })).toHaveValue(
+    'XLR 3-pin Male',
+  );
+  await portPanel.getByLabel('Port Name (optional)').fill('Mic Out');
+  await portPanel.getByRole('button', { name: '+ Add Port' }).click();
+  await expect(portPanel.getByText('Mic Out', { exact: true })).toBeVisible();
+  await snap('cuj03-model-ports-editor');
+  await page.getByRole('button', { name: 'Save Specs & Rules' }).first().click();
+  await page.getByRole('button', { name: 'Edit Model' }).waitFor();
 
   // Onboard first serialized unit via Add Unit modal (verifying default Main Warehouse & next tag)
   await page.getByRole('button', { name: '+ Add Unit' }).first().click();
@@ -119,11 +135,31 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.getByRole('heading', { name: /Archive or Delete Model/i }).waitFor();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
 
-  // CUJ-3b & CUJ-4a: Cable Model Read-Only -> Interconnect Editor -> Post-Save Overview
+  // CUJ-3b & CUJ-4a: Add Cable smart defaults + auto-name, then Cable Read-Only -> Interconnect Editor -> Post-Save
   await nav()
     .getByRole('button', { name: /Catalog \(Models\)/ })
     .click();
   await page.getByLabel('Filter by category').selectOption('cat-cab');
+
+  // Verify inline Cable Add Model: HDMI signal auto-populates HDMI-M <-> HDMI-M, filters out XLR, and auto-names
+  await page.getByRole('button', { name: '+ Add Model' }).click();
+  await page.getByRole('heading', { name: 'Add Equipment Model' }).waitFor();
+  const addModal = page.locator('sm-add-model-modal');
+  await addModal.getByRole('button', { name: 'Video & Data', exact: true }).click();
+  await addModal.getByRole('button', { name: 'HDMI', exact: true }).click();
+  await addModal.getByLabel(/Length/).fill('10');
+  await expect(
+    addModal.getByRole('combobox', { name: 'End A connector 1', exact: true }),
+  ).toHaveValue('HDMI Plug (Male)');
+  await expect(
+    addModal.getByRole('combobox', { name: 'End B connector 1', exact: true }),
+  ).toHaveValue('HDMI Plug (Male)');
+  await expect(addModal.getByText('Will save as: HDMI Cable 10 ft')).toBeVisible();
+  await snap('cuj04-add-cable-modal');
+  await addModal.getByRole('combobox', { name: 'End A connector 1', exact: true }).click();
+  await expect(addModal.getByRole('option', { name: /XLR 3-pin Female/ })).toHaveCount(0);
+  await addModal.getByRole('button', { name: 'Cancel', exact: true }).click();
+
   await page.getByText('Little Bro 6x2 30ft Snake', { exact: true }).click();
   await page.getByRole('heading', { name: 'Little Bro 6x2 30ft Snake' }).waitFor();
   await expect(page.getByRole('heading', { name: 'Event Readiness' })).toBeVisible();

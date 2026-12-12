@@ -246,8 +246,9 @@ export class SmModelReadonlyOverview extends LitElement {
                                       : p.direction === 'out'
                                         ? 'Out'
                                         : 'Bidir';
+                                  const namePart = p.label ? `${p.label} · ` : '';
                                   return html`<span class="badge"
-                                    >${p.count}× ${connLabel} (${dirLabel})</span
+                                    >${p.count}× ${namePart}${connLabel} (${dirLabel})</span
                                   >`;
                                 })
                               : html`<span style="color:var(--sm-text-muted)">None declared</span>`

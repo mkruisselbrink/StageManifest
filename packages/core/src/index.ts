@@ -39,11 +39,12 @@ export {
   type VersionedList,
   type WirelessType,
 } from './types/specs.js';
-export type {
-  InternalProvision,
-  ModelCapability,
-  ModelPort,
-  ModelRequirement,
+export {
+  getPortSignals,
+  type InternalProvision,
+  type ModelCapability,
+  type ModelPort,
+  type ModelRequirement,
 } from './types/requirements.js';
 export type {
   ActivityEntityType,
@@ -230,6 +231,19 @@ export type {
   SignalTypeRecord,
 } from './interconnect/types.js';
 export { DEFAULT_CONNECTOR_TYPES, DEFAULT_SIGNAL_TYPES } from './interconnect/defaults.js';
+export {
+  SIGNAL_CONNECTOR_RULES,
+  getCompatibleConnectorTypes,
+  getCounterpartConnector,
+  getDefaultCableEndsForSignals,
+  getDefaultPortConnector,
+  type CompatibleConnectorOptions,
+  type SignalConnectorRule,
+} from './interconnect/compatibility.js';
+export {
+  suggestInterconnectModelName,
+  type SuggestInterconnectNameOptions,
+} from './interconnect/naming.js';
 export { deriveInterconnectCapabilities } from './interconnect/readiness.js';
 export {
   checkConnectorMating,

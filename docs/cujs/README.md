@@ -2,7 +2,7 @@
 
 Reproducible end-to-end **mutating** verification and visual walkthrough of all 12 Critical User Journeys implemented in StageManifest — covering first-run bootstrap (wrapped CLI + Copy command + disabled form), sign-in, dashboard triage, category-aware catalog browsing (table, applied facet, grid, and top-bar free-text search), model & serialized unit onboarding (`Save & Configure →`, searchable combobox pickers, default root Home Location, live next-tag placeholder), model editing with locked tracking mode, Units tab, live PDF manual + `.wss-speaker.json` acoustics upload (applying canonical `coverage`/`frequencyRange`), unified cable/snake interconnect editing + post-save verification, Bulk & Consumable Add (`+`)/Set (`=`)/inline/Transfer mutations, top-bar barcode jump + live photo upload, Assets batch → Print Labels handoff & blocking issue reporting (`Needs Repair`), Containers tree + Move + Code128 & Avery 5160 print labels, Kits pin preservation + creation + confirmed delete, Events list with overlap warnings & `Past & Closed` grouping + Repair event creation + searchable Apply Kit + `Back to Planned` confirm + Duplicate + confirmed `Cancel Event` + closed-event notes-only immutability + WSS Export/Import round-trip + Event Plan notes/Waiver/unified inline Container Exclusions, full event pack → unplanned scan override → full-page 3-section `@media print` Pack Sheet → Offline Venue Mode → `409` incomplete pack assertion → On-Site → Return check-off → `409` unreturned assertion (only packed-and-unreturned items + opt-in bulk write-off + consumable auto-decrement DB verification) → `Returned`, RF overview, Maintenance Issues (`Open` default + **Resolve Issue** modal with resolution notes & unit recovery + `Reopen`), Taxonomy Categories / Hierarchical Location Merge with child reparenting / Connectors Edit, Valuation with inline **Missing Cost Audit**, AI Enrichment partial `Approve Selected` live submission, Settings Metric persistence + Token Mint/Full Admin caution/Revoke, `Sign out` → `crew` RBAC (hiding costs, `Order #`, `Purchase Date`, and `receipt` attachments) + Crew Change Password + issue report + server `409` blocking-issue override modal, `390×844` mobile 1-row sticky topbar / expandable scanner / native `<dialog>` nav drawer / mobile Unit Detail, and WCAG AA Dark Mode Dashboard + Pack Mode.
 
-Regenerate and verify all **65** Retina screenshots and programmatic assertions at any time with:
+Regenerate and verify all **67** Retina screenshots and programmatic assertions at any time with:
 
 ```bash
 npm run build:app && npm run docs:cujs
@@ -45,7 +45,7 @@ npm run build:app && npm run docs:cujs
 
 ## CUJ-3 — Onboarding, Inspecting & Documenting a Model (`/models/:id`)
 
-1. Clicking **+ Add Model** opens the redesigned creation modal with a single-control searchable **Manufacturer** combobox, **Category → Tracking Mode** auto-sync, **Container / Rack / Case**, **Notes**, collapsible **Initial Inventory**, and **Save & Configure →** (`Shure Beta 52A Kick Mic` / `BETA52A` navigates directly into `/models/:id?tab=specs&edit=1`).
+1. Clicking **+ Add Model** opens the streamlined creation modal with **Category → Tracking Mode** auto-sync, a single-control searchable **Manufacturer** combobox, optional **Model Name** (auto-suggested from `<Manufacturer> <Part #>` such as `Shure BETA52A` or from inline cable details when `Cables` is selected), collapsible **Additional Details (Optional)** (Cost, Weight, Container, Notes) and **Initial Inventory (Optional)**, and **Save & Configure →** (`Shure Beta 52A Kick Mic` / `BETA52A` navigates directly into `/models/:id?tab=specs&edit=1`, where signal-first **Physical I/O Ports** auto-flips connector gender on `Input` → `Output` and supports multi-signal combo jacks + optional port names).
 2. Clicking **+ Add Unit** opens **Add Serialized Unit** with a live next-tag placeholder (`Auto (next: 00031)`), **Quantity** batch creation (`1..50`), **Custom Name / Label** (`Beta 52A #1`), container-first **Parent Container** combobox, and collapsible **Purchase Details** (`B52-9001` created live, updating `Units (1)`, followed by opening and cancelling the `Archive / Delete` confirmation dialog so the unpriced Beta 52A remains for CUJ-11's Valuation audit).
 3. Clicking any model opens a clean **Read-Only Overview** first (Model Summary, single Interconnect card, Event Readiness / Ports & Readiness—omitting hardware ports on cable models and auto-deriving cable capabilities from Interconnect—plus Manuals & Files) with unified **Edit Model** and modal-backed **+ Add Unit** actions in the hero header.
 4. Clicking **Edit Model** on Overview switches into the editable metadata form with a single **Cancel / Save Changes** action bar, searchable `<sm-manufacturer-picker>`, and locked **Tracking Mode** whenever units, bulk pools, or kits reference the model (saved live).
@@ -54,33 +54,37 @@ npm run build:app && npm run docs:cujs
 
 ![CUJ-3a Add Equipment Model Modal](images/cuj03-add-model-modal.png)
 
-![CUJ-3b Add Serialized Unit Modal](images/cuj03-add-unit-modal.png)
+![CUJ-3b Model Physical I/O Ports Editor (Signal-First & Named Port)](images/cuj03-model-ports-editor.png)
 
-![CUJ-3c Model Detail Read-Only Overview](images/cuj03-model-readonly.png)
+![CUJ-3c Add Serialized Unit Modal](images/cuj03-add-unit-modal.png)
 
-![CUJ-3d Model Detail Edit Overview Mode](images/cuj03-model-edit-overview.png)
+![CUJ-3d Model Detail Read-Only Overview](images/cuj03-model-readonly.png)
 
-![CUJ-3e Model Detail Units Tab](images/cuj03-model-units-tab.png)
+![CUJ-3e Model Detail Edit Overview Mode](images/cuj03-model-edit-overview.png)
 
-![CUJ-3f Model Files & Acoustics Live PDF + WSS Upload](images/cuj03-model-files-acoustics.png)
+![CUJ-3f Model Detail Units Tab](images/cuj03-model-units-tab.png)
+
+![CUJ-3g Model Files & Acoustics Live PDF + WSS Upload](images/cuj03-model-files-acoustics.png)
 
 ---
 
 ## CUJ-4 — Defining & Stocking Cables, Snakes & Bulk/Consumable Stock (`/models/:id`, `/bulk`)
 
-1. Clicking **Edit Model** on **AV Specs & Readiness** opens the unified `<sm-interconnect-editor>` (single preferred-unit length input aligned with the **Coiled cable** checkbox updating the summary live, compact two-step **Signal Category → Signal Type** selector with removable selected chips, **Cable / Fanout (flying lead)** vs **Box / Panel (chassis mount)** ends, auto-derived readiness status, sticky top **Cancel** / **Save Specs & Rules** bar, hidden redundant `Physical I/O Ports`, and manual readiness overrides tucked inside a collapsible `<details>` disclosure).
+1. Opening **+ Add Model** while filtered to `Cables` embeds `<sm-interconnect-editor>` directly with smart signal-to-connector defaults (picking `HDMI` auto-populates `HDMI Plug (Male)` ↔ `HDMI Plug (Male)`, filters incompatible XLR connectors out of the dropdown, and auto-suggests `HDMI Cable 10 ft` when **Model Name** is left blank). Clicking **Edit Model** on **AV Specs & Readiness** opens the unified `<sm-interconnect-editor>` (single preferred-unit length input aligned with the **Coiled cable** checkbox updating the summary live, compact two-step **Signal Category → Signal Type** selector with removable selected chips, **Cable / Fanout (flying lead)** vs **Box / Panel (chassis mount)** ends with smart opposite-end mirroring, auto-derived readiness status, sticky top **Cancel** / **Save Specs & Rules** bar, hidden redundant `Physical I/O Ports`, and manual readiness overrides tucked inside a collapsible `<details>` disclosure).
 2. Saving exits edit mode on **AV Specs & Readiness** with a top-right non-blocking toast, and switching to **Overview** confirms the persisted `30 ft coiled` interconnect summary.
 3. **Bulk & Consumables** (`/bulk`) shows clickable model links, multi-pool model totals (`Model total: 16 across 2 pools`), humanized `Bulk` and `Consumable` (`Black Gaffer Tape 2"`) badges, inline direct quantity inputs + `−1` / `+1`, **+ Add / Adjust Stock Pool** modal (live existing-pool detection with **Add (`+`)** vs **Set exact (`=`)** toggle and `"12 → 14"` preview), and validated **Transfer Stock** modal (source summary banner + segmented destination picker, submitted and verified live).
 
-![CUJ-4a Unified Interconnect Editor](images/cuj04-interconnect-editor.png)
+![CUJ-4a Add Cable Model Modal with Smart HDMI Defaults & Auto-Naming](images/cuj04-add-cable-modal.png)
 
-![CUJ-4b Saved Interconnect Persisted on Model Overview](images/cuj04-interconnect-saved.png)
+![CUJ-4b Unified Interconnect Editor](images/cuj04-interconnect-editor.png)
 
-![CUJ-4c Bulk & Consumable Stock Table](images/cuj04-bulk-stock.png)
+![CUJ-4c Saved Interconnect Persisted on Model Overview](images/cuj04-interconnect-saved.png)
 
-![CUJ-4d Add / Set Bulk Stock Pool Modal](images/cuj04-bulk-add-modal.png)
+![CUJ-4d Bulk & Consumable Stock Table](images/cuj04-bulk-stock.png)
 
-![CUJ-4e Transfer Bulk Stock Modal](images/cuj04-bulk-transfer-modal.png)
+![CUJ-4e Add / Set Bulk Stock Pool Modal](images/cuj04-bulk-add-modal.png)
+
+![CUJ-4f Transfer Bulk Stock Modal](images/cuj04-bulk-transfer-modal.png)
 
 ---
 

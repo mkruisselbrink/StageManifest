@@ -3,48 +3,27 @@
 
 /**
  * Streamlined Add Equipment Model modal (`<sm-add-model-modal>`) with smart
- * Category -> Tracking Mode auto-sync, Manufacturer & Container fields, optional
- * initial inventory creation, and primary `Save & Configure ->` workflow.
+ * Category -> Tracking Mode auto-sync, inline Interconnect configuration with
+ * automatic cable naming when Category is `cable`, and optional collapsible
+ * Additional Details (Weight, Cost, Container, Notes) and Initial Inventory.
  */
 
-import type { TrackingMode } from '@stagemanifest/core';
+import {
+  JSON_SCHEMA_VERSION,
+  suggestInterconnectModelName,
+  type InterconnectSpec,
+  type TrackingMode,
+} from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import { getDefaultHomeLocationId, rememberLastLocationId } from '../location-helpers.js';
 import { navigateTo } from '../router.js';
-
-const addModelCss = css`
-  .form-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-    gap: 0.75rem;
-  }
-  details.opt-section {
-    margin-top: 0.85rem;
-    padding: 0.65rem 0.8rem;
-    border: 1px solid var(--sm-border);
-    border-radius: var(--sm-radius-sm);
-    background: var(--sm-surface-raised);
-  }
-  details.opt-section summary {
-    cursor: pointer;
-    font-weight: 600;
-    font-size: 0.88rem;
-  }
-  .seg-row {
-    display: flex;
-    gap: 0.85rem;
-    font-size: 0.84rem;
-    margin-bottom: 0.5rem;
-  }
-  .seg-row label {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    cursor: pointer;
-  }
-`;
+import { addModelCss } from './sm-add-model-modal.css.js';
+import {
+  renderAddModelDetailsSection,
+  renderAddModelInventorySection,
+} from './sm-add-model-sections.js';
 
 /** Modal dialog for creating a new `ItemModel` with optional initial inventory. */
 export class SmAddModelModal extends LitElement {
@@ -62,6 +41,7 @@ export class SmAddModelModal extends LitElement {
     draftCategoryId: { state: true },
     draftTrackingMode: { state: true },
     trackingOverridden: { state: true },
+    draftInterconnect: { state: true },
     draftIsContainer: { state: true },
     draftCostCents: { state: true },
     draftWeightGrams: { state: true },
@@ -85,6 +65,7 @@ export class SmAddModelModal extends LitElement {
   private draftCategoryId = '';
   private draftTrackingMode: TrackingMode = 'serialized';
   private trackingOverridden = false;
+  private draftInterconnect: InterconnectSpec | undefined = undefined;
   private draftIsContainer = false;
   private draftCostCents: number | null = null;
   private draftWeightGrams: number | null = null;
@@ -106,6 +87,7 @@ export class SmAddModelModal extends LitElement {
       this.draftCategoryId = catId;
       this.draftTrackingMode = cat?.defaultTrackingMode ?? 'serialized';
       this.trackingOverridden = false;
+      this.draftInterconnect = undefined;
       this.draftIsContainer = false;
       this.draftCostCents = null;
       this.draftWeightGrams = null;
@@ -115,8 +97,9 @@ export class SmAddModelModal extends LitElement {
       this.initialHolderMode = 'location';
       this.initialLocationId = getDefaultHomeLocationId(this.state.locations);
       this.initialContainerId = '';
-      const det = this.renderRoot.querySelector('details');
-      if (det) det.open = false;
+      for (const det of this.renderRoot.querySelectorAll('details')) {
+        det.open = false;
+      }
     }
   }
 
@@ -130,9 +113,43 @@ export class SmAddModelModal extends LitElement {
     this.dispatchEvent(new CustomEvent('sm-modals-close', { bubbles: true, composed: true }));
   }
 
+  private getSelectedCategory() {
+    const catId = this.draftCategoryId || this.state.categories[0]?.id || '';
+    return this.state.categories.find((c) => c.id === catId) ?? null;
+  }
+
+  private getSuggestedModelName(isCable: boolean): string {
+    const mfrName =
+      this.state.manufacturers.find((m) => m.id === this.draftManufacturerId)?.name ?? null;
+    if (isCable) {
+      const cableName = suggestInterconnectModelName(this.draftInterconnect, {
+        manufacturerName: mfrName,
+        unitSystem: this.state.unitSystem,
+        connectorTypes: this.state.connectorTypes,
+      });
+      if (cableName) return cableName;
+    }
+    const partNum = this.draftModelNumber.trim();
+    if (mfrName && partNum) return `${mfrName} ${partNum}`;
+    return '';
+  }
+
   private async submitModel(openAfterSave: boolean): Promise<void> {
-    const catId = this.draftCategoryId || this.state.categories[0]?.id;
-    if (!this.draftName.trim() || !catId || this.saving) return;
+    const cat = this.getSelectedCategory();
+    const catId = cat?.id;
+    const isCable = cat?.specSchemaKey === 'cable';
+    const effectiveName = this.draftName.trim() || this.getSuggestedModelName(isCable);
+    if (!effectiveName) {
+      this.emitToast(
+        isCable
+          ? 'Enter a Model Name, set Manufacturer + Part #, or choose cable details to auto-name.'
+          : 'Enter a Model Name, or specify both Manufacturer and Model / Part Number.',
+        'error',
+      );
+      return;
+    }
+    if (!catId || this.saving) return;
+
     const qty = Math.max(0, Math.trunc(this.initialQty));
     if (
       qty > 0 &&
@@ -146,11 +163,16 @@ export class SmAddModelModal extends LitElement {
       );
       return;
     }
+
     this.saving = true;
     let createdModel: { id: string; name: string } | null = null;
     try {
+      const specs =
+        isCable && this.draftInterconnect
+          ? { schemaVersion: JSON_SCHEMA_VERSION, custom: {}, interconnect: this.draftInterconnect }
+          : undefined;
       const { model } = await this.store.client.createModel({
-        name: this.draftName.trim(),
+        name: effectiveName,
         modelNumber: this.draftModelNumber.trim() || null,
         manufacturerId: this.draftManufacturerId || null,
         categoryId: catId,
@@ -159,6 +181,7 @@ export class SmAddModelModal extends LitElement {
         defaultReplacementCostCents: this.draftCostCents,
         weightGrams: this.draftWeightGrams,
         notes: this.draftNotes.trim(),
+        ...(specs ? { specs } : {}),
       });
       createdModel = model;
 
@@ -198,10 +221,10 @@ export class SmAddModelModal extends LitElement {
         'success',
       );
       if (openAfterSave) {
-        const cat = this.state.categories.find((c) => c.id === catId);
-        const target = cat?.specSchemaKey
-          ? `/models/${encodeURIComponent(model.id)}?tab=specs&edit=1`
-          : `/models/${encodeURIComponent(model.id)}`;
+        const target =
+          cat?.specSchemaKey && !(isCable && this.draftInterconnect)
+            ? `/models/${encodeURIComponent(model.id)}?tab=specs&edit=1`
+            : `/models/${encodeURIComponent(model.id)}`;
         navigateTo(target);
       }
     } catch (err) {
@@ -222,9 +245,17 @@ export class SmAddModelModal extends LitElement {
 
   protected override render() {
     const s = this.state;
-    const isSerialized = this.draftTrackingMode === 'serialized';
+    const cat = this.getSelectedCategory();
+    const isCable = cat?.specSchemaKey === 'cable';
+    const suggestedName = this.getSuggestedModelName(isCable);
+
     return html`
-      <sm-modal heading="Add Equipment Model" ?open=${this.open} @sm-close=${this.close}>
+      <sm-modal
+        heading="Add Equipment Model"
+        style=${isCable ? '--sm-modal-max-width:780px' : ''}
+        ?open=${this.open}
+        @sm-close=${this.close}
+      >
         <form
           id="add-model-form"
           @submit=${(e: Event) => {
@@ -233,37 +264,6 @@ export class SmAddModelModal extends LitElement {
           }}
         >
           <div class="form-grid">
-            <div class="field">
-              <label for="m-name">Model Name</label>
-              <input
-                id="m-name"
-                class="input"
-                required
-                placeholder="e.g. Shure Beta 52A Kick Mic"
-                .value=${this.draftName}
-                @input=${(e: Event) => (this.draftName = (e.target as HTMLInputElement).value)}
-              />
-            </div>
-            <div class="field">
-              <label for="m-num">Model / Part Number</label>
-              <input
-                id="m-num"
-                class="input"
-                placeholder="e.g. BETA52A"
-                .value=${this.draftModelNumber}
-                @input=${(e: Event) =>
-                  (this.draftModelNumber = (e.target as HTMLInputElement).value)}
-              />
-            </div>
-            <sm-manufacturer-picker
-              label="Manufacturer"
-              .manufacturers=${s.manufacturers}
-              .value=${this.draftManufacturerId}
-              placeholder="Search manufacturer…"
-              @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
-                this.draftManufacturerId = e.detail.value ?? '';
-              }}
-            ></sm-manufacturer-picker>
             <div class="field">
               <label for="m-cat">Category</label>
               <select
@@ -274,9 +274,9 @@ export class SmAddModelModal extends LitElement {
                   const nextId = (e.target as HTMLSelectElement).value;
                   this.draftCategoryId = nextId;
                   if (!this.trackingOverridden) {
-                    const cat = s.categories.find((c) => c.id === nextId);
-                    if (cat?.defaultTrackingMode) {
-                      this.draftTrackingMode = cat.defaultTrackingMode;
+                    const nextCat = s.categories.find((c) => c.id === nextId);
+                    if (nextCat?.defaultTrackingMode) {
+                      this.draftTrackingMode = nextCat.defaultTrackingMode;
                     }
                   }
                 }}
@@ -309,142 +309,97 @@ export class SmAddModelModal extends LitElement {
                 </option>
               </select>
             </div>
-            <sm-money-input
-              label="Replacement Cost"
-              currency=${s.instanceCurrency}
-              .valueCents=${this.draftCostCents}
-              @sm-change=${(e: CustomEvent<{ valueCents: number | null }>) => {
-                this.draftCostCents = e.detail.valueCents;
+            <sm-manufacturer-picker
+              label="Manufacturer"
+              .manufacturers=${s.manufacturers}
+              .value=${this.draftManufacturerId}
+              placeholder="Search manufacturer…"
+              @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+                this.draftManufacturerId = e.detail.value ?? '';
               }}
-            ></sm-money-input>
-            <sm-weight-input
-              label="Weight"
-              unit-system=${s.unitSystem}
-              .weightGrams=${this.draftWeightGrams}
-              @sm-change=${(e: CustomEvent<{ weightGrams: number | null }>) => {
-                this.draftWeightGrams = e.detail.weightGrams;
-              }}
-            ></sm-weight-input>
-            <label
-              style="display:flex;align-items:center;gap:0.45rem;padding-top:1.35rem;font-size:0.88rem"
-            >
+            ></sm-manufacturer-picker>
+            <div class="field">
+              <label for="m-num">Model / Part Number</label>
               <input
-                type="checkbox"
-                .checked=${this.draftIsContainer}
-                @change=${(e: Event) =>
-                  (this.draftIsContainer = (e.target as HTMLInputElement).checked)}
+                id="m-num"
+                class="input"
+                placeholder=${isCable ? 'Optional part #' : 'e.g. BETA52A'}
+                .value=${this.draftModelNumber}
+                @input=${(e: Event) =>
+                  (this.draftModelNumber = (e.target as HTMLInputElement).value)}
               />
-              Container / Rack / Case
-            </label>
-          </div>
-
-          <div class="field" style="margin-top:0.7rem">
-            <label for="m-notes">Notes (optional)</label>
-            <textarea
-              id="m-notes"
-              class="textarea"
-              rows="2"
-              .value=${this.draftNotes}
-              @input=${(e: Event) => (this.draftNotes = (e.target as HTMLTextAreaElement).value)}
-            ></textarea>
-          </div>
-
-          <details class="opt-section">
-            <summary>
-              Initial Inventory (Optional)
-              ${this.initialQty > 0 ? html`<span class="badge">${this.initialQty}</span>` : ''}
-            </summary>
-            <div style="margin-top:0.65rem">
+            </div>
+            <div class="field" style="grid-column:1 / -1">
+              <label for="m-name">
+                ${suggestedName || isCable ? 'Model Name (optional)' : 'Model Name'}
+              </label>
+              <input
+                id="m-name"
+                class="input"
+                ?required=${!suggestedName}
+                placeholder=${
+                  suggestedName
+                    ? `Auto: ${suggestedName}`
+                    : isCable
+                      ? 'Auto-generated from cable details or Manufacturer + Part #…'
+                      : 'e.g. Shure Beta 52A Kick Mic (optional if Manufacturer + Part # set)'
+                }
+                .value=${this.draftName}
+                @input=${(e: Event) => (this.draftName = (e.target as HTMLInputElement).value)}
+              />
               ${
-                !isSerialized
-                  ? html`
-                      <div class="seg-row">
-                        <label>
-                          <input
-                            type="radio"
-                            name="init-holder"
-                            .checked=${this.initialHolderMode === 'location'}
-                            @change=${() => (this.initialHolderMode = 'location')}
-                          />
-                          Storage Location
-                        </label>
-                        <label>
-                          <input
-                            type="radio"
-                            name="init-holder"
-                            .checked=${this.initialHolderMode === 'container'}
-                            @change=${() => (this.initialHolderMode = 'container')}
-                          />
-                          Inside Container
-                        </label>
-                      </div>
-                    `
+                !this.draftName.trim() && suggestedName
+                  ? html`<span class="field-hint">Will save as: ${suggestedName}</span>`
                   : ''
               }
-              <div class="form-grid">
-                <div class="field">
-                  <label for="m-init-qty">
-                    ${isSerialized ? 'Initial Units to Create' : 'Initial Stock Quantity'}
-                  </label>
-                  <input
-                    id="m-init-qty"
-                    class="input tabular"
-                    type="number"
-                    min="0"
-                    max="100"
-                    .value=${String(this.initialQty)}
-                    @input=${(e: Event) => {
-                      this.initialQty = Math.max(
-                        0,
-                        Math.min(100, Number((e.target as HTMLInputElement).value) || 0),
-                      );
-                    }}
-                  />
-                </div>
-                ${
-                  isSerialized || this.initialHolderMode === 'location'
-                    ? html`
-                        <sm-location-picker
-                          label="Home Location"
-                          .locations=${s.locations}
-                          .value=${this.initialLocationId}
-                          @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
-                            this.initialLocationId = e.detail.value ?? '';
-                          }}
-                        ></sm-location-picker>
-                      `
-                    : html`
-                        <sm-unit-picker
-                          label="Container Unit"
-                          .units=${s.units.filter((u) => u.status !== 'retired')}
-                          .models=${s.allModels}
-                          containers-first
-                          .value=${this.initialContainerId}
-                          @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
-                            this.initialContainerId = e.detail.value ?? '';
-                          }}
-                        ></sm-unit-picker>
-                      `
-                }
-                ${
-                  isSerialized && this.initialQty === 1
-                    ? html`
-                        <div class="field">
-                          <label for="m-init-serial">Serial Number (optional)</label>
-                          <input
-                            id="m-init-serial"
-                            class="input mono"
-                            .value=${this.initialSerial}
-                            @input=${(e: Event) =>
-                              (this.initialSerial = (e.target as HTMLInputElement).value)}
-                          />
-                        </div>
-                      `
-                    : ''
-                }
-              </div>
             </div>
-          </details>
+          </div>
+
+          ${
+            isCable
+              ? html`
+                  <div class="cable-section">
+                    <div class="cable-section-title">Cable / Interconnect Details</div>
+                    <sm-interconnect-editor
+                      .value=${this.draftInterconnect}
+                      .signalTypes=${s.signalTypes}
+                      .connectorTypes=${s.connectorTypes}
+                      unitSystem=${s.unitSystem}
+                      @sm-change=${(e: CustomEvent<{ interconnect?: InterconnectSpec }>) => {
+                        if (e.detail?.interconnect) {
+                          this.draftInterconnect = e.detail.interconnect;
+                        }
+                      }}
+                    ></sm-interconnect-editor>
+                  </div>
+                `
+              : ''
+          }
+          ${renderAddModelDetailsSection({
+            state: s,
+            costCents: this.draftCostCents,
+            weightGrams: this.draftWeightGrams,
+            isContainer: this.draftIsContainer,
+            notes: this.draftNotes,
+            onCostChange: (v) => (this.draftCostCents = v),
+            onWeightChange: (v) => (this.draftWeightGrams = v),
+            onContainerChange: (v) => (this.draftIsContainer = v),
+            onNotesChange: (v) => (this.draftNotes = v),
+          })}
+          ${renderAddModelInventorySection({
+            state: s,
+            trackingMode: this.draftTrackingMode,
+            qty: this.initialQty,
+            serial: this.initialSerial,
+            holderMode: this.initialHolderMode,
+            locationId: this.initialLocationId,
+            containerId: this.initialContainerId,
+            onQtyChange: (v) => (this.initialQty = v),
+            onSerialChange: (v) => (this.initialSerial = v),
+            onHolderModeChange: (v) => (this.initialHolderMode = v),
+            onLocationChange: (v) => (this.initialLocationId = v),
+            onContainerChange: (v) => (this.initialContainerId = v),
+          })}
         </form>
         <div slot="footer">
           <button type="button" class="btn" @click=${this.close}>Cancel</button>
@@ -466,7 +421,13 @@ export class SmAddModelModal extends LitElement {
             class="btn btn-primary"
             ?disabled=${this.saving}
           >
-            ${this.saving ? 'Saving…' : 'Save & Configure →'}
+            ${
+              this.saving
+                ? 'Saving…'
+                : isCable && this.draftInterconnect
+                  ? 'Save & Open →'
+                  : 'Save & Configure →'
+            }
           </button>
         </div>
       </sm-modal>

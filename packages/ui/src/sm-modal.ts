@@ -28,7 +28,7 @@ const modalStyles = css`
     border-radius: var(--sm-radius-lg);
     background: var(--sm-surface);
     color: var(--sm-text);
-    max-width: min(640px, calc(100vw - 2rem));
+    max-width: min(var(--sm-modal-max-width, 640px), calc(100vw - 2rem));
     width: 100%;
     max-height: calc(100dvh - 2rem);
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);

@@ -9,10 +9,27 @@
 export interface ModelPort {
   readonly direction: 'in' | 'out' | 'bidirectional';
   readonly connector: string;
+  /** Primary signal type carried by this port (retained for single-signal compatibility). */
   readonly signal: string;
+  /** Optional full list of signal types supported by a multi-mode/combo port. */
+  readonly signals?: readonly string[];
   readonly count: number;
   readonly phantomPowerRequired?: boolean;
   readonly label?: string;
+}
+
+/** Returns the deduplicated list of signal type IDs supported by a `ModelPort`. */
+export function getPortSignals(port: Pick<ModelPort, 'signal' | 'signals'>): readonly string[] {
+  const raw = port.signals && port.signals.length > 0 ? port.signals : [port.signal];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const id of raw) {
+    if (id && !seen.has(id)) {
+      seen.add(id);
+      out.push(id);
+    }
+  }
+  return out;
 }
 
 /** Cable, power, stand, battery, or mate requirement declared per unit of an `ItemModel`. */
