@@ -137,7 +137,7 @@ export async function parseSnipeItBackupZip(
   const modelsById = new Map<string, ItemModel>();
   const unitOverridesByAssetId = new Map<string, ReturnType<typeof emptyModelSpecs>>();
   const usedModelSlugs = new Set<string>();
-  const catSlugById = new Map(categories.map((c) => [c.id, c.slug]));
+  const catById = new Map(categories.map((c) => [c.id, c]));
 
   {
     const rows = getRows('models');
@@ -151,7 +151,8 @@ export async function parseSnipeItBackupZip(
       const snipeId = strVal(r.id);
       const name = strVal(r.name).trim() || `Model ${snipeId}`;
       const categoryId = catIdMap.get(strVal(r.category_id)) ?? categories[0]?.id ?? createId();
-      const catSlug = catSlugById.get(categoryId) ?? '';
+      const category = catById.get(categoryId);
+      const catSlug = category?.slug ?? '';
       let slug = slugify(name, `model-${snipeId}`);
       if (usedModelSlugs.has(slug)) slug = `${slug}-${snipeId}`;
       usedModelSlugs.add(slug);
@@ -212,7 +213,16 @@ export async function parseSnipeItBackupZip(
         imageAttachmentId,
         wssBuiltinSpeakerId: null,
         specs: modelSpecs,
-        ports: emptyVersionedList(),
+        ports:
+          category && category.defaultPorts.items.length > 0
+            ? {
+                schemaVersion: category.defaultPorts.schemaVersion,
+                items: category.defaultPorts.items.map((p) => ({
+                  ...p,
+                  ...(p.signals ? { signals: [...p.signals] } : {}),
+                })),
+              }
+            : emptyVersionedList(),
         requirements: emptyVersionedList(),
         provides: emptyVersionedList(),
         providesInternally: emptyVersionedList(),

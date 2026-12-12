@@ -76,6 +76,9 @@ export class StageManifestClient extends ApiTransportBase {
   ): Promise<{ readonly category: Category }> {
     return this.request('PATCH', `/api/categories/${encodeURIComponent(id)}`, body);
   }
+  public applyCategoryDefaultPorts(id: string): Promise<{ readonly updatedCount: number }> {
+    return this.request('POST', `/api/categories/${encodeURIComponent(id)}/apply-default-ports`);
+  }
   public deleteCategory(id: string): Promise<void> {
     return this.request('DELETE', `/api/categories/${encodeURIComponent(id)}`);
   }

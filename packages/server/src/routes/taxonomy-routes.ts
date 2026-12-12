@@ -2,26 +2,22 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * CRUD routes for categories, manufacturers, suppliers, and locations, plus the
- * shared `mergeBulkStockRows` helper that repoints historical event refs.
+ * CRUD routes for categories (including applying default physical I/O ports to
+ * models without ports), manufacturers, suppliers, and locations.
  */
 
 import {
   createId,
   getDefaultPortsForSchema,
   slugify,
-  type BulkStock,
   type ModelPort,
   type VersionedList,
 } from '@stagemanifest/core';
-import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
-import type { DatabaseAdapter } from '../db/adapter.js';
+import { and, asc, count, eq, isNull } from 'drizzle-orm';
 import {
   assetUnits,
   bulkStock,
   categories,
-  eventContainerOverrides,
-  eventItems,
   itemModels,
   locations,
   manufacturers,
@@ -40,68 +36,7 @@ import {
   PatchSupplierSchema,
 } from '../http/schemas-catalog.js';
 import { readValidatedJsonBody } from '../http/validation.js';
-
-/**
- * Merges `sourceBulkId` into `targetBulkId` inside the caller's transaction:
- * adds quantities, repoints `event_items.source_bulk_stock_id` and
- * `event_container_overrides.target_bulk_stock_id`, and deletes the source row.
- */
-export function mergeBulkStockRows(
-  db: DatabaseAdapter,
-  sourceBulkId: string,
-  targetBulkId: string,
-  nowIso: string = new Date().toISOString(),
-): BulkStock {
-  if (sourceBulkId === targetBulkId) {
-    throw new HttpError(400, 'invalid_input', 'Source and target bulk stock rows must differ.');
-  }
-  const source = db.orm.select().from(bulkStock).where(eq(bulkStock.id, sourceBulkId)).get();
-  const target = db.orm.select().from(bulkStock).where(eq(bulkStock.id, targetBulkId)).get();
-  if (!source || !target) {
-    throw new HttpError(404, 'not_found', 'Bulk stock row not found.');
-  }
-  if (source.modelId !== target.modelId) {
-    throw new HttpError(400, 'model_mismatch', 'Bulk stock rows must belong to the same model.');
-  }
-
-  db.orm
-    .update(eventItems)
-    .set({ sourceBulkStockId: target.id })
-    .where(eq(eventItems.sourceBulkStockId, source.id))
-    .run();
-
-  // Deduplicate event_container_overrides if target already has an override on the same event
-  const targetEventIds = db.orm
-    .select({ eventId: eventContainerOverrides.eventId })
-    .from(eventContainerOverrides)
-    .where(eq(eventContainerOverrides.targetBulkStockId, target.id))
-    .all()
-    .map((r) => r.eventId);
-  if (targetEventIds.length > 0) {
-    db.orm
-      .delete(eventContainerOverrides)
-      .where(
-        and(
-          eq(eventContainerOverrides.targetBulkStockId, source.id),
-          inArray(eventContainerOverrides.eventId, targetEventIds),
-        ),
-      )
-      .run();
-  }
-  db.orm
-    .update(eventContainerOverrides)
-    .set({ targetBulkStockId: target.id })
-    .where(eq(eventContainerOverrides.targetBulkStockId, source.id))
-    .run();
-  const updated = db.orm
-    .update(bulkStock)
-    .set({ quantity: sql`${bulkStock.quantity} + ${source.quantity}`, updatedAt: nowIso })
-    .where(eq(bulkStock.id, target.id))
-    .returning()
-    .get();
-  db.orm.delete(bulkStock).where(eq(bulkStock.id, source.id)).run();
-  return updated!;
-}
+import { mergeBulkStockRows } from './stock-kit-issue-routes.js';
 
 /** Registers `/api/categories`, `/api/manufacturers`, `/api/suppliers`, and `/api/locations`. */
 export function registerTaxonomyRoutes(app: AppHono): void {
@@ -170,6 +105,47 @@ export function registerTaxonomyRoutes(app: AppHono): void {
       .returning()
       .get();
     return c.json({ category: updated }, 200);
+  });
+
+  app.post('/api/categories/:id/apply-default-ports', canWrite, (c) => {
+    const db = c.get('db');
+    const existing = db.orm
+      .select()
+      .from(categories)
+      .where(eq(categories.id, c.req.param('id')))
+      .get();
+    if (!existing) throw new HttpError(404, 'not_found', 'Category not found.');
+    const items = existing.defaultPorts?.items ?? [];
+    if (items.length === 0) return c.json({ updatedCount: 0 }, 200);
+
+    const now = new Date().toISOString();
+    const updatedCount = db.orm.transaction((tx) => {
+      const candidates = tx
+        .select({ id: itemModels.id, ports: itemModels.ports })
+        .from(itemModels)
+        .where(and(eq(itemModels.categoryId, existing.id), isNull(itemModels.archivedAt)))
+        .all();
+      let countUpdated = 0;
+      for (const m of candidates) {
+        if ((m.ports?.items?.length ?? 0) > 0) continue;
+        tx.update(itemModels)
+          .set({
+            ports: {
+              schemaVersion: existing.defaultPorts.schemaVersion,
+              items: items.map((p) => ({
+                ...p,
+                ...(p.signals ? { signals: [...p.signals] } : {}),
+              })),
+            },
+            updatedAt: now,
+          })
+          .where(eq(itemModels.id, m.id))
+          .run();
+        countUpdated += 1;
+      }
+      return countUpdated;
+    });
+    return c.json({ updatedCount }, 200);
   });
 
   app.delete('/api/categories/:id', canWrite, (c) => {

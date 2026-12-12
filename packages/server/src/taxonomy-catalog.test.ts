@@ -377,7 +377,36 @@ describe('Taxonomy, catalog & maintenance issue invariants', () => {
           ports: { schemaVersion: 1, items: [] },
         },
       })
-    ).json<{ model: { ports: { items: unknown[] } } }>().model;
+    ).json<{ model: { id: string; ports: { items: unknown[] } } }>().model;
     expect(usbMic.ports.items).toEqual([]);
+
+    // Applying category defaultPorts fills only models with 0 ports (usbMic), leaving sm57 & audix untouched
+    const applyRes = await dispatch(
+      handle,
+      'POST',
+      `/api/categories/${micCat.id}/apply-default-ports`,
+      { headers: adminHeaders },
+    );
+    expect(applyRes.status).toBe(200);
+    expect(applyRes.json<{ updatedCount: number }>().updatedCount).toBe(1);
+
+    const usbMicAfter = (
+      await dispatch(handle, 'GET', `/api/models/${usbMic.id}`, { headers: adminHeaders })
+    ).json<{ model: { ports: { items: Array<{ connector: string }> } } }>().model;
+    expect(usbMicAfter.ports.items[0]?.connector).toBe('ta3-m');
+
+    const sm57StillUnchanged = (
+      await dispatch(handle, 'GET', `/api/models/${sm57.id}`, { headers: adminHeaders })
+    ).json<{ model: { ports: { items: Array<{ connector: string }> } } }>().model;
+    expect(sm57StillUnchanged.ports.items[0]?.connector).toBe('xlr-3m');
+
+    // Re-running is idempotent (0 models left without ports)
+    const applyAgain = await dispatch(
+      handle,
+      'POST',
+      `/api/categories/${micCat.id}/apply-default-ports`,
+      { headers: adminHeaders },
+    );
+    expect(applyAgain.json<{ updatedCount: number }>().updatedCount).toBe(0);
   });
 });

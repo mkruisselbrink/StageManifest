@@ -114,4 +114,29 @@ describe('parseSnipeItBackupZip (synthetic fixture lossless verification)', () =
     expect(receipt?.attachment.entityType).toBe('unit');
     expect(receipt?.attachment.kind).toBe('receipt');
   });
+
+  it('seeds imported models with default Physical I/O Ports from their category', async () => {
+    const sql = `
+CREATE TABLE \`categories\` (\`id\` int, \`name\` varchar(191), \`category_type\` varchar(191), \`deleted_at\` timestamp NULL) ENGINE=InnoDB;
+INSERT INTO \`categories\` VALUES (1,'Microphones','asset',NULL),(2,'Speakers','asset',NULL);
+CREATE TABLE \`models\` (\`id\` int, \`name\` varchar(191), \`model_number\` varchar(191), \`manufacturer_id\` int, \`category_id\` int, \`image\` varchar(191), \`notes\` text, \`deleted_at\` timestamp NULL) ENGINE=InnoDB;
+INSERT INTO \`models\` VALUES (10,'Shure SM58','SM58',NULL,1,NULL,'',NULL),(11,'EV Everse 8','EVERSE8',NULL,2,NULL,'',NULL);
+`;
+    const zip = buildTestZip([{ name: 'backup.sql', data: new TextEncoder().encode(sql) }]);
+    const plan = await parseSnipeItBackupZip(zip, { nowIso: '2026-06-01T00:00:00.000Z' });
+
+    const micCat = plan.categories.find((c) => c.slug === 'microphones')!;
+    expect(micCat.defaultPorts.items).toHaveLength(1);
+    expect(micCat.defaultPorts.items[0]).toMatchObject({
+      direction: 'out',
+      connector: 'xlr-3m',
+      label: 'Mic Out',
+    });
+
+    const sm58 = plan.models.find((m) => m.name === 'Shure SM58')!;
+    expect(sm58.ports.items).toEqual(micCat.defaultPorts.items);
+
+    const everse8 = plan.models.find((m) => m.name === 'EV Everse 8')!;
+    expect(everse8.ports.items).toEqual([]);
+  });
 });

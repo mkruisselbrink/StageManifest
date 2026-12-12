@@ -20,32 +20,9 @@ import {
 } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
-import { css, html, LitElement } from 'lit';
-
-const modalExtraCss = css`
-  .cat-ports-box {
-    border-top: 1px solid var(--sm-border);
-    padding-top: 0.75rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.45rem;
-  }
-  .cat-ports-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-  }
-  .cat-ports-head strong {
-    font-size: 0.9rem;
-  }
-  .cat-ports-hint {
-    margin: 0;
-    font-size: 0.8rem;
-    color: var(--sm-text-muted);
-  }
-`;
+import { html, LitElement } from 'lit';
+import { renderLocationMergeModal } from './sm-taxonomy-merge-modal.js';
+import { taxonomyModalsCss } from './sm-taxonomy-modals.css.js';
 
 /** Union describing an entity open for editing in `<sm-taxonomy-modals>`. */
 export type TaxonomyEditTarget =
@@ -56,7 +33,7 @@ export type TaxonomyEditTarget =
 
 /** Modals for editing taxonomy items and deleting/merging locations (`<sm-taxonomy-modals>`). */
 export class SmTaxonomyModals extends LitElement {
-  public static override styles = [baseControlStyles, modalExtraCss];
+  public static override styles = [baseControlStyles, taxonomyModalsCss];
 
   public static override properties = {
     store: { attribute: false },
@@ -170,6 +147,42 @@ export class SmTaxonomyModals extends LitElement {
     }
   }
 
+  private async handleApplyDefaultPorts(): Promise<void> {
+    if (!this.editTarget || this.editTarget.kind !== 'category') return;
+    if (this.draftSchemaKey === 'cable' || this.draftDefaultPorts.length === 0 || this.saving) {
+      return;
+    }
+    this.saving = true;
+    try {
+      const catId = this.editTarget.item.id;
+      await this.store.client.updateCategory(catId, {
+        name: this.draftName.trim() || this.editTarget.item.name,
+        specSchemaKey: this.draftSchemaKey || null,
+        defaultTrackingMode: this.draftTracking,
+        defaultPorts: {
+          schemaVersion: JSON_SCHEMA_VERSION,
+          items: this.draftDefaultPorts,
+        },
+      });
+      const { updatedCount } = await this.store.client.applyCategoryDefaultPorts(catId);
+      await this.store.refreshAll();
+      this.emit('sm-toast', {
+        message:
+          updatedCount > 0
+            ? `Applied default ports to ${updatedCount} ${updatedCount === 1 ? 'model' : 'models'}`
+            : 'All models in this category already have ports configured',
+        variant: updatedCount > 0 ? 'success' : 'info',
+      });
+    } catch (err) {
+      this.emit('sm-toast', {
+        message: err instanceof Error ? err.message : 'Failed to apply default ports',
+        variant: 'error',
+      });
+    } finally {
+      this.saving = false;
+    }
+  }
+
   private async handleMergeDelete(e: Event): Promise<void> {
     e.preventDefault();
     if (!this.mergeDeleteLocation || !this.mergeTargetId) return;
@@ -217,37 +230,17 @@ export class SmTaxonomyModals extends LitElement {
             return this.state.locations.filter((l) => !blocked.has(l.id));
           })()
         : [];
-    const otherLocs = this.mergeDeleteLocation
-      ? this.state.locations.filter((l) => l.id !== this.mergeDeleteLocation!.id)
-      : [];
-    const mergeImpact = this.mergeDeleteLocation
-      ? {
-          units: this.state.units.filter((u) => u.homeLocationId === this.mergeDeleteLocation!.id)
-            .length,
-          bulk: this.state.bulkStock.filter((b) => b.locationId === this.mergeDeleteLocation!.id)
-            .length,
-          children: this.state.locations.filter(
-            (l) => l.parentLocationId === this.mergeDeleteLocation!.id,
-          ).length,
-        }
-      : { units: 0, bulk: 0, children: 0 };
-    const impactParts = [
-      mergeImpact.units > 0
-        ? `${mergeImpact.units} ${mergeImpact.units === 1 ? 'unit' : 'units'}`
-        : '',
-      mergeImpact.bulk > 0
-        ? `${mergeImpact.bulk} bulk ${mergeImpact.bulk === 1 ? 'pool' : 'pools'}`
-        : '',
-      mergeImpact.children > 0
-        ? `${mergeImpact.children} ${mergeImpact.children === 1 ? 'sub-location' : 'sub-locations'}`
-        : '',
-    ].filter(Boolean);
-
     const showCatPorts = t?.kind === 'category' && this.draftSchemaKey !== 'cable';
     const schemaStarterPorts =
       t?.kind === 'category' && this.draftSchemaKey
         ? getDefaultPortsForSchema(this.draftSchemaKey).items
         : [];
+    const modelsWithoutPortsCount =
+      t?.kind === 'category'
+        ? this.state.allModels.filter(
+            (m) => m.categoryId === t.item.id && (m.ports?.items?.length ?? 0) === 0,
+          ).length
+        : 0;
 
     return html`
       <sm-modal
@@ -354,6 +347,29 @@ export class SmTaxonomyModals extends LitElement {
                                 this.draftDefaultPorts = [...e.detail.ports];
                               }}
                             ></sm-port-list-editor>
+                            ${
+                              this.draftDefaultPorts.length > 0 && modelsWithoutPortsCount > 0
+                                ? html`
+                                    <div class="cat-ports-apply">
+                                      <span>
+                                        ${modelsWithoutPortsCount} existing
+                                        ${modelsWithoutPortsCount === 1 ? 'model has' : 'models have'}
+                                        no physical ports yet.
+                                      </span>
+                                      <button
+                                        type="button"
+                                        class="btn btn-sm"
+                                        ?disabled=${this.saving}
+                                        @click=${() => void this.handleApplyDefaultPorts()}
+                                      >
+                                        Apply to ${modelsWithoutPortsCount}
+                                        ${modelsWithoutPortsCount === 1 ? 'model' : 'models'} with
+                                        no ports
+                                      </button>
+                                    </div>
+                                  `
+                                : ''
+                            }
                           </div>
                         `
                       : ''
@@ -441,53 +457,17 @@ export class SmTaxonomyModals extends LitElement {
         </div>
       </sm-modal>
 
-      <sm-modal
-        heading=${
-          this.mergeDeleteLocation
-            ? `Merge & Delete "${this.mergeDeleteLocation.name}"`
-            : 'Merge & Delete Location'
-        }
-        ?open=${this.mergeDeleteLocation !== null}
-        @sm-close=${() => this.emit('sm-close-modals')}
-      >
-        <form
-          id="loc-merge-form"
-          style="display:flex;flex-direction:column;gap:0.75rem"
-          @submit=${this.handleMergeDelete}
-        >
-          <p style="margin:0;font-size:0.88rem">
-            ${
-              impactParts.length > 0
-                ? html`Deleting <strong>${this.mergeDeleteLocation?.name}</strong> will move
-                    <strong>${impactParts.join(', ')}</strong> into the selected destination
-                    location.`
-                : 'Select a destination location to receive reassigned items before deleting.'
-            }
-          </p>
-          <sm-location-picker
-            label="Merge into Location"
-            .locations=${otherLocs}
-            .value=${this.mergeTargetId}
-            .allowEmpty=${false}
-            @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
-              this.mergeTargetId = e.detail.value ?? '';
-            }}
-          ></sm-location-picker>
-        </form>
-        <div slot="footer">
-          <button type="button" class="btn" @click=${() => this.emit('sm-close-modals')}>
-            Cancel
-          </button>
-          <button
-            type="submit"
-            form="loc-merge-form"
-            class="btn btn-danger"
-            ?disabled=${this.saving || !this.mergeTargetId}
-          >
-            ${this.saving ? 'Merging…' : 'Merge & Delete'}
-          </button>
-        </div>
-      </sm-modal>
+      ${renderLocationMergeModal({
+        state: this.state,
+        location: this.mergeDeleteLocation,
+        mergeTargetId: this.mergeTargetId,
+        saving: this.saving,
+        onTargetChange: (nextId) => {
+          this.mergeTargetId = nextId;
+        },
+        onSubmit: (e) => void this.handleMergeDelete(e),
+        onClose: () => this.emit('sm-close-modals'),
+      })}
     `;
   }
 }

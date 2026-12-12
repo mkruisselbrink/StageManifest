@@ -6,9 +6,10 @@
  * and delegation to `registerIssueAndAttachmentRoutes`.
  */
 
-import { createId, slugify } from '@stagemanifest/core';
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
-import { bulkStock, kitItems, kits } from '../db/schema.js';
+import { createId, slugify, type BulkStock } from '@stagemanifest/core';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import type { DatabaseAdapter } from '../db/adapter.js';
+import { bulkStock, eventContainerOverrides, eventItems, kitItems, kits } from '../db/schema.js';
 import { recordActivity, requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
 import { HttpError, type AppHono } from '../http/router.js';
 import {
@@ -20,7 +21,68 @@ import {
 } from '../http/schemas-catalog.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import { registerIssueAndAttachmentRoutes } from './issue-attachment-routes.js';
-import { mergeBulkStockRows } from './taxonomy-routes.js';
+
+/**
+ * Merges `sourceBulkId` into `targetBulkId` inside the caller's transaction:
+ * adds quantities, repoints `event_items.source_bulk_stock_id` and
+ * `event_container_overrides.target_bulk_stock_id`, and deletes the source row.
+ */
+export function mergeBulkStockRows(
+  db: DatabaseAdapter,
+  sourceBulkId: string,
+  targetBulkId: string,
+  nowIso: string = new Date().toISOString(),
+): BulkStock {
+  if (sourceBulkId === targetBulkId) {
+    throw new HttpError(400, 'invalid_input', 'Source and target bulk stock rows must differ.');
+  }
+  const source = db.orm.select().from(bulkStock).where(eq(bulkStock.id, sourceBulkId)).get();
+  const target = db.orm.select().from(bulkStock).where(eq(bulkStock.id, targetBulkId)).get();
+  if (!source || !target) {
+    throw new HttpError(404, 'not_found', 'Bulk stock row not found.');
+  }
+  if (source.modelId !== target.modelId) {
+    throw new HttpError(400, 'model_mismatch', 'Bulk stock rows must belong to the same model.');
+  }
+
+  db.orm
+    .update(eventItems)
+    .set({ sourceBulkStockId: target.id })
+    .where(eq(eventItems.sourceBulkStockId, source.id))
+    .run();
+
+  // Deduplicate event_container_overrides if target already has an override on the same event
+  const targetEventIds = db.orm
+    .select({ eventId: eventContainerOverrides.eventId })
+    .from(eventContainerOverrides)
+    .where(eq(eventContainerOverrides.targetBulkStockId, target.id))
+    .all()
+    .map((r) => r.eventId);
+  if (targetEventIds.length > 0) {
+    db.orm
+      .delete(eventContainerOverrides)
+      .where(
+        and(
+          eq(eventContainerOverrides.targetBulkStockId, source.id),
+          inArray(eventContainerOverrides.eventId, targetEventIds),
+        ),
+      )
+      .run();
+  }
+  db.orm
+    .update(eventContainerOverrides)
+    .set({ targetBulkStockId: target.id })
+    .where(eq(eventContainerOverrides.targetBulkStockId, source.id))
+    .run();
+  const updated = db.orm
+    .update(bulkStock)
+    .set({ quantity: sql`${bulkStock.quantity} + ${source.quantity}`, updatedAt: nowIso })
+    .where(eq(bulkStock.id, target.id))
+    .returning()
+    .get();
+  db.orm.delete(bulkStock).where(eq(bulkStock.id, source.id)).run();
+  return updated!;
+}
 
 /** Registers bulk-stock, kits, issues, activity, attachments, and legacy Snipe-IT redirect routes. */
 export function registerStockKitIssueRoutes(app: AppHono): void {

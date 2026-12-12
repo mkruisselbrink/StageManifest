@@ -75,9 +75,33 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
   await page.getByRole('heading', { name: 'Edit Category' }).waitFor();
   const catModal = page.locator('sm-taxonomy-modals sm-modal[open]');
   await expect(catModal.getByText('Default Physical I/O Ports', { exact: true })).toBeVisible();
+  await expect(catModal.getByRole('button', { name: 'Load schema defaults' })).toBeVisible();
   await expect(catModal.getByText('Mic Out', { exact: true })).toBeVisible();
-  await snap('cuj11-taxonomy-category-edit');
   await catModal.getByRole('button', { name: 'Save Changes' }).click();
+  await page.getByRole('heading', { name: 'Edit Category' }).waitFor({ state: 'hidden' });
+
+  // Verify "Apply to N models with no ports" backfills unported models in a category (Speakers -> EV Everse 8)
+  const spkCatRow = page.locator('tr', { hasText: 'Speakers' });
+  await spkCatRow.getByRole('button', { name: 'Edit' }).click();
+  await page.getByRole('heading', { name: 'Edit Category' }).waitFor();
+  await catModal.getByRole('button', { name: '+ Add Port' }).click();
+  const applyBtn = catModal.getByRole('button', { name: 'Apply to 1 model with no ports' });
+  await expect(applyBtn).toBeVisible();
+  await snap('cuj11-taxonomy-category-edit');
+  await applyBtn.click();
+  await expect(
+    page
+      .getByRole('region', { name: 'Notifications' })
+      .getByText('Applied default ports to 1 model'),
+  ).toBeVisible();
+  await expect(applyBtn).toHaveCount(0);
+  const ev8Ports = JSON.parse(
+    db.get<{ ports_json: string }>(`SELECT ports_json FROM item_models WHERE id = 'mod-ev8'`)!
+      .ports_json,
+  ) as { items: Array<{ connector: string }> };
+  expect(ev8Ports.items).toHaveLength(1);
+  expect(ev8Ports.items[0]?.connector).toBe('xlr-3f');
+  await catModal.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.getByRole('heading', { name: 'Edit Category' }).waitFor({ state: 'hidden' });
 
   await page.getByRole('button', { name: /Locations/ }).click();
