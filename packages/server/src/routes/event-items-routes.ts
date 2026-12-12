@@ -6,12 +6,7 @@
  * and idempotent packing-snapshot materialization routes.
  */
 
-import {
-  canWritePackedCheckoffs,
-  canWriteReturnCheckoffs,
-  createId,
-  type EventItemSource,
-} from '@stagemanifest/core';
+import { canWritePackedCheckoffs, canWriteReturnCheckoffs, createId } from '@stagemanifest/core';
 import { requireAuth } from '../http/auth-context.js';
 import {
   mapEventItemRow,
@@ -21,7 +16,13 @@ import {
   type EventUnitAssignmentRow,
   type KitItemRow,
 } from '../http/mappers.js';
-import { HttpError, readJsonBody, sendJson, sendNoContent, type Router } from '../http/router.js';
+import { HttpError, sendJson, sendNoContent, type Router } from '../http/router.js';
+import {
+  ApplyKitSchema,
+  CreateEventItemSchema,
+  PatchEventItemSchema,
+} from '../http/schemas-events.js';
+import { readValidatedJsonBody } from '../http/validation.js';
 import {
   assertEventPlanMutable,
   assertUnitAssignableOrPackable,
@@ -42,17 +43,8 @@ export function registerEventItemsRoutes(router: Router): void {
     const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
     assertEventPlanMutable(ev);
-    const body = await readJsonBody<{
-      modelId?: string;
-      quantity?: number;
-      source?: EventItemSource;
-      notes?: string;
-      pinnedUnitId?: string | null;
-      overrideBlockingIssue?: boolean;
-      overrideConflict?: boolean;
-    }>(ctx.req);
-    if (!body.modelId) throw new HttpError(400, 'invalid_input', 'modelId is required.');
-    const qty = Math.max(1, Math.trunc(body.quantity ?? 1));
+    const body = await readValidatedJsonBody(ctx.req, CreateEventItemSchema);
+    const qty = body.quantity;
     const itemId = createId();
     const now = new Date().toISOString();
 
@@ -80,10 +72,10 @@ export function registerEventItemsRoutes(router: Router): void {
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
         itemId,
         ev.id,
-        body.modelId!,
+        body.modelId,
         qty,
-        body.source ?? 'manual',
-        body.notes ?? '',
+        body.source,
+        body.notes,
         now,
       );
       if (body.pinnedUnitId) {
@@ -116,13 +108,7 @@ export function registerEventItemsRoutes(router: Router): void {
     );
     if (!existing) throw new HttpError(404, 'not_found', 'Event item not found.');
 
-    const body = await readJsonBody<{
-      quantity?: number;
-      packedQuantity?: number;
-      returnedQuantity?: number;
-      sourceBulkStockId?: string | null;
-      notes?: string;
-    }>(ctx.req);
+    const body = await readValidatedJsonBody(ctx.req, PatchEventItemSchema);
 
     const isCheckoffOnly =
       body.quantity === undefined &&
@@ -272,8 +258,7 @@ export function registerEventItemsRoutes(router: Router): void {
     const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
     assertEventPlanMutable(ev);
-    const body = await readJsonBody<{ kitId?: string }>(ctx.req);
-    if (!body.kitId) throw new HttpError(400, 'invalid_input', 'kitId is required.');
+    const body = await readValidatedJsonBody(ctx.req, ApplyKitSchema);
     const kitItems = ctx.db
       .all<KitItemRow>('SELECT * FROM kit_items WHERE kit_id = ?', body.kitId)
       .map(mapKitItemRow);

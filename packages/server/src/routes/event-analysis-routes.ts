@@ -36,7 +36,9 @@ import {
   type EventUnitAssignmentRow,
   type LocationRow,
 } from '../http/mappers.js';
-import { HttpError, readJsonBody, sendJson, sendNoContent, type Router } from '../http/router.js';
+import { HttpError, sendJson, sendNoContent, type Router } from '../http/router.js';
+import { UpsertWaiverSchema, WssImportSchema } from '../http/schemas-events.js';
+import { readValidatedJsonBody } from '../http/validation.js';
 import { assertEventPlanMutable } from './event-assignment-guards.js';
 
 /** Registers readiness, waivers, conflicts, WSS project import/export, and offline bundle routes. */
@@ -87,8 +89,8 @@ export function registerEventAnalysisRoutes(router: Router): void {
     const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
     assertEventPlanMutable(ev);
-    const body = await readJsonBody<{ waivedQuantity?: number; reason?: string }>(ctx.req);
-    const qty = Math.max(0, Math.trunc(body.waivedQuantity ?? 0));
+    const body = await readValidatedJsonBody(ctx.req, UpsertWaiverSchema);
+    const qty = body.waivedQuantity;
     const kind = ctx.params.kind;
 
     const existing = ctx.db.get<EventRequirementOverrideRow>(
@@ -170,14 +172,7 @@ export function registerEventAnalysisRoutes(router: Router): void {
     const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
     assertEventPlanMutable(ev);
-    const body = await readJsonBody<{
-      projectJson?: string;
-      mapping?: Record<string, string>;
-    }>(ctx.req);
-    if (!body.projectJson) {
-      throw new HttpError(400, 'invalid_input', 'projectJson string is required.');
-    }
-
+    const body = await readValidatedJsonBody(ctx.req, WssImportSchema);
     const models = loadCatalogGraph(ctx.db, false).models;
     const parsed = parseWssProjectSpeakers(body.projectJson, models);
 

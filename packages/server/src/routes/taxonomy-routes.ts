@@ -20,7 +20,18 @@ import {
   type ManufacturerRow,
   type SupplierRow,
 } from '../http/mappers.js';
-import { HttpError, readJsonBody, sendJson, sendNoContent, type Router } from '../http/router.js';
+import { HttpError, sendJson, sendNoContent, type Router } from '../http/router.js';
+import {
+  CreateCategorySchema,
+  CreateLocationSchema,
+  CreateManufacturerSchema,
+  CreateSupplierSchema,
+  PatchCategorySchema,
+  PatchLocationSchema,
+  PatchManufacturerSchema,
+  PatchSupplierSchema,
+} from '../http/schemas-catalog.js';
+import { readValidatedJsonBody } from '../http/validation.js';
 
 /**
  * Merges `sourceBulkId` into `targetBulkId` inside the caller's transaction:
@@ -88,15 +99,8 @@ export function registerTaxonomyRoutes(router: Router): void {
 
   router.post('/api/categories', async (ctx) => {
     requireAuth(ctx, 'catalog:write');
-    const body = await readJsonBody<{
-      name?: string;
-      slug?: string;
-      specSchemaKey?: string | null;
-      defaultTrackingMode?: 'serialized' | 'bulk' | 'consumable';
-      sortOrder?: number;
-    }>(ctx.req);
-    const name = (body.name ?? '').trim();
-    if (!name) throw new HttpError(400, 'invalid_input', 'Category name is required.');
+    const body = await readValidatedJsonBody(ctx.req, CreateCategorySchema);
+    const name = body.name;
     const id = createId();
     const slug = (body.slug ?? slugify(name)).trim();
     ctx.db.run(
@@ -106,8 +110,8 @@ export function registerTaxonomyRoutes(router: Router): void {
       slug,
       name,
       body.specSchemaKey ?? null,
-      body.defaultTrackingMode ?? 'serialized',
-      body.sortOrder ?? 0,
+      body.defaultTrackingMode,
+      body.sortOrder,
     );
     const row = ctx.db.get<CategoryRow>('SELECT * FROM categories WHERE id = ?', id)!;
     sendJson(ctx.res, 201, { category: mapCategoryRow(row) });
@@ -120,18 +124,12 @@ export function registerTaxonomyRoutes(router: Router): void {
       ctx.params.id,
     );
     if (!existing) throw new HttpError(404, 'not_found', 'Category not found.');
-    const body = await readJsonBody<{
-      name?: string;
-      slug?: string;
-      specSchemaKey?: string | null;
-      defaultTrackingMode?: 'serialized' | 'bulk' | 'consumable';
-      sortOrder?: number;
-    }>(ctx.req);
+    const body = await readValidatedJsonBody(ctx.req, PatchCategorySchema);
     ctx.db.run(
       `UPDATE categories SET name = ?, slug = ?, spec_schema_key = ?, default_tracking_mode = ?, sort_order = ?
        WHERE id = ?`,
-      body.name?.trim() || existing.name,
-      body.slug?.trim() || existing.slug,
+      body.name ?? existing.name,
+      body.slug ?? existing.slug,
       body.specSchemaKey !== undefined ? body.specSchemaKey : existing.spec_schema_key,
       body.defaultTrackingMode ?? existing.default_tracking_mode,
       body.sortOrder ?? existing.sort_order,
@@ -164,14 +162,8 @@ export function registerTaxonomyRoutes(router: Router): void {
 
   router.post('/api/manufacturers', async (ctx) => {
     requireAuth(ctx, 'catalog:write');
-    const body = await readJsonBody<{
-      name?: string;
-      slug?: string;
-      url?: string | null;
-      notes?: string;
-    }>(ctx.req);
-    const name = (body.name ?? '').trim();
-    if (!name) throw new HttpError(400, 'invalid_input', 'Manufacturer name is required.');
+    const body = await readValidatedJsonBody(ctx.req, CreateManufacturerSchema);
+    const name = body.name;
     const id = createId();
     const now = new Date().toISOString();
     ctx.db.run(
@@ -181,7 +173,7 @@ export function registerTaxonomyRoutes(router: Router): void {
       (body.slug ?? slugify(name)).trim(),
       name,
       body.url ?? null,
-      body.notes ?? '',
+      body.notes,
       now,
       now,
     );
@@ -196,16 +188,11 @@ export function registerTaxonomyRoutes(router: Router): void {
       ctx.params.id,
     );
     if (!existing) throw new HttpError(404, 'not_found', 'Manufacturer not found.');
-    const body = await readJsonBody<{
-      name?: string;
-      slug?: string;
-      url?: string | null;
-      notes?: string;
-    }>(ctx.req);
+    const body = await readValidatedJsonBody(ctx.req, PatchManufacturerSchema);
     ctx.db.run(
       'UPDATE manufacturers SET name = ?, slug = ?, url = ?, notes = ?, updated_at = ? WHERE id = ?',
-      body.name?.trim() || existing.name,
-      body.slug?.trim() || existing.slug,
+      body.name ?? existing.name,
+      body.slug ?? existing.slug,
       body.url !== undefined ? body.url : existing.url,
       body.notes !== undefined ? body.notes : existing.notes,
       new Date().toISOString(),
@@ -241,14 +228,8 @@ export function registerTaxonomyRoutes(router: Router): void {
 
   router.post('/api/suppliers', async (ctx) => {
     requireAuth(ctx, 'catalog:write');
-    const body = await readJsonBody<{
-      name?: string;
-      url?: string | null;
-      contactInfo?: string;
-      notes?: string;
-    }>(ctx.req);
-    const name = (body.name ?? '').trim();
-    if (!name) throw new HttpError(400, 'invalid_input', 'Supplier name is required.');
+    const body = await readValidatedJsonBody(ctx.req, CreateSupplierSchema);
+    const name = body.name;
     const id = createId();
     const now = new Date().toISOString();
     ctx.db.run(
@@ -257,8 +238,8 @@ export function registerTaxonomyRoutes(router: Router): void {
       id,
       name,
       body.url ?? null,
-      body.contactInfo ?? '',
-      body.notes ?? '',
+      body.contactInfo,
+      body.notes,
       now,
       now,
     );
@@ -270,15 +251,10 @@ export function registerTaxonomyRoutes(router: Router): void {
     requireAuth(ctx, 'catalog:write');
     const existing = ctx.db.get<SupplierRow>('SELECT * FROM suppliers WHERE id = ?', ctx.params.id);
     if (!existing) throw new HttpError(404, 'not_found', 'Supplier not found.');
-    const body = await readJsonBody<{
-      name?: string;
-      url?: string | null;
-      contactInfo?: string;
-      notes?: string;
-    }>(ctx.req);
+    const body = await readValidatedJsonBody(ctx.req, PatchSupplierSchema);
     ctx.db.run(
       'UPDATE suppliers SET name = ?, url = ?, contact_info = ?, notes = ?, updated_at = ? WHERE id = ?',
-      body.name?.trim() || existing.name,
+      body.name ?? existing.name,
       body.url !== undefined ? body.url : existing.url,
       body.contactInfo !== undefined ? body.contactInfo : existing.contact_info,
       body.notes !== undefined ? body.notes : existing.notes,
@@ -312,13 +288,8 @@ export function registerTaxonomyRoutes(router: Router): void {
 
   router.post('/api/locations', async (ctx) => {
     requireAuth(ctx, 'catalog:write');
-    const body = await readJsonBody<{
-      name?: string;
-      parentLocationId?: string | null;
-      notes?: string;
-    }>(ctx.req);
-    const name = (body.name ?? '').trim();
-    if (!name) throw new HttpError(400, 'invalid_input', 'Location name is required.');
+    const body = await readValidatedJsonBody(ctx.req, CreateLocationSchema);
+    const name = body.name;
     const id = createId();
     const now = new Date().toISOString();
     ctx.db.run(
@@ -327,7 +298,7 @@ export function registerTaxonomyRoutes(router: Router): void {
       id,
       name,
       body.parentLocationId ?? null,
-      body.notes ?? '',
+      body.notes,
       now,
       now,
     );
@@ -339,11 +310,7 @@ export function registerTaxonomyRoutes(router: Router): void {
     requireAuth(ctx, 'catalog:write');
     const existing = ctx.db.get<LocationRow>('SELECT * FROM locations WHERE id = ?', ctx.params.id);
     if (!existing) throw new HttpError(404, 'not_found', 'Location not found.');
-    const body = await readJsonBody<{
-      name?: string;
-      parentLocationId?: string | null;
-      notes?: string;
-    }>(ctx.req);
+    const body = await readValidatedJsonBody(ctx.req, PatchLocationSchema);
     if (body.parentLocationId) {
       let curId: string | null = body.parentLocationId;
       const seen = new Set<string>([existing.id]);

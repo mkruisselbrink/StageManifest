@@ -6,12 +6,7 @@
  * enforcing role boundaries, conflict & override guards, and container descendant cleanup.
  */
 
-import {
-  canWritePackedCheckoffs,
-  canWriteReturnCheckoffs,
-  createId,
-  type UnitBindingMode,
-} from '@stagemanifest/core';
+import { canWritePackedCheckoffs, canWriteReturnCheckoffs, createId } from '@stagemanifest/core';
 import { recordActivity, requireAuth } from '../http/auth-context.js';
 import {
   mapEventUnitAssignmentRow,
@@ -19,7 +14,9 @@ import {
   type EventRow,
   type EventUnitAssignmentRow,
 } from '../http/mappers.js';
-import { HttpError, readJsonBody, sendJson, sendNoContent, type Router } from '../http/router.js';
+import { HttpError, sendJson, sendNoContent, type Router } from '../http/router.js';
+import { CreateAssignmentSchema, PatchAssignmentSchema } from '../http/schemas-events.js';
+import { readValidatedJsonBody } from '../http/validation.js';
 import {
   assertEventPlanMutable,
   assertUnitAssignableOrPackable,
@@ -45,24 +42,8 @@ export function registerEventAssignmentRoutes(router: Router): void {
         'Unit assignments can only be added while planned or packing.',
       );
     }
-    const body = await readJsonBody<{
-      unitId?: string;
-      eventItemId?: string;
-      bindingMode?: UnitBindingMode;
-      overrideBlockingIssue?: boolean;
-      overrideConflict?: boolean;
-      allowAutoGrow?: boolean;
-      packed?: boolean;
-    }>(ctx.req);
-    if (!body.unitId) throw new HttpError(400, 'invalid_input', 'unitId is required.');
-    const bindingMode = body.bindingMode ?? 'assigned';
-    if (bindingMode !== 'assigned' && bindingMode !== 'pinned') {
-      throw new HttpError(
-        400,
-        'invalid_binding_mode',
-        'bindingMode must be "assigned" or "pinned".',
-      );
-    }
+    const body = await readValidatedJsonBody(ctx.req, CreateAssignmentSchema);
+    const bindingMode = body.bindingMode;
     if (bindingMode === 'pinned') {
       requireAuth(ctx, 'events:plan_write');
     }
@@ -251,12 +232,7 @@ export function registerEventAssignmentRoutes(router: Router): void {
     );
     if (!existing) throw new HttpError(404, 'not_found', 'Assignment not found.');
 
-    const body = await readJsonBody<{
-      packed?: boolean;
-      returned?: boolean;
-      overrideBlockingIssue?: boolean;
-      overrideConflict?: boolean;
-    }>(ctx.req);
+    const body = await readValidatedJsonBody(ctx.req, PatchAssignmentSchema);
 
     const now = new Date().toISOString();
     let nextPackedAt = existing.packed_at;

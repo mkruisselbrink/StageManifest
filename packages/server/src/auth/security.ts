@@ -140,15 +140,39 @@ export function validateCsrfForCookieMutation(
 interface BackoffEntry {
   failures: number;
   blockedUntilMs: number;
+  lastFailureMs: number;
 }
+
+const RATE_LIMIT_STALE_TTL_MS = 60 * 60 * 1000; // 1 hour idle expiry
+const RATE_LIMIT_MAX_ENTRIES = 10_000;
 
 /**
  * Progressive in-memory login rate limiter applying both per-`(clientIp, email)`
- * backoff and a capped global per-`email` backoff.
+ * backoff and a capped global per-`email` backoff with bounded memory eviction.
  */
 export class LoginRateLimiter {
   private readonly ipEmailMap = new Map<string, BackoffEntry>();
   private readonly emailMap = new Map<string, BackoffEntry>();
+  private readonly maxEntries: number;
+  private readonly staleTtlMs: number;
+
+  constructor(options?: { readonly maxEntries?: number; readonly staleTtlMs?: number }) {
+    this.maxEntries = options?.maxEntries ?? RATE_LIMIT_MAX_ENTRIES;
+    this.staleTtlMs = options?.staleTtlMs ?? RATE_LIMIT_STALE_TTL_MS;
+  }
+
+  private pruneMap(map: Map<string, BackoffEntry>, nowMs: number): void {
+    for (const [key, entry] of map.entries()) {
+      if (entry.blockedUntilMs <= nowMs && nowMs - entry.lastFailureMs > this.staleTtlMs) {
+        map.delete(key);
+      }
+    }
+    while (map.size > this.maxEntries) {
+      const oldestKey = map.keys().next().value;
+      if (oldestKey === undefined) break;
+      map.delete(oldestKey);
+    }
+  }
 
   public check(clientIp: string, email: string, nowMs: number = Date.now()): number {
     const normEmail = email.trim().toLowerCase();
@@ -165,23 +189,38 @@ export class LoginRateLimiter {
     const normEmail = email.trim().toLowerCase();
     const ipKey = `${clientIp}::${normEmail}`;
 
-    const ipPrev = this.ipEmailMap.get(ipKey) ?? { failures: 0, blockedUntilMs: 0 };
+    const ipPrev = this.ipEmailMap.get(ipKey) ?? {
+      failures: 0,
+      blockedUntilMs: 0,
+      lastFailureMs: nowMs,
+    };
     ipPrev.failures++;
+    ipPrev.lastFailureMs = nowMs;
     // Progressive backoff after 3 failures: 2s, 4s, 8s, ... capped at 5 minutes
     if (ipPrev.failures >= 3) {
       const delayMs = Math.min(300_000, 1000 * Math.pow(2, ipPrev.failures - 2));
       ipPrev.blockedUntilMs = nowMs + delayMs;
     }
+    this.ipEmailMap.delete(ipKey);
     this.ipEmailMap.set(ipKey, ipPrev);
 
-    const emPrev = this.emailMap.get(normEmail) ?? { failures: 0, blockedUntilMs: 0 };
+    const emPrev = this.emailMap.get(normEmail) ?? {
+      failures: 0,
+      blockedUntilMs: 0,
+      lastFailureMs: nowMs,
+    };
     emPrev.failures++;
+    emPrev.lastFailureMs = nowMs;
     // Gentle global per-email backoff after 8 failures, capped at 60s
     if (emPrev.failures >= 8) {
       const delayMs = Math.min(60_000, 1000 * Math.pow(2, emPrev.failures - 7));
       emPrev.blockedUntilMs = nowMs + delayMs;
     }
+    this.emailMap.delete(normEmail);
     this.emailMap.set(normEmail, emPrev);
+
+    if (this.ipEmailMap.size > this.maxEntries) this.pruneMap(this.ipEmailMap, nowMs);
+    if (this.emailMap.size > this.maxEntries) this.pruneMap(this.emailMap, nowMs);
   }
 
   public recordSuccess(clientIp: string, email: string): void {

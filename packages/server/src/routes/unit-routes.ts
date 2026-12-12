@@ -11,8 +11,6 @@ import {
   createId,
   deriveUnitLocation,
   validateParentAssignment,
-  type MountKind,
-  type UnitStatus,
 } from '@stagemanifest/core';
 import { authorize, canViewCosts } from '../auth/permissions.js';
 import { recordActivity, requireAuth } from '../http/auth-context.js';
@@ -30,7 +28,9 @@ import {
   type LocationRow,
   type UnitIssueRow,
 } from '../http/mappers.js';
-import { HttpError, readJsonBody, sendJson, sendNoContent, type Router } from '../http/router.js';
+import { HttpError, sendJson, sendNoContent, type Router } from '../http/router.js';
+import { CreateUnitSchema, PatchUnitSchema } from '../http/schemas-catalog.js';
+import { readValidatedJsonBody } from '../http/validation.js';
 
 /** Registers `/api/units*` routes on `router`. */
 export function registerUnitRoutes(router: Router): void {
@@ -143,26 +143,7 @@ export function registerUnitRoutes(router: Router): void {
 
   router.post('/api/units', async (ctx) => {
     const principal = requireAuth(ctx, 'catalog:write');
-    const body = await readJsonBody<{
-      modelId?: string;
-      assetTag?: string;
-      name?: string | null;
-      serial?: string | null;
-      orderNumber?: string | null;
-      parentUnitId?: string | null;
-      mountKind?: MountKind | null;
-      homeLocationId?: string | null;
-      purchaseCostCents?: number | null;
-      purchaseDate?: string | null;
-      supplierId?: string | null;
-      warrantyMonths?: number | null;
-      weightGramsOverride?: number | null;
-      specOverrides?: unknown;
-      status?: UnitStatus;
-      notes?: string;
-    }>(ctx.req);
-
-    if (!body.modelId) throw new HttpError(400, 'invalid_input', 'modelId is required.');
+    const body = await readValidatedJsonBody(ctx.req, CreateUnitSchema);
     const parentUnitId = body.parentUnitId ?? null;
     const mountKind = parentUnitId ? (body.mountKind ?? 'stored') : null;
 
@@ -211,8 +192,8 @@ export function registerUnitRoutes(router: Router): void {
         body.warrantyMonths ?? null,
         body.weightGramsOverride ?? null,
         JSON.stringify(body.specOverrides ?? { schemaVersion: 1, custom: {} }),
-        body.status ?? 'available',
-        body.notes ?? '',
+        body.status,
+        body.notes,
         now,
         now,
       );
@@ -239,16 +220,14 @@ export function registerUnitRoutes(router: Router): void {
     );
     if (!existing) throw new HttpError(404, 'not_found', 'Unit not found.');
 
-    const body = await readJsonBody<Record<string, unknown>>(ctx.req);
+    const body = await readValidatedJsonBody(ctx.req, PatchUnitSchema);
     const nextParentId =
-      body.parentUnitId !== undefined
-        ? (body.parentUnitId as string | null)
-        : existing.parent_unit_id;
+      body.parentUnitId !== undefined ? body.parentUnitId : existing.parent_unit_id;
     const nextMountKind =
       nextParentId === null
         ? null
         : body.mountKind !== undefined
-          ? ((body.mountKind as MountKind | null) ?? 'stored')
+          ? (body.mountKind ?? 'stored')
           : (existing.mount_kind ?? 'stored');
 
     if (nextParentId !== null && nextParentId !== existing.parent_unit_id) {
@@ -267,9 +246,7 @@ export function registerUnitRoutes(router: Router): void {
     }
 
     const nextCost =
-      body.purchaseCostCents !== undefined
-        ? (body.purchaseCostCents as number | null)
-        : existing.purchase_cost_cents;
+      body.purchaseCostCents !== undefined ? body.purchaseCostCents : existing.purchase_cost_cents;
 
     ctx.db.run(
       `UPDATE asset_units SET
@@ -279,35 +256,29 @@ export function registerUnitRoutes(router: Router): void {
          warranty_months = ?, weight_grams_override = ?, spec_overrides_json = ?,
          status = ?, notes = ?, updated_at = ?
        WHERE id = ?`,
-      typeof body.assetTag === 'string' && body.assetTag.trim()
-        ? body.assetTag.trim()
-        : existing.asset_tag,
-      body.name !== undefined ? (body.name as string | null) : existing.name,
-      body.serial !== undefined ? (body.serial as string | null) : existing.serial,
-      body.orderNumber !== undefined ? (body.orderNumber as string | null) : existing.order_number,
+      body.assetTag ?? existing.asset_tag,
+      body.name !== undefined ? body.name : existing.name,
+      body.serial !== undefined ? body.serial : existing.serial,
+      body.orderNumber !== undefined ? body.orderNumber : existing.order_number,
       nextParentId,
       nextMountKind,
       nextParentId !== null
         ? null
         : body.homeLocationId !== undefined
-          ? (body.homeLocationId as string | null)
+          ? body.homeLocationId
           : existing.home_location_id,
       nextCost,
-      body.purchaseDate !== undefined
-        ? (body.purchaseDate as string | null)
-        : existing.purchase_date,
-      body.supplierId !== undefined ? (body.supplierId as string | null) : existing.supplier_id,
-      body.warrantyMonths !== undefined
-        ? (body.warrantyMonths as number | null)
-        : existing.warranty_months,
+      body.purchaseDate !== undefined ? body.purchaseDate : existing.purchase_date,
+      body.supplierId !== undefined ? body.supplierId : existing.supplier_id,
+      body.warrantyMonths !== undefined ? body.warrantyMonths : existing.warranty_months,
       body.weightGramsOverride !== undefined
-        ? (body.weightGramsOverride as number | null)
+        ? body.weightGramsOverride
         : existing.weight_grams_override,
       body.specOverrides !== undefined
         ? JSON.stringify(body.specOverrides)
         : existing.spec_overrides_json,
-      typeof body.status === 'string' ? body.status : existing.status,
-      typeof body.notes === 'string' ? body.notes : existing.notes,
+      body.status ?? existing.status,
+      body.notes !== undefined ? body.notes : existing.notes,
       new Date().toISOString(),
       existing.id,
     );

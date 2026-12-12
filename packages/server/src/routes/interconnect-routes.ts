@@ -8,7 +8,14 @@
 
 import type { ConnectorGender, ConnectorTypeRecord, SignalTypeRecord } from '@stagemanifest/core';
 import { requireAuth } from '../http/auth-context.js';
-import { HttpError, readJsonBody, sendJson, sendNoContent, type Router } from '../http/router.js';
+import { HttpError, sendJson, sendNoContent, type Router } from '../http/router.js';
+import {
+  CreateConnectorTypeSchema,
+  CreateSignalTypeSchema,
+  PatchConnectorTypeSchema,
+  PatchSignalTypeSchema,
+} from '../http/schemas-catalog.js';
+import { readValidatedJsonBody } from '../http/validation.js';
 
 interface SignalTypeRow {
   readonly id: string;
@@ -83,15 +90,8 @@ export function registerInterconnectRoutes(router: Router): void {
 
   router.post('/api/signal-types', async (ctx) => {
     requireAuth(ctx, 'catalog:write');
-    const body = await readJsonBody<{
-      id?: string;
-      label?: string;
-      groupName?: string;
-      notes?: string;
-      sortOrder?: number;
-    }>(ctx.req);
-    const label = (body.label ?? '').trim();
-    if (!label) throw new HttpError(400, 'invalid_input', 'Signal type label is required.');
+    const body = await readValidatedJsonBody(ctx.req, CreateSignalTypeSchema);
+    const label = body.label;
     const id = normalizeId(body.id || label);
     if (!id) throw new HttpError(400, 'invalid_input', 'Invalid signal type id.');
     ctx.db.run(
@@ -100,8 +100,8 @@ export function registerInterconnectRoutes(router: Router): void {
       id,
       label,
       (body.groupName ?? 'Other').trim() || 'Other',
-      body.notes ?? '',
-      body.sortOrder ?? 500,
+      body.notes,
+      body.sortOrder,
     );
     const row = ctx.db.get<SignalTypeRow>('SELECT * FROM signal_types WHERE id = ?', id)!;
     sendJson(ctx.res, 201, { signalType: mapSignalTypeRow(row) });
@@ -114,16 +114,11 @@ export function registerInterconnectRoutes(router: Router): void {
       ctx.params.id,
     );
     if (!existing) throw new HttpError(404, 'not_found', 'Signal type not found.');
-    const body = await readJsonBody<{
-      label?: string;
-      groupName?: string;
-      notes?: string;
-      sortOrder?: number;
-    }>(ctx.req);
+    const body = await readValidatedJsonBody(ctx.req, PatchSignalTypeSchema);
     ctx.db.run(
       `UPDATE signal_types SET label = ?, group_name = ?, notes = ?, sort_order = ? WHERE id = ?`,
-      body.label?.trim() || existing.label,
-      body.groupName?.trim() || existing.group_name,
+      body.label ?? existing.label,
+      body.groupName ?? existing.group_name,
       body.notes !== undefined ? body.notes : existing.notes,
       body.sortOrder ?? existing.sort_order,
       existing.id,
@@ -152,18 +147,9 @@ export function registerInterconnectRoutes(router: Router): void {
 
   router.post('/api/connector-types', async (ctx) => {
     requireAuth(ctx, 'catalog:write');
-    const body = await readJsonBody<{
-      id?: string;
-      label?: string;
-      family?: string;
-      gender?: ConnectorGender;
-      matesWith?: readonly string[];
-      warnMatesWith?: readonly string[];
-      sortOrder?: number;
-    }>(ctx.req);
-    const label = (body.label ?? '').trim();
-    if (!label) throw new HttpError(400, 'invalid_input', 'Connector type label is required.');
-    const gender: ConnectorGender = body.gender === 'female' ? 'female' : 'male';
+    const body = await readValidatedJsonBody(ctx.req, CreateConnectorTypeSchema);
+    const label = body.label;
+    const gender = body.gender;
     const rawId = normalizeId(body.id || `${label}-${gender === 'male' ? 'm' : 'f'}`);
     if (!rawId) throw new HttpError(400, 'invalid_input', 'Invalid connector type id.');
     ctx.db.run(
@@ -174,9 +160,9 @@ export function registerInterconnectRoutes(router: Router): void {
       label,
       (body.family ?? 'Other').trim() || 'Other',
       gender,
-      JSON.stringify(body.matesWith ?? []),
-      JSON.stringify(body.warnMatesWith ?? []),
-      body.sortOrder ?? 600,
+      JSON.stringify(body.matesWith),
+      JSON.stringify(body.warnMatesWith),
+      body.sortOrder,
     );
     const row = ctx.db.get<ConnectorTypeRow>('SELECT * FROM connector_types WHERE id = ?', rawId)!;
     sendJson(ctx.res, 201, { connectorType: mapConnectorTypeRow(row) });
@@ -189,20 +175,13 @@ export function registerInterconnectRoutes(router: Router): void {
       ctx.params.id,
     );
     if (!existing) throw new HttpError(404, 'not_found', 'Connector type not found.');
-    const body = await readJsonBody<{
-      label?: string;
-      family?: string;
-      gender?: ConnectorGender;
-      matesWith?: readonly string[];
-      warnMatesWith?: readonly string[];
-      sortOrder?: number;
-    }>(ctx.req);
+    const body = await readValidatedJsonBody(ctx.req, PatchConnectorTypeSchema);
     ctx.db.run(
       `UPDATE connector_types
        SET label = ?, family = ?, gender = ?, mates_with_json = ?, warn_mates_with_json = ?, sort_order = ?
        WHERE id = ?`,
-      body.label?.trim() || existing.label,
-      body.family?.trim() || existing.family,
+      body.label ?? existing.label,
+      body.family ?? existing.family,
       body.gender ?? existing.gender,
       body.matesWith !== undefined ? JSON.stringify(body.matesWith) : existing.mates_with_json,
       body.warnMatesWith !== undefined

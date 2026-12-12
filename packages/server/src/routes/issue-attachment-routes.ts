@@ -13,8 +13,6 @@ import {
   expandPlannedEventContainers,
   type AttachmentEntityType,
   type AttachmentKind,
-  type IssueSeverity,
-  type IssueStatus,
 } from '@stagemanifest/core';
 import { authorize, canViewCosts } from '../auth/permissions.js';
 import { recordActivity, requireAuth } from '../http/auth-context.js';
@@ -38,13 +36,14 @@ import {
 } from '../http/mappers.js';
 import {
   HttpError,
-  readJsonBody,
   readRawBody,
   sendJson,
   sendNoContent,
   type RequestContext,
   type Router,
 } from '../http/router.js';
+import { CreateIssueSchema, PatchIssueSchema } from '../http/schemas-catalog.js';
+import { readValidatedJsonBody } from '../http/validation.js';
 import {
   buildAttachmentResponseHeaders,
   isVerifiedImageBytes,
@@ -213,20 +212,10 @@ export function registerIssueAndAttachmentRoutes(router: Router): void {
 
   router.post('/api/issues', async (ctx) => {
     const principal = requireAuth(ctx, 'issues:write');
-    const body = await readJsonBody<{
-      unitId?: string;
-      title?: string;
-      description?: string;
-      severity?: IssueSeverity;
-      reportedEventId?: string | null;
-      markNeedsRepair?: boolean;
-    }>(ctx.req);
-    if (!body.unitId || !body.title?.trim()) {
-      throw new HttpError(400, 'invalid_input', 'unitId and title are required.');
-    }
+    const body = await readValidatedJsonBody(ctx.req, CreateIssueSchema);
     const id = createId();
     const now = new Date().toISOString();
-    const severity: IssueSeverity = body.severity ?? 'warning';
+    const severity = body.severity;
 
     ctx.db.transaction(() => {
       ctx.db.run(
@@ -234,9 +223,9 @@ export function registerIssueAndAttachmentRoutes(router: Router): void {
          (id, unit_id, title, description, severity, status, reported_event_id, created_at)
          VALUES (?, ?, ?, ?, ?, 'open', ?, ?)`,
         id,
-        body.unitId!,
-        body.title!.trim(),
-        body.description ?? '',
+        body.unitId,
+        body.title,
+        body.description,
         severity,
         body.reportedEventId ?? null,
         now,
@@ -245,15 +234,15 @@ export function registerIssueAndAttachmentRoutes(router: Router): void {
         ctx.db.run(
           "UPDATE asset_units SET status = 'needs_repair', updated_at = ? WHERE id = ? AND status = 'available'",
           now,
-          body.unitId!,
+          body.unitId,
         );
       }
       recordActivity(ctx.db, {
         entityType: 'unit',
-        entityId: body.unitId!,
+        entityId: body.unitId,
         action: 'issue_opened',
         principal,
-        summary: `Opened ${severity} issue: ${body.title!.trim()}`,
+        summary: `Opened ${severity} issue: ${body.title}`,
       });
     });
 
@@ -268,14 +257,7 @@ export function registerIssueAndAttachmentRoutes(router: Router): void {
       ctx.params.id,
     );
     if (!existing) throw new HttpError(404, 'not_found', 'Issue not found.');
-    const body = await readJsonBody<{
-      title?: string;
-      description?: string;
-      severity?: IssueSeverity;
-      status?: IssueStatus;
-      resolutionNotes?: string;
-      markUnitAvailable?: boolean;
-    }>(ctx.req);
+    const body = await readValidatedJsonBody(ctx.req, PatchIssueSchema);
 
     const nextStatus = body.status ?? existing.status;
     const nextSeverity = body.severity ?? existing.severity;

@@ -17,17 +17,9 @@ import {
   validateCsrfForCookieMutation,
 } from '../auth/security.js';
 import { requireAuth } from '../http/auth-context.js';
-import { HttpError, readJsonBody, sendJson, sendNoContent, type Router } from '../http/router.js';
-
-const ALLOWED_SCOPES = new Set<TokenScope>([
-  'catalog:read',
-  'catalog:enrich',
-  'catalog:write',
-  'attachments:write',
-  'events:read',
-  'events:write',
-  'admin',
-]);
+import { HttpError, sendJson, sendNoContent, type Router } from '../http/router.js';
+import { ChangePasswordSchema, CreateTokenSchema, LoginSchema } from '../http/schemas-catalog.js';
+import { readValidatedJsonBody } from '../http/validation.js';
 
 /** Registers `/healthz`, `/api/auth/*`, and `/api/tokens*` routes on `router`. */
 export function registerAuthRoutes(router: Router, rateLimiter: LoginRateLimiter): void {
@@ -40,12 +32,9 @@ export function registerAuthRoutes(router: Router, rateLimiter: LoginRateLimiter
   });
 
   router.post('/api/auth/login', async (ctx) => {
-    const body = await readJsonBody<{ email?: string; password?: string }>(ctx.req);
-    const email = (body.email ?? '').trim().toLowerCase();
-    const password = body.password ?? '';
-    if (!email || !password) {
-      throw new HttpError(400, 'invalid_input', 'Email and password are required.');
-    }
+    const body = await readValidatedJsonBody(ctx.req, LoginSchema);
+    const email = body.email.toLowerCase();
+    const password = body.password;
 
     const waitMs = rateLimiter.check(ctx.clientIp, email);
     if (waitMs > 0) {
@@ -153,19 +142,7 @@ export function registerAuthRoutes(router: Router, rateLimiter: LoginRateLimiter
         'Password changes require an interactive browser session.',
       );
     }
-    const body = await readJsonBody<{ currentPassword?: unknown; newPassword?: unknown }>(ctx.req);
-    if (
-      typeof body.currentPassword !== 'string' ||
-      typeof body.newPassword !== 'string' ||
-      !body.currentPassword ||
-      body.newPassword.length < 8
-    ) {
-      throw new HttpError(
-        400,
-        'invalid_input',
-        'Current password and new password (min 8 chars) required.',
-      );
-    }
+    const body = await readValidatedJsonBody(ctx.req, ChangePasswordSchema);
     const rateKey = `password:${principal.userId}`;
     const waitMs = rateLimiter.check(ctx.clientIp, rateKey);
     if (waitMs > 0) {
@@ -228,19 +205,9 @@ export function registerAuthRoutes(router: Router, rateLimiter: LoginRateLimiter
 
   router.post('/api/tokens', async (ctx) => {
     const principal = requireAuth(ctx, 'tokens:manage');
-    const body = await readJsonBody<{
-      name?: string;
-      scopes?: string[];
-      expiresAt?: string | null;
-    }>(ctx.req);
-    const name = (body.name ?? '').trim();
-    if (!name) throw new HttpError(400, 'invalid_input', 'Token name is required.');
-    const scopes = (body.scopes ?? []).filter((s): s is TokenScope =>
-      ALLOWED_SCOPES.has(s as TokenScope),
-    );
-    if (scopes.length === 0) {
-      throw new HttpError(400, 'invalid_input', 'At least one valid scope is required.');
-    }
+    const body = await readValidatedJsonBody(ctx.req, CreateTokenSchema);
+    const name = body.name;
+    const scopes = body.scopes;
     const nowIso = new Date().toISOString();
     let expiresAt: string | null = null;
     if (body.expiresAt) {

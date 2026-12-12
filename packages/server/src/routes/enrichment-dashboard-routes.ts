@@ -30,7 +30,9 @@ import {
   type EventUnitAssignmentRow,
   type ItemModelRow,
 } from '../http/mappers.js';
-import { HttpError, readJsonBody, sendJson, type Router } from '../http/router.js';
+import { HttpError, sendJson, type Router } from '../http/router.js';
+import { ApproveProposalSchema, CreateProposalSchema } from '../http/schemas-catalog.js';
+import { readValidatedJsonBody } from '../http/validation.js';
 
 function normalizeProposedSpecs(raw: unknown): Record<string, unknown> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -95,16 +97,7 @@ export function registerEnrichmentAndDashboardRoutes(router: Router): void {
     );
     if (!modelRow) throw new HttpError(404, 'not_found', 'Model not found.');
 
-    const body = await readJsonBody<{
-      proposedSpecs?: unknown;
-      proposedPorts?: unknown;
-      proposedRequirements?: unknown;
-      proposedProvides?: unknown;
-      proposedProvidesInternally?: unknown;
-      proposedWeightGrams?: number | null;
-      proposedNotes?: string | null;
-      sourceSummary?: string;
-    }>(ctx.req);
+    const body = await readValidatedJsonBody(ctx.req, CreateProposalSchema);
 
     const id = createId();
     const now = new Date().toISOString();
@@ -141,7 +134,7 @@ export function registerEnrichmentAndDashboardRoutes(router: Router): void {
           : null,
         body.proposedWeightGrams ?? null,
         body.proposedNotes ?? null,
-        body.sourceSummary ?? '',
+        body.sourceSummary,
         principal.tokenId,
         now,
       );
@@ -170,10 +163,7 @@ export function registerEnrichmentAndDashboardRoutes(router: Router): void {
     );
     if (!modelRow) throw new HttpError(404, 'not_found', 'Target model not found.');
 
-    const body = await readJsonBody<{
-      approvedFields?: string[];
-      forceStale?: boolean;
-    }>(ctx.req);
+    const body = await readValidatedJsonBody(ctx.req, ApproveProposalSchema);
 
     const model = mapItemModelRow(modelRow, true);
     const proposal = mapEnrichmentProposalRow(propRow);

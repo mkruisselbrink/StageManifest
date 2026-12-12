@@ -16,7 +16,15 @@ import {
   type KitItemRow,
   type KitRow,
 } from '../http/mappers.js';
-import { HttpError, readJsonBody, sendJson, sendNoContent, type Router } from '../http/router.js';
+import { HttpError, sendJson, sendNoContent, type Router } from '../http/router.js';
+import {
+  CreateKitSchema,
+  MergeBulkStockSchema,
+  PatchKitSchema,
+  TransferBulkStockSchema,
+  UpsertBulkStockSchema,
+} from '../http/schemas-catalog.js';
+import { readValidatedJsonBody } from '../http/validation.js';
 import { registerIssueAndAttachmentRoutes } from './issue-attachment-routes.js';
 import { mergeBulkStockRows } from './taxonomy-routes.js';
 
@@ -33,16 +41,7 @@ export function registerStockKitIssueRoutes(router: Router): void {
 
   router.put('/api/bulk-stock', async (ctx) => {
     const principal = requireAuth(ctx, 'catalog:write');
-    const body = await readJsonBody<{
-      modelId?: string;
-      locationId?: string | null;
-      containerUnitId?: string | null;
-      quantity?: number;
-      notes?: string;
-    }>(ctx.req);
-    if (!body.modelId || typeof body.quantity !== 'number' || body.quantity < 0) {
-      throw new HttpError(400, 'invalid_input', 'modelId and non-negative quantity are required.');
-    }
+    const body = await readValidatedJsonBody(ctx.req, UpsertBulkStockSchema);
     const locationId = body.locationId ?? null;
     const containerUnitId = body.containerUnitId ?? null;
     if (locationId && containerUnitId) {
@@ -108,19 +107,7 @@ export function registerStockKitIssueRoutes(router: Router): void {
 
   router.post('/api/bulk-stock/transfer', async (ctx) => {
     const principal = requireAuth(ctx, 'catalog:write');
-    const body = await readJsonBody<{
-      sourceBulkStockId?: string;
-      targetLocationId?: string | null;
-      targetContainerUnitId?: string | null;
-      quantity?: number;
-    }>(ctx.req);
-    if (!body.sourceBulkStockId || !body.quantity || body.quantity < 1) {
-      throw new HttpError(
-        400,
-        'invalid_input',
-        'sourceBulkStockId and positive quantity required.',
-      );
-    }
+    const body = await readValidatedJsonBody(ctx.req, TransferBulkStockSchema);
     const targetLoc = body.targetLocationId ?? null;
     const targetContainer = body.targetContainerUnitId ?? null;
     if (targetLoc && targetContainer) {
@@ -211,18 +198,9 @@ export function registerStockKitIssueRoutes(router: Router): void {
 
   router.post('/api/bulk-stock/merge', async (ctx) => {
     const principal = requireAuth(ctx, 'catalog:write');
-    const body = await readJsonBody<{ sourceBulkStockId?: string; targetBulkStockId?: string }>(
-      ctx.req,
-    );
-    if (!body.sourceBulkStockId || !body.targetBulkStockId) {
-      throw new HttpError(
-        400,
-        'invalid_input',
-        'sourceBulkStockId and targetBulkStockId required.',
-      );
-    }
+    const body = await readValidatedJsonBody(ctx.req, MergeBulkStockSchema);
     const merged = ctx.db.transaction(() => {
-      const row = mergeBulkStockRows(ctx.db, body.sourceBulkStockId!, body.targetBulkStockId!);
+      const row = mergeBulkStockRows(ctx.db, body.sourceBulkStockId, body.targetBulkStockId);
       recordActivity(ctx.db, {
         entityType: 'bulk_stock',
         entityId: row.id,
@@ -254,19 +232,8 @@ export function registerStockKitIssueRoutes(router: Router): void {
 
   router.post('/api/kits', async (ctx) => {
     const principal = requireAuth(ctx, 'catalog:write');
-    const body = await readJsonBody<{
-      name?: string;
-      slug?: string;
-      description?: string;
-      items?: Array<{
-        modelId: string;
-        pinnedUnitId?: string | null;
-        quantity?: number;
-        notes?: string;
-      }>;
-    }>(ctx.req);
-    const name = (body.name ?? '').trim();
-    if (!name) throw new HttpError(400, 'invalid_input', 'Kit name is required.');
+    const body = await readValidatedJsonBody(ctx.req, CreateKitSchema);
+    const name = body.name;
     const id = createId();
     const now = new Date().toISOString();
     const slug = (body.slug ?? `${slugify(name, 'kit')}-${id.slice(-6)}`).trim();
@@ -278,13 +245,13 @@ export function registerStockKitIssueRoutes(router: Router): void {
         id,
         slug,
         name,
-        body.description ?? '',
+        body.description,
         now,
         now,
       );
-      for (const item of body.items ?? []) {
+      for (const item of body.items) {
         const pinned = item.pinnedUnitId ?? null;
-        const qty = pinned ? 1 : Math.max(1, Math.trunc(item.quantity ?? 1));
+        const qty = pinned ? 1 : (item.quantity ?? 1);
         ctx.db.run(
           `INSERT INTO kit_items (id, kit_id, model_id, pinned_unit_id, quantity, notes)
            VALUES (?, ?, ?, ?, ?, ?)`,
@@ -293,7 +260,7 @@ export function registerStockKitIssueRoutes(router: Router): void {
           item.modelId,
           pinned,
           qty,
-          item.notes ?? '',
+          item.notes,
         );
       }
       recordActivity(ctx.db, {
@@ -316,21 +283,12 @@ export function registerStockKitIssueRoutes(router: Router): void {
     requireAuth(ctx, 'catalog:write');
     const existing = ctx.db.get<KitRow>('SELECT * FROM kits WHERE id = ?', ctx.params.id);
     if (!existing) throw new HttpError(404, 'not_found', 'Kit not found.');
-    const body = await readJsonBody<{
-      name?: string;
-      description?: string;
-      items?: Array<{
-        modelId: string;
-        pinnedUnitId?: string | null;
-        quantity?: number;
-        notes?: string;
-      }>;
-    }>(ctx.req);
+    const body = await readValidatedJsonBody(ctx.req, PatchKitSchema);
 
     ctx.db.transaction(() => {
       ctx.db.run(
         'UPDATE kits SET name = ?, description = ?, updated_at = ? WHERE id = ?',
-        body.name?.trim() || existing.name,
+        body.name ?? existing.name,
         body.description !== undefined ? body.description : existing.description,
         new Date().toISOString(),
         existing.id,
@@ -339,7 +297,7 @@ export function registerStockKitIssueRoutes(router: Router): void {
         ctx.db.run('DELETE FROM kit_items WHERE kit_id = ?', existing.id);
         for (const item of body.items) {
           const pinned = item.pinnedUnitId ?? null;
-          const qty = pinned ? 1 : Math.max(1, Math.trunc(item.quantity ?? 1));
+          const qty = pinned ? 1 : (item.quantity ?? 1);
           ctx.db.run(
             `INSERT INTO kit_items (id, kit_id, model_id, pinned_unit_id, quantity, notes)
              VALUES (?, ?, ?, ?, ?, ?)`,
@@ -348,7 +306,7 @@ export function registerStockKitIssueRoutes(router: Router): void {
             item.modelId,
             pinned,
             qty,
-            item.notes ?? '',
+            item.notes,
           );
         }
       }

@@ -6,13 +6,7 @@
  * <-> packed -> on_site -> returned`), and delegation to `registerEventItemsRoutes`.
  */
 
-import {
-  createId,
-  normalizeInstant,
-  validateEventTransition,
-  type EventKind,
-  type EventStatus,
-} from '@stagemanifest/core';
+import { createId, normalizeInstant, validateEventTransition } from '@stagemanifest/core';
 import { authorize } from '../auth/permissions.js';
 import { recordActivity, requireAuth } from '../http/auth-context.js';
 import {
@@ -28,7 +22,14 @@ import {
   type EventRow,
   type EventUnitAssignmentRow,
 } from '../http/mappers.js';
-import { HttpError, readJsonBody, sendJson, sendNoContent, type Router } from '../http/router.js';
+import { HttpError, sendJson, sendNoContent, type Router } from '../http/router.js';
+import {
+  CreateEventSchema,
+  DuplicateEventSchema,
+  PatchEventSchema,
+  TransitionEventSchema,
+} from '../http/schemas-events.js';
+import { readValidatedJsonBody } from '../http/validation.js';
 import { persistMaterializedSnapshot, registerEventItemsRoutes } from './event-items-routes.js';
 
 /** Registers event CRUD, duplication, lifecycle transitions, items, assignments, and overrides. */
@@ -82,28 +83,16 @@ export function registerEventRoutes(router: Router): void {
 
   router.post('/api/events', async (ctx) => {
     const principal = requireAuth(ctx, 'events:plan_write');
-    const body = await readJsonBody<{
-      name?: string;
-      eventKind?: EventKind;
-      venue?: string;
-      address?: string;
-      client?: string;
-      contactName?: string;
-      contactPhone?: string;
-      startAt?: string;
-      endAt?: string;
-      loadOutAt?: string | null;
-      returnAt?: string | null;
-      notes?: string;
-      crewNotes?: string;
-    }>(ctx.req);
-
-    const name = (body.name ?? '').trim();
-    if (!name || !body.startAt || !body.endAt) {
-      throw new HttpError(400, 'invalid_input', 'Event name, startAt, and endAt are required.');
+    const body = await readValidatedJsonBody(ctx.req, CreateEventSchema);
+    const name = body.name;
+    let startIso: string;
+    let endIso: string;
+    try {
+      startIso = normalizeInstant(body.startAt);
+      endIso = normalizeInstant(body.endAt);
+    } catch {
+      throw new HttpError(400, 'invalid_input', 'Invalid event startAt or endAt timestamp.');
     }
-    const startIso = normalizeInstant(body.startAt);
-    const endIso = normalizeInstant(body.endAt);
     if (endIso <= startIso) {
       throw new HttpError(400, 'invalid_input', 'Event end time must be after start time.');
     }
@@ -116,18 +105,18 @@ export function registerEventRoutes(router: Router): void {
        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'planned', ?, ?, ?, ?)`,
       id,
       name,
-      body.eventKind ?? 'gig',
-      body.venue ?? '',
-      body.address ?? '',
-      body.client ?? '',
-      body.contactName ?? '',
-      body.contactPhone ?? '',
+      body.eventKind,
+      body.venue,
+      body.address,
+      body.client,
+      body.contactName,
+      body.contactPhone,
       startIso,
       endIso,
       body.loadOutAt ? normalizeInstant(body.loadOutAt) : null,
       body.returnAt ? normalizeInstant(body.returnAt) : null,
-      body.notes ?? '',
-      body.crewNotes ?? '',
+      body.notes,
+      body.crewNotes,
       now,
       now,
     );
@@ -146,7 +135,7 @@ export function registerEventRoutes(router: Router): void {
     const principal = requireAuth(ctx, 'events:plan_write');
     const existing = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
     if (!existing) throw new HttpError(404, 'not_found', 'Event not found.');
-    const body = await readJsonBody<Record<string, unknown>>(ctx.req);
+    const body = await readValidatedJsonBody(ctx.req, PatchEventSchema);
 
     const isClosed = existing.status === 'returned' || existing.status === 'cancelled';
     if (isClosed) {
@@ -162,7 +151,7 @@ export function registerEventRoutes(router: Router): void {
         'endAt',
         'loadOutAt',
         'returnAt',
-      ];
+      ] as const;
       const touchesLocked = restrictedKeys.some((k) => body[k] !== undefined);
       if (touchesLocked) {
         throw new HttpError(
@@ -173,9 +162,8 @@ export function registerEventRoutes(router: Router): void {
       }
     }
 
-    const nextStart =
-      typeof body.startAt === 'string' ? normalizeInstant(body.startAt) : existing.start_at;
-    const nextEnd = typeof body.endAt === 'string' ? normalizeInstant(body.endAt) : existing.end_at;
+    const nextStart = body.startAt ? normalizeInstant(body.startAt) : existing.start_at;
+    const nextEnd = body.endAt ? normalizeInstant(body.endAt) : existing.end_at;
     if (nextEnd <= nextStart) {
       throw new HttpError(400, 'invalid_input', 'Event end time must be after start time.');
     }
@@ -186,27 +174,27 @@ export function registerEventRoutes(router: Router): void {
          contact_name = ?, contact_phone = ?, start_at = ?, end_at = ?,
          load_out_at = ?, return_at = ?, notes = ?, crew_notes = ?, updated_at = ?
        WHERE id = ?`,
-      typeof body.name === 'string' && body.name.trim() ? body.name.trim() : existing.name,
-      typeof body.eventKind === 'string' ? body.eventKind : existing.event_kind,
-      typeof body.venue === 'string' ? body.venue : existing.venue,
-      typeof body.address === 'string' ? body.address : existing.address,
-      typeof body.client === 'string' ? body.client : existing.client,
-      typeof body.contactName === 'string' ? body.contactName : existing.contact_name,
-      typeof body.contactPhone === 'string' ? body.contactPhone : existing.contact_phone,
+      body.name ?? existing.name,
+      body.eventKind ?? existing.event_kind,
+      body.venue !== undefined ? body.venue : existing.venue,
+      body.address !== undefined ? body.address : existing.address,
+      body.client !== undefined ? body.client : existing.client,
+      body.contactName !== undefined ? body.contactName : existing.contact_name,
+      body.contactPhone !== undefined ? body.contactPhone : existing.contact_phone,
       nextStart,
       nextEnd,
       body.loadOutAt !== undefined
         ? body.loadOutAt
-          ? normalizeInstant(String(body.loadOutAt))
+          ? normalizeInstant(body.loadOutAt)
           : null
         : existing.load_out_at,
       body.returnAt !== undefined
         ? body.returnAt
-          ? normalizeInstant(String(body.returnAt))
+          ? normalizeInstant(body.returnAt)
           : null
         : existing.return_at,
-      typeof body.notes === 'string' ? body.notes : existing.notes,
-      typeof body.crewNotes === 'string' ? body.crewNotes : existing.crew_notes,
+      body.notes !== undefined ? body.notes : existing.notes,
+      body.crewNotes !== undefined ? body.crewNotes : existing.crew_notes,
       new Date().toISOString(),
       existing.id,
     );
@@ -232,7 +220,7 @@ export function registerEventRoutes(router: Router): void {
     const principal = requireAuth(ctx, 'events:plan_write');
     const src = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
     if (!src) throw new HttpError(404, 'not_found', 'Event not found.');
-    const body = await readJsonBody<{ name?: string; startAt?: string; endAt?: string }>(ctx.req);
+    const body = await readValidatedJsonBody(ctx.req, DuplicateEventSchema);
 
     const newId = createId();
     const now = new Date().toISOString();
@@ -313,15 +301,7 @@ export function registerEventRoutes(router: Router): void {
     const principal = requireAuth(ctx, 'events:pack_transition');
     const row = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
     if (!row) throw new HttpError(404, 'not_found', 'Event not found.');
-    const body = await readJsonBody<{
-      targetStatus?: EventStatus;
-      confirmIncomplete?: boolean;
-      markUnreturnedMissing?: boolean;
-      deductUnreturnedBulk?: boolean;
-    }>(ctx.req);
-    if (!body.targetStatus) {
-      throw new HttpError(400, 'invalid_input', 'targetStatus is required.');
-    }
+    const body = await readValidatedJsonBody(ctx.req, TransitionEventSchema);
     if (
       (body.targetStatus === 'cancelled' || body.targetStatus === 'planned') &&
       !authorize('events:plan_write', principal)

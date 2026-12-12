@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Deployment-agnostic environment configuration parser for `@stagemanifest/server`.
+ * Deployment-agnostic environment configuration parser for `@stagemanifest/server`,
+ * validated at startup with Zod v4.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { z } from 'zod';
 
 /** Runtime configuration for the StageManifest HTTP server. */
 export interface ServerConfig {
@@ -26,6 +28,23 @@ export interface ServerConfig {
   readonly staticDir: string | null;
   readonly scryptCostN: number;
 }
+
+const RawEnvSchema = z.object({
+  HOST: z.string().optional(),
+  PORT: z.string().optional(),
+  DATA_DIR: z.string().optional(),
+  DB_PATH: z.string().optional(),
+  UPLOADS_DIR: z.string().optional(),
+  PUBLIC_ORIGIN: z.string().optional(),
+  CLIENT_IP_HEADER: z.string().optional(),
+  TRUSTED_PROXY_CIDRS: z.string().optional(),
+  INSTANCE_TIMEZONE: z.string().optional(),
+  INSTANCE_CURRENCY: z.string().optional(),
+  TURNAROUND_BUFFER_HOURS: z.string().optional(),
+  MAX_UPLOAD_MB: z.string().optional(),
+  STATIC_DIR: z.string().optional(),
+  SCRYPT_COST_N: z.string().optional(),
+});
 
 function parseCidrSource(raw: string | undefined): string[] {
   if (!raw || !raw.trim()) return [];
@@ -50,33 +69,37 @@ function parseCidrSource(raw: string | undefined): string[] {
 export function loadServerConfig(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): ServerConfig {
-  const host = env.HOST?.trim() || '127.0.0.1';
-  const port = Number.parseInt(env.PORT ?? '3100', 10);
-  if (!Number.isFinite(port) || port < 0 || port > 65535) {
-    throw new Error(`Invalid PORT: "${env.PORT ?? ''}"`);
+  const parsedEnv = RawEnvSchema.parse(env);
+
+  const host = parsedEnv.HOST?.trim() || '127.0.0.1';
+  const portRaw = parsedEnv.PORT ?? '3100';
+  const port = Number.parseInt(portRaw, 10);
+  if (!/^\d+$/.test(portRaw.trim()) || !Number.isFinite(port) || port < 0 || port > 65535) {
+    throw new Error(`Invalid PORT: "${parsedEnv.PORT ?? ''}"`);
   }
 
-  const dataDir = path.resolve(env.DATA_DIR?.trim() || './data');
-  const dbPath = env.DB_PATH?.trim()
-    ? path.resolve(env.DB_PATH.trim())
+  const dataDir = path.resolve(parsedEnv.DATA_DIR?.trim() || './data');
+  const dbPath = parsedEnv.DB_PATH?.trim()
+    ? path.resolve(parsedEnv.DB_PATH.trim())
     : path.join(dataDir, 'stagemanifest.sqlite');
-  const uploadsDir = env.UPLOADS_DIR?.trim()
-    ? path.resolve(env.UPLOADS_DIR.trim())
+  const uploadsDir = parsedEnv.UPLOADS_DIR?.trim()
+    ? path.resolve(parsedEnv.UPLOADS_DIR.trim())
     : path.join(dataDir, 'uploads');
   const publicOrigin = (
-    env.PUBLIC_ORIGIN?.trim() || `http://${host === '0.0.0.0' ? 'localhost' : host}:${port || 3100}`
+    parsedEnv.PUBLIC_ORIGIN?.trim() ||
+    `http://${host === '0.0.0.0' ? 'localhost' : host}:${port || 3100}`
   ).replace(/\/+$/, '');
 
-  const maxUploadMb = Math.max(1, Number.parseFloat(env.MAX_UPLOAD_MB ?? '50') || 50);
+  const maxUploadMb = Math.max(1, Number.parseFloat(parsedEnv.MAX_UPLOAD_MB ?? '50') || 50);
   const turnaroundBufferHours = Math.max(
     0,
-    Number.parseFloat(env.TURNAROUND_BUFFER_HOURS ?? '0') || 0,
+    Number.parseFloat(parsedEnv.TURNAROUND_BUFFER_HOURS ?? '0') || 0,
   );
-  const scryptCostN = Number.parseInt(env.SCRYPT_COST_N ?? '131072', 10);
+  const scryptCostN = Number.parseInt(parsedEnv.SCRYPT_COST_N ?? '131072', 10);
 
   const defaultStaticDir = path.resolve('./app/dist');
-  const resolvedStaticDir = env.STATIC_DIR?.trim()
-    ? path.resolve(env.STATIC_DIR.trim())
+  const resolvedStaticDir = parsedEnv.STATIC_DIR?.trim()
+    ? path.resolve(parsedEnv.STATIC_DIR.trim())
     : fs.existsSync(path.join(defaultStaticDir, 'index.html'))
       ? defaultStaticDir
       : null;
@@ -89,11 +112,13 @@ export function loadServerConfig(
     uploadsDir,
     publicOrigin,
     isHttpsOrigin: publicOrigin.startsWith('https://'),
-    clientIpHeader: env.CLIENT_IP_HEADER?.trim().toLowerCase() || null,
-    trustedProxyCidrs: parseCidrSource(env.TRUSTED_PROXY_CIDRS),
+    clientIpHeader: parsedEnv.CLIENT_IP_HEADER?.trim().toLowerCase() || null,
+    trustedProxyCidrs: parseCidrSource(parsedEnv.TRUSTED_PROXY_CIDRS),
     instanceTimezone:
-      env.INSTANCE_TIMEZONE?.trim() || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-    instanceCurrency: env.INSTANCE_CURRENCY?.trim() || 'USD',
+      parsedEnv.INSTANCE_TIMEZONE?.trim() ||
+      Intl.DateTimeFormat().resolvedOptions().timeZone ||
+      'UTC',
+    instanceCurrency: parsedEnv.INSTANCE_CURRENCY?.trim() || 'USD',
     turnaroundBufferHours,
     maxUploadBytes: Math.round(maxUploadMb * 1024 * 1024),
     staticDir: resolvedStaticDir,

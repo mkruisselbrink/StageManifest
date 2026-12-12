@@ -5,11 +5,7 @@
  * Idempotent event pack-snapshot materialization and container child override routes.
  */
 
-import {
-  createId,
-  materializeEventPackSnapshot,
-  type ContainerOverrideAction,
-} from '@stagemanifest/core';
+import { createId, materializeEventPackSnapshot } from '@stagemanifest/core';
 import type { DatabaseAdapter } from '../db/adapter.js';
 import { requireAuth } from '../http/auth-context.js';
 import {
@@ -22,7 +18,9 @@ import {
   type EventRow,
   type EventUnitAssignmentRow,
 } from '../http/mappers.js';
-import { HttpError, readJsonBody, sendJson, sendNoContent, type Router } from '../http/router.js';
+import { HttpError, sendJson, sendNoContent, type Router } from '../http/router.js';
+import { UpsertContainerOverrideSchema } from '../http/schemas-events.js';
+import { readValidatedJsonBody } from '../http/validation.js';
 import { assertEventPlanMutable } from './event-assignment-guards.js';
 
 /** Idempotently materializes container child rows into `event_items` and `event_unit_assignments`. */
@@ -232,21 +230,7 @@ export function registerEventOverrideRoutes(router: Router): void {
     const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
     assertEventPlanMutable(ev);
-    const body = await readJsonBody<{
-      targetUnitId?: string | null;
-      targetBulkStockId?: string | null;
-      action?: ContainerOverrideAction;
-      replacementUnitId?: string | null;
-      reason?: string;
-    }>(ctx.req);
-
-    if (!body.action || (!body.targetUnitId && !body.targetBulkStockId)) {
-      throw new HttpError(
-        400,
-        'invalid_input',
-        'action and targetUnitId or targetBulkStockId required.',
-      );
-    }
+    const body = await readValidatedJsonBody(ctx.req, UpsertContainerOverrideSchema);
     const id = createId();
     const now = new Date().toISOString();
     ctx.db.transaction(() => {
@@ -271,9 +255,9 @@ export function registerEventOverrideRoutes(router: Router): void {
         ev.id,
         body.targetUnitId ?? null,
         body.targetBulkStockId ?? null,
-        body.action!,
+        body.action,
         body.replacementUnitId ?? null,
-        body.reason ?? '',
+        body.reason,
         now,
       );
       if (ev.status === 'packing' && body.action === 'exclude') {
