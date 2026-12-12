@@ -6,7 +6,14 @@
  * shared `mergeBulkStockRows` helper that repoints historical event refs.
  */
 
-import { createId, slugify, type BulkStock } from '@stagemanifest/core';
+import {
+  createId,
+  getDefaultPortsForSchema,
+  slugify,
+  type BulkStock,
+  type ModelPort,
+  type VersionedList,
+} from '@stagemanifest/core';
 import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
 import type { DatabaseAdapter } from '../db/adapter.js';
 import {
@@ -115,6 +122,10 @@ export function registerTaxonomyRoutes(app: AppHono): void {
   app.post('/api/categories', canWrite, async (c) => {
     const body = await readValidatedJsonBody(c, CreateCategorySchema);
     const id = createId();
+    const defaultPorts =
+      body.defaultPorts !== undefined
+        ? (body.defaultPorts as VersionedList<ModelPort>)
+        : getDefaultPortsForSchema(body.specSchemaKey ?? null);
     const row = c
       .get('db')
       .orm.insert(categories)
@@ -124,6 +135,7 @@ export function registerTaxonomyRoutes(app: AppHono): void {
         name: body.name,
         specSchemaKey: body.specSchemaKey ?? null,
         defaultTrackingMode: body.defaultTrackingMode,
+        defaultPorts,
         sortOrder: body.sortOrder,
       })
       .returning()
@@ -148,6 +160,10 @@ export function registerTaxonomyRoutes(app: AppHono): void {
         specSchemaKey:
           body.specSchemaKey !== undefined ? body.specSchemaKey : existing.specSchemaKey,
         defaultTrackingMode: body.defaultTrackingMode ?? existing.defaultTrackingMode,
+        defaultPorts:
+          body.defaultPorts !== undefined
+            ? (body.defaultPorts as VersionedList<ModelPort>)
+            : existing.defaultPorts,
         sortOrder: body.sortOrder ?? existing.sortOrder,
       })
       .where(eq(categories.id, existing.id))

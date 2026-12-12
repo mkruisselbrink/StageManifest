@@ -92,6 +92,7 @@ export {
   CATEGORY_SPEC_SCHEMAS,
   SPEAKER_ROLES,
   WIRELESS_TYPES,
+  getDefaultPortsForSchema,
   normalizeBand,
   normalizeSystemFamily,
   validateModelSpecs,

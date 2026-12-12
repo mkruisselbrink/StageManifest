@@ -55,7 +55,6 @@ export interface ModelSpecs {
   readonly formFactor?: string;
   readonly useCases?: readonly string[];
   readonly phantomPowerRequired?: boolean;
-  readonly connector?: string;
 
   // Speaker
   readonly role?: SpeakerRole;

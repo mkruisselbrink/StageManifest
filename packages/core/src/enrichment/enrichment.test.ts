@@ -99,6 +99,7 @@ describe('RF overview, valuation & enrichment diff', () => {
       name: 'Mics',
       specSchemaKey: 'microphone',
       defaultTrackingMode: 'serialized',
+      defaultPorts: emptyVersionedList(),
       sortOrder: 1,
     };
     const m1 = makeModel('m1', 'SM58', {
@@ -226,6 +227,7 @@ describe('RF overview, valuation & enrichment diff', () => {
       name: 'Cables',
       specSchemaKey: 'cable',
       defaultTrackingMode: 'bulk',
+      defaultPorts: emptyVersionedList(),
       sortOrder: 1,
     };
     const mUnpriced = makeModel('m-bulk', '25ft XLR', {

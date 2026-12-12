@@ -27,7 +27,7 @@ describe('SQLite schema, Drizzle ORM driver, migrations, Snipe-IT persistence & 
     const db = openDatabase(':memory:');
     try {
       const applied = runMigrations(db);
-      expect(applied).toHaveLength(1);
+      expect(applied).toHaveLength(2);
       expect(runMigrations(db)).toEqual([]); // idempotent
 
       // Built-in signal_types & connector_types are seeded idempotently
@@ -173,20 +173,45 @@ describe('SQLite schema, Drizzle ORM driver, migrations, Snipe-IT persistence & 
         INSERT INTO schema_migrations VALUES (1, '2026-01-01T00:00:00.000Z');
         INSERT INTO schema_migrations VALUES (4, '2026-01-02T00:00:00.000Z');
       `);
-      db.orm
-        .insert(categories)
-        .values({ id: 'legacy-cat', slug: 'legacy', name: 'Legacy Cat', sortOrder: 1 })
-        .run();
+      db.run(
+        `INSERT INTO categories (id, slug, name, spec_schema_key, default_tracking_mode, sort_order)
+         VALUES ('legacy-cat', 'legacy', 'Legacy Cat', NULL, 'serialized', 1)`,
+      );
+      db.run(
+        `INSERT INTO categories (id, slug, name, spec_schema_key, default_tracking_mode, sort_order)
+         VALUES ('legacy-mic', 'legacy-mics', 'Legacy Microphones', 'microphone', 'serialized', 2)`,
+      );
 
-      // runMigrations detects schema_migrations v4, stamps __drizzle_migrations baseline, and preserves rows
-      expect(runMigrations(db)).toEqual([]);
-      expect(
-        db.orm.select().from(categories).where(eq(categories.id, 'legacy-cat')).get()?.name,
-      ).toBe('Legacy Cat');
+      // runMigrations detects schema_migrations v4, stamps __drizzle_migrations baseline,
+      // applies subsequent forward migrations (0001), preserves rows, and backfills mic default ports
+      expect(runMigrations(db)).toHaveLength(1);
+      const legacyCat = db.orm
+        .select()
+        .from(categories)
+        .where(eq(categories.id, 'legacy-cat'))
+        .get();
+      expect(legacyCat?.name).toBe('Legacy Cat');
+      expect(legacyCat?.defaultPorts).toEqual({ schemaVersion: 1, items: [] });
+
+      const legacyMic = db.orm
+        .select()
+        .from(categories)
+        .where(eq(categories.id, 'legacy-mic'))
+        .get();
+      expect(legacyMic?.defaultPorts.items).toEqual([
+        {
+          direction: 'out',
+          connector: 'xlr-3m',
+          signal: 'audio-analog-mic-line',
+          count: 1,
+          label: 'Mic Out',
+        },
+      ]);
+
       expect(db.orm.select().from(signalTypes).all().length).toBeGreaterThanOrEqual(20);
       expect(
         db.get<{ cnt: number }>('SELECT COUNT(*) AS cnt FROM "__drizzle_migrations"')?.cnt,
-      ).toBe(1);
+      ).toBe(2);
     } finally {
       db.close();
     }

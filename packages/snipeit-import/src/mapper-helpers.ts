@@ -8,6 +8,7 @@
 
 import {
   createId,
+  getDefaultPortsForSchema,
   slugify,
   type ActivityEntityType,
   type ActivityLog,
@@ -298,6 +299,7 @@ export async function mapReferenceTables(
           specSchemaKey: rule?.specSchemaKey ?? null,
           defaultTrackingMode:
             strVal(r.category_type).toLowerCase() === 'accessory' ? 'bulk' : 'serialized',
+          defaultPorts: getDefaultPortsForSchema(rule?.specSchemaKey ?? null),
           sortOrder: sortOrder++,
         };
         catBySlug.set(targetSlug, existing);

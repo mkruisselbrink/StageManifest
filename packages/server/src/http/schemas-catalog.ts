@@ -49,6 +49,7 @@ export const CreateCategorySchema = z.object({
   slug: z.string().trim().min(1).optional(),
   specSchemaKey: SpecSchemaKeySchema.nullable().optional(),
   defaultTrackingMode: TrackingModeSchema.default('serialized'),
+  defaultPorts: VersionedListSchema.optional(),
   sortOrder: z.number().int().default(0),
 });
 
@@ -57,6 +58,7 @@ export const PatchCategorySchema = z.object({
   slug: z.string().trim().min(1).optional(),
   specSchemaKey: SpecSchemaKeySchema.nullable().optional(),
   defaultTrackingMode: TrackingModeSchema.optional(),
+  defaultPorts: VersionedListSchema.optional(),
   sortOrder: z.number().int().optional(),
 });
 

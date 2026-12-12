@@ -60,13 +60,25 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
   await expect(page.getByRole('button', { name: 'Reopen' })).toBeVisible();
   await snap('cuj10-issues-resolved');
 
-  // CUJ-11: Taxonomy (Categories, REAL Hierarchical Location Merge + child reparenting, Connectors)
+  // CUJ-11: Taxonomy (Categories + Default Physical I/O Ports, REAL Hierarchical Location Merge, Connectors)
   await nav()
     .getByRole('button', { name: /Taxonomy/ })
     .click();
   await page.getByRole('heading', { name: /Taxonomy/ }).waitFor();
   await expect(page.getByLabel('New category name')).toBeVisible();
+  const micCatRow = page.locator('tr', { hasText: 'Microphones' });
+  await expect(micCatRow.getByText('1 default port', { exact: true })).toBeVisible();
   await snap('cuj11-taxonomy-categories');
+
+  // Verify Edit Category modal displays and persists Default Physical I/O Ports via shared <sm-port-list-editor>
+  await micCatRow.getByRole('button', { name: 'Edit' }).click();
+  await page.getByRole('heading', { name: 'Edit Category' }).waitFor();
+  const catModal = page.locator('sm-taxonomy-modals sm-modal[open]');
+  await expect(catModal.getByText('Default Physical I/O Ports', { exact: true })).toBeVisible();
+  await expect(catModal.getByText('Mic Out', { exact: true })).toBeVisible();
+  await snap('cuj11-taxonomy-category-edit');
+  await catModal.getByRole('button', { name: 'Save Changes' }).click();
+  await page.getByRole('heading', { name: 'Edit Category' }).waitFor({ state: 'hidden' });
 
   await page.getByRole('button', { name: /Locations/ }).click();
   await expect(page.getByText(/↳/)).toBeVisible();
@@ -147,7 +159,7 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
   const sm58Card = page.locator('section.card', { hasText: 'Shure SM58 Vocal Mic' });
   await sm58Card.locator('tbody input[type="checkbox"]').first().uncheck();
   await expect(sm58Card.getByRole('button', { name: /Approve Selected \(1 of 2\)/ })).toBeVisible();
-  await expect(sm58Card.getByText('XLR 3-pin Male (xlr-3m)')).toBeVisible();
+  await expect(sm58Card.getByText(/Mic Out · XLR 3-pin Male \(xlr-3m\)/)).toBeVisible();
   await snap('cuj11-enrichment');
   await sm58Card.getByRole('button', { name: /Approve Selected \(1 of 2\)/ }).click();
   await expect(sm58Card).toHaveCount(0);

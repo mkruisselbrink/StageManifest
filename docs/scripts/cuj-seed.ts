@@ -90,14 +90,26 @@ export async function seedCujDatabase(db: DatabaseAdapter): Promise<void> {
     now,
   );
 
-  db.run(`INSERT INTO categories (id, slug, name, spec_schema_key, default_tracking_mode, sort_order) VALUES
-    ('cat-spk', 'speakers', 'Speakers', 'speaker', 'serialized', 1),
-    ('cat-mix', 'mixers', 'Mixers & Interfaces', 'mixer_interface', 'serialized', 2),
-    ('cat-mic', 'mics', 'Microphones', 'microphone', 'serialized', 3),
-    ('cat-rf', 'wireless', 'Wireless Systems', 'wireless', 'serialized', 4),
-    ('cat-cab', 'cables', 'Cables', 'cable', 'bulk', 5),
-    ('cat-rack', 'racks', 'Racks & Cases', NULL, 'serialized', 6),
-    ('cat-cons', 'consumables', 'Consumables', NULL, 'consumable', 7)`);
+  const micDefaultPorts = JSON.stringify({
+    schemaVersion: 1,
+    items: [
+      {
+        direction: 'out',
+        connector: 'xlr-3m',
+        signal: 'audio-analog-mic-line',
+        count: 1,
+        label: 'Mic Out',
+      },
+    ],
+  });
+  db.run(`INSERT INTO categories (id, slug, name, spec_schema_key, default_tracking_mode, default_ports_json, sort_order) VALUES
+    ('cat-spk', 'speakers', 'Speakers', 'speaker', 'serialized', '{"schemaVersion":1,"items":[]}', 1),
+    ('cat-mix', 'mixers', 'Mixers & Interfaces', 'mixer_interface', 'serialized', '{"schemaVersion":1,"items":[]}', 2),
+    ('cat-mic', 'mics', 'Microphones', 'microphone', 'serialized', '${micDefaultPorts}', 3),
+    ('cat-rf', 'wireless', 'Wireless Systems', 'wireless', 'serialized', '{"schemaVersion":1,"items":[]}', 4),
+    ('cat-cab', 'cables', 'Cables', 'cable', 'bulk', '{"schemaVersion":1,"items":[]}', 5),
+    ('cat-rack', 'racks', 'Racks & Cases', NULL, 'serialized', '{"schemaVersion":1,"items":[]}', 6),
+    ('cat-cons', 'consumables', 'Consumables', NULL, 'consumable', '{"schemaVersion":1,"items":[]}', 7)`);
 
   db.run(`INSERT INTO manufacturers (id, slug, name, url, notes, created_at, updated_at) VALUES
     ('mfr-ev', 'ev', 'Electro-Voice', 'https://electrovoice.com', '', '${now}', '${now}'),
@@ -243,10 +255,10 @@ export async function seedCujDatabase(db: DatabaseAdapter): Promise<void> {
     ('iss-1', 'u-rf2', 'Loose BNC antenna jack', 'Intermittent RF drop on Antenna B', 'blocking', 'open', '${now}')`);
 
   db.run(`INSERT INTO enrichment_proposals
-    (id, model_id, base_updated_at, proposed_specs_json, proposed_weight_grams, source_summary, status, created_at)
+    (id, model_id, base_updated_at, proposed_specs_json, proposed_ports_json, proposed_weight_grams, source_summary, status, created_at)
     VALUES
-    ('prop-1', 'mod-sm58', '${now}', '{"schemaVersion":1,"custom":{},"frequencyResponse":"50 Hz – 15 kHz","connector":"xlr-3m"}', 298, 'Shure SM58 official datasheet PDF', 'pending', '${now}'),
-    ('prop-2', 'mod-sq5', '${now}', '{"schemaVersion":1,"custom":{"firmwareVersion":"1.5.10"}}', 10500, 'Allen & Heath SQ-5 firmware release notes', 'pending', '${now}')`);
+    ('prop-1', 'mod-sm58', '${now}', '{"schemaVersion":1,"custom":{},"frequencyResponse":"50 Hz – 15 kHz"}', '${micDefaultPorts}', 298, 'Shure SM58 official datasheet PDF', 'pending', '${now}'),
+    ('prop-2', 'mod-sq5', '${now}', '{"schemaVersion":1,"custom":{"firmwareVersion":"1.5.10"}}', NULL, 10500, 'Allen & Heath SQ-5 firmware release notes', 'pending', '${now}')`);
 
   db.run(`INSERT INTO events (id, name, event_kind, venue, address, client, contact_name, contact_phone, crew_notes, start_at, end_at, status, created_at, updated_at) VALUES
     ('evt-gala', 'Civic Center Summer Gala', 'gig', 'Civic Center Ballroom', '400 Main Plaza', 'City Arts Foundation', 'Maya Lin', '555-0142', 'Load-in via South Dock at 14:00; house provides speaker stands.', '2026-07-18T17:00:00.000Z', '2026-07-19T05:00:00.000Z', 'planned', '${now}', '${now}'),

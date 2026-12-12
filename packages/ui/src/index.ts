@@ -30,3 +30,4 @@ export { SmSpecFilterBar } from './sm-spec-filter-bar.js';
 export { SmInterconnectEditor } from './sm-interconnect-editor.js';
 export { SmConnectorMultiPicker } from './sm-connector-multi-picker.js';
 export { SmSignalMultiPicker } from './sm-signal-multi-picker.js';
+export { SmPortListEditor } from './sm-port-list-editor.js';

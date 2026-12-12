@@ -7,7 +7,13 @@ import type { AssetUnit, ItemModel } from '../types/catalog.js';
 import { emptyModelSpecs, emptyVersionedList } from '../types/specs.js';
 import { getEffectiveUnitSpecs } from './effective-specs.js';
 import { filterCatalogModels, matchesModelSpecFacets } from './facet-filter.js';
-import { normalizeBand, validateModelSpecs, validateVersionedList } from './schema-registry.js';
+import {
+  CATEGORY_SPEC_SCHEMAS,
+  getDefaultPortsForSchema,
+  normalizeBand,
+  validateModelSpecs,
+  validateVersionedList,
+} from './schema-registry.js';
 
 function makeModel(overrides: Partial<ItemModel> = {}): ItemModel {
   return {
@@ -156,5 +162,23 @@ describe('specs registry, normalization & facet filtering', () => {
     expect(slugify('  EV Everse 8 (Black) ')).toBe('ev-everse-8-black');
     expect(slugify('!!!', 'model')).toBe('model');
     expect(slugify('')).toBe('item');
+  });
+
+  it('provides starter default ports for microphone schema and omits legacy specs.connector field', () => {
+    expect(
+      CATEGORY_SPEC_SCHEMAS.microphone.fields.some((f) => f.key === ('connector' as never)),
+    ).toBe(false);
+    const micDefaults = getDefaultPortsForSchema('microphone');
+    expect(micDefaults.items).toEqual([
+      {
+        direction: 'out',
+        connector: 'xlr-3m',
+        signal: 'audio-analog-mic-line',
+        count: 1,
+        label: 'Mic Out',
+      },
+    ]);
+    expect(getDefaultPortsForSchema('speaker').items).toEqual([]);
+    expect(getDefaultPortsForSchema(null).items).toEqual([]);
   });
 });

@@ -8,16 +8,44 @@
 
 import {
   CATEGORY_SPEC_SCHEMAS,
+  getDefaultPortsForSchema,
+  JSON_SCHEMA_VERSION,
   type Category,
   type Location,
   type Manufacturer,
+  type ModelPort,
   type SpecSchemaKey,
   type Supplier,
   type TrackingMode,
 } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
-import { html, LitElement } from 'lit';
+import { css, html, LitElement } from 'lit';
+
+const modalExtraCss = css`
+  .cat-ports-box {
+    border-top: 1px solid var(--sm-border);
+    padding-top: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+  .cat-ports-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .cat-ports-head strong {
+    font-size: 0.9rem;
+  }
+  .cat-ports-hint {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--sm-text-muted);
+  }
+`;
 
 /** Union describing an entity open for editing in `<sm-taxonomy-modals>`. */
 export type TaxonomyEditTarget =
@@ -28,7 +56,7 @@ export type TaxonomyEditTarget =
 
 /** Modals for editing taxonomy items and deleting/merging locations (`<sm-taxonomy-modals>`). */
 export class SmTaxonomyModals extends LitElement {
-  public static override styles = [baseControlStyles];
+  public static override styles = [baseControlStyles, modalExtraCss];
 
   public static override properties = {
     store: { attribute: false },
@@ -42,6 +70,7 @@ export class SmTaxonomyModals extends LitElement {
     draftParentLocationId: { state: true },
     draftSchemaKey: { state: true },
     draftTracking: { state: true },
+    draftDefaultPorts: { state: true },
     mergeTargetId: { state: true },
     saving: { state: true },
   };
@@ -58,6 +87,7 @@ export class SmTaxonomyModals extends LitElement {
   private draftParentLocationId = '';
   private draftSchemaKey: SpecSchemaKey | '' = '';
   private draftTracking: TrackingMode = 'serialized';
+  private draftDefaultPorts: ModelPort[] = [];
   private mergeTargetId = '';
   private saving = false;
 
@@ -68,6 +98,7 @@ export class SmTaxonomyModals extends LitElement {
       if (t.kind === 'category') {
         this.draftSchemaKey = t.item.specSchemaKey ?? '';
         this.draftTracking = t.item.defaultTrackingMode;
+        this.draftDefaultPorts = [...(t.item.defaultPorts?.items ?? [])];
       } else if (t.kind === 'manufacturer') {
         this.draftUrl = t.item.url ?? '';
         this.draftNotes = t.item.notes;
@@ -101,6 +132,10 @@ export class SmTaxonomyModals extends LitElement {
           name: this.draftName.trim(),
           specSchemaKey: this.draftSchemaKey || null,
           defaultTrackingMode: this.draftTracking,
+          defaultPorts: {
+            schemaVersion: JSON_SCHEMA_VERSION,
+            items: this.draftSchemaKey === 'cable' ? [] : this.draftDefaultPorts,
+          },
         });
       } else if (t.kind === 'manufacturer') {
         await this.store.client.updateManufacturer(t.item.id, {
@@ -208,9 +243,16 @@ export class SmTaxonomyModals extends LitElement {
         : '',
     ].filter(Boolean);
 
+    const showCatPorts = t?.kind === 'category' && this.draftSchemaKey !== 'cable';
+    const schemaStarterPorts =
+      t?.kind === 'category' && this.draftSchemaKey
+        ? getDefaultPortsForSchema(this.draftSchemaKey).items
+        : [];
+
     return html`
       <sm-modal
         heading=${t ? `Edit ${t.kind.charAt(0).toUpperCase() + t.kind.slice(1)}` : 'Edit'}
+        style=${showCatPorts ? '--sm-modal-max-width:760px' : ''}
         ?open=${t !== null}
         @sm-close=${() => this.emit('sm-close-modals')}
       >
@@ -238,9 +280,17 @@ export class SmTaxonomyModals extends LitElement {
                       id="te-schema"
                       class="select"
                       .value=${this.draftSchemaKey}
-                      @change=${(e: Event) =>
-                        (this.draftSchemaKey = (e.target as HTMLSelectElement).value as
-                          SpecSchemaKey | '')}
+                      @change=${(e: Event) => {
+                        const nextKey = (e.target as HTMLSelectElement).value as SpecSchemaKey | '';
+                        this.draftSchemaKey = nextKey;
+                        if (nextKey === 'cable') {
+                          this.draftDefaultPorts = [];
+                        } else if (this.draftDefaultPorts.length === 0) {
+                          this.draftDefaultPorts = [
+                            ...getDefaultPortsForSchema(nextKey || null).items,
+                          ];
+                        }
+                      }}
                     >
                       <option value="">None</option>
                       ${schemaKeys.map(
@@ -267,6 +317,47 @@ export class SmTaxonomyModals extends LitElement {
                       <option value="consumable">Consumable</option>
                     </select>
                   </div>
+                  ${
+                    showCatPorts
+                      ? html`
+                          <div class="cat-ports-box">
+                            <div class="cat-ports-head">
+                              <strong>Default Physical I/O Ports</strong>
+                              ${
+                                schemaStarterPorts.length > 0
+                                  ? html`<button
+                                      type="button"
+                                      class="btn btn-sm"
+                                      @click=${() => {
+                                        this.draftDefaultPorts = [...schemaStarterPorts];
+                                      }}
+                                    >
+                                      Load schema defaults
+                                    </button>`
+                                  : ''
+                              }
+                            </div>
+                            <p class="cat-ports-hint">
+                              Pre-populated onto newly created models in this category (editable per
+                              model; existing models are unaffected).
+                            </p>
+                            <sm-port-list-editor
+                              editing
+                              empty-text="No default ports configured for this category."
+                              .ports=${this.draftDefaultPorts}
+                              .signalTypes=${this.state.signalTypes}
+                              .connectorTypes=${this.state.connectorTypes}
+                              @sm-ports-change=${(
+                                e: CustomEvent<{ ports: readonly ModelPort[] }>,
+                              ) => {
+                                e.stopPropagation();
+                                this.draftDefaultPorts = [...e.detail.ports];
+                              }}
+                            ></sm-port-list-editor>
+                          </div>
+                        `
+                      : ''
+                  }
                 `
               : ''
           }

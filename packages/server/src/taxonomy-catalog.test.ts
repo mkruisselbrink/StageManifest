@@ -294,4 +294,90 @@ describe('Taxonomy, catalog & maintenance issue invariants', () => {
       }>().unit.status,
     ).toBe('needs_repair');
   });
+
+  it('auto-populates category defaultPorts from spec schema, seeds newly created models, and isolates edits', async () => {
+    const { handle, adminHeaders } = await setupServer();
+
+    // Creating a Microphone category auto-populates starter XLR-3M Output default port
+    const micCat = (
+      await dispatch(handle, 'POST', '/api/categories', {
+        headers: adminHeaders,
+        json: { name: 'Microphones', specSchemaKey: 'microphone' },
+      })
+    ).json<{
+      category: {
+        id: string;
+        defaultPorts: {
+          schemaVersion: number;
+          items: Array<{ connector: string; direction: string; label?: string }>;
+        };
+      };
+    }>().category;
+    expect(micCat.defaultPorts.items).toHaveLength(1);
+    expect(micCat.defaultPorts.items[0]).toMatchObject({
+      direction: 'out',
+      connector: 'xlr-3m',
+      label: 'Mic Out',
+    });
+
+    // Creating a model without explicit ports inherits the category's defaultPorts
+    const sm57 = (
+      await dispatch(handle, 'POST', '/api/models', {
+        headers: adminHeaders,
+        json: { name: 'Shure SM57', categoryId: micCat.id },
+      })
+    ).json<{
+      model: { id: string; ports: { items: Array<{ connector: string; label?: string }> } };
+    }>().model;
+    expect(sm57.ports.items).toHaveLength(1);
+    expect(sm57.ports.items[0]).toMatchObject({ connector: 'xlr-3m', label: 'Mic Out' });
+
+    // Customizing category defaultPorts applies to subsequent models without mutating SM57
+    const updatedCat = (
+      await dispatch(handle, 'PATCH', `/api/categories/${micCat.id}`, {
+        headers: adminHeaders,
+        json: {
+          defaultPorts: {
+            schemaVersion: 1,
+            items: [
+              {
+                direction: 'out',
+                connector: 'ta3-m',
+                signal: 'audio-analog-mic-line',
+                count: 1,
+                label: 'Mini-XLR Out',
+              },
+            ],
+          },
+        },
+      })
+    ).json<{ category: { defaultPorts: { items: Array<{ connector: string }> } } }>().category;
+    expect(updatedCat.defaultPorts.items[0]?.connector).toBe('ta3-m');
+
+    const audix = (
+      await dispatch(handle, 'POST', '/api/models', {
+        headers: adminHeaders,
+        json: { name: 'Audix M1280B', categoryId: micCat.id },
+      })
+    ).json<{ model: { ports: { items: Array<{ connector: string }> } } }>().model;
+    expect(audix.ports.items[0]?.connector).toBe('ta3-m');
+
+    const sm57After = (
+      await dispatch(handle, 'GET', `/api/models/${sm57.id}`, { headers: adminHeaders })
+    ).json<{ model: { ports: { items: Array<{ connector: string }> } } }>().model;
+    expect(sm57After.ports.items[0]?.connector).toBe('xlr-3m');
+
+    // Explicit empty ports array on POST /api/models overrides category defaults
+    const usbMic = (
+      await dispatch(handle, 'POST', '/api/models', {
+        headers: adminHeaders,
+        json: {
+          name: 'USB Desk Mic',
+          categoryId: micCat.id,
+          ports: { schemaVersion: 1, items: [] },
+        },
+      })
+    ).json<{ model: { ports: { items: unknown[] } } }>().model;
+    expect(usbMic.ports.items).toEqual([]);
+  });
 });

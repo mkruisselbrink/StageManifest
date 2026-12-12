@@ -356,6 +356,14 @@ export class SmTaxonomyView extends LitElement {
                                   <span class="badge">
                                     ${formatTrackingMode(c.defaultTrackingMode)}
                                   </span>
+                                  ${
+                                    c.defaultPorts.items.length > 0
+                                      ? html` <span class="badge">
+                                          ${c.defaultPorts.items.length} default
+                                          ${c.defaultPorts.items.length === 1 ? 'port' : 'ports'}
+                                        </span>`
+                                      : ''
+                                  }
                                 </td>
                                 <td class="tabular">
                                   ${count} ${count === 1 ? 'model' : 'models'}

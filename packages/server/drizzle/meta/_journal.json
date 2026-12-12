@@ -8,6 +8,13 @@
       "when": 1797051435805,
       "tag": "0000_initial",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797056200418,
+      "tag": "0001_category_default_ports",
+      "breakpoints": true
     }
   ]
 }

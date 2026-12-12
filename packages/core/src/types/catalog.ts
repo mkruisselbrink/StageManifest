@@ -81,13 +81,14 @@ export interface Location {
   readonly updatedAt: string;
 }
 
-/** Catalog category linking to an optional AV spec schema key. */
+/** Catalog category linking to an optional AV spec schema key and default I/O ports. */
 export interface Category {
   readonly id: string;
   readonly slug: string;
   readonly name: string;
   readonly specSchemaKey: SpecSchemaKey | null;
   readonly defaultTrackingMode: TrackingMode;
+  readonly defaultPorts: VersionedList<ModelPort>;
   readonly sortOrder: number;
 }
 

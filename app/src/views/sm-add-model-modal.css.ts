@@ -33,6 +33,18 @@ export const addModelCss = css`
     font-size: 0.75rem;
     color: var(--sm-text-muted);
   }
+  .default-ports-hint {
+    margin-top: 0.75rem;
+    padding: 0.5rem 0.7rem;
+    border: 1px solid var(--sm-border);
+    border-radius: var(--sm-radius-sm);
+    background: var(--sm-surface-raised);
+    font-size: 0.82rem;
+    color: var(--sm-text-muted);
+  }
+  .default-ports-hint strong {
+    color: var(--sm-text);
+  }
   details.opt-section {
     margin-top: 0.8rem;
     padding: 0.65rem 0.8rem;

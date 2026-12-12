@@ -135,6 +135,10 @@ export const categories = sqliteTable(
       .$type<TrackingMode>()
       .notNull()
       .default('serialized'),
+    defaultPorts: text('default_ports_json', { mode: 'json' })
+      .$type<VersionedList<ModelPort>>()
+      .notNull()
+      .default({ schemaVersion: 1, items: [] }),
     sortOrder: integer('sort_order').notNull().default(0),
   },
   () => [

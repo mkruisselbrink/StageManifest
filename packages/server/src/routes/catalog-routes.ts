@@ -151,6 +151,23 @@ export function registerCatalogRoutes(app: AppHono): void {
     const id = createId();
     const now = new Date().toISOString();
     const slug = (body.slug ?? `${slugify(body.name, 'model')}-${id.slice(-6)}`).trim();
+    let initialPorts: VersionedList<ModelPort>;
+    if (body.ports !== undefined) {
+      initialPorts = body.ports as VersionedList<ModelPort>;
+    } else {
+      const catRow = db.orm
+        .select({ defaultPorts: categories.defaultPorts })
+        .from(categories)
+        .where(eq(categories.id, body.categoryId))
+        .get();
+      initialPorts = {
+        schemaVersion: 1,
+        items: (catRow?.defaultPorts?.items ?? []).map((p) => ({
+          ...p,
+          ...(p.signals ? { signals: [...p.signals] } : {}),
+        })),
+      };
+    }
 
     const created = db.orm
       .insert(itemModels)
@@ -168,7 +185,7 @@ export function registerCatalogRoutes(app: AppHono): void {
         weightGrams: body.weightGrams ?? null,
         wssBuiltinSpeakerId: body.wssBuiltinSpeakerId ?? null,
         specs: normalizeSpecsInput(body.specs),
-        ports: (body.ports ?? { schemaVersion: 1, items: [] }) as VersionedList<ModelPort>,
+        ports: initialPorts,
         requirements: (body.requirements ?? {
           schemaVersion: 1,
           items: [],

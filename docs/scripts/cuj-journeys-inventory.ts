@@ -80,10 +80,14 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await expect(page.locator('table').getByText('Allen & Heath SQ-5 Console')).toHaveCount(0);
   await page.getByRole('button', { name: 'Reset filters' }).click();
 
-  // CUJ-3a: Add Model (combobox manufacturer, auto-name from Manufacturer + Part #, manual override, Save & Configure ->)
+  // CUJ-3a: Add Model (combobox manufacturer, auto-name from Manufacturer + Part #, category default ports hint, Save & Configure ->)
   await page.getByRole('button', { name: '+ Add Model' }).click();
   await page.getByRole('heading', { name: 'Add Equipment Model' }).waitFor();
   await page.getByLabel('Category', { exact: true }).selectOption('cat-mic');
+  await expect(page.locator('.default-ports-hint')).toContainText(
+    'Default I/O ports from Microphones:',
+  );
+  await expect(page.locator('.default-ports-hint')).toContainText('1× Mic Out (XLR 3-pin Male)');
   await page.getByRole('combobox', { name: 'Manufacturer', exact: true }).click();
   await page
     .getByRole('listbox', { name: 'Manufacturer' })
@@ -96,9 +100,11 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.getByRole('button', { name: 'Save & Configure →' }).click();
   await page.getByRole('heading', { name: 'Shure Beta 52A Kick Mic' }).waitFor();
   await expect(page.getByRole('button', { name: 'Save Specs & Rules' }).first()).toBeVisible();
-  // Verify signal-first Physical I/O Ports smart direction -> connector gender + Port Name field
+  // Verify Microphones category default port (1x Output Mic Out XLR 3-pin Male) was automatically pre-seeded
+  // and that signal-first smart direction -> connector gender flipping works in the Add Port controls
   const portPanel = page.locator('sm-model-ports-panel');
   await portPanel.scrollIntoViewIfNeeded();
+  await expect(portPanel.getByText('Mic Out', { exact: true })).toBeVisible();
   await expect(portPanel.getByRole('combobox', { name: 'Connector', exact: true })).toHaveValue(
     'XLR 3-pin Female',
   );
@@ -106,9 +112,6 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await expect(portPanel.getByRole('combobox', { name: 'Connector', exact: true })).toHaveValue(
     'XLR 3-pin Male',
   );
-  await portPanel.getByLabel('Port Name (optional)').fill('Mic Out');
-  await portPanel.getByRole('button', { name: '+ Add Port' }).click();
-  await expect(portPanel.getByText('Mic Out', { exact: true })).toBeVisible();
   await snap('cuj03-model-ports-editor');
   await page.getByRole('button', { name: 'Save Specs & Rules' }).first().click();
   await page.getByRole('button', { name: 'Edit Model' }).waitFor();

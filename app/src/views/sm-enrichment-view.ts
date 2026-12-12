@@ -9,8 +9,10 @@
 import {
   formatCents,
   formatWeight,
+  getPortSignals,
   type EnrichmentDiffResult,
   type EnrichmentProposal,
+  type ModelPort,
   type UnitSystem,
 } from '@stagemanifest/core';
 import { ApiError, type AppStateStore } from '@stagemanifest/state';
@@ -29,6 +31,7 @@ function humanFieldPath(path: string): string {
     weightGrams: 'Weight',
     defaultReplacementCostCents: 'Default Replacement Cost',
     modelNumber: 'Model / Part Number',
+    ports: 'Physical I/O Ports',
     'specs.maxSplDb': 'Max SPL (dB)',
     'specs.coverageH': 'Horizontal Coverage (°)',
     'specs.coverageV': 'Vertical Coverage (°)',
@@ -52,14 +55,46 @@ function humanFieldPath(path: string): string {
     .replace(/^\w/, (c) => c.toUpperCase());
 }
 
+function formatPortListValue(
+  val: unknown,
+  connectorLabels: ReadonlyMap<string, string>,
+  signalLabels: ReadonlyMap<string, string>,
+): string | null {
+  const items = Array.isArray(val)
+    ? (val as readonly ModelPort[])
+    : val && typeof val === 'object' && Array.isArray((val as { items?: unknown }).items)
+      ? ((val as { items: readonly ModelPort[] }).items ?? [])
+      : null;
+  if (!items) return null;
+  if (items.length === 0) return '—';
+  return items
+    .map((p) => {
+      const dir =
+        p.direction === 'in' ? 'Input' : p.direction === 'out' ? 'Output' : 'Bidirectional';
+      const connName = connectorLabels.get(p.connector);
+      const conn = connName ? `${connName} (${p.connector})` : p.connector;
+      const sigs = getPortSignals(p)
+        .map((id) => signalLabels.get(id) ?? id)
+        .join(', ');
+      const labelPart = p.label ? `${p.label} · ` : '';
+      return `${p.count}× ${dir} · ${labelPart}${conn}${sigs ? ` · ${sigs}` : ''}`;
+    })
+    .join('; ');
+}
+
 function formatDiffValue(
   fieldPath: string,
   val: unknown,
   connectorLabels: ReadonlyMap<string, string>,
+  signalLabels: ReadonlyMap<string, string>,
   unitSystem: UnitSystem,
   currency: string,
 ): string {
   if (val === null || val === undefined) return '—';
+  if (fieldPath === 'ports') {
+    const formatted = formatPortListValue(val, connectorLabels, signalLabels);
+    if (formatted !== null) return formatted;
+  }
   if (typeof val === 'boolean') return val ? 'Yes' : 'No';
   if (typeof val === 'number') {
     if (fieldPath === 'weightGrams') return `${formatWeight(val, unitSystem)} (${val} g)`;
@@ -75,7 +110,9 @@ function formatDiffValue(
     if (val.length === 0) return '—';
     if (val.every((item) => item === null || typeof item !== 'object')) {
       return val
-        .map((item) => formatDiffValue(fieldPath, item, connectorLabels, unitSystem, currency))
+        .map((item) =>
+          formatDiffValue(fieldPath, item, connectorLabels, signalLabels, unitSystem, currency),
+        )
         .join(', ');
     }
     return JSON.stringify(val);
@@ -156,6 +193,7 @@ export class SmEnrichmentView extends LitElement {
   protected override render() {
     const snap = this.store.getSnapshot();
     const connectorLabels = new Map(snap.connectorTypes.map((c) => [c.id, c.label]));
+    const signalLabels = new Map(snap.signalTypes.map((s) => [s.id, s.label]));
     return html`
       <h1 style="margin:0 0 1rem;font-size:1.35rem">AI Enrichment Review Queue</h1>
       ${
@@ -293,6 +331,7 @@ export class SmEnrichmentView extends LitElement {
                                                 c.fieldPath,
                                                 c.currentValue,
                                                 connectorLabels,
+                                                signalLabels,
                                                 snap.unitSystem,
                                                 snap.instanceCurrency,
                                               )}
@@ -303,6 +342,7 @@ export class SmEnrichmentView extends LitElement {
                                                   c.fieldPath,
                                                   c.proposedValue,
                                                   connectorLabels,
+                                                  signalLabels,
                                                   snap.unitSystem,
                                                   snap.instanceCurrency,
                                                 )}

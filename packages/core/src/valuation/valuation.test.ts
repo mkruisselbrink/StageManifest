@@ -18,6 +18,7 @@ function makeCategory(id: string, name: string): Category {
     name,
     specSchemaKey: null,
     defaultTrackingMode: 'serialized',
+    defaultPorts: emptyVersionedList(),
     sortOrder: 0,
   };
 }

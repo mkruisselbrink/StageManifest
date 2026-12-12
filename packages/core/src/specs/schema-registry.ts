@@ -6,6 +6,7 @@
  * and uniform `{ schemaVersion: 1, ... }` JSON payload validators.
  */
 
+import type { ModelPort } from '../types/requirements.js';
 import {
   JSON_SCHEMA_VERSION,
   type ModelSpecs,
@@ -30,6 +31,8 @@ export interface CategorySpecSchema {
   readonly key: SpecSchemaKey;
   readonly label: string;
   readonly fields: readonly SpecFieldDefinition[];
+  /** Built-in starter Physical I/O Ports suggested for categories bound to this schema. */
+  readonly defaultPorts?: readonly ModelPort[];
 }
 
 /** Allowed values for `ModelSpecs.role` (Speaker models). */
@@ -69,7 +72,15 @@ export const CATEGORY_SPEC_SCHEMAS: Readonly<Record<SpecSchemaKey, CategorySpecS
         valueType: 'boolean',
         facetable: true,
       },
-      { key: 'connector', label: 'Connector', valueType: 'string', facetable: true },
+    ],
+    defaultPorts: [
+      {
+        direction: 'out',
+        connector: 'xlr-3m',
+        signal: 'audio-analog-mic-line',
+        count: 1,
+        label: 'Mic Out',
+      },
     ],
   },
   speaker: {
@@ -175,6 +186,18 @@ export const CATEGORY_SPEC_SCHEMAS: Readonly<Record<SpecSchemaKey, CategorySpecS
     ],
   },
 };
+
+/** Returns a fresh `VersionedList<ModelPort>` populated with schema-level starter ports, if any. */
+export function getDefaultPortsForSchema(
+  schemaKey: SpecSchemaKey | null | undefined,
+): VersionedList<ModelPort> {
+  if (!schemaKey) return { schemaVersion: JSON_SCHEMA_VERSION, items: [] };
+  const ports = CATEGORY_SPEC_SCHEMAS[schemaKey]?.defaultPorts ?? [];
+  return {
+    schemaVersion: JSON_SCHEMA_VERSION,
+    items: ports.map((p) => ({ ...p, ...(p.signals ? { signals: [...p.signals] } : {}) })),
+  };
+}
 
 /**
  * Normalizes a free-text RF band string (e.g. `"Q1-6 (470–526 MHz)"`, `" q1-6 "`, `"Band R1-6"`)

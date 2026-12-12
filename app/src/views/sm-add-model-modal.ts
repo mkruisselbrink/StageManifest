@@ -248,6 +248,14 @@ export class SmAddModelModal extends LitElement {
     const cat = this.getSelectedCategory();
     const isCable = cat?.specSchemaKey === 'cable';
     const suggestedName = this.getSuggestedModelName(isCable);
+    const connById = new Map(s.connectorTypes.map((c) => [c.id, c.label]));
+    const catDefaultPorts = !isCable ? (cat?.defaultPorts?.items ?? []) : [];
+    const defaultPortsSummary = catDefaultPorts
+      .map((p) => {
+        const conn = connById.get(p.connector) ?? p.connector;
+        return p.label ? `${p.count}× ${p.label} (${conn})` : `${p.count}× ${conn}`;
+      })
+      .join(', ');
 
     return html`
       <sm-modal
@@ -373,7 +381,14 @@ export class SmAddModelModal extends LitElement {
                     ></sm-interconnect-editor>
                   </div>
                 `
-              : ''
+              : defaultPortsSummary
+                ? html`
+                    <div class="default-ports-hint">
+                      <strong>Default I/O ports from ${cat?.name}:</strong>
+                      ${defaultPortsSummary} — editable after saving.
+                    </div>
+                  `
+                : ''
           }
           ${renderAddModelDetailsSection({
             state: s,
