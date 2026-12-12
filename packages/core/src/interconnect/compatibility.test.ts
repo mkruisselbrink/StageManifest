@@ -4,11 +4,6 @@
 import { describe, expect, it } from 'vitest';
 import { expandPortNames, formatPortLabel } from '../types/requirements.js';
 import {
-  filterCompatibleSecondarySignals,
-  getCompatibleAdditionalSignals,
-  getDefaultPortConnector,
-} from './compatibility.js';
-import {
   CONNECTOR_SIGNAL_DEFAULTS,
   getCompatibleSignalTypesForCableEnds,
   getCompatibleSignalTypesForConnector,
@@ -17,66 +12,7 @@ import {
 } from './connector-signals.js';
 import { DEFAULT_CONNECTOR_TYPES, DEFAULT_SIGNAL_TYPES } from './defaults.js';
 
-describe('hardware port multi-signal compatibility & bank numbering', () => {
-  it('returns only physically compatible secondary signals that share a connector', () => {
-    const micCompat = getCompatibleAdditionalSignals(
-      ['audio-analog-mic-line'],
-      DEFAULT_SIGNAL_TYPES,
-      DEFAULT_CONNECTOR_TYPES,
-    ).map((s) => s.id);
-    expect(micCompat).toContain('audio-analog-inst');
-    expect(micCompat).toContain('audio-digital-aes3');
-    expect(micCompat).toContain('audio-digital-adat');
-    expect(micCompat).not.toContain('video-hdmi');
-    expect(micCompat).not.toContain('power-ac');
-    expect(micCompat).not.toContain('rf-coax');
-
-    // HDMI & AC Mains have zero multi-signal combo jacks
-    expect(getCompatibleAdditionalSignals(['video-hdmi'])).toEqual([]);
-    expect(getCompatibleAdditionalSignals(['power-ac'])).toEqual([]);
-
-    // Adding a second signal narrows third-signal compatibility further (Mic/Line + AES3 -> XLR-3 only)
-    const micAesCompat = getCompatibleAdditionalSignals([
-      'audio-analog-mic-line',
-      'audio-digital-aes3',
-    ]).map((s) => s.id);
-    expect(micAesCompat).toContain('control-dmx');
-    expect(micAesCompat).toContain('audio-analog-cat');
-    expect(micAesCompat).not.toContain('audio-digital-adat');
-    expect(micAesCompat).not.toContain('audio-analog-inst');
-
-    // Custom user-defined signals remain unrestricted
-    const customSig = {
-      id: 'custom-intercom',
-      label: 'Clear-Com',
-      groupName: 'Custom',
-      notes: '',
-      sortOrder: 99,
-      isBuiltin: false,
-    };
-    const withCustom = getCompatibleAdditionalSignals(
-      ['video-hdmi'],
-      [...DEFAULT_SIGNAL_TYPES, customSig],
-      DEFAULT_CONNECTOR_TYPES,
-    );
-    expect(withCustom.map((s) => s.id)).toEqual(['custom-intercom']);
-  });
-
-  it('drops incompatible secondary signals when switching primary signal', () => {
-    expect(
-      filterCompatibleSecondarySignals('video-hdmi', ['audio-analog-inst', 'audio-digital-aes3']),
-    ).toEqual([]);
-    expect(
-      filterCompatibleSecondarySignals('audio-digital-adat', [
-        'audio-digital-spdif',
-        'audio-digital-aes3',
-      ]),
-    ).toEqual(['audio-digital-spdif']);
-    expect(getDefaultPortConnector(['audio-analog-mic-line', 'audio-analog-inst'], 'in')).toBe(
-      'xlr-combo-f',
-    );
-  });
-
+describe('connector-first signal defaults, filtering, and port bank numbering', () => {
   it('formats numbered port bank labels and expands individual channel names', () => {
     expect(formatPortLabel({ count: 1, label: 'Mic Out' })).toBe('Mic Out');
     expect(formatPortLabel({ count: 8, label: 'Aux' })).toBe('Aux 1–8');
@@ -95,7 +31,6 @@ describe('hardware port multi-signal compatibility & bank numbering', () => {
   });
 
   it('derives sensible connector-first signal defaults and filters for all built-in connectors', () => {
-    // Every built-in connector has a non-empty valid port + cable default compatible with itself
     for (const c of DEFAULT_CONNECTOR_TYPES) {
       expect(CONNECTOR_SIGNAL_DEFAULTS[c.id], `Missing defaults for ${c.id}`).toBeDefined();
       const portDefs = getDefaultSignalsForPortConnector(c.id, DEFAULT_SIGNAL_TYPES);
@@ -124,15 +59,36 @@ describe('hardware port multi-signal compatibility & bank numbering', () => {
     expect(getDefaultSignalsForPortConnector('ts-6.35-f')).toEqual(['audio-analog-inst']);
 
     // Compatible signals for XLR-3 exclude audio-analog-cat & HDMI, include AES3 & DMX
-    const xlr3Compat = getCompatibleSignalTypesForConnector('xlr-3m').map((s) => s.id);
-    expect(xlr3Compat).toEqual(['audio-analog-mic-line', 'audio-digital-aes3', 'control-dmx']);
+    expect(getCompatibleSignalTypesForConnector('xlr-3m').map((s) => s.id)).toEqual([
+      'audio-analog-mic-line',
+      'audio-digital-aes3',
+      'control-dmx',
+    ]);
 
     // Compatible signals for XLR-5 include only DMX
     expect(getCompatibleSignalTypesForConnector('xlr-5f').map((s) => s.id)).toEqual([
       'control-dmx',
     ]);
 
-    // Cable defaults: XLR-3 -> Mic/Line only; EtherCON -> AV-over-CAT; CAT Tails -> Analog over CAT
+    // Custom user-defined signals and unrecognized custom connectors stay unrestricted
+    const customSig = {
+      id: 'custom-intercom',
+      label: 'Clear-Com',
+      groupName: 'Custom',
+      notes: '',
+      sortOrder: 99,
+      isBuiltin: false,
+    };
+    const hdmiWithCustom = getCompatibleSignalTypesForConnector('hdmi-f', [
+      ...DEFAULT_SIGNAL_TYPES,
+      customSig,
+    ]);
+    expect(hdmiWithCustom.map((s) => s.id)).toEqual(['video-hdmi', 'custom-intercom']);
+    expect(
+      getCompatibleSignalTypesForConnector('custom-plug-f', DEFAULT_SIGNAL_TYPES),
+    ).toHaveLength(DEFAULT_SIGNAL_TYPES.length);
+
+    // Cable defaults: XLR-3 -> Mic/Line only; EtherCON -> AV-over-CAT
     expect(
       getDefaultSignalsForCableEnds(
         { form: 'flying', connectors: [{ connectorType: 'xlr-3f', count: 1 }] },
@@ -197,7 +153,7 @@ describe('hardware port multi-signal compatibility & bank numbering', () => {
       ),
     ).toEqual(['audio-analog-mic-line', 'power-ac']);
 
-    // Cable compatible signals filter strictly (HDMI cable -> HDMI only; XLR cable -> Mic/Line, AES3, DMX)
+    // Cable compatible signals filter strictly (HDMI -> HDMI only; XLR-3 -> Mic/Line, AES3, DMX)
     expect(
       getCompatibleSignalTypesForCableEnds(
         { form: 'flying', connectors: [{ connectorType: 'hdmi-m', count: 1 }] },

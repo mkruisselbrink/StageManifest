@@ -8,7 +8,6 @@ import { emptyModelSpecs, emptyVersionedList } from '../types/specs.js';
 import { getEffectiveUnitSpecs } from './effective-specs.js';
 import { filterCatalogModels, matchesModelSpecFacets } from './facet-filter.js';
 import {
-  CATEGORY_SPEC_SCHEMAS,
   getDefaultPortsForSchema,
   normalizeBand,
   validateModelSpecs,
@@ -164,10 +163,7 @@ describe('specs registry, normalization & facet filtering', () => {
     expect(slugify('')).toBe('item');
   });
 
-  it('provides starter default ports for microphone schema and omits legacy specs.connector field', () => {
-    expect(
-      CATEGORY_SPEC_SCHEMAS.microphone.fields.some((f) => f.key === ('connector' as never)),
-    ).toBe(false);
+  it('provides starter default ports for the microphone schema', () => {
     const micDefaults = getDefaultPortsForSchema('microphone');
     expect(micDefaults.items).toEqual([
       {

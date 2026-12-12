@@ -5,7 +5,7 @@
  * First-class domain combobox pickers extending `SmComboboxBase`:
  * `<sm-model-picker>`, `<sm-unit-picker>`, `<sm-location-picker>`,
  * `<sm-manufacturer-picker>`, `<sm-supplier-picker>`, `<sm-kit-picker>`,
- * `<sm-connector-picker>`, and `<sm-signal-picker>`.
+ * and `<sm-connector-picker>`.
  */
 
 import type {
@@ -15,7 +15,6 @@ import type {
   Kit,
   Location,
   Manufacturer,
-  SignalTypeRecord,
   Supplier,
 } from '@stagemanifest/core';
 import { SmComboboxBase, type ComboboxOption } from './sm-combobox.js';
@@ -159,22 +158,6 @@ export class SmConnectorPicker extends SmComboboxBase {
   }
 }
 
-/** First-class searchable SignalType picker (`<sm-signal-picker>`). */
-export class SmSignalPicker extends SmComboboxBase {
-  public static override properties = {
-    ...SmComboboxBase.properties,
-    signalTypes: { attribute: false },
-  };
-  public signalTypes: readonly SignalTypeRecord[] = [];
-  protected override getOptions(): readonly ComboboxOption[] {
-    return this.signalTypes.map((s) => ({
-      id: s.id,
-      label: s.label,
-      sublabel: s.groupName,
-    }));
-  }
-}
-
 if (!customElements.get('sm-model-picker')) customElements.define('sm-model-picker', SmModelPicker);
 if (!customElements.get('sm-unit-picker')) customElements.define('sm-unit-picker', SmUnitPicker);
 if (!customElements.get('sm-location-picker')) {
@@ -189,7 +172,4 @@ if (!customElements.get('sm-supplier-picker')) {
 if (!customElements.get('sm-kit-picker')) customElements.define('sm-kit-picker', SmKitPicker);
 if (!customElements.get('sm-connector-picker')) {
   customElements.define('sm-connector-picker', SmConnectorPicker);
-}
-if (!customElements.get('sm-signal-picker')) {
-  customElements.define('sm-signal-picker', SmSignalPicker);
 }

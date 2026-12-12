@@ -4,10 +4,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   SIGNAL_CONNECTOR_RULES,
-  getCompatibleConnectorTypes,
   getCounterpartConnector,
   getDefaultCableEndsForSignals,
-  getDefaultPortConnector,
 } from './compatibility.js';
 import { DEFAULT_CONNECTOR_TYPES, DEFAULT_SIGNAL_TYPES } from './defaults.js';
 import {
@@ -343,7 +341,7 @@ describe('interconnect registries, mating, and length-aware cable matching', () 
     ).toEqual([{ kind: 'power-outlet', capacity: 6 }]);
   });
 
-  it('validates built-in signal-connector compatibility, smart counterparts, port defaults, and auto-naming', () => {
+  it('validates built-in signal-connector rules, smart counterparts, and auto-naming', () => {
     const connIds = new Set(DEFAULT_CONNECTOR_TYPES.map((c) => c.id));
     for (const sig of DEFAULT_SIGNAL_TYPES) {
       const rule = SIGNAL_CONNECTOR_RULES[sig.id];
@@ -353,31 +351,7 @@ describe('interconnect registries, mating, and length-aware cable matching', () 
       }
       expect(connIds.has(rule.defaultCableEnds[0])).toBe(true);
       expect(connIds.has(rule.defaultCableEnds[1])).toBe(true);
-      expect(connIds.has(rule.defaultPortConnector.in)).toBe(true);
-      expect(connIds.has(rule.defaultPortConnector.out)).toBe(true);
-      expect(connIds.has(rule.defaultPortConnector.bidirectional)).toBe(true);
     }
-
-    // Strict filtering for HDMI (no XLR!), preserving custom connectors
-    const customConn = {
-      id: 'custom-plug-m',
-      label: 'Custom Plug',
-      family: 'Custom',
-      gender: 'male' as const,
-      matesWith: [],
-      warnMatesWith: [],
-      sortOrder: 999,
-      isBuiltin: false,
-    };
-    const hdmiConns = getCompatibleConnectorTypes(
-      ['video-hdmi'],
-      [...DEFAULT_CONNECTOR_TYPES, customConn],
-    );
-    expect(hdmiConns.map((c) => c.id)).toEqual(['hdmi-m', 'hdmi-f', 'custom-plug-m']);
-
-    // Custom signal type falls back to all connectors
-    const customSigConns = getCompatibleConnectorTypes(['custom-signal'], DEFAULT_CONNECTOR_TYPES);
-    expect(customSigConns).toHaveLength(DEFAULT_CONNECTOR_TYPES.length);
 
     // Smart cable end pairs & counterparts
     expect(getDefaultCableEndsForSignals(['video-hdmi'])).toEqual(['hdmi-m', 'hdmi-m']);
@@ -389,43 +363,6 @@ describe('interconnect registries, mating, and length-aware cable matching', () 
     expect(getCounterpartConnector('bnc-75-m')).toBe('bnc-75-m');
     expect(getCounterpartConnector('nema-5-15-m', 'flying')).toBe('iec-c13-f');
     expect(getCounterpartConnector('nema-5-15-m', 'chassis')).toBe('nema-5-15-f');
-
-    // Direction-aware hardware port defaults & multi-signal intersection filtering
-    expect(getDefaultPortConnector('audio-analog-mic-line', 'in')).toBe('xlr-3f');
-    expect(getDefaultPortConnector('audio-analog-mic-line', 'out')).toBe('xlr-3m');
-    expect(getDefaultPortConnector('control-dmx', 'in')).toBe('xlr-5m');
-    expect(getDefaultPortConnector('control-dmx', 'out')).toBe('xlr-5f');
-    expect(getDefaultPortConnector('video-hdmi', 'out')).toBe('hdmi-f');
-    expect(getDefaultPortConnector('power-ac', 'in')).toBe('iec-c14-m');
-
-    // Multi-signal combo hardware ports: Mic/Line + AES3 -> XLR-3; Mic/Line + Inst -> XLR Combo; Mic/Line + Optical -> 3.5 mm TRS
-    expect(
-      getCompatibleConnectorTypes(
-        ['audio-analog-mic-line', 'audio-digital-aes3'],
-        DEFAULT_CONNECTOR_TYPES,
-        {
-          mode: 'intersection',
-        },
-      ).map((c) => c.id),
-    ).toEqual(['xlr-3m', 'xlr-3f']);
-    expect(getDefaultPortConnector(['audio-analog-mic-line', 'audio-digital-aes3'], 'out')).toBe(
-      'xlr-3m',
-    );
-    expect(getDefaultPortConnector(['audio-analog-mic-line', 'audio-analog-inst'], 'in')).toBe(
-      'xlr-combo-f',
-    );
-    expect(
-      getCompatibleConnectorTypes(
-        ['audio-analog-mic-line', 'audio-digital-adat'],
-        DEFAULT_CONNECTOR_TYPES,
-        {
-          mode: 'intersection',
-        },
-      ).map((c) => c.id),
-    ).toEqual(['trs-3.5-m', 'trs-3.5-f']);
-    expect(getDefaultPortConnector(['audio-analog-mic-line', 'audio-digital-spdif'], 'out')).toBe(
-      'trs-3.5-f',
-    );
 
     // Auto-generated cable names (with and without brand, coiled, snake, adapter, CAT box)
     expect(

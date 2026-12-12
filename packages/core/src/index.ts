@@ -236,13 +236,8 @@ export type {
 export { DEFAULT_CONNECTOR_TYPES, DEFAULT_SIGNAL_TYPES } from './interconnect/defaults.js';
 export {
   SIGNAL_CONNECTOR_RULES,
-  filterCompatibleSecondarySignals,
-  getCompatibleAdditionalSignals,
-  getCompatibleConnectorTypes,
   getCounterpartConnector,
   getDefaultCableEndsForSignals,
-  getDefaultPortConnector,
-  type CompatibleConnectorOptions,
   type SignalConnectorRule,
 } from './interconnect/compatibility.js';
 export {

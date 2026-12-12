@@ -18,7 +18,6 @@ export {
   SmLocationPicker,
   SmManufacturerPicker,
   SmModelPicker,
-  SmSignalPicker,
   SmSupplierPicker,
   SmUnitPicker,
 } from './sm-pickers.js';
