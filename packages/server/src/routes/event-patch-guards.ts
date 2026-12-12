@@ -300,24 +300,31 @@ export function validateOutputPatchRefs(
   return found;
 }
 
-/** Increments a trailing integer in a port label (`"Aux 3"` → `"Aux 4"`) or returns `fallback`. */
-export function incrementOutputPortLabel(label: string, fallback: string): string {
+/** Increments a trailing integer in a port label (`"Aux 3"` → `"Aux 4"`) by `delta`, or returns `fallback`. */
+export function incrementOutputPortLabel(label: string, fallback: string, delta = 1): string {
   const trimmed = label.trim();
   if (!trimmed) return fallback;
   const match = /^(.*?)(\d+)$/.exec(trimmed);
   if (!match) return fallback;
-  return `${match[1]}${Number(match[2]) + 1}`;
+  return `${match[1]}${Math.max(1, Number(match[2]) + delta)}`;
 }
 
-/** Offsets every hop's channel number by `delta` for stereo R-channel creation. */
+/** Offsets every hop's channel number (and numbered `portLabel`) by `delta` for stereo/batch creation. */
 export function offsetRoutingHops(
   hops: VersionedList<PatchRoutingHop>,
   delta: number,
 ): VersionedList<PatchRoutingHop> {
   if (!hops.items.length) return { schemaVersion: 1, items: [] };
+  if (delta === 0) return { schemaVersion: 1, items: hops.items.map((h) => ({ ...h })) };
   return {
     schemaVersion: 1,
-    items: hops.items.map((h) => ({ ...h, channel: Math.max(1, h.channel + delta) })),
+    items: hops.items.map((h) => ({
+      ...h,
+      channel: Math.max(1, h.channel + delta),
+      ...(h.portLabel
+        ? { portLabel: incrementOutputPortLabel(h.portLabel, h.portLabel, delta) }
+        : {}),
+    })),
   };
 }
 

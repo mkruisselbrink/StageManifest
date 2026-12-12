@@ -99,12 +99,13 @@ export class SmEventPatchInputs extends LitElement {
               ? html`<input
                   type="number"
                   min="1"
-                  class="cell-input cell-input-num"
-                  style="width:38px;text-align:center;padding:0.26rem 0.2rem"
-                  aria-label="Channel number"
+                  class="cell-input cell-input-num cell-ch-num"
+                  aria-label="Channel ${p.channelNumber} number"
                   .value=${String(p.channelNumber)}
                   @change=${(e: Event) => {
-                    const v = Math.max(1, Math.trunc(Number((e.target as HTMLInputElement).value)));
+                    const input = e.target as HTMLInputElement;
+                    const v = Math.max(1, Math.trunc(Number(input.value) || p.channelNumber));
+                    input.value = String(v);
                     if (v !== p.channelNumber) {
                       this.emit('sm-update-input', { patchId: p.id, body: { channelNumber: v } });
                     }

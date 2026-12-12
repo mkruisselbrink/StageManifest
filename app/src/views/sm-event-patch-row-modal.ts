@@ -389,14 +389,12 @@ export class SmEventPatchRowModal extends LitElement {
                           class="cell-input cell-input-num"
                           aria-label="Hop ${idx + 1} channel"
                           .value=${String(hop.channel)}
-                          @change=${(e: Event) => {
+                          @input=${(e: Event) => {
                             const next = [...this.hops];
+                            const raw = (e.target as HTMLInputElement).value;
                             next[idx] = {
                               ...hop,
-                              channel: Math.max(
-                                1,
-                                Math.trunc(Number((e.target as HTMLInputElement).value) || 1),
-                              ),
+                              channel: Math.max(1, Math.trunc(Number(raw) || 1)),
                             };
                             this.hops = next;
                           }}
@@ -408,12 +406,12 @@ export class SmEventPatchRowModal extends LitElement {
                           aria-label="Hop ${idx + 1} port label"
                           placeholder="Port (opt)"
                           .value=${hop.portLabel ?? ''}
-                          @change=${(e: Event) => {
+                          @input=${(e: Event) => {
                             const next = [...this.hops];
-                            const lbl = (e.target as HTMLInputElement).value.trim();
+                            const lbl = (e.target as HTMLInputElement).value;
                             next[idx] = {
                               ...hop,
-                              ...(lbl ? { portLabel: lbl } : { portLabel: undefined }),
+                              ...(lbl.trim() ? { portLabel: lbl } : { portLabel: undefined }),
                             };
                             this.hops = next;
                           }}

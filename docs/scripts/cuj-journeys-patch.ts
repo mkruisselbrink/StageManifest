@@ -270,6 +270,9 @@ export async function runPatchListJourneys(
   await expect(header.getByText(/routes an output return through send-only device/)).toBeVisible();
   await expect(header.getByText(/requires 48V phantom power/)).toBeVisible();
   await expect(header.getByText(/needs 50 ft/)).toBeVisible();
+  await expect(header.locator('.val-list .val-item').first()).toContainText('ERROR');
+  await expect(inputs.locator('.issue-dot.error')).toHaveCount(1);
+  await expect(inputs.locator('.issue-dot.warning')).toHaveCount(2);
   await dismissToast();
   await page.evaluate(() => window.scrollTo(0, 0));
   await snapFull('cuj13-patch-validation');
@@ -393,6 +396,9 @@ export async function runPatchListJourneys(
   await header.getByRole('tab', { name: /Act 2: Headliner/ }).click();
   await page.emulateMedia({ media: 'print' });
   const patchSheet = page.locator('sm-event-patch-sheet');
+  await expect(
+    patchSheet.getByRole('heading', { name: 'Patch Devices & Multi-Hop Topology' }),
+  ).toBeVisible();
   await expect(
     patchSheet.getByRole('heading', { name: /Input Patch — Act 2: Headliner/ }),
   ).toBeVisible();

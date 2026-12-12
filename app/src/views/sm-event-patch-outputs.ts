@@ -94,12 +94,13 @@ export class SmEventPatchOutputs extends LitElement {
               ? html`<input
                   type="number"
                   min="1"
-                  class="cell-input cell-input-num"
-                  style="width:44px;text-align:center"
-                  aria-label="Output number"
+                  class="cell-input cell-input-num cell-ch-num"
+                  aria-label="Output ${p.outputNumber} number"
                   .value=${String(p.outputNumber)}
                   @change=${(e: Event) => {
-                    const v = Math.max(1, Math.trunc(Number((e.target as HTMLInputElement).value)));
+                    const input = e.target as HTMLInputElement;
+                    const v = Math.max(1, Math.trunc(Number(input.value) || p.outputNumber));
+                    input.value = String(v);
                     if (v !== p.outputNumber) {
                       this.emit('sm-update-output', { patchId: p.id, body: { outputNumber: v } });
                     }
@@ -208,6 +209,7 @@ export class SmEventPatchOutputs extends LitElement {
                   <select
                     class="cell-select"
                     aria-label="Output ${p.outputNumber} return device"
+                    title=${p.returnDeviceId ? (returnBoxes.find((d) => d.id === p.returnDeviceId)?.label ?? '') : ''}
                     .value=${p.returnDeviceId ?? ''}
                     @change=${(e: Event) =>
                       this.handleReturnChange(
@@ -465,13 +467,17 @@ export class SmEventPatchOutputs extends LitElement {
         </div>
 
         <datalist id="mixer-out-labels">
-          ${suggestedOutLabels.map((lbl) => html`<option value=${lbl}></option>`)}
-          <option value="Main L"></option>
-          <option value="Main R"></option>
-          <option value="Aux 1"></option>
-          <option value="Aux 2"></option>
-          <option value="Aux 3"></option>
-          <option value="Aux 4"></option>
+          ${[
+            ...new Set([
+              ...suggestedOutLabels,
+              'Main L',
+              'Main R',
+              'Aux 1',
+              'Aux 2',
+              'Aux 3',
+              'Aux 4',
+            ]),
+          ].map((lbl) => html`<option value=${lbl}></option>`)}
         </datalist>
 
         ${

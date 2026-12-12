@@ -187,8 +187,11 @@ export class SmEventPatchModals extends LitElement {
               @sm-change=${(e: CustomEvent<{ value: string }>) => {
                 this.stModelId = e.detail.value;
                 const mod = activeModels.find((m) => m.id === e.detail.value);
-                if (mod?.specs.phantomPowerRequired !== undefined) {
-                  this.stPhantom = mod.specs.phantomPowerRequired;
+                const needs48 =
+                  mod?.specs.phantomPowerRequired === true ||
+                  mod?.ports.items.some((pt) => pt.phantomPowerRequired === true);
+                if (needs48 || mod?.specs.phantomPowerRequired === false) {
+                  this.stPhantom = Boolean(needs48);
                 }
               }}
             ></sm-model-picker>
@@ -260,6 +263,9 @@ export class SmEventPatchModals extends LitElement {
                         .value=${this.stEntryDeviceId}
                         @change=${(e: Event) => {
                           this.stEntryDeviceId = (e.target as HTMLSelectElement).value;
+                          if (this.stEntryDeviceId && !this.stEntryCh.trim()) {
+                            this.stEntryCh = this.stChannel || String(this.nextChannel);
+                          }
                         }}
                       >
                         <option value="">— Direct / Unrouted —</option>

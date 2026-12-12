@@ -25,6 +25,7 @@ export interface EventDetailHeaderProps {
   readonly canEditPlan: boolean;
   readonly offlineMode: boolean;
   readonly isPinned: boolean;
+  readonly printDisabled?: boolean;
   readonly onBack: () => void;
   readonly onEdit: () => void;
   readonly onImportWss: (e: Event) => void;
@@ -124,7 +125,12 @@ export function renderEventDetailHeader(p: EventDetailHeaderProps): TemplateResu
                 }`
             : ''
         }
-        <button type="button" class="btn btn-sm" @click=${p.onPrint}>
+        <button
+          type="button"
+          class="btn btn-sm"
+          ?disabled=${Boolean(p.printDisabled)}
+          @click=${p.onPrint}
+        >
           ${p.tab === 'patch' ? 'Print Patch Sheet' : 'Print Pack Sheet'}
         </button>
       </div>

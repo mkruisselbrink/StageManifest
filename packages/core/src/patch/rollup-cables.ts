@@ -15,6 +15,7 @@ import {
 import type { ConnectorTypeRecord } from '../interconnect/types.js';
 import type { ItemModel } from '../types/catalog.js';
 import type { ResolvedActPatches } from './effective-patch.js';
+import { pickBestDeviceConnector } from './endpoint-mating.js';
 import {
   getDeviceChannelCapabilities,
   inferModelInputConnector,
@@ -113,6 +114,7 @@ export function evaluatePatchCableRuns(
     const caps = getDeviceChannelCapabilities(dev, modelsById.get(dev.modelId));
     const upCaps = getDeviceChannelCapabilities(upstream, modelsById.get(upstream.modelId));
     if (caps.hasFixedBuiltInTrunk) continue;
+    if (dev.trunkLengthFt === 0) continue;
     if (!caps.isTrunkLinkDevice && dev.trunkLengthFt === null) continue;
     const srcConn = caps.upstreamTrunkConnector ?? 'ethercon-f';
     const dstConn = upCaps.upstreamTrunkConnector ?? srcConn;
@@ -161,15 +163,19 @@ export function evaluatePatchCableRuns(
       const firstCaps = firstDev
         ? getDeviceChannelCapabilities(firstDev, modelsById.get(firstDev.modelId))
         : null;
-      const dstConn = firstCaps?.stageInputConnector ?? 'xlr-3f';
+      const dstConn = pickBestDeviceConnector(
+        firstCaps?.stageInputConnectors ?? [],
+        srcConn,
+        connectorTypes,
+        'xlr-3f',
+      );
       const inferredLen =
         p.cableLengthFt ?? resolveExplicitCableFeet(explicitCable) ?? DEFAULT_STAGE_CABLE_FT;
       const sig = p.signalType || 'audio-analog-mic-line';
-      const rKind =
-        p.cableLengthFt !== null || explicitCable !== undefined
-          ? signalTypeToReadinessKind(sig, srcConn, dstConn)
-          : null;
-      if (rKind) supersededKinds.add(rKind);
+      const rKind = signalTypeToReadinessKind(sig, srcConn, dstConn);
+      if (rKind && (p.cableLengthFt !== null || explicitCable !== undefined)) {
+        supersededKinds.add(rKind);
+      }
 
       const isPermanent = p.changeoverMode === 'dedicated_prewired';
       if (isPermanent && eff.origin === 'inherited_base' && eff.basePatch) {
@@ -216,18 +222,22 @@ export function evaluatePatchCableRuns(
       const srcCaps = srcDev
         ? getDeviceChannelCapabilities(srcDev, modelsById.get(srcDev.modelId))
         : null;
-      const srcConn = srcCaps?.stageReturnConnector ?? 'xlr-3m';
       const dstConn = inferModelInputConnector(
         p.destinationModelId ? modelsById.get(p.destinationModelId) : undefined,
+      );
+      const srcConn = pickBestDeviceConnector(
+        srcCaps?.stageReturnConnectors ?? [],
+        dstConn,
+        connectorTypes,
+        'xlr-3m',
       );
       const inferredLen =
         p.cableLengthFt ?? resolveExplicitCableFeet(explicitCable) ?? DEFAULT_STAGE_CABLE_FT;
       const sig = p.signalType || 'audio-analog-mic-line';
-      const rKind =
-        p.cableLengthFt !== null || explicitCable !== undefined
-          ? signalTypeToReadinessKind(sig, srcConn, dstConn)
-          : null;
-      if (rKind) supersededKinds.add(rKind);
+      const rKind = signalTypeToReadinessKind(sig, srcConn, dstConn);
+      if (rKind && (p.cableLengthFt !== null || explicitCable !== undefined)) {
+        supersededKinds.add(rKind);
+      }
 
       const isPermanent = p.changeoverMode === 'dedicated_prewired';
       if (isPermanent && eff.origin === 'inherited_base' && eff.basePatch) {
@@ -259,17 +269,16 @@ export function evaluatePatchCableRuns(
   }
 
   // 3. Evaluate permanent runs alongside each act's flex runs, retaining worst permanent verdict
+  //    and per-model peak simultaneous unmet cable demand across batches (never double-counting permanent + flex)
   const packedCableSupply = buildCableSupply(models, input.packedByModel, true);
   const warehouseCableSupply = buildCableSupply(models, input.warehouseByModel, false);
-  const permanentResultById = new Map<
-    string,
-    { result: PatchCableRunResult; readinessKind: string | null }
-  >();
-  const flexResults: Array<{
-    actId: string;
-    result: PatchCableRunResult;
-    readinessKind: string | null;
-  }> = [];
+  const permanentResultById = new Map<string, PatchCableRunResult>();
+  const flexResults: PatchCableRunResult[] = [];
+  const peakUnmetByModel = new Map<string, { modelName: string; qty: number; runs: string[] }>();
+  const shortfallKinds = new Set<string>();
+
+  const isUnmet = (r: PatchCableRunResult) =>
+    r.packedMatch.status === 'missing' || r.packedMatch.status === 'too_short';
 
   const toRunResult = (
     run: PendingCableRun,
@@ -297,29 +306,45 @@ export function evaluatePatchCableRuns(
     const packedResults = matchCableRunsToInventory(combined, packedCableSupply, connectorTypes);
     const whResults = matchCableRunsToInventory(combined, warehouseCableSupply, connectorTypes);
     const whById = new Map(whResults.map((r) => [r.runId, r]));
+    const batchUnmet = new Map<string, { modelName: string; qty: number; runs: string[] }>();
 
-    for (let i = 0; i < permanentRuns.length; i++) {
-      const run = permanentRuns[i]!;
+    for (let i = 0; i < combined.length; i++) {
+      const run = combined[i]!;
       const pRes = packedResults[i]!;
-      const next = toRunResult(run, pRes, whById.get(run.id) ?? null);
-      const prev = permanentResultById.get(run.id);
-      if (
-        !prev ||
-        STATUS_SEVERITY[next.packedMatch.status] > STATUS_SEVERITY[prev.result.packedMatch.status]
-      ) {
-        permanentResultById.set(run.id, { result: next, readinessKind: run.readinessKind });
+      const res = toRunResult(run, pRes, whById.get(run.id) ?? null);
+
+      if (i < permanentRuns.length) {
+        const prev = permanentResultById.get(run.id);
+        if (
+          !prev ||
+          STATUS_SEVERITY[res.packedMatch.status] > STATUS_SEVERITY[prev.packedMatch.status]
+        ) {
+          permanentResultById.set(run.id, res);
+        }
+      } else if (actId !== null) {
+        flexResults.push(res);
+      }
+
+      if (isUnmet(res)) {
+        if (run.readinessKind) shortfallKinds.add(run.readinessKind);
+        const fb = res.warehouseFallback;
+        if (fb?.matchedModelId) {
+          const cur = batchUnmet.get(fb.matchedModelId) ?? {
+            modelName: fb.matchedModelName ?? fb.matchedModelId,
+            qty: 0,
+            runs: [],
+          };
+          cur.qty += 1;
+          cur.runs.push(`${res.label} (${res.requiredLengthFt} ft)`);
+          batchUnmet.set(fb.matchedModelId, cur);
+        }
       }
     }
 
-    if (actId !== null) {
-      for (let i = 0; i < flexBatch.length; i++) {
-        const run = flexBatch[i]!;
-        const pRes = packedResults[permanentRuns.length + i]!;
-        flexResults.push({
-          actId,
-          result: toRunResult(run, pRes, whById.get(run.id) ?? null),
-          readinessKind: run.readinessKind,
-        });
+    for (const [modelId, entry] of batchUnmet) {
+      const prev = peakUnmetByModel.get(modelId);
+      if (!prev || entry.qty > prev.qty) {
+        peakUnmetByModel.set(modelId, entry);
       }
     }
   };
@@ -332,86 +357,22 @@ export function evaluatePatchCableRuns(
     }
   }
 
-  const permanentEntries = permanentRuns
-    .map((r) => permanentResultById.get(r.id))
-    .filter((x): x is NonNullable<typeof x> => x !== undefined);
   const cableRuns: PatchCableRunResult[] = [
-    ...permanentEntries.map((e) => e.result),
-    ...flexResults.map((e) => e.result),
+    ...permanentRuns
+      .map((r) => permanentResultById.get(r.id))
+      .filter((x): x is PatchCableRunResult => x !== undefined),
+    ...flexResults,
   ];
 
-  // 4. Canonical cross-act peak cable pack-list demand (permanent sum + max across acts of flex)
-  const permanentUnmetByModel = new Map<
-    string,
-    { modelName: string; qty: number; runs: string[] }
-  >();
-  const flexUnmetByModelAct = new Map<
-    string,
-    Map<string, { modelName: string; qty: number; runs: string[] }>
-  >();
-  const shortfallKinds = new Set<string>();
-
-  const isUnmet = (r: PatchCableRunResult) =>
-    r.packedMatch.status === 'missing' || r.packedMatch.status === 'too_short';
-
-  for (const { result, readinessKind } of permanentEntries) {
-    if (!isUnmet(result)) continue;
-    if (readinessKind) shortfallKinds.add(readinessKind);
-    const fb = result.warehouseFallback;
-    if (!fb?.matchedModelId) continue;
-    const cur = permanentUnmetByModel.get(fb.matchedModelId) ?? {
-      modelName: fb.matchedModelName ?? fb.matchedModelId,
-      qty: 0,
-      runs: [],
-    };
-    cur.qty += 1;
-    cur.runs.push(`${result.label} (${result.requiredLengthFt} ft)`);
-    permanentUnmetByModel.set(fb.matchedModelId, cur);
-  }
-
-  for (const { actId, result, readinessKind } of flexResults) {
-    if (!isUnmet(result)) continue;
-    if (readinessKind) shortfallKinds.add(readinessKind);
-    const fb = result.warehouseFallback;
-    if (!fb?.matchedModelId) continue;
-    const byAct = flexUnmetByModelAct.get(fb.matchedModelId) ?? new Map();
-    const cur = byAct.get(actId) ?? {
-      modelName: fb.matchedModelName ?? fb.matchedModelId,
-      qty: 0,
-      runs: [],
-    };
-    cur.qty += 1;
-    cur.runs.push(`${result.label} (${result.requiredLengthFt} ft)`);
-    byAct.set(actId, cur);
-    flexUnmetByModelAct.set(fb.matchedModelId, byAct);
-  }
-
-  const allDemandModels = new Set<string>([
-    ...permanentUnmetByModel.keys(),
-    ...flexUnmetByModelAct.keys(),
-  ]);
-  const cableDemand: PatchCableDemandItem[] = [];
-  for (const modelId of allDemandModels) {
-    const perm = permanentUnmetByModel.get(modelId);
-    const actMap = flexUnmetByModelAct.get(modelId);
-    let peakFlex: { modelName: string; qty: number; runs: string[] } | null = null;
-    if (actMap) {
-      for (const entry of actMap.values()) {
-        if (!peakFlex || entry.qty > peakFlex.qty) peakFlex = entry;
-      }
-    }
-    const quantityToAdd = (perm?.qty ?? 0) + (peakFlex?.qty ?? 0);
-    if (quantityToAdd <= 0) continue;
-    cableDemand.push({
+  const cableDemand: PatchCableDemandItem[] = [...peakUnmetByModel.entries()]
+    .filter(([, e]) => e.qty > 0)
+    .map(([modelId, e]) => ({
       modelId,
-      modelName: perm?.modelName ?? peakFlex?.modelName ?? modelId,
-      quantityToAdd,
-      runs: [...(perm?.runs ?? []), ...(peakFlex?.runs ?? [])],
-    });
-  }
-  cableDemand.sort(
-    (a, b) => b.quantityToAdd - a.quantityToAdd || a.modelName.localeCompare(b.modelName),
-  );
+      modelName: e.modelName,
+      quantityToAdd: e.qty,
+      runs: e.runs,
+    }))
+    .sort((a, b) => b.quantityToAdd - a.quantityToAdd || a.modelName.localeCompare(b.modelName));
 
   return {
     cableRuns,

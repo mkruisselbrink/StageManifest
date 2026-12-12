@@ -31,7 +31,7 @@ const toastStyles = css`
       top: auto;
       right: auto;
       left: 50%;
-      bottom: 1rem;
+      bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
       transform: translateX(-50%);
     }
   }

@@ -230,7 +230,7 @@ export class SmEventPatchSheet extends LitElement {
                                 ${originTag ? html`<div class="sub">${originTag}</div>` : ''}
                               </td>
                               <td class=${isUnused ? 'unused-text' : ''}>
-                                ${mod ? `${mod.name}${ownerTag}` : ownerTag || '—'}
+                                ${mod ? `${mod.name}${ownerTag}` : ownerTag.trim() || '—'}
                               </td>
                               <td class="col-48v">${p.phantom48v ? '48V' : '—'}</td>
                               <td class=${isUnused ? 'unused-text' : ''}>
@@ -283,6 +283,16 @@ export class SmEventPatchSheet extends LitElement {
                                       activeResolved.act.actKind !== 'festival_base'
                                     ? 'Guest'
                                     : '';
+                            const destOwnerTag =
+                              p.destinationOwner !== 'ours' ? `(${p.destinationOwner})` : '';
+                            const destText = [
+                              p.destinationLabel,
+                              destMod
+                                ? `${destMod.name}${destOwnerTag ? ` ${destOwnerTag}` : ''}`
+                                : destOwnerTag,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ');
                             return html`
                               <tr class=${isUnused ? 'row-unused' : ''}>
                                 <td class="col-num">${p.outputNumber}</td>
@@ -299,13 +309,7 @@ export class SmEventPatchSheet extends LitElement {
                                   }
                                 </td>
                                 <td class=${isUnused ? 'unused-text' : ''}>${eff.chain.summary}</td>
-                                <td class=${isUnused ? 'unused-text' : ''}>
-                                  ${
-                                    [p.destinationLabel, destMod?.name]
-                                      .filter(Boolean)
-                                      .join(' · ') || '—'
-                                  }
-                                </td>
+                                <td class=${isUnused ? 'unused-text' : ''}>${destText || '—'}</td>
                                 <td class="col-len">
                                   ${p.cableLengthFt != null ? `${p.cableLengthFt} ft` : '—'}
                                 </td>

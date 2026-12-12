@@ -155,7 +155,7 @@ export class SmEventPatchTab extends LitElement {
     if (!this.detail?.event) return;
     const seq = ++this.loadSeq;
     const evId = this.detail.event.id;
-    if (this.state.offlineMode) {
+    if (this.state.offlineMode || this.offlineBundle) {
       const bundle = this.offlineBundle ?? (await this.store.offline.loadEventBundle(evId));
       if (seq !== this.loadSeq) return;
       this.resolvedOfflineBundle = bundle;
@@ -176,6 +176,7 @@ export class SmEventPatchTab extends LitElement {
         if (cached) {
           this.resolvedOfflineBundle = cached;
           this.applyLoadedSheet(buildOfflinePatchSheet(this.detail, this.state, cached));
+          this.emitToast('Server unreachable — displaying pinned offline patch sheet', 'info');
           return;
         }
       }
@@ -336,11 +337,14 @@ export class SmEventPatchTab extends LitElement {
     const ev = this.detail.event;
     const s = this.state;
     const c = this.store.client;
-    const isAdmin = s.user?.role === 'admin' && !s.offlineMode;
+    const effectiveOffline =
+      s.offlineMode || this.offlineBundle !== null || this.resolvedOfflineBundle !== null;
+    const isAdmin = s.user?.role === 'admin' && !effectiveOffline;
     const canEditPatch = isAdmin && ev.status !== 'returned' && ev.status !== 'cancelled';
     const canSyncPackList = isAdmin && (ev.status === 'planned' || ev.status === 'packing');
-    const models = this.resolvedOfflineBundle?.models ?? s.allModels;
-    const units = this.resolvedOfflineBundle?.units ?? s.units;
+    const cachedBundle = this.resolvedOfflineBundle ?? this.offlineBundle;
+    const models = cachedBundle?.models ?? s.allModels;
+    const units = cachedBundle?.units ?? s.units;
     const eventModelIds = new Set(this.detail.items.map((i) => i.modelId));
     const resolvedAll = resolveEffectiveActPatches(
       sheet.acts,
@@ -356,9 +360,21 @@ export class SmEventPatchTab extends LitElement {
     const nextChannel = activeResolved
       ? activeResolved.inputs.reduce((m, e) => Math.max(m, e.patch.channelNumber), 0) + 1
       : 1;
+    const panelLabel =
+      this.selectedView === '__matrix__'
+        ? 'Festival Changeover Matrix'
+        : (activeResolved?.act.name ?? 'Event Patch List');
 
     return html`
       <div class="patch-stack">
+        ${
+          effectiveOffline && !s.offlineMode
+            ? html`<div class="val-banner has-warnings" role="status" style="font-size:0.84rem">
+                <strong>Offline Cached Patch Sheet</strong> — Server unreachable; viewing pinned
+                read-only venue bundle until reconnected.
+              </div>`
+            : ''
+        }
         <sm-event-patch-header
           .sheet=${sheet}
           .resolvedAll=${resolvedAll}
@@ -396,7 +412,12 @@ export class SmEventPatchTab extends LitElement {
           @sm-open-rollup=${() => (this.showRollupModal = true)}
         ></sm-event-patch-header>
 
-        <div id="patch-act-panel" role="tabpanel" class="patch-stack">
+        <div
+          id="patch-act-panel"
+          role=${resolvedAll.length > 0 ? 'tabpanel' : 'region'}
+          aria-label=${panelLabel}
+          class="patch-stack"
+        >
           ${
             sheet.acts.length === 0
               ? renderPatchEmptyState(canEditPatch, {
@@ -432,12 +453,12 @@ export class SmEventPatchTab extends LitElement {
         sheet,
         activeResolved,
         models,
-        categories: this.resolvedOfflineBundle?.categories ?? s.categories,
+        categories: cachedBundle?.categories ?? s.categories,
         units,
         signalTypes: s.signalTypes,
         nextChannel,
         canSyncPackList,
-        offlineMode: s.offlineMode,
+        offlineMode: effectiveOffline,
         isAdmin: s.user?.role === 'admin',
         deviceModalOpen: this.deviceModalOpen,
         editingDevice: this.editingDevice,

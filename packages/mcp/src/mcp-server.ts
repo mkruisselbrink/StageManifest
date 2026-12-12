@@ -4,7 +4,7 @@
 /**
  * Model Context Protocol (MCP) stdio server exposing StageManifest catalog
  * search, taxonomy/schema lookup, AI enrichment proposal submission, manual &
- * datasheet attachment upload, event readiness, and RF overview tools.
+ * datasheet attachment upload, event readiness, event patch sheet, and RF overview tools.
  */
 
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';

@@ -121,9 +121,9 @@ export function getDeviceChannelCapabilities(
       null;
     const stageInputConnectors = [...stageInSet];
     const stageReturnConnectors = [...stageRetSet];
+    const hasBuiltInLength = (inter.lengthFt ?? 0) > 0 || (inter.lengthM ?? 0) > 0;
     const hasFixedBuiltInTrunk =
-      isFlyingCatTails ||
-      (!isNetworkTrunk && (inter.lengthFt ?? 0) > 0 && trunkEnd.form === 'flying');
+      isFlyingCatTails || (!isNetworkTrunk && hasBuiltInLength && trunkEnd.form === 'flying');
 
     return {
       maxInputs: sendCount > 0 ? sendCount : null,
@@ -136,8 +136,7 @@ export function getDeviceChannelCapabilities(
       stageReturnConnectors,
       upstreamTrunkConnector: trunkConn,
       upstreamTrunkSignal: trunkSig,
-      isTrunkLinkDevice:
-        isNetworkTrunk && !isFlyingCatTails && (inter.lengthFt === 0 || inter.lengthFt === null),
+      isTrunkLinkDevice: isNetworkTrunk && !isFlyingCatTails && !hasBuiltInLength,
       hasFixedBuiltInTrunk,
     };
   }
@@ -347,6 +346,13 @@ export function resolveInputSignalChain(
   };
 }
 
+function parseTrailingPositiveInt(label: string): number | null {
+  const m = /(\d+)\s*$/.exec(label.trim());
+  if (!m?.[1]) return null;
+  const n = Number(m[1]);
+  return Number.isInteger(n) && n >= 1 ? n : null;
+}
+
 /**
  * Resolves the ordered signal chain for an `EventOutputPatch` (Console Out -> Stagebox/Return -> Destination).
  */
@@ -355,7 +361,11 @@ export function resolveOutputSignalChain(
   devicesById: ReadonlyMap<string, EventPatchDevice>,
 ): ResolvedPatchChain {
   const hops: ResolvedPatchHop[] = [];
-  const portLabel = patch.mixerOutputLabel || `Out ${patch.outputNumber}`;
+  const trimmedLabel = patch.mixerOutputLabel.trim();
+  const portLabel = trimmedLabel || `Out ${patch.outputNumber}`;
+  // Derive per-mixer output index from numbered port labels (e.g. "Amp Ch 1" -> 1) so
+  // multi-mixer events don't compare act-wide outputNumber against secondary amp capacity.
+  const derivedMixerCh = trimmedLabel ? parseTrailingPositiveInt(trimmedLabel) : patch.outputNumber;
 
   if (patch.routingHops.items.length > 0) {
     const explicitHops: ResolvedPatchHop[] = [];
@@ -378,16 +388,20 @@ export function resolveOutputSignalChain(
           deviceId: mDev.id,
           deviceLabel: mDev.label,
           role: mDev.role,
-          channel: patch.outputNumber,
+          channel: derivedMixerCh,
           portLabel,
         });
       }
     }
     hops.push(...explicitHops);
+    const firstMixerCh = firstMixer
+      ? (firstMixer.channel ??
+        (firstMixer.portLabel ? parseTrailingPositiveInt(firstMixer.portLabel) : null))
+      : derivedMixerCh;
     return {
       hops,
       mixerDeviceId: firstMixer?.deviceId ?? patch.mixerDeviceId,
-      mixerChannel: firstMixer?.channel ?? patch.outputNumber,
+      mixerChannel: firstMixerCh,
       hasCycle: false,
       summary: formatHopSummary(hops),
     };
@@ -434,7 +448,7 @@ export function resolveOutputSignalChain(
         deviceId: mDev.id,
         deviceLabel: mDev.label,
         role: mDev.role,
-        channel: patch.outputNumber,
+        channel: derivedMixerCh,
         portLabel,
       });
     }
@@ -444,7 +458,7 @@ export function resolveOutputSignalChain(
   return {
     hops,
     mixerDeviceId: discoveredMixerId,
-    mixerChannel: patch.outputNumber,
+    mixerChannel: derivedMixerCh,
     hasCycle,
     summary: formatHopSummary(hops),
   };

@@ -31,6 +31,36 @@ import { readValidatedJsonBody } from '../http/validation.js';
 import { persistMaterializedSnapshot, registerEventItemsRoutes } from './event-items-routes.js';
 import { cloneEventPatchData } from './event-patch-loader.js';
 
+function parseEventWindow(raw: {
+  startAt: string;
+  endAt: string;
+  loadOutAt: string | null;
+  returnAt: string | null;
+}): { startAt: string; endAt: string; loadOutAt: string | null; returnAt: string | null } {
+  let startAt: string;
+  let endAt: string;
+  let loadOutAt: string | null = null;
+  let returnAt: string | null = null;
+  try {
+    startAt = normalizeInstant(raw.startAt);
+    endAt = normalizeInstant(raw.endAt);
+    if (raw.loadOutAt) loadOutAt = normalizeInstant(raw.loadOutAt);
+    if (raw.returnAt) returnAt = normalizeInstant(raw.returnAt);
+  } catch {
+    throw new HttpError(400, 'invalid_input', 'Invalid ISO-8601 timestamp on event.');
+  }
+  if (endAt <= startAt) {
+    throw new HttpError(400, 'invalid_input', 'Event end time must be after start time.');
+  }
+  if (loadOutAt && loadOutAt > startAt) {
+    throw new HttpError(400, 'invalid_input', 'Load-out time cannot be after event start time.');
+  }
+  if (returnAt && returnAt < endAt) {
+    throw new HttpError(400, 'invalid_input', 'Return time cannot be earlier than event end time.');
+  }
+  return { startAt, endAt, loadOutAt, returnAt };
+}
+
 /** Registers event CRUD, duplication, lifecycle transitions, items, assignments, and overrides. */
 export function registerEventRoutes(app: AppHono): void {
   const canRead = requireAuthMiddleware('events:read');
@@ -82,17 +112,12 @@ export function registerEventRoutes(app: AppHono): void {
     const principal = requireAuth(c, 'events:plan_write');
     const db = c.get('db');
     const body = await readValidatedJsonBody(c, CreateEventSchema);
-    let startIso: string;
-    let endIso: string;
-    try {
-      startIso = normalizeInstant(body.startAt);
-      endIso = normalizeInstant(body.endAt);
-    } catch {
-      throw new HttpError(400, 'invalid_input', 'Invalid event startAt or endAt timestamp.');
-    }
-    if (endIso <= startIso) {
-      throw new HttpError(400, 'invalid_input', 'Event end time must be after start time.');
-    }
+    const win = parseEventWindow({
+      startAt: body.startAt,
+      endAt: body.endAt,
+      loadOutAt: body.loadOutAt ?? null,
+      returnAt: body.returnAt ?? null,
+    });
     const id = createId();
     const now = new Date().toISOString();
     const created = db.orm
@@ -106,10 +131,10 @@ export function registerEventRoutes(app: AppHono): void {
         client: body.client,
         contactName: body.contactName,
         contactPhone: body.contactPhone,
-        startAt: startIso,
-        endAt: endIso,
-        loadOutAt: body.loadOutAt ? normalizeInstant(body.loadOutAt) : null,
-        returnAt: body.returnAt ? normalizeInstant(body.returnAt) : null,
+        startAt: win.startAt,
+        endAt: win.endAt,
+        loadOutAt: win.loadOutAt,
+        returnAt: win.returnAt,
         status: 'planned',
         notes: body.notes,
         crewNotes: body.crewNotes,
@@ -164,11 +189,12 @@ export function registerEventRoutes(app: AppHono): void {
       }
     }
 
-    const nextStart = body.startAt ? normalizeInstant(body.startAt) : existing.startAt;
-    const nextEnd = body.endAt ? normalizeInstant(body.endAt) : existing.endAt;
-    if (nextEnd <= nextStart) {
-      throw new HttpError(400, 'invalid_input', 'Event end time must be after start time.');
-    }
+    const win = parseEventWindow({
+      startAt: body.startAt ?? existing.startAt,
+      endAt: body.endAt ?? existing.endAt,
+      loadOutAt: body.loadOutAt !== undefined ? body.loadOutAt : existing.loadOutAt,
+      returnAt: body.returnAt !== undefined ? body.returnAt : existing.returnAt,
+    });
 
     const updated = db.orm
       .update(events)
@@ -180,20 +206,10 @@ export function registerEventRoutes(app: AppHono): void {
         client: body.client !== undefined ? body.client : existing.client,
         contactName: body.contactName !== undefined ? body.contactName : existing.contactName,
         contactPhone: body.contactPhone !== undefined ? body.contactPhone : existing.contactPhone,
-        startAt: nextStart,
-        endAt: nextEnd,
-        loadOutAt:
-          body.loadOutAt !== undefined
-            ? body.loadOutAt
-              ? normalizeInstant(body.loadOutAt)
-              : null
-            : existing.loadOutAt,
-        returnAt:
-          body.returnAt !== undefined
-            ? body.returnAt
-              ? normalizeInstant(body.returnAt)
-              : null
-            : existing.returnAt,
+        startAt: win.startAt,
+        endAt: win.endAt,
+        loadOutAt: win.loadOutAt,
+        returnAt: win.returnAt,
         notes: body.notes !== undefined ? body.notes : existing.notes,
         crewNotes: body.crewNotes !== undefined ? body.crewNotes : existing.crewNotes,
         updatedAt: new Date().toISOString(),
@@ -242,8 +258,8 @@ export function registerEventRoutes(app: AppHono): void {
     } catch {
       throw new HttpError(400, 'invalid_input', 'Invalid ISO-8601 date for duplicated event.');
     }
-    if (nextEndAt < nextStartAt) {
-      throw new HttpError(400, 'invalid_input', 'Event endAt cannot be earlier than startAt.');
+    if (nextEndAt <= nextStartAt) {
+      throw new HttpError(400, 'invalid_input', 'Event end time must be after start time.');
     }
     const datesChanged = nextStartAt !== src.startAt || nextEndAt !== src.endAt;
     const created = db.orm.transaction((tx) => {

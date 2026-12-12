@@ -116,8 +116,10 @@ export function buildFestivalChangeoverMatrix(
 
       for (const r of resolved) {
         const matches = r.inputs.filter((i) => i.patch.channelNumber === ch);
-        const eff = matches[0] ?? null;
+        const activeMatches = matches.filter((m) => m.isActive);
+        const eff = activeMatches[0] ?? matches[0] ?? null;
         if (!eff) {
+          if (refInput && r.act.id !== refEntry?.act.id) hasAnyChange = true;
           cellsByActId[r.act.id] = {
             actId: r.act.id,
             status: 'empty',
@@ -127,7 +129,7 @@ export function buildFestivalChangeoverMatrix(
           };
           continue;
         }
-        const extraActive = matches.slice(1).filter((m) => m.isActive);
+        const extraActive = activeMatches.slice(1);
         const gearName = eff.patch.gearModelId
           ? (modelsById.get(eff.patch.gearModelId)?.name ?? '')
           : '';
@@ -234,8 +236,10 @@ export function buildFestivalChangeoverMatrix(
 
       for (const r of resolved) {
         const matches = r.outputs.filter((o) => o.patch.outputNumber === outNum);
-        const eff = matches[0] ?? null;
+        const activeMatches = matches.filter((m) => m.isActive);
+        const eff = activeMatches[0] ?? matches[0] ?? null;
         if (!eff) {
+          if (refOut && r.act.id !== refEntry?.act.id) hasAnyChange = true;
           cellsByActId[r.act.id] = {
             actId: r.act.id,
             status: 'empty',
@@ -245,11 +249,18 @@ export function buildFestivalChangeoverMatrix(
           };
           continue;
         }
-        const extraActive = matches.slice(1).filter((m) => m.isActive);
+        const extraActive = activeMatches.slice(1);
         const destModelName = eff.patch.destinationModelId
           ? (modelsById.get(eff.patch.destinationModelId)?.name ?? '')
           : '';
-        const detail = [eff.patch.destinationLabel, destModelName].filter(Boolean).join(' · ');
+        const destOwnerSuffix =
+          eff.patch.destinationOwner !== 'ours' ? ` (${eff.patch.destinationOwner})` : '';
+        const destDisplay = destModelName
+          ? `${destModelName}${destOwnerSuffix}`
+          : eff.patch.destinationOwner !== 'ours'
+            ? eff.patch.destinationOwner
+            : '';
+        const detail = [eff.patch.destinationLabel, destDisplay].filter(Boolean).join(' · ');
         const route = eff.chain.hops.length > 0 ? eff.chain.summary : '';
         const baseLabel = eff.patch.busName || `Out ${outNum}`;
         const label =

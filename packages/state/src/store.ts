@@ -340,11 +340,18 @@ export class AppStateStore {
   }
 
   /** Re-downloads and updates an already-pinned offline event bundle if still pinned and online. */
-  public async refreshPinnedEvent(eventId: string): Promise<OfflineEventBundle | null> {
+  public async refreshPinnedEvent(
+    eventId: string,
+    onCacheAttachmentUrls?: (urls: readonly string[]) => Promise<void>,
+  ): Promise<OfflineEventBundle | null> {
     if (this.state.offlineMode || !this.state.pinnedEventIds.includes(eventId)) return null;
     try {
       const bundle = await this.client.getOfflineEventBundle(eventId);
       await this.offline.saveEventBundle(bundle);
+      if (onCacheAttachmentUrls) {
+        const urls = bundle.attachments.map((a) => this.client.attachmentFileUrl(a.id));
+        await onCacheAttachmentUrls(urls);
+      }
       return bundle;
     } catch {
       return null;

@@ -1012,4 +1012,187 @@ describe('Cross-act peak rollup, shared stands, validation & Two-Tier Cable Read
       3,
     );
   });
+
+  it('avoids permanent+flex double-counting, fails isReady on unmet trunks & estimated runs, allows multi-mixer numbered outputs, and handles TRS + dropped/replaced matrix slots', () => {
+    const trsSynth = makeModel('m-synth', 'Stage Synth TRS', {
+      categoryId: 'cat-mics',
+      ports: {
+        schemaVersion: 1,
+        items: [
+          { direction: 'out', connector: 'trs-6.35-f', signal: 'audio-analog-mic-line', count: 2 },
+        ],
+      },
+    });
+    const dualPortMixer = makeModel('m-dual-mix', 'Hybrid Mixer XLR+TRS', {
+      categoryId: 'cat-mixers',
+      specs: { ...emptyModelSpecs(), preampCount: 8, outputCount: 4 },
+      ports: {
+        schemaVersion: 1,
+        items: [
+          { direction: 'in', connector: 'xlr-3f', signal: 'audio-analog-mic-line', count: 4 },
+          { direction: 'in', connector: 'trs-6.35-f', signal: 'audio-analog-mic-line', count: 4 },
+          { direction: 'out', connector: 'xlr-3m', signal: 'audio-analog-mic-line', count: 4 },
+        ],
+      },
+    });
+    const trs25 = makeModel('m-trs25', 'TRS Cable 25 ft', {
+      categoryId: 'cat-cables',
+      specs: {
+        ...emptyModelSpecs(),
+        interconnect: {
+          lengthFt: 25,
+          lengthM: 7.62,
+          signalTypes: ['audio-analog-mic-line'],
+          endA: { form: 'flying', connectors: [{ connectorType: 'trs-6.35-m', count: 1 }] },
+          endB: { form: 'flying', connectors: [{ connectorType: 'trs-6.35-m', count: 1 }] },
+        },
+      },
+    });
+    const smallAmp = makeModel('m-small-amp', '4-Ch Monitor Amp', {
+      categoryId: 'cat-mixers',
+      specs: { ...emptyModelSpecs(), outputCount: 4 },
+      ports: {
+        schemaVersion: 1,
+        items: [
+          { direction: 'out', connector: 'xlr-3m', signal: 'audio-analog-mic-line', count: 4 },
+        ],
+      },
+    });
+    const models = [...ALL_MODELS, trsSynth, dualPortMixer, trs25, smallAmp];
+
+    // 1. Permanent (15ft) + Act1 flex (25ft) + Act2 flex (15ft) with 1 packed 25ft XLR -> true peak delta = 1 (not 2!)
+    const a1 = makeAct('a1', 'Act 1', { sortOrder: 1 });
+    const a2 = makeAct('a2', 'Act 2', { sortOrder: 2 });
+    const dMix = makeDevice('d-mix', 'mixer', 'FOH Hybrid', dualPortMixer.id);
+    const dAmp = makeDevice('d-amp', 'mixer', 'Monitor Amp', smallAmp.id);
+    const dDx = makeDevice('d-dx', 'stagebox', 'DX168', STAGEBOX_MODEL.id, {
+      upstreamDeviceId: dMix.id,
+      upstreamStartChannel: 1,
+      trunkLengthFt: 100,
+    });
+    const inputs: EventInputPatch[] = [
+      makeInput('p1', a1.id, 1, 'Dedicated Vox', {
+        gearModelId: SM58_MODEL.id,
+        mixerDeviceId: dMix.id,
+        mixerChannel: 1,
+        changeoverMode: 'dedicated_prewired',
+        cableLengthFt: 15,
+      }),
+      makeInput('f1', a1.id, 2, 'Act 1 Lead', {
+        gearModelId: SM58_MODEL.id,
+        mixerDeviceId: dMix.id,
+        mixerChannel: 2,
+        cableLengthFt: 25,
+      }),
+      makeInput('f2', a2.id, 2, 'Act 2 Lead', {
+        gearModelId: SM58_MODEL.id,
+        mixerDeviceId: dMix.id,
+        mixerChannel: 2,
+        cableLengthFt: 15,
+      }),
+      // Multi-port mixer TRS input matches packed TRS cable (not forced to xlr-3f!)
+      makeInput('t1', a1.id, 3, 'Keys TRS', {
+        gearModelId: trsSynth.id,
+        mixerDeviceId: dMix.id,
+        mixerChannel: 5,
+        cableLengthFt: 25,
+      }),
+      // Estimated-length input run (cableLengthFt: null)
+      makeInput('e1', a2.id, 4, 'Guest Vox Est', {
+        gearModelId: SM58_MODEL.id,
+        mixerDeviceId: dMix.id,
+        mixerChannel: 4,
+        cableLengthFt: null,
+      }),
+    ];
+    // Output 5 on 4-output Monitor Amp labeled "Amp Ch 1" must NOT false-positive mixer_output_overflow
+    const outputs: EventOutputPatch[] = [
+      makeOutput('o5', a1.id, 5, 'Mon 5', {
+        mixerDeviceId: dAmp.id,
+        mixerOutputLabel: 'Amp Ch 1',
+        cableLengthFt: 0,
+      }),
+    ];
+    const rollup = computeEventPatchRollup({
+      event: EVENT,
+      acts: [a1, a2],
+      devices: [dMix, dAmp, dDx],
+      inputPatches: inputs,
+      outputPatches: outputs,
+      eventItems: [makeEventItem('ei-x', XLR_25_MODEL.id, 1), makeEventItem('ei-t', trs25.id, 1)],
+      assignments: [],
+      containerOverrides: [],
+      categories: CATEGORIES,
+      models,
+      units: [],
+      bulkStock: [
+        makeBulk('b-x', XLR_25_MODEL.id, 10),
+        makeBulk('b-t', trs25.id, 4),
+        makeBulk('b-c', CAT6_100_MODEL.id, 2),
+      ],
+    });
+    // Act 2 has 3 simultaneous XLR runs (p1 + f2 + e1) vs 1 packed -> delta = 2; Act 1 has 2 vs 1 -> delta = 1; peak = 2 (no cross-act double count)
+    expect(rollup.cableDemand.find((c) => c.modelId === XLR_25_MODEL.id)?.quantityToAdd).toBe(2);
+    // TRS run on dual-port mixer matched the packed TRS cable cleanly
+    const trsRun = rollup.cableRuns.find((r) => r.patchId === 't1')!;
+    expect(trsRun.packedMatch.status).toBe('ok');
+    expect(trsRun.packedMatch.matchedModelId).toBe(trs25.id);
+    // Unmet trunk (shielded-cat6) causes solveEventReadiness isReady = false even when no model has a legacy shielded-cat6 requirement
+    expect(rollup.supersededCableShortfallKinds).toContain('shielded-cat6');
+    const readiness = solveEventReadiness({
+      event: EVENT,
+      eventItems: [],
+      assignments: [],
+      waivers: [],
+      containerOverrides: [],
+      models,
+      units: [],
+      bulkStock: [],
+      supersededRequirementKinds: new Set(rollup.supersededCableRequirementKinds),
+      supersededShortfalls: new Set(rollup.supersededCableShortfallKinds),
+    });
+    expect(readiness.isReady).toBe(false);
+
+    const issues = validateEventPatches({
+      acts: [a1, a2],
+      devices: [dMix, dAmp, dDx],
+      inputPatches: inputs,
+      outputPatches: outputs,
+      models,
+      rollup,
+    });
+    expect(issues.filter((i) => i.code === 'mixer_output_overflow')).toHaveLength(0);
+    expect(issues.filter((i) => i.code === 'connector_mismatch')).toHaveLength(0);
+
+    // 2. Changeover matrix flags dropped channels (present in Act 1, absent in Act 2) and prefers active guest over unused_base
+    const modelsById = new Map(models.map((m) => [m.id, m]));
+    const matrix = buildFestivalChangeoverMatrix(
+      [a1, a2],
+      [dMix, dAmp],
+      inputs,
+      outputs,
+      modelsById,
+    );
+    const ch3Row = matrix.inputRows.find((r) => r.slotNumber === 3)!;
+    expect(ch3Row.hasAnyChange).toBe(true);
+    expect(ch3Row.cellsByActId[a2.id]?.status).toBe('empty');
+
+    const baseAct = makeAct('b0', 'Festival Base', { actKind: 'festival_base', sortOrder: 0 });
+    const baseIn = makeInput('bi1', baseAct.id, 1, 'House Vox', { gearModelId: SM58_MODEL.id });
+    const actWithUnusedAndGuest: EventInputPatch[] = [
+      baseIn,
+      makeInput('ov1', a1.id, 1, 'House Vox', { basePatchId: baseIn.id, overrideAction: 'unused' }),
+      makeInput('g1', a1.id, 1, 'Guest Brass', { gearModelId: SM58_MODEL.id, sortOrder: 9 }),
+    ];
+    const m2 = buildFestivalChangeoverMatrix(
+      [baseAct, a1],
+      [],
+      actWithUnusedAndGuest,
+      [],
+      modelsById,
+    );
+    const cell = m2.inputRows[0]!.cellsByActId[a1.id]!;
+    expect(cell.label).toBe('Guest Brass');
+    expect(cell.changes).not.toContain('Duplicate Slot');
+  });
 });

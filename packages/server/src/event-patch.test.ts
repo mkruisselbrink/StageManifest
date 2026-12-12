@@ -270,7 +270,8 @@ describe('Event Patch Lists REST API & Integrations', () => {
       },
     );
     expect(outRes.status).toBe(201);
-    expect(outRes.json<{ patches: EventOutputPatch[] }>().patches).toHaveLength(2);
+    const outRows = outRes.json<{ patches: EventOutputPatch[] }>().patches;
+    expect(outRows).toHaveLength(2);
 
     // 6. Create Act 1 + Clone into Act 2 (verifying sharedStandWithPatchId remapping)
     const act1 = (
@@ -401,6 +402,12 @@ describe('Event Patch Lists REST API & Integrations', () => {
       ['DELETE', `/api/events/${eventId}/acts/${act1.id}/inputs/${act1Pair[0]!.id}`, undefined],
       ['POST', `/api/events/${eventId}/acts/${act1.id}/outputs`, { busName: 'X' }],
       [
+        'PATCH',
+        `/api/events/${eventId}/acts/${baseAct.id}/outputs/${outRows[0]!.id}`,
+        { notes: 'X' },
+      ],
+      ['DELETE', `/api/events/${eventId}/acts/${baseAct.id}/outputs/${outRows[0]!.id}`, undefined],
+      [
         'POST',
         `/api/events/${eventId}/patch-rollup/sync`,
         { items: [{ modelId: standModelId, quantityToAdd: 1 }] },
@@ -412,6 +419,29 @@ describe('Event Patch Lists REST API & Integrations', () => {
       });
       expect(r.status).toBe(403);
     }
+
+    // Reject combining Festival Base overrides with stereoPair or batch count > 1, and invalid event dates return 400
+    expect(
+      (
+        await dispatch(handle, 'POST', `/api/events/${eventId}/acts/${act1.id}/inputs`, {
+          headers: adminHeaders,
+          json: {
+            sourceName: 'Bad',
+            stereoPair: true,
+            basePatchId: stereoRows[0]!.id,
+            overrideAction: 'replace',
+          },
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await dispatch(handle, 'PATCH', `/api/events/${eventId}`, {
+          headers: adminHeaders,
+          json: { loadOutAt: 'not-a-date' },
+        })
+      ).status,
+    ).toBe(400);
 
     // 8. Sync checked rollup items into Event Pack List
     const syncRes = await dispatch(handle, 'POST', `/api/events/${eventId}/patch-rollup/sync`, {
@@ -456,7 +486,21 @@ describe('Event Patch Lists REST API & Integrations', () => {
     expect(bundle.inputPatches.length).toBeGreaterThanOrEqual(6);
     expect(bundle.outputPatches).toHaveLength(2);
 
-    // 11. Duplicate Event clones acts, devices (remapping upstream), and patches (remapping shared stand)
+    // 11. Duplicate Event clones acts, devices (remapping upstream), and patches (remapping shared stand & basePatchId)
+    const baseOvBeforeDup = await dispatch(
+      handle,
+      'POST',
+      `/api/events/${eventId}/acts/${act2.id}/inputs`,
+      {
+        headers: adminHeaders,
+        json: {
+          basePatchId: stereoRows[0]!.id,
+          overrideAction: 'replace',
+          sourceName: 'Headliner Overhead L',
+        },
+      },
+    );
+    expect(baseOvBeforeDup.status).toBe(201);
     const dupEventRes = await dispatch(handle, 'POST', `/api/events/${eventId}/duplicate`, {
       headers: adminHeaders,
       json: { name: 'Civic Festival Night 2' },
@@ -474,6 +518,18 @@ describe('Event Patch Lists REST API & Integrations', () => {
     const dupMix = dupSheet.devices.find((d) => d.role === 'mixer')!;
     expect(dupDx.upstreamDeviceId).toBe(dupMix.id);
     expect(dupDx.upstreamDeviceId).not.toBe(mixerDev.id);
+    const dupBaseAct = dupSheet.acts.find((a) => a.actKind === 'festival_base')!;
+    const dupBaseL = dupSheet.inputPatches.find(
+      (i) => i.actId === dupBaseAct.id && i.channelNumber === 1,
+    )!;
+    const dupBaseR = dupSheet.inputPatches.find(
+      (i) => i.actId === dupBaseAct.id && i.channelNumber === 2,
+    )!;
+    expect(dupBaseR.sharedStandWithPatchId).toBe(dupBaseL.id);
+    expect(dupBaseR.sharedStandWithPatchId).not.toBe(stereoRows[0]!.id);
+    const dupOverride = dupSheet.inputPatches.find((i) => i.overrideAction === 'replace')!;
+    expect(dupOverride.basePatchId).toBe(dupBaseL.id);
+    expect(dupOverride.basePatchId).not.toBe(stereoRows[0]!.id);
 
     // 12. Lifecycle mutability: transition to on_site -> admin CAN edit patch rows, CANNOT sync pack list
     for (const nextStatus of ['packing', 'packed', 'on_site'] as const) {

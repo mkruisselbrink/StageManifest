@@ -340,8 +340,8 @@ export function registerEventPatchRoutes(app: AppHono): void {
             id: nextId,
             actId: nextActId,
             sharedStandWithPatchId: null,
-            basePatchId: srcAct.actKind === 'festival_base' ? null : inp.basePatchId,
-            overrideAction: srcAct.actKind === 'festival_base' ? null : inp.overrideAction,
+            basePatchId: inp.basePatchId,
+            overrideAction: inp.overrideAction,
           })
           .run();
       }
@@ -370,8 +370,8 @@ export function registerEventPatchRoutes(app: AppHono): void {
             ...out,
             id: createId(),
             actId: nextActId,
-            basePatchId: srcAct.actKind === 'festival_base' ? null : out.basePatchId,
-            overrideAction: srcAct.actKind === 'festival_base' ? null : out.overrideAction,
+            basePatchId: out.basePatchId,
+            overrideAction: out.overrideAction,
           })
           .run();
       }

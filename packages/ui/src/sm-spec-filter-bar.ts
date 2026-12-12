@@ -8,6 +8,7 @@
 
 import {
   CATEGORY_SPEC_SCHEMAS,
+  formatStandTypeLabel,
   type ConnectorTypeRecord,
   type ItemModel,
   type SignalTypeRecord,
@@ -171,7 +172,9 @@ export class SmSpecFilterBar extends LitElement {
                 ? v === 'true'
                   ? 'Yes'
                   : 'No'
-                : (FACET_ENUM_LABELS[String(field.key)]?.[v] ?? v),
+                : String(field.key) === 'standType'
+                  ? formatStandTypeLabel(v)
+                  : (FACET_ENUM_LABELS[String(field.key)]?.[v] ?? v),
           })),
       });
     }

@@ -60,6 +60,13 @@ export function registerEventPatchOutputRoutes(app: AppHono): void {
     if (!act) throw new HttpError(404, 'not_found', 'Act not found.');
 
     const body = await readValidatedJsonBody(c, CreateOutputPatchSchema);
+    if (body.stereoPair && (body.basePatchId || body.overrideAction)) {
+      throw new HttpError(
+        400,
+        'invalid_input',
+        'Cannot combine Festival Base override fields with stereoPair.',
+      );
+    }
     const routingHops: VersionedList<PatchRoutingHop> = body.routingHops ?? emptyVersionedList();
     const baseRow = validateOutputPatchRefs(db, event.id, act, {
       mixerDeviceId: body.mixerDeviceId ?? null,

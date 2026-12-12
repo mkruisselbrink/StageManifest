@@ -363,7 +363,7 @@ describe('@stagemanifest/state', () => {
       (await store.offline.loadCatalogSnapshot())?.models[0]?.defaultReplacementCostCents,
     ).toBeNull();
 
-    // Pin and unpin offline event bundle, invoking attachment cache callback
+    // Pin, refresh, and unpin offline event bundle, invoking attachment cache callback
     let cachedUrls: readonly string[] = [];
     await store.pinEventOffline('ev-1', async (urls) => {
       cachedUrls = urls;
@@ -371,6 +371,13 @@ describe('@stagemanifest/state', () => {
     expect(cachedUrls).toEqual(['/api/attachments/att-1/file']);
     expect(store.getSnapshot().pinnedEventIds).toEqual(['ev-1']);
     expect(await store.offline.loadAllEventBundles()).toHaveLength(1);
+
+    let refreshedUrls: readonly string[] = [];
+    const refreshedBundle = await store.refreshPinnedEvent('ev-1', async (urls) => {
+      refreshedUrls = urls;
+    });
+    expect(refreshedBundle?.event.id).toBe('ev-1');
+    expect(refreshedUrls).toEqual(['/api/attachments/att-1/file']);
 
     // Offline -> online reconnect triggers refreshAll
     const hitsBefore = refreshHits;

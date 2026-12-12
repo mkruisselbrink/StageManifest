@@ -430,13 +430,11 @@ export function solveEventReadiness(input: SolveEventReadinessInput): EventReadi
     };
   });
 
-  const supersededShortfallKinds = input.supersededShortfalls
-    ? appliedSupersededKinds.filter((k) => input.supersededShortfalls!.has(k))
-    : [];
+  const hasSupersededShortfalls = (input.supersededShortfalls?.size ?? 0) > 0;
 
   return {
     eventId: input.event.id,
-    isReady: items.every((i) => i.shortfall === 0) && supersededShortfallKinds.length === 0,
+    isReady: items.every((i) => i.shortfall === 0) && !hasSupersededShortfalls,
     items,
     ...(appliedSupersededKinds.length > 0 ? { supersededKinds: appliedSupersededKinds } : {}),
   };

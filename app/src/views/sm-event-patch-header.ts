@@ -138,49 +138,59 @@ export class SmEventPatchHeader extends LitElement {
     return html`
       <div class="patch-stack">
         <div class="act-bar">
-          <div class="act-tablist-wrap">
-            <div role="tablist" aria-label="Event Acts and Changeover Matrix" class="act-tablist">
-              ${this.resolvedAll.map((r, idx) => {
-                const selected = this.selectedView === r.act.id;
-                return html`
-                  <button
-                    type="button"
-                    role="tab"
-                    id="patch-tab-${r.act.id}"
-                    class="act-tab"
-                    tabindex=${selected ? '0' : '-1'}
-                    aria-selected=${String(selected)}
-                    aria-controls="patch-act-panel"
-                    @click=${() => this.emit('sm-select-view', { view: r.act.id })}
-                    @keydown=${(e: KeyboardEvent) => this.handleTabKeydown(e, tabIds, idx)}
+          ${
+            this.resolvedAll.length > 0
+              ? html`<div class="act-tablist-wrap">
+                  <div
+                    role="tablist"
+                    aria-label="Event Acts and Changeover Matrix"
+                    class="act-tablist"
                   >
-                    ${r.act.actKind === 'festival_base' ? `★ ${r.act.name}` : r.act.name}
-                    <span class="act-tab-count"
-                      >(${r.inputs.filter((i) => i.isActive).length})</span
-                    >
-                  </button>
-                `;
-              })}
-              ${
-                this.resolvedAll.length >= 2
-                  ? html`<button
-                      type="button"
-                      role="tab"
-                      id="patch-tab-matrix"
-                      class="act-tab"
-                      tabindex=${this.selectedView === '__matrix__' ? '0' : '-1'}
-                      aria-selected=${String(this.selectedView === '__matrix__')}
-                      aria-controls="patch-act-panel"
-                      @click=${() => this.emit('sm-select-view', { view: '__matrix__' })}
-                      @keydown=${(e: KeyboardEvent) =>
-                        this.handleTabKeydown(e, tabIds, tabIds.length - 1)}
-                    >
-                      Changeover Matrix
-                    </button>`
-                  : ''
-              }
-            </div>
-          </div>
+                    ${this.resolvedAll.map((r, idx) => {
+                      const activeId =
+                        this.selectedView === '__matrix__'
+                          ? ''
+                          : (this.activeResolved?.act.id ?? this.selectedView);
+                      const selected = activeId === r.act.id;
+                      return html`
+                        <button
+                          type="button"
+                          role="tab"
+                          id="patch-tab-${r.act.id}"
+                          class="act-tab"
+                          tabindex=${selected ? '0' : '-1'}
+                          aria-selected=${String(selected)}
+                          @click=${() => this.emit('sm-select-view', { view: r.act.id })}
+                          @keydown=${(e: KeyboardEvent) => this.handleTabKeydown(e, tabIds, idx)}
+                        >
+                          ${r.act.actKind === 'festival_base' ? `★ ${r.act.name}` : r.act.name}
+                          <span class="act-tab-count"
+                            >(${r.inputs.filter((i) => i.isActive).length})</span
+                          >
+                        </button>
+                      `;
+                    })}
+                    ${
+                      this.resolvedAll.length >= 2
+                        ? html`<button
+                            type="button"
+                            role="tab"
+                            id="patch-tab-matrix"
+                            class="act-tab"
+                            tabindex=${this.selectedView === '__matrix__' ? '0' : '-1'}
+                            aria-selected=${String(this.selectedView === '__matrix__')}
+                            @click=${() => this.emit('sm-select-view', { view: '__matrix__' })}
+                            @keydown=${(e: KeyboardEvent) =>
+                              this.handleTabKeydown(e, tabIds, tabIds.length - 1)}
+                          >
+                            Changeover Matrix
+                          </button>`
+                        : ''
+                    }
+                  </div>
+                </div>`
+              : html`<div></div>`
+          }
 
           <div class="act-actions">
             ${
@@ -423,17 +433,31 @@ export class SmEventPatchHeader extends LitElement {
                             )}
                           </ul>
                           ${
-                            hasShortfalls
+                            hasShortfalls || sheet.validation.length > 8
                               ? html`<div
-                                  style="margin-top:0.5rem;display:flex;justify-content:flex-end"
+                                  style="margin-top:0.5rem;display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap"
                                 >
-                                  <button
-                                    type="button"
-                                    class="btn btn-sm"
-                                    @click=${() => this.emit('sm-open-rollup')}
-                                  >
-                                    ${this.canSyncPackList ? 'Open Rollup & Sync →' : 'View Peak Rollup →'}
-                                  </button>
+                                  ${
+                                    sheet.validation.length > 8
+                                      ? html`<span
+                                          style="font-size:0.78rem;color:var(--sm-text-muted)"
+                                        >
+                                          Scroll list to view all ${sheet.validation.length}
+                                          diagnostics
+                                        </span>`
+                                      : html`<span></span>`
+                                  }
+                                  ${
+                                    hasShortfalls
+                                      ? html`<button
+                                          type="button"
+                                          class="btn btn-sm"
+                                          @click=${() => this.emit('sm-open-rollup')}
+                                        >
+                                          ${this.canSyncPackList ? 'Open Rollup & Sync →' : 'View Peak Rollup →'}
+                                        </button>`
+                                      : ''
+                                  }
                                 </div>`
                               : ''
                           }

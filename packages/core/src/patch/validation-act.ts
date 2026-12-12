@@ -5,10 +5,10 @@
  * Per-act input and output patch hardware validation helpers used by `validateEventPatches`.
  */
 
-import { cableMatchesEndpoints, checkConnectorMating } from '../interconnect/matcher.js';
-import type { ConnectorMateStatus, ConnectorTypeRecord } from '../interconnect/types.js';
+import type { ConnectorTypeRecord } from '../interconnect/types.js';
 import type { ItemModel } from '../types/catalog.js';
 import type { ResolvedActPatches } from './effective-patch.js';
+import { checkPatchEndpointCompatibility } from './endpoint-mating.js';
 import {
   getDeviceChannelCapabilities,
   inferModelInputConnector,
@@ -23,44 +23,6 @@ export interface ActValidationContext {
   readonly modelsById: ReadonlyMap<string, ItemModel>;
   readonly connectors: readonly ConnectorTypeRecord[];
   readonly issues: PatchValidationIssue[];
-}
-
-/**
- * Evaluates whether `srcConn` and any connector in `targetConns` mate cleanly (either directly
- * for M→F XLR chains, via a standard symmetric M-to-M cable bridging two female chassis jacks
- * such as NL4 / 1/4" TRS / EtherCON / BNC / TOSLINK, or via an explicit adapter `cableModel`).
- */
-function checkPatchEndpointCompatibility(
-  srcConn: string,
-  targetConns: readonly string[],
-  registry: readonly ConnectorTypeRecord[],
-  explicitCable: ItemModel | undefined,
-): ConnectorMateStatus {
-  let best: ConnectorMateStatus = 'incompatible';
-  for (const dstConn of targetConns) {
-    // 1. Explicit cable model override (e.g. adapter cable)
-    if (explicitCable?.specs.interconnect) {
-      const m = cableMatchesEndpoints(explicitCable.specs.interconnect, srcConn, dstConn, registry);
-      if (m.ok && !m.warn) return 'clean';
-      if (m.ok) best = 'warn';
-    }
-    // 2. Direct asymmetric M→F mating (e.g. xlr-3m -> xlr-3f)
-    const direct = checkConnectorMating(srcConn, dstConn, registry);
-    if (direct === 'clean') return 'clean';
-    if (direct === 'warn') best = 'warn';
-
-    // 3. Standard symmetric male-to-male cable bridging two female chassis jacks
-    for (const plug of registry) {
-      if (plug.gender !== 'male' || plug.family === 'XLR' || plug.family === 'Power AC') continue;
-      const m1 = checkConnectorMating(plug.id, srcConn, registry);
-      if (m1 === 'incompatible') continue;
-      const m2 = checkConnectorMating(plug.id, dstConn, registry);
-      if (m2 === 'incompatible') continue;
-      if (m1 === 'clean' && m2 === 'clean') return 'clean';
-      best = 'warn';
-    }
-  }
-  return best;
 }
 
 /** Validates input collisions, hop capacities/directions, 48V safety, connectors, shared stands, and outputs for one act. */
@@ -260,23 +222,25 @@ export function validateSingleActPatches(ctx: ActValidationContext): void {
           connectors,
           explicitCable,
         );
-        if (mate === 'incompatible') {
+        if (mate.status === 'incompatible') {
           pushActIssue(
             'warning',
             'connector_mismatch',
             'input',
             p.id,
             firstDev?.id ?? null,
-            `${rowLabel}: ${model.name} (${srcConn}) does not mate with ${firstDev?.label ?? 'input'} (${targetConns.join(' / ')}) — verify DI or adapter.`,
+            explicitCable?.specs.interconnect
+              ? `${rowLabel}: selected cable "${explicitCable.name}" does not bridge ${model.name} (${srcConn}) to ${firstDev?.label ?? 'input'} (${targetConns.join(' / ')}).`
+              : `${rowLabel}: ${model.name} (${srcConn}) does not mate with ${firstDev?.label ?? 'input'} (${targetConns.join(' / ')}) — verify DI or adapter.`,
           );
-        } else if (mate === 'warn') {
+        } else if (mate.status === 'warn') {
           pushActIssue(
             'warning',
             'connector_warning',
             'input',
             p.id,
             firstDev?.id ?? null,
-            `${rowLabel}: ${srcConn} ↔ ${targetConns[0]} mates with caveat — check balanced/unbalanced or locking fit.`,
+            `${rowLabel}: ${srcConn} ↔ ${mate.matchedTarget ?? targetConns[0]} mates with caveat — check balanced/unbalanced or locking fit.`,
           );
         }
       }
@@ -377,8 +341,14 @@ export function validateSingleActPatches(ctx: ActValidationContext): void {
     if (effMixerId) {
       outputsPerMixer.set(effMixerId, (outputsPerMixer.get(effMixerId) ?? 0) + 1);
       const mDev = devicesById.get(effMixerId);
-      const outPortKey = (p.mixerOutputLabel.trim() || `Out ${p.outputNumber}`).toLowerCase();
-      const mOutKey = `${effMixerId}:${outPortKey}`;
+      const mixerHop = eff.chain.hops.find((h) => h.deviceId === effMixerId);
+      const outPortLabel =
+        mixerHop?.portLabel?.trim() ||
+        p.mixerOutputLabel.trim() ||
+        (mixerHop?.channel !== null && mixerHop?.channel !== undefined
+          ? `Out ${mixerHop.channel}`
+          : `Out ${p.outputNumber}`);
+      const mOutKey = `${effMixerId}:${outPortLabel.toLowerCase()}`;
       const prevOut = mixerOutSeen.get(mOutKey);
       if (prevOut !== undefined) {
         pushActIssue(
@@ -387,7 +357,7 @@ export function validateSingleActPatches(ctx: ActValidationContext): void {
           'output',
           p.id,
           effMixerId,
-          `${rowLabel} collides with Out ${prevOut} on ${mDev?.label ?? 'Mixer'} ${p.mixerOutputLabel.trim() || `Out ${p.outputNumber}`}.`,
+          `${rowLabel} collides with Out ${prevOut} on ${mDev?.label ?? 'Mixer'} ${outPortLabel}.`,
         );
       } else {
         mixerOutSeen.set(mOutKey, p.outputNumber);
@@ -469,23 +439,25 @@ export function validateSingleActPatches(ctx: ActValidationContext): void {
           connectors,
           explicitCable,
         );
-        if (mate === 'incompatible') {
+        if (mate.status === 'incompatible') {
           pushActIssue(
             'warning',
             'connector_mismatch',
             'output',
             p.id,
             lastDev?.id ?? null,
-            `${rowLabel}: ${lastDev?.label ?? 'output'} (${returnConns.join(' / ')}) does not mate with ${destModel.name} (${dstConn}) — verify adapter/cable.`,
+            explicitCable?.specs.interconnect
+              ? `${rowLabel}: selected cable "${explicitCable.name}" does not bridge ${lastDev?.label ?? 'output'} (${returnConns.join(' / ')}) to ${destModel.name} (${dstConn}).`
+              : `${rowLabel}: ${lastDev?.label ?? 'output'} (${returnConns.join(' / ')}) does not mate with ${destModel.name} (${dstConn}) — verify adapter/cable.`,
           );
-        } else if (mate === 'warn') {
+        } else if (mate.status === 'warn') {
           pushActIssue(
             'warning',
             'connector_warning',
             'output',
             p.id,
             lastDev?.id ?? null,
-            `${rowLabel}: ${returnConns[0]} ↔ ${dstConn} mates with caveat.`,
+            `${rowLabel}: ${mate.matchedTarget ?? returnConns[0]} ↔ ${dstConn} mates with caveat.`,
           );
         }
       }

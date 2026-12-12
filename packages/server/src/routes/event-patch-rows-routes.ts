@@ -80,6 +80,16 @@ export function registerEventPatchRowRoutes(app: AppHono): void {
     if (body.stereoPair && body.count && body.count > 1) {
       throw new HttpError(400, 'invalid_input', 'Cannot combine stereoPair with batch count > 1.');
     }
+    if (
+      (body.stereoPair || (body.count && body.count > 1)) &&
+      (body.basePatchId || body.overrideAction)
+    ) {
+      throw new HttpError(
+        400,
+        'invalid_input',
+        'Cannot combine Festival Base override fields with stereoPair or batch count > 1.',
+      );
+    }
     const routingHops: VersionedList<PatchRoutingHop> = body.routingHops ?? emptyVersionedList();
     const baseRow = validateInputPatchRefs(db, event.id, act, {
       entryDeviceId: body.entryDeviceId ?? null,
@@ -192,7 +202,7 @@ export function registerEventPatchRowRoutes(app: AppHono): void {
                 standOwner: body.standOwner,
                 entryDeviceId: body.entryDeviceId ?? null,
                 entryChannel: body.entryChannel != null ? body.entryChannel + i : null,
-                routingHops: emptyVersionedList(),
+                routingHops: offsetRoutingHops(routingHops, i),
                 mixerDeviceId: body.mixerDeviceId ?? null,
                 mixerChannel: body.mixerChannel != null ? body.mixerChannel + i : null,
                 signalType: body.signalType,

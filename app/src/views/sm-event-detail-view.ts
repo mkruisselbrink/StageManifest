@@ -277,10 +277,12 @@ export class SmEventDetailView extends LitElement {
     }
     const { event } = this.detail;
     const s = this.state;
-    const isAdmin = s.user?.role === 'admin' && !s.offlineMode;
+    const effectiveOffline = s.offlineMode || this.offlineBundle !== null;
+    const isAdmin = s.user?.role === 'admin' && !effectiveOffline;
     const isClosed = event.status === 'returned' || event.status === 'cancelled';
     const canEditPlan = isAdmin && (event.status === 'planned' || event.status === 'packing');
     const isPinned = s.pinnedEventIds.includes(event.id);
+    const printDisabled = this.tab === 'patch' && this.patchSheet === null;
 
     return html`
       <div class="screen-only">
@@ -291,8 +293,9 @@ export class SmEventDetailView extends LitElement {
           isAdmin,
           isClosed,
           canEditPlan,
-          offlineMode: s.offlineMode,
+          offlineMode: effectiveOffline,
           isPinned,
+          printDisabled,
           onBack: () =>
             this.dispatchEvent(
               new CustomEvent('sm-back-events', { bubbles: true, composed: true }),

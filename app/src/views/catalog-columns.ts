@@ -150,7 +150,11 @@ export function getCategorySpecColumns(
       ];
     case 'stand':
       return [
-        { header: 'Type', renderValue: (m) => m.specs.standType ?? '—' },
+        {
+          header: 'Stand Type',
+          renderValue: (m) =>
+            m.specs.standType ? formatSpecValue('standType', m.specs.standType) : '—',
+        },
         { header: 'Height', renderValue: (m) => m.specs.height ?? '—' },
       ];
   }
@@ -172,6 +176,7 @@ export function formatModelSpecChips(m: ItemModel): string[] {
   const chips: string[] = [];
   const s = m.specs;
   if (s.role) chips.push(formatSpecValue('role', s.role));
+  if (s.standType) chips.push(formatSpecValue('standType', s.standType));
   if (s.band) chips.push(`Band ${s.band}`);
   if (s.wirelessType) chips.push(formatSpecValue('wirelessType', s.wirelessType));
   if (s.maxSplDb) chips.push(`${s.maxSplDb} dB`);

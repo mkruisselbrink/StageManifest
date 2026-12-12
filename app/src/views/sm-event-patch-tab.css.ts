@@ -189,7 +189,7 @@ export const eventPatchStyles = css`
     display: flex;
     flex-direction: column;
     gap: 0.35rem;
-    max-height: 220px;
+    max-height: 280px;
     overflow-y: auto;
   }
   .val-item {
@@ -304,6 +304,11 @@ export const eventPatchStyles = css`
     width: 58px;
     text-align: right;
     font-variant-numeric: tabular-nums;
+  }
+  .cell-ch-num {
+    width: 42px;
+    text-align: center;
+    padding: 0.26rem 0.2rem;
   }
   .cell-sub {
     display: flex;
@@ -450,7 +455,8 @@ export const eventPatchStyles = css`
     .act-tab,
     .cell-input,
     .cell-select,
-    .phantom-toggle {
+    .phantom-toggle,
+    button.val-summary {
       min-height: 44px;
     }
     .shared-stand-pill .link-btn {

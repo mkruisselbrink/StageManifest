@@ -180,10 +180,12 @@ function remapRoutingHops(
   if (!hops.items.length) return { schemaVersion: 1, items: [] };
   return {
     schemaVersion: 1,
-    items: hops.items.map((h) => ({
-      ...h,
-      deviceId: deviceMap.get(h.deviceId) ?? h.deviceId,
-    })),
+    items: hops.items
+      .filter((h) => deviceMap.has(h.deviceId))
+      .map((h) => ({
+        ...h,
+        deviceId: deviceMap.get(h.deviceId)!,
+      })),
   };
 }
 

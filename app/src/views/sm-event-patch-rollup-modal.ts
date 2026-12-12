@@ -459,7 +459,7 @@ export class SmEventPatchRollupModal extends LitElement {
                   ${
                     this.syncing
                       ? 'Syncing…'
-                      : `Sync Selected to Event Pack List (${payload.length})`
+                      : `Sync Selected to Event Pack List (${payload.length} ${payload.length === 1 ? 'line' : 'lines'})`
                   }
                 </button>`
               : ''
