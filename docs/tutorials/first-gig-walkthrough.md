@@ -2,9 +2,12 @@
 
 This walkthrough takes you from a fresh StageManifest instance to packing and returning your first gig.
 
-## Step 1: Bootstrap & Import
+## Step 1: Install, Build, Bootstrap & Import
 
 ```bash
+npm ci
+npm run build:app
+
 DATA_DIR=./data npm run cli -- migrate
 DATA_DIR=./data npm run cli -- user create \
   --email engineer@example.com \
@@ -16,11 +19,11 @@ DATA_DIR=./data npm run cli -- user create \
 DATA_DIR=./data npm run cli -- import snipeit /path/to/snipe-it-backup.zip
 ```
 
-Start the server (`npm run server`) and sign in at `http://127.0.0.1:3100`.
+Start the server (`DATA_DIR=./data npm run server`) and sign in at `http://127.0.0.1:3100`.
 
 ## Step 2: Organize Containers & Kits
 
-1. Open **Catalog** and verify your speakers, mixers, racks, and bulk cable pools.
+1. Open **Catalog (Models)** and verify your speakers, mixers, racks, and bulk cable pools.
 2. Open **Containers & Labels** to confirm mounted rack units and attached speaker bags roll up into their parent containers.
 3. Open **Kits → + New Kit** and create a reusable _Acoustic Duo PA_ kit with your main tops, stands, and XLR cables.
 

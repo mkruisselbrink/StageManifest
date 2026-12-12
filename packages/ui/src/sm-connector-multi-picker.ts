@@ -88,6 +88,7 @@ export class SmConnectorMultiPicker extends LitElement {
   private searchQuery = '';
   private open = false;
   private activeIndex = 0;
+  private suppressFocusOpen = false;
 
   private readonly handleDocPointerDown = (e: PointerEvent) => {
     if (!this.open) return;
@@ -204,6 +205,7 @@ export class SmConnectorMultiPicker extends LitElement {
           const targetIdx = Math.min(chipIndex, buttons.length - 1);
           buttons[targetIdx]?.focus();
         } else {
+          this.suppressFocusOpen = true;
           this.renderRoot.querySelector<HTMLInputElement>('#conn-combo')?.focus();
         }
       });
@@ -328,7 +330,13 @@ export class SmConnectorMultiPicker extends LitElement {
             aria-label="Add to ${this.label}"
             placeholder="+ Search &amp; add connector…"
             .value=${this.searchQuery}
-            @focus=${() => this.openDropdown()}
+            @focus=${() => {
+              if (this.suppressFocusOpen) {
+                this.suppressFocusOpen = false;
+                return;
+              }
+              this.openDropdown();
+            }}
             @click=${() => {
               if (!this.open) this.openDropdown();
             }}

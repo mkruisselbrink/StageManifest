@@ -269,7 +269,7 @@ export class SmEventDetailView extends LitElement {
                       event.eventKind === 'gig'
                         ? html`
                             ${
-                              !isClosed
+                              canEditPlan
                                 ? html`<label class="btn btn-sm file-trigger">
                                     Import WSS
                                     <input

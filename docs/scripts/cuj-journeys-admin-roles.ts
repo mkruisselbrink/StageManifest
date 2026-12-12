@@ -27,6 +27,9 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
     .getByRole('button', { name: /RF Overview/ })
     .click();
   await page.getByRole('heading', { name: /RF/ }).waitFor();
+  await expect(page.getByText('Sennheiser EW-D', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/Unmatched Mic \(RX 1 \/ TX 0\)/).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Courtyard Jazz Quartet' })).toBeVisible();
   await snap('cuj10-rf');
 
   await nav()
@@ -34,6 +37,7 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
     .click();
   await page.getByRole('heading', { name: /Maintenance & Issues/ }).waitFor();
   await expect(page.getByRole('button', { name: 'Open (2)' })).toHaveClass(/btn-primary/);
+  await expect(page.getByRole('button', { name: 'Courtyard Jazz Quartet' })).toBeVisible();
   await snap('cuj10-issues');
 
   // Click Resolve on 00002 -> opens Resolve Issue modal with pre-checked 'Also mark unit Available'
@@ -195,6 +199,7 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByRole('heading', { name: 'Inventory Dashboard' }).waitFor();
   await expect(nav().getByRole('button', { name: 'Valuation' })).toHaveCount(0);
+  await expect(page.getByText(/Resolved issue:/)).toBeVisible();
   await snap('cuj12-crew-dashboard');
 
   await page.goto(`${baseUrl}/valuation`);
@@ -265,14 +270,17 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
-  // Assert >= 44px touch targets on primary mobile controls (topbar, pack buttons, nav drawer)
+  // Assert >= 44x44px touch targets on primary mobile controls (topbar, pack buttons, combobox, nav drawer)
   for (const locator of [
     page.getByRole('button', { name: 'Open navigation menu' }),
+    page.getByRole('button', { name: 'StageManifest', exact: true }),
     page.getByRole('button', { name: 'Search or scan asset tag' }),
     page.getByRole('button', { name: 'Mark Packed' }),
     page.locator('sm-event-pack-units .item-row button.btn-sm').first(),
+    page.locator('sm-event-pack-units .combo-icon-btn').first(),
   ]) {
     const box = await locator.boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   }
   // Verify compact mobile search toggle expands global scanner cleanly
@@ -282,6 +290,11 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
 
   await page.getByRole('button', { name: 'Open navigation menu' }).click();
   await page.locator('dialog#mobile-nav-drawer[open]').waitFor();
+  const drawerCloseBox = await page
+    .getByRole('button', { name: 'Close navigation menu' })
+    .boundingBox();
+  expect(drawerCloseBox?.width ?? 0).toBeGreaterThanOrEqual(44);
+  expect(drawerCloseBox?.height ?? 0).toBeGreaterThanOrEqual(44);
   const drawerBtnBox = await page
     .locator('dialog#mobile-nav-drawer[open] .nav-btn')
     .first()
@@ -305,6 +318,7 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
   await page.getByLabel('Theme').selectOption('dark');
   await nav().getByRole('button', { name: 'Dashboard' }).click();
   await page.getByRole('heading', { name: 'Inventory Dashboard' }).waitFor();
+  await expect(page.getByText(/Opened info issue:/)).toBeVisible();
   await snap('cuj12-dark-mode');
 
   await nav()
@@ -328,4 +342,11 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
       .locator('sm-event-pack-units .item-row', { hasText: '00012' })
       .getByRole('button', { name: '✓ Packed' }),
   ).toBeVisible();
+  const overrideRow = db.get<{ action: string; summary: string }>(
+    `SELECT action, summary FROM activity_logs
+     WHERE action = 'override_pack' AND entity_type = 'event' AND entity_id = 'evt-jazz'
+     ORDER BY created_at DESC LIMIT 1`,
+  );
+  expect(overrideRow?.action).toBe('override_pack');
+  expect(overrideRow?.summary).toContain('00012');
 }

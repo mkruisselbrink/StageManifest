@@ -279,7 +279,7 @@ export class SmModelDetailView extends LitElement {
                       : ''
                   }
                   ${
-                    model.trackingMode === 'serialized'
+                    !model.archivedAt && model.trackingMode === 'serialized'
                       ? html`<button
                           type="button"
                           class="btn btn-sm"
@@ -379,10 +379,10 @@ export class SmModelDetailView extends LitElement {
                     this.isDirty = false;
                   })}
                 @sm-model-saved=${async () => {
-                  this.editing = false;
-                  this.isDirty = false;
                   await this.store.refreshAll();
                   await this.loadModel();
+                  this.editing = false;
+                  this.isDirty = false;
                 }}
               ></sm-model-overview-tab>
             `
@@ -412,10 +412,10 @@ export class SmModelDetailView extends LitElement {
                         this.isDirty = false;
                       })}
                     @sm-model-saved=${async () => {
-                      this.editing = false;
-                      this.isDirty = false;
                       await this.store.refreshAll();
                       await this.loadModel();
+                      this.editing = false;
+                      this.isDirty = false;
                     }}
                   ></sm-model-specs-tab>
                 `

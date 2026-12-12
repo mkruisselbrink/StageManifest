@@ -49,6 +49,7 @@ export abstract class SmComboboxBase extends LitElement {
   protected query = '';
   protected activeIndex = 0;
   protected editingText = false;
+  private suppressFocusOpen = false;
 
   private readonly handleDocPointerDown = (e: PointerEvent) => {
     if (!this.open) return;
@@ -244,6 +245,10 @@ export abstract class SmComboboxBase extends LitElement {
             @focus=${(e: FocusEvent) => {
               this.editingText = false;
               this.query = '';
+              if (this.suppressFocusOpen) {
+                this.suppressFocusOpen = false;
+                return;
+              }
               this.openDropdown();
               const inp = e.target as HTMLInputElement;
               requestAnimationFrame(() => {
@@ -274,7 +279,11 @@ export abstract class SmComboboxBase extends LitElement {
                     @mousedown=${(e: Event) => e.preventDefault()}
                     @click=${() => {
                       this.selectValue('');
-                      this.renderRoot.querySelector<HTMLInputElement>('#combo-input')?.focus();
+                      const inp = this.renderRoot.querySelector<HTMLInputElement>('#combo-input');
+                      if (inp && this.shadowRoot?.activeElement !== inp) {
+                        this.suppressFocusOpen = true;
+                        inp.focus();
+                      }
                     }}
                   >
                     ✕

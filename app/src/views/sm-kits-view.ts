@@ -116,14 +116,17 @@ export class SmKitsView extends LitElement {
       };
       if (this.editingKitId) {
         await this.store.client.updateKit(this.editingKitId, payload);
+        await this.store.refreshAll();
+        this.showModal = false;
+        this.editingKitId = null;
         this.emitToast(`Updated kit "${payload.name}"`, 'success');
       } else {
         await this.store.client.createKit(payload);
+        await this.store.refreshAll();
+        this.showModal = false;
+        this.editingKitId = null;
         this.emitToast(`Created kit "${payload.name}"`, 'success');
       }
-      this.showModal = false;
-      this.editingKitId = null;
-      await this.store.refreshAll();
     } catch (err) {
       this.emitToast(err instanceof Error ? err.message : 'Failed to save kit', 'error');
     } finally {

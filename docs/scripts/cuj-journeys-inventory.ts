@@ -423,6 +423,11 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.getByRole('button', { name: 'Save Changes' }).click();
   await page.getByRole('heading', { name: 'Edit Gear Kit' }).waitFor({ state: 'hidden' });
   await expect(page.getByRole('button', { name: 'Pin: 00005' })).toBeVisible();
+  expect(
+    db.get<{ pinned_unit_id: string | null }>(
+      `SELECT pinned_unit_id FROM kit_items WHERE kit_id = 'kit-acoustic' AND model_id = 'mod-sq5'`,
+    )?.pinned_unit_id,
+  ).toBe('u-sq5');
 
   await page.getByRole('button', { name: '+ New Kit' }).click();
   await page.getByRole('heading', { name: 'Create Gear Kit' }).waitFor();

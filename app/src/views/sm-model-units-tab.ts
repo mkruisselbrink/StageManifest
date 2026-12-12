@@ -94,7 +94,7 @@ export class SmModelUnitsTab extends LitElement {
             >
             <div style="display:flex;gap:0.4rem">
               ${
-                this.isAdmin
+                this.isAdmin && !this.model.archivedAt
                   ? html`<button
                       type="button"
                       class="btn btn-primary btn-sm"

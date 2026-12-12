@@ -8,7 +8,7 @@ Regenerate and verify all **65** Retina screenshots and programmatic assertions 
 npm run build:app && npm run docs:cujs
 ```
 
-> **Note on Non-Visual Automated Coverage:** Offline `401` cache preservation / cold-offline launch hydration is verified directly in `@stagemanifest/state` unit tests (`npx vitest run --project @stagemanifest/state`), and server-side assignment/return/tracking-lock/RBAC/closed-event/reparenting/enrichment/pack-guard invariants have dedicated API integration tests in `packages/server/src/event-guards.test.ts`, `packages/server/src/round3-invariants.test.ts`, `packages/server/src/round4-invariants.test.ts`, and `packages/server/src/round5-invariants.test.ts`.
+> **Note on Non-Visual Automated Coverage:** Offline `401` cache preservation / cold-offline launch hydration is verified directly in `@stagemanifest/state` unit tests (`npx vitest run --project @stagemanifest/state`), and server-side assignment/return/tracking-lock/RBAC/closed-event/reparenting/enrichment/pack-guard invariants have dedicated API integration tests in `packages/server/src/event-guards.test.ts`, `packages/server/src/round3-invariants.test.ts`, `packages/server/src/round4-invariants.test.ts`, `packages/server/src/round5-invariants.test.ts`, and `packages/server/src/round6-invariants.test.ts`.
 
 - Round 1 UX improvements (implemented & verified): [../design/ux-improvement-plan.md](../design/ux-improvement-plan.md)
 - Round 2 UX & workflow improvements (implemented & verified): [../design/ux-improvement-plan-round2.md](../design/ux-improvement-plan-round2.md)
@@ -72,7 +72,7 @@ npm run build:app && npm run docs:cujs
 
 ## CUJ-4 — Defining & Stocking Cables, Snakes & Bulk/Consumable Stock (`/models/:id`, `/bulk`)
 
-1. Clicking **Edit Model** on **AV Specs & Readiness** opens the unified `<sm-interconnect-editor>` (single preferred-unit length input with secondary metric/imperial hint, **Coiled cable** checkbox updating the summary live, domain-grouped Signal Type chips, `Flying` vs `Chassis` ends, and sticky top **Cancel** / **Save Specs & Rules** bar).
+1. Clicking **Edit Model** on **AV Specs & Readiness** opens the unified `<sm-interconnect-editor>` (single preferred-unit length input with secondary metric/imperial hint, **Coiled cable** checkbox updating the summary live, domain-grouped Signal Type chips, **Cable / Fanout (flying lead)** vs **Box / Panel (chassis mount)** ends, and sticky top **Cancel** / **Save Specs & Rules** bar).
 2. Saving exits edit mode on **AV Specs & Readiness** with a top-right non-blocking toast, and switching to **Overview** confirms the persisted `30 ft coiled` interconnect summary.
 3. **Bulk & Consumables** (`/bulk`) shows clickable model links, multi-pool model totals (`Model total: 16 across 2 pools`), humanized `Bulk` and `Consumable` (`Black Gaffer Tape 2"`) badges, inline direct quantity inputs + `−1` / `+1`, **+ Add / Adjust Stock Pool** modal (live existing-pool detection with **Add (`+`)** vs **Set exact (`=`)** toggle and `"12 → 14"` preview), and validated **Transfer Stock** modal (source summary banner + segmented destination picker, submitted and verified live).
 

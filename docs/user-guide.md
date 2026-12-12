@@ -4,7 +4,7 @@ StageManifest is a self-hosted AV equipment inventory, event pack-list, and exac
 
 ## 1. Inventory Dashboard
 
-Signing in lands on the **Inventory Dashboard** (`/`), summarizing total Assets, Models, Categories, Bulk Items, Active Events, and Open Issues alongside a keyboard-accessible sortable **Categories Overview** table (with humanized spec schema badges), **Upcoming Events** (formatted in the configured `INSTANCE_TIMEZONE`), and **Recent Activity** (including status transitions and bulk stock write-offs). Click any category row to drill straight into filtered Models or Assets.
+Signing in lands on the **Inventory Dashboard** (`/`), summarizing total **Assets (Units)**, **Models**, **Categories**, **Bulk & Consumables**, **Active Events**, and **Open Issues** alongside a keyboard-accessible sortable **Categories Overview** table (with humanized spec schema badges), **Upcoming Events** (formatted in the configured `INSTANCE_TIMEZONE`), and **Recent Activity** (including status transitions and bulk stock write-offs). Click any category row to drill straight into filtered Models or Assets.
 
 On phones and narrow tablets (`<= 820px`), the left sidebar collapses into a compact 1-row sticky topbar (`☰ Menu`, `StageManifest`, and an expandable `🔍` Search/Scan toggle) with user identity and **Sign out** inside the native slide-over navigation drawer.
 

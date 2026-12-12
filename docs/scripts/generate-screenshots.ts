@@ -183,6 +183,8 @@ try {
 
   await page.getByRole('button', { name: '+ Add Unit' }).first().click();
   await page.getByRole('heading', { name: 'Add Serialized Unit' }).waitFor();
+  await page.locator('sm-modal[open] input[placeholder*="00021"]').waitFor();
+  await page.locator('sm-modal[open] input[placeholder*="00021"]').waitFor();
   await page.screenshot({ path: path.join(outDir, 'add-unit-modal.png') });
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
 

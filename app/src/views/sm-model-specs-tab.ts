@@ -74,11 +74,13 @@ export class SmModelSpecsTab extends LitElement {
 
   protected override willUpdate(changed: Map<string, unknown>): void {
     const enteringEdit = !this.wasEditing && this.editing;
+    const exitingEdit = this.wasEditing && !this.editing;
     this.wasEditing = this.editing;
     if (
       this.model &&
       (this.model.id !== this.loadedModelId ||
         enteringEdit ||
+        exitingEdit ||
         (!this.editing && changed.has('model')))
     ) {
       this.loadedModelId = this.model.id;
