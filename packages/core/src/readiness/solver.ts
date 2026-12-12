@@ -30,7 +30,7 @@ export interface ReadinessCandidateModel {
   readonly modelName: string;
   readonly capacityPerUnit: number;
   readonly availableQuantity: number;
-  /** Additional requirements introduced per 1 unit if this candidate is added (R3). */
+  /** Additional requirements introduced per 1 unit if this candidate is added. */
   readonly introducesRequirements: readonly {
     readonly kind: string;
     readonly label: string;

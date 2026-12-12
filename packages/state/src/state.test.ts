@@ -237,4 +237,143 @@ describe('@stagemanifest/state', () => {
     await expect(client.getMe()).rejects.toThrow('Expired');
     expect(unauthorizedCount).toBe(1);
   });
+
+  it('supports login, refreshAll, offline event pinning/unpinning, online reconnect, and logout error handling', async () => {
+    const model = makeModelWithCost();
+    const archivedModel = { ...model, id: 'm2', archivedAt: '2026-03-01T00:00:00.000Z' };
+    let refreshHits = 0;
+    let logoutStatus = 204;
+
+    const fakeFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      const json = (body: unknown, status = 200) =>
+        new Response(JSON.stringify(body), {
+          status,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      if (url.endsWith('/api/auth/login')) {
+        return json({
+          user: { id: 'u1', email: 'admin@example.com', name: 'Admin', role: 'admin' },
+        });
+      }
+      if (url.endsWith('/api/auth/logout')) {
+        return logoutStatus === 204
+          ? new Response(null, { status: 204 })
+          : json({ error: { code: 'csrf_failed', message: 'Forbidden' } }, logoutStatus);
+      }
+      if (url.includes('/api/categories')) {
+        refreshHits++;
+        return json({ categories: [] });
+      }
+      if (url.includes('/api/manufacturers')) return json({ manufacturers: [] });
+      if (url.includes('/api/suppliers')) return json({ suppliers: [] });
+      if (url.includes('/api/locations')) return json({ locations: [] });
+      if (url.includes('/api/signal-types')) return json({ signalTypes: [] });
+      if (url.includes('/api/connector-types')) return json({ connectorTypes: [] });
+      if (url.includes('/api/models')) return json({ models: [model, archivedModel] });
+      if (url.includes('/api/units')) return json({ units: [] });
+      if (url.includes('/api/bulk-stock')) return json({ bulkStock: [] });
+      if (url.includes('/api/kits')) return json({ kits: [], kitItems: [] });
+      if (url.includes('/api/issues')) return json({ issues: [] });
+      if (url.includes('/api/events')) return json({ events: [] });
+      if (url.includes('/api/offline/event-bundle/ev-1')) {
+        return json({
+          syncedAt: '2026-06-01T00:00:00.000Z',
+          event: {
+            id: 'ev-1',
+            name: 'Pinned Show',
+            eventKind: 'gig',
+            venue: 'Hall',
+            address: '',
+            client: '',
+            contactName: '',
+            contactPhone: '',
+            startAt: '2026-06-10T18:00:00.000Z',
+            endAt: '2026-06-10T23:00:00.000Z',
+            loadOutAt: null,
+            returnAt: null,
+            status: 'planned',
+            packingSnapshotAt: null,
+            notes: '',
+            crewNotes: '',
+            createdAt: '2026-06-01T00:00:00.000Z',
+            updatedAt: '2026-06-01T00:00:00.000Z',
+          },
+          items: [],
+          assignments: [],
+          containerOverrides: [],
+          waivers: [],
+          models: [model],
+          units: [],
+          categories: [],
+          attachments: [
+            {
+              id: 'att-1',
+              entityType: 'model',
+              entityId: 'm1',
+              kind: 'manual_pdf',
+              filename: 'manual.pdf',
+              mimeType: 'application/pdf',
+              byteSize: 123,
+              sha256: 'abc',
+              sourceUrl: null,
+              createdAt: '2026-06-01T00:00:00.000Z',
+            },
+          ],
+        });
+      }
+      return json({});
+    };
+
+    const store = new AppStateStore({ fetchImpl: fakeFetch, offlineMode: 'memory' });
+    let updates = 0;
+    const unsub = store.subscribe(() => {
+      updates++;
+    });
+    store.setUnitSystem('metric');
+    store.setTheme('dark');
+    expect(store.getSnapshot().unitSystem).toBe('metric');
+    expect(store.getSnapshot().theme).toBe('dark');
+    expect(updates).toBeGreaterThanOrEqual(2);
+
+    await store.login('admin@example.com', 'pass');
+    expect(store.getSnapshot().authenticated).toBe(true);
+    expect(store.getSnapshot().models).toHaveLength(1);
+    expect(store.getSnapshot().allModels).toHaveLength(2);
+    expect(
+      (await store.offline.loadCatalogSnapshot())?.models[0]?.defaultReplacementCostCents,
+    ).toBeNull();
+
+    // Pin and unpin offline event bundle, invoking attachment cache callback
+    let cachedUrls: readonly string[] = [];
+    await store.pinEventOffline('ev-1', async (urls) => {
+      cachedUrls = urls;
+    });
+    expect(cachedUrls).toEqual(['/api/attachments/att-1/file']);
+    expect(store.getSnapshot().pinnedEventIds).toEqual(['ev-1']);
+    expect(await store.offline.loadAllEventBundles()).toHaveLength(1);
+
+    // Offline -> online reconnect triggers refreshAll
+    const hitsBefore = refreshHits;
+    store.setOnline(false);
+    expect(store.getSnapshot().offlineMode).toBe(true);
+    store.setOnline(true);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(store.getSnapshot().offlineMode).toBe(false);
+    expect(refreshHits).toBeGreaterThan(hitsBefore);
+
+    await store.unpinEventOffline('ev-1');
+    expect(store.getSnapshot().pinnedEventIds).toEqual([]);
+    expect(await store.offline.loadEventBundle('ev-1')).toBeNull();
+
+    // Non-401 logout error surfaces without wiping local state
+    logoutStatus = 403;
+    await expect(store.logout()).rejects.toBeInstanceOf(ApiError);
+    expect(store.getSnapshot().authenticated).toBe(true);
+
+    logoutStatus = 204;
+    await store.logout();
+    expect(store.getSnapshot().authenticated).toBe(false);
+    unsub();
+  });
 });
