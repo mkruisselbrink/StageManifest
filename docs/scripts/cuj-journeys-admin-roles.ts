@@ -84,7 +84,13 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
   const spkCatRow = page.locator('tr', { hasText: 'Speakers' });
   await spkCatRow.getByRole('button', { name: 'Edit' }).click();
   await page.getByRole('heading', { name: 'Edit Category' }).waitFor();
-  await catModal.getByRole('button', { name: '+ Add Port' }).click();
+  await catModal.getByRole('button', { name: '+ Add Port', exact: true }).click();
+  await catModal.getByRole('combobox', { name: 'Signal Type', exact: true }).click();
+  await catModal
+    .getByRole('listbox', { name: 'Signal Type' })
+    .getByRole('option', { name: /Analog Mic \/ Line \(Balanced\)/ })
+    .click();
+  await catModal.getByRole('button', { name: 'Add Port', exact: true }).click();
   const applyBtn = catModal.getByRole('button', { name: 'Apply to 1 model with no ports' });
   await expect(applyBtn).toBeVisible();
   await snap('cuj11-taxonomy-category-edit');

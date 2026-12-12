@@ -8,6 +8,7 @@
 
 import {
   formatCents,
+  formatPortLabel,
   formatWeight,
   getPortSignals,
   type EnrichmentDiffResult,
@@ -76,7 +77,8 @@ function formatPortListValue(
       const sigs = getPortSignals(p)
         .map((id) => signalLabels.get(id) ?? id)
         .join(', ');
-      const labelPart = p.label ? `${p.label} · ` : '';
+      const formattedLabel = formatPortLabel(p);
+      const labelPart = formattedLabel ? `${formattedLabel} · ` : '';
       return `${p.count}× ${dir} · ${labelPart}${conn}${sigs ? ` · ${sigs}` : ''}`;
     })
     .join('; ');

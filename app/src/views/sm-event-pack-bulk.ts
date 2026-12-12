@@ -154,7 +154,7 @@ export class SmEventPackBulk extends LitElement {
                         <select
                           class="select"
                           aria-label="Source stock pool for ${m?.name ?? it.modelId}"
-                          style="width:auto;max-width:300px;padding:0.2rem 0.45rem;font-size:0.8rem"
+                          style="width:auto;max-width:300px;padding:0.2rem 2.1rem 0.2rem 0.5rem;font-size:0.8rem"
                           .value=${it.sourceBulkStockId ?? ''}
                           @change=${(e: Event) =>
                             void this.updateBulkItem(it.id, {

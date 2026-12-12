@@ -40,6 +40,8 @@ export {
   type WirelessType,
 } from './types/specs.js';
 export {
+  expandPortNames,
+  formatPortLabel,
   getPortSignals,
   type InternalProvision,
   type ModelCapability,
@@ -234,6 +236,8 @@ export type {
 export { DEFAULT_CONNECTOR_TYPES, DEFAULT_SIGNAL_TYPES } from './interconnect/defaults.js';
 export {
   SIGNAL_CONNECTOR_RULES,
+  filterCompatibleSecondarySignals,
+  getCompatibleAdditionalSignals,
   getCompatibleConnectorTypes,
   getCounterpartConnector,
   getDefaultCableEndsForSignals,

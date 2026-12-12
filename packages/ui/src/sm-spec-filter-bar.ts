@@ -43,7 +43,7 @@ const filterBarCss = css`
   }
   .facet select {
     min-width: 115px;
-    padding: 0.25rem 0.45rem;
+    padding: 0.25rem 2.1rem 0.25rem 0.5rem;
     font-size: 0.8rem;
   }
 `;

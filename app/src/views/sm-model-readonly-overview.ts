@@ -11,6 +11,7 @@ import {
   CATEGORY_SPEC_SCHEMAS,
   deriveInterconnectCapabilities,
   formatCents,
+  formatPortLabel,
   formatWeight,
   getRequirementLabel,
   WSS_BUILTIN_SPEAKERS,
@@ -246,7 +247,8 @@ export class SmModelReadonlyOverview extends LitElement {
                                       : p.direction === 'out'
                                         ? 'Out'
                                         : 'Bidir';
-                                  const namePart = p.label ? `${p.label} · ` : '';
+                                  const formattedName = formatPortLabel(p);
+                                  const namePart = formattedName ? `${formattedName} · ` : '';
                                   return html`<span class="badge"
                                     >${p.count}× ${namePart}${connLabel} (${dirLabel})</span
                                   >`;

@@ -100,11 +100,19 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.getByRole('button', { name: 'Save & Configure →' }).click();
   await page.getByRole('heading', { name: 'Shure Beta 52A Kick Mic' }).waitFor();
   await expect(page.getByRole('button', { name: 'Save Specs & Rules' }).first()).toBeVisible();
-  // Verify Microphones category default port (1x Output Mic Out XLR 3-pin Male) was automatically pre-seeded
-  // and that signal-first smart direction -> connector gender flipping works in the Add Port controls
+  // Verify Microphones category default port (1x Output Mic Out XLR 3-pin Male) was automatically pre-seeded,
+  // editor starts collapsed, Edit works in-place, and + Add Port restricts secondary signals to compatible jacks
   const portPanel = page.locator('sm-model-ports-panel');
   await portPanel.scrollIntoViewIfNeeded();
   await expect(portPanel.getByText('Mic Out', { exact: true })).toBeVisible();
+  await expect(portPanel.getByLabel('Direction', { exact: true })).toHaveCount(0);
+
+  // Edit existing port in-place and verify direction -> connector auto-flip
+  await portPanel.getByRole('button', { name: 'Edit Mic Out port' }).click();
+  await expect(portPanel.getByRole('combobox', { name: 'Connector', exact: true })).toHaveValue(
+    'XLR 3-pin Male',
+  );
+  await portPanel.getByLabel('Direction', { exact: true }).selectOption('in');
   await expect(portPanel.getByRole('combobox', { name: 'Connector', exact: true })).toHaveValue(
     'XLR 3-pin Female',
   );
@@ -112,7 +120,32 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await expect(portPanel.getByRole('combobox', { name: 'Connector', exact: true })).toHaveValue(
     'XLR 3-pin Male',
   );
+  await portPanel.getByRole('button', { name: 'Save Port', exact: true }).click();
+  await expect(portPanel.getByLabel('Direction', { exact: true })).toHaveCount(0);
+
+  // Open compact + Add Port editor, verify strict compatible secondary signals + numbered bank preview
+  await portPanel.getByRole('button', { name: '+ Add Port', exact: true }).click();
+  await portPanel.getByRole('combobox', { name: 'Signal Type', exact: true }).click();
+  await portPanel
+    .getByRole('listbox', { name: 'Signal Type' })
+    .getByRole('option', { name: /Analog Mic \/ Line \(Balanced\)/ })
+    .click();
+  await expect(portPanel.getByRole('combobox', { name: 'Connector', exact: true })).toHaveValue(
+    'XLR 3-pin Female',
+  );
+  const extraSigSelect = portPanel.getByLabel('Also carries compatible signal', { exact: true });
+  await expect(extraSigSelect.locator('option[value="video-hdmi"]')).toHaveCount(0);
+  await extraSigSelect.selectOption('audio-analog-inst');
+  await expect(portPanel.getByRole('combobox', { name: 'Connector', exact: true })).toHaveValue(
+    'XLR / 1/4" Combo Jack',
+  );
+  await portPanel.getByLabel('Qty', { exact: true }).fill('4');
+  await portPanel.getByLabel('Start #', { exact: true }).fill('5');
+  await portPanel.getByLabel('Port Name / Prefix (optional)', { exact: true }).fill('In');
+  await expect(portPanel.getByText('Channels: In 5, In 6, In 7, In 8')).toBeVisible();
+  await portPanel.getByRole('button', { name: 'Add Port', exact: true }).scrollIntoViewIfNeeded();
   await snap('cuj03-model-ports-editor');
+  await portPanel.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.getByRole('button', { name: 'Save Specs & Rules' }).first().click();
   await page.getByRole('button', { name: 'Edit Model' }).waitFor();
 

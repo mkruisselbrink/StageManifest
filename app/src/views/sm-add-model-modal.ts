@@ -9,6 +9,7 @@
  */
 
 import {
+  formatPortLabel,
   JSON_SCHEMA_VERSION,
   suggestInterconnectModelName,
   type InterconnectSpec,
@@ -253,7 +254,8 @@ export class SmAddModelModal extends LitElement {
     const defaultPortsSummary = catDefaultPorts
       .map((p) => {
         const conn = connById.get(p.connector) ?? p.connector;
-        return p.label ? `${p.count}× ${p.label} (${conn})` : `${p.count}× ${conn}`;
+        const formatted = formatPortLabel(p);
+        return formatted ? `${p.count}× ${formatted} (${conn})` : `${p.count}× ${conn}`;
       })
       .join(', ');
 

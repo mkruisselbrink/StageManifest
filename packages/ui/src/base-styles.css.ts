@@ -159,9 +159,17 @@ export const baseControlStyles = css`
     padding: 0.5rem 0.7rem;
     border-radius: var(--sm-radius-sm);
     border: 1px solid var(--sm-control-border);
-    background: var(--sm-surface);
+    background-color: var(--sm-surface);
     color: var(--sm-text);
     min-height: 36px;
+  }
+  .select {
+    appearance: none;
+    padding-right: 2.25rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%2364748b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 12px 12px;
   }
   .input:focus,
   .select:focus,
@@ -174,7 +182,7 @@ export const baseControlStyles = css`
   .textarea:disabled {
     opacity: 0.65;
     cursor: not-allowed;
-    background: var(--sm-surface-raised);
+    background-color: var(--sm-surface-raised);
   }
 
   .card {

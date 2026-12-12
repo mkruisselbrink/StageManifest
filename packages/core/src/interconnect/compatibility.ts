@@ -6,8 +6,8 @@
  * pairs, opposite-end gender mirroring, and hardware I/O port defaults.
  */
 
-import { DEFAULT_CONNECTOR_TYPES } from './defaults.js';
-import type { CableEndForm, ConnectorTypeRecord } from './types.js';
+import { DEFAULT_CONNECTOR_TYPES, DEFAULT_SIGNAL_TYPES } from './defaults.js';
+import type { CableEndForm, ConnectorTypeRecord, SignalTypeRecord } from './types.js';
 
 /** Compatibility and default connector profile for one built-in signal type. */
 export interface SignalConnectorRule {
@@ -363,6 +363,81 @@ export function getCompatibleConnectorTypes(
   }
 
   return allConnectors.filter((c) => matchedIds.has(c.id) || !c.isBuiltin);
+}
+
+/**
+ * Returns every signal type in `allSignals` (excluding `selectedSignals`) that shares
+ * at least one compatible physical connector with ALL currently selected signals.
+ * User-defined custom signals without built-in rules remain unrestricted.
+ */
+export function getCompatibleAdditionalSignals(
+  selectedSignals: readonly string[],
+  allSignals: readonly SignalTypeRecord[] = DEFAULT_SIGNAL_TYPES,
+  allConnectors: readonly ConnectorTypeRecord[] = DEFAULT_CONNECTOR_TYPES,
+): readonly SignalTypeRecord[] {
+  if (selectedSignals.length === 0) return [];
+  const selectedSet = new Set(selectedSignals);
+  const availableConnIds = new Set(allConnectors.map((c) => c.id));
+
+  let common: Set<string> | null = null;
+  for (const sig of selectedSignals) {
+    const rule = SIGNAL_CONNECTOR_RULES[sig];
+    if (!rule) continue;
+    const allowed = rule.compatibleConnectors.filter(
+      (id) => availableConnIds.size === 0 || availableConnIds.has(id),
+    );
+    if (common === null) {
+      common = new Set(allowed);
+    } else {
+      const prev: Set<string> = common;
+      common = new Set(allowed.filter((id) => prev.has(id)));
+    }
+  }
+
+  return allSignals.filter((st) => {
+    if (selectedSet.has(st.id)) return false;
+    if (common === null) return true;
+    const rule = SIGNAL_CONNECTOR_RULES[st.id];
+    if (!rule) return true;
+    return rule.compatibleConnectors.some((id) => common.has(id));
+  });
+}
+
+/**
+ * Keeps only those `secondarySignals` that remain mutually connector-compatible
+ * with `primarySignal` on a single physical hardware jack.
+ */
+export function filterCompatibleSecondarySignals(
+  primarySignal: string,
+  secondarySignals: readonly string[],
+  allConnectors: readonly ConnectorTypeRecord[] = DEFAULT_CONNECTOR_TYPES,
+): readonly string[] {
+  if (!primarySignal) return [];
+  const availableConnIds = new Set(allConnectors.map((c) => c.id));
+  const primaryRule = SIGNAL_CONNECTOR_RULES[primarySignal];
+  let common: Set<string> | null = primaryRule
+    ? new Set(
+        primaryRule.compatibleConnectors.filter(
+          (id) => availableConnIds.size === 0 || availableConnIds.has(id),
+        ),
+      )
+    : null;
+
+  const kept: string[] = [];
+  for (const sig of secondarySignals) {
+    if (!sig || sig === primarySignal || kept.includes(sig)) continue;
+    const rule = SIGNAL_CONNECTOR_RULES[sig];
+    if (!rule || common === null) {
+      kept.push(sig);
+      continue;
+    }
+    const nextCommon = new Set(rule.compatibleConnectors.filter((id) => common!.has(id)));
+    if (nextCommon.size > 0) {
+      common = nextCommon;
+      kept.push(sig);
+    }
+  }
+  return kept;
 }
 
 /** Returns the smart default `(endA, endB)` connector pair for the chosen signal types. */

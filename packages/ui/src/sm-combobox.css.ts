@@ -18,26 +18,31 @@ export const comboboxStyles = css`
   }
   .combo-input {
     width: 100%;
-    padding-right: 1.9rem;
+    padding-right: 2.3rem;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .combo-input.has-clear {
-    padding-right: 3.1rem;
+    padding-right: 3.75rem;
   }
   .combo-actions {
     position: absolute;
-    right: 0.35rem;
+    right: 0.4rem;
     display: inline-flex;
     align-items: center;
-    gap: 0.15rem;
+    gap: 0.1rem;
   }
   .combo-icon-btn {
     background: none;
     border: none;
     color: var(--sm-text-muted);
     cursor: pointer;
-    padding: 0.15rem 0.3rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
     border-radius: 4px;
     font: inherit;
     font-size: 0.8rem;
@@ -111,6 +116,8 @@ export const comboboxStyles = css`
       gap: 0;
     }
     .combo-icon-btn {
+      width: 44px;
+      height: 44px;
       min-width: 44px;
       min-height: 44px;
       display: inline-flex;
