@@ -13,6 +13,7 @@ import {
   type SpecCustomValue,
   type SpecSchemaKey,
   type SpeakerRole,
+  type StandType,
   type VersionedList,
   type WirelessType,
 } from '../types/specs.js';
@@ -49,6 +50,53 @@ export const WIRELESS_TYPES: readonly WirelessType[] = [
   'capsule',
   'other',
 ];
+
+/** Canonical stand & mount vocabulary shared between `Stands` catalog models and Event Patch Lists. */
+export const STAND_TYPES: readonly StandType[] = [
+  'tall_boom',
+  'short_boom',
+  'extra_tall',
+  'straight',
+  'low_kick',
+  'clip_clamp',
+  'desktop',
+  'stereo_bar',
+  'speaker',
+  'laptop',
+];
+
+/** Mic/stage stand subset offered first on Event Patch List input rows. */
+export const MIC_STAND_TYPES: readonly StandType[] = [
+  'tall_boom',
+  'short_boom',
+  'extra_tall',
+  'straight',
+  'low_kick',
+  'clip_clamp',
+  'desktop',
+];
+
+/** Human-readable display labels for `StandType` and patch stand tokens. */
+export const STAND_TYPE_LABELS: Readonly<Record<StandType | 'none' | 'custom', string>> = {
+  none: 'None / Handheld',
+  tall_boom: 'Tall Boom',
+  short_boom: 'Short Boom',
+  extra_tall: 'Extra-Tall / Light Stand',
+  straight: 'Straight / Round-Base',
+  low_kick: 'Low / Kick',
+  clip_clamp: 'Clip / Rim Clamp',
+  desktop: 'Desktop / Table',
+  stereo_bar: 'Stereo Bar / Dual Mount',
+  speaker: 'Speaker Stand / Pole',
+  laptop: 'Laptop / Utility Stand',
+  custom: 'Custom',
+};
+
+/** Formats a `StandType` (or `'none'`/`'custom'`/freeform) value into a friendly label. */
+export function formatStandTypeLabel(raw: string | null | undefined): string {
+  if (!raw) return '—';
+  return (STAND_TYPE_LABELS as Record<string, string>)[raw] ?? raw;
+}
 
 /** Canonical registry of all 9 AV category schemas and their filterable facets. */
 export const CATEGORY_SPEC_SCHEMAS: Readonly<Record<SpecSchemaKey, CategorySpecSchema>> = {
@@ -181,7 +229,13 @@ export const CATEGORY_SPEC_SCHEMAS: Readonly<Record<SpecSchemaKey, CategorySpecS
     key: 'stand',
     label: 'Stands',
     fields: [
-      { key: 'standType', label: 'Stand Type', valueType: 'string', facetable: true },
+      {
+        key: 'standType',
+        label: 'Stand Type',
+        valueType: 'string',
+        facetable: true,
+        allowedValues: STAND_TYPES,
+      },
       { key: 'height', label: 'Height', valueType: 'string', facetable: false },
     ],
   },

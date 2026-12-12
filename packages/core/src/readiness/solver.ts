@@ -59,6 +59,8 @@ export interface EventReadinessReport {
   readonly eventId: string;
   readonly isReady: boolean;
   readonly items: readonly RequirementReadinessItem[];
+  /** Legacy cable requirement kinds superseded by exact Patch List cable runs (Two-Tier Readiness). */
+  readonly supersededKinds?: readonly string[];
 }
 
 /** Inputs required by `solveEventReadiness`. */
@@ -73,6 +75,8 @@ export interface SolveEventReadinessInput {
   readonly bulkStock: readonly BulkStock[];
   /** Optional pre-computed available inventory counts by `modelId` during this event window. */
   readonly availableQuantityByModelId?: ReadonlyMap<string, number>;
+  /** Optional cable requirement kinds superseded by explicit Patch List runs (Two-Tier Readiness). */
+  readonly supersededRequirementKinds?: ReadonlySet<string>;
 }
 
 interface EffectiveGearEntry {
@@ -315,7 +319,13 @@ export function solveEventReadiness(input: SolveEventReadinessInput): EventReadi
     );
   }
 
-  const allKinds = Array.from(rawNeededByKind.keys()).sort();
+  const superseded = input.supersededRequirementKinds ?? new Set<string>();
+  const allKinds = Array.from(rawNeededByKind.keys())
+    .filter((k) => !superseded.has(k))
+    .sort();
+  const appliedSupersededKinds = Array.from(rawNeededByKind.keys())
+    .filter((k) => superseded.has(k))
+    .sort();
   const demandNodes: FlowDemandNode[] = allKinds.map((kind) => {
     const raw = rawNeededByKind.get(kind) ?? 0;
     const internal = internalByKind.get(kind) ?? 0;
@@ -422,5 +432,6 @@ export function solveEventReadiness(input: SolveEventReadinessInput): EventReadi
     eventId: input.event.id,
     isReady: items.every((i) => i.shortfall === 0),
     items,
+    ...(appliedSupersededKinds.length > 0 ? { supersededKinds: appliedSupersededKinds } : {}),
   };
 }

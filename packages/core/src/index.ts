@@ -35,6 +35,7 @@ export {
   type SpecCustomValue,
   type SpecSchemaKey,
   type SpeakerRole,
+  type StandType,
   type UnitSpecOverrides,
   type VersionedList,
   type WirelessType,
@@ -94,8 +95,12 @@ export type {
 
 export {
   CATEGORY_SPEC_SCHEMAS,
+  MIC_STAND_TYPES,
   SPEAKER_ROLES,
+  STAND_TYPES,
+  STAND_TYPE_LABELS,
   WIRELESS_TYPES,
+  formatStandTypeLabel,
   getDefaultPortsForSchema,
   normalizeBand,
   normalizeSystemFamily,
@@ -265,3 +270,51 @@ export {
   type CableRunMatchStatus,
   type InventoryCableSupply,
 } from './interconnect/matcher.js';
+
+export type {
+  ChangeoverCellStatus,
+  ChangeoverMatrixCell,
+  ChangeoverMatrixRow,
+  EffectiveInputPatch,
+  EffectiveOutputPatch,
+  EffectivePatchOrigin,
+  EventAct,
+  EventActKind,
+  EventInputPatch,
+  EventOutputPatch,
+  EventPatchDevice,
+  EventPatchDeviceRole,
+  EventPatchRollup,
+  EventPatchSheetPayload,
+  FestivalChangeoverMatrix,
+  PatchCableRunResult,
+  PatchChangeoverMode,
+  PatchGearDemandItem,
+  PatchGearOwner,
+  PatchOverrideAction,
+  PatchRoutingHop,
+  PatchStandDemandItem,
+  PatchStandType,
+  PatchValidationCode,
+  PatchValidationIssue,
+  PatchValidationSeverity,
+  ResolvedPatchChain,
+  ResolvedPatchHop,
+} from './patch/types.js';
+export {
+  getDeviceChannelCapabilities,
+  inferModelInputConnector,
+  inferModelOutputConnector,
+  resolveInputSignalChain,
+  resolveOutputSignalChain,
+  signalTypeToReadinessKind,
+  type DeviceChannelCapabilities,
+} from './patch/routing.js';
+export {
+  formatPatchStandDisplay,
+  resolveEffectiveActPatches,
+  type ResolvedActPatches,
+} from './patch/effective-patch.js';
+export { buildFestivalChangeoverMatrix } from './patch/changeover-matrix.js';
+export { computeEventPatchRollup, type ComputeEventPatchRollupInput } from './patch/rollup.js';
+export { validateEventPatches, type ValidateEventPatchesInput } from './patch/validation.js';

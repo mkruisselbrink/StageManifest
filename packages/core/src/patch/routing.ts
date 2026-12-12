@@ -1,0 +1,416 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * Multi-hop signal chain resolution, device channel/port capability inspection,
+ * connector inference, and Two-Tier Cable Readiness requirement-kind mapping.
+ */
+
+import type { ItemModel } from '../types/catalog.js';
+import { expandPortNames } from '../types/requirements.js';
+import type {
+  EventInputPatch,
+  EventOutputPatch,
+  EventPatchDevice,
+  ResolvedPatchChain,
+  ResolvedPatchHop,
+} from './types.js';
+
+const NETWORK_CONNECTORS = new Set(['ethercon-f', 'ethercon-m', 'rj45-f', 'rj45-m']);
+
+/** Derived I/O capacities and representative connectors for one `EventPatchDevice`. */
+export interface DeviceChannelCapabilities {
+  readonly maxInputs: number | null;
+  readonly maxOutputs: number | null;
+  readonly inputPortLabels: readonly string[];
+  readonly outputPortLabels: readonly string[];
+  readonly stageInputConnector: string | null;
+  readonly stageReturnConnector: string | null;
+  readonly upstreamTrunkConnector: string | null;
+  readonly upstreamTrunkSignal: string | null;
+  readonly isTrunkLinkDevice: boolean;
+}
+
+/** Inspects a patch device's catalog `ItemModel` to derive input/output channel counts and connectors. */
+export function getDeviceChannelCapabilities(
+  device: EventPatchDevice,
+  model: ItemModel | undefined,
+): DeviceChannelCapabilities {
+  if (!model) {
+    return {
+      maxInputs: null,
+      maxOutputs: null,
+      inputPortLabels: [],
+      outputPortLabels: [],
+      stageInputConnector: null,
+      stageReturnConnector: null,
+      upstreamTrunkConnector: null,
+      upstreamTrunkSignal: null,
+      isTrunkLinkDevice: false,
+    };
+  }
+
+  // 1. Subsnakes / CAT boxes / CAT tails described via InterconnectSpec
+  const inter = model.specs.interconnect;
+  if (inter && device.role !== 'mixer') {
+    const aNet = inter.endA.connectors.some((c) => NETWORK_CONNECTORS.has(c.connectorType));
+    const bNet = inter.endB.connectors.some((c) => NETWORK_CONNECTORS.has(c.connectorType));
+    const stageEnd =
+      inter.endA.form === 'chassis' && !aNet
+        ? inter.endA
+        : inter.endB.form === 'chassis' && !bNet
+          ? inter.endB
+          : aNet && !bNet
+            ? inter.endB
+            : bNet && !aNet
+              ? inter.endA
+              : inter.endA;
+    const trunkEnd = stageEnd === inter.endA ? inter.endB : inter.endA;
+
+    let sendCount = 0;
+    let returnCount = 0;
+    let stageInputConnector: string | null = null;
+    let stageReturnConnector: string | null = null;
+
+    for (const c of stageEnd.connectors) {
+      if (c.connectorType === 'xlr-3f' || c.connectorType === 'xlr-combo-f') {
+        sendCount += c.count;
+        stageInputConnector ??= c.connectorType;
+      } else if (c.connectorType === 'xlr-3m') {
+        returnCount += c.count;
+        stageReturnConnector ??= c.connectorType;
+      } else if (c.connectorType.endsWith('-f')) {
+        sendCount += c.count;
+        stageInputConnector ??= c.connectorType;
+      } else {
+        returnCount += c.count;
+        stageReturnConnector ??= c.connectorType;
+      }
+    }
+
+    const trunkConn = trunkEnd.connectors[0]?.connectorType ?? null;
+    const isNetworkTrunk = trunkConn !== null && NETWORK_CONNECTORS.has(trunkConn);
+    const trunkSig =
+      inter.signalTypes.find(
+        (s) =>
+          s === 'audio-analog-cat' ||
+          s === 'audio-digital-slink' ||
+          s === 'audio-digital-dante' ||
+          s === 'audio-digital-aes50' ||
+          s === 'network-ethernet',
+      ) ??
+      inter.signalTypes[0] ??
+      null;
+
+    return {
+      maxInputs: sendCount > 0 ? sendCount : null,
+      maxOutputs: returnCount > 0 ? returnCount : null,
+      inputPortLabels: Array.from({ length: sendCount }, (_, i) => `Ch ${i + 1}`),
+      outputPortLabels: Array.from({ length: returnCount }, (_, i) => `Ret ${i + 1}`),
+      stageInputConnector,
+      stageReturnConnector,
+      upstreamTrunkConnector: trunkConn,
+      upstreamTrunkSignal: trunkSig,
+      isTrunkLinkDevice: isNetworkTrunk && (inter.lengthFt === 0 || inter.lengthFt === null),
+    };
+  }
+
+  // 2. Mixers, audio interfaces, and digital stageboxes described via ports & specs
+  const inPorts = model.ports.items.filter(
+    (p) => p.direction === 'in' && p.signal !== 'power-ac' && p.signal !== 'power-dc',
+  );
+  const outPorts = model.ports.items.filter(
+    (p) => p.direction === 'out' && p.signal !== 'power-ac' && p.signal !== 'power-dc',
+  );
+  const audioInPorts = inPorts.filter((p) => p.signal.startsWith('audio-'));
+  const audioOutPorts = outPorts.filter((p) => p.signal.startsWith('audio-'));
+
+  const inputPortLabels = (audioInPorts.length > 0 ? audioInPorts : inPorts).flatMap((p) =>
+    expandPortNames(p),
+  );
+  const outputPortLabels = (audioOutPorts.length > 0 ? audioOutPorts : outPorts).flatMap((p) =>
+    expandPortNames(p),
+  );
+
+  const specInputs =
+    model.specs.monoInputs !== undefined || model.specs.stereoInputs !== undefined
+      ? (model.specs.monoInputs ?? 0) + (model.specs.stereoInputs ?? 0) * 2
+      : (model.specs.preampCount ?? null);
+  const maxInputs =
+    specInputs !== null
+      ? Math.max(specInputs, inputPortLabels.length)
+      : inputPortLabels.length > 0
+        ? inputPortLabels.length
+        : null;
+  const maxOutputs =
+    model.specs.outputCount !== undefined
+      ? Math.max(model.specs.outputCount, outputPortLabels.length)
+      : outputPortLabels.length > 0
+        ? outputPortLabels.length
+        : null;
+
+  const trunkPort = model.ports.items.find((p) => NETWORK_CONNECTORS.has(p.connector));
+  return {
+    maxInputs,
+    maxOutputs,
+    inputPortLabels,
+    outputPortLabels,
+    stageInputConnector: audioInPorts[0]?.connector ?? inPorts[0]?.connector ?? 'xlr-3f',
+    stageReturnConnector: audioOutPorts[0]?.connector ?? outPorts[0]?.connector ?? 'xlr-3m',
+    upstreamTrunkConnector: trunkPort?.connector ?? null,
+    upstreamTrunkSignal: trunkPort?.signal ?? null,
+    isTrunkLinkDevice: device.role === 'stagebox' && trunkPort !== undefined,
+  };
+}
+
+/** Infers the primary audio/signal output connector of a source `ItemModel` (mic, DI, wireless RX, mixer). */
+export function inferModelOutputConnector(model: ItemModel | undefined): string {
+  if (!model) return 'xlr-3m';
+  const audioOut = model.ports.items.find(
+    (p) => p.direction === 'out' && p.signal.startsWith('audio-'),
+  );
+  if (audioOut) return audioOut.connector;
+  const anyOut = model.ports.items.find(
+    (p) => p.direction === 'out' && p.signal !== 'power-ac' && p.signal !== 'power-dc',
+  );
+  if (anyOut) return anyOut.connector;
+  return 'xlr-3m';
+}
+
+/** Infers the primary audio/signal input connector of a destination `ItemModel` (speaker, IEM TX, mixer). */
+export function inferModelInputConnector(model: ItemModel | undefined): string {
+  if (!model) return 'xlr-3f';
+  const audioIn = model.ports.items.find(
+    (p) => p.direction === 'in' && p.signal.startsWith('audio-'),
+  );
+  if (audioIn) return audioIn.connector;
+  const anyIn = model.ports.items.find(
+    (p) => p.direction === 'in' && p.signal !== 'power-ac' && p.signal !== 'power-dc',
+  );
+  if (anyIn) return anyIn.connector;
+  return 'xlr-3f';
+}
+
+function formatHopSummary(hops: readonly ResolvedPatchHop[]): string {
+  if (hops.length === 0) return '—';
+  return hops
+    .map((h) => {
+      if (h.portLabel) return `${h.deviceLabel} ${h.portLabel}`;
+      return h.channel !== null ? `${h.deviceLabel} Ch ${h.channel}` : h.deviceLabel;
+    })
+    .join(' → ');
+}
+
+/**
+ * Resolves the full ordered multi-hop signal chain for an `EventInputPatch`:
+ * - Uses explicit `patch.routingHops.items` when non-empty (per-channel override).
+ * - Otherwise walks `entryDeviceId -> upstreamDeviceId -> ... -> mixer` using
+ *   `upstreamStartChannel` offsets (with cycle detection), or falls back to direct `mixerDeviceId`.
+ */
+export function resolveInputSignalChain(
+  patch: EventInputPatch,
+  devicesById: ReadonlyMap<string, EventPatchDevice>,
+): ResolvedPatchChain {
+  if (patch.routingHops.items.length > 0) {
+    const hops: ResolvedPatchHop[] = [];
+    for (const h of patch.routingHops.items) {
+      const dev = devicesById.get(h.deviceId);
+      if (!dev) continue;
+      hops.push({
+        deviceId: dev.id,
+        deviceLabel: dev.label,
+        role: dev.role,
+        channel: h.channel,
+        ...(h.portLabel ? { portLabel: h.portLabel } : {}),
+      });
+    }
+    const lastMixer = [...hops].reverse().find((h) => h.role === 'mixer') ?? null;
+    const mixerDeviceId = lastMixer?.deviceId ?? patch.mixerDeviceId;
+    const mixerChannel = lastMixer?.channel ?? patch.mixerChannel;
+    if (!lastMixer && patch.mixerDeviceId) {
+      const mDev = devicesById.get(patch.mixerDeviceId);
+      if (mDev) {
+        hops.push({
+          deviceId: mDev.id,
+          deviceLabel: mDev.label,
+          role: mDev.role,
+          channel: patch.mixerChannel,
+        });
+      }
+    }
+    return {
+      hops,
+      mixerDeviceId,
+      mixerChannel,
+      hasCycle: false,
+      summary: formatHopSummary(hops),
+    };
+  }
+
+  const hops: ResolvedPatchHop[] = [];
+  let hasCycle = false;
+
+  if (patch.entryDeviceId) {
+    const visited = new Set<string>();
+    let curId: string | null = patch.entryDeviceId;
+    let curCh: number | null = patch.entryChannel;
+    while (curId) {
+      if (visited.has(curId)) {
+        hasCycle = true;
+        break;
+      }
+      visited.add(curId);
+      const dev = devicesById.get(curId);
+      if (!dev) break;
+      hops.push({
+        deviceId: dev.id,
+        deviceLabel: dev.label,
+        role: dev.role,
+        channel: curCh,
+      });
+      if (dev.role === 'mixer' || !dev.upstreamDeviceId) break;
+      if (curCh !== null && dev.upstreamStartChannel !== null) {
+        curCh = dev.upstreamStartChannel + (curCh - 1);
+      }
+      curId = dev.upstreamDeviceId;
+    }
+  }
+
+  // Append direct mixer target if chain did not already terminate at a mixer
+  const terminalMixer = [...hops].reverse().find((h) => h.role === 'mixer') ?? null;
+  if (!terminalMixer && patch.mixerDeviceId) {
+    const mDev = devicesById.get(patch.mixerDeviceId);
+    if (mDev) {
+      hops.push({
+        deviceId: mDev.id,
+        deviceLabel: mDev.label,
+        role: mDev.role,
+        channel: patch.mixerChannel,
+      });
+    }
+  }
+
+  const finalMixer = [...hops].reverse().find((h) => h.role === 'mixer') ?? null;
+  return {
+    hops,
+    mixerDeviceId: finalMixer?.deviceId ?? patch.mixerDeviceId,
+    mixerChannel: finalMixer?.channel ?? patch.mixerChannel,
+    hasCycle,
+    summary: formatHopSummary(hops),
+  };
+}
+
+/**
+ * Resolves the ordered signal chain for an `EventOutputPatch` (Console Out -> Stagebox/Return -> Destination).
+ */
+export function resolveOutputSignalChain(
+  patch: EventOutputPatch,
+  devicesById: ReadonlyMap<string, EventPatchDevice>,
+): ResolvedPatchChain {
+  const hops: ResolvedPatchHop[] = [];
+  if (patch.mixerDeviceId) {
+    const mDev = devicesById.get(patch.mixerDeviceId);
+    if (mDev) {
+      hops.push({
+        deviceId: mDev.id,
+        deviceLabel: mDev.label,
+        role: mDev.role,
+        channel: patch.outputNumber,
+        portLabel: patch.mixerOutputLabel || `Out ${patch.outputNumber}`,
+      });
+    }
+  }
+
+  if (patch.routingHops.items.length > 0) {
+    for (const h of patch.routingHops.items) {
+      const dev = devicesById.get(h.deviceId);
+      if (!dev) continue;
+      hops.push({
+        deviceId: dev.id,
+        deviceLabel: dev.label,
+        role: dev.role,
+        channel: h.channel,
+        ...(h.portLabel ? { portLabel: h.portLabel } : {}),
+      });
+    }
+    return {
+      hops,
+      mixerDeviceId: patch.mixerDeviceId,
+      mixerChannel: patch.outputNumber,
+      hasCycle: false,
+      summary: formatHopSummary(hops),
+    };
+  }
+
+  let hasCycle = false;
+  if (patch.returnDeviceId) {
+    // Walk upstream from returnDeviceId to discover intermediate stageboxes, then reverse for Out -> Stage order
+    const chainToStage: ResolvedPatchHop[] = [];
+    const visited = new Set<string>();
+    let curId: string | null = patch.returnDeviceId;
+    let curCh: number | null = patch.returnChannel;
+    while (curId) {
+      if (visited.has(curId)) {
+        hasCycle = true;
+        break;
+      }
+      visited.add(curId);
+      const dev = devicesById.get(curId);
+      if (!dev || dev.role === 'mixer') break;
+      chainToStage.push({
+        deviceId: dev.id,
+        deviceLabel: dev.label,
+        role: dev.role,
+        channel: curCh,
+      });
+      if (!dev.upstreamDeviceId) break;
+      if (curCh !== null && dev.upstreamReturnStartChannel !== null) {
+        curCh = dev.upstreamReturnStartChannel + (curCh - 1);
+      }
+      curId = dev.upstreamDeviceId;
+    }
+    hops.push(...chainToStage.reverse());
+  }
+
+  return {
+    hops,
+    mixerDeviceId: patch.mixerDeviceId,
+    mixerChannel: patch.outputNumber,
+    hasCycle,
+    summary: formatHopSummary(hops),
+  };
+}
+
+/**
+ * Maps a Patch List cable run's signal type and endpoints to the legacy count-based
+ * readiness requirement kind it supersedes under Two-Tier Cable Readiness.
+ */
+export function signalTypeToReadinessKind(
+  signalType: string,
+  sourceConn: string,
+  destConn: string,
+): string | null {
+  if (
+    signalType === 'audio-analog-cat' ||
+    signalType === 'audio-digital-slink' ||
+    signalType === 'audio-digital-dante' ||
+    signalType === 'audio-digital-aes50' ||
+    NETWORK_CONNECTORS.has(sourceConn) ||
+    NETWORK_CONNECTORS.has(destConn)
+  ) {
+    return 'shielded-cat6';
+  }
+  if (signalType === 'audio-analog-speaker') return 'nl4-speaker-cable';
+  if (signalType === 'audio-digital-adat') return 'adat-toslink';
+  if (signalType === 'audio-analog-mic-line' || signalType === 'audio-digital-aes3') {
+    if (
+      sourceConn.startsWith('trs-6.35') &&
+      (destConn.startsWith('trs-6.35') || destConn === 'xlr-combo-f')
+    ) {
+      return 'trs-cable';
+    }
+    return 'xlr-cable';
+  }
+  if (signalType === 'audio-analog-inst') return 'trs-cable';
+  return null;
+}

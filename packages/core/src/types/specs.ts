@@ -43,6 +43,19 @@ export type SpeakerRole = 'main' | 'sub' | 'monitor' | 'fill';
 export type WirelessType =
   'mic-tx' | 'mic-rx' | 'iem-tx' | 'iem-rx' | 'antenna' | 'distro' | 'capsule' | 'other';
 
+/** Canonical stand & mounting hardware categories shared between inventory models and Event Patch Lists. */
+export type StandType =
+  | 'tall_boom'
+  | 'short_boom'
+  | 'extra_tall'
+  | 'straight'
+  | 'low_kick'
+  | 'clip_clamp'
+  | 'desktop'
+  | 'stereo_bar'
+  | 'speaker'
+  | 'laptop';
+
 /** Structured AV specifications stored in `item_models.specs_json` and `asset_units.spec_overrides_json`. */
 export interface ModelSpecs {
   readonly schemaVersion: 1;
