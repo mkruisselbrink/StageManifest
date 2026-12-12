@@ -125,7 +125,11 @@ export class SmEventReadinessPanel extends LitElement {
             }
           </div>
           ${
-            !s.offlineMode && this.patchSummary && this.patchSummary.supersededCableKinds.length > 0
+            !s.offlineMode &&
+            this.patchSummary &&
+            (this.patchSummary.supersededCableKinds.length > 0 ||
+              this.patchSummary.errorCount > 0 ||
+              this.patchSummary.warningCount > 0)
               ? html`<div
                   class="item-row"
                   style="background:color-mix(in srgb, var(--sm-accent) 7%, var(--sm-surface));border-radius:6px;margin-bottom:0.5rem"
@@ -133,12 +137,19 @@ export class SmEventReadinessPanel extends LitElement {
                   <div style="min-width:0;flex:1">
                     <strong>Length-Verified in Patch List</strong>
                     <div style="font-size:0.8rem;color:var(--sm-text-muted);margin-top:0.15rem">
-                      ${this.patchSummary.supersededCableKinds
-                        .map((k) => getRequirementLabel(k))
-                        .join(', ')}
-                      (${this.patchSummary.totalCableRuns}
-                      run${this.patchSummary.totalCableRuns === 1 ? '' : 's'}) are verified by exact
-                      connector &amp; length in the Patch List (not double-counted here).
+                      ${
+                        this.patchSummary.supersededCableKinds.length > 0
+                          ? html`${this.patchSummary.supersededCableKinds
+                              .map((k) => getRequirementLabel(k))
+                              .join(', ')}
+                            (${this.patchSummary.totalCableRuns}
+                            run${this.patchSummary.totalCableRuns === 1 ? '' : 's'}) are verified by
+                            exact connector &amp; length in the Patch List (not double-counted
+                            here).`
+                          : html`${this.patchSummary.totalCableRuns} cable
+                            run${this.patchSummary.totalCableRuns === 1 ? '' : 's'} checked in the
+                            Patch List.`
+                      }
                     </div>
                   </div>
                   <div style="display:flex;flex-direction:column;align-items:flex-end;gap:0.3rem">

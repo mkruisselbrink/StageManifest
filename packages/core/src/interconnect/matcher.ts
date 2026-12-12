@@ -62,7 +62,7 @@ export function formatInterconnectSummary(
   const labelById = new Map(registry.map((c) => [c.id, c.label]));
   const a = formatEnd(spec.endA, labelById);
   const b = formatEnd(spec.endB, labelById);
-  if (spec.lengthFt === 0) return `${a} ↔ ${b}`;
+  if (spec.lengthFt === 0 || (spec.lengthFt == null && spec.lengthM === 0)) return `${a} ↔ ${b}`;
   const len =
     spec.lengthFt != null ? `${spec.lengthFt} ft` : spec.lengthM != null ? `${spec.lengthM} m` : '';
   const lenText = len && spec.coiled ? `${len} coiled` : len;

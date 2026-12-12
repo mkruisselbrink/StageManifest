@@ -116,7 +116,7 @@ export function validateEventPatches(
         patchKind,
         patchId: run.patchId,
         deviceId: run.deviceId,
-        message: `${run.label} needs ${run.requiredLengthFt} ft (${signalText}), longest packed matching cable is ${run.packedMatch.longestAvailableFt ?? 0} ft.`,
+        message: `${run.label} needs ${run.requiredLengthFt} ft (${signalText}), longest packed matching cable is ${Math.round((run.packedMatch.longestAvailableFt ?? 0) * 10) / 10} ft.`,
       });
     } else if (run.packedMatch.status === 'missing') {
       issues.push({
@@ -138,7 +138,7 @@ export function validateEventPatches(
         patchKind,
         patchId: run.patchId,
         deviceId: run.deviceId,
-        message: `${run.label} (${run.requiredLengthFt} ft needed) allocated oversized ${run.packedMatch.allocatedLengthFt} ft cable (${run.packedMatch.matchedModelName ?? 'cable'}).`,
+        message: `${run.label} (${run.requiredLengthFt} ft needed) allocated oversized ${Math.round((run.packedMatch.allocatedLengthFt ?? 0) * 10) / 10} ft cable (${run.packedMatch.matchedModelName ?? 'cable'}).`,
       });
     }
     if (run.packedMatch.connectorWarning) {

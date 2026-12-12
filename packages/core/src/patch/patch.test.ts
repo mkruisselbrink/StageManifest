@@ -1280,7 +1280,7 @@ describe('Cross-act peak rollup, shared stands, validation & Two-Tier Cable Read
       },
     });
 
-    // M1: Metric-only cable is classified as 'Cable', not 'Adapter'
+    // Metric-only cable is classified as 'Cable', not 'Adapter'
     expect(deriveInterconnectKindLabel(metricXlr10m.specs.interconnect!)).toBe('Cable');
 
     const act = makeAct('a1', 'Main Set');
@@ -1388,7 +1388,7 @@ describe('Cross-act peak rollup, shared stands, validation & Two-Tier Cable Read
     });
     expect(readiness.isReady).toBe(false);
 
-    // M2: Unpacked warehouse stock suggests +1× 25ft XLR (NOT already-100%-packed 50ft XLR!)
+    // Unpacked warehouse stock suggests +1× 25ft XLR (NOT already-100%-packed 50ft XLR!)
     expect(rollup.cableDemand.find((c) => c.modelId === xlr50.id)).toBeUndefined();
     expect(rollup.cableDemand.find((c) => c.modelId === XLR_25_MODEL.id)?.quantityToAdd).toBe(1);
   });

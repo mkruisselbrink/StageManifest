@@ -77,7 +77,7 @@ export interface SolveEventReadinessInput {
   readonly availableQuantityByModelId?: ReadonlyMap<string, number>;
   /** Optional cable requirement kinds superseded by explicit Patch List runs (Two-Tier Readiness). */
   readonly supersededRequirementKinds?: ReadonlySet<string>;
-  /** Superseded cable requirement kinds that still have missing/too-short Patch List runs. */
+  /** Cable requirement kinds (or raw signal types for non-legacy signals) with missing/too-short Patch List runs. */
   readonly supersededShortfalls?: ReadonlySet<string>;
 }
 
