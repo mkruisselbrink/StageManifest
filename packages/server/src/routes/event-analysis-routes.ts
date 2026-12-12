@@ -34,6 +34,7 @@ import { HttpError, type AppHono } from '../http/router.js';
 import { UpsertWaiverSchema, WssImportSchema } from '../http/schemas-events.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import { assertEventPlanMutable } from './event-assignment-guards.js';
+import { loadEventPatchRows, loadEventPatchSheet } from './event-patch-loader.js';
 
 /** Registers readiness, waivers, conflicts, WSS project import/export, and offline bundle routes. */
 export function registerEventAnalysisRoutes(app: AppHono): void {
@@ -66,6 +67,14 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
       .where(eq(eventRequirementOverrides.eventId, event.id))
       .all();
 
+    const patchRows = loadEventPatchRows(db, event.id);
+    const hasPatchData =
+      patchRows.acts.length > 0 ||
+      patchRows.devices.length > 0 ||
+      patchRows.inputPatches.length > 0 ||
+      patchRows.outputPatches.length > 0;
+    const patchSheet = hasPatchData ? loadEventPatchSheet(db, event) : null;
+
     const report = solveEventReadiness({
       event,
       eventItems: items,
@@ -75,8 +84,21 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
       models: graph.models,
       units: graph.units,
       bulkStock: graph.bulkStock,
+      supersededRequirementKinds: patchSheet
+        ? new Set(patchSheet.rollup.supersededCableRequirementKinds)
+        : undefined,
     });
-    return c.json({ readiness: report }, 200);
+    const patchSummary = patchSheet
+      ? {
+          actCount: patchSheet.acts.length,
+          deviceCount: patchSheet.devices.length,
+          totalCableRuns: patchSheet.rollup.cableRuns.length,
+          errorCount: patchSheet.validation.filter((v) => v.severity === 'error').length,
+          warningCount: patchSheet.validation.filter((v) => v.severity === 'warning').length,
+          supersededCableKinds: patchSheet.rollup.supersededCableRequirementKinds,
+        }
+      : null;
+    return c.json({ readiness: report, patchSummary }, 200);
   });
 
   app.put('/api/events/:id/waivers/:kind', canPlanWrite, async (c) => {
@@ -318,6 +340,7 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
       );
 
     const allLocations = db.orm.select().from(locations).orderBy(asc(locations.name)).all();
+    const patchRows = loadEventPatchRows(db, event.id);
 
     return c.json(
       {
@@ -335,6 +358,10 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
         bulkStock: graph.bulkStock,
         issues: graph.openIssues,
         attachments: bundleAttachments,
+        acts: patchRows.acts,
+        patchDevices: patchRows.devices,
+        inputPatches: patchRows.inputPatches,
+        outputPatches: patchRows.outputPatches,
       },
       200,
     );

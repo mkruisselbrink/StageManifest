@@ -104,6 +104,16 @@ export const STAGE_MANIFEST_MCP_TOOLS = [
     },
   },
   {
+    name: 'get_event_patch_sheet',
+    description:
+      'Fetch an event’s full Input/Output Patch List, multi-act / Festival Base layers, multi-hop patch devices, cross-act peak gear/stand/cable rollup, and live hardware validation diagnostics.',
+    inputSchema: {
+      type: 'object',
+      properties: { eventId: { type: 'string' } },
+      required: ['eventId'],
+    },
+  },
+  {
     name: 'get_rf_overview',
     description: 'Group wireless microphones, receivers, and IEMs by system family and RF band.',
     inputSchema: { type: 'object', properties: {} },
@@ -188,6 +198,9 @@ export function createStageManifestMcpServer(
         break;
       case 'get_event_readiness':
         result = await client.getEventReadiness(String(args.eventId));
+        break;
+      case 'get_event_patch_sheet':
+        result = await client.getEventPatchSheet(String(args.eventId));
         break;
       case 'get_rf_overview':
         result = await client.getRfOverview();

@@ -6,6 +6,14 @@
 import type {
   ApiTokenSummary,
   ConnectorTypeRecord,
+  EventAct,
+  EventInputPatch,
+  EventItem,
+  EventOutputPatch,
+  EventPatchDevice,
+  EventPatchRollup,
+  EventPatchSheetPayload,
+  PatchValidationIssue,
   SignalTypeRecord,
   TokenScope,
   UserSummary,
@@ -97,6 +105,148 @@ export class ApiTransportBase {
   }
   public deleteConnectorType(id: string): Promise<void> {
     return this.request('DELETE', `/api/connector-types/${encodeURIComponent(id)}`);
+  }
+
+  // Event Patch Lists (Acts, Multi-Hop Devices, Inputs, Outputs, Rollup & Sync)
+  public getEventPatchSheet(eventId: string): Promise<EventPatchSheetPayload> {
+    return this.request('GET', `/api/events/${encodeURIComponent(eventId)}/patch-sheet`);
+  }
+  public getEventPatchRollup(eventId: string): Promise<{
+    readonly rollup: EventPatchRollup;
+    readonly validation: readonly PatchValidationIssue[];
+  }> {
+    return this.request('GET', `/api/events/${encodeURIComponent(eventId)}/patch-rollup`);
+  }
+  public syncEventPatchRollup(
+    eventId: string,
+    items: readonly {
+      readonly modelId: string;
+      readonly quantityToAdd: number;
+      readonly notes?: string;
+    }[],
+  ): Promise<{
+    readonly syncedCount: number;
+    readonly synced: readonly { readonly modelId: string; readonly addedQty: number }[];
+    readonly items: readonly EventItem[];
+  }> {
+    return this.request('POST', `/api/events/${encodeURIComponent(eventId)}/patch-rollup/sync`, {
+      items,
+    });
+  }
+  public createEventAct(
+    eventId: string,
+    body: Record<string, unknown>,
+  ): Promise<{ readonly act: EventAct }> {
+    return this.request('POST', `/api/events/${encodeURIComponent(eventId)}/acts`, body);
+  }
+  public updateEventAct(
+    eventId: string,
+    actId: string,
+    body: Record<string, unknown>,
+  ): Promise<{ readonly act: EventAct }> {
+    return this.request(
+      'PATCH',
+      `/api/events/${encodeURIComponent(eventId)}/acts/${encodeURIComponent(actId)}`,
+      body,
+    );
+  }
+  public deleteEventAct(eventId: string, actId: string): Promise<void> {
+    return this.request(
+      'DELETE',
+      `/api/events/${encodeURIComponent(eventId)}/acts/${encodeURIComponent(actId)}`,
+    );
+  }
+  public cloneEventAct(
+    eventId: string,
+    actId: string,
+    body: Record<string, unknown> = {},
+  ): Promise<{ readonly act: EventAct }> {
+    return this.request(
+      'POST',
+      `/api/events/${encodeURIComponent(eventId)}/acts/${encodeURIComponent(actId)}/clone`,
+      body,
+    );
+  }
+  public createPatchDevice(
+    eventId: string,
+    body: Record<string, unknown>,
+  ): Promise<{ readonly device: EventPatchDevice }> {
+    return this.request('POST', `/api/events/${encodeURIComponent(eventId)}/patch-devices`, body);
+  }
+  public updatePatchDevice(
+    eventId: string,
+    deviceId: string,
+    body: Record<string, unknown>,
+  ): Promise<{ readonly device: EventPatchDevice }> {
+    return this.request(
+      'PATCH',
+      `/api/events/${encodeURIComponent(eventId)}/patch-devices/${encodeURIComponent(deviceId)}`,
+      body,
+    );
+  }
+  public deletePatchDevice(eventId: string, deviceId: string): Promise<void> {
+    return this.request(
+      'DELETE',
+      `/api/events/${encodeURIComponent(eventId)}/patch-devices/${encodeURIComponent(deviceId)}`,
+    );
+  }
+  public createInputPatch(
+    eventId: string,
+    actId: string,
+    body: Record<string, unknown>,
+  ): Promise<{ readonly patch: EventInputPatch; readonly patches: readonly EventInputPatch[] }> {
+    return this.request(
+      'POST',
+      `/api/events/${encodeURIComponent(eventId)}/acts/${encodeURIComponent(actId)}/inputs`,
+      body,
+    );
+  }
+  public updateInputPatch(
+    eventId: string,
+    actId: string,
+    patchId: string,
+    body: Record<string, unknown>,
+  ): Promise<{ readonly patch: EventInputPatch }> {
+    return this.request(
+      'PATCH',
+      `/api/events/${encodeURIComponent(eventId)}/acts/${encodeURIComponent(actId)}/inputs/${encodeURIComponent(patchId)}`,
+      body,
+    );
+  }
+  public deleteInputPatch(eventId: string, actId: string, patchId: string): Promise<void> {
+    return this.request(
+      'DELETE',
+      `/api/events/${encodeURIComponent(eventId)}/acts/${encodeURIComponent(actId)}/inputs/${encodeURIComponent(patchId)}`,
+    );
+  }
+  public createOutputPatch(
+    eventId: string,
+    actId: string,
+    body: Record<string, unknown>,
+  ): Promise<{ readonly patch: EventOutputPatch; readonly patches: readonly EventOutputPatch[] }> {
+    return this.request(
+      'POST',
+      `/api/events/${encodeURIComponent(eventId)}/acts/${encodeURIComponent(actId)}/outputs`,
+      body,
+    );
+  }
+  public updateOutputPatch(
+    eventId: string,
+    actId: string,
+    patchId: string,
+    body: Record<string, unknown>,
+  ): Promise<{ readonly patch: EventOutputPatch }> {
+    return this.request(
+      'PATCH',
+      `/api/events/${encodeURIComponent(eventId)}/acts/${encodeURIComponent(actId)}/outputs/${encodeURIComponent(patchId)}`,
+      body,
+    );
+  }
+  public deleteOutputPatch(eventId: string, actId: string, patchId: string): Promise<void> {
+    return this.request(
+      'DELETE',
+      `/api/events/${encodeURIComponent(eventId)}/acts/${encodeURIComponent(actId)}/outputs/${encodeURIComponent(patchId)}`,
+    );
   }
 
   protected async request<T>(

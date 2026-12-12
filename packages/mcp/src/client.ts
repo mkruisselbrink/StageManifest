@@ -11,6 +11,7 @@ import {
   type CategorySpecSchema,
   type ConnectorTypeRecord,
   type EnrichmentProposal,
+  type EventPatchSheetPayload,
   type EventReadinessReport,
   type ItemModel,
   type Manufacturer,
@@ -188,6 +189,10 @@ export class StageManifestBearerClient {
 
   public getEventReadiness(eventId: string): Promise<{ readonly readiness: EventReadinessReport }> {
     return this.call('GET', `/api/events/${encodeURIComponent(eventId)}/readiness`);
+  }
+
+  public getEventPatchSheet(eventId: string): Promise<EventPatchSheetPayload> {
+    return this.call('GET', `/api/events/${encodeURIComponent(eventId)}/patch-sheet`);
   }
 
   public getRfOverview(): Promise<{ readonly groups: readonly RfBandGroup[] }> {

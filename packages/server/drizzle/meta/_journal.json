@@ -22,6 +22,13 @@
       "when": 1797104799804,
       "tag": "0002_enrichment_attachments_and_dc_barrels",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797110479845,
+      "tag": "0003_event_patch_lists",
+      "breakpoints": true
     }
   ]
 }

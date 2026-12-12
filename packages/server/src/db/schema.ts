@@ -5,3 +5,4 @@
 
 export * from './schema-catalog.js';
 export * from './schema-events.js';
+export * from './schema-patch.js';

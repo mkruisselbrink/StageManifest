@@ -16,14 +16,17 @@ import {
   type ModelSpecs,
   type VersionedList,
 } from '@stagemanifest/core';
-import { and, asc, count, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, or } from 'drizzle-orm';
 import { authorize, canViewCosts } from '../auth/permissions.js';
 import {
   assetUnits,
   attachments,
   bulkStock,
   categories,
+  eventInputPatches,
   eventItems,
+  eventOutputPatches,
+  eventPatchDevices,
   itemModels,
   kitItems,
 } from '../db/schema.js';
@@ -349,7 +352,32 @@ export function registerCatalogRoutes(app: AppHono): void {
         .where(eq(eventItems.modelId, existing.id))
         .get()?.c ?? 0) +
       (db.orm.select({ c: count() }).from(kitItems).where(eq(kitItems.modelId, existing.id)).get()
-        ?.c ?? 0);
+        ?.c ?? 0) +
+      (db.orm
+        .select({ c: count() })
+        .from(eventPatchDevices)
+        .where(eq(eventPatchDevices.modelId, existing.id))
+        .get()?.c ?? 0) +
+      (db.orm
+        .select({ c: count() })
+        .from(eventInputPatches)
+        .where(
+          or(
+            eq(eventInputPatches.gearModelId, existing.id),
+            eq(eventInputPatches.cableModelId, existing.id),
+          ),
+        )
+        .get()?.c ?? 0) +
+      (db.orm
+        .select({ c: count() })
+        .from(eventOutputPatches)
+        .where(
+          or(
+            eq(eventOutputPatches.destinationModelId, existing.id),
+            eq(eventOutputPatches.cableModelId, existing.id),
+          ),
+        )
+        .get()?.c ?? 0);
 
     if (refs > 0) {
       const now = new Date().toISOString();

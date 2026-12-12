@@ -9,6 +9,7 @@ export {
   type AuthMeResponse,
   type ClientOptions,
   type EventDetailResponse,
+  type EventReadinessPatchSummary,
   type ModelDetailResponse,
   type OfflineEventBundle,
   type UnitDetailResponse,

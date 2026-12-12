@@ -46,6 +46,7 @@ import {
   type AuthMeResponse,
   type ClientOptions,
   type EventDetailResponse,
+  type EventReadinessPatchSummary,
   type ModelDetailResponse,
   type OfflineEventBundle,
   type UnitDetailResponse,
@@ -57,6 +58,7 @@ export {
   type AuthMeResponse,
   type ClientOptions,
   type EventDetailResponse,
+  type EventReadinessPatchSummary,
   type ModelDetailResponse,
   type OfflineEventBundle,
   type UnitDetailResponse,
@@ -417,7 +419,10 @@ export class StageManifestClient extends ApiTransportBase {
       `/api/events/${encodeURIComponent(eventId)}/container-overrides/${encodeURIComponent(overrideId)}`,
     );
   }
-  public getEventReadiness(eventId: string): Promise<{ readonly readiness: EventReadinessReport }> {
+  public getEventReadiness(eventId: string): Promise<{
+    readonly readiness: EventReadinessReport;
+    readonly patchSummary?: EventReadinessPatchSummary | null;
+  }> {
     return this.request('GET', `/api/events/${encodeURIComponent(eventId)}/readiness`);
   }
   public setWaiver(

@@ -11,8 +11,12 @@ import type {
   BulkStock,
   Category,
   DerivedUnitLocation,
+  EventAct,
   EventContainerOverride,
+  EventInputPatch,
   EventItem,
+  EventOutputPatch,
+  EventPatchDevice,
   EventRequirementOverride,
   EventUnitAssignment,
   ItemModel,
@@ -61,6 +65,20 @@ export interface OfflineEventBundle {
   readonly bulkStock?: readonly BulkStock[];
   readonly issues?: readonly UnitIssue[];
   readonly attachments: readonly Attachment[];
+  readonly acts?: readonly EventAct[];
+  readonly patchDevices?: readonly EventPatchDevice[];
+  readonly inputPatches?: readonly EventInputPatch[];
+  readonly outputPatches?: readonly EventOutputPatch[];
+}
+
+/** Summary of Patch List readiness handoff returned alongside `GET /api/events/:id/readiness`. */
+export interface EventReadinessPatchSummary {
+  readonly actCount: number;
+  readonly deviceCount: number;
+  readonly totalCableRuns: number;
+  readonly errorCount: number;
+  readonly warningCount: number;
+  readonly supersededCableKinds: readonly string[];
 }
 
 /** Full event detail response from `GET /api/events/:id`. */

@@ -143,3 +143,17 @@ export function assertEventPlanMutable(ev: Pick<StageEvent, 'status'>): void {
     );
   }
 }
+
+/**
+ * Rejects Patch List mutations only once an event is closed (`returned` or `cancelled`),
+ * allowing soundcheck adjustments through `packed` and `on_site`.
+ */
+export function assertEventPatchMutable(ev: Pick<StageEvent, 'status'>): void {
+  if (ev.status === 'returned' || ev.status === 'cancelled') {
+    throw new HttpError(
+      409,
+      'event_closed',
+      `Event is ${ev.status} and its patch list can no longer be modified.`,
+    );
+  }
+}

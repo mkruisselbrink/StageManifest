@@ -29,6 +29,7 @@ import {
 } from '../http/schemas-events.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import { persistMaterializedSnapshot, registerEventItemsRoutes } from './event-items-routes.js';
+import { cloneEventPatchData } from './event-patch-loader.js';
 
 /** Registers event CRUD, duplication, lifecycle transitions, items, assignments, and overrides. */
 export function registerEventRoutes(app: AppHono): void {
@@ -305,6 +306,7 @@ export function registerEventRoutes(app: AppHono): void {
           .onConflictDoNothing()
           .run();
       }
+      cloneEventPatchData(tx, src.id, newId, now);
       recordActivity(db, {
         entityType: 'event',
         entityId: newId,
