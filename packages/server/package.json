@@ -8,11 +8,18 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@hono/node-server": "^2.1.11",
     "@stagemanifest/core": "*",
-    "@stagemanifest/snipeit-import": "*"
+    "@stagemanifest/snipeit-import": "*",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.24",
+    "zod": "^4.6.7"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^0.31.11"
   }
 }

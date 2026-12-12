@@ -21,7 +21,7 @@ Imports flow strictly top-down with **zero circular dependencies**:
    - `@stagemanifest/state` (depends only on `@stagemanifest/core`; IndexedDB must preserve `'memory'` fallback for Node tests)
    - `@stagemanifest/pwa` (`./client`, `./sw`, `./vite` entrypoints; `0` dependencies)
 2. **Node-Only Backend & Agent Tooling (never imported by browser bundles):**
-   - `@stagemanifest/server` (depends only on `@stagemanifest/core`, `@stagemanifest/snipeit-import`; `0` third-party runtime deps — Node 26 LTS built-ins only)
+   - `@stagemanifest/server` (depends only on `@stagemanifest/core`, `@stagemanifest/snipeit-import`, plus pure-TS server stack: `zod`, `hono`, `@hono/node-server`, `drizzle-orm` — zero native C++ addons, Node 26 `node:sqlite` + `node:crypto` + `node:net` built-ins)
    - `@stagemanifest/mcp` (depends only on `@stagemanifest/core` + `@modelcontextprotocol/sdk`)
 3. **Browser Rendering & UI Layer (`lit` as the sole browser runtime dependency):**
    - `@stagemanifest/ui` (depends on `lit`, `@stagemanifest/core`)

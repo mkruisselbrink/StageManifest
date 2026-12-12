@@ -142,6 +142,21 @@ const NODE_BUILTIN_PATTERN = {
   message: 'Browser/zero-DOM packages must not import Node built-in modules (node:*).',
 };
 
+const SERVER_STACK_PATTERN = {
+  group: [
+    'zod',
+    'zod/*',
+    'hono',
+    'hono/*',
+    '@hono/*',
+    'drizzle-orm',
+    'drizzle-orm/*',
+    'drizzle-kit',
+  ],
+  message:
+    'Server stack libraries (zod, hono, drizzle-orm) are restricted to @stagemanifest/server.',
+};
+
 export default tseslint.config(
   {
     ignores: [
@@ -241,6 +256,7 @@ export default tseslint.config(
               message: '@stagemanifest/core must have zero workspace deps.',
             },
             NODE_BUILTIN_PATTERN,
+            SERVER_STACK_PATTERN,
             UPWARD_IMPORT_PATTERN,
           ],
         },
@@ -269,6 +285,7 @@ export default tseslint.config(
               message: '@stagemanifest/snipeit-import may only depend on @stagemanifest/core.',
             },
             NODE_BUILTIN_PATTERN,
+            SERVER_STACK_PATTERN,
             UPWARD_IMPORT_PATTERN,
           ],
         },
@@ -294,6 +311,7 @@ export default tseslint.config(
               message: '@stagemanifest/state may only depend on @stagemanifest/core.',
             },
             NODE_BUILTIN_PATTERN,
+            SERVER_STACK_PATTERN,
             UPWARD_IMPORT_PATTERN,
           ],
         },
@@ -312,6 +330,7 @@ export default tseslint.config(
               group: ['@stagemanifest/*'],
               message: '@stagemanifest/pwa must have zero workspace deps.',
             },
+            SERVER_STACK_PATTERN,
             UPWARD_IMPORT_PATTERN,
           ],
         },
@@ -383,6 +402,7 @@ export default tseslint.config(
               message: '@stagemanifest/ui may only depend on lit and @stagemanifest/core.',
             },
             NODE_BUILTIN_PATTERN,
+            SERVER_STACK_PATTERN,
             UPWARD_IMPORT_PATTERN,
           ],
         },
@@ -405,6 +425,7 @@ export default tseslint.config(
               message: 'Browser app must never import Node-only or importer packages.',
             },
             NODE_BUILTIN_PATTERN,
+            SERVER_STACK_PATTERN,
           ],
         },
       ],
