@@ -4,52 +4,100 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { buildSyntheticSnipeItZip, parseSnipeItBackupZip } from '@stagemanifest/snipeit-import';
 import { openDatabase } from './adapter.js';
 import { createBackup } from './backup.js';
 import { applySnipeItImportPlan } from './import-snipeit.js';
-import { runMigrations } from './migrate.js';
+import { MIGRATIONS_DIR, runMigrations } from './migrate.js';
+import {
+  assetUnits,
+  bulkStock,
+  categories,
+  connectorTypes,
+  itemModels,
+  signalTypes,
+  users,
+} from './schema.js';
+import { seedBuiltins } from './seed.js';
 
-describe('SQLite schema, constraints, Snipe-IT persistence & hot backup', () => {
-  it('enforces mount_kind CHECK, bulk_stock XOR/uniques, event windows, and fail-safe crew default', () => {
+describe('SQLite schema, Drizzle ORM driver, migrations, Snipe-IT persistence & hot backup', () => {
+  it('applies Drizzle baseline migration idempotently, seeds builtins, and enforces SQLite CHECK/UNIQUE constraints', () => {
     const db = openDatabase(':memory:');
     try {
       const applied = runMigrations(db);
-      expect(applied).toEqual([1, 2, 3, 4]);
+      expect(applied).toHaveLength(1);
       expect(runMigrations(db)).toEqual([]); // idempotent
 
-      // Migration 2 seeds default signal_types & connector_types
-      const sigCount = db.get<{ c: number }>('SELECT COUNT(*) AS c FROM signal_types')?.c ?? 0;
-      const connCount = db.get<{ c: number }>('SELECT COUNT(*) AS c FROM connector_types')?.c ?? 0;
-      expect(sigCount).toBeGreaterThanOrEqual(20);
-      expect(connCount).toBeGreaterThanOrEqual(45);
+      // Built-in signal_types & connector_types are seeded idempotently
+      const sigRows = db.orm.select().from(signalTypes).all();
+      const connRows = db.orm.select().from(connectorTypes).all();
+      expect(sigRows.length).toBeGreaterThanOrEqual(20);
+      expect(connRows.length).toBeGreaterThanOrEqual(45);
+      expect(sigRows.every((r) => r.isBuiltin)).toBe(true);
 
-      // Fail-safe default role is 'crew'
-      db.run(
-        `INSERT INTO users (id, email, name, password_hash, created_at, updated_at)
-         VALUES ('u1', 'a@b.com', 'Crew', 'hash', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
-      );
-      expect(db.get<{ role: string }>('SELECT role FROM users WHERE id = ?', 'u1')?.role).toBe(
-        'crew',
-      );
+      // Re-running seedBuiltins preserves custom edits and duplicates nothing
+      seedBuiltins(db.orm);
+      expect(db.orm.select().from(signalTypes).all()).toHaveLength(sigRows.length);
 
-      // Seed category + model
-      db.run(
-        `INSERT INTO categories (id, slug, name, default_tracking_mode, sort_order)
-         VALUES ('c1', 'mics', 'Mics', 'serialized', 1)`,
-      );
-      db.run(
-        `INSERT INTO item_models (id, slug, name, category_id, tracking_mode, created_at, updated_at)
-         VALUES ('m1', 'sm58', 'SM58', 'c1', 'serialized', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
-      );
+      // Fail-safe default role is 'crew' via typed Drizzle insert + select
+      db.orm
+        .insert(users)
+        .values({
+          id: 'u1',
+          email: 'a@b.com',
+          name: 'Crew',
+          passwordHash: 'hash',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        })
+        .run();
+      const user = db.orm.select().from(users).where(eq(users.id, 'u1')).get();
+      expect(user?.role).toBe('crew');
+
+      // Seed category + model with default boolean/JSON columns
+      db.orm
+        .insert(categories)
+        .values({
+          id: 'c1',
+          slug: 'mics',
+          name: 'Mics',
+          defaultTrackingMode: 'serialized',
+          sortOrder: 1,
+        })
+        .run();
+      db.orm
+        .insert(itemModels)
+        .values({
+          id: 'm1',
+          slug: 'sm58',
+          name: 'SM58',
+          categoryId: 'c1',
+          trackingMode: 'serialized',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        })
+        .run();
+      const model = db.orm.select().from(itemModels).where(eq(itemModels.id, 'm1')).get();
+      expect(model?.isContainer).toBe(false);
+      expect(model?.specs).toEqual({ schemaVersion: 1, custom: {} });
+      expect(model?.ports).toEqual({ schemaVersion: 1, items: [] });
 
       // mount_kind CHECK: parent_unit_id NULL with mount_kind NOT NULL must fail
       expect(() =>
-        db.run(
-          `INSERT INTO asset_units (id, model_id, asset_tag, parent_unit_id, mount_kind, created_at, updated_at)
-           VALUES ('a1', 'm1', '00001', NULL, 'mounted', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
-        ),
+        db.orm
+          .insert(assetUnits)
+          .values({
+            id: 'a1',
+            modelId: 'm1',
+            assetTag: '00001',
+            parentUnitId: null,
+            mountKind: 'mounted',
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          })
+          .run(),
       ).toThrow();
 
       // Event window CHECK: load_out_at > start_at must fail
@@ -61,16 +109,84 @@ describe('SQLite schema, constraints, Snipe-IT persistence & hot backup', () => 
       ).toThrow();
 
       // Bulk stock partial unique unassigned pool
-      db.run(
-        `INSERT INTO bulk_stock (id, model_id, location_id, container_unit_id, quantity, updated_at)
-         VALUES ('b1', 'm1', NULL, NULL, 4, '2026-01-01T00:00:00.000Z')`,
-      );
+      db.orm
+        .insert(bulkStock)
+        .values({
+          id: 'b1',
+          modelId: 'm1',
+          locationId: null,
+          containerUnitId: null,
+          quantity: 4,
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        })
+        .run();
       expect(() =>
-        db.run(
-          `INSERT INTO bulk_stock (id, model_id, location_id, container_unit_id, quantity, updated_at)
-           VALUES ('b2', 'm1', NULL, NULL, 2, '2026-01-01T00:00:00.000Z')`,
-        ),
+        db.orm
+          .insert(bulkStock)
+          .values({
+            id: 'b2',
+            modelId: 'm1',
+            locationId: null,
+            containerUnitId: null,
+            quantity: 2,
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          })
+          .run(),
       ).toThrow();
+
+      // Nested Drizzle + adapter transactions use SAVEPOINTs and roll back cleanly
+      expect(() =>
+        db.orm.transaction((tx) => {
+          tx.insert(categories)
+            .values({
+              id: 'c-rollback',
+              slug: 'rollback',
+              name: 'Rollback',
+              defaultTrackingMode: 'serialized',
+              sortOrder: 99,
+            })
+            .run();
+          db.transaction(() => {
+            throw new Error('force inner rollback');
+          });
+        }),
+      ).toThrow(/force inner rollback/);
+      expect(
+        db.orm.select().from(categories).where(eq(categories.id, 'c-rollback')).get(),
+      ).toBeUndefined();
+    } finally {
+      db.close();
+    }
+  });
+
+  it('bridges an existing pre-Drizzle schema_migrations v4 database without data loss', () => {
+    const db = openDatabase(':memory:');
+    try {
+      // Simulate an existing local DB created before Drizzle migration tracking
+      const baselineSql = fs.readFileSync(path.join(MIGRATIONS_DIR, '0000_initial.sql'), 'utf8');
+      for (const stmt of baselineSql.split('--> statement-breakpoint')) {
+        const trimmed = stmt.trim();
+        if (trimmed) db.exec(trimmed);
+      }
+      db.exec(`
+        CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
+        INSERT INTO schema_migrations VALUES (1, '2026-01-01T00:00:00.000Z');
+        INSERT INTO schema_migrations VALUES (4, '2026-01-02T00:00:00.000Z');
+      `);
+      db.orm
+        .insert(categories)
+        .values({ id: 'legacy-cat', slug: 'legacy', name: 'Legacy Cat', sortOrder: 1 })
+        .run();
+
+      // runMigrations detects schema_migrations v4, stamps __drizzle_migrations baseline, and preserves rows
+      expect(runMigrations(db)).toEqual([]);
+      expect(
+        db.orm.select().from(categories).where(eq(categories.id, 'legacy-cat')).get()?.name,
+      ).toBe('Legacy Cat');
+      expect(db.orm.select().from(signalTypes).all().length).toBeGreaterThanOrEqual(20);
+      expect(
+        db.get<{ cnt: number }>('SELECT COUNT(*) AS cnt FROM "__drizzle_migrations"')?.cnt,
+      ).toBe(1);
     } finally {
       db.close();
     }

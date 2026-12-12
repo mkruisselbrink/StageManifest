@@ -3,17 +3,29 @@
 
 /**
  * Thin `DatabaseAdapter` wrapper over Node 26 built-in `node:sqlite` (`DatabaseSync`
- * + online `backup()`) with startup Node version check, WAL mode, foreign keys, and transactions.
+ * + online `backup()`) exposing both a typed Drizzle ORM handle (`orm`) and raw SQL
+ * escape hatches sharing a single savepoint-backed transaction depth counter.
  */
 
 import { backup, DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import {
+  createNodeSqliteDrizzle,
+  type NodeSqliteDatabase,
+  type SharedTxDepth,
+} from './node-sqlite-driver.js';
+import * as schema from './schema.js';
 
 /** Supported SQLite parameter value type. */
 export type SqlParam = SQLInputValue;
 
-/** Minimal synchronous SQLite adapter interface (swappable if driver ever changes). */
+/** Typed Drizzle ORM database handle bound to the full StageManifest schema. */
+export type StageManifestOrm = NodeSqliteDatabase<typeof schema>;
+
+/** Minimal synchronous SQLite adapter interface with typed Drizzle ORM access. */
 export interface DatabaseAdapter {
   readonly path: string;
+  readonly sqlite: DatabaseSync;
+  readonly orm: StageManifestOrm;
   exec(sql: string): void;
   get<T = Record<string, unknown>>(sql: string, ...params: SqlParam[]): T | undefined;
   all<T = Record<string, unknown>>(sql: string, ...params: SqlParam[]): T[];
@@ -38,7 +50,7 @@ function assertSupportedNodeVersion(versionStr: string = process.versions.node):
 
 /**
  * Opens a SQLite database (`:memory:` or file path) with `WAL`, `foreign_keys = ON`,
- * and `busy_timeout = 5000`.
+ * `busy_timeout = 5000`, and an attached Drizzle ORM instance (`orm`).
  */
 export function openDatabase(dbPath: string): DatabaseAdapter {
   assertSupportedNodeVersion();
@@ -49,10 +61,13 @@ export function openDatabase(dbPath: string): DatabaseAdapter {
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec('PRAGMA busy_timeout = 5000;');
 
-  let txDepth = 0;
+  const txCounter: SharedTxDepth = { depth: 0 };
+  const orm = createNodeSqliteDrizzle(db, { schema, txCounter });
 
   return {
     path: dbPath,
+    sqlite: db,
+    orm,
     exec(sql: string): void {
       db.exec(sql);
     },
@@ -67,17 +82,17 @@ export function openDatabase(dbPath: string): DatabaseAdapter {
       return { changes: Number(res.changes), lastInsertRowid: res.lastInsertRowid };
     },
     transaction<T>(fn: () => T): T {
-      const isOuter = txDepth === 0;
-      const savepoint = `sp_${txDepth}`;
+      const isOuter = txCounter.depth === 0;
+      const savepoint = `sp_${txCounter.depth}`;
       db.exec(isOuter ? 'BEGIN IMMEDIATE' : `SAVEPOINT ${savepoint}`);
-      txDepth++;
+      txCounter.depth++;
       try {
         const result = fn();
-        txDepth--;
+        txCounter.depth--;
         db.exec(isOuter ? 'COMMIT' : `RELEASE SAVEPOINT ${savepoint}`);
         return result;
       } catch (err) {
-        txDepth--;
+        txCounter.depth--;
         db.exec(isOuter ? 'ROLLBACK' : `ROLLBACK TO SAVEPOINT ${savepoint}`);
         throw err;
       }

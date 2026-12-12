@@ -78,7 +78,7 @@ export const UnitStatusSchema = z.enum(['available', 'needs_repair', 'missing', 
 export const MountKindSchema = z.enum(['mounted', 'stored', 'attached']);
 
 /** Valid AI enrichment statuses. */
-export const EnrichmentStatusSchema = z.enum(['unreviewed', 'pending_review', 'verified']);
+export const EnrichmentStatusSchema = z.enum(['unreviewed', 'verified']);
 
 /** Valid category spec schema keys. */
 export const SpecSchemaKeySchema = z.enum([
@@ -111,7 +111,7 @@ export const ConnectorGenderSchema = z.enum(['male', 'female']);
 export const IssueSeveritySchema = z.enum(['info', 'warning', 'blocking']);
 
 /** Valid maintenance issue lifecycle statuses. */
-export const IssueStatusSchema = z.enum(['open', 'in_progress', 'resolved']);
+export const IssueStatusSchema = z.enum(['open', 'resolved']);
 
 /** Valid stage event kinds. */
 export const EventKindSchema = z.enum(['gig', 'loan', 'repair']);

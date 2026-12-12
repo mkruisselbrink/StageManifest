@@ -4,8 +4,10 @@
 /** Public entrypoint for `@stagemanifest/server`. */
 
 export { loadServerConfig, type ServerConfig } from './config.js';
-export { openDatabase, type DatabaseAdapter } from './db/adapter.js';
-export { SCHEMA_MIGRATIONS, runMigrations, type SchemaMigration } from './db/migrate.js';
+export { openDatabase, type DatabaseAdapter, type StageManifestOrm } from './db/adapter.js';
+export { MIGRATIONS_DIR, runMigrations } from './db/migrate.js';
+export * as dbSchema from './db/schema.js';
+export { seedBuiltins } from './db/seed.js';
 export { applySnipeItImportPlan, type ApplySnipeItImportResult } from './db/import-snipeit.js';
 export { createBackup, type BackupResult } from './db/backup.js';
 export { generateOpaqueToken, hashPassword, hashToken, verifyPassword } from './auth/password.js';
