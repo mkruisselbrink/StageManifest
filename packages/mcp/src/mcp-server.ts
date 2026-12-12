@@ -3,12 +3,15 @@
 
 /**
  * Model Context Protocol (MCP) stdio server exposing StageManifest catalog
- * search, AI enrichment proposal submission, event readiness, and RF overview tools.
+ * search, taxonomy/schema lookup, AI enrichment proposal submission, manual &
+ * datasheet attachment upload, event readiness, and RF overview tools.
  */
 
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import type { AttachmentKind } from '@stagemanifest/core';
+import { loadAttachmentPayload } from './attachment-loader.js';
 import { loadMcpConfig, StageManifestBearerClient } from './client.js';
 
 /** Tool definitions exposed by the StageManifest MCP server. */
@@ -16,7 +19,7 @@ export const STAGE_MANIFEST_MCP_TOOLS = [
   {
     name: 'search_models',
     description:
-      'Search StageManifest equipment models by keyword, category, missing manual, or missing speaker role.',
+      'Search StageManifest equipment models by keyword, categoryId, missingManual, or missingSpeakerRole.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -29,7 +32,8 @@ export const STAGE_MANIFEST_MCP_TOOLS = [
   },
   {
     name: 'get_model',
-    description: 'Fetch a single equipment model with its units and attachments.',
+    description:
+      'Fetch a single equipment model with its existing specs, physical I/O ports, units, and attachments.',
     inputSchema: {
       type: 'object',
       properties: { id: { type: 'string' } },
@@ -37,9 +41,15 @@ export const STAGE_MANIFEST_MCP_TOOLS = [
     },
   },
   {
+    name: 'get_catalog_taxonomy',
+    description:
+      'Fetch categories, manufacturers, valid signalTypes, valid connectorTypes, and canonical AV specSchemas (field keys and allowedValues) before submitting enrichment proposals.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
     name: 'propose_model_enrichment',
     description:
-      'Submit a staged enrichment proposal (specs, ports, requirements, provides, weight, notes) for admin review.',
+      'Submit a staged enrichment proposal for admin review in /enrichment. Call get_catalog_taxonomy first so proposedSpecs keys and proposedPorts connector/signal IDs match the registry. proposedPorts items use { direction: "in"|"out"|"bidirectional", connector, signal, signals?, count, label?, startNumber? }.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -53,6 +63,27 @@ export const STAGE_MANIFEST_MCP_TOOLS = [
         sourceSummary: { type: 'string' },
       },
       required: ['modelId'],
+    },
+  },
+  {
+    name: 'upload_model_attachment',
+    description:
+      'Attach a manual PDF, datasheet PDF, photo, or .wss-speaker.json to an equipment model (requires attachments:write token scope). Supply either an https:// sourceUrl (downloaded and verified for valid PDF/JSON/image magic bytes), a local filePath, or contentBase64.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        modelId: { type: 'string' },
+        kind: {
+          type: 'string',
+          enum: ['manual_pdf', 'datasheet_pdf', 'wss_speaker', 'photo', 'other'],
+        },
+        filename: { type: 'string' },
+        sourceUrl: { type: 'string' },
+        filePath: { type: 'string' },
+        contentBase64: { type: 'string' },
+        mimeType: { type: 'string' },
+      },
+      required: ['modelId', 'kind'],
     },
   },
   {
@@ -77,8 +108,17 @@ export const STAGE_MANIFEST_MCP_TOOLS = [
   },
 ] as const;
 
+/** Options for `createStageManifestMcpServer`. */
+export interface CreateMcpServerOptions {
+  /** Custom `fetch` implementation used when downloading remote `sourceUrl` attachments. */
+  readonly remoteFetchImpl?: typeof fetch;
+}
+
 /** Creates a configured StageManifest MCP `Server` instance bound to `client`. */
-export function createStageManifestMcpServer(client: StageManifestBearerClient): Server {
+export function createStageManifestMcpServer(
+  client: StageManifestBearerClient,
+  options: CreateMcpServerOptions = {},
+): Server {
   const server = new Server(
     { name: 'stagemanifest-mcp', version: '0.1.0' },
     { capabilities: { tools: {} } },
@@ -104,6 +144,9 @@ export function createStageManifestMcpServer(client: StageManifestBearerClient):
       case 'get_model':
         result = await client.getModel(String(args.id));
         break;
+      case 'get_catalog_taxonomy':
+        result = await client.getTaxonomy();
+        break;
       case 'propose_model_enrichment':
         result = await client.proposeEnrichment(String(args.modelId), {
           proposedSpecs: args.proposedSpecs,
@@ -116,6 +159,26 @@ export function createStageManifestMcpServer(client: StageManifestBearerClient):
           sourceSummary: typeof args.sourceSummary === 'string' ? args.sourceSummary : undefined,
         });
         break;
+      case 'upload_model_attachment': {
+        const kind = String(args.kind) as AttachmentKind;
+        const loaded = await loadAttachmentPayload({
+          kind,
+          filename: typeof args.filename === 'string' ? args.filename : undefined,
+          sourceUrl: typeof args.sourceUrl === 'string' ? args.sourceUrl : undefined,
+          filePath: typeof args.filePath === 'string' ? args.filePath : undefined,
+          contentBase64: typeof args.contentBase64 === 'string' ? args.contentBase64 : undefined,
+          mimeType: typeof args.mimeType === 'string' ? args.mimeType : undefined,
+          fetchImpl: options.remoteFetchImpl,
+        });
+        result = await client.uploadModelAttachment(String(args.modelId), {
+          kind,
+          filename: loaded.filename,
+          mimeType: loaded.mimeType,
+          data: loaded.data,
+          sourceUrl: loaded.sourceUrl,
+        });
+        break;
+      }
       case 'list_events':
         result = await client.listEvents();
         break;

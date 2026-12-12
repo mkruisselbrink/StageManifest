@@ -470,6 +470,18 @@ describe('@stagemanifest/server HTTP integration', () => {
         ]),
       ).toBe(0);
       expect(
+        await runCli([
+          'tokens',
+          'create',
+          '--email',
+          'cli@example.com',
+          '--name',
+          'MCP Agent',
+          '--scopes',
+          'catalog:read,catalog:enrich,attachments:write',
+        ]),
+      ).toBe(0);
+      expect(
         await runCli(['user', 'set-role', '--email', 'cli@example.com', '--role', 'crew']),
       ).toBe(0);
       expect(await runCli(['user', 'delete', '--email', 'cli@example.com'])).toBe(0);

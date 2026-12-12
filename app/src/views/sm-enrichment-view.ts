@@ -7,6 +7,7 @@
  */
 
 import {
+  CATEGORY_SPEC_SCHEMAS,
   formatCents,
   formatPortLabel,
   formatWeight,
@@ -19,6 +20,7 @@ import {
 import { ApiError, type AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
+import { formatSpecValue } from '../formatters.js';
 import { navigateTo } from '../router.js';
 
 interface ProposalRowItem {
@@ -27,25 +29,26 @@ interface ProposalRowItem {
   readonly diff: EnrichmentDiffResult | null;
 }
 
+const SCHEMA_FIELD_LABELS: ReadonlyMap<string, string> = (() => {
+  const map = new Map<string, string>();
+  for (const schema of Object.values(CATEGORY_SPEC_SCHEMAS)) {
+    for (const field of schema.fields) {
+      map.set(`specs.${field.key}`, field.label);
+    }
+  }
+  return map;
+})();
+
 function humanFieldPath(path: string): string {
+  const schemaLabel = SCHEMA_FIELD_LABELS.get(path);
+  if (schemaLabel) return schemaLabel;
   const known: Record<string, string> = {
     weightGrams: 'Weight',
     defaultReplacementCostCents: 'Default Replacement Cost',
     modelNumber: 'Model / Part Number',
     ports: 'Physical I/O Ports',
-    'specs.maxSplDb': 'Max SPL (dB)',
     'specs.coverageH': 'Horizontal Coverage (°)',
     'specs.coverageV': 'Vertical Coverage (°)',
-    'specs.coverage': 'Coverage',
-    'specs.powered': 'Powered / Active',
-    'specs.role': 'Speaker Role',
-    'specs.preampCount': 'Mic Preamps',
-    'specs.monoInputs': 'Mono Inputs',
-    'specs.stereoInputs': 'Stereo Inputs',
-    'specs.outputCount': 'Outputs',
-    'specs.band': 'RF Band',
-    'specs.systemFamily': 'Wireless Family',
-    'specs.radioFrequencyRange': 'RF Frequency Range',
     'specs.interconnect': 'Interconnect Spec',
   };
   if (known[path]) return known[path];
@@ -105,6 +108,9 @@ function formatDiffValue(
   }
   if (typeof val === 'string') {
     if (!val.trim()) return '—';
+    if (fieldPath === 'specs.role' || fieldPath === 'specs.wirelessType') {
+      return formatSpecValue(fieldPath.slice('specs.'.length), val);
+    }
     const connName = connectorLabels.get(val);
     return connName ? `${connName} (${val})` : val;
   }

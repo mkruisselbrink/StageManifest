@@ -14,7 +14,7 @@ Living roadmap combining remaining v1 polish from [implementation-plan.md](imple
 
 ## Milestone 1 — Richer Specs, Snipe-IT Field Audit & First-Class Cables / Snakes (Completed)
 
-> Implemented: read-only Model & Unit detail views with Edit toggle, Snipe-IT singular category & custom field backfill, category-aware `/catalog` columns & `<sm-spec-filter-bar>` facets, unified `InterconnectSpec` (`flying` / `chassis` ends, zero-length adapters/boxes, `coiled` flag), user-editable `signal_types` & `connector_types` registries in `/taxonomy`, Model `ports_json` (non-cable gear) & `specs.custom` editing, auto-derived cable/box readiness capabilities from `specs.interconnect`, per-unit `specOverrides`, and `matchCableRunsToInventory`.
+> Implemented: read-only Model & Unit detail views with Edit toggle, Snipe-IT singular category & custom field backfill, category-aware `/catalog` columns & `<sm-spec-filter-bar>` facets, unified `InterconnectSpec` (`flying` / `chassis` ends, zero-length adapters/boxes, `coiled` flag), user-editable `signal_types` & `connector_types` registries in `/taxonomy`, category-level **Default Physical I/O Ports** with unported-model backfill, connector-first Cable & Physical I/O Port editors with a shared compact single-row **Signal Types** token combobox and numbered channel banks (`In 5–8`), `specs.custom` editing, auto-derived cable/box readiness capabilities from `specs.interconnect`, per-unit `specOverrides`, and `matchCableRunsToInventory`.
 
 **Goal:** Make all imported AV specs (mixers/interfaces, mics, wireless, speakers, cables) genuinely browsable and editable, and upgrade cables & snakes into a structured signal/connector/length model.
 
@@ -110,21 +110,18 @@ Unified physical `InterconnectSpec` covering single cables, adapters/breakouts, 
 
 ## Milestone 4 — Remaining v1 Polish & Operational Completeness
 
-Smaller items from [implementation-plan.md](implementation-plan.md) to finish cleanly alongside or between Milestones 1–3:
+Completed items from [implementation-plan.md](implementation-plan.md):
 
-- **Model & Unit Detail Enhancements:**
-  - Wire `<sm-speaker-acoustics-card>` (FR & H/V polar SVG plots + "Apply Specs") and inline PDF preview into the Model Detail `Files & Acoustics` tab.
-  - Add per-unit & per-model **Activity Timeline** on `/u/:tag` and `/models/:id`.
-- **Event Plan & Pack Mode Completeness:**
-  - UI controls for `event_container_overrides` (exclude/swap individual children inside a packed rack/case).
-  - One-click **Apply Kit** picker in Event Plan tab and `.wss-project.json` **Import** dialog (export already implemented).
-  - Explicit bulk pool picker in Pack Mode when a model has stock in multiple locations/containers.
-- **Label Printing Templates:**
-  - Configurable Code128 label sheet layout settings (`@page` size, columns, label width/height, margins) supporting both Avery-style sheets and Brother/Dymo/Zebra thermal printers.
-- **Expanded E2E Coverage:**
-  - Playwright E2E coverage for `crew` vs. `admin` RBAC (cost redaction), read-only offline mode + `401` re-login cache preservation, Snipe-IT CLI import round-trip, and MCP enrichment proposal approval.
-- **Drizzle ORM v1.0 Driver Swap:**
-  - Once `drizzle-orm` v1.0 ships stable with official `drizzle-orm/node-sqlite` support, remove the custom `packages/server/src/db/node-sqlite-driver.ts` shim and wire `packages/server/src/db/adapter.ts` directly to the upstream driver (see [server-stack.md](server-stack.md)).
+- **Model & Unit Detail Enhancements:** Wired `<sm-speaker-acoustics-card>` (FR & H/V polar SVG plots + "Apply Specs"), inline manual previews, and per-unit / per-model **Activity Timelines**.
+- **Event Plan & Pack Mode Completeness:** Shipped `event_container_overrides` child exclude/restore controls, searchable **Apply Kit** picker, `.wss-project.json` **Import** & **Export**, explicit bulk pool picker in Pack Mode, and printable **Standard Grid**, **Avery 5160**, and **Thermal Roll (`2.25″ × 1.25″`)** Code128 label sheets.
+- **Automated CUJ Verification:** 12 end-to-end Critical User Journeys with 68 visually verified Retina screenshots covering Admin & Crew RBAC, cost/receipt redaction, offline venue mode, enrichment approval, container moves, mobile viewports, and dark mode.
+
+Remaining small operational polish items:
+
+- **MCP Enrichment & Manual Discovery Completeness (`@stagemanifest/mcp`):** Expose `get_catalog_taxonomy` (categories, manufacturers, signal/connector registries, and canonical spec schemas) and `upload_model_attachment` (with remote HTTPS PDF/datasheet verification and provenance `sourceUrl`) so MCP agents can enrich specs, ports, and manuals end-to-end.
+- **Custom Thermal Label Dimensions:** Optional user-configurable width/height/margin inputs on the Thermal Roll label preset for non-standard Brother/Dymo/Zebra stock.
+- **Expanded Standalone Playwright E2E Suite:** Mirror key CUJ assertions (`crew` RBAC, offline mode, enrichment approval) inside `npm run test:e2e`.
+- **Drizzle ORM v1.0 Driver Swap:** Once `drizzle-orm` v1.0 ships stable with official `drizzle-orm/node-sqlite` support, remove the custom `packages/server/src/db/node-sqlite-driver.ts` shim and wire `packages/server/src/db/adapter.ts` directly to the upstream driver (see [server-stack.md](server-stack.md)).
 
 ---
 

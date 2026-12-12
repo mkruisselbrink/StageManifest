@@ -5,12 +5,21 @@
  * Bearer-token HTTP client for `@stagemanifest/mcp` and `sm-cli`.
  */
 
-import type {
-  EnrichmentProposal,
-  EventReadinessReport,
-  ItemModel,
-  RfBandGroup,
-  StageEvent,
+import {
+  CATEGORY_SPEC_SCHEMAS,
+  type Attachment,
+  type AttachmentKind,
+  type Category,
+  type CategorySpecSchema,
+  type ConnectorTypeRecord,
+  type EnrichmentProposal,
+  type EventReadinessReport,
+  type ItemModel,
+  type Manufacturer,
+  type RfBandGroup,
+  type SignalTypeRecord,
+  type SpecSchemaKey,
+  type StageEvent,
 } from '@stagemanifest/core';
 
 /** Configuration for connecting to a running StageManifest instance. */
@@ -18,6 +27,15 @@ export interface McpClientConfig {
   readonly baseUrl: string;
   readonly token: string;
   readonly fetchImpl?: typeof fetch;
+}
+
+/** Combined taxonomy registries and canonical AV spec schemas returned to MCP agents. */
+export interface CatalogTaxonomyResponse {
+  readonly categories: readonly Category[];
+  readonly manufacturers: readonly Manufacturer[];
+  readonly signalTypes: readonly SignalTypeRecord[];
+  readonly connectorTypes: readonly ConnectorTypeRecord[];
+  readonly specSchemas: Readonly<Record<SpecSchemaKey, CategorySpecSchema>>;
 }
 
 /** Loads `STAGEMANIFEST_URL` and `STAGEMANIFEST_TOKEN` from `env`. */
@@ -78,8 +96,31 @@ export class StageManifestBearerClient {
     return this.call('GET', `/api/models${suffix}`);
   }
 
-  public getModel(id: string): Promise<{ readonly model: ItemModel }> {
+  public getModel(id: string): Promise<{
+    readonly model: ItemModel;
+    readonly units?: readonly unknown[];
+    readonly attachments?: readonly Attachment[];
+  }> {
     return this.call('GET', `/api/models/${encodeURIComponent(id)}`);
+  }
+
+  public async getTaxonomy(): Promise<CatalogTaxonomyResponse> {
+    const [cats, mfrs, sigs, conns] = await Promise.all([
+      this.call<{ readonly categories: readonly Category[] }>('GET', '/api/categories'),
+      this.call<{ readonly manufacturers: readonly Manufacturer[] }>('GET', '/api/manufacturers'),
+      this.call<{ readonly signalTypes: readonly SignalTypeRecord[] }>('GET', '/api/signal-types'),
+      this.call<{ readonly connectorTypes: readonly ConnectorTypeRecord[] }>(
+        'GET',
+        '/api/connector-types',
+      ),
+    ]);
+    return {
+      categories: cats.categories,
+      manufacturers: mfrs.manufacturers,
+      signalTypes: sigs.signalTypes,
+      connectorTypes: conns.connectorTypes,
+      specSchemas: CATEGORY_SPEC_SCHEMAS,
+    };
   }
 
   public proposeEnrichment(
@@ -95,6 +136,39 @@ export class StageManifestBearerClient {
     },
   ): Promise<{ readonly proposal: EnrichmentProposal }> {
     return this.call('POST', `/api/models/${encodeURIComponent(modelId)}/proposals`, payload);
+  }
+
+  public async uploadModelAttachment(
+    modelId: string,
+    payload: {
+      readonly kind: AttachmentKind;
+      readonly filename: string;
+      readonly mimeType: string;
+      readonly data: Uint8Array;
+      readonly sourceUrl?: string;
+    },
+  ): Promise<{ readonly attachment: Attachment }> {
+    const qs = new URLSearchParams({ kind: payload.kind, filename: payload.filename });
+    if (payload.sourceUrl) qs.set('sourceUrl', payload.sourceUrl);
+    const headers: Record<string, string> = { 'Content-Type': payload.mimeType };
+    if (this.token) headers.Authorization = `Bearer ${this.token}`;
+    const res = await this.fetchImpl(
+      `${this.baseUrl}/api/models/${encodeURIComponent(modelId)}/attachments?${qs.toString()}`,
+      {
+        method: 'POST',
+        headers,
+        body: Buffer.from(payload.data),
+      },
+    );
+    const text = await res.text();
+    const parsed = text ? (JSON.parse(text) as unknown) : {};
+    if (!res.ok) {
+      const msg =
+        (parsed as { error?: { message?: string } }).error?.message ??
+        `HTTP ${res.status} ${res.statusText}`;
+      throw new Error(msg);
+    }
+    return parsed as { readonly attachment: Attachment };
   }
 
   public listEvents(): Promise<{ readonly events: readonly StageEvent[] }> {

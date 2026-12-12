@@ -9,10 +9,10 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { createId, type UserRole } from '@stagemanifest/core';
+import { createId, normalizeInstant, type TokenScope, type UserRole } from '@stagemanifest/core';
 import { parseSnipeItBackupZip } from '@stagemanifest/snipeit-import';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { hashPassword } from './auth/password.js';
+import { generateOpaqueToken, hashPassword, hashToken } from './auth/password.js';
 import { loadServerConfig } from './config.js';
 import { openDatabase } from './db/adapter.js';
 import { createBackup } from './db/backup.js';
@@ -50,6 +50,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
         '  user set-role --email E --role admin|crew',
         '  user delete --email E',
         '  sessions revoke --email E',
+        '  tokens create --email E --name N --scopes S1,S2 [--expires ISO]',
         '  tokens revoke --id ID',
         '  import snipeit <backup.zip>                    Import Snipe-IT backup into SQLite',
         '  backup --out <dir> [--verify]                  Create online SQLite hot backup',
@@ -227,6 +228,62 @@ export async function runCli(argv: readonly string[]): Promise<number> {
           ? 0
           : db.orm.delete(sessions).where(inArray(sessions.userId, matchedUserIds)).run().changes;
       process.stdout.write(`Revoked ${changes} session(s) for ${email}\n`);
+      return 0;
+    }
+
+    if (cmd === 'tokens' && sub === 'create') {
+      const allArgs = [sub, ...rest];
+      const email = getFlag(allArgs, '--email')?.trim().toLowerCase();
+      const name = getFlag(allArgs, '--name')?.trim();
+      const scopesRaw = getFlag(allArgs, '--scopes')?.trim();
+      const expiresRaw = getFlag(allArgs, '--expires')?.trim();
+      const validScopes = new Set<TokenScope>([
+        'catalog:read',
+        'catalog:enrich',
+        'catalog:write',
+        'attachments:write',
+        'events:read',
+        'events:write',
+        'admin',
+      ]);
+      const scopes = (scopesRaw ? scopesRaw.split(',') : [])
+        .map((s) => s.trim())
+        .filter((s): s is TokenScope => validScopes.has(s as TokenScope));
+      if (!email || !name || scopes.length === 0) {
+        process.stderr.write(
+          'Error: --email, --name, and --scopes (comma-separated valid scopes) required.\n',
+        );
+        return 1;
+      }
+      const owner = db.orm
+        .select({ id: users.id, role: users.role })
+        .from(users)
+        .where(sql`lower(${users.email}) = ${email}`)
+        .get();
+      if (!owner) {
+        process.stderr.write(`User not found: ${email}\n`);
+        return 1;
+      }
+      const rawToken = generateOpaqueToken('smt_');
+      const tokenId = createId();
+      const now = new Date().toISOString();
+      const expiresAt = expiresRaw ? normalizeInstant(expiresRaw) : null;
+      db.orm
+        .insert(apiTokens)
+        .values({
+          id: tokenId,
+          userId: owner.id,
+          name,
+          tokenPrefix: rawToken.slice(0, 12),
+          tokenHash: hashToken(rawToken),
+          scopes,
+          expiresAt,
+          createdAt: now,
+        })
+        .run();
+      process.stdout.write(
+        JSON.stringify({ id: tokenId, token: rawToken, scopes }, null, 2) + '\n',
+      );
       return 0;
     }
 

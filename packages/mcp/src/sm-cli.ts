@@ -10,16 +10,17 @@ export async function runSmCli(
   argv: readonly string[],
   client: StageManifestBearerClient = new StageManifestBearerClient(loadMcpConfig()),
 ): Promise<number> {
-  const [group, cmd, arg] = argv;
+  const [group, cmd, ...rest] = argv;
   if (!group || group === '--help') {
     process.stdout.write(
       [
         'Usage: sm-cli <command>',
-        '  models list [query]       List equipment models',
-        '  models get <id>           Get model details',
-        '  events list               List events',
-        '  events readiness <id>     Compute event readiness report',
-        '  rf                        Show wireless RF overview',
+        '  models list [query] [--missing-manual]   List equipment models',
+        '  models get <id>                          Get model details',
+        '  taxonomy                                 Dump categories, manufacturers, signals, connectors, and spec schemas',
+        '  events list                              List events',
+        '  events readiness <id>                    Compute event readiness report',
+        '  rf                                       Show wireless RF overview',
       ].join('\n') + '\n',
     );
     return 0;
@@ -27,13 +28,20 @@ export async function runSmCli(
 
   let data: unknown;
   if (group === 'models' && cmd === 'list') {
-    data = await client.searchModels(arg ? { q: arg } : {});
-  } else if (group === 'models' && cmd === 'get' && arg) {
-    data = await client.getModel(arg);
+    const missingManual = rest.includes('--missing-manual');
+    const q = rest.find((a) => !a.startsWith('--'));
+    data = await client.searchModels({
+      ...(q ? { q } : {}),
+      ...(missingManual ? { missingManual: true } : {}),
+    });
+  } else if (group === 'models' && cmd === 'get' && rest[0]) {
+    data = await client.getModel(rest[0]);
+  } else if (group === 'taxonomy') {
+    data = await client.getTaxonomy();
   } else if (group === 'events' && cmd === 'list') {
     data = await client.listEvents();
-  } else if (group === 'events' && cmd === 'readiness' && arg) {
-    data = await client.getEventReadiness(arg);
+  } else if (group === 'events' && cmd === 'readiness' && rest[0]) {
+    data = await client.getEventReadiness(rest[0]);
   } else if (group === 'rf') {
     data = await client.getRfOverview();
   } else {
