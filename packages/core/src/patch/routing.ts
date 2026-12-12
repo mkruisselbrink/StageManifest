@@ -25,10 +25,14 @@ export interface DeviceChannelCapabilities {
   readonly inputPortLabels: readonly string[];
   readonly outputPortLabels: readonly string[];
   readonly stageInputConnector: string | null;
+  readonly stageInputConnectors: readonly string[];
   readonly stageReturnConnector: string | null;
+  readonly stageReturnConnectors: readonly string[];
   readonly upstreamTrunkConnector: string | null;
   readonly upstreamTrunkSignal: string | null;
   readonly isTrunkLinkDevice: boolean;
+  /** True when the device connects upstream via built-in flying fanout/snake tails (no separate trunk cable). */
+  readonly hasFixedBuiltInTrunk: boolean;
 }
 
 /** Inspects a patch device's catalog `ItemModel` to derive input/output channel counts and connectors. */
@@ -43,10 +47,13 @@ export function getDeviceChannelCapabilities(
       inputPortLabels: [],
       outputPortLabels: [],
       stageInputConnector: null,
+      stageInputConnectors: [],
       stageReturnConnector: null,
+      stageReturnConnectors: [],
       upstreamTrunkConnector: null,
       upstreamTrunkSignal: null,
       isTrunkLinkDevice: false,
+      hasFixedBuiltInTrunk: false,
     };
   }
 
@@ -66,30 +73,41 @@ export function getDeviceChannelCapabilities(
               ? inter.endA
               : inter.endA;
     const trunkEnd = stageEnd === inter.endA ? inter.endB : inter.endA;
+    const trunkConn = trunkEnd.connectors[0]?.connectorType ?? null;
+    const isNetworkTrunk = trunkConn !== null && NETWORK_CONNECTORS.has(trunkConn);
+    // Console-end CAT Tails have flying XLR fanout plugs on the non-network end:
+    // flying `xlr-3m` plugs carry sends INTO a mixer (`xlr-3f`), while flying `xlr-3f` carry returns.
+    const isFlyingCatTails = isNetworkTrunk && stageEnd.form === 'flying';
 
     let sendCount = 0;
     let returnCount = 0;
-    let stageInputConnector: string | null = null;
-    let stageReturnConnector: string | null = null;
+    const stageInSet = new Set<string>();
+    const stageRetSet = new Set<string>();
 
     for (const c of stageEnd.connectors) {
-      if (c.connectorType === 'xlr-3f' || c.connectorType === 'xlr-combo-f') {
+      if (isFlyingCatTails) {
+        if (c.connectorType === 'xlr-3m' || c.connectorType.endsWith('-m')) {
+          sendCount += c.count;
+          stageInSet.add(trunkConn ?? 'ethercon-f');
+        } else {
+          returnCount += c.count;
+          stageRetSet.add(trunkConn ?? 'ethercon-f');
+        }
+      } else if (c.connectorType === 'xlr-3f' || c.connectorType === 'xlr-combo-f') {
         sendCount += c.count;
-        stageInputConnector ??= c.connectorType;
+        stageInSet.add(c.connectorType);
       } else if (c.connectorType === 'xlr-3m') {
         returnCount += c.count;
-        stageReturnConnector ??= c.connectorType;
+        stageRetSet.add(c.connectorType);
       } else if (c.connectorType.endsWith('-f')) {
         sendCount += c.count;
-        stageInputConnector ??= c.connectorType;
+        stageInSet.add(c.connectorType);
       } else {
         returnCount += c.count;
-        stageReturnConnector ??= c.connectorType;
+        stageRetSet.add(c.connectorType);
       }
     }
 
-    const trunkConn = trunkEnd.connectors[0]?.connectorType ?? null;
-    const isNetworkTrunk = trunkConn !== null && NETWORK_CONNECTORS.has(trunkConn);
     const trunkSig =
       inter.signalTypes.find(
         (s) =>
@@ -101,17 +119,26 @@ export function getDeviceChannelCapabilities(
       ) ??
       inter.signalTypes[0] ??
       null;
+    const stageInputConnectors = [...stageInSet];
+    const stageReturnConnectors = [...stageRetSet];
+    const hasFixedBuiltInTrunk =
+      isFlyingCatTails ||
+      (!isNetworkTrunk && (inter.lengthFt ?? 0) > 0 && trunkEnd.form === 'flying');
 
     return {
       maxInputs: sendCount > 0 ? sendCount : null,
       maxOutputs: returnCount > 0 ? returnCount : null,
       inputPortLabels: Array.from({ length: sendCount }, (_, i) => `Ch ${i + 1}`),
       outputPortLabels: Array.from({ length: returnCount }, (_, i) => `Ret ${i + 1}`),
-      stageInputConnector,
-      stageReturnConnector,
+      stageInputConnector: stageInputConnectors[0] ?? null,
+      stageInputConnectors,
+      stageReturnConnector: stageReturnConnectors[0] ?? null,
+      stageReturnConnectors,
       upstreamTrunkConnector: trunkConn,
       upstreamTrunkSignal: trunkSig,
-      isTrunkLinkDevice: isNetworkTrunk && (inter.lengthFt === 0 || inter.lengthFt === null),
+      isTrunkLinkDevice:
+        isNetworkTrunk && !isFlyingCatTails && (inter.lengthFt === 0 || inter.lengthFt === null),
+      hasFixedBuiltInTrunk,
     };
   }
 
@@ -150,16 +177,25 @@ export function getDeviceChannelCapabilities(
         : null;
 
   const trunkPort = model.ports.items.find((p) => NETWORK_CONNECTORS.has(p.connector));
+  const stageInputConnectors = [
+    ...new Set((audioInPorts.length > 0 ? audioInPorts : inPorts).map((p) => p.connector)),
+  ];
+  const stageReturnConnectors = [
+    ...new Set((audioOutPorts.length > 0 ? audioOutPorts : outPorts).map((p) => p.connector)),
+  ];
   return {
     maxInputs,
     maxOutputs,
     inputPortLabels,
     outputPortLabels,
-    stageInputConnector: audioInPorts[0]?.connector ?? inPorts[0]?.connector ?? 'xlr-3f',
-    stageReturnConnector: audioOutPorts[0]?.connector ?? outPorts[0]?.connector ?? 'xlr-3m',
+    stageInputConnector: stageInputConnectors[0] ?? 'xlr-3f',
+    stageInputConnectors: stageInputConnectors.length > 0 ? stageInputConnectors : ['xlr-3f'],
+    stageReturnConnector: stageReturnConnectors[0] ?? 'xlr-3m',
+    stageReturnConnectors: stageReturnConnectors.length > 0 ? stageReturnConnectors : ['xlr-3m'],
     upstreamTrunkConnector: trunkPort?.connector ?? null,
     upstreamTrunkSignal: trunkPort?.signal ?? null,
     isTrunkLinkDevice: device.role === 'stagebox' && trunkPort !== undefined,
+    hasFixedBuiltInTrunk: false,
   };
 }
 
@@ -196,7 +232,7 @@ function formatHopSummary(hops: readonly ResolvedPatchHop[]): string {
   return hops
     .map((h) => {
       if (h.portLabel) return `${h.deviceLabel} ${h.portLabel}`;
-      return h.channel !== null ? `${h.deviceLabel} Ch ${h.channel}` : h.deviceLabel;
+      return h.channel !== null ? `${h.deviceLabel} Ch\u00A0${h.channel}` : h.deviceLabel;
     })
     .join(' → ');
 }
@@ -262,15 +298,26 @@ export function resolveInputSignalChain(
       visited.add(curId);
       const dev = devicesById.get(curId);
       if (!dev) break;
+      const resolvedCh =
+        dev.role === 'mixer' &&
+        patch.mixerChannel !== null &&
+        (curCh === null || patch.mixerDeviceId === dev.id)
+          ? patch.mixerChannel
+          : curCh;
       hops.push({
         deviceId: dev.id,
         deviceLabel: dev.label,
         role: dev.role,
-        channel: curCh,
+        channel: resolvedCh,
       });
       if (dev.role === 'mixer' || !dev.upstreamDeviceId) break;
       if (curCh !== null && dev.upstreamStartChannel !== null) {
         curCh = dev.upstreamStartChannel + (curCh - 1);
+      } else if (dev.upstreamStartChannel === null) {
+        const nextDev = devicesById.get(dev.upstreamDeviceId);
+        if (nextDev?.role === 'mixer' && patch.mixerChannel !== null) {
+          curCh = patch.mixerChannel;
+        }
       }
       curId = dev.upstreamDeviceId;
     }
@@ -308,24 +355,14 @@ export function resolveOutputSignalChain(
   devicesById: ReadonlyMap<string, EventPatchDevice>,
 ): ResolvedPatchChain {
   const hops: ResolvedPatchHop[] = [];
-  if (patch.mixerDeviceId) {
-    const mDev = devicesById.get(patch.mixerDeviceId);
-    if (mDev) {
-      hops.push({
-        deviceId: mDev.id,
-        deviceLabel: mDev.label,
-        role: mDev.role,
-        channel: patch.outputNumber,
-        portLabel: patch.mixerOutputLabel || `Out ${patch.outputNumber}`,
-      });
-    }
-  }
+  const portLabel = patch.mixerOutputLabel || `Out ${patch.outputNumber}`;
 
   if (patch.routingHops.items.length > 0) {
+    const explicitHops: ResolvedPatchHop[] = [];
     for (const h of patch.routingHops.items) {
       const dev = devicesById.get(h.deviceId);
       if (!dev) continue;
-      hops.push({
+      explicitHops.push({
         deviceId: dev.id,
         deviceLabel: dev.label,
         role: dev.role,
@@ -333,19 +370,34 @@ export function resolveOutputSignalChain(
         ...(h.portLabel ? { portLabel: h.portLabel } : {}),
       });
     }
+    const firstMixer = explicitHops.find((h) => h.role === 'mixer') ?? null;
+    if (!firstMixer && patch.mixerDeviceId) {
+      const mDev = devicesById.get(patch.mixerDeviceId);
+      if (mDev) {
+        hops.push({
+          deviceId: mDev.id,
+          deviceLabel: mDev.label,
+          role: mDev.role,
+          channel: patch.outputNumber,
+          portLabel,
+        });
+      }
+    }
+    hops.push(...explicitHops);
     return {
       hops,
-      mixerDeviceId: patch.mixerDeviceId,
-      mixerChannel: patch.outputNumber,
+      mixerDeviceId: firstMixer?.deviceId ?? patch.mixerDeviceId,
+      mixerChannel: firstMixer?.channel ?? patch.outputNumber,
       hasCycle: false,
       summary: formatHopSummary(hops),
     };
   }
 
   let hasCycle = false;
+  let discoveredMixerId: string | null = patch.mixerDeviceId;
+  const chainToStage: ResolvedPatchHop[] = [];
   if (patch.returnDeviceId) {
-    // Walk upstream from returnDeviceId to discover intermediate stageboxes, then reverse for Out -> Stage order
-    const chainToStage: ResolvedPatchHop[] = [];
+    // Walk upstream from returnDeviceId to discover intermediate stageboxes and mixer, then reverse for Out -> Stage order
     const visited = new Set<string>();
     let curId: string | null = patch.returnDeviceId;
     let curCh: number | null = patch.returnChannel;
@@ -356,7 +408,11 @@ export function resolveOutputSignalChain(
       }
       visited.add(curId);
       const dev = devicesById.get(curId);
-      if (!dev || dev.role === 'mixer') break;
+      if (!dev) break;
+      if (dev.role === 'mixer') {
+        discoveredMixerId ??= dev.id;
+        break;
+      }
       chainToStage.push({
         deviceId: dev.id,
         deviceLabel: dev.label,
@@ -369,12 +425,25 @@ export function resolveOutputSignalChain(
       }
       curId = dev.upstreamDeviceId;
     }
-    hops.push(...chainToStage.reverse());
   }
+
+  if (discoveredMixerId) {
+    const mDev = devicesById.get(discoveredMixerId);
+    if (mDev) {
+      hops.push({
+        deviceId: mDev.id,
+        deviceLabel: mDev.label,
+        role: mDev.role,
+        channel: patch.outputNumber,
+        portLabel,
+      });
+    }
+  }
+  hops.push(...chainToStage.reverse());
 
   return {
     hops,
-    mixerDeviceId: patch.mixerDeviceId,
+    mixerDeviceId: discoveredMixerId,
     mixerChannel: patch.outputNumber,
     hasCycle,
     summary: formatHopSummary(hops),
@@ -401,7 +470,9 @@ export function signalTypeToReadinessKind(
     return 'shielded-cat6';
   }
   if (signalType === 'audio-analog-speaker') return 'nl4-speaker-cable';
-  if (signalType === 'audio-digital-adat') return 'adat-toslink';
+  if (signalType === 'audio-digital-adat' || signalType === 'audio-digital-spdif') {
+    return 'adat-toslink';
+  }
   if (signalType === 'audio-analog-mic-line' || signalType === 'audio-digital-aes3') {
     if (
       sourceConn.startsWith('trs-6.35') &&
@@ -411,6 +482,6 @@ export function signalTypeToReadinessKind(
     }
     return 'xlr-cable';
   }
-  if (signalType === 'audio-analog-inst') return 'trs-cable';
+  if (signalType === 'audio-analog-inst' && sourceConn.startsWith('trs-6.35')) return 'trs-cable';
   return null;
 }

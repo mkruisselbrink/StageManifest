@@ -15,6 +15,8 @@ export const patchSheetStyles = css`
       display: block !important;
       color: #000000;
       background: #ffffff;
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
     }
   }
   .sheet-header {
@@ -47,6 +49,8 @@ export const patchSheetStyles = css`
     border: 1px solid #999;
     border-radius: 3px;
     background: #f8f8f8;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
   h2 {
     margin: 0.85rem 0 0.35rem;
@@ -58,11 +62,23 @@ export const patchSheetStyles = css`
     break-after: avoid;
     page-break-after: avoid;
   }
+  h3 {
+    margin: 0.55rem 0 0.25rem;
+    font-size: 0.84rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #333;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
   table {
     width: 100%;
     border-collapse: collapse;
     font-size: 0.8rem;
     margin-bottom: 0.8rem;
+  }
+  thead {
+    display: table-header-group;
   }
   th,
   td {
@@ -77,6 +93,8 @@ export const patchSheetStyles = css`
     font-size: 0.72rem;
     text-transform: uppercase;
     font-weight: 700;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
   tr {
     break-inside: avoid;
@@ -100,16 +118,30 @@ export const patchSheetStyles = css`
   }
   .row-unused {
     color: #666;
-    text-decoration: line-through;
     background: #fafafa;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .unused-text {
+    text-decoration: line-through;
+    color: #666;
   }
   .cell-changed {
     background: #fff6d6;
     font-weight: 600;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
   .cell-added {
     background: #e8f1ff;
     font-weight: 600;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .route-line {
+    color: #1d4ed8;
+    font-size: 0.72rem;
+    margin-top: 0.1rem;
   }
   .sub {
     color: #444;

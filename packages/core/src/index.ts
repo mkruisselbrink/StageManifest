@@ -261,6 +261,7 @@ export {
 } from './interconnect/naming.js';
 export { deriveInterconnectCapabilities } from './interconnect/readiness.js';
 export {
+  cableMatchesEndpoints,
   checkConnectorMating,
   deriveInterconnectKindLabel,
   formatInterconnectSummary,
@@ -287,6 +288,7 @@ export type {
   EventPatchRollup,
   EventPatchSheetPayload,
   FestivalChangeoverMatrix,
+  PatchCableDemandItem,
   PatchCableRunResult,
   PatchChangeoverMode,
   PatchGearDemandItem,

@@ -7,8 +7,8 @@
  * cable length verdicts, and pack-list shortfalls.
  */
 
-import { DEFAULT_CONNECTOR_TYPES } from '../interconnect/defaults.js';
-import type { ConnectorTypeRecord } from '../interconnect/types.js';
+import { DEFAULT_CONNECTOR_TYPES, DEFAULT_SIGNAL_TYPES } from '../interconnect/defaults.js';
+import type { ConnectorTypeRecord, SignalTypeRecord } from '../interconnect/types.js';
 import type { ItemModel } from '../types/catalog.js';
 import { resolveEffectiveActPatches } from './effective-patch.js';
 import type {
@@ -18,8 +18,17 @@ import type {
   EventPatchDevice,
   EventPatchRollup,
   PatchValidationIssue,
+  PatchValidationSeverity,
 } from './types.js';
 import { validateSingleActPatches } from './validation-act.js';
+
+const SEVERITY_ORDER: Record<PatchValidationSeverity, number> = {
+  error: 0,
+  warning: 1,
+  info: 2,
+};
+
+const NON_STAND_MOUNT_TYPES = new Set(['clip_clamp', 'stereo_bar', 'custom']);
 
 /** Inputs required by `validateEventPatches`. */
 export interface ValidateEventPatchesInput {
@@ -30,11 +39,12 @@ export interface ValidateEventPatchesInput {
   readonly models: readonly ItemModel[];
   readonly rollup: EventPatchRollup;
   readonly connectorTypes?: readonly ConnectorTypeRecord[];
+  readonly signalTypes?: readonly SignalTypeRecord[];
 }
 
 /**
  * Evaluates all hardware, routing, 48V phantom, connector, shared-stand, cable, and pack-list
- * rules across every act on an event.
+ * rules across every act on an event, sorted by severity (`error` → `warning` → `info`).
  */
 export function validateEventPatches(
   input: ValidateEventPatchesInput,
@@ -43,6 +53,10 @@ export function validateEventPatches(
   const modelsById = new Map(input.models.map((m) => [m.id, m]));
   const devicesById = new Map(input.devices.map((d) => [d.id, d]));
   const connectors = input.connectorTypes ?? DEFAULT_CONNECTOR_TYPES;
+  const sigLabelById = new Map(
+    (input.signalTypes ?? DEFAULT_SIGNAL_TYPES).map((s) => [s.id, s.label]),
+  );
+  const sigLabel = (id: string) => sigLabelById.get(id) ?? id;
 
   // 1. Check device upstream cycles
   for (const dev of input.devices) {
@@ -88,10 +102,11 @@ export function validateEventPatches(
     });
   }
 
-  // 3. Cable length / stock diagnostics from rollup
+  // 3. Cable length / stock / connector-caveat diagnostics from rollup
   for (const run of input.rollup.cableRuns) {
     const patchKind: PatchValidationIssue['patchKind'] =
       run.deviceId && !run.patchId ? 'device' : run.runId.startsWith('out:') ? 'output' : 'input';
+    const signalText = sigLabel(run.signalType);
     if (run.packedMatch.status === 'too_short') {
       issues.push({
         severity: 'warning',
@@ -101,7 +116,7 @@ export function validateEventPatches(
         patchKind,
         patchId: run.patchId,
         deviceId: run.deviceId,
-        message: `${run.label} needs ${run.requiredLengthFt} ft (${run.signalType}), longest packed matching cable is ${run.packedMatch.longestAvailableFt ?? 0} ft.`,
+        message: `${run.label} needs ${run.requiredLengthFt} ft (${signalText}), longest packed matching cable is ${run.packedMatch.longestAvailableFt ?? 0} ft.`,
       });
     } else if (run.packedMatch.status === 'missing') {
       issues.push({
@@ -112,7 +127,7 @@ export function validateEventPatches(
         patchKind,
         patchId: run.patchId,
         deviceId: run.deviceId,
-        message: `${run.label} (${run.requiredLengthFt} ft ${run.signalType}) has no matching cable on the Event Pack List.`,
+        message: `${run.label} (${run.requiredLengthFt} ft ${signalText}) has no matching cable on the Event Pack List.`,
       });
     } else if (run.packedMatch.status === 'oversized_warning') {
       issues.push({
@@ -124,6 +139,18 @@ export function validateEventPatches(
         patchId: run.patchId,
         deviceId: run.deviceId,
         message: `${run.label} (${run.requiredLengthFt} ft needed) allocated oversized ${run.packedMatch.allocatedLengthFt} ft cable (${run.packedMatch.matchedModelName ?? 'cable'}).`,
+      });
+    }
+    if (run.packedMatch.connectorWarning) {
+      issues.push({
+        severity: 'warning',
+        code: 'connector_warning',
+        actId: run.actId,
+        actName: run.actName,
+        patchKind,
+        patchId: run.patchId,
+        deviceId: run.deviceId,
+        message: `${run.label} allocated "${run.packedMatch.matchedModelName ?? 'cable'}" with a connector caveat — verify balanced/unbalanced or locking fit.`,
       });
     }
   }
@@ -145,11 +172,13 @@ export function validateEventPatches(
   }
   for (const st of input.rollup.standDemand) {
     if (st.deltaToAdd > 0) {
-      const standDesc = st.label.toLowerCase().includes('stand')
-        ? st.peakNeededQty === 1
-          ? st.label
-          : st.label.replace(/Stand\b/i, 'Stands')
-        : `${st.label} stand${st.peakNeededQty === 1 ? '' : 's'}`;
+      const standDesc = NON_STAND_MOUNT_TYPES.has(st.standType)
+        ? st.label
+        : st.label.toLowerCase().includes('stand')
+          ? st.peakNeededQty === 1
+            ? st.label
+            : st.label.replace(/Stand\b/i, 'Stands')
+          : `${st.label} stand${st.peakNeededQty === 1 ? '' : 's'}`;
       issues.push({
         severity: 'warning',
         code: 'pack_list_shortfall',
@@ -163,5 +192,5 @@ export function validateEventPatches(
     }
   }
 
-  return issues;
+  return issues.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
 }

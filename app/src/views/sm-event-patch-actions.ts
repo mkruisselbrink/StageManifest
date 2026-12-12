@@ -76,6 +76,67 @@ export async function saveEventAct(
   return { selectedActId: res.act.id, toast: `Added act "${res.act.name}"` };
 }
 
+/** Target payload for destructive patch delete confirmations. */
+export interface PendingPatchDelete {
+  readonly kind: 'act' | 'device' | 'input' | 'output';
+  readonly id: string;
+  readonly actId?: string;
+  readonly label?: string;
+}
+
+/** Returns user-facing confirmation heading, message, and CTA for a pending patch deletion. */
+export function getPatchDeleteDialogCopy(target: PendingPatchDelete | null): {
+  readonly heading: string;
+  readonly message: string;
+  readonly confirmLabel: string;
+} {
+  if (target?.kind === 'act') {
+    return {
+      heading: 'Delete Act?',
+      message: 'Delete this act and all of its input and output patch rows?',
+      confirmLabel: 'Delete Act',
+    };
+  }
+  if (target?.kind === 'device') {
+    return {
+      heading: 'Remove Patch Device?',
+      message:
+        'Remove this device from the event patch list? Channels routed to it will become unrouted.',
+      confirmLabel: 'Remove Device',
+    };
+  }
+  return {
+    heading: target?.kind === 'output' ? 'Remove Output Bus?' : 'Remove Input Channel?',
+    message: `Remove "${target?.label ?? 'this row'}" from this act's patch list?`,
+    confirmLabel: 'Remove',
+  };
+}
+
+/** Executes a confirmed patch act, device, input, or output deletion and returns toast text. */
+export async function executePatchDelete(
+  client: StageManifestClient,
+  eventId: string,
+  target: PendingPatchDelete,
+): Promise<{ readonly clearedAct: boolean; readonly toast: string }> {
+  if (target.kind === 'act') {
+    await client.deleteEventAct(eventId, target.id);
+    return { clearedAct: true, toast: 'Deleted act' };
+  }
+  if (target.kind === 'device') {
+    await client.deletePatchDevice(eventId, target.id);
+    return { clearedAct: false, toast: 'Removed patch device' };
+  }
+  if (target.kind === 'input' && target.actId) {
+    await client.deleteInputPatch(eventId, target.actId, target.id);
+    return { clearedAct: false, toast: 'Removed input channel' };
+  }
+  if (target.kind === 'output' && target.actId) {
+    await client.deleteOutputPatch(eventId, target.actId, target.id);
+    return { clearedAct: false, toast: 'Removed output bus' };
+  }
+  return { clearedAct: false, toast: '' };
+}
+
 /** Persists secondary Row Details modal updates for either an input or output patch row. */
 export async function savePatchRowDetails(
   client: StageManifestClient,

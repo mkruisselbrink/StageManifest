@@ -9,8 +9,6 @@
 
 import {
   formatPatchStandDisplay,
-  formatStandTypeLabel,
-  MIC_STAND_TYPES,
   type Category,
   type EffectiveInputPatch,
   type EventAct,
@@ -22,7 +20,14 @@ import {
 } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
-import { renderModelOptions, sortModelsForPatch } from './sm-event-patch-helpers.js';
+import {
+  buildInputDeviceRouteBody,
+  buildInputModelUpdateBody,
+  renderInputPatchBadges,
+  renderModelOptions,
+  renderStandTypeOptions,
+  sortModelsForPatch,
+} from './sm-event-patch-helpers.js';
 import { eventPatchStyles } from './sm-event-patch-tab.css.js';
 
 const INPUT_PREFERRED_SCHEMAS: ReadonlySet<SpecSchemaKey> = new Set(['microphone', 'wireless']);
@@ -56,47 +61,10 @@ export class SmEventPatchInputs extends LitElement {
   }
 
   private handleDeviceRouteChange(patch: EventInputPatch, deviceId: string, chVal: string): void {
-    const dev = this.devices.find((d) => d.id === deviceId) ?? null;
-    const chNum = chVal.trim() ? Math.max(1, Math.trunc(Number(chVal))) : null;
-    if (!dev) {
-      this.emit('sm-update-input', {
-        patchId: patch.id,
-        body: { entryDeviceId: null, entryChannel: null, mixerDeviceId: null, mixerChannel: null },
-      });
-    } else if (dev.role === 'mixer') {
-      this.emit('sm-update-input', {
-        patchId: patch.id,
-        body: {
-          entryDeviceId: null,
-          entryChannel: null,
-          mixerDeviceId: dev.id,
-          mixerChannel: chNum ?? patch.channelNumber,
-        },
-      });
-    } else {
-      this.emit('sm-update-input', {
-        patchId: patch.id,
-        body: {
-          entryDeviceId: dev.id,
-          entryChannel: chNum ?? 1,
-          mixerDeviceId: null,
-          mixerChannel: null,
-        },
-      });
-    }
-  }
-
-  private renderBadges(eff: EffectiveInputPatch) {
-    const p = eff.patch;
-    return html`
-      ${eff.origin === 'inherited_base' ? html`<span class="badge">House Base</span>` : ''}
-      ${eff.origin === 'overridden_base' ? html`<span class="badge badge-warn">Override</span>` : ''}
-      ${eff.origin === 'unused_base' ? html`<span class="badge">Unused</span>` : ''}
-      ${p.gearOwner !== 'ours' ? html`<span class="badge">${p.gearOwner === 'artist' ? 'Artist' : 'Venue'}</span>` : ''}
-      ${p.changeoverMode === 'shared_house' ? html`<span class="badge badge-info">Shared House</span>` : ''}
-      ${p.changeoverMode === 'dedicated_prewired' ? html`<span class="badge badge-accent">Dedicated</span>` : ''}
-      ${p.routingHops.items.length > 0 ? html`<span class="badge badge-accent">Custom Hops</span>` : ''}
-    `;
+    this.emit('sm-update-input', {
+      patchId: patch.id,
+      body: buildInputDeviceRouteBody(this.devices, patch, deviceId, chVal),
+    });
   }
 
   private renderRow(
@@ -115,10 +83,15 @@ export class SmEventPatchInputs extends LitElement {
     const routeCh = p.entryDeviceId ? (p.entryChannel ?? '') : (p.mixerChannel ?? '');
     const standDisplay = formatPatchStandDisplay(p, this.effectiveInputs);
     const issueTitle = rowIssues.map((i) => i.message).join(' | ');
+    const isUnused = eff.origin === 'unused_base';
+    const selectedModelName = p.gearModelId ? (modelsById.get(p.gearModelId)?.name ?? '') : '';
+    const selectedDevName = routeDevId
+      ? (this.devices.find((d) => d.id === routeDevId)?.label ?? '')
+      : '';
 
     return html`
       <tr
-        class="${eff.origin === 'inherited_base' ? 'row-inherited' : ''} ${eff.origin === 'unused_base' ? 'row-unused' : ''} ${hasError ? 'row-has-error' : ''}"
+        class="${eff.origin === 'inherited_base' ? 'row-inherited' : ''} ${isUnused ? 'row-unused' : ''} ${hasError ? 'row-has-error' : ''}"
       >
         <th scope="row" class="col-ch">
           ${
@@ -127,7 +100,7 @@ export class SmEventPatchInputs extends LitElement {
                   type="number"
                   min="1"
                   class="cell-input cell-input-num"
-                  style="width:40px;text-align:center"
+                  style="width:38px;text-align:center;padding:0.26rem 0.2rem"
                   aria-label="Channel number"
                   .value=${String(p.channelNumber)}
                   @change=${(e: Event) => {
@@ -141,9 +114,19 @@ export class SmEventPatchInputs extends LitElement {
           }
           ${
             hasError
-              ? html`<span class="issue-dot error" title=${issueTitle}></span>`
+              ? html`<span
+                  class="issue-dot error"
+                  role="img"
+                  aria-label=${issueTitle}
+                  title=${issueTitle}
+                ></span>`
               : hasWarn
-                ? html`<span class="issue-dot warning" title=${issueTitle}></span>`
+                ? html`<span
+                    class="issue-dot warning"
+                    role="img"
+                    aria-label=${issueTitle}
+                    title=${issueTitle}
+                  ></span>`
                 : ''
           }
         </th>
@@ -155,6 +138,7 @@ export class SmEventPatchInputs extends LitElement {
                   type="text"
                   class="cell-input"
                   aria-label="Channel ${p.channelNumber} source"
+                  title=${p.sourceName}
                   placeholder="e.g. Kick, Lead Vox"
                   .value=${p.sourceName}
                   @change=${(e: Event) =>
@@ -163,9 +147,11 @@ export class SmEventPatchInputs extends LitElement {
                       body: { sourceName: (e.target as HTMLInputElement).value },
                     })}
                 />`
-              : html`<strong>${p.sourceName || `Ch ${p.channelNumber}`}</strong>`
+              : html`<strong class=${isUnused ? 'unused-text' : ''}
+                  >${p.sourceName || `Ch ${p.channelNumber}`}</strong
+                >`
           }
-          <div class="cell-sub">${this.renderBadges(eff)}</div>
+          <div class="cell-sub">${renderInputPatchBadges(eff)}</div>
         </td>
 
         <td>
@@ -174,16 +160,16 @@ export class SmEventPatchInputs extends LitElement {
               ? html`<select
                   class="cell-select"
                   aria-label="Channel ${p.channelNumber} mic or DI"
+                  title=${selectedModelName}
                   .value=${p.gearModelId ?? ''}
-                  @change=${(e: Event) => {
-                    const val = (e.target as HTMLSelectElement).value || null;
-                    const mod = val ? modelsById.get(val) : undefined;
-                    const body: Record<string, unknown> = { gearModelId: val };
-                    if (mod?.specs.phantomPowerRequired !== undefined) {
-                      body.phantom48v = mod.specs.phantomPowerRequired;
-                    }
-                    this.emit('sm-update-input', { patchId: p.id, body });
-                  }}
+                  @change=${(e: Event) =>
+                    this.emit('sm-update-input', {
+                      patchId: p.id,
+                      body: buildInputModelUpdateBody(
+                        modelsById,
+                        (e.target as HTMLSelectElement).value || null,
+                      ),
+                    })}
                 >
                   ${renderModelOptions(
                     suggested,
@@ -193,7 +179,9 @@ export class SmEventPatchInputs extends LitElement {
                     '— Select Mic / DI —',
                   )}
                 </select>`
-              : html`${p.gearModelId ? (modelsById.get(p.gearModelId)?.name ?? 'Model') : '—'}`
+              : html`<span class=${isUnused ? 'unused-text' : ''}
+                  >${selectedModelName || '—'}</span
+                >`
           }
         </td>
 
@@ -238,6 +226,7 @@ export class SmEventPatchInputs extends LitElement {
                 ? html`<select
                       class="cell-select"
                       aria-label="Channel ${p.channelNumber} stand type"
+                      title=${standDisplay}
                       .value=${p.standType}
                       @change=${(e: Event) =>
                         this.emit('sm-update-input', {
@@ -245,21 +234,10 @@ export class SmEventPatchInputs extends LitElement {
                           body: { standType: (e.target as HTMLSelectElement).value },
                         })}
                     >
-                      <option value="none" ?selected=${p.standType === 'none'}>
-                        ${formatStandTypeLabel('none')}
-                      </option>
-                      ${MIC_STAND_TYPES.map(
-                        (st) =>
-                          html`<option value=${st} ?selected=${p.standType === st}>
-                            ${formatStandTypeLabel(st)}
-                          </option>`,
-                      )}
-                      <option value="custom" ?selected=${p.standType === 'custom'}>
-                        ${formatStandTypeLabel('custom')}
-                      </option>
+                      ${renderStandTypeOptions(p.standType)}
                     </select>
                     ${p.standNote ? html`<div class="cell-sub">${p.standNote}</div>` : ''}`
-                : html`${standDisplay}`
+                : html`<span class=${isUnused ? 'unused-text' : ''}>${standDisplay}</span>`
           }
         </td>
 
@@ -270,6 +248,7 @@ export class SmEventPatchInputs extends LitElement {
                   <select
                     class="cell-select"
                     aria-label="Channel ${p.channelNumber} stage or mixer device"
+                    title=${selectedDevName}
                     .value=${routeDevId}
                     @change=${(e: Event) =>
                       this.handleDeviceRouteChange(
@@ -282,25 +261,28 @@ export class SmEventPatchInputs extends LitElement {
                     ${this.devices.map(
                       (d) =>
                         html`<option value=${d.id} ?selected=${routeDevId === d.id}>
-                          ${d.label} (${d.role})
+                          ${d.label}
                         </option>`,
                     )}
                   </select>
-                  <input
-                    type="number"
-                    min="1"
-                    class="cell-input cell-input-num"
-                    aria-label="Channel ${p.channelNumber} device input number"
-                    placeholder="Ch"
-                    .value=${routeCh === '' ? '' : String(routeCh)}
-                    ?disabled=${!routeDevId}
-                    @change=${(e: Event) =>
-                      this.handleDeviceRouteChange(
-                        p,
-                        routeDevId,
-                        (e.target as HTMLInputElement).value,
-                      )}
-                  />
+                  ${
+                    routeDevId
+                      ? html`<input
+                          type="number"
+                          min="1"
+                          class="cell-input cell-input-num"
+                          aria-label="Channel ${p.channelNumber} device input number"
+                          placeholder="#"
+                          .value=${routeCh === '' ? '' : String(routeCh)}
+                          @change=${(e: Event) =>
+                            this.handleDeviceRouteChange(
+                              p,
+                              routeDevId,
+                              (e.target as HTMLInputElement).value,
+                            )}
+                        />`
+                      : ''
+                  }
                 </div>`
               : ''
           }
@@ -404,7 +386,14 @@ export class SmEventPatchInputs extends LitElement {
                           <button
                             type="button"
                             class="btn btn-sm ${eff.origin === 'act_only' ? 'btn-danger' : ''}"
-                            @click=${() => this.emit('sm-delete-input', { patchId: p.id })}
+                            @click=${() =>
+                              this.emit('sm-delete-input', {
+                                patchId: p.id,
+                                confirmRequired:
+                                  eff.origin === 'act_only' &&
+                                  Boolean(p.sourceName.trim() || p.gearModelId),
+                                label: p.sourceName.trim() || `Ch ${p.channelNumber}`,
+                              })}
                           >
                             ${eff.origin === 'act_only' ? 'Del' : 'Revert'}
                           </button>
@@ -484,13 +473,13 @@ export class SmEventPatchInputs extends LitElement {
                   <thead>
                     <tr>
                       <th class="col-ch" scope="col">Ch</th>
-                      <th scope="col" style="min-width:112px">Source</th>
-                      <th scope="col" style="min-width:142px">Mic / DI</th>
+                      <th scope="col" style="min-width:132px">Source</th>
+                      <th scope="col" style="min-width:168px">Mic / DI</th>
                       <th scope="col" style="width:48px;text-align:center">48V</th>
-                      <th scope="col" style="min-width:130px">Stand / Mount</th>
-                      <th scope="col" style="min-width:175px">Stage / Signal Chain</th>
-                      <th scope="col" style="width:58px">Len</th>
-                      <th scope="col" style="min-width:96px">Notes</th>
+                      <th scope="col" style="min-width:148px">Stand / Mount</th>
+                      <th scope="col" style="min-width:196px">Stage / Signal Chain</th>
+                      <th scope="col" style="width:62px">Len (ft)</th>
+                      <th scope="col" style="min-width:100px">Notes</th>
                       ${this.canEdit ? html`<th scope="col" style="width:112px;text-align:right">Actions</th>` : ''}
                     </tr>
                   </thead>

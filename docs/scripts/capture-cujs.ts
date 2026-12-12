@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Automated Critical User Journey (CUJ-1 through CUJ-12) end-to-end mutating
+ * Automated Critical User Journey (CUJ-1 through CUJ-13) end-to-end mutating
  * verification & Retina screenshot generator (`npm run docs:cujs`).
  * Outputs PNGs into `docs/cujs/images/`.
  */

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Automated verification & Retina screenshot steps for CUJ-13 (Milestone 2):
+ * Automated verification & Retina screenshot steps for CUJ-13:
  * Multi-hop Patch Devices, Stereo Pair + structured Shared Stand, Live Hardware
  * Validation & Row Details Modal, Festival Base + Clone Act + Changeover Matrix,
  * Cross-Act Peak Rollup & Pack List Sync + Two-Tier Cable Readiness handoff,
@@ -80,8 +80,8 @@ function seedPatchFixtures(db: DatabaseAdapter): void {
     ('mod-km184', 'neumann-km184', 'Neumann KM 184 Condenser', 'KM-184', NULL, 'cat-mic', 'serialized', 0, 84900, 80, '${km184Specs}', '{"schemaVersion":1,"items":[{"direction":"out","connector":"xlr-3m","signal":"audio-analog-mic-line","count":1}]}', '{"schemaVersion":1,"items":[{"kind":"xlr-cable","quantity":1}]}', '{"schemaVersion":1,"items":[]}', '${now}', '${now}'),
     ('mod-catbox', 'cat-box-4ch', 'SoundTools CAT Box 4-Ch Send', 'CATBOX-F', NULL, 'cat-cab', 'serialized', 0, 14900, 450, '${catBoxSpecs}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '${now}', '${now}'),
     ('mod-cat6-100', 'cat6-100ft', 'Shielded Cat6 EtherCON 100 ft', 'CAT6-100', NULL, 'cat-cab', 'bulk', 0, 12900, 2100, '${cat6Specs}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '${now}', '${now}'),
-    ('mod-stand-tall', 'km-210-9', 'K&M 210/9 Tall Boom Stand', '21090', NULL, 'cat-stand', 'bulk', 0, 8900, 3100, '${tallStandSpecs}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[{"kind":"mic-stand","quantity":1}]}', '${now}', '${now}'),
-    ('mod-stand-xtall', 'manfrotto-xtall', 'Manfrotto Extra-Tall Stand', '1004BAC', NULL, 'cat-stand', 'bulk', 0, 14500, 3000, '${xtallStandSpecs}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[{"kind":"mic-stand","quantity":1}]}', '${now}', '${now}')`);
+    ('mod-stand-tall', 'km-210-9', 'K&M 210/9 Tall Boom Stand', '21090', NULL, 'cat-stand', 'bulk', 0, 8900, 3100, '${tallStandSpecs}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[{"kind":"mic-stand","capacity":1}]}', '${now}', '${now}'),
+    ('mod-stand-xtall', 'manfrotto-xtall', 'Manfrotto Extra-Tall Stand', '1004BAC', NULL, 'cat-stand', 'bulk', 0, 14500, 3000, '${xtallStandSpecs}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[{"kind":"mic-stand","capacity":1}]}', '${now}', '${now}')`);
 
   db.run(`INSERT OR IGNORE INTO bulk_stock (id, model_id, location_id, container_unit_id, quantity, notes, updated_at) VALUES
     ('bs-cat6-100', 'mod-cat6-100', 'loc-shelf', NULL, 2, 'SLink / CAT trunks', '${now}'),
@@ -115,6 +115,10 @@ export async function runPatchListJourneys(
 ): Promise<void> {
   const { page, db, snap, snapFull } = c;
   const nav = () => page.getByLabel('Primary navigation');
+  const dismissToast = async () => {
+    const btn = page.getByRole('button', { name: 'Dismiss notification' });
+    if (await btn.isVisible()) await btn.click();
+  };
 
   seedPatchFixtures(db);
 
@@ -199,7 +203,7 @@ export async function runPatchListJourneys(
   await expect(inputs.getByText('↳ Shared w/ Ch 1 (Orchestra Main L)')).toBeVisible();
   await expect(
     inputs.getByText(
-      'SL 6x2 Subsnake Ch 1 → DX168 Stagebox Ch 1 → Allen & Heath SQ-5 Console Ch 1',
+      /SL 6x2 Subsnake Ch\s+1 → DX168 Stagebox Ch\s+1 → Allen & Heath SQ-5 Console Ch\s+1/,
     ),
   ).toBeVisible();
 
@@ -211,7 +215,7 @@ export async function runPatchListJourneys(
   await inputs.getByLabel('Channel 3 stand type').selectOption('low_kick');
   await inputs
     .getByLabel('Channel 3 stage or mixer device')
-    .selectOption({ label: 'SL 6x2 Subsnake (subsnake)' });
+    .selectOption({ label: 'SL 6x2 Subsnake' });
   await inputs.getByLabel('Channel 3 device input number').fill('3');
   await inputs.getByLabel('Channel 3 device input number').blur();
 
@@ -221,7 +225,7 @@ export async function runPatchListJourneys(
   await inputs.getByLabel('Channel 4 mic or DI').selectOption({ label: 'Shure SM58 Vocal Mic' });
   await inputs
     .getByLabel('Channel 4 stage or mixer device')
-    .selectOption({ label: 'DX168 Stagebox (stagebox)' });
+    .selectOption({ label: 'DX168 Stagebox' });
   await inputs.getByLabel('Channel 4 device input number').fill('7');
   await inputs.getByLabel('Channel 4 device input number').blur();
 
@@ -240,10 +244,20 @@ export async function runPatchListJourneys(
   await outputs.getByLabel('Output 3 return device').selectOption({ label: 'SL 6x2 Subsnake' });
   await outputs.getByLabel('Output 3 return channel').fill('1');
   await outputs.getByLabel('Output 3 return channel').blur();
+  await dismissToast();
   await page.evaluate(() => window.scrollTo(0, 0));
   await snapFull('cuj13-patch-single');
 
   // CUJ-13b: Live Hardware Validation (duplicate hop, missing 48V, cable too short, send-only CAT Box) + Row Details Modal
+  await page.getByRole('button', { name: '+ Add Patch Device' }).click();
+  await devModal.getByLabel('Device Role').selectOption('subsnake');
+  await devModal.getByLabel('Stage / Console Label *').fill('CAT Box Send');
+  await devModal.getByRole('combobox', { name: 'Catalog Model' }).fill('CAT Box');
+  await devModal.getByRole('option', { name: /SoundTools CAT Box 4-Ch Send/ }).click();
+  await devModal.getByRole('button', { name: 'Add Device' }).click();
+  await devModal.waitFor({ state: 'hidden' });
+  await outputs.getByLabel('Output 3 return device').selectOption({ label: 'CAT Box Send' });
+
   await inputs.getByLabel('Channel 1 48V phantom power').click(); // turn OFF 48V on KM 184 -> missing_phantom_48v
   await inputs.getByLabel('Channel 3 device input number').fill('2'); // collide with Ch 2 on SL Subsnake Ch 2!
   await inputs.getByLabel('Channel 3 device input number').blur();
@@ -253,10 +267,12 @@ export async function runPatchListJourneys(
   const header = page.locator('sm-event-patch-header');
   await header.locator('.val-summary').click();
   await expect(header.getByText(/collides with Ch 2 on SL 6x2 Subsnake Ch 2/)).toBeVisible();
+  await expect(header.getByText(/routes an output return through send-only device/)).toBeVisible();
   await expect(header.getByText(/requires 48V phantom power/)).toBeVisible();
   await expect(header.getByText(/needs 50 ft/)).toBeVisible();
+  await dismissToast();
   await page.evaluate(() => window.scrollTo(0, 0));
-  await snap('cuj13-patch-validation');
+  await snapFull('cuj13-patch-validation');
 
   // Open Patch Row Details Modal on Ch 1 -> set Changeover Mode = Shared House & capture modal
   await inputs.locator('tbody tr').first().getByRole('button', { name: 'Details' }).click();
@@ -266,13 +282,28 @@ export async function runPatchListJourneys(
   await rowModal.getByRole('button', { name: 'Save Details' }).click();
   await rowModal.waitFor({ state: 'hidden' });
 
-  // Fix Ch 1 48V, Ch 3 hop collision, and Ch 4 length so validation errors clear to 0
+  // Fix send-only CAT Box return, Ch 1 48V, Ch 3 hop collision, and Ch 4 length so validation errors clear to 0
+  await outputs.getByLabel('Output 3 return device').selectOption({ label: 'SL 6x2 Subsnake' });
+  await outputs.getByLabel('Output 3 return channel').fill('1');
+  await outputs.getByLabel('Output 3 return channel').blur();
+  await header
+    .locator('.device-chip', { hasText: 'CAT Box Send' })
+    .getByRole('button', { name: 'Remove' })
+    .click();
+  await page
+    .locator('sm-event-patch-tab sm-confirm-dialog[open]')
+    .getByRole('button', { name: 'Remove Device' })
+    .click();
+  await expect(header.locator('.device-chip', { hasText: 'CAT Box Send' })).toHaveCount(0);
+
   await inputs.getByLabel('Channel 1 48V phantom power').click();
   await inputs.getByLabel('Channel 3 device input number').fill('3');
   await inputs.getByLabel('Channel 3 device input number').blur();
   await inputs.getByLabel('Channel 4 cable length feet').fill('25');
   await inputs.getByLabel('Channel 4 cable length feet').blur();
   await expect(header.locator('.val-banner.has-errors')).toHaveCount(0);
+  // Collapse validation banner before capturing Changeover Matrix
+  await header.locator('.val-summary').click();
 
   // CUJ-13c: Multi-Act Festival Base + Overrides + Unused + Clone Act + Dedicated Guest + Changeover Matrix
   await header.getByRole('button', { name: '+ Add Act' }).click();
@@ -311,38 +342,74 @@ export async function runPatchListJourneys(
   await rowModal.getByRole('button', { name: 'Save Details' }).click();
   await rowModal.waitFor({ state: 'hidden' });
 
-  // Open Changeover Matrix verifying amber swap, guest addition, and unused strikethrough
+  // Open Changeover Matrix verifying amber swap, guest addition, routing lines, and unused strikethrough
   await header.getByRole('tab', { name: 'Changeover Matrix' }).click();
   const matrix = page.locator('sm-event-patch-matrix');
   await expect(matrix.getByText('Unused', { exact: true }).first()).toBeVisible();
   await expect(matrix.getByText('+48V ON', { exact: true }).first()).toBeVisible();
   await expect(matrix.getByText('Guest', { exact: true }).first()).toBeVisible();
+  await expect(matrix.locator('.matrix-route').first()).toBeVisible();
+  await dismissToast();
   await page.evaluate(() => window.scrollTo(0, 0));
   await snapFull('cuj13-patch-festival-matrix');
 
   // CUJ-13d: Cross-Act Peak Rollup & Sync Modal + Two-Tier Cable Readiness handoff
   await header.getByRole('button', { name: /Rollup & Sync/ }).click();
   const rollupModal = page.locator('sm-event-patch-rollup-modal sm-modal[open]');
-  await expect(rollupModal.getByText('Extra-Tall / Light Stand')).toBeVisible();
-  await expect(rollupModal.getByText('Rigging: K&M Stereo Bar')).toBeVisible();
+  const xtallRow = rollupModal.locator('tr', { hasText: 'Extra-Tall / Light Stand' });
+  await expect(xtallRow).toBeVisible();
+  await expect(xtallRow.getByText('Rigging: K&M Stereo Bar')).toBeVisible();
+  await expect(xtallRow.locator('td').nth(3)).toHaveText('1');
   await expect(rollupModal.getByText('Shielded Cat6 EtherCON 100 ft')).toBeVisible();
+  const xlrRow = rollupModal.locator('tr', { hasText: 'XLR Cable 25 ft' });
+  await expect(xlrRow).toBeVisible();
+  await expect(xlrRow.locator('td').last()).toHaveText('+4');
   await snap('cuj13-patch-rollup-sync');
 
   await rollupModal.getByRole('button', { name: /Sync Selected to Event Pack List/ }).click();
   await rollupModal.waitFor({ state: 'hidden' });
 
-  // Switch to Plan & Readiness -> verify synced items & Two-Tier Cable Readiness callout (zero duplicate XLR requirement)
+  // Switch to Plan & Readiness -> verify synced items, Mic Stand OK, & Two-Tier Cable Readiness handoff
   await page.getByRole('tab', { name: 'Plan & Readiness' }).click();
+  const gearList = page.locator('sm-event-gear-list');
+  await expect(gearList.getByText('Allen & Heath DX168 Stagebox')).toBeVisible();
+  await expect(gearList.getByText('Manfrotto Extra-Tall Stand')).toBeVisible();
+  await expect(gearList.getByText('Shielded Cat6 EtherCON 100 ft')).toBeVisible();
+
   const readinessPanel = page.locator('sm-event-readiness-panel');
   await expect(readinessPanel.getByText('Length-Verified in Patch List')).toBeVisible();
   await expect(readinessPanel.getByRole('button', { name: 'Open Patch List →' })).toBeVisible();
+  const micStandRow = readinessPanel.locator('.item-row', { hasText: 'Mic Stand' });
+  await expect(micStandRow.getByText('OK', { exact: true })).toBeVisible();
+  await expect(readinessPanel.locator('.item-row strong', { hasText: /^XLR Cable$/ })).toHaveCount(
+    0,
+  );
+  await dismissToast();
   await page.evaluate(() => window.scrollTo(0, 0));
   await snap('cuj13-two-tier-readiness');
 
-  // CUJ-13e: Dedicated @media print Patch Sheet & Changeover Matrix
+  // CUJ-13e: Dedicated @media print Patch Sheet & Changeover Matrix (inputs + outputs)
   await readinessPanel.getByRole('button', { name: 'Open Patch List →' }).click();
   await header.getByRole('tab', { name: /Act 2: Headliner/ }).click();
   await page.emulateMedia({ media: 'print' });
+  const patchSheet = page.locator('sm-event-patch-sheet');
+  await expect(
+    patchSheet.getByRole('heading', { name: /Input Patch — Act 2: Headliner/ }),
+  ).toBeVisible();
+  await expect(
+    patchSheet.getByRole('heading', { name: /Output \/ Mix Patch — Act 2: Headliner/ }),
+  ).toBeVisible();
+  await expect(
+    patchSheet.getByRole('heading', { name: 'Event Stand & Rigging Summary' }),
+  ).toBeVisible();
+  await expect(
+    patchSheet.getByRole('heading', { name: 'Festival Changeover Matrix' }),
+  ).toBeVisible();
+  await expect(patchSheet.getByRole('heading', { name: 'Inputs', exact: true })).toBeVisible();
+  await expect(
+    patchSheet.getByRole('heading', { name: 'Outputs / Mixes', exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('sm-event-patch-tab')).toBeHidden();
   await page.evaluate(() => window.scrollTo(0, 0));
   await snapFull('cuj13-patch-print');
   await page.emulateMedia({ media: 'screen' });
@@ -365,7 +432,7 @@ export async function runPatchListJourneys(
   await header.getByRole('tab', { name: /Act 2: Headliner/ }).click();
   await inputs.getByLabel('Channel 5 notes').fill('Soundcheck: +3 dB trim');
   await inputs.getByLabel('Channel 5 notes').blur();
-  await header.getByRole('button', { name: /Rollup & Sync/ }).click();
+  await header.getByRole('button', { name: /Peak Rollup/ }).click();
   await expect(
     rollupModal.getByText(/Pack List Sync is available while the event is/),
   ).toBeVisible();
@@ -396,9 +463,27 @@ export async function runPatchListJourneys(
   await expect(inputs.getByText('Orchestra Main L', { exact: true })).toBeVisible();
   await expect(inputs.getByRole('button', { name: '+ Add Channel' })).toHaveCount(0);
   await expect(header.getByRole('button', { name: '+ Add Act' })).toHaveCount(0);
+
+  // Verify Act 2 soundcheck note persisted, Changeover Matrix works offline, Rollup modal is read-only offline, and print works offline
+  await header.getByRole('tab', { name: /Act 2: Headliner/ }).click();
+  await expect(inputs.getByText('Soundcheck: +3 dB trim')).toBeVisible();
+  await header.getByRole('tab', { name: 'Changeover Matrix' }).click();
+  await expect(matrix.getByText('Guest', { exact: true }).first()).toBeVisible();
+  await header.getByRole('button', { name: /Peak Rollup/ }).click();
+  await expect(rollupModal.getByText('Offline Venue Mode')).toBeVisible();
+  await expect(rollupModal.getByRole('button', { name: /Sync Selected/ })).toHaveCount(0);
+  await rollupModal.getByRole('button', { name: 'Close', exact: true }).click();
+  await header.getByRole('tab', { name: /Act 2: Headliner/ }).click();
+  await page.emulateMedia({ media: 'print' });
+  await expect(
+    patchSheet.getByRole('heading', { name: /Input Patch — Act 2: Headliner/ }),
+  ).toBeVisible();
+  await page.emulateMedia({ media: 'screen' });
+  await dismissToast();
+  await page.evaluate(() => window.scrollTo(0, 0));
   await snap('cuj13-patch-crew-offline');
 
-  // Mobile 390x844 + Dark Mode contrast & zero horizontal page overflow check
+  // Mobile 390x844 + Dark Mode contrast, auto-collapsed devices strip & zero horizontal page overflow check
   await ctx.setOffline(false);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await page.waitForTimeout(250);
@@ -410,12 +495,15 @@ export async function runPatchListJourneys(
     .getByRole('button', { name: /^Events/ })
     .click();
   await page.getByText('Summer Park Festival', { exact: true }).click();
-  await page.getByRole('tab', { name: 'Patch List' }).click();
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('tab', { name: 'Patch List' }).click();
   await page.waitForTimeout(250);
+  await expect(header.getByRole('button', { name: /Show Topology/ })).toBeVisible();
+  await expect(inputs.getByText('Orchestra Main L', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
+  await dismissToast();
   await snap('cuj13-patch-mobile');
   await page.setViewportSize({ width: 1440, height: 900 });
 }

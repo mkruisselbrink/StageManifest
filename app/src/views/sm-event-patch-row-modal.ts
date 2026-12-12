@@ -160,8 +160,17 @@ export class SmEventPatchRowModal extends LitElement {
     );
     const currentId = this.kind === 'input' ? this.inputPatch?.id : this.outputPatch?.id;
     const shareCandidates = this.effectiveInputs.filter(
-      (e) => e.isActive && e.patch.id !== currentId && e.basePatch?.id !== currentId,
+      (e) =>
+        e.isActive &&
+        e.patch.id !== currentId &&
+        e.basePatch?.id !== currentId &&
+        (e.patch.id === this.sharedStandId ||
+          (e.patch.standType !== 'none' && !e.patch.sharedStandWithPatchId)),
     );
+    const defaultHopDevice =
+      this.devices.find((d) => d.role === 'subsnake') ??
+      this.devices.find((d) => d.role === 'stagebox') ??
+      this.devices[0];
     const heading =
       this.kind === 'input' && this.inputPatch
         ? `Ch ${this.inputPatch.channelNumber} (${this.inputPatch.sourceName || 'Input'}) — Details`
@@ -255,6 +264,7 @@ export class SmEventPatchRowModal extends LitElement {
                       <select
                         id="rd-stand-owner"
                         class="select"
+                        ?disabled=${Boolean(this.sharedStandId)}
                         .value=${this.standOwner}
                         @change=${(e: Event) =>
                           (this.standOwner = (e.target as HTMLSelectElement)
@@ -268,6 +278,11 @@ export class SmEventPatchRowModal extends LitElement {
                           Venue / House
                         </option>
                       </select>
+                      ${
+                        this.sharedStandId
+                          ? html`<div class="cell-sub">Controlled by host stand channel</div>`
+                          : ''
+                      }
                     </div>
                   </div>
                   <div class="field-group">
@@ -310,7 +325,7 @@ export class SmEventPatchRowModal extends LitElement {
               </select>
             </div>
             <div class="field-group">
-              <label>Explicit Cable Model Override (optional)</label>
+              <span class="field-label">Explicit Cable Model Override (optional)</span>
               <sm-model-picker
                 accessible-label="Explicit Cable Model Override"
                 .models=${cableModels}
@@ -325,14 +340,14 @@ export class SmEventPatchRowModal extends LitElement {
 
           <div class="field-group">
             <div class="section-head" style="margin-bottom:0.25rem">
-              <label>Custom Multi-Hop Routing Chain Override</label>
+              <span class="field-label">Custom Multi-Hop Routing Chain Override</span>
               ${
-                this.devices.length > 0
+                defaultHopDevice
                   ? html`<button
                       type="button"
                       class="btn btn-sm"
                       @click=${() => {
-                        this.hops = [...this.hops, { deviceId: this.devices[0]!.id, channel: 1 }];
+                        this.hops = [...this.hops, { deviceId: defaultHopDevice.id, channel: 1 }];
                       }}
                     >
                       + Add Hop
@@ -352,7 +367,7 @@ export class SmEventPatchRowModal extends LitElement {
                         <span class="badge">${idx + 1}</span>
                         <select
                           class="cell-select"
-                          style="flex:1"
+                          style="flex:1 1 160px"
                           aria-label="Hop ${idx + 1} device"
                           .value=${hop.deviceId}
                           @change=${(e: Event) => {
@@ -374,15 +389,61 @@ export class SmEventPatchRowModal extends LitElement {
                           class="cell-input cell-input-num"
                           aria-label="Hop ${idx + 1} channel"
                           .value=${String(hop.channel)}
-                          @input=${(e: Event) => {
+                          @change=${(e: Event) => {
                             const next = [...this.hops];
                             next[idx] = {
                               ...hop,
-                              channel: Number((e.target as HTMLInputElement).value) || 1,
+                              channel: Math.max(
+                                1,
+                                Math.trunc(Number((e.target as HTMLInputElement).value) || 1),
+                              ),
                             };
                             this.hops = next;
                           }}
                         />
+                        <input
+                          type="text"
+                          class="cell-input"
+                          style="flex:0 1 95px"
+                          aria-label="Hop ${idx + 1} port label"
+                          placeholder="Port (opt)"
+                          .value=${hop.portLabel ?? ''}
+                          @change=${(e: Event) => {
+                            const next = [...this.hops];
+                            const lbl = (e.target as HTMLInputElement).value.trim();
+                            next[idx] = {
+                              ...hop,
+                              ...(lbl ? { portLabel: lbl } : { portLabel: undefined }),
+                            };
+                            this.hops = next;
+                          }}
+                        />
+                        <button
+                          type="button"
+                          class="btn btn-sm"
+                          aria-label="Move hop ${idx + 1} up"
+                          ?disabled=${idx === 0}
+                          @click=${() => {
+                            const next = [...this.hops];
+                            [next[idx - 1], next[idx]] = [next[idx]!, next[idx - 1]!];
+                            this.hops = next;
+                          }}
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          class="btn btn-sm"
+                          aria-label="Move hop ${idx + 1} down"
+                          ?disabled=${idx === this.hops.length - 1}
+                          @click=${() => {
+                            const next = [...this.hops];
+                            [next[idx], next[idx + 1]] = [next[idx + 1]!, next[idx]!];
+                            this.hops = next;
+                          }}
+                        >
+                          ↓
+                        </button>
                         <button
                           type="button"
                           class="btn btn-sm btn-danger"
@@ -413,12 +474,7 @@ export class SmEventPatchRowModal extends LitElement {
         </form>
         <div slot="footer">
           <button type="button" class="btn btn-sm" @click=${() => this.close()}>Cancel</button>
-          <button
-            type="button"
-            class="btn btn-primary btn-sm"
-            @click=${() =>
-              this.renderRoot.querySelector<HTMLFormElement>('#patch-row-form')?.requestSubmit()}
-          >
+          <button type="submit" form="patch-row-form" class="btn btn-primary btn-sm">
             Save Details
           </button>
         </div>

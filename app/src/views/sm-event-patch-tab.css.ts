@@ -24,6 +24,11 @@ export const eventPatchStyles = css`
     gap: 0.65rem;
     flex-wrap: wrap;
   }
+  .act-tablist-wrap {
+    position: relative;
+    max-width: 100%;
+    min-width: 0;
+  }
   .act-tablist {
     display: flex;
     align-items: center;
@@ -31,8 +36,11 @@ export const eventPatchStyles = css`
     overflow-x: auto;
     max-width: 100%;
     padding-bottom: 0.25rem;
+    padding-right: 1.5rem;
     border-bottom: 1px solid var(--sm-border);
     scroll-snap-type: inline proximity;
+    mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent 100%);
   }
   .act-tab {
     flex: none;
@@ -51,11 +59,11 @@ export const eventPatchStyles = css`
   }
   .act-tab:hover {
     color: var(--sm-text);
-    background: var(--sm-surface-2);
+    background: var(--sm-surface-raised);
   }
   .act-tab[aria-selected='true'] {
     color: var(--sm-text);
-    background: color-mix(in srgb, var(--sm-accent) 10%, transparent);
+    background: color-mix(in srgb, var(--sm-accent) 11%, transparent);
     border-color: transparent;
     font-weight: 600;
   }
@@ -68,6 +76,12 @@ export const eventPatchStyles = css`
     position: absolute;
     inset: auto 0 -1px 0;
     border-block-end: 3px solid var(--sm-accent);
+  }
+  .act-tab-count {
+    color: var(--sm-text-muted);
+    font-size: 0.78rem;
+    margin-left: 0.22rem;
+    font-variant-numeric: tabular-nums;
   }
   .act-actions {
     display: flex;
@@ -87,12 +101,12 @@ export const eventPatchStyles = css`
     display: flex;
     flex-direction: column;
     gap: 0.2rem;
-    padding: 0.5rem 0.7rem;
+    padding: 0.55rem 0.72rem;
     border: 1px solid var(--sm-border);
     border-radius: 8px;
-    background: var(--sm-surface-2);
-    min-width: 185px;
-    max-width: 290px;
+    background: var(--sm-surface-raised);
+    min-width: 190px;
+    max-width: 295px;
   }
   .device-chip-head {
     display: flex;
@@ -109,6 +123,12 @@ export const eventPatchStyles = css`
     font-size: 0.76rem;
     color: var(--sm-accent);
     font-weight: 500;
+  }
+  .device-chip-actions {
+    display: flex;
+    gap: 0.3rem;
+    margin-top: auto;
+    padding-top: 0.35rem;
   }
   .quick-import-row {
     display: flex;
@@ -129,31 +149,48 @@ export const eventPatchStyles = css`
   }
   .val-banner.has-errors {
     border-color: var(--sm-danger);
-    background: color-mix(in srgb, var(--sm-danger) 7%, var(--sm-surface));
+    background: var(--sm-danger-bg);
   }
   .val-banner.has-warnings {
-    border-color: var(--sm-warn);
-    background: color-mix(in srgb, var(--sm-warn) 8%, var(--sm-surface));
+    border-color: var(--sm-warning);
+    background: var(--sm-warning-bg);
   }
   .val-banner.all-clear {
     border-color: var(--sm-success);
-    background: color-mix(in srgb, var(--sm-success) 7%, var(--sm-surface));
+    background: var(--sm-success-bg);
   }
   .val-summary {
     display: flex;
+    width: 100%;
     justify-content: space-between;
     align-items: center;
     gap: 0.6rem;
     flex-wrap: wrap;
+    background: transparent;
+    border: none;
+    padding: 0;
+    margin: 0;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+  }
+  button.val-summary {
     cursor: pointer;
+  }
+  button.val-summary:focus-visible {
+    outline: 2px solid var(--sm-accent);
+    outline-offset: 3px;
+    border-radius: 4px;
   }
   .val-list {
     margin: 0.55rem 0 0;
-    padding: 0;
+    padding: 0 0.25rem 0 0;
     list-style: none;
     display: flex;
     flex-direction: column;
     gap: 0.35rem;
+    max-height: 220px;
+    overflow-y: auto;
   }
   .val-item {
     display: flex;
@@ -163,7 +200,7 @@ export const eventPatchStyles = css`
     line-height: 1.35;
   }
 
-  /* Responsive scrollable Patch Tables with sticky headers & Ch column */
+  /* Responsive scrollable Patch Tables with sticky Ch column */
   .table-wrap {
     overflow-x: auto;
     max-width: 100%;
@@ -175,18 +212,18 @@ export const eventPatchStyles = css`
     width: 100%;
     border-collapse: separate;
     border-spacing: 0;
-    font-size: 0.83rem;
-    min-width: 780px;
+    font-size: 0.84rem;
+    min-width: 980px;
+  }
+  .patch-table.patch-table-compact {
+    min-width: 520px;
   }
   .patch-table thead th {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    background: var(--sm-surface-2);
+    background: var(--sm-surface-raised);
     border-bottom: 1px solid var(--sm-border);
-    padding: 0.44rem 0.42rem;
+    padding: 0.46rem 0.48rem;
     text-align: left;
-    font-size: 0.72rem;
+    font-size: 0.73rem;
     text-transform: uppercase;
     letter-spacing: 0.03em;
     color: var(--sm-text-muted);
@@ -194,7 +231,7 @@ export const eventPatchStyles = css`
   }
   .patch-table tbody td,
   .patch-table tbody th {
-    padding: 0.36rem 0.38rem;
+    padding: 0.38rem 0.42rem;
     border-bottom: 1px solid var(--sm-border);
     vertical-align: top;
     background: var(--sm-surface);
@@ -207,27 +244,32 @@ export const eventPatchStyles = css`
     position: sticky;
     left: 0;
     z-index: 1;
-    width: 50px;
+    width: 54px;
     font-weight: 600;
     text-align: center;
     font-variant-numeric: tabular-nums;
     border-right: 1px solid var(--sm-border);
   }
   .patch-table thead .col-ch {
-    z-index: 3;
+    z-index: 2;
+    background: var(--sm-surface-raised);
   }
   .patch-table tr.row-inherited td,
   .patch-table tr.row-inherited th {
-    background: color-mix(in srgb, var(--sm-surface-2) 55%, var(--sm-surface));
+    background: color-mix(in srgb, var(--sm-surface-raised) 70%, var(--sm-surface));
   }
   .patch-table tr.row-unused td,
   .patch-table tr.row-unused th {
-    opacity: 0.58;
+    background: var(--sm-surface-raised);
+    color: var(--sm-text-muted);
+  }
+  .unused-text {
     text-decoration: line-through;
+    color: var(--sm-text-muted);
   }
   .patch-table tr.row-has-error td,
   .patch-table tr.row-has-error th {
-    background: color-mix(in srgb, var(--sm-danger) 7%, var(--sm-surface));
+    background: var(--sm-danger-bg);
   }
 
   /* Compact inline inputs inside patch tables */
@@ -235,25 +277,31 @@ export const eventPatchStyles = css`
   .cell-select {
     width: 100%;
     min-width: 0;
-    padding: 0.28rem 0.42rem;
+    padding: 0.3rem 0.44rem;
     font: inherit;
     font-size: 0.83rem;
     color: inherit;
     background: var(--sm-surface);
-    border: 1px solid var(--sm-border);
+    border: 1px solid var(--sm-control-border);
     border-radius: 5px;
     box-sizing: border-box;
   }
   .cell-select {
     appearance: none;
-    padding-right: 1.65rem;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%2364748b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5'/%3E%3C/svg%3E");
+    padding-right: 1.7rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%2394a3b8' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
-    background-position: right 0.45rem center;
+    background-position: right 0.48rem center;
     background-size: 11px 11px;
   }
+  .cell-input:focus-visible,
+  .cell-select:focus-visible,
+  .phantom-toggle:focus-visible {
+    outline: 2px solid var(--sm-accent);
+    outline-offset: 1px;
+  }
   .cell-input-num {
-    width: 54px;
+    width: 58px;
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
@@ -270,22 +318,22 @@ export const eventPatchStyles = css`
     display: inline-block;
     font-size: 0.73rem;
     color: var(--sm-accent);
-    background: color-mix(in srgb, var(--sm-accent) 10%, transparent);
-    padding: 0.14rem 0.36rem;
+    background: var(--sm-accent-bg);
+    padding: 0.14rem 0.38rem;
     border-radius: 4px;
     white-space: normal;
     line-height: 1.3;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
   .shared-stand-pill {
     display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: 0.28rem;
     font-size: 0.78rem;
     font-weight: 500;
     color: var(--sm-accent);
-    background: color-mix(in srgb, var(--sm-accent) 11%, transparent);
-    padding: 0.2rem 0.42rem;
+    background: var(--sm-accent-bg);
+    padding: 0.2rem 0.44rem;
     border-radius: 5px;
   }
   .phantom-toggle {
@@ -293,10 +341,10 @@ export const eventPatchStyles = css`
     align-items: center;
     justify-content: center;
     gap: 0.2rem;
-    padding: 0.2rem 0.42rem;
+    padding: 0.22rem 0.44rem;
     border-radius: 5px;
-    border: 1px solid var(--sm-border);
-    background: var(--sm-surface-2);
+    border: 1px solid var(--sm-control-border);
+    background: var(--sm-surface-raised);
     color: var(--sm-text-muted);
     font: inherit;
     font-size: 0.76rem;
@@ -307,7 +355,7 @@ export const eventPatchStyles = css`
   .phantom-toggle.is-on {
     border-color: var(--sm-danger);
     color: var(--sm-danger);
-    background: color-mix(in srgb, var(--sm-danger) 12%, var(--sm-surface));
+    background: var(--sm-danger-bg);
   }
   .phantom-toggle:disabled {
     cursor: default;
@@ -316,56 +364,27 @@ export const eventPatchStyles = css`
 
   .route-inline {
     display: flex;
-    gap: 0.25rem;
+    gap: 0.26rem;
     align-items: center;
   }
   .route-inline .cell-select {
-    flex: 1 1 96px;
+    flex: 1 1 130px;
   }
   .route-inline .cell-input-num {
-    flex: 0 0 46px;
-    width: 46px;
+    flex: 0 0 54px;
+    width: 54px;
   }
 
   .row-actions {
     display: flex;
-    gap: 0.24rem;
+    gap: 0.25rem;
     flex-wrap: nowrap;
     align-items: center;
     justify-content: flex-end;
   }
   .row-actions .btn-sm {
-    padding: 0.2rem 0.45rem;
-    font-size: 0.78rem;
-  }
-
-  /* Festival Changeover Matrix */
-  .matrix-cell-base {
-    background: var(--sm-surface) !important;
-  }
-  .matrix-cell-unchanged {
-    color: var(--sm-text-muted);
-  }
-  .matrix-cell-changed {
-    background: color-mix(in srgb, var(--sm-warn) 14%, var(--sm-surface)) !important;
-  }
-  .matrix-cell-added {
-    background: color-mix(in srgb, var(--sm-accent) 12%, var(--sm-surface)) !important;
-  }
-  .matrix-cell-unused {
-    background: color-mix(in srgb, var(--sm-surface-2) 70%, var(--sm-surface)) !important;
-    color: var(--sm-text-muted);
-    text-decoration: line-through;
-  }
-  .matrix-tag {
-    display: inline-block;
-    font-size: 0.7rem;
-    font-weight: 600;
-    padding: 0.08rem 0.35rem;
-    border-radius: 4px;
-    text-decoration: none;
-    margin-top: 0.18rem;
-    margin-right: 0.2rem;
+    padding: 0.22rem 0.48rem;
+    font-size: 0.79rem;
   }
 
   .section-head {
@@ -398,16 +417,18 @@ export const eventPatchStyles = css`
     flex-direction: column;
     gap: 0.25rem;
   }
-  .field-group label {
+  .field-group label,
+  .field-group .field-label {
     font-size: 0.8rem;
-    font-weight: 500;
+    font-weight: 600;
     color: var(--sm-text-muted);
   }
   .hop-row {
     display: flex;
-    gap: 0.4rem;
+    gap: 0.35rem;
     align-items: center;
     margin-bottom: 0.4rem;
+    flex-wrap: wrap;
   }
   .issue-dot {
     display: inline-block;
@@ -415,24 +436,50 @@ export const eventPatchStyles = css`
     height: 8px;
     border-radius: 50%;
     margin-left: 0.2rem;
+    vertical-align: middle;
   }
   .issue-dot.error {
     background: var(--sm-danger);
   }
   .issue-dot.warning {
-    background: var(--sm-warn);
+    background: var(--sm-warning);
   }
 
-  /* Compact stacked card layout for narrow viewports (e.g. 390px mobile) */
+  /* Mobile touch target floor & compact topology */
+  @media (max-width: 720px) {
+    .act-tab,
+    .cell-input,
+    .cell-select,
+    .phantom-toggle {
+      min-height: 44px;
+    }
+    .shared-stand-pill .link-btn {
+      min-width: 36px;
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+  }
   @media (max-width: 640px) {
+    .patch-stack {
+      gap: 0.55rem;
+    }
+    .card {
+      padding: 0.65rem 0.75rem;
+    }
+    .val-banner {
+      padding: 0.45rem 0.65rem;
+    }
     .device-chip {
       min-width: 100%;
       max-width: 100%;
-      padding: 0.4rem 0.6rem;
+      padding: 0.42rem 0.6rem;
       gap: 0.12rem;
     }
     .act-bar {
       align-items: stretch;
+      gap: 0.45rem;
     }
     .act-actions {
       width: 100%;

@@ -22,6 +22,7 @@ import { HttpError, type AppHono } from '../http/router.js';
 import { CreateInputPatchSchema, PatchInputPatchSchema } from '../http/schemas-patch.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import { assertEventPatchMutable } from './event-assignment-guards.js';
+import { offsetRoutingHops, validateInputPatchRefs } from './event-patch-guards.js';
 import { registerEventPatchOutputRoutes } from './event-patch-output-routes.js';
 
 function resolveAutoPhantom(
@@ -32,11 +33,14 @@ function resolveAutoPhantom(
   if (explicitPhantom !== undefined) return explicitPhantom;
   if (!gearModelId) return false;
   const model = db.orm
-    .select({ specs: itemModels.specs })
+    .select({ specs: itemModels.specs, ports: itemModels.ports })
     .from(itemModels)
     .where(eq(itemModels.id, gearModelId))
     .get();
-  return model?.specs.phantomPowerRequired === true;
+  return (
+    model?.specs.phantomPowerRequired === true ||
+    (model?.ports.items.some((pt) => pt.phantomPowerRequired === true) ?? false)
+  );
 }
 
 function nextFreeChannel(db: DatabaseAdapter, eventId: string, actId: string): number {
@@ -73,9 +77,21 @@ export function registerEventPatchRowRoutes(app: AppHono): void {
     if (!act) throw new HttpError(404, 'not_found', 'Act not found.');
 
     const body = await readValidatedJsonBody(c, CreateInputPatchSchema);
-    const startChannel = body.channelNumber ?? nextFreeChannel(db, event.id, act.id);
-    const phantom48v = resolveAutoPhantom(db, body.gearModelId, body.phantom48v);
+    if (body.stereoPair && body.count && body.count > 1) {
+      throw new HttpError(400, 'invalid_input', 'Cannot combine stereoPair with batch count > 1.');
+    }
     const routingHops: VersionedList<PatchRoutingHop> = body.routingHops ?? emptyVersionedList();
+    const baseRow = validateInputPatchRefs(db, event.id, act, {
+      entryDeviceId: body.entryDeviceId ?? null,
+      mixerDeviceId: body.mixerDeviceId ?? null,
+      routingHops,
+      sharedStandWithPatchId: body.sharedStandWithPatchId ?? null,
+      basePatchId: body.basePatchId ?? null,
+      overrideAction: body.overrideAction ?? null,
+    });
+    const startChannel =
+      body.channelNumber ?? baseRow?.channelNumber ?? nextFreeChannel(db, event.id, act.id);
+    const phantom48v = resolveAutoPhantom(db, body.gearModelId, body.phantom48v);
     const standType = body.standType as PatchStandType;
 
     // 1. Stereo pair helper: inserts L and R adjacent rows (optionally linking R's shared stand to L)
@@ -132,7 +148,7 @@ export function registerEventPatchRowRoutes(app: AppHono): void {
             standOwner: body.standOwner,
             entryDeviceId: body.entryDeviceId ?? null,
             entryChannel: body.entryChannel != null ? body.entryChannel + 1 : null,
-            routingHops: emptyVersionedList(),
+            routingHops: offsetRoutingHops(routingHops, 1),
             mixerDeviceId: body.mixerDeviceId ?? null,
             mixerChannel: body.mixerChannel != null ? body.mixerChannel + 1 : null,
             signalType: body.signalType,
@@ -256,9 +272,31 @@ export function registerEventPatchRowRoutes(app: AppHono): void {
     if (!existing) throw new HttpError(404, 'not_found', 'Input patch row not found.');
 
     const body = await readValidatedJsonBody(c, PatchInputPatchSchema);
-    if (body.sharedStandWithPatchId === existing.id) {
-      throw new HttpError(400, 'invalid_input', 'A channel cannot share a stand with itself.');
-    }
+    const act = db.orm
+      .select()
+      .from(eventActs)
+      .where(and(eq(eventActs.id, existing.actId), eq(eventActs.eventId, event.id)))
+      .get()!;
+    validateInputPatchRefs(
+      db,
+      event.id,
+      act,
+      {
+        entryDeviceId:
+          body.entryDeviceId !== undefined ? body.entryDeviceId : existing.entryDeviceId,
+        mixerDeviceId:
+          body.mixerDeviceId !== undefined ? body.mixerDeviceId : existing.mixerDeviceId,
+        routingHops: body.routingHops ?? existing.routingHops,
+        sharedStandWithPatchId:
+          body.sharedStandWithPatchId !== undefined
+            ? body.sharedStandWithPatchId
+            : existing.sharedStandWithPatchId,
+        basePatchId: body.basePatchId !== undefined ? body.basePatchId : existing.basePatchId,
+        overrideAction:
+          body.overrideAction !== undefined ? body.overrideAction : existing.overrideAction,
+      },
+      existing.id,
+    );
 
     const updated = db.orm
       .update(eventInputPatches)

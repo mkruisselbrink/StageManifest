@@ -21,12 +21,14 @@ import {
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import {
   attachments,
+  connectorTypes,
   eventContainerOverrides,
   eventItems,
   eventRequirementOverrides,
   events,
   eventUnitAssignments,
   locations,
+  signalTypes,
 } from '../db/schema.js';
 import { requireAuthMiddleware } from '../http/auth-context.js';
 import { loadCatalogGraph } from '../http/mappers.js';
@@ -34,7 +36,7 @@ import { HttpError, type AppHono } from '../http/router.js';
 import { UpsertWaiverSchema, WssImportSchema } from '../http/schemas-events.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import { assertEventPlanMutable } from './event-assignment-guards.js';
-import { loadEventPatchRows, loadEventPatchSheet } from './event-patch-loader.js';
+import { computeEventPatchSheetFromData, loadEventPatchRows } from './event-patch-loader.js';
 
 /** Registers readiness, waivers, conflicts, WSS project import/export, and offline bundle routes. */
 export function registerEventAnalysisRoutes(app: AppHono): void {
@@ -73,7 +75,24 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
       patchRows.devices.length > 0 ||
       patchRows.inputPatches.length > 0 ||
       patchRows.outputPatches.length > 0;
-    const patchSheet = hasPatchData ? loadEventPatchSheet(db, event) : null;
+    const patchSheet = hasPatchData
+      ? computeEventPatchSheetFromData({
+          event,
+          acts: patchRows.acts,
+          devices: patchRows.devices,
+          inputPatches: patchRows.inputPatches,
+          outputPatches: patchRows.outputPatches,
+          eventItems: items,
+          assignments,
+          containerOverrides,
+          categories: graph.categories,
+          models: graph.models,
+          units: graph.units,
+          bulkStock: graph.bulkStock,
+          connectorTypes: db.orm.select().from(connectorTypes).all(),
+          signalTypes: db.orm.select().from(signalTypes).all(),
+        })
+      : null;
 
     const report = solveEventReadiness({
       event,
@@ -86,6 +105,9 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
       bulkStock: graph.bulkStock,
       supersededRequirementKinds: patchSheet
         ? new Set(patchSheet.rollup.supersededCableRequirementKinds)
+        : undefined,
+      supersededShortfalls: patchSheet
+        ? new Set(patchSheet.rollup.supersededCableShortfallKinds)
         : undefined,
     });
     const patchSummary = patchSheet
@@ -325,8 +347,21 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
       .where(eq(eventRequirementOverrides.eventId, event.id))
       .all();
 
+    const patchRows = loadEventPatchRows(db, event.id);
     const modelIds = new Set<string>(items.map((i) => i.modelId));
     const unitIds = new Set<string>(assignments.map((a) => a.unitId));
+    for (const d of patchRows.devices) {
+      modelIds.add(d.modelId);
+      if (d.assignedUnitId) unitIds.add(d.assignedUnitId);
+    }
+    for (const inp of patchRows.inputPatches) {
+      if (inp.gearModelId) modelIds.add(inp.gearModelId);
+      if (inp.cableModelId) modelIds.add(inp.cableModelId);
+    }
+    for (const out of patchRows.outputPatches) {
+      if (out.destinationModelId) modelIds.add(out.destinationModelId);
+      if (out.cableModelId) modelIds.add(out.cableModelId);
+    }
     const bundleAttachments = db.orm
       .select()
       .from(attachments)
@@ -340,7 +375,6 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
       );
 
     const allLocations = db.orm.select().from(locations).orderBy(asc(locations.name)).all();
-    const patchRows = loadEventPatchRows(db, event.id);
 
     return c.json(
       {

@@ -5,7 +5,7 @@
  * Structured port, requirement, capability, and internal container satisfaction types.
  */
 
-/** Physical signal/power port declared on an `ItemModel` (supports v1 hints & v2 patch lists). */
+/** Physical signal/power port declared on an `ItemModel` (used for cable, power, and Event Patch List verification). */
 export interface ModelPort {
   readonly direction: 'in' | 'out' | 'bidirectional';
   readonly connector: string;

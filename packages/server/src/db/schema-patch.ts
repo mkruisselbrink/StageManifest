@@ -160,6 +160,9 @@ export const eventInputPatches = sqliteTable(
       sql`override_action IS NULL OR override_action IN ('replace', 'unused')`,
     ),
     check('chk_in_patch_cable_len', sql`cable_length_ft IS NULL OR cable_length_ft >= 0`),
+    uniqueIndex('uq_in_patch_act_base')
+      .on(t.actId, t.basePatchId)
+      .where(sql`base_patch_id IS NOT NULL`),
     index('idx_input_patches_act').on(t.actId, t.channelNumber),
     index('idx_input_patches_event').on(t.eventId),
   ],
@@ -221,6 +224,9 @@ export const eventOutputPatches = sqliteTable(
       sql`override_action IS NULL OR override_action IN ('replace', 'unused')`,
     ),
     check('chk_out_patch_cable_len', sql`cable_length_ft IS NULL OR cable_length_ft >= 0`),
+    uniqueIndex('uq_out_patch_act_base')
+      .on(t.actId, t.basePatchId)
+      .where(sql`base_patch_id IS NOT NULL`),
     index('idx_output_patches_act').on(t.actId, t.outputNumber),
     index('idx_output_patches_event').on(t.eventId),
   ],

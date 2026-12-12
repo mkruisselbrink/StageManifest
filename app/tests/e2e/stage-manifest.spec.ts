@@ -49,12 +49,31 @@ test.beforeAll(async () => {
   );
   handle.db.run(
     `INSERT INTO categories (id, slug, name, spec_schema_key, default_tracking_mode, sort_order)
-     VALUES ('cat-spk', 'speakers', 'Speakers', 'speaker', 'serialized', 1)`,
+     VALUES
+     ('cat-spk', 'speakers', 'Speakers', 'speaker', 'serialized', 1),
+     ('cat-mix', 'mixers', 'Mixers & Interfaces', 'mixer_interface', 'serialized', 2),
+     ('cat-mic', 'microphones', 'Microphones', 'microphone', 'serialized', 3),
+     ('cat-cab', 'cables', 'Cables', 'cable', 'bulk', 4)`,
   );
   handle.db.run(
-    `INSERT INTO item_models (id, slug, name, category_id, tracking_mode, default_replacement_cost_cents, weight_grams, created_at, updated_at)
-     VALUES ('m-ev8', 'ev-everse-8', 'EV Everse 8', 'cat-spk', 'serialized', 79900, 7600, ?, ?)`,
+    `INSERT INTO item_models (id, slug, name, category_id, tracking_mode, default_replacement_cost_cents, weight_grams, specs_json, ports_json, requirements_json, provides_json, created_at, updated_at)
+     VALUES
+     ('m-ev8', 'ev-everse-8', 'EV Everse 8', 'cat-spk', 'serialized', 79900, 7600, '{"schemaVersion":1,"custom":{}}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', ?, ?),
+     ('m-sq5', 'ah-sq5', 'Allen & Heath SQ-5', 'cat-mix', 'serialized', 399900, 10500, '{"schemaVersion":1,"custom":{},"preampCount":16,"outputCount":12}', '{"schemaVersion":1,"items":[{"direction":"in","connector":"xlr-3f","signal":"audio-analog-mic-line","count":16},{"direction":"out","connector":"xlr-3m","signal":"audio-analog-mic-line","count":12}]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', ?, ?),
+     ('m-sm58', 'shure-sm58', 'Shure SM58', 'cat-mic', 'serialized', 9900, 298, '{"schemaVersion":1,"custom":{},"phantomPowerRequired":false}', '{"schemaVersion":1,"items":[{"direction":"out","connector":"xlr-3m","signal":"audio-analog-mic-line","count":1}]}', '{"schemaVersion":1,"items":[{"kind":"xlr-cable","quantity":1}]}', '{"schemaVersion":1,"items":[]}', ?, ?),
+     ('m-xlr25', 'xlr-25ft', 'XLR Cable 25 ft', 'cat-cab', 'bulk', 2500, 420, '{"schemaVersion":1,"custom":{},"interconnect":{"signalTypes":["audio-analog-mic-line"],"lengthFt":25,"lengthM":7.62,"endA":{"form":"flying","connectors":[{"connectorType":"xlr-3m","count":1}]},"endB":{"form":"flying","connectors":[{"connectorType":"xlr-3f","count":1}]}}}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', ?, ?)`,
     now,
+    now,
+    now,
+    now,
+    now,
+    now,
+    now,
+    now,
+  );
+  handle.db.run(
+    `INSERT INTO bulk_stock (id, model_id, location_id, container_unit_id, quantity, notes, updated_at)
+     VALUES ('bs-xlr25', 'm-xlr25', NULL, NULL, 6, 'Cable trunk', ?)`,
     now,
   );
   handle.db.run(
@@ -114,14 +133,26 @@ test('admin signs in to Dashboard, navigates Catalog, Model Editor, Assets, Unit
   await expect(page.getByRole('heading', { name: 'Summer Concert' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Cable & RF Readiness' })).toBeVisible();
 
-  // Exercise Event Patch List: stereo pair + shared stand + Festival Base + Changeover Matrix
+  // Exercise Event Patch List: patch device + stereo pair + shared stand + Festival Base + Changeover Matrix + Rollup & Two-Tier Readiness
   await page.getByRole('tab', { name: 'Patch List' }).click();
   await expect(page.getByRole('heading', { name: 'Start Your Event Patch List' })).toBeVisible();
+  await page.getByRole('button', { name: '+ Add Patch Device' }).click();
+  const devModal = page.locator('sm-event-patch-device-modal sm-modal[open]');
+  await devModal.getByLabel('Stage / Console Label *').fill('FOH SQ-5');
+  await devModal.getByRole('combobox', { name: 'Catalog Model' }).fill('SQ-5');
+  await devModal.getByRole('option', { name: /Allen & Heath SQ-5/ }).click();
+  await devModal.getByRole('button', { name: 'Add Device' }).click();
+  await devModal.waitFor({ state: 'hidden' });
+
   await page.getByRole('button', { name: '+ Add Stereo Pair' }).click();
   const stereoModal = page.locator('sm-event-patch-modals sm-modal[open]');
   await stereoModal.getByLabel('Base Source Name *').fill('Main');
+  await stereoModal.getByRole('combobox', { name: 'Stereo Mic or DI Model' }).fill('SM58');
+  await stereoModal.getByRole('option', { name: /Shure SM58/ }).click();
   await stereoModal.getByLabel('Stand Type').selectOption('extra_tall');
   await stereoModal.getByLabel('Stand / Mount Note').fill('Stereo Bar');
+  await stereoModal.getByLabel('Stage / Mixer Device').selectOption({ label: 'FOH SQ-5 (mixer)' });
+  await stereoModal.getByLabel('Start Device Ch (L / R)').fill('1');
   await stereoModal.getByRole('button', { name: 'Add L & R Channels' }).click();
   await stereoModal.waitFor({ state: 'hidden' });
   await expect(
@@ -131,6 +162,17 @@ test('admin signs in to Dashboard, navigates Catalog, Model Editor, Assets, Unit
   await expect(page.getByRole('tab', { name: 'Changeover Matrix' })).toBeVisible();
   await page.getByRole('tab', { name: 'Changeover Matrix' }).click();
   await expect(page.getByRole('heading', { name: 'Festival Changeover Matrix' })).toBeVisible();
+
+  await page.getByRole('button', { name: /Rollup & Sync/ }).click();
+  const rollupModal = page.locator('sm-event-patch-rollup-modal sm-modal[open]');
+  await expect(rollupModal.getByText('Allen & Heath SQ-5')).toBeVisible();
+  await expect(rollupModal.getByText('XLR Cable 25 ft')).toBeVisible();
+  await rollupModal.getByRole('button', { name: /Sync Selected to Event Pack List/ }).click();
+  await rollupModal.waitFor({ state: 'hidden' });
+  await page.getByRole('tab', { name: 'Plan & Readiness' }).click();
+  await expect(
+    page.locator('sm-event-readiness-panel').getByText('Length-Verified in Patch List'),
+  ).toBeVisible();
 
   // Navigate to Valuation and confirm total
   await page.getByRole('button', { name: 'Valuation' }).click();

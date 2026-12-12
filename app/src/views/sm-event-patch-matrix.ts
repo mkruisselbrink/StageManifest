@@ -17,11 +17,12 @@ import {
 } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
+import { eventPatchMatrixStyles } from './sm-event-patch-matrix.css.js';
 import { eventPatchStyles } from './sm-event-patch-tab.css.js';
 
 /** Side-by-side multi-act Festival Changeover Matrix (`<sm-event-patch-matrix>`). */
 export class SmEventPatchMatrix extends LitElement {
-  public static override styles = [baseControlStyles, eventPatchStyles];
+  public static override styles = [baseControlStyles, eventPatchStyles, eventPatchMatrixStyles];
 
   public static override properties = {
     acts: { attribute: false },
@@ -80,16 +81,25 @@ export class SmEventPatchMatrix extends LitElement {
                       return html`<td style="color:var(--sm-text-muted)">—</td>`;
                     }
                     const cls = `matrix-cell-${cell.status}`;
+                    const isUnused = cell.status === 'unused';
                     return html`
                       <td class=${cls}>
-                        <div>
+                        <div class=${isUnused ? 'unused-text' : ''}>
                           <strong>${cell.label}</strong>
                         </div>
                         ${
                           cell.detail
-                            ? html`<div style="font-size:0.76rem;margin-top:0.15rem">
+                            ? html`<div
+                                class=${isUnused ? 'unused-text' : ''}
+                                style="font-size:0.76rem;margin-top:0.15rem"
+                              >
                                 ${cell.detail}
                               </div>`
+                            : ''
+                        }
+                        ${
+                          cell.route && !isUnused
+                            ? html`<div class="matrix-route">${cell.route}</div>`
                             : ''
                         }
                         ${

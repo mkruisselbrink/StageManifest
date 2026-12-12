@@ -61,6 +61,19 @@ describe('@stagemanifest/mcp', () => {
             status: 200,
           });
         }
+        if (urlStr.endsWith('/api/events/ev-1/patch-sheet')) {
+          return new Response(
+            JSON.stringify({
+              acts: [{ id: 'act-1', name: 'Main Set' }],
+              devices: [],
+              inputPatches: [],
+              outputPatches: [],
+              rollup: { totalActiveInputsPeak: 0 },
+              validation: [],
+            }),
+            { status: 200 },
+          );
+        }
         return new Response(JSON.stringify({ groups: [] }), { status: 200 });
       },
     });
@@ -75,8 +88,12 @@ describe('@stagemanifest/mcp', () => {
 
     expect(await runSmCli(['rf'], client)).toBe(0);
     expect(await runSmCli(['models', 'list', '--missing-manual'], client)).toBe(0);
+    expect(await runSmCli(['events', 'patch-sheet', 'ev-1'], client)).toBe(0);
+    const sheet = await client.getEventPatchSheet('ev-1');
+    expect(sheet.acts).toHaveLength(1);
     expect(calls.every((c) => c.auth === 'Bearer smt_abc123')).toBe(true);
     expect(calls.some((c) => c.url.endsWith('/api/models?missingManual=true'))).toBe(true);
+    expect(calls.some((c) => c.url.endsWith('/api/events/ev-1/patch-sheet'))).toBe(true);
   });
 
   it('validates remote HTTPS PDF downloads, rejects HTML/HTTP spoofs, and uploads raw binary attachments', async () => {

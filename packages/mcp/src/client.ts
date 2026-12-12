@@ -187,7 +187,17 @@ export class StageManifestBearerClient {
     return this.call('GET', '/api/events');
   }
 
-  public getEventReadiness(eventId: string): Promise<{ readonly readiness: EventReadinessReport }> {
+  public getEventReadiness(eventId: string): Promise<{
+    readonly readiness: EventReadinessReport;
+    readonly patchSummary?: {
+      readonly actCount: number;
+      readonly deviceCount: number;
+      readonly totalCableRuns: number;
+      readonly errorCount: number;
+      readonly warningCount: number;
+      readonly supersededCableKinds: readonly string[];
+    } | null;
+  }> {
     return this.call('GET', `/api/events/${encodeURIComponent(eventId)}/readiness`);
   }
 

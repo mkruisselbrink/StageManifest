@@ -77,6 +77,8 @@ export interface SolveEventReadinessInput {
   readonly availableQuantityByModelId?: ReadonlyMap<string, number>;
   /** Optional cable requirement kinds superseded by explicit Patch List runs (Two-Tier Readiness). */
   readonly supersededRequirementKinds?: ReadonlySet<string>;
+  /** Superseded cable requirement kinds that still have missing/too-short Patch List runs. */
+  readonly supersededShortfalls?: ReadonlySet<string>;
 }
 
 interface EffectiveGearEntry {
@@ -428,9 +430,13 @@ export function solveEventReadiness(input: SolveEventReadinessInput): EventReadi
     };
   });
 
+  const supersededShortfallKinds = input.supersededShortfalls
+    ? appliedSupersededKinds.filter((k) => input.supersededShortfalls!.has(k))
+    : [];
+
   return {
     eventId: input.event.id,
-    isReady: items.every((i) => i.shortfall === 0),
+    isReady: items.every((i) => i.shortfall === 0) && supersededShortfallKinds.length === 0,
     items,
     ...(appliedSupersededKinds.length > 0 ? { supersededKinds: appliedSupersededKinds } : {}),
   };

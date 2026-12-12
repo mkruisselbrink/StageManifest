@@ -11,10 +11,8 @@ import { css } from 'lit';
 export const eventDetailStyles = css`
   .header-row {
     display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 0.75rem;
-    flex-wrap: wrap;
+    flex-direction: column;
+    gap: 0.65rem;
     margin-bottom: 1rem;
   }
   .tabs {
@@ -28,6 +26,16 @@ export const eventDetailStyles = css`
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
     gap: 1rem;
+  }
+  @media (max-width: 640px) {
+    .header-row {
+      gap: 0.45rem;
+      margin-bottom: 0.6rem;
+    }
+    .tabs {
+      margin-bottom: 0.65rem;
+      padding-bottom: 0.4rem;
+    }
   }
   @media print {
     .screen-only {

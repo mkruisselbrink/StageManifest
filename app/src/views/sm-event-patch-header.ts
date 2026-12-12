@@ -29,7 +29,9 @@ export class SmEventPatchHeader extends LitElement {
     quickImport: { attribute: false },
     selectedView: { type: String },
     canEditPatch: { type: Boolean },
+    canSyncPackList: { type: Boolean },
     validationExpanded: { state: true },
+    devicesCollapsed: { state: true },
   };
 
   public sheet!: EventPatchSheetPayload;
@@ -42,11 +44,55 @@ export class SmEventPatchHeader extends LitElement {
   }[] = [];
   public selectedView = '';
   public canEditPatch = false;
+  public canSyncPackList = false;
 
   private validationExpanded = false;
+  private devicesCollapsed = false;
+  private userToggledDevices = false;
+  private mobileQuery: MediaQueryList | null = null;
+  private readonly handleMobileChange = (e: MediaQueryListEvent): void => {
+    if (!this.userToggledDevices) {
+      this.devicesCollapsed = e.matches;
+    }
+  };
+
+  public override connectedCallback(): void {
+    super.connectedCallback();
+    // Collapse topology strip by default on phone screens so Input Patch channels are immediately visible
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      this.mobileQuery = window.matchMedia('(max-width: 640px)');
+      if (!this.userToggledDevices) {
+        this.devicesCollapsed = this.mobileQuery.matches;
+      }
+      this.mobileQuery.addEventListener('change', this.handleMobileChange);
+    }
+  }
+
+  public override disconnectedCallback(): void {
+    this.mobileQuery?.removeEventListener('change', this.handleMobileChange);
+    this.mobileQuery = null;
+    super.disconnectedCallback();
+  }
 
   private emit(name: string, detail?: unknown): void {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
+  }
+
+  private handleTabKeydown(e: KeyboardEvent, tabIds: readonly string[], idx: number): void {
+    let nextIdx = -1;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabIds.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabIds.length) % tabIds.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = tabIds.length - 1;
+    if (nextIdx < 0) return;
+    e.preventDefault();
+    const targetId = tabIds[nextIdx];
+    if (!targetId) return;
+    this.emit('sm-select-view', { view: targetId });
+    void this.updateComplete.then(() => {
+      const buttons = this.renderRoot.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+      buttons[nextIdx]?.focus();
+    });
   }
 
   protected override render() {
@@ -59,41 +105,81 @@ export class SmEventPatchHeader extends LitElement {
     const infoCount = sheet.validation.filter((v) => v.severity === 'info').length;
     const totalDelta =
       sheet.rollup.gearDemand.reduce((sum, g) => sum + g.deltaToAdd, 0) +
-      sheet.rollup.standDemand.reduce((sum, st) => sum + st.deltaToAdd, 0);
+      sheet.rollup.standDemand.reduce((sum, st) => sum + st.deltaToAdd, 0) +
+      (sheet.rollup.cableDemand ?? []).reduce((sum, c) => sum + c.quantityToAdd, 0);
+
+    const tabIds: string[] = [
+      ...this.resolvedAll.map((r) => r.act.id),
+      ...(this.resolvedAll.length >= 2 ? ['__matrix__'] : []),
+    ];
+    const hasShortfalls = totalDelta > 0;
+    const valBannerContent = html`
+      <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+        <strong>Hardware &amp; Cable Validation</strong>
+        ${
+          errCount === 0 && warnCount === 0
+            ? html`<span class="badge badge-ok">All Checks Clear</span>`
+            : html`
+                ${errCount > 0 ? html`<span class="badge badge-danger">${errCount} error${errCount === 1 ? '' : 's'}</span>` : ''}
+                ${warnCount > 0 ? html`<span class="badge badge-warn">${warnCount} warning${warnCount === 1 ? '' : 's'}</span>` : ''}
+                ${infoCount > 0 ? html`<span class="badge">${infoCount} info</span>` : ''}
+              `
+        }
+      </div>
+      ${
+        sheet.validation.length > 0
+          ? html`<span style="font-size:0.8rem;color:var(--sm-text-muted)">
+              ${this.validationExpanded ? 'Hide details ▲' : 'Show details ▼'}
+            </span>`
+          : ''
+      }
+    `;
 
     return html`
       <div class="patch-stack">
         <div class="act-bar">
-          <div role="tablist" aria-label="Event Acts and Changeover Matrix" class="act-tablist">
-            ${this.resolvedAll.map(
-              (r) => html`
-                <button
-                  type="button"
-                  role="tab"
-                  class="act-tab"
-                  aria-selected=${String(this.selectedView === r.act.id)}
-                  @click=${() => this.emit('sm-select-view', { view: r.act.id })}
-                >
-                  ${r.act.actKind === 'festival_base' ? `★ ${r.act.name}` : r.act.name}
-                  <span style="opacity:0.7;font-size:0.78rem;margin-left:0.2rem"
-                    >(${r.inputs.filter((i) => i.isActive).length})</span
-                  >
-                </button>
-              `,
-            )}
-            ${
-              this.resolvedAll.length >= 2
-                ? html`<button
+          <div class="act-tablist-wrap">
+            <div role="tablist" aria-label="Event Acts and Changeover Matrix" class="act-tablist">
+              ${this.resolvedAll.map((r, idx) => {
+                const selected = this.selectedView === r.act.id;
+                return html`
+                  <button
                     type="button"
                     role="tab"
+                    id="patch-tab-${r.act.id}"
                     class="act-tab"
-                    aria-selected=${String(this.selectedView === '__matrix__')}
-                    @click=${() => this.emit('sm-select-view', { view: '__matrix__' })}
+                    tabindex=${selected ? '0' : '-1'}
+                    aria-selected=${String(selected)}
+                    aria-controls="patch-act-panel"
+                    @click=${() => this.emit('sm-select-view', { view: r.act.id })}
+                    @keydown=${(e: KeyboardEvent) => this.handleTabKeydown(e, tabIds, idx)}
                   >
-                    Changeover Matrix
-                  </button>`
-                : ''
-            }
+                    ${r.act.actKind === 'festival_base' ? `★ ${r.act.name}` : r.act.name}
+                    <span class="act-tab-count"
+                      >(${r.inputs.filter((i) => i.isActive).length})</span
+                    >
+                  </button>
+                `;
+              })}
+              ${
+                this.resolvedAll.length >= 2
+                  ? html`<button
+                      type="button"
+                      role="tab"
+                      id="patch-tab-matrix"
+                      class="act-tab"
+                      tabindex=${this.selectedView === '__matrix__' ? '0' : '-1'}
+                      aria-selected=${String(this.selectedView === '__matrix__')}
+                      aria-controls="patch-act-panel"
+                      @click=${() => this.emit('sm-select-view', { view: '__matrix__' })}
+                      @keydown=${(e: KeyboardEvent) =>
+                        this.handleTabKeydown(e, tabIds, tabIds.length - 1)}
+                    >
+                      Changeover Matrix
+                    </button>`
+                  : ''
+              }
+            </div>
           </div>
 
           <div class="act-actions">
@@ -121,14 +207,20 @@ export class SmEventPatchHeader extends LitElement {
                     ${
                       this.activeResolved
                         ? html`
-                            <button
-                              type="button"
-                              class="btn btn-sm"
-                              @click=${() =>
-                                this.emit('sm-open-clone-act', { act: this.activeResolved?.act })}
-                            >
-                              Clone Act
-                            </button>
+                            ${
+                              this.activeResolved.act.actKind !== 'festival_base'
+                                ? html`<button
+                                    type="button"
+                                    class="btn btn-sm"
+                                    @click=${() =>
+                                      this.emit('sm-open-clone-act', {
+                                        act: this.activeResolved?.act,
+                                      })}
+                                  >
+                                    Clone Act
+                                  </button>`
+                                : ''
+                            }
                             <button
                               type="button"
                               class="btn btn-sm"
@@ -142,6 +234,7 @@ export class SmEventPatchHeader extends LitElement {
                                 ? html`<button
                                     type="button"
                                     class="btn btn-sm btn-danger"
+                                    style="margin-right:0.35rem"
                                     @click=${() =>
                                       this.emit('sm-request-delete-act', {
                                         actId: this.activeResolved?.act.id,
@@ -159,10 +252,10 @@ export class SmEventPatchHeader extends LitElement {
             }
             <button
               type="button"
-              class="btn btn-sm ${this.canEditPatch && totalDelta > 0 ? 'btn-primary' : ''}"
+              class="btn btn-sm ${this.canSyncPackList && totalDelta > 0 ? 'btn-primary' : ''}"
               @click=${() => this.emit('sm-open-rollup')}
             >
-              ${this.canEditPatch ? 'Rollup & Sync' : 'Peak Rollup'}${
+              ${this.canSyncPackList ? 'Rollup & Sync' : 'Peak Rollup'}${
                 totalDelta > 0 ? ` (+${totalDelta})` : ''
               }
             </button>
@@ -170,8 +263,31 @@ export class SmEventPatchHeader extends LitElement {
         </div>
 
         <section class="card">
-          <div class="section-head">
-            <h2>Patch Devices &amp; Multi-Hop Topology (${sheet.devices.length})</h2>
+          <div class="section-head" style=${this.devicesCollapsed ? 'margin-bottom:0' : ''}>
+            <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;min-width:0">
+              <h2>
+                ${
+                  this.devicesCollapsed
+                    ? `Patch Devices (${sheet.devices.length})`
+                    : `Patch Devices & Multi-Hop Topology (${sheet.devices.length})`
+                }
+              </h2>
+              ${
+                sheet.devices.length > 0
+                  ? html`<button
+                      type="button"
+                      class="btn btn-sm"
+                      aria-expanded=${String(!this.devicesCollapsed)}
+                      @click=${() => {
+                        this.userToggledDevices = true;
+                        this.devicesCollapsed = !this.devicesCollapsed;
+                      }}
+                    >
+                      ${this.devicesCollapsed ? 'Show Topology ▼' : 'Hide ▲'}
+                    </button>`
+                  : ''
+              }
+            </div>
             ${
               this.canEditPatch
                 ? html`<button
@@ -186,58 +302,68 @@ export class SmEventPatchHeader extends LitElement {
           </div>
 
           ${
-            sheet.devices.length === 0
-              ? html`<div style="font-size:0.84rem;color:var(--sm-text-muted)">
-                  No mixers, stageboxes, or subsnakes placed yet. Add devices to enable multi-hop
-                  signal routing, channel capacity checks, and cable trunk verification.
+            this.devicesCollapsed && sheet.devices.length > 0
+              ? html`<div
+                  style="font-size:0.78rem;color:var(--sm-text-muted);margin-top:0.25rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"
+                >
+                  ${sheet.devices.map((d) => d.label).join(' · ')}
                 </div>`
-              : html`<div class="device-strip">
-                  ${sheet.devices.map((dev) => {
-                    const mod = modelsById.get(dev.modelId);
-                    const up = dev.upstreamDeviceId ? devicesById.get(dev.upstreamDeviceId) : null;
-                    return html`
-                      <div class="device-chip">
-                        <div class="device-chip-head">
-                          <strong>${dev.label}</strong>
-                          <span class="badge">${dev.role}</span>
+              : sheet.devices.length === 0
+                ? html`<div style="font-size:0.84rem;color:var(--sm-text-muted)">
+                    No mixers, stageboxes, or subsnakes placed yet. Add devices to enable multi-hop
+                    signal routing, channel capacity checks, and cable trunk verification.
+                  </div>`
+                : html`<div class="device-strip">
+                    ${sheet.devices.map((dev) => {
+                      const mod = modelsById.get(dev.modelId);
+                      const up = dev.upstreamDeviceId
+                        ? devicesById.get(dev.upstreamDeviceId)
+                        : null;
+                      const showModelSub = mod && mod.name !== dev.label;
+                      return html`
+                        <div class="device-chip">
+                          <div class="device-chip-head">
+                            <strong>${dev.label}</strong>
+                            <span class="badge">${dev.role}</span>
+                          </div>
+                          ${showModelSub ? html`<div class="device-chip-meta">${mod.name}</div>` : ''}
+                          ${
+                            up
+                              ? html`<div class="device-chip-route">
+                                  →
+                                  ${up.label}${dev.upstreamStartChannel ? ` Ch ${dev.upstreamStartChannel}+` : ''}${dev.trunkLengthFt ? ` · ${dev.trunkLengthFt} ft trunk` : ''}
+                                </div>`
+                              : ''
+                          }
+                          ${
+                            this.canEditPatch
+                              ? html`<div class="device-chip-actions">
+                                  <button
+                                    type="button"
+                                    class="btn btn-sm"
+                                    @click=${() =>
+                                      this.emit('sm-open-device-modal', { device: dev })}
+                                  >
+                                    Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    class="btn btn-sm btn-danger"
+                                    @click=${() =>
+                                      this.emit('sm-request-delete-device', { deviceId: dev.id })}
+                                  >
+                                    Remove
+                                  </button>
+                                </div>`
+                              : ''
+                          }
                         </div>
-                        <div class="device-chip-meta">${mod?.name ?? dev.modelId}</div>
-                        ${
-                          up
-                            ? html`<div class="device-chip-route">
-                                →
-                                ${up.label}${dev.upstreamStartChannel ? ` Ch ${dev.upstreamStartChannel}+` : ''}${dev.trunkLengthFt ? ` · ${dev.trunkLengthFt} ft trunk` : ''}
-                              </div>`
-                            : ''
-                        }
-                        ${
-                          this.canEditPatch
-                            ? html`<div style="display:flex;gap:0.3rem;margin-top:0.25rem">
-                                <button
-                                  type="button"
-                                  class="btn btn-sm"
-                                  @click=${() => this.emit('sm-open-device-modal', { device: dev })}
-                                >
-                                  Edit
-                                </button>
-                                <button
-                                  type="button"
-                                  class="btn btn-sm btn-danger"
-                                  @click=${() =>
-                                    this.emit('sm-request-delete-device', { deviceId: dev.id })}
-                                >
-                                  Remove
-                                </button>
-                              </div>`
-                            : ''
-                        }
-                      </div>
-                    `;
-                  })}
-                </div>`
+                      `;
+                    })}
+                  </div>`
           }
           ${
-            this.quickImport.length > 0
+            !this.devicesCollapsed && this.quickImport.length > 0
               ? html`<div class="quick-import-row">
                   <span>Quick-add from Event Pack List:</span>
                   ${this.quickImport.map(
@@ -265,57 +391,53 @@ export class SmEventPatchHeader extends LitElement {
                 <div
                   class="val-banner ${errCount > 0 ? 'has-errors' : warnCount > 0 ? 'has-warnings' : 'all-clear'}"
                 >
-                  <div
-                    class="val-summary"
-                    role="button"
-                    tabindex="0"
-                    aria-expanded=${String(this.validationExpanded)}
-                    @click=${() => (this.validationExpanded = !this.validationExpanded)}
-                    @keydown=${(e: KeyboardEvent) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        this.validationExpanded = !this.validationExpanded;
-                      }
-                    }}
-                  >
-                    <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
-                      <strong>Hardware &amp; Cable Validation</strong>
-                      ${
-                        errCount === 0 && warnCount === 0
-                          ? html`<span class="badge badge-ok">All Checks Clear</span>`
-                          : html`
-                              ${errCount > 0 ? html`<span class="badge badge-danger">${errCount} error${errCount === 1 ? '' : 's'}</span>` : ''}
-                              ${warnCount > 0 ? html`<span class="badge badge-warn">${warnCount} warning${warnCount === 1 ? '' : 's'}</span>` : ''}
-                              ${infoCount > 0 ? html`<span class="badge">${infoCount} info</span>` : ''}
-                            `
-                      }
-                    </div>
-                    ${
-                      sheet.validation.length > 0
-                        ? html`<span style="font-size:0.8rem;color:var(--sm-text-muted)">
-                            ${this.validationExpanded ? 'Hide details ▲' : 'Show details ▼'}
-                          </span>`
-                        : ''
-                    }
-                  </div>
+                  ${
+                    sheet.validation.length > 0
+                      ? html`<button
+                          type="button"
+                          class="val-summary"
+                          aria-expanded=${String(this.validationExpanded)}
+                          @click=${() => (this.validationExpanded = !this.validationExpanded)}
+                        >
+                          ${valBannerContent}
+                        </button>`
+                      : html`<div class="val-summary">${valBannerContent}</div>`
+                  }
                   ${
                     this.validationExpanded && sheet.validation.length > 0
-                      ? html`<ul class="val-list">
-                          ${sheet.validation.map(
-                            (iss) => html`
-                              <li class="val-item">
-                                <span
-                                  class="badge ${iss.severity === 'error' ? 'badge-danger' : iss.severity === 'warning' ? 'badge-warn' : ''}"
+                      ? html`
+                          <ul class="val-list">
+                            ${sheet.validation.map(
+                              (iss) => html`
+                                <li class="val-item">
+                                  <span
+                                    class="badge ${iss.severity === 'error' ? 'badge-danger' : iss.severity === 'warning' ? 'badge-warn' : ''}"
+                                  >
+                                    ${iss.severity.toUpperCase()}
+                                  </span>
+                                  <span>
+                                    ${iss.actName ? html`<strong>${iss.actName}:</strong> ` : ''}${iss.message}
+                                  </span>
+                                </li>
+                              `,
+                            )}
+                          </ul>
+                          ${
+                            hasShortfalls
+                              ? html`<div
+                                  style="margin-top:0.5rem;display:flex;justify-content:flex-end"
                                 >
-                                  ${iss.severity.toUpperCase()}
-                                </span>
-                                <span>
-                                  ${iss.actName ? html`<strong>${iss.actName}:</strong> ` : ''}${iss.message}
-                                </span>
-                              </li>
-                            `,
-                          )}
-                        </ul>`
+                                  <button
+                                    type="button"
+                                    class="btn btn-sm"
+                                    @click=${() => this.emit('sm-open-rollup')}
+                                  >
+                                    ${this.canSyncPackList ? 'Open Rollup & Sync →' : 'View Peak Rollup →'}
+                                  </button>
+                                </div>`
+                              : ''
+                          }
+                        `
                       : ''
                   }
                 </div>

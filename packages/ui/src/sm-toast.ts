@@ -3,9 +3,9 @@
 
 /**
  * Non-blocking, auto-dismissing status toast notification (`<sm-toast>`).
- * Positioned top-right aligned with the header bar on desktop and bottom-center
- * on mobile, hidden in `@media print`, pauses auto-dismiss on hover/focus, and
- * uses `role="alert"` for errors (`role="status"` for info/success).
+ * Positioned bottom-right on desktop and bottom-center on mobile, hidden in
+ * `@media print`, pauses auto-dismiss on hover/focus, and uses `role="alert"`
+ * for errors (`role="status"` for info/success).
  */
 
 import { css, html, LitElement } from 'lit';
@@ -16,8 +16,8 @@ const toastStyles = css`
   .toast-popover {
     position: fixed;
     inset: auto;
-    top: 0.65rem;
-    right: 1rem;
+    bottom: 1.25rem;
+    right: 1.25rem;
     margin: 0;
     padding: 0;
     border: none;

@@ -8,6 +8,7 @@
 
 import type {
   AssetUnit,
+  Category,
   EventPatchDevice,
   EventPatchDeviceRole,
   ItemModel,
@@ -25,6 +26,7 @@ export class SmEventPatchDeviceModal extends LitElement {
     editingDevice: { attribute: false },
     devices: { attribute: false },
     models: { attribute: false },
+    categories: { attribute: false },
     units: { attribute: false },
     devRole: { state: true },
     devLabel: { state: true },
@@ -41,6 +43,7 @@ export class SmEventPatchDeviceModal extends LitElement {
   public editingDevice: EventPatchDevice | null = null;
   public devices: readonly EventPatchDevice[] = [];
   public models: readonly ItemModel[] = [];
+  public categories: readonly Category[] = [];
   public units: readonly AssetUnit[] = [];
 
   private devRole: EventPatchDeviceRole = 'mixer';
@@ -74,7 +77,25 @@ export class SmEventPatchDeviceModal extends LitElement {
   }
 
   protected override render() {
-    const activeModels = this.models.filter((m) => m.archivedAt === null);
+    const catSchemaById = new Map(this.categories.map((c) => [c.id, c.specSchemaKey]));
+    const isPatchDeviceModel = (m: ItemModel): boolean => {
+      if (catSchemaById.get(m.categoryId) === 'mixer_interface') return true;
+      const inter = m.specs.interconnect;
+      if (!inter) return false;
+      return (
+        inter.endA.form === 'chassis' ||
+        inter.endB.form === 'chassis' ||
+        inter.endA.connectors.reduce((s, c) => s + c.count, 0) >= 2 ||
+        inter.endB.connectors.reduce((s, c) => s + c.count, 0) >= 2
+      );
+    };
+    const activeModels = this.models
+      .filter((m) => m.archivedAt === null)
+      .sort((a, b) => {
+        const aP = isPatchDeviceModel(a) ? 0 : 1;
+        const bP = isPatchDeviceModel(b) ? 0 : 1;
+        return aP - bP || a.name.localeCompare(b.name);
+      });
     const matchingUnits = this.devModelId
       ? this.units.filter((u) => u.modelId === this.devModelId && u.status !== 'retired')
       : [];
@@ -92,6 +113,7 @@ export class SmEventPatchDeviceModal extends LitElement {
           @submit=${(e: Event) => {
             e.preventDefault();
             if (!this.devLabel.trim() || !this.devModelId) return;
+            const hasUpstream = this.devRole !== 'mixer' && Boolean(this.devUpstreamId);
             this.dispatchEvent(
               new CustomEvent('sm-save-device', {
                 detail: {
@@ -101,12 +123,13 @@ export class SmEventPatchDeviceModal extends LitElement {
                     label: this.devLabel.trim(),
                     modelId: this.devModelId,
                     assignedUnitId: this.devUnitId || null,
-                    upstreamDeviceId: this.devUpstreamId || null,
-                    upstreamStartChannel: this.devUpstreamCh ? Number(this.devUpstreamCh) : null,
-                    upstreamReturnStartChannel: this.devUpstreamRetCh
-                      ? Number(this.devUpstreamRetCh)
-                      : null,
-                    trunkLengthFt: this.devTrunkFt !== '' ? Number(this.devTrunkFt) : null,
+                    upstreamDeviceId: hasUpstream ? this.devUpstreamId : null,
+                    upstreamStartChannel:
+                      hasUpstream && this.devUpstreamCh ? Number(this.devUpstreamCh) : null,
+                    upstreamReturnStartChannel:
+                      hasUpstream && this.devUpstreamRetCh ? Number(this.devUpstreamRetCh) : null,
+                    trunkLengthFt:
+                      hasUpstream && this.devTrunkFt !== '' ? Number(this.devTrunkFt) : null,
                     notes: this.devNotes,
                   },
                 },
@@ -125,6 +148,12 @@ export class SmEventPatchDeviceModal extends LitElement {
                 .value=${this.devRole}
                 @change=${(e: Event) => {
                   this.devRole = (e.target as HTMLSelectElement).value as EventPatchDeviceRole;
+                  if (this.devRole === 'mixer') {
+                    this.devUpstreamId = '';
+                    this.devUpstreamCh = '';
+                    this.devUpstreamRetCh = '';
+                    this.devTrunkFt = '';
+                  }
                 }}
               >
                 <option value="mixer" ?selected=${this.devRole === 'mixer'}>
@@ -153,7 +182,7 @@ export class SmEventPatchDeviceModal extends LitElement {
           </div>
 
           <div class="field-group">
-            <label>Catalog Model *</label>
+            <span class="field-label">Catalog Model *</span>
             <sm-model-picker
               accessible-label="Catalog Model"
               .models=${activeModels}
@@ -173,7 +202,7 @@ export class SmEventPatchDeviceModal extends LitElement {
           ${
             matchingUnits.length > 0
               ? html`<div class="field-group">
-                  <label>Specific Serialized Unit (optional)</label>
+                  <span class="field-label">Specific Serialized Unit (optional)</span>
                   <sm-unit-picker
                     accessible-label="Assigned Serialized Unit"
                     .units=${matchingUnits}
@@ -199,7 +228,13 @@ export class SmEventPatchDeviceModal extends LitElement {
                         .value=${this.devUpstreamId}
                         @change=${(e: Event) => {
                           this.devUpstreamId = (e.target as HTMLSelectElement).value;
-                          if (this.devUpstreamId && !this.devUpstreamCh) this.devUpstreamCh = '1';
+                          if (this.devUpstreamId && !this.devUpstreamCh) {
+                            this.devUpstreamCh = '1';
+                          } else if (!this.devUpstreamId) {
+                            this.devUpstreamCh = '';
+                            this.devUpstreamRetCh = '';
+                            this.devTrunkFt = '';
+                          }
                         }}
                       >
                         <option value="">— None / Standalone —</option>
@@ -274,11 +309,10 @@ export class SmEventPatchDeviceModal extends LitElement {
         <div slot="footer">
           <button type="button" class="btn btn-sm" @click=${() => this.close()}>Cancel</button>
           <button
-            type="button"
+            type="submit"
+            form="patch-device-form"
             class="btn btn-primary btn-sm"
             ?disabled=${!this.devLabel.trim() || !this.devModelId}
-            @click=${() =>
-              this.renderRoot.querySelector<HTMLFormElement>('#patch-device-form')?.requestSubmit()}
           >
             ${this.editingDevice ? 'Save Device' : 'Add Device'}
           </button>

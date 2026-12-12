@@ -234,6 +234,18 @@ export function registerEventRoutes(app: AppHono): void {
 
     const newId = createId();
     const now = new Date().toISOString();
+    let nextStartAt = src.startAt;
+    let nextEndAt = src.endAt;
+    try {
+      if (body.startAt) nextStartAt = normalizeInstant(body.startAt);
+      if (body.endAt) nextEndAt = normalizeInstant(body.endAt);
+    } catch {
+      throw new HttpError(400, 'invalid_input', 'Invalid ISO-8601 date for duplicated event.');
+    }
+    if (nextEndAt < nextStartAt) {
+      throw new HttpError(400, 'invalid_input', 'Event endAt cannot be earlier than startAt.');
+    }
+    const datesChanged = nextStartAt !== src.startAt || nextEndAt !== src.endAt;
     const created = db.orm.transaction((tx) => {
       const ev = tx
         .insert(events)
@@ -246,8 +258,8 @@ export function registerEventRoutes(app: AppHono): void {
           client: src.client,
           contactName: src.contactName,
           contactPhone: src.contactPhone,
-          startAt: body.startAt ? normalizeInstant(body.startAt) : src.startAt,
-          endAt: body.endAt ? normalizeInstant(body.endAt) : src.endAt,
+          startAt: nextStartAt,
+          endAt: nextEndAt,
           loadOutAt: null,
           returnAt: null,
           status: 'planned',
@@ -306,7 +318,7 @@ export function registerEventRoutes(app: AppHono): void {
           .onConflictDoNothing()
           .run();
       }
-      cloneEventPatchData(tx, src.id, newId, now);
+      cloneEventPatchData(tx, src.id, newId, now, datesChanged);
       recordActivity(db, {
         entityType: 'event',
         entityId: newId,

@@ -20,6 +20,11 @@ import { HttpError, type AppHono } from '../http/router.js';
 import { CreateOutputPatchSchema, PatchOutputPatchSchema } from '../http/schemas-patch.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import { assertEventPatchMutable } from './event-assignment-guards.js';
+import {
+  incrementOutputPortLabel,
+  offsetRoutingHops,
+  validateOutputPatchRefs,
+} from './event-patch-guards.js';
 
 function nextFreeOutput(db: DatabaseAdapter, eventId: string, actId: string): number {
   const allActs = db.orm.select().from(eventActs).where(eq(eventActs.eventId, eventId)).all();
@@ -55,8 +60,16 @@ export function registerEventPatchOutputRoutes(app: AppHono): void {
     if (!act) throw new HttpError(404, 'not_found', 'Act not found.');
 
     const body = await readValidatedJsonBody(c, CreateOutputPatchSchema);
-    const startOutput = body.outputNumber ?? nextFreeOutput(db, event.id, act.id);
     const routingHops: VersionedList<PatchRoutingHop> = body.routingHops ?? emptyVersionedList();
+    const baseRow = validateOutputPatchRefs(db, event.id, act, {
+      mixerDeviceId: body.mixerDeviceId ?? null,
+      returnDeviceId: body.returnDeviceId ?? null,
+      routingHops,
+      basePatchId: body.basePatchId ?? null,
+      overrideAction: body.overrideAction ?? null,
+    });
+    const startOutput =
+      body.outputNumber ?? baseRow?.outputNumber ?? nextFreeOutput(db, event.id, act.id);
 
     if (body.stereoPair) {
       const baseBus = body.busName.trim() || 'Stereo Out';
@@ -97,8 +110,11 @@ export function registerEventPatchOutputRoutes(app: AppHono): void {
             outputNumber: startOutput + 1,
             busName: `${baseBus} R`,
             mixerDeviceId: body.mixerDeviceId ?? null,
-            mixerOutputLabel: `Out ${startOutput + 1}`,
-            routingHops: emptyVersionedList(),
+            mixerOutputLabel: incrementOutputPortLabel(
+              body.mixerOutputLabel,
+              `Out ${startOutput + 1}`,
+            ),
+            routingHops: offsetRoutingHops(routingHops, 1),
             returnDeviceId: body.returnDeviceId ?? null,
             returnChannel: body.returnChannel != null ? body.returnChannel + 1 : null,
             destinationLabel: body.destinationLabel ? `${body.destinationLabel} R` : '',
@@ -174,6 +190,27 @@ export function registerEventPatchOutputRoutes(app: AppHono): void {
     if (!existing) throw new HttpError(404, 'not_found', 'Output patch row not found.');
 
     const body = await readValidatedJsonBody(c, PatchOutputPatchSchema);
+    const act = db.orm
+      .select()
+      .from(eventActs)
+      .where(and(eq(eventActs.id, existing.actId), eq(eventActs.eventId, event.id)))
+      .get()!;
+    validateOutputPatchRefs(
+      db,
+      event.id,
+      act,
+      {
+        mixerDeviceId:
+          body.mixerDeviceId !== undefined ? body.mixerDeviceId : existing.mixerDeviceId,
+        returnDeviceId:
+          body.returnDeviceId !== undefined ? body.returnDeviceId : existing.returnDeviceId,
+        routingHops: body.routingHops ?? existing.routingHops,
+        basePatchId: body.basePatchId !== undefined ? body.basePatchId : existing.basePatchId,
+        overrideAction:
+          body.overrideAction !== undefined ? body.overrideAction : existing.overrideAction,
+      },
+      existing.id,
+    );
     const updated = db.orm
       .update(eventOutputPatches)
       .set({

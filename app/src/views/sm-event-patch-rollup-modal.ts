@@ -10,6 +10,7 @@
 import type { EventPatchRollup, StageEvent } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
+import { formatEventStatus } from '../formatters.js';
 import { eventPatchStyles } from './sm-event-patch-tab.css.js';
 
 const rollupModalStyles = css`
@@ -27,23 +28,27 @@ export class SmEventPatchRollupModal extends LitElement {
     event: { attribute: false },
     rollup: { attribute: false },
     canSyncPackList: { type: Boolean },
+    offlineMode: { type: Boolean },
+    isAdmin: { type: Boolean },
+    syncing: { type: Boolean },
     checkedGear: { state: true },
     checkedStands: { state: true },
     selectedStandModel: { state: true },
     checkedCables: { state: true },
-    syncing: { state: true },
   };
 
   public open = false;
   public event: StageEvent | null = null;
   public rollup: EventPatchRollup | null = null;
   public canSyncPackList = false;
+  public offlineMode = false;
+  public isAdmin = false;
+  public syncing = false;
 
   private checkedGear = new Set<string>();
   private checkedStands = new Set<string>();
   private selectedStandModel = new Map<string, string>();
   private checkedCables = new Set<string>();
-  private syncing = false;
 
   protected override updated(changed: Map<string, unknown>): void {
     if ((changed.has('open') || changed.has('rollup')) && this.open && this.rollup) {
@@ -65,38 +70,11 @@ export class SmEventPatchRollupModal extends LitElement {
       this.selectedStandModel = nextStandMod;
 
       const nextCables = new Set<string>();
-      for (const sug of this.getCableSuggestions()) {
+      for (const sug of this.rollup.cableDemand ?? []) {
         nextCables.add(sug.modelId);
       }
       this.checkedCables = nextCables;
-      this.syncing = false;
     }
-  }
-
-  private getCableSuggestions(): Array<{
-    readonly modelId: string;
-    readonly modelName: string;
-    readonly quantityToAdd: number;
-    readonly runs: readonly string[];
-  }> {
-    if (!this.rollup) return [];
-    const byModel = new Map<string, { modelName: string; quantityToAdd: number; runs: string[] }>();
-    for (const run of this.rollup.cableRuns) {
-      if (run.packedMatch.status === 'ok' || run.packedMatch.status === 'oversized_warning') {
-        continue;
-      }
-      const fb = run.warehouseFallback;
-      if (!fb?.matchedModelId) continue;
-      const entry = byModel.get(fb.matchedModelId) ?? {
-        modelName: fb.matchedModelName ?? fb.matchedModelId,
-        quantityToAdd: 0,
-        runs: [],
-      };
-      entry.quantityToAdd += 1;
-      entry.runs.push(`${run.label} (${run.requiredLengthFt} ft)`);
-      byModel.set(fb.matchedModelId, entry);
-    }
-    return [...byModel.entries()].map(([modelId, v]) => ({ modelId, ...v }));
   }
 
   private collectSyncPayload(): Array<{
@@ -125,7 +103,7 @@ export class SmEventPatchRollupModal extends LitElement {
         if (modId) add(modId, s.deltaToAdd, `From Patch List stands (${s.label})`);
       }
     }
-    for (const c of this.getCableSuggestions()) {
+    for (const c of this.rollup.cableDemand ?? []) {
       if (this.checkedCables.has(c.modelId)) {
         add(c.modelId, c.quantityToAdd, 'From Patch List cable runs');
       }
@@ -142,37 +120,49 @@ export class SmEventPatchRollupModal extends LitElement {
     this.dispatchEvent(new CustomEvent('sm-close', { bubbles: true, composed: true }));
   }
 
+  private renderLockBanner() {
+    if (this.canSyncPackList) return '';
+    if (this.offlineMode) {
+      return html`<div class="val-banner has-warnings" style="font-size:0.82rem">
+        <strong>Offline Venue Mode</strong> — Pack List Sync is unavailable until reconnected.
+      </div>`;
+    }
+    if (!this.isAdmin) {
+      return html`<div class="val-banner has-warnings" style="font-size:0.82rem">
+        <strong>Read-Only Crew Access</strong> — Only Admins can sync rollup lines to the Event Pack
+        List.
+      </div>`;
+    }
+    const statusLabel = this.event ? formatEventStatus(this.event.status) : 'Locked';
+    return html`<div class="val-banner has-warnings" style="font-size:0.82rem">
+      Pack List Sync is available while the event is <strong>Planned</strong> or
+      <strong>Packing</strong> (current status: <strong>${statusLabel}</strong>).
+    </div>`;
+  }
+
   protected override render() {
     const r = this.rollup;
-    const cableSuggestions = this.getCableSuggestions();
+    const cableSuggestions = r?.cableDemand ?? [];
     const payload = this.collectSyncPayload();
+    const heading = this.canSyncPackList
+      ? 'Cross-Act Peak Rollup & Pack List Sync'
+      : 'Cross-Act Peak Rollup';
 
     return html`
-      <sm-modal
-        heading="Cross-Act Peak Rollup &amp; Pack List Sync"
-        ?open=${this.open}
-        @sm-close=${() => this.close()}
-      >
+      <sm-modal heading=${heading} ?open=${this.open} @sm-close=${() => this.close()}>
         ${
           !r
             ? html`<div>Loading rollup…</div>`
             : html`
                 <div class="patch-stack">
                   <div style="font-size:0.84rem;color:var(--sm-text-muted)">
-                    Aggregates peak concurrent demand across all acts (<code
-                      >devices + shared house + sum(dedicated) + max(reusable)</code
-                    >). Syncing is strictly additive and never reduces manually packed lines.
+                    Calculates peak concurrent gear, stands, and cables across all acts (reusable
+                    gear is pooled across acts, shared house gear is counted once, and dedicated
+                    pre-wired rigs are summed). Syncing is strictly additive and never removes
+                    packed lines.
                   </div>
 
-                  ${
-                    !this.canSyncPackList
-                      ? html`<div class="val-banner has-warnings" style="font-size:0.82rem">
-                          Pack List Sync is available while the event is <strong>Planned</strong> or
-                          <strong>Packing</strong> (current status:
-                          <strong>${this.event?.status ?? 'locked'}</strong>).
-                        </div>`
-                      : ''
-                  }
+                  ${this.renderLockBanner()}
 
                   <div>
                     <h3 style="margin:0 0 0.4rem;font-size:0.94rem">
@@ -183,15 +173,20 @@ export class SmEventPatchRollupModal extends LitElement {
                         ? html`<div style="font-size:0.82rem;color:var(--sm-text-muted)">
                             No company-owned gear assigned to patch rows yet.
                           </div>`
-                        : html`<div class="table-wrap">
-                            <table class="patch-table" style="min-width:520px">
+                        : html`<div
+                            class="table-wrap"
+                            tabindex="0"
+                            role="region"
+                            aria-label="Peak Gear Rollup Table"
+                          >
+                            <table class="patch-table patch-table-compact">
                               <thead>
                                 <tr>
-                                  <th style="width:34px">Sync</th>
-                                  <th>Model</th>
-                                  <th style="text-align:right">Peak Needed</th>
-                                  <th style="text-align:right">On Pack List</th>
-                                  <th style="text-align:right">Delta</th>
+                                  <th scope="col" style="width:38px">Sync</th>
+                                  <th scope="col">Model</th>
+                                  <th scope="col" style="text-align:right">Peak Needed</th>
+                                  <th scope="col" style="text-align:right">On Pack List</th>
+                                  <th scope="col" style="text-align:right">Delta</th>
                                 </tr>
                               </thead>
                               <tbody>
@@ -251,22 +246,28 @@ export class SmEventPatchRollupModal extends LitElement {
                         ? html`<div style="font-size:0.82rem;color:var(--sm-text-muted)">
                             No company-owned stands required yet.
                           </div>`
-                        : html`<div class="table-wrap">
-                            <table class="patch-table" style="min-width:520px">
+                        : html`<div
+                            class="table-wrap"
+                            tabindex="0"
+                            role="region"
+                            aria-label="Peak Stands Rollup Table"
+                          >
+                            <table class="patch-table patch-table-compact">
                               <thead>
                                 <tr>
-                                  <th style="width:34px">Sync</th>
-                                  <th>Stand Type &amp; Notes</th>
-                                  <th>Catalog Model to Add</th>
-                                  <th style="text-align:right">Peak</th>
-                                  <th style="text-align:right">Packed</th>
-                                  <th style="text-align:right">Delta</th>
+                                  <th scope="col" style="width:38px">Sync</th>
+                                  <th scope="col">Stand Type &amp; Notes</th>
+                                  <th scope="col">Catalog Model to Add</th>
+                                  <th scope="col" style="text-align:right">Peak</th>
+                                  <th scope="col" style="text-align:right">Packed</th>
+                                  <th scope="col" style="text-align:right">Delta</th>
                                 </tr>
                               </thead>
                               <tbody>
                                 ${r.standDemand.map((s) => {
                                   const selectedMod =
                                     this.selectedStandModel.get(s.standType) ?? '';
+                                  const hasExact = s.candidateStandModels.some((c) => c.exactMatch);
                                   return html`
                                     <tr>
                                       <td>
@@ -308,29 +309,38 @@ export class SmEventPatchRollupModal extends LitElement {
                                         ${
                                           s.candidateStandModels.length > 0
                                             ? html`<select
-                                                class="cell-select"
-                                                aria-label="Catalog stand model for ${s.label}"
-                                                .value=${selectedMod}
-                                                @change=${(e: Event) => {
-                                                  const next = new Map(this.selectedStandModel);
-                                                  next.set(
-                                                    s.standType,
-                                                    (e.target as HTMLSelectElement).value,
-                                                  );
-                                                  this.selectedStandModel = next;
-                                                }}
-                                              >
-                                                ${s.candidateStandModels.map(
-                                                  (c) =>
-                                                    html`<option
-                                                      value=${c.modelId}
-                                                      ?selected=${selectedMod === c.modelId}
-                                                    >
-                                                      ${c.modelName} (${c.availableQty}
-                                                      avail${c.exactMatch ? '' : ', alt'})
-                                                    </option>`,
-                                                )}
-                                              </select>`
+                                                  class="cell-select"
+                                                  aria-label="Catalog stand model for ${s.label}"
+                                                  ?disabled=${!this.canSyncPackList}
+                                                  .value=${selectedMod}
+                                                  @change=${(e: Event) => {
+                                                    const next = new Map(this.selectedStandModel);
+                                                    next.set(
+                                                      s.standType,
+                                                      (e.target as HTMLSelectElement).value,
+                                                    );
+                                                    this.selectedStandModel = next;
+                                                  }}
+                                                >
+                                                  ${s.candidateStandModels.map(
+                                                    (c) =>
+                                                      html`<option
+                                                        value=${c.modelId}
+                                                        ?selected=${selectedMod === c.modelId}
+                                                      >
+                                                        ${c.modelName} (${c.availableQty}
+                                                        avail${c.exactMatch ? '' : ', alt'})
+                                                      </option>`,
+                                                  )}
+                                                </select>
+                                                ${
+                                                  !hasExact && s.deltaToAdd > 0
+                                                    ? html`<div class="cell-sub">
+                                                        No exact catalog match — check to add
+                                                        substitute
+                                                      </div>`
+                                                    : ''
+                                                }`
                                             : html`<span
                                                 style="color:var(--sm-text-muted);font-size:0.78rem"
                                                 >No catalog stand models</span
@@ -361,14 +371,19 @@ export class SmEventPatchRollupModal extends LitElement {
                     </h3>
                     ${
                       cableSuggestions.length > 0
-                        ? html`<div class="table-wrap">
-                            <table class="patch-table" style="min-width:480px">
+                        ? html`<div
+                            class="table-wrap"
+                            tabindex="0"
+                            role="region"
+                            aria-label="Peak Cable Runs Rollup Table"
+                          >
+                            <table class="patch-table patch-table-compact">
                               <thead>
                                 <tr>
-                                  <th style="width:34px">Sync</th>
-                                  <th>Suggested Warehouse Cable</th>
-                                  <th>Covers Unmet Runs</th>
-                                  <th style="text-align:right">Add Qty</th>
+                                  <th scope="col" style="width:38px">Sync</th>
+                                  <th scope="col">Suggested Warehouse Cable</th>
+                                  <th scope="col">Covers Peak Unmet Runs</th>
+                                  <th scope="col" style="text-align:right">Add Qty</th>
                                 </tr>
                               </thead>
                               <tbody>
@@ -432,7 +447,6 @@ export class SmEventPatchRollupModal extends LitElement {
                   class="btn btn-primary btn-sm"
                   ?disabled=${payload.length === 0 || this.syncing}
                   @click=${() => {
-                    this.syncing = true;
                     this.dispatchEvent(
                       new CustomEvent('sm-sync-rollup', {
                         detail: { items: payload },

@@ -195,6 +195,22 @@ describe('@stagemanifest/state', () => {
       units: [],
       categories: [],
       attachments: [],
+      acts: [
+        {
+          id: 'act-1',
+          eventId: 'ev-pinned',
+          name: 'Main Set',
+          actKind: 'act',
+          sortOrder: 1,
+          setStartAt: null,
+          setEndAt: null,
+          notes: '',
+          createdAt: '2026-06-01T12:00:00.000Z',
+        },
+      ],
+      patchDevices: [],
+      inputPatches: [],
+      outputPatches: [],
     });
 
     await store.init();
@@ -204,6 +220,9 @@ describe('@stagemanifest/state', () => {
     expect(snap.locations).toHaveLength(1);
     expect(snap.events.map((e) => e.id)).toEqual(['ev-pinned']);
     expect(snap.models[0]!.defaultReplacementCostCents).toBeNull();
+    const reloaded = await store.offline.loadEventBundle('ev-pinned');
+    expect(reloaded?.acts?.map((a) => a.name)).toEqual(['Main Set']);
+    expect(reloaded?.models[0]?.defaultReplacementCostCents).toBeNull();
   });
 
   it('does not log out user on 401 invalid_credentials from password change', async () => {

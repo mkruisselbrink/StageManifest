@@ -56,7 +56,7 @@ export class SmEventPatchModals extends LitElement {
   public models: readonly ItemModel[] = [];
 
   private stName = '';
-  private stChannel = 1;
+  private stChannel = '1';
   private stModelId = '';
   private stPhantom = false;
   private stStandType: PatchStandType = 'extra_tall';
@@ -73,15 +73,19 @@ export class SmEventPatchModals extends LitElement {
   protected override updated(changed: Map<string, unknown>): void {
     if (changed.has('mode') || changed.has('editingAct') || changed.has('cloningAct')) {
       if (this.mode === 'stereo-input') {
+        const preferredDev =
+          this.devices.find((d) => d.role === 'subsnake') ??
+          this.devices.find((d) => d.role === 'stagebox') ??
+          null;
         this.stName = '';
-        this.stChannel = this.nextChannel;
+        this.stChannel = String(this.nextChannel);
         this.stModelId = '';
         this.stPhantom = false;
         this.stStandType = 'extra_tall';
         this.stStandNote = '';
         this.stShareStand = true;
-        this.stEntryDeviceId = this.devices[0]?.id ?? '';
-        this.stEntryCh = String(this.nextChannel);
+        this.stEntryDeviceId = preferredDev?.id ?? '';
+        this.stEntryCh = preferredDev ? String(this.nextChannel) : '';
         this.stLengthFt = '25';
         this.stChangeover = 'reusable';
       } else if (this.mode === 'act') {
@@ -167,14 +171,14 @@ export class SmEventPatchModals extends LitElement {
                 class="input"
                 type="number"
                 min="1"
-                .value=${String(this.stChannel)}
-                @input=${(e: Event) => (this.stChannel = Number((e.target as HTMLInputElement).value))}
+                .value=${this.stChannel}
+                @input=${(e: Event) => (this.stChannel = (e.target as HTMLInputElement).value)}
               />
             </div>
           </div>
 
           <div class="field-group">
-            <label>Mic / DI Model (applied to both L and R)</label>
+            <span class="field-label">Mic / DI Model (applied to both L and R)</span>
             <sm-model-picker
               accessible-label="Stereo Mic or DI Model"
               .models=${activeModels}
@@ -315,11 +319,10 @@ export class SmEventPatchModals extends LitElement {
         <div slot="footer">
           <button type="button" class="btn btn-sm" @click=${() => this.close()}>Cancel</button>
           <button
-            type="button"
+            type="submit"
+            form="stereo-input-form"
             class="btn btn-primary btn-sm"
             ?disabled=${!this.stName.trim()}
-            @click=${() =>
-              this.renderRoot.querySelector<HTMLFormElement>('#stereo-input-form')?.requestSubmit()}
           >
             Add L &amp; R Channels
           </button>
@@ -367,11 +370,10 @@ export class SmEventPatchModals extends LitElement {
         <div slot="footer">
           <button type="button" class="btn btn-sm" @click=${() => this.close()}>Cancel</button>
           <button
-            type="button"
+            type="submit"
+            form="patch-act-form"
             class="btn btn-primary btn-sm"
             ?disabled=${!this.actName.trim()}
-            @click=${() =>
-              this.renderRoot.querySelector<HTMLFormElement>('#patch-act-form')?.requestSubmit()}
           >
             ${this.editingAct ? 'Save Act' : this.cloningAct ? 'Clone Act' : 'Add Act'}
           </button>

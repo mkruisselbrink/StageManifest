@@ -79,6 +79,8 @@ export interface CableRunDemand {
   readonly sourceConnectorType: string;
   /** Connector on the destination device (the cable's other end must mate with this). */
   readonly destinationConnectorType: string;
+  /** Optional explicitly chosen cable model to allocate preferentially when available. */
+  readonly preferredModelId?: string | null;
 }
 
 /** One available cable model + quantity in the event pack list or warehouse stock. */
@@ -103,7 +105,8 @@ export interface CableRunMatchResult {
   readonly longestAvailableFt: number | null;
 }
 
-function cableMatchesEndpoints(
+/** Checks whether a flying-end cable spec cleanly (or with warning) bridges `srcConn` and `dstConn`. */
+export function cableMatchesEndpoints(
   spec: InterconnectSpec,
   srcConn: string,
   dstConn: string,
@@ -174,6 +177,11 @@ export function matchCableRunsToInventory(
     const sufficient = compatible
       .filter((x) => x.len >= run.requiredLengthFt)
       .sort((a, b) => {
+        if (run.preferredModelId) {
+          const aPref = a.item.modelId === run.preferredModelId;
+          const bPref = b.item.modelId === run.preferredModelId;
+          if (aPref !== bPref) return aPref ? -1 : 1;
+        }
         if (a.mate.warn !== b.mate.warn) return a.mate.warn ? 1 : -1;
         return a.len - b.len;
       });

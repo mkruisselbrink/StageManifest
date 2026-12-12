@@ -6,7 +6,7 @@
  * Acts / Festival Base management & cloning, and Named Multi-Hop Patch Devices.
  */
 
-import { createId, normalizeInstant } from '@stagemanifest/core';
+import { createId } from '@stagemanifest/core';
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import {
   eventActs,
@@ -29,6 +29,13 @@ import {
 } from '../http/schemas-patch.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import { assertEventPatchMutable, assertEventPlanMutable } from './event-assignment-guards.js';
+import {
+  assertAssignedUnitMatchesModel,
+  assertEventDevicesOwned,
+  assertValidActWindow,
+  parseOptionalPatchInstant,
+  scrubDeletedDeviceFromHops,
+} from './event-patch-guards.js';
 import { loadEventPatchSheet } from './event-patch-loader.js';
 import { registerEventPatchRowRoutes } from './event-patch-rows-routes.js';
 
@@ -178,6 +185,10 @@ export function registerEventPatchRoutes(app: AppHono): void {
         ? 0
         : existingActs.reduce((max, a) => Math.max(max, a.sortOrder), 0) + 1);
 
+    const setStartAt = parseOptionalPatchInstant(body.setStartAt, 'setStartAt');
+    const setEndAt = parseOptionalPatchInstant(body.setEndAt, 'setEndAt');
+    assertValidActWindow(setStartAt, setEndAt);
+
     const act = db.orm
       .insert(eventActs)
       .values({
@@ -186,8 +197,8 @@ export function registerEventPatchRoutes(app: AppHono): void {
         name: body.name,
         actKind: body.actKind,
         sortOrder: nextSort,
-        setStartAt: body.setStartAt ? normalizeInstant(body.setStartAt) : null,
-        setEndAt: body.setEndAt ? normalizeInstant(body.setEndAt) : null,
+        setStartAt,
+        setEndAt,
         notes: body.notes,
         createdAt: new Date().toISOString(),
       })
@@ -214,23 +225,23 @@ export function registerEventPatchRoutes(app: AppHono): void {
     if (!existing) throw new HttpError(404, 'not_found', 'Act not found.');
 
     const body = await readValidatedJsonBody(c, PatchActSchema);
+    const nextStartAt =
+      body.setStartAt !== undefined
+        ? parseOptionalPatchInstant(body.setStartAt, 'setStartAt')
+        : existing.setStartAt;
+    const nextEndAt =
+      body.setEndAt !== undefined
+        ? parseOptionalPatchInstant(body.setEndAt, 'setEndAt')
+        : existing.setEndAt;
+    assertValidActWindow(nextStartAt, nextEndAt);
+
     const updated = db.orm
       .update(eventActs)
       .set({
         name: body.name ?? existing.name,
         sortOrder: body.sortOrder ?? existing.sortOrder,
-        setStartAt:
-          body.setStartAt !== undefined
-            ? body.setStartAt
-              ? normalizeInstant(body.setStartAt)
-              : null
-            : existing.setStartAt,
-        setEndAt:
-          body.setEndAt !== undefined
-            ? body.setEndAt
-              ? normalizeInstant(body.setEndAt)
-              : null
-            : existing.setEndAt,
+        setStartAt: nextStartAt,
+        setEndAt: nextEndAt,
         notes: body.notes !== undefined ? body.notes : existing.notes,
       })
       .where(eq(eventActs.id, existing.id))
@@ -273,8 +284,24 @@ export function registerEventPatchRoutes(app: AppHono): void {
       .where(and(eq(eventActs.id, c.req.param('actId')), eq(eventActs.eventId, event.id)))
       .get();
     if (!srcAct) throw new HttpError(404, 'not_found', 'Act not found.');
+    if (srcAct.actKind === 'festival_base') {
+      throw new HttpError(
+        400,
+        'invalid_input',
+        'Regular acts automatically inherit Festival Base — add a new act instead of cloning Festival Base.',
+      );
+    }
 
     const body = await readValidatedJsonBody(c, CloneActSchema);
+    const setStartAt =
+      body.setStartAt !== undefined
+        ? parseOptionalPatchInstant(body.setStartAt, 'setStartAt')
+        : srcAct.setStartAt;
+    const setEndAt =
+      body.setEndAt !== undefined
+        ? parseOptionalPatchInstant(body.setEndAt, 'setEndAt')
+        : srcAct.setEndAt;
+    assertValidActWindow(setStartAt, setEndAt);
     const now = new Date().toISOString();
 
     const clonedAct = db.orm.transaction((tx) => {
@@ -289,8 +316,8 @@ export function registerEventPatchRoutes(app: AppHono): void {
           name: body.name?.trim() || `${srcAct.name} (Copy)`,
           actKind: 'act',
           sortOrder: nextSort,
-          setStartAt: body.setStartAt ? normalizeInstant(body.setStartAt) : srcAct.setStartAt,
-          setEndAt: body.setEndAt ? normalizeInstant(body.setEndAt) : srcAct.setEndAt,
+          setStartAt,
+          setEndAt,
           notes: body.notes !== undefined ? body.notes : srcAct.notes,
           createdAt: now,
         })
@@ -368,6 +395,8 @@ export function registerEventPatchRoutes(app: AppHono): void {
     assertEventPatchMutable(event);
 
     const body = await readValidatedJsonBody(c, CreatePatchDeviceSchema);
+    assertEventDevicesOwned(db, event.id, [body.upstreamDeviceId]);
+    assertAssignedUnitMatchesModel(db, body.assignedUnitId, body.modelId);
     const existing = db.orm
       .select()
       .from(eventPatchDevices)
@@ -420,9 +449,13 @@ export function registerEventPatchRoutes(app: AppHono): void {
     if (!existing) throw new HttpError(404, 'not_found', 'Patch device not found.');
 
     const body = await readValidatedJsonBody(c, PatchPatchDeviceSchema);
-    if (body.upstreamDeviceId === existing.id) {
-      throw new HttpError(400, 'invalid_input', 'A device cannot connect upstream to itself.');
-    }
+    const nextModelId = body.modelId ?? existing.modelId;
+    const nextUnitId =
+      body.assignedUnitId !== undefined ? body.assignedUnitId : existing.assignedUnitId;
+    const nextUpstreamId =
+      body.upstreamDeviceId !== undefined ? body.upstreamDeviceId : existing.upstreamDeviceId;
+    assertEventDevicesOwned(db, event.id, [nextUpstreamId], existing.id);
+    assertAssignedUnitMatchesModel(db, nextUnitId, nextModelId);
 
     const updated = db.orm
       .update(eventPatchDevices)
@@ -463,16 +496,16 @@ export function registerEventPatchRoutes(app: AppHono): void {
     if (!event) throw new HttpError(404, 'not_found', 'Event not found.');
     assertEventPatchMutable(event);
 
-    const res = db.orm
-      .delete(eventPatchDevices)
-      .where(
-        and(
-          eq(eventPatchDevices.id, c.req.param('deviceId')),
-          eq(eventPatchDevices.eventId, event.id),
-        ),
-      )
-      .run();
-    if (res.changes === 0) throw new HttpError(404, 'not_found', 'Patch device not found.');
+    const deviceId = c.req.param('deviceId');
+    const deleted = db.orm.transaction((tx) => {
+      scrubDeletedDeviceFromHops(tx, event.id, deviceId);
+      const res = tx
+        .delete(eventPatchDevices)
+        .where(and(eq(eventPatchDevices.id, deviceId), eq(eventPatchDevices.eventId, event.id)))
+        .run();
+      return res.changes;
+    });
+    if (deleted === 0) throw new HttpError(404, 'not_found', 'Patch device not found.');
     return c.body(null, 204);
   });
 

@@ -11,6 +11,8 @@ import { formatPatchStandDisplay, resolveEffectiveActPatches } from './effective
 import type {
   ChangeoverMatrixCell,
   ChangeoverMatrixRow,
+  EffectiveInputPatch,
+  EffectiveOutputPatch,
   EventAct,
   EventInputPatch,
   EventOutputPatch,
@@ -19,62 +21,73 @@ import type {
 } from './types.js';
 
 function describeInputDiff(
-  base: EventInputPatch,
-  cur: EventInputPatch,
+  base: EffectiveInputPatch,
+  cur: EffectiveInputPatch,
   modelsById: ReadonlyMap<string, ItemModel>,
 ): string[] {
+  const b = base.patch;
+  const c = cur.patch;
   const diffs: string[] = [];
-  if (base.sourceName !== cur.sourceName) diffs.push('Source');
-  if (base.gearModelId !== cur.gearModelId || base.gearOwner !== cur.gearOwner) {
-    const name = cur.gearModelId ? (modelsById.get(cur.gearModelId)?.name ?? 'Mic') : 'No mic';
+  if (b.sourceName !== c.sourceName) diffs.push('Source');
+  if (b.gearModelId !== c.gearModelId || b.gearOwner !== c.gearOwner) {
+    const name = c.gearModelId ? (modelsById.get(c.gearModelId)?.name ?? 'Mic') : 'No mic';
     diffs.push(`Mic → ${name}`);
   }
-  if (base.phantom48v !== cur.phantom48v) diffs.push(cur.phantom48v ? '+48V ON' : '48V OFF');
+  if (b.phantom48v !== c.phantom48v) diffs.push(c.phantom48v ? '+48V ON' : '48V OFF');
   if (
-    base.standType !== cur.standType ||
-    base.standNote !== cur.standNote ||
-    base.sharedStandWithPatchId !== cur.sharedStandWithPatchId
+    b.standType !== c.standType ||
+    b.standNote !== c.standNote ||
+    b.standOwner !== c.standOwner ||
+    b.sharedStandWithPatchId !== c.sharedStandWithPatchId
   ) {
     diffs.push('Stand');
   }
-  if (
-    base.entryDeviceId !== cur.entryDeviceId ||
-    base.entryChannel !== cur.entryChannel ||
-    base.mixerChannel !== cur.mixerChannel
-  ) {
+  if (base.chain.summary !== cur.chain.summary) {
     diffs.push('Route');
+  }
+  if (
+    b.cableLengthFt !== c.cableLengthFt ||
+    b.cableModelId !== c.cableModelId ||
+    b.signalType !== c.signalType
+  ) {
+    diffs.push('Cable');
   }
   return diffs;
 }
 
 function describeOutputDiff(
-  base: EventOutputPatch,
-  cur: EventOutputPatch,
+  base: EffectiveOutputPatch,
+  cur: EffectiveOutputPatch,
   modelsById: ReadonlyMap<string, ItemModel>,
 ): string[] {
+  const b = base.patch;
+  const c = cur.patch;
   const diffs: string[] = [];
-  if (base.busName !== cur.busName || base.destinationLabel !== cur.destinationLabel) {
+  if (b.busName !== c.busName || b.destinationLabel !== c.destinationLabel) {
     diffs.push('Bus/Dest');
   }
-  if (base.destinationModelId !== cur.destinationModelId) {
-    const name = cur.destinationModelId
-      ? (modelsById.get(cur.destinationModelId)?.name ?? 'Gear')
+  if (b.destinationModelId !== c.destinationModelId || b.destinationOwner !== c.destinationOwner) {
+    const name = c.destinationModelId
+      ? (modelsById.get(c.destinationModelId)?.name ?? 'Gear')
       : 'None';
     diffs.push(`Gear → ${name}`);
   }
-  if (
-    base.mixerOutputLabel !== cur.mixerOutputLabel ||
-    base.returnDeviceId !== cur.returnDeviceId ||
-    base.returnChannel !== cur.returnChannel
-  ) {
+  if (base.chain.summary !== cur.chain.summary || b.mixerOutputLabel !== c.mixerOutputLabel) {
     diffs.push('Route');
+  }
+  if (
+    b.cableLengthFt !== c.cableLengthFt ||
+    b.cableModelId !== c.cableModelId ||
+    b.signalType !== c.signalType
+  ) {
+    diffs.push('Cable');
   }
   return diffs;
 }
 
 /**
  * Builds the side-by-side Festival Changeover Matrix across all acts on an event,
- * highlighting per-channel swaps, guest additions, and unused house slots.
+ * highlighting per-channel swaps, guest additions, routing chains, and unused house slots.
  */
 export function buildFestivalChangeoverMatrix(
   acts: readonly EventAct[],
@@ -102,7 +115,8 @@ export function buildFestivalChangeoverMatrix(
       let hasAnyChange = false;
 
       for (const r of resolved) {
-        const eff = r.inputs.find((i) => i.patch.channelNumber === ch) ?? null;
+        const matches = r.inputs.filter((i) => i.patch.channelNumber === ch);
+        const eff = matches[0] ?? null;
         if (!eff) {
           cellsByActId[r.act.id] = {
             actId: r.act.id,
@@ -113,6 +127,7 @@ export function buildFestivalChangeoverMatrix(
           };
           continue;
         }
+        const extraActive = matches.slice(1).filter((m) => m.isActive);
         const gearName = eff.patch.gearModelId
           ? (modelsById.get(eff.patch.gearModelId)?.name ?? '')
           : '';
@@ -129,61 +144,74 @@ export function buildFestivalChangeoverMatrix(
         ]
           .filter(Boolean)
           .join(' · ');
+        const route = eff.chain.hops.length > 0 ? eff.chain.summary : '';
+        const baseLabel = eff.patch.sourceName || `Ch ${ch}`;
+        const label =
+          extraActive.length > 0
+            ? `${baseLabel} / ${extraActive.map((m) => m.patch.sourceName || `Ch ${ch}`).join(' / ')}`
+            : baseLabel;
+        const dupTag = extraActive.length > 0 ? ['Duplicate Slot'] : [];
 
         if (r.act.actKind === 'festival_base') {
           cellsByActId[r.act.id] = {
             actId: r.act.id,
             status: 'base',
-            label: eff.patch.sourceName || `Ch ${ch}`,
+            label,
             detail,
-            changes: [],
+            ...(route ? { route } : {}),
+            changes: dupTag,
           };
-        } else if (eff.origin === 'unused_base') {
+        } else if (eff.origin === 'unused_base' && extraActive.length === 0) {
           hasAnyChange = true;
           cellsByActId[r.act.id] = {
             actId: r.act.id,
             status: 'unused',
-            label: eff.patch.sourceName || `Ch ${ch}`,
+            label,
             detail: 'Unused this act',
+            ...(route ? { route } : {}),
             changes: ['Unused'],
           };
-        } else if (eff.origin === 'inherited_base') {
+        } else if (eff.origin === 'inherited_base' && extraActive.length === 0) {
           cellsByActId[r.act.id] = {
             actId: r.act.id,
             status: 'unchanged',
-            label: eff.patch.sourceName || `Ch ${ch}`,
+            label,
             detail,
+            ...(route ? { route } : {}),
             changes: [],
           };
-        } else if (eff.origin === 'overridden_base' && eff.basePatch) {
+        } else if (eff.origin === 'overridden_base' && refInput) {
           hasAnyChange = true;
-          const changes = describeInputDiff(eff.basePatch, eff.patch, modelsById);
+          const changes = [...describeInputDiff(refInput, eff, modelsById), ...dupTag];
           cellsByActId[r.act.id] = {
             actId: r.act.id,
             status: 'changed',
-            label: eff.patch.sourceName || `Ch ${ch}`,
+            label,
             detail,
+            ...(route ? { route } : {}),
             changes: changes.length > 0 ? changes : ['Override'],
           };
         } else if (refInput && r.act.id !== refEntry?.act.id) {
-          const diffs = describeInputDiff(refInput.patch, eff.patch, modelsById);
+          const diffs = [...describeInputDiff(refInput, eff, modelsById), ...dupTag];
           const changed = diffs.length > 0;
           if (changed) hasAnyChange = true;
           cellsByActId[r.act.id] = {
             actId: r.act.id,
             status: changed ? 'changed' : 'unchanged',
-            label: eff.patch.sourceName || `Ch ${ch}`,
+            label,
             detail,
+            ...(route ? { route } : {}),
             changes: diffs,
           };
         } else {
-          if (r.act.id !== refEntry?.act.id) hasAnyChange = true;
+          if (r.act.id !== refEntry?.act.id || dupTag.length > 0) hasAnyChange = true;
           cellsByActId[r.act.id] = {
             actId: r.act.id,
             status: r.act.id === refEntry?.act.id ? 'base' : 'added',
-            label: eff.patch.sourceName || `Ch ${ch}`,
+            label,
             detail,
-            changes: r.act.id === refEntry?.act.id ? [] : ['Guest'],
+            ...(route ? { route } : {}),
+            changes: r.act.id === refEntry?.act.id ? dupTag : ['Guest', ...dupTag],
           };
         }
       }
@@ -205,7 +233,8 @@ export function buildFestivalChangeoverMatrix(
       let hasAnyChange = false;
 
       for (const r of resolved) {
-        const eff = r.outputs.find((o) => o.patch.outputNumber === outNum) ?? null;
+        const matches = r.outputs.filter((o) => o.patch.outputNumber === outNum);
+        const eff = matches[0] ?? null;
         if (!eff) {
           cellsByActId[r.act.id] = {
             actId: r.act.id,
@@ -216,65 +245,79 @@ export function buildFestivalChangeoverMatrix(
           };
           continue;
         }
+        const extraActive = matches.slice(1).filter((m) => m.isActive);
         const destModelName = eff.patch.destinationModelId
           ? (modelsById.get(eff.patch.destinationModelId)?.name ?? '')
           : '';
         const detail = [eff.patch.destinationLabel, destModelName].filter(Boolean).join(' · ');
+        const route = eff.chain.hops.length > 0 ? eff.chain.summary : '';
+        const baseLabel = eff.patch.busName || `Out ${outNum}`;
+        const label =
+          extraActive.length > 0
+            ? `${baseLabel} / ${extraActive.map((m) => m.patch.busName || `Out ${outNum}`).join(' / ')}`
+            : baseLabel;
+        const dupTag = extraActive.length > 0 ? ['Duplicate Slot'] : [];
 
         if (r.act.actKind === 'festival_base') {
           cellsByActId[r.act.id] = {
             actId: r.act.id,
             status: 'base',
-            label: eff.patch.busName || `Out ${outNum}`,
+            label,
             detail,
-            changes: [],
+            ...(route ? { route } : {}),
+            changes: dupTag,
           };
-        } else if (eff.origin === 'unused_base') {
+        } else if (eff.origin === 'unused_base' && extraActive.length === 0) {
           hasAnyChange = true;
           cellsByActId[r.act.id] = {
             actId: r.act.id,
             status: 'unused',
-            label: eff.patch.busName || `Out ${outNum}`,
+            label,
             detail: 'Unused this act',
+            ...(route ? { route } : {}),
             changes: ['Unused'],
           };
-        } else if (eff.origin === 'inherited_base') {
+        } else if (eff.origin === 'inherited_base' && extraActive.length === 0) {
           cellsByActId[r.act.id] = {
             actId: r.act.id,
             status: 'unchanged',
-            label: eff.patch.busName || `Out ${outNum}`,
+            label,
             detail,
+            ...(route ? { route } : {}),
             changes: [],
           };
-        } else if (eff.origin === 'overridden_base' && eff.basePatch) {
+        } else if (eff.origin === 'overridden_base' && refOut) {
           hasAnyChange = true;
-          const changes = describeOutputDiff(eff.basePatch, eff.patch, modelsById);
+          const changes = [...describeOutputDiff(refOut, eff, modelsById), ...dupTag];
           cellsByActId[r.act.id] = {
             actId: r.act.id,
             status: 'changed',
-            label: eff.patch.busName || `Out ${outNum}`,
+            label,
             detail,
+            ...(route ? { route } : {}),
             changes: changes.length > 0 ? changes : ['Override'],
           };
         } else if (refOut && r.act.id !== refEntry?.act.id) {
-          const diffs = describeOutputDiff(refOut.patch, eff.patch, modelsById);
+          const diffs = [...describeOutputDiff(refOut, eff, modelsById), ...dupTag];
           const changed = diffs.length > 0;
           if (changed) hasAnyChange = true;
           cellsByActId[r.act.id] = {
             actId: r.act.id,
             status: changed ? 'changed' : 'unchanged',
-            label: eff.patch.busName || `Out ${outNum}`,
+            label,
             detail,
+            ...(route ? { route } : {}),
             changes: diffs,
           };
         } else {
-          if (r.act.id !== refEntry?.act.id) hasAnyChange = true;
+          if (r.act.id !== refEntry?.act.id || dupTag.length > 0) hasAnyChange = true;
           cellsByActId[r.act.id] = {
             actId: r.act.id,
             status: r.act.id === refEntry?.act.id ? 'base' : 'added',
-            label: eff.patch.busName || `Out ${outNum}`,
+            label,
             detail,
-            changes: r.act.id === refEntry?.act.id ? [] : ['Guest'],
+            ...(route ? { route } : {}),
+            changes: r.act.id === refEntry?.act.id ? dupTag : ['Guest', ...dupTag],
           };
         }
       }

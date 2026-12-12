@@ -11,7 +11,10 @@ import {
   buildFestivalChangeoverMatrix,
   formatPatchStandDisplay,
   resolveEffectiveActPatches,
+  type ChangeoverMatrixRow,
+  type EventAct,
   type EventPatchSheetPayload,
+  type ItemModel,
   type StageEvent,
 } from '@stagemanifest/core';
 import type { AppStateSnapshot } from '@stagemanifest/state';
@@ -26,6 +29,7 @@ export class SmEventPatchSheet extends LitElement {
   public static override properties = {
     active: { type: Boolean, reflect: true },
     state: { attribute: false },
+    models: { attribute: false },
     event: { attribute: false },
     sheet: { attribute: false },
     selectedActId: { type: String },
@@ -33,13 +37,78 @@ export class SmEventPatchSheet extends LitElement {
 
   public active = false;
   public state!: AppStateSnapshot;
+  public models: readonly ItemModel[] | null = null;
   public event: StageEvent | null = null;
   public sheet: EventPatchSheetPayload | null = null;
   public selectedActId = '';
 
+  private renderMatrixTable(
+    heading: string,
+    slotLabel: string,
+    rows: readonly ChangeoverMatrixRow[],
+    acts: readonly EventAct[],
+  ) {
+    return html`
+      <h3>${heading}</h3>
+      <table>
+        <thead>
+          <tr>
+            <th class="col-num">${slotLabel}</th>
+            ${acts.map((a) => html`<th>${a.name}</th>`)}
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map(
+            (row) => html`
+              <tr>
+                <td class="col-num">${row.slotNumber}</td>
+                ${acts.map((act) => {
+                  const cell = row.cellsByActId[act.id];
+                  if (!cell || cell.status === 'empty') return html`<td>—</td>`;
+                  const isUnused = cell.status === 'unused';
+                  const cls =
+                    cell.status === 'changed'
+                      ? 'cell-changed'
+                      : cell.status === 'added'
+                        ? 'cell-added'
+                        : isUnused
+                          ? 'row-unused'
+                          : '';
+                  return html`<td class=${cls}>
+                    <div class=${isUnused ? 'unused-text' : ''}>
+                      <strong>${cell.label}</strong>
+                    </div>
+                    ${
+                      cell.detail
+                        ? html`<div class="sub ${isUnused ? 'unused-text' : ''}">
+                            ${cell.detail}
+                          </div>`
+                        : ''
+                    }
+                    ${
+                      cell.route && !isUnused
+                        ? html`<div class="route-line">${cell.route}</div>`
+                        : ''
+                    }
+                    ${
+                      cell.changes.length > 0
+                        ? html`<div class="sub">[${cell.changes.join(', ')}]</div>`
+                        : ''
+                    }
+                  </td>`;
+                })}
+              </tr>
+            `,
+          )}
+        </tbody>
+      </table>
+    `;
+  }
+
   protected override render() {
     if (!this.event || !this.sheet) return '';
-    const modelsById = new Map(this.state.allModels.map((m) => [m.id, m]));
+    const modelsList = this.models ?? this.state.allModels;
+    const modelsById = new Map(modelsList.map((m) => [m.id, m]));
     const devicesById = new Map(this.sheet.devices.map((d) => [d.id, d]));
     const resolvedAll = resolveEffectiveActPatches(
       this.sheet.acts,
@@ -47,8 +116,11 @@ export class SmEventPatchSheet extends LitElement {
       this.sheet.inputPatches,
       this.sheet.outputPatches,
     );
-    const activeResolved =
-      resolvedAll.find((r) => r.act.id === this.selectedActId) ?? resolvedAll[0] ?? null;
+    const hasBase = this.sheet.acts.some((a) => a.actKind === 'festival_base');
+    const isMatrixOnly = this.selectedActId === '__matrix__' && resolvedAll.length > 1;
+    const activeResolved = isMatrixOnly
+      ? null
+      : (resolvedAll.find((r) => r.act.id === this.selectedActId) ?? resolvedAll[0] ?? null);
     const isMultiAct = resolvedAll.length > 1;
     const matrix = isMultiAct
       ? buildFestivalChangeoverMatrix(
@@ -69,7 +141,11 @@ export class SmEventPatchSheet extends LitElement {
               this.event.venue,
               formatDateRange(this.event.startAt, this.event.endAt, this.state.instanceTimezone),
               formatEventStatus(this.event.status),
-              activeResolved ? `Act: ${activeResolved.act.name}` : '',
+              isMatrixOnly
+                ? 'View: Festival Changeover Matrix'
+                : activeResolved
+                  ? `Act: ${activeResolved.act.name}`
+                  : '',
             ]
               .filter(Boolean)
               .join(' · ')}
@@ -92,8 +168,9 @@ export class SmEventPatchSheet extends LitElement {
                 ${this.sheet.devices.map((d) => {
                   const mod = modelsById.get(d.modelId);
                   const up = d.upstreamDeviceId ? devicesById.get(d.upstreamDeviceId) : null;
+                  const modPart = mod && mod.name !== d.label ? ` (${mod.name})` : '';
                   return html`<div class="topo-item">
-                    <strong>${d.label}</strong> (${mod?.name ?? d.role})${
+                    <strong>${d.label}</strong>${modPart}${
                       up
                         ? ` → ${up.label}${d.upstreamStartChannel ? ` Ch ${d.upstreamStartChannel}+` : ''}${d.trunkLengthFt ? ` [${d.trunkLengthFt} ft]` : ''}`
                         : ''
@@ -132,23 +209,34 @@ export class SmEventPatchSheet extends LitElement {
                           const p = eff.patch;
                           const mod = p.gearModelId ? modelsById.get(p.gearModelId) : null;
                           const ownerTag = p.gearOwner !== 'ours' ? ` (${p.gearOwner})` : '';
+                          const isUnused = !eff.isActive;
+                          const originTag =
+                            eff.origin === 'overridden_base'
+                              ? 'Override'
+                              : eff.origin === 'unused_base'
+                                ? 'Unused'
+                                : eff.origin === 'act_only' &&
+                                    hasBase &&
+                                    activeResolved.act.actKind !== 'festival_base'
+                                  ? 'Guest'
+                                  : '';
                           return html`
-                            <tr class=${eff.isActive ? '' : 'row-unused'}>
+                            <tr class=${isUnused ? 'row-unused' : ''}>
                               <td class="col-num">${p.channelNumber}</td>
                               <td>
-                                <strong>${p.sourceName || `Ch ${p.channelNumber}`}</strong>
-                                ${
-                                  eff.origin === 'overridden_base'
-                                    ? html`<div class="sub">Override</div>`
-                                    : eff.origin === 'unused_base'
-                                      ? html`<div class="sub">Unused</div>`
-                                      : ''
-                                }
+                                <strong class=${isUnused ? 'unused-text' : ''}
+                                  >${p.sourceName || `Ch ${p.channelNumber}`}</strong
+                                >
+                                ${originTag ? html`<div class="sub">${originTag}</div>` : ''}
                               </td>
-                              <td>${mod ? `${mod.name}${ownerTag}` : ownerTag || '—'}</td>
+                              <td class=${isUnused ? 'unused-text' : ''}>
+                                ${mod ? `${mod.name}${ownerTag}` : ownerTag || '—'}
+                              </td>
                               <td class="col-48v">${p.phantom48v ? '48V' : '—'}</td>
-                              <td>${formatPatchStandDisplay(p, activeResolved.inputs)}</td>
-                              <td>${eff.chain.summary}</td>
+                              <td class=${isUnused ? 'unused-text' : ''}>
+                                ${formatPatchStandDisplay(p, activeResolved.inputs)}
+                              </td>
+                              <td class=${isUnused ? 'unused-text' : ''}>${eff.chain.summary}</td>
                               <td class="col-len">
                                 ${p.cableLengthFt != null ? `${p.cableLengthFt} ft` : '—'}
                               </td>
@@ -184,15 +272,34 @@ export class SmEventPatchSheet extends LitElement {
                             const destMod = p.destinationModelId
                               ? modelsById.get(p.destinationModelId)
                               : null;
+                            const isUnused = !eff.isActive;
+                            const originTag =
+                              eff.origin === 'overridden_base'
+                                ? 'Override'
+                                : eff.origin === 'unused_base'
+                                  ? 'Unused'
+                                  : eff.origin === 'act_only' &&
+                                      hasBase &&
+                                      activeResolved.act.actKind !== 'festival_base'
+                                    ? 'Guest'
+                                    : '';
                             return html`
-                              <tr class=${eff.isActive ? '' : 'row-unused'}>
+                              <tr class=${isUnused ? 'row-unused' : ''}>
                                 <td class="col-num">${p.outputNumber}</td>
-                                <td><strong>${p.busName || `Out ${p.outputNumber}`}</strong></td>
                                 <td>
-                                  ${p.mixerOutputLabel || (p.mixerDeviceId ? `Out ${p.outputNumber}` : '—')}
+                                  <strong class=${isUnused ? 'unused-text' : ''}
+                                    >${p.busName || `Out ${p.outputNumber}`}</strong
+                                  >
+                                  ${originTag ? html`<div class="sub">${originTag}</div>` : ''}
                                 </td>
-                                <td>${eff.chain.summary}</td>
                                 <td>
+                                  ${
+                                    p.mixerOutputLabel ||
+                                    (p.mixerDeviceId ? `Out ${p.outputNumber}` : '—')
+                                  }
+                                </td>
+                                <td class=${isUnused ? 'unused-text' : ''}>${eff.chain.summary}</td>
+                                <td class=${isUnused ? 'unused-text' : ''}>
                                   ${
                                     [p.destinationLabel, destMod?.name]
                                       .filter(Boolean)
@@ -236,48 +343,25 @@ export class SmEventPatchSheet extends LitElement {
           : ''
       }
       ${
-        matrix && matrix.inputRows.length > 0
+        matrix && (matrix.inputRows.length > 0 || matrix.outputRows.length > 0)
           ? html`
-              <div class="page-break">
+              <div class=${isMatrixOnly ? '' : 'page-break'}>
                 <h2>Festival Changeover Matrix (${matrix.acts.length} layers)</h2>
-                <table>
-                  <thead>
-                    <tr>
-                      <th class="col-num">Ch</th>
-                      ${matrix.acts.map((a) => html`<th>${a.name}</th>`)}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    ${matrix.inputRows.map(
-                      (row) => html`
-                        <tr>
-                          <td class="col-num">${row.slotNumber}</td>
-                          ${matrix.acts.map((act) => {
-                            const cell = row.cellsByActId[act.id];
-                            if (!cell || cell.status === 'empty') return html`<td>—</td>`;
-                            const cls =
-                              cell.status === 'changed'
-                                ? 'cell-changed'
-                                : cell.status === 'added'
-                                  ? 'cell-added'
-                                  : cell.status === 'unused'
-                                    ? 'row-unused'
-                                    : '';
-                            return html`<td class=${cls}>
-                              <strong>${cell.label}</strong>
-                              ${cell.detail ? html`<div class="sub">${cell.detail}</div>` : ''}
-                              ${
-                                cell.changes.length > 0
-                                  ? html`<div class="sub">[${cell.changes.join(', ')}]</div>`
-                                  : ''
-                              }
-                            </td>`;
-                          })}
-                        </tr>
-                      `,
-                    )}
-                  </tbody>
-                </table>
+                ${
+                  matrix.inputRows.length > 0
+                    ? this.renderMatrixTable('Inputs', 'Ch', matrix.inputRows, matrix.acts)
+                    : ''
+                }
+                ${
+                  matrix.outputRows.length > 0
+                    ? this.renderMatrixTable(
+                        'Outputs / Mixes',
+                        'Out',
+                        matrix.outputRows,
+                        matrix.acts,
+                      )
+                    : ''
+                }
               </div>
             `
           : ''

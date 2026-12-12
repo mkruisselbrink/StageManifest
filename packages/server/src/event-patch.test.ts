@@ -157,14 +157,16 @@ describe('Event Patch Lists REST API & Integrations', () => {
       })
     ).json<{ model: { id: string } }>().model.id;
 
-    await dispatch(handle, 'POST', '/api/bulk', {
+    const standBulkRes = await dispatch(handle, 'PUT', '/api/bulk-stock', {
       headers: adminHeaders,
       json: { modelId: standModelId, quantity: 4 },
     });
-    await dispatch(handle, 'POST', '/api/bulk', {
+    expect(standBulkRes.status).toBe(200);
+    const xlrBulkRes = await dispatch(handle, 'PUT', '/api/bulk-stock', {
       headers: adminHeaders,
       json: { modelId: xlrModelId, quantity: 8 },
     });
+    expect(xlrBulkRes.status).toBe(200);
 
     // 2. Create Event
     const eventId = (
@@ -317,9 +319,99 @@ describe('Event Patch Lists REST API & Integrations', () => {
     expect(act2Inputs[1]!.sharedStandWithPatchId).toBe(act2Inputs[0]!.id);
     expect(act2Inputs[1]!.sharedStandWithPatchId).not.toBe(act1Pair[0]!.id);
 
-    // Shared stand counts 1 extra_tall stand (not 2!)
+    // Shared stand counts 1 extra_tall stand (not 2!) and resolves warehouse stock + cable fallback
     const extraTallRollup = sheet.rollup.standDemand.find((s) => s.standType === 'extra_tall')!;
     expect(extraTallRollup.peakNeededQty).toBe(1);
+    expect(extraTallRollup.candidateStandModels[0]?.availableQty).toBe(4);
+    expect(
+      sheet.rollup.cableDemand.find((c) => c.modelId === xlrModelId)?.quantityToAdd,
+    ).toBeGreaterThan(0);
+
+    // Verify GET /patch-rollup, cloning festival_base 400, duplicate override 409, cross-event FK 400, and Crew 403 across patch routes
+    const rollupGet = await dispatch(handle, 'GET', `/api/events/${eventId}/patch-rollup`, {
+      headers: crewHeaders,
+    });
+    expect(rollupGet.status).toBe(200);
+
+    const cloneBaseRes = await dispatch(
+      handle,
+      'POST',
+      `/api/events/${eventId}/acts/${baseAct.id}/clone`,
+      {
+        headers: adminHeaders,
+        json: { name: 'Bad Clone of Base' },
+      },
+    );
+    expect(cloneBaseRes.status).toBe(400);
+
+    // Duplicate basePatchId override in same act returns 409
+    const ov1 = await dispatch(handle, 'POST', `/api/events/${eventId}/acts/${act1.id}/inputs`, {
+      headers: adminHeaders,
+      json: { basePatchId: stereoRows[0]!.id, overrideAction: 'unused' },
+    });
+    expect(ov1.status).toBe(201);
+    const ov1Id = ov1.json<{ patch: EventInputPatch }>().patch.id;
+    const ovDup = await dispatch(handle, 'POST', `/api/events/${eventId}/acts/${act1.id}/inputs`, {
+      headers: adminHeaders,
+      json: { basePatchId: stereoRows[0]!.id, overrideAction: 'replace', sourceName: 'Dup' },
+    });
+    expect(ovDup.status).toBe(409);
+    expect(
+      (
+        await dispatch(handle, 'DELETE', `/api/events/${eventId}/acts/${act1.id}/inputs/${ov1Id}`, {
+          headers: adminHeaders,
+        })
+      ).status,
+    ).toBe(204);
+
+    // Uncoupled basePatchId / overrideAction returns 400; self-shared-stand returns 400
+    expect(
+      (
+        await dispatch(handle, 'POST', `/api/events/${eventId}/acts/${act1.id}/inputs`, {
+          headers: adminHeaders,
+          json: { sourceName: 'Bad', overrideAction: 'unused' },
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await dispatch(
+          handle,
+          'PATCH',
+          `/api/events/${eventId}/acts/${act1.id}/inputs/${act1Pair[0]!.id}`,
+          { headers: adminHeaders, json: { sharedStandWithPatchId: act1Pair[0]!.id } },
+        )
+      ).status,
+    ).toBe(400);
+
+    // Crew gets 403 on all patch write routes
+    for (const [method, path, body] of [
+      [
+        'POST',
+        `/api/events/${eventId}/patch-devices`,
+        { role: 'mixer', label: 'X', modelId: mixerModelId },
+      ],
+      ['PATCH', `/api/events/${eventId}/patch-devices/${dxDev.id}`, { label: 'X' }],
+      ['DELETE', `/api/events/${eventId}/patch-devices/${dxDev.id}`, undefined],
+      ['PATCH', `/api/events/${eventId}/acts/${act1.id}`, { name: 'X' }],
+      ['POST', `/api/events/${eventId}/acts/${act1.id}/clone`, { name: 'X' }],
+      ['DELETE', `/api/events/${eventId}/acts/${act1.id}`, undefined],
+      ['POST', `/api/events/${eventId}/acts/${act1.id}/inputs`, { sourceName: 'X' }],
+      ['PATCH', `/api/events/${eventId}/acts/${act1.id}/inputs/${act1Pair[0]!.id}`, { notes: 'X' }],
+      ['DELETE', `/api/events/${eventId}/acts/${act1.id}/inputs/${act1Pair[0]!.id}`, undefined],
+      ['POST', `/api/events/${eventId}/acts/${act1.id}/outputs`, { busName: 'X' }],
+      [
+        'POST',
+        `/api/events/${eventId}/patch-rollup/sync`,
+        { items: [{ modelId: standModelId, quantityToAdd: 1 }] },
+      ],
+    ] as const) {
+      const r = await dispatch(handle, method, path, {
+        headers: crewHeaders,
+        ...(body ? { json: body } : {}),
+      });
+      expect(r.status).toBe(403);
+    }
 
     // 8. Sync checked rollup items into Event Pack List
     const syncRes = await dispatch(handle, 'POST', `/api/events/${eventId}/patch-rollup/sync`, {
@@ -425,5 +517,33 @@ describe('Event Patch Lists REST API & Integrations', () => {
     });
     expect(delModelRes.status).toBe(200);
     expect(delModelRes.json<{ archived: boolean }>().archived).toBe(true);
+
+    // 14. Cross-event device reference returns 400 and cancelled event blocks patch writes with 409
+    const badCrossEvent = await dispatch(handle, 'POST', `/api/events/${dupEventId}/acts`, {
+      headers: adminHeaders,
+      json: { name: 'Extra Act' },
+    });
+    const extraActId = badCrossEvent.json<{ act: EventAct }>().act.id;
+    const crossDevRes = await dispatch(
+      handle,
+      'POST',
+      `/api/events/${dupEventId}/acts/${extraActId}/inputs`,
+      {
+        headers: adminHeaders,
+        json: { sourceName: 'Cross', entryDeviceId: dxDev.id, entryChannel: 1 },
+      },
+    );
+    expect(crossDevRes.status).toBe(400);
+
+    const cancelRes = await dispatch(handle, 'POST', `/api/events/${dupEventId}/transition`, {
+      headers: adminHeaders,
+      json: { targetStatus: 'cancelled', confirmIncomplete: true },
+    });
+    expect(cancelRes.status).toBe(200);
+    const cancelledEdit = await dispatch(handle, 'POST', `/api/events/${dupEventId}/acts`, {
+      headers: adminHeaders,
+      json: { name: 'Should Fail' },
+    });
+    expect(cancelledEdit.status).toBe(409);
   });
 });

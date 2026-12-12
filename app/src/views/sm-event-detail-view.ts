@@ -23,12 +23,7 @@ import type {
 } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
-import {
-  eventStatusBadgeClass,
-  formatDateRange,
-  formatEventKind,
-  formatEventStatus,
-} from '../formatters.js';
+import { renderEventDetailHeader } from './sm-event-detail-helpers.js';
 import { eventDetailStyles } from './sm-event-detail-view.css.js';
 import './sm-event-edit-modal.js';
 import './sm-event-gear-list.js';
@@ -143,8 +138,31 @@ export class SmEventDetailView extends LitElement {
       this.readiness = r.readiness;
       this.patchSummary = r.patchSummary ?? null;
       this.conflicts = c.conflicts;
+      if (this.state.pinnedEventIds.includes(this.eventId)) {
+        void this.store.refreshPinnedEvent(this.eventId);
+      }
     } catch (err) {
       if (seq !== this.loadSeq) return;
+      // Lie-fi fallback: if network is unreachable while pinned locally, display cached venue bundle
+      if (err instanceof TypeError) {
+        const cached = await this.store.offline.loadEventBundle(this.eventId);
+        if (seq !== this.loadSeq) return;
+        if (cached) {
+          this.offlineBundle = cached;
+          this.detail = {
+            event: cached.event,
+            items: cached.items,
+            assignments: cached.assignments,
+            containerOverrides: cached.containerOverrides,
+            waivers: cached.waivers,
+          };
+          this.readiness = null;
+          this.patchSummary = null;
+          this.conflicts = [];
+          this.emitToast('Server unreachable — displaying pinned offline venue bundle', 'info');
+          return;
+        }
+      }
       this.detail = null;
       this.readiness = null;
       this.patchSummary = null;
@@ -152,6 +170,33 @@ export class SmEventDetailView extends LitElement {
       this.loadError = err instanceof Error ? err.message : 'Failed to load event.';
       this.emitToast(this.loadError, 'error');
     }
+  }
+
+  private async handleRefreshPin(): Promise<void> {
+    const bundle = await this.store.pinEventOffline(this.eventId, async (urls) => {
+      await cacheManualUrls(urls);
+    });
+    if (bundle) {
+      this.emitToast('Refreshed offline venue bundle', 'success');
+    }
+  }
+
+  private handleWorkspaceTabKeydown(e: KeyboardEvent, idx: number): void {
+    const order = ['plan', 'patch', 'pack'] as const;
+    let next = -1;
+    if (e.key === 'ArrowRight') next = (idx + 1) % order.length;
+    else if (e.key === 'ArrowLeft') next = (idx - 1 + order.length) % order.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = order.length - 1;
+    if (next < 0) return;
+    e.preventDefault();
+    const target = order[next]!;
+    this.tab = target;
+    this.printTarget = target === 'patch' ? 'patch' : 'pack';
+    void this.updateComplete.then(() => {
+      const tabs = this.renderRoot.querySelectorAll<HTMLButtonElement>('.tabs [role="tab"]');
+      tabs[next]?.focus();
+    });
   }
 
   private async handleTogglePin(): Promise<void> {
@@ -239,217 +284,94 @@ export class SmEventDetailView extends LitElement {
 
     return html`
       <div class="screen-only">
-        <div class="header-row">
-          <div>
-            <button
-              type="button"
-              class="btn btn-sm"
-              style="margin-bottom:0.4rem"
-              @click=${() =>
-                this.dispatchEvent(
-                  new CustomEvent('sm-back-events', { bubbles: true, composed: true }),
-                )}
-            >
-              ← All Events
-            </button>
-            <h1 style="margin:0;font-size:1.35rem">${event.name}</h1>
-            <div
-              style="display:flex;gap:0.5rem;align-items:center;margin-top:0.3rem;flex-wrap:wrap;font-size:0.88rem"
-            >
-              <span class="badge ${eventStatusBadgeClass(event.status)}"
-                >${formatEventStatus(event.status)}</span
-              >
-              <span class="badge">${formatEventKind(event.eventKind)}</span>
-              <span class="tabular" style="color:var(--sm-text-muted)">
-                ${formatDateRange(event.startAt, event.endAt, s.instanceTimezone)}
-              </span>
-            </div>
-            <div style="font-size:0.86rem;color:var(--sm-text-muted);margin-top:0.2rem">
-              ${[
-                event.venue,
-                event.address,
-                event.client ? `Client: ${event.client}` : '',
-                event.contactName
-                  ? `Contact: ${event.contactName}${event.contactPhone ? ` (${event.contactPhone})` : ''}`
-                  : '',
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </div>
-            ${
-              event.crewNotes
-                ? html`<div style="font-size:0.84rem;margin-top:0.3rem">
-                    <strong>Crew notes:</strong> ${event.crewNotes}
-                  </div>`
-                : ''
-            }
-          </div>
+        ${renderEventDetailHeader({
+          event,
+          instanceTimezone: s.instanceTimezone,
+          tab: this.tab,
+          isAdmin,
+          isClosed,
+          canEditPlan,
+          offlineMode: s.offlineMode,
+          isPinned,
+          onBack: () =>
+            this.dispatchEvent(
+              new CustomEvent('sm-back-events', { bubbles: true, composed: true }),
+            ),
+          onEdit: () => (this.showEditEvent = true),
+          onImportWss: (e: Event) => void this.handleImportWss(e),
+          onExportWss: () => void this.handleExportWss(),
+          onTogglePin: () => void this.handleTogglePin(),
+          onRefreshPin: () => void this.handleRefreshPin(),
+          onPrint: async () => {
+            this.printTarget = this.tab === 'patch' ? 'patch' : 'pack';
+            await this.updateComplete;
+            window.print();
+          },
+          onSelectTab: (nextTab) => {
+            this.tab = nextTab;
+            this.printTarget = nextTab === 'patch' ? 'patch' : 'pack';
+          },
+          onTabKeydown: (e, idx) => this.handleWorkspaceTabKeydown(e, idx),
+        })}
 
-          <div style="display:flex;gap:0.45rem;flex-wrap:wrap">
-            ${
-              isAdmin
-                ? html`
-                    <button
-                      type="button"
-                      class="btn btn-primary btn-sm"
-                      @click=${() => (this.showEditEvent = true)}
-                    >
-                      ${isClosed ? 'Edit Notes' : 'Edit Event'}
-                    </button>
-                    ${
-                      event.eventKind === 'gig'
-                        ? html`
-                            ${
-                              canEditPlan
-                                ? html`<label class="btn btn-sm file-trigger">
-                                    Import WSS
-                                    <input
-                                      type="file"
-                                      accept=".json"
-                                      class="sr-only"
-                                      @change=${(e: Event) => void this.handleImportWss(e)}
-                                    />
-                                  </label>`
-                                : ''
-                            }
-                            <button
-                              type="button"
-                              class="btn btn-sm"
-                              @click=${() => void this.handleExportWss()}
-                            >
-                              Export WSS
-                            </button>
-                          `
-                        : ''
-                    }
-                  `
-                : ''
-            }
-            ${
-              !s.offlineMode
-                ? html`<button
-                    type="button"
-                    class="btn btn-sm"
-                    @click=${() => void this.handleTogglePin()}
-                  >
-                    ${isPinned ? '✓ Pinned Offline' : 'Pin Offline'}
-                  </button>`
-                : ''
-            }
-            <button
-              type="button"
-              class="btn btn-sm"
-              @click=${async () => {
-                this.printTarget = this.tab === 'patch' ? 'patch' : 'pack';
-                await this.updateComplete;
-                window.print();
-              }}
-            >
-              ${this.tab === 'patch' ? 'Print Patch Sheet' : 'Print Pack Sheet'}
-            </button>
-          </div>
-        </div>
-
-        <div class="tabs" role="tablist" aria-label="Event workspace tabs">
-          <button
-            type="button"
-            role="tab"
-            aria-selected=${String(this.tab === 'plan')}
-            class="btn btn-sm ${this.tab === 'plan' ? 'btn-primary' : ''}"
-            @click=${() => {
-              this.tab = 'plan';
-              this.printTarget = 'pack';
-            }}
-          >
-            Plan &amp; Readiness
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected=${String(this.tab === 'patch')}
-            class="btn btn-sm ${this.tab === 'patch' ? 'btn-primary' : ''}"
-            @click=${() => {
-              this.tab = 'patch';
-              this.printTarget = 'patch';
-            }}
-          >
-            Patch List
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected=${String(this.tab === 'pack')}
-            class="btn btn-sm ${this.tab === 'pack' ? 'btn-primary' : ''}"
-            @click=${() => {
-              this.tab = 'pack';
-              this.printTarget = 'pack';
-            }}
-          >
-            Pack &amp; Return
-          </button>
-        </div>
-
-        ${
-          this.tab === 'plan'
-            ? html`
-                <div class="split">
-                  <sm-event-gear-list
-                    .store=${this.store}
-                    .state=${s}
-                    .detail=${this.detail}
-                    ?isAdmin=${canEditPlan}
-                    @sm-event-refresh=${() => void this.loadEvent()}
-                    @sm-request-remove-item=${(e: CustomEvent<{ itemId: string }>) => {
-                      this.confirmRemoveItemId = e.detail.itemId;
-                    }}
-                  ></sm-event-gear-list>
-
-                  <sm-event-readiness-panel
-                    .store=${this.store}
-                    .state=${s}
-                    .detail=${this.detail}
-                    .readiness=${this.readiness}
-                    .patchSummary=${this.patchSummary}
-                    .conflicts=${this.conflicts}
-                    ?isAdmin=${canEditPlan}
-                    @sm-event-refresh=${() => void this.loadEvent()}
-                    @sm-open-patch-tab=${() => {
-                      this.tab = 'patch';
-                      this.printTarget = 'patch';
-                    }}
-                  ></sm-event-readiness-panel>
-                </div>
-              `
-            : this.tab === 'patch'
+        <div id="ev-tabpanel" role="tabpanel" aria-labelledby="ev-tab-${this.tab}">
+          ${
+            this.tab === 'plan'
               ? html`
-                  <sm-event-patch-tab
-                    .store=${this.store}
-                    .state=${s}
-                    .detail=${this.detail}
-                    .offlineBundle=${this.offlineBundle}
-                    @sm-event-refresh=${() => void this.loadEvent()}
-                    @sm-patch-sheet-loaded=${(
-                      e: CustomEvent<{ sheet: EventPatchSheetPayload; selectedActId: string }>,
-                    ) => {
-                      this.patchSheet = e.detail.sheet;
-                      this.patchSelectedActId = e.detail.selectedActId;
-                    }}
-                    @sm-print-patch-sheet=${async () => {
-                      this.printTarget = 'patch';
-                      await this.updateComplete;
-                      window.print();
-                    }}
-                  ></sm-event-patch-tab>
+                  <div class="split">
+                    <sm-event-gear-list
+                      .store=${this.store}
+                      .state=${s}
+                      .detail=${this.detail}
+                      ?isAdmin=${canEditPlan}
+                      @sm-event-refresh=${() => void this.loadEvent()}
+                      @sm-request-remove-item=${(e: CustomEvent<{ itemId: string }>) => {
+                        this.confirmRemoveItemId = e.detail.itemId;
+                      }}
+                    ></sm-event-gear-list>
+
+                    <sm-event-readiness-panel
+                      .store=${this.store}
+                      .state=${s}
+                      .detail=${this.detail}
+                      .readiness=${this.readiness}
+                      .patchSummary=${this.patchSummary}
+                      .conflicts=${this.conflicts}
+                      ?isAdmin=${canEditPlan}
+                      @sm-event-refresh=${() => void this.loadEvent()}
+                      @sm-open-patch-tab=${() => {
+                        this.tab = 'patch';
+                        this.printTarget = 'patch';
+                      }}
+                    ></sm-event-readiness-panel>
+                  </div>
                 `
-              : html`
-                  <sm-event-pack-tab
-                    .store=${this.store}
-                    .state=${s}
-                    .detail=${this.detail}
-                    @sm-event-refresh=${() => void this.loadEvent()}
-                  ></sm-event-pack-tab>
-                `
-        }
+              : this.tab === 'patch'
+                ? html`
+                    <sm-event-patch-tab
+                      .store=${this.store}
+                      .state=${s}
+                      .detail=${this.detail}
+                      .offlineBundle=${this.offlineBundle}
+                      @sm-event-refresh=${() => void this.loadEvent()}
+                      @sm-patch-sheet-loaded=${(
+                        e: CustomEvent<{ sheet: EventPatchSheetPayload; selectedActId: string }>,
+                      ) => {
+                        this.patchSheet = e.detail.sheet;
+                        this.patchSelectedActId = e.detail.selectedActId;
+                      }}
+                    ></sm-event-patch-tab>
+                  `
+                : html`
+                    <sm-event-pack-tab
+                      .store=${this.store}
+                      .state=${s}
+                      .detail=${this.detail}
+                      @sm-event-refresh=${() => void this.loadEvent()}
+                    ></sm-event-pack-tab>
+                  `
+          }
+        </div>
       </div>
 
       <sm-event-pack-sheet
@@ -460,6 +382,7 @@ export class SmEventDetailView extends LitElement {
       <sm-event-patch-sheet
         ?active=${this.printTarget === 'patch'}
         .state=${s}
+        .models=${this.offlineBundle?.models ?? s.allModels}
         .event=${event}
         .sheet=${this.patchSheet}
         .selectedActId=${this.patchSelectedActId}

@@ -46,12 +46,13 @@ Unified physical `InterconnectSpec` covering single cables, adapters/breakouts, 
 
 **Goal:** Give every event structured Input & Output Patch Sheets—supporting single-act gigs, multi-act bills, and festival patches—tied directly to packed gear, subsnakes, mixer/interface I/O, and event-level stand planning.
 
-### 2.1 Data Model & API (`event_acts`, `event_patches`)
+### 2.1 Data Model & API (`event_acts`, `event_patch_devices`, `event_input_patches`, `event_output_patches`)
 
-- New SQLite migration adding:
-  - **`event_acts`:** Ordered sets/acts belonging to one event (defaulting to a single main act for simple gigs, with an optional shared **`festival_base`** house-patch layer for multi-act festivals/showcases).
-  - **`event_patches`:** Inputs & outputs per act referencing `event_items`, optional `subsnake_item_id` + `subsnake_channel`, `mixer_item_id` + `mixer_channel`, `cable_model_id`, `length_ft_needed`, `phantom_48v`, event-level **`stand_type`** (`none` / `tall-boom` / `short-boom` / `straight` / `clip-clamp` / `desktop`), `shared_festival_channel` / changeover reuse flag, and `notes`.
-- REST endpoints: `GET/POST/PATCH/DELETE /api/events/:id/acts`, `GET/PUT/POST/PATCH/DELETE /api/events/:id/acts/:actId/patches`, `GET /api/events/:id/patch-rollup` (cross-act peak inventory & stand demand), and `GET /api/events/:id/patch-validation`.
+- SQLite migrations (`0003_event_patch_lists.sql` + `0004_patch_override_uniques.sql`) adding:
+  - **`event_acts`:** Ordered sets/acts belonging to one event (defaulting to a single main act for simple gigs, with an optional unique **`festival_base`** house-patch layer for multi-act festivals/showcases).
+  - **`event_patch_devices`:** Named mixers, digital stageboxes, and subsnakes/CAT-boxes per event (`role: 'mixer' | 'stagebox' | 'subsnake'`) with optional `assigned_unit_id`, `upstream_device_id`, `upstream_start_channel` / `upstream_return_start_channel`, and `trunk_length_ft`.
+  - **`event_input_patches` & `event_output_patches`:** Per-act input and output rows referencing `item_models` and `event_patch_devices` (plus optional `routing_hops_json` multi-hop overrides), `cable_model_id`, `cable_length_ft`, `phantom_48v`, event-level **`stand_type`** (`none` / `tall_boom` / `short_boom` / `low_kick` / `straight` / `extra_tall` / `clip_clamp` / `stereo_bar` / `desktop` / `custom`) + structured `shared_stand_with_patch_id` + free-form `stand_note`, `owner` (`ours` / `artist` / `venue`), `changeover_mode` (`reusable` / `shared_house` / `dedicated_prewired`), live-linked `base_patch_id` + `override_action` (`replace` / `unused`), and `notes`.
+- REST endpoints: `GET /api/events/:id/patch-sheet`, `GET /api/events/:id/patch-rollup`, `POST /api/events/:id/patch-rollup/sync`, `POST/PATCH/DELETE /api/events/:id/acts`, `POST /api/events/:id/acts/:actId/clone`, `POST/PATCH/DELETE /api/events/:id/patch-devices`, and `POST/PATCH/DELETE /api/events/:id/acts/:actId/inputs` + `/outputs` (with validation returned on both `/patch-sheet` and `/patch-rollup`).
 
 ### 2.2 Patch List UI, Festival Patch & Cross-Act Inventory Smarts (`/events/:id` → `Patch List` tab)
 
@@ -66,7 +67,7 @@ Unified physical `InterconnectSpec` covering single cables, adapters/breakouts, 
   - Checks per-act and combined festival channel counts against the event's mixer/interface + stagebox specs (`preampCount`, `monoInputs`, `stereoInputs`, `outputCount`).
   - Checks subsnake/stagebox channel collisions and over-subscription.
   - Flags signal/connector mismatches (e.g. condenser mic patched without 48V, speaker-level vs. line-level mismatch, gender turnaround needed).
-- **Printable Patch Sheets (`@media print`):** Clean crew/venue patch sheet per act plus a side-by-side **Festival Changeover Matrix** printable standalone or appended to the Event Pack Sheet.
+- **Printable Patch Sheets (`@media print`):** Clean standalone crew/venue patch sheet per act (with Multi-Hop Topology, Input Patch, Output/Mix Patch, Event Stand & Rigging Summary, and multi-act **Festival Changeover Matrix** covering both Inputs and Outputs/Mixes).
 
 ---
 

@@ -176,6 +176,8 @@ export interface ChangeoverMatrixCell {
   readonly status: ChangeoverCellStatus;
   readonly label: string;
   readonly detail: string;
+  /** Compact stagebox/subsnake/console routing summary for quick changeover repatching. */
+  readonly route?: string;
   readonly changes: readonly string[];
 }
 
@@ -242,6 +244,14 @@ export interface PatchCableRunResult {
   readonly warehouseFallback: CableRunMatchResult | null;
 }
 
+/** Cross-act peak cable/trunk pack-list addition suggested from unmet Patch List runs. */
+export interface PatchCableDemandItem {
+  readonly modelId: string;
+  readonly modelName: string;
+  readonly quantityToAdd: number;
+  readonly runs: readonly string[];
+}
+
 /** Cross-act peak inventory, stand, and cable run rollup for an event. */
 export interface EventPatchRollup {
   readonly eventId: string;
@@ -250,8 +260,12 @@ export interface EventPatchRollup {
   readonly gearDemand: readonly PatchGearDemandItem[];
   readonly standDemand: readonly PatchStandDemandItem[];
   readonly cableRuns: readonly PatchCableRunResult[];
+  /** Canonical cross-act peak cable/trunk additions (`trunks + dedicated + max_act(reusable)`). */
+  readonly cableDemand: readonly PatchCableDemandItem[];
   /** Legacy readiness requirement kinds superseded by explicit Patch List cable runs (Two-Tier Readiness). */
   readonly supersededCableRequirementKinds: readonly string[];
+  /** Subset of `supersededCableRequirementKinds` with unresolved `missing` or `too_short` runs. */
+  readonly supersededCableShortfallKinds: readonly string[];
 }
 
 /** Severity of a hardware or routing diagnostic on an event patch list. */
@@ -260,6 +274,7 @@ export type PatchValidationSeverity = 'error' | 'warning' | 'info';
 /** Machine-readable diagnostic code emitted by `validateEventPatches`. */
 export type PatchValidationCode =
   | 'duplicate_mixer_channel'
+  | 'duplicate_channel_number'
   | 'duplicate_hop_channel'
   | 'device_upstream_cycle'
   | 'mixer_input_overflow'

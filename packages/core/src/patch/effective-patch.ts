@@ -41,7 +41,8 @@ export function formatPatchStandDisplay(
     );
     if (host) {
       const hostName = host.patch.sourceName.trim() ? ` (${host.patch.sourceName.trim()})` : '';
-      return `↳ Shared w/ Ch ${host.patch.channelNumber}${hostName}`;
+      const suffix = host.isActive ? '' : ' · Unused';
+      return `↳ Shared w/ Ch ${host.patch.channelNumber}${hostName}${suffix}`;
     }
     return '↳ Shared stand (unresolved)';
   }
@@ -136,7 +137,12 @@ export function resolveEffectiveActPatches(
         });
       } else if (ov.overrideAction === 'unused') {
         effectiveInputs.push({
-          patch: { ...base, ...ov, sourceName: ov.sourceName || base.sourceName },
+          patch: {
+            ...base,
+            ...ov,
+            channelNumber: base.channelNumber,
+            sourceName: ov.sourceName || base.sourceName,
+          },
           origin: 'unused_base',
           basePatch: base,
           isActive: false,
@@ -186,7 +192,12 @@ export function resolveEffectiveActPatches(
         });
       } else if (ov.overrideAction === 'unused') {
         effectiveOutputs.push({
-          patch: { ...base, ...ov, busName: ov.busName || base.busName },
+          patch: {
+            ...base,
+            ...ov,
+            outputNumber: base.outputNumber,
+            busName: ov.busName || base.busName,
+          },
           origin: 'unused_base',
           basePatch: base,
           isActive: false,

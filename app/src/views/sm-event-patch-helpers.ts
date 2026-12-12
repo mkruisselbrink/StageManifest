@@ -8,11 +8,17 @@
 
 import {
   computeEventPatchRollup,
+  formatStandTypeLabel,
+  MIC_STAND_TYPES,
   validateEventPatches,
   type Category,
+  type EffectiveInputPatch,
+  type EventInputPatch,
+  type EventPatchDevice,
   type EventPatchDeviceRole,
   type EventPatchSheetPayload,
   type ItemModel,
+  type PatchStandType,
   type SpecSchemaKey,
 } from '@stagemanifest/core';
 import type {
@@ -128,6 +134,10 @@ export function buildOfflinePatchSheet(
   const devices = bundle?.patchDevices ?? [];
   const inputPatches = bundle?.inputPatches ?? [];
   const outputPatches = bundle?.outputPatches ?? [];
+  const models = bundle?.models ?? state.allModels;
+  const categories = bundle?.categories ?? state.categories;
+  const units = bundle?.units ?? state.units;
+  const bulkStock = bundle?.bulkStock ?? state.bulkStock;
   const rollup = computeEventPatchRollup({
     event: detail.event,
     acts,
@@ -137,10 +147,10 @@ export function buildOfflinePatchSheet(
     eventItems: detail.items,
     assignments: detail.assignments,
     containerOverrides: detail.containerOverrides,
-    categories: state.categories,
-    models: state.allModels,
-    units: state.units,
-    bulkStock: state.bulkStock,
+    categories,
+    models,
+    units,
+    bulkStock,
     connectorTypes: state.connectorTypes,
   });
   const validation = validateEventPatches({
@@ -148,11 +158,84 @@ export function buildOfflinePatchSheet(
     devices,
     inputPatches,
     outputPatches,
-    models: state.allModels,
+    models,
     rollup,
     connectorTypes: state.connectorTypes,
+    signalTypes: state.signalTypes,
   });
   return { acts, devices, inputPatches, outputPatches, rollup, validation };
+}
+
+/** Renders canonical stand-type `<option>` elements (`none`, `MIC_STAND_TYPES`, `custom`). */
+export function renderStandTypeOptions(selected: PatchStandType): TemplateResult {
+  return html`
+    <option value="none" ?selected=${selected === 'none'}>${formatStandTypeLabel('none')}</option>
+    ${MIC_STAND_TYPES.map(
+      (st) =>
+        html`<option value=${st} ?selected=${selected === st}>${formatStandTypeLabel(st)}</option>`,
+    )}
+    <option value="custom" ?selected=${selected === 'custom'}>
+      ${formatStandTypeLabel('custom')}
+    </option>
+  `;
+}
+
+/** Renders origin, ownership, changeover, and custom-hop status badges for an input patch row. */
+export function renderInputPatchBadges(eff: EffectiveInputPatch): TemplateResult {
+  const p = eff.patch;
+  return html`
+    ${eff.origin === 'inherited_base' ? html`<span class="badge">House Base</span>` : ''}
+    ${eff.origin === 'overridden_base' ? html`<span class="badge badge-warn">Override</span>` : ''}
+    ${eff.origin === 'unused_base' ? html`<span class="badge">Unused</span>` : ''}
+    ${p.gearOwner !== 'ours' ? html`<span class="badge">${p.gearOwner === 'artist' ? 'Artist' : 'Venue'}</span>` : ''}
+    ${p.changeoverMode === 'shared_house' ? html`<span class="badge badge-info">Shared House</span>` : ''}
+    ${p.changeoverMode === 'dedicated_prewired' ? html`<span class="badge badge-accent">Dedicated</span>` : ''}
+    ${p.routingHops.items.length > 0 ? html`<span class="badge badge-accent">Custom Hops</span>` : ''}
+  `;
+}
+
+/** Computes the PATCH body for an inline stage/mixer device routing change on an input row. */
+export function buildInputDeviceRouteBody(
+  devices: readonly EventPatchDevice[],
+  patch: EventInputPatch,
+  deviceId: string,
+  chVal: string,
+): Record<string, unknown> {
+  const dev = devices.find((d) => d.id === deviceId) ?? null;
+  const chNum = chVal.trim() ? Math.max(1, Math.trunc(Number(chVal))) : null;
+  if (!dev) {
+    return { entryDeviceId: null, entryChannel: null, mixerDeviceId: null, mixerChannel: null };
+  }
+  if (dev.role === 'mixer') {
+    return {
+      entryDeviceId: null,
+      entryChannel: null,
+      mixerDeviceId: dev.id,
+      mixerChannel: chNum ?? patch.channelNumber,
+    };
+  }
+  return {
+    entryDeviceId: dev.id,
+    entryChannel: chNum ?? 1,
+    mixerDeviceId: null,
+    mixerChannel: null,
+  };
+}
+
+/** Computes the PATCH body for an inline mic/DI model change with smart 48V auto-defaulting. */
+export function buildInputModelUpdateBody(
+  modelsById: ReadonlyMap<string, ItemModel>,
+  modelId: string | null,
+): Record<string, unknown> {
+  const mod = modelId ? modelsById.get(modelId) : undefined;
+  const body: Record<string, unknown> = { gearModelId: modelId };
+  const needs48 =
+    mod?.specs.phantomPowerRequired === true ||
+    mod?.ports.items.some((pt) => pt.phantomPowerRequired === true);
+  if (needs48 || mod?.specs.phantomPowerRequired === false) {
+    body.phantom48v = needs48;
+  }
+  return body;
 }
 
 /** Renders the zero-friction empty start panel for an event with no acts yet. */
@@ -165,10 +248,15 @@ export function renderPatchEmptyState(
   },
 ): TemplateResult {
   return html`<section class="card" style="text-align:center;padding:1.75rem 1rem">
-    <h2 style="margin:0 0 0.4rem">Start Your Event Patch List</h2>
+    <h2 style="margin:0 0 0.4rem">
+      ${canEditPatch ? 'Start Your Event Patch List' : 'No Patch List Configured'}
+    </h2>
     <p style="margin:0 0 1rem;color:var(--sm-text-muted);font-size:0.9rem">
-      Map stage inputs, stereo pairs, shared stands, multi-hop subsnakes/stageboxes, and output
-      mixes. Single-act gigs start right away, or enable a Festival House Base for multi-act bills.
+      ${
+        canEditPatch
+          ? 'Map stage inputs, stereo pairs, shared stands, multi-hop subsnakes/stageboxes, and output mixes. Single-act gigs start right away, or enable a Festival House Base for multi-act bills.'
+          : 'No patch list has been created for this event yet.'
+      }
     </p>
     ${
       canEditPatch

@@ -20,6 +20,7 @@ import {
   attachments,
   bulkStock,
   eventContainerOverrides,
+  eventPatchDevices,
   events,
   eventUnitAssignments,
   kitItems,
@@ -355,7 +356,20 @@ export function registerUnitRoutes(app: AppHono): void {
           ),
         )
         .get()?.c ?? 0;
-    if (children > 0 || assigned > 0 || bulkPools > 0 || kitPins > 0 || overrides > 0) {
+    const patchDevs =
+      db.orm
+        .select({ c: count() })
+        .from(eventPatchDevices)
+        .where(eq(eventPatchDevices.assignedUnitId, existing.id))
+        .get()?.c ?? 0;
+    if (
+      children > 0 ||
+      assigned > 0 ||
+      bulkPools > 0 ||
+      kitPins > 0 ||
+      overrides > 0 ||
+      patchDevs > 0
+    ) {
       throw new HttpError(
         409,
         'in_use',

@@ -20,6 +20,7 @@ export async function runSmCli(
         '  taxonomy                                 Dump categories, manufacturers, signals, connectors, and spec schemas',
         '  events list                              List events',
         '  events readiness <id>                    Compute event readiness report',
+        '  events patch-sheet <id>                  Fetch full Event Patch Sheet, rollup & validation',
         '  rf                                       Show wireless RF overview',
       ].join('\n') + '\n',
     );
@@ -42,6 +43,8 @@ export async function runSmCli(
     data = await client.listEvents();
   } else if (group === 'events' && cmd === 'readiness' && rest[0]) {
     data = await client.getEventReadiness(rest[0]);
+  } else if (group === 'events' && cmd === 'patch-sheet' && rest[0]) {
+    data = await client.getEventPatchSheet(rest[0]);
   } else if (group === 'rf') {
     data = await client.getRfOverview();
   } else {

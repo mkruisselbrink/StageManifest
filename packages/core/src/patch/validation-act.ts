@@ -5,8 +5,8 @@
  * Per-act input and output patch hardware validation helpers used by `validateEventPatches`.
  */
 
-import { checkConnectorMating } from '../interconnect/matcher.js';
-import type { ConnectorTypeRecord } from '../interconnect/types.js';
+import { cableMatchesEndpoints, checkConnectorMating } from '../interconnect/matcher.js';
+import type { ConnectorMateStatus, ConnectorTypeRecord } from '../interconnect/types.js';
 import type { ItemModel } from '../types/catalog.js';
 import type { ResolvedActPatches } from './effective-patch.js';
 import {
@@ -25,6 +25,44 @@ export interface ActValidationContext {
   readonly issues: PatchValidationIssue[];
 }
 
+/**
+ * Evaluates whether `srcConn` and any connector in `targetConns` mate cleanly (either directly
+ * for M→F XLR chains, via a standard symmetric M-to-M cable bridging two female chassis jacks
+ * such as NL4 / 1/4" TRS / EtherCON / BNC / TOSLINK, or via an explicit adapter `cableModel`).
+ */
+function checkPatchEndpointCompatibility(
+  srcConn: string,
+  targetConns: readonly string[],
+  registry: readonly ConnectorTypeRecord[],
+  explicitCable: ItemModel | undefined,
+): ConnectorMateStatus {
+  let best: ConnectorMateStatus = 'incompatible';
+  for (const dstConn of targetConns) {
+    // 1. Explicit cable model override (e.g. adapter cable)
+    if (explicitCable?.specs.interconnect) {
+      const m = cableMatchesEndpoints(explicitCable.specs.interconnect, srcConn, dstConn, registry);
+      if (m.ok && !m.warn) return 'clean';
+      if (m.ok) best = 'warn';
+    }
+    // 2. Direct asymmetric M→F mating (e.g. xlr-3m -> xlr-3f)
+    const direct = checkConnectorMating(srcConn, dstConn, registry);
+    if (direct === 'clean') return 'clean';
+    if (direct === 'warn') best = 'warn';
+
+    // 3. Standard symmetric male-to-male cable bridging two female chassis jacks
+    for (const plug of registry) {
+      if (plug.gender !== 'male' || plug.family === 'XLR' || plug.family === 'Power AC') continue;
+      const m1 = checkConnectorMating(plug.id, srcConn, registry);
+      if (m1 === 'incompatible') continue;
+      const m2 = checkConnectorMating(plug.id, dstConn, registry);
+      if (m2 === 'incompatible') continue;
+      if (m1 === 'clean' && m2 === 'clean') return 'clean';
+      best = 'warn';
+    }
+  }
+  return best;
+}
+
 /** Validates input collisions, hop capacities/directions, 48V safety, connectors, shared stands, and outputs for one act. */
 export function validateSingleActPatches(ctx: ActValidationContext): void {
   const { actEntry, devicesById, modelsById, connectors, issues } = ctx;
@@ -32,7 +70,10 @@ export function validateSingleActPatches(ctx: ActValidationContext): void {
   const activeInputs = inputs.filter((e) => e.isActive);
   const activeOutputs = outputs.filter((e) => e.isActive);
 
+  const logicalInSeen = new Map<number, string>();
+  const logicalOutSeen = new Map<number, string>();
   const mixerInSeen = new Map<string, number>();
+  const mixerOutSeen = new Map<string, number>();
   const hopInSeen = new Map<string, number>();
   const hopOutSeen = new Map<string, number>();
   const inputsPerMixer = new Map<string, number>();
@@ -69,42 +110,62 @@ export function validateSingleActPatches(ctx: ActValidationContext): void {
     const model = p.gearModelId ? modelsById.get(p.gearModelId) : undefined;
     const rowLabel = `Ch ${p.channelNumber} (${p.sourceName || 'Untitled'})`;
 
-    if (eff.chain.mixerDeviceId) {
-      inputsPerMixer.set(
-        eff.chain.mixerDeviceId,
-        (inputsPerMixer.get(eff.chain.mixerDeviceId) ?? 0) + 1,
+    const prevSource = logicalInSeen.get(p.channelNumber);
+    if (prevSource !== undefined) {
+      pushActIssue(
+        'error',
+        'duplicate_channel_number',
+        'input',
+        p.id,
+        null,
+        `${rowLabel} shares input slot Ch ${p.channelNumber} with "${prevSource}".`,
       );
-      if (eff.chain.mixerChannel !== null) {
-        const mKey = `${eff.chain.mixerDeviceId}:${eff.chain.mixerChannel}`;
+    } else {
+      logicalInSeen.set(p.channelNumber, p.sourceName || 'Untitled');
+    }
+
+    // Validate all mixer hops (including intermediate sub-mixers) plus terminal mixer fallback
+    const mixerHops = eff.chain.hops.filter((h) => h.role === 'mixer');
+    const checkedMixers = new Set<string>();
+    for (const mHop of mixerHops) {
+      checkedMixers.add(mHop.deviceId);
+      inputsPerMixer.set(mHop.deviceId, (inputsPerMixer.get(mHop.deviceId) ?? 0) + 1);
+      if (mHop.channel !== null) {
+        const mKey = `${mHop.deviceId}:${mHop.channel}`;
         const prevCh = mixerInSeen.get(mKey);
-        const mDev = devicesById.get(eff.chain.mixerDeviceId);
+        const mDev = devicesById.get(mHop.deviceId);
         if (prevCh !== undefined) {
           pushActIssue(
             'error',
             'duplicate_mixer_channel',
             'input',
             p.id,
-            eff.chain.mixerDeviceId,
-            `${rowLabel} collides with Ch ${prevCh} on ${mDev?.label ?? 'Mixer'} In ${eff.chain.mixerChannel}.`,
+            mHop.deviceId,
+            `${rowLabel} collides with Ch ${prevCh} on ${mDev?.label ?? 'Mixer'} In ${mHop.channel}.`,
           );
         } else {
           mixerInSeen.set(mKey, p.channelNumber);
         }
-
         if (mDev) {
           const caps = getDeviceChannelCapabilities(mDev, modelsById.get(mDev.modelId));
-          if (caps.maxInputs !== null && eff.chain.mixerChannel > caps.maxInputs) {
+          if (caps.maxInputs !== null && mHop.channel > caps.maxInputs) {
             pushActIssue(
               'error',
               'mixer_input_overflow',
               'input',
               p.id,
               mDev.id,
-              `${rowLabel} targets ${mDev.label} In ${eff.chain.mixerChannel}, exceeding its ${caps.maxInputs}-input capacity.`,
+              `${rowLabel} targets ${mDev.label} In ${mHop.channel}, exceeding its ${caps.maxInputs}-input capacity.`,
             );
           }
         }
       }
+    }
+    if (eff.chain.mixerDeviceId && !checkedMixers.has(eff.chain.mixerDeviceId)) {
+      inputsPerMixer.set(
+        eff.chain.mixerDeviceId,
+        (inputsPerMixer.get(eff.chain.mixerDeviceId) ?? 0) + 1,
+      );
     }
 
     for (const hop of eff.chain.hops) {
@@ -150,7 +211,10 @@ export function validateSingleActPatches(ctx: ActValidationContext): void {
 
     if (model) {
       const isRibbon = (model.specs.micType ?? '').toLowerCase().includes('ribbon');
-      if (isRibbon && p.phantom48v && model.specs.phantomPowerRequired !== true) {
+      const needs48v =
+        model.specs.phantomPowerRequired === true ||
+        model.ports.items.some((pt) => pt.phantomPowerRequired === true);
+      if (isRibbon && p.phantom48v && !needs48v) {
         pushActIssue(
           'error',
           'ribbon_phantom_48v',
@@ -159,7 +223,7 @@ export function validateSingleActPatches(ctx: ActValidationContext): void {
           null,
           `${rowLabel}: 48V phantom power is enabled on Ribbon mic "${model.name}" — verify it is active/protected.`,
         );
-      } else if (model.specs.phantomPowerRequired === true && !p.phantom48v) {
+      } else if (needs48v && !p.phantom48v) {
         pushActIssue(
           'warning',
           'missing_phantom_48v',
@@ -168,7 +232,7 @@ export function validateSingleActPatches(ctx: ActValidationContext): void {
           null,
           `${rowLabel}: "${model.name}" requires 48V phantom power, but 48V is off.`,
         );
-      } else if (model.specs.phantomPowerRequired === false && p.phantom48v) {
+      } else if (model.specs.phantomPowerRequired === false && !needs48v && p.phantom48v) {
         pushActIssue(
           'info',
           'unnecessary_phantom_48v',
@@ -187,8 +251,15 @@ export function validateSingleActPatches(ctx: ActValidationContext): void {
       const firstCaps = firstDev
         ? getDeviceChannelCapabilities(firstDev, modelsById.get(firstDev.modelId))
         : null;
-      if (firstCaps?.stageInputConnector) {
-        const mate = checkConnectorMating(srcConn, firstCaps.stageInputConnector, connectors);
+      const targetConns = firstCaps?.stageInputConnectors ?? [];
+      if (targetConns.length > 0) {
+        const explicitCable = p.cableModelId ? modelsById.get(p.cableModelId) : undefined;
+        const mate = checkPatchEndpointCompatibility(
+          srcConn,
+          targetConns,
+          connectors,
+          explicitCable,
+        );
         if (mate === 'incompatible') {
           pushActIssue(
             'warning',
@@ -196,7 +267,7 @@ export function validateSingleActPatches(ctx: ActValidationContext): void {
             'input',
             p.id,
             firstDev?.id ?? null,
-            `${rowLabel}: ${model.name} (${srcConn}) does not directly mate with ${firstDev?.label ?? 'input'} (${firstCaps.stageInputConnector}) — verify DI or adapter.`,
+            `${rowLabel}: ${model.name} (${srcConn}) does not mate with ${firstDev?.label ?? 'input'} (${targetConns.join(' / ')}) — verify DI or adapter.`,
           );
         } else if (mate === 'warn') {
           pushActIssue(
@@ -205,15 +276,46 @@ export function validateSingleActPatches(ctx: ActValidationContext): void {
             'input',
             p.id,
             firstDev?.id ?? null,
-            `${rowLabel}: ${srcConn} ↔ ${firstCaps.stageInputConnector} mates with caveat — check balanced/unbalanced or locking fit.`,
+            `${rowLabel}: ${srcConn} ↔ ${targetConns[0]} mates with caveat — check balanced/unbalanced or locking fit.`,
           );
         }
       }
     }
 
+    // Walk full sharedStandWithPatchId chain to catch cycles of any length & transitive invalid hosts
     if (p.sharedStandWithPatchId) {
-      const target = effInputById.get(p.sharedStandWithPatchId);
-      if (!target) {
+      const visited = new Set<string>([p.id]);
+      if (eff.basePatch) visited.add(eff.basePatch.id);
+      let nextId: string | null = p.sharedStandWithPatchId;
+      let terminalHost: (typeof inputs)[number] | null = null;
+      let cycleDetected = false;
+      let missingDetected = false;
+      let unusedHost: (typeof inputs)[number] | null = null;
+
+      while (nextId) {
+        const target = effInputById.get(nextId);
+        if (!target) {
+          missingDetected = true;
+          break;
+        }
+        if (
+          visited.has(target.patch.id) ||
+          (target.basePatch && visited.has(target.basePatch.id))
+        ) {
+          cycleDetected = true;
+          break;
+        }
+        visited.add(target.patch.id);
+        if (target.basePatch) visited.add(target.basePatch.id);
+        if (!target.isActive) {
+          unusedHost = target;
+          break;
+        }
+        terminalHost = target;
+        nextId = target.patch.sharedStandWithPatchId;
+      }
+
+      if (missingDetected) {
         pushActIssue(
           'warning',
           'invalid_shared_stand',
@@ -222,20 +324,7 @@ export function validateSingleActPatches(ctx: ActValidationContext): void {
           null,
           `${rowLabel} shares a stand with a missing channel.`,
         );
-      } else if (!target.isActive) {
-        pushActIssue(
-          'warning',
-          'invalid_shared_stand',
-          'input',
-          p.id,
-          null,
-          `${rowLabel} shares a stand with Ch ${target.patch.channelNumber}, which is marked Unused in ${act.name}.`,
-        );
-      } else if (
-        target.patch.id === p.id ||
-        target.patch.sharedStandWithPatchId === p.id ||
-        target.patch.sharedStandWithPatchId === eff.basePatch?.id
-      ) {
+      } else if (cycleDetected) {
         pushActIssue(
           'warning',
           'invalid_shared_stand',
@@ -244,14 +333,23 @@ export function validateSingleActPatches(ctx: ActValidationContext): void {
           null,
           `${rowLabel} has a circular shared-stand reference.`,
         );
-      } else if (target.patch.standType === 'none' && !target.patch.sharedStandWithPatchId) {
+      } else if (unusedHost) {
         pushActIssue(
           'warning',
           'invalid_shared_stand',
           'input',
           p.id,
           null,
-          `${rowLabel} shares a stand with Ch ${target.patch.channelNumber}, which is set to Handheld / None.`,
+          `${rowLabel} shares a stand with Ch ${unusedHost.patch.channelNumber}, which is marked Unused in ${act.name}.`,
+        );
+      } else if (terminalHost && terminalHost.patch.standType === 'none') {
+        pushActIssue(
+          'warning',
+          'invalid_shared_stand',
+          'input',
+          p.id,
+          null,
+          `${rowLabel} shares a stand with Ch ${terminalHost.patch.channelNumber}, which is set to Handheld / None.`,
         );
       }
     }
@@ -260,8 +358,57 @@ export function validateSingleActPatches(ctx: ActValidationContext): void {
   for (const eff of activeOutputs) {
     const p = eff.patch;
     const rowLabel = `Out ${p.outputNumber} (${p.busName || 'Untitled'})`;
-    if (p.mixerDeviceId) {
-      outputsPerMixer.set(p.mixerDeviceId, (outputsPerMixer.get(p.mixerDeviceId) ?? 0) + 1);
+
+    const prevBus = logicalOutSeen.get(p.outputNumber);
+    if (prevBus !== undefined) {
+      pushActIssue(
+        'error',
+        'duplicate_channel_number',
+        'output',
+        p.id,
+        null,
+        `${rowLabel} shares output slot Out ${p.outputNumber} with "${prevBus}".`,
+      );
+    } else {
+      logicalOutSeen.set(p.outputNumber, p.busName || 'Untitled');
+    }
+
+    const effMixerId = eff.chain.mixerDeviceId;
+    if (effMixerId) {
+      outputsPerMixer.set(effMixerId, (outputsPerMixer.get(effMixerId) ?? 0) + 1);
+      const mDev = devicesById.get(effMixerId);
+      const outPortKey = (p.mixerOutputLabel.trim() || `Out ${p.outputNumber}`).toLowerCase();
+      const mOutKey = `${effMixerId}:${outPortKey}`;
+      const prevOut = mixerOutSeen.get(mOutKey);
+      if (prevOut !== undefined) {
+        pushActIssue(
+          'error',
+          'duplicate_mixer_channel',
+          'output',
+          p.id,
+          effMixerId,
+          `${rowLabel} collides with Out ${prevOut} on ${mDev?.label ?? 'Mixer'} ${p.mixerOutputLabel.trim() || `Out ${p.outputNumber}`}.`,
+        );
+      } else {
+        mixerOutSeen.set(mOutKey, p.outputNumber);
+      }
+      if (mDev) {
+        const caps = getDeviceChannelCapabilities(mDev, modelsById.get(mDev.modelId));
+        if (
+          caps.maxOutputs !== null &&
+          eff.chain.mixerChannel !== null &&
+          eff.chain.mixerChannel > caps.maxOutputs
+        ) {
+          pushActIssue(
+            'error',
+            'mixer_output_overflow',
+            'output',
+            p.id,
+            mDev.id,
+            `${rowLabel} targets ${mDev.label} Out ${eff.chain.mixerChannel}, exceeding its ${caps.maxOutputs}-output capacity.`,
+          );
+        }
+      }
     }
 
     for (const hop of eff.chain.hops) {
@@ -312,9 +459,16 @@ export function validateSingleActPatches(ctx: ActValidationContext): void {
       const lastCaps = lastDev
         ? getDeviceChannelCapabilities(lastDev, modelsById.get(lastDev.modelId))
         : null;
-      if (destModel && lastCaps?.stageReturnConnector) {
+      const returnConns = lastCaps?.stageReturnConnectors ?? [];
+      if (destModel && returnConns.length > 0) {
         const dstConn = inferModelInputConnector(destModel);
-        const mate = checkConnectorMating(lastCaps.stageReturnConnector, dstConn, connectors);
+        const explicitCable = p.cableModelId ? modelsById.get(p.cableModelId) : undefined;
+        const mate = checkPatchEndpointCompatibility(
+          dstConn,
+          returnConns,
+          connectors,
+          explicitCable,
+        );
         if (mate === 'incompatible') {
           pushActIssue(
             'warning',
@@ -322,7 +476,7 @@ export function validateSingleActPatches(ctx: ActValidationContext): void {
             'output',
             p.id,
             lastDev?.id ?? null,
-            `${rowLabel}: ${lastDev?.label ?? 'output'} (${lastCaps.stageReturnConnector}) does not directly mate with ${destModel.name} (${dstConn}) — verify adapter/cable.`,
+            `${rowLabel}: ${lastDev?.label ?? 'output'} (${returnConns.join(' / ')}) does not mate with ${destModel.name} (${dstConn}) — verify adapter/cable.`,
           );
         } else if (mate === 'warn') {
           pushActIssue(
@@ -331,7 +485,7 @@ export function validateSingleActPatches(ctx: ActValidationContext): void {
             'output',
             p.id,
             lastDev?.id ?? null,
-            `${rowLabel}: ${lastCaps.stageReturnConnector} ↔ ${dstConn} mates with caveat.`,
+            `${rowLabel}: ${returnConns[0]} ↔ ${dstConn} mates with caveat.`,
           );
         }
       }

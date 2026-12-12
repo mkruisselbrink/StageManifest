@@ -124,6 +124,7 @@ export function computeEventPatchRollup(input: ComputeEventPatchRollupInput): Ev
 
   const sharedGearKeysByModel = new Map<string, Set<string>>();
   const dedicatedGearByModel = new Map<string, number>();
+  const dedicatedBaseGearSeen = new Set<string>();
   const reusablePeakByModel = new Map<string, number>();
   const gearBreakdownByModel = new Map<string, Array<{ actName: string; qty: number }>>();
 
@@ -131,6 +132,7 @@ export function computeEventPatchRollup(input: ComputeEventPatchRollupInput): Ev
   type StandBucket = StandType | 'custom';
   const sharedStandKeys = new Map<StandBucket, Set<string>>();
   const dedicatedStand = new Map<StandBucket, number>();
+  const dedicatedBaseStandSeen = new Set<string>();
   const reusableStandPeak = new Map<StandBucket, number>();
   const standNotes = new Map<StandBucket, Set<string>>();
   const standBreakdown = new Map<StandBucket, Array<{ actName: string; qty: number }>>();
@@ -150,6 +152,7 @@ export function computeEventPatchRollup(input: ComputeEventPatchRollupInput): Ev
       modelId: string,
       mode: 'reusable' | 'shared_house' | 'dedicated_prewired',
       sharedIdentityKey: string,
+      inheritedBaseKey: string | null,
     ) => {
       actTotalGear.set(modelId, (actTotalGear.get(modelId) ?? 0) + 1);
       if (mode === 'shared_house') {
@@ -157,6 +160,10 @@ export function computeEventPatchRollup(input: ComputeEventPatchRollupInput): Ev
         set.add(sharedIdentityKey);
         sharedGearKeysByModel.set(modelId, set);
       } else if (mode === 'dedicated_prewired') {
+        if (inheritedBaseKey) {
+          if (dedicatedBaseGearSeen.has(inheritedBaseKey)) return;
+          dedicatedBaseGearSeen.add(inheritedBaseKey);
+        }
         dedicatedGearByModel.set(modelId, (dedicatedGearByModel.get(modelId) ?? 0) + 1);
       } else {
         actReusableGear.set(modelId, (actReusableGear.get(modelId) ?? 0) + 1);
@@ -165,13 +172,20 @@ export function computeEventPatchRollup(input: ComputeEventPatchRollupInput): Ev
 
     for (const eff of activeInputs) {
       const p = eff.patch;
-      const sharedKey = eff.basePatch?.id ?? p.id;
+      const sharedGearKey = eff.basePatch
+        ? `base:${eff.basePatch.id}`
+        : `slot:${p.channelNumber}:${p.gearModelId ?? ''}`;
+      const inheritedBaseKey =
+        eff.origin === 'inherited_base' && eff.basePatch ? `in:${eff.basePatch.id}` : null;
       if (p.gearModelId && p.gearOwner === 'ours') {
-        recordGear(p.gearModelId, p.changeoverMode, `in:${sharedKey}`);
+        recordGear(p.gearModelId, p.changeoverMode, `in:${sharedGearKey}`, inheritedBaseKey);
       }
 
       if (p.standOwner === 'ours' && p.standType !== 'none' && !p.sharedStandWithPatchId) {
         const bucket = p.standType as StandBucket;
+        const sharedStandKey = eff.basePatch
+          ? `base:${eff.basePatch.id}`
+          : `slot:${p.channelNumber}:${bucket}`;
         actTotalStand.set(bucket, (actTotalStand.get(bucket) ?? 0) + 1);
         if (p.standNote.trim()) {
           const nSet = standNotes.get(bucket) ?? new Set<string>();
@@ -180,10 +194,17 @@ export function computeEventPatchRollup(input: ComputeEventPatchRollupInput): Ev
         }
         if (p.changeoverMode === 'shared_house') {
           const sSet = sharedStandKeys.get(bucket) ?? new Set<string>();
-          sSet.add(`stand:${sharedKey}`);
+          sSet.add(`stand:${sharedStandKey}`);
           sharedStandKeys.set(bucket, sSet);
         } else if (p.changeoverMode === 'dedicated_prewired') {
-          dedicatedStand.set(bucket, (dedicatedStand.get(bucket) ?? 0) + 1);
+          if (inheritedBaseKey) {
+            if (!dedicatedBaseStandSeen.has(inheritedBaseKey)) {
+              dedicatedBaseStandSeen.add(inheritedBaseKey);
+              dedicatedStand.set(bucket, (dedicatedStand.get(bucket) ?? 0) + 1);
+            }
+          } else {
+            dedicatedStand.set(bucket, (dedicatedStand.get(bucket) ?? 0) + 1);
+          }
         } else {
           actReusableStand.set(bucket, (actReusableStand.get(bucket) ?? 0) + 1);
         }
@@ -192,9 +213,13 @@ export function computeEventPatchRollup(input: ComputeEventPatchRollupInput): Ev
 
     for (const eff of activeOutputs) {
       const p = eff.patch;
-      const sharedKey = eff.basePatch?.id ?? p.id;
+      const sharedOutKey = eff.basePatch
+        ? `base:${eff.basePatch.id}`
+        : `slot:${p.outputNumber}:${p.destinationModelId ?? ''}`;
+      const inheritedBaseKey =
+        eff.origin === 'inherited_base' && eff.basePatch ? `out:${eff.basePatch.id}` : null;
       if (p.destinationModelId && p.destinationOwner === 'ours') {
-        recordGear(p.destinationModelId, p.changeoverMode, `out:${sharedKey}`);
+        recordGear(p.destinationModelId, p.changeoverMode, `out:${sharedOutKey}`, inheritedBaseKey);
       }
     }
 
@@ -255,9 +280,8 @@ export function computeEventPatchRollup(input: ComputeEventPatchRollupInput): Ev
   const standCatIds = new Set(
     input.categories.filter((c) => c.specSchemaKey === 'stand').map((c) => c.id),
   );
-  const standModels = input.models.filter(
-    (m) => m.archivedAt === null && standCatIds.has(m.categoryId),
-  );
+  const allStandModels = input.models.filter((m) => standCatIds.has(m.categoryId));
+  const activeStandModels = allStandModels.filter((m) => m.archivedAt === null);
   const allStandTypes = new Set<StandBucket>([
     ...sharedStandKeys.keys(),
     ...dedicatedStand.keys(),
@@ -270,7 +294,7 @@ export function computeEventPatchRollup(input: ComputeEventPatchRollupInput): Ev
       (dedicatedStand.get(st) ?? 0) +
       (reusableStandPeak.get(st) ?? 0);
     if (peakNeededQty <= 0) continue;
-    const candidates = standModels
+    const candidates = activeStandModels
       .map((m) => ({
         modelId: m.id,
         modelName: m.name,
@@ -284,9 +308,13 @@ export function computeEventPatchRollup(input: ComputeEventPatchRollupInput): Ev
           b.availableQty - a.availableQty ||
           a.modelName.localeCompare(b.modelName),
       );
-    const packedMatchingQty = candidates
-      .filter((c) => c.exactMatch)
-      .reduce((sum, c) => sum + c.packedQty, 0);
+    // Count all packed matching stands (including soft-archived models still packed on this event)
+    const packedMatchingQty =
+      st === 'custom'
+        ? 0
+        : allStandModels
+            .filter((m) => m.specs.standType === st)
+            .reduce((sum, m) => sum + (packedByModel.get(m.id) ?? 0), 0);
     standDemand.push({
       standType: st,
       label: formatStandTypeLabel(st),
@@ -301,16 +329,17 @@ export function computeEventPatchRollup(input: ComputeEventPatchRollupInput): Ev
   standDemand.sort((a, b) => b.deltaToAdd - a.deltaToAdd || a.label.localeCompare(b.label));
 
   // --- 3. Multi-Hop Cable & Trunk Runs ---
-  const { cableRuns, supersededCableRequirementKinds } = evaluatePatchCableRuns({
-    evaluatedActs,
-    devices: input.devices,
-    models: input.models,
-    modelsById,
-    devicesById,
-    packedByModel,
-    warehouseByModel,
-    connectorTypes,
-  });
+  const { cableRuns, cableDemand, supersededCableRequirementKinds, supersededCableShortfallKinds } =
+    evaluatePatchCableRuns({
+      evaluatedActs,
+      devices: input.devices,
+      models: input.models,
+      modelsById,
+      devicesById,
+      packedByModel,
+      warehouseByModel,
+      connectorTypes,
+    });
 
   return {
     eventId: input.event.id,
@@ -319,6 +348,8 @@ export function computeEventPatchRollup(input: ComputeEventPatchRollupInput): Ev
     gearDemand,
     standDemand,
     cableRuns,
+    cableDemand,
     supersededCableRequirementKinds,
+    supersededCableShortfallKinds,
   };
 }

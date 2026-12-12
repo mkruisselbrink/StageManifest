@@ -332,6 +332,23 @@ export class AppStateStore {
       kitItems: kits.kitItems,
       issues: issues.issues,
     });
+    // Best-effort refresh of any already-pinned offline venue bundles so post-pin edits stay fresh
+    const pinnedIds = this.state.pinnedEventIds;
+    if (pinnedIds.length > 0 && !this.state.offlineMode) {
+      await Promise.allSettled(pinnedIds.map((id) => this.refreshPinnedEvent(id)));
+    }
+  }
+
+  /** Re-downloads and updates an already-pinned offline event bundle if still pinned and online. */
+  public async refreshPinnedEvent(eventId: string): Promise<OfflineEventBundle | null> {
+    if (this.state.offlineMode || !this.state.pinnedEventIds.includes(eventId)) return null;
+    try {
+      const bundle = await this.client.getOfflineEventBundle(eventId);
+      await this.offline.saveEventBundle(bundle);
+      return bundle;
+    } catch {
+      return null;
+    }
   }
 
   /** Pins an event's cost-free read-only venue bundle into offline storage. */

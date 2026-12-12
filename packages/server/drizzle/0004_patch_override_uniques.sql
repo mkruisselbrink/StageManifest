@@ -1,0 +1,2 @@
+CREATE UNIQUE INDEX `uq_in_patch_act_base` ON `event_input_patches` (`act_id`,`base_patch_id`) WHERE base_patch_id IS NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX `uq_out_patch_act_base` ON `event_output_patches` (`act_id`,`base_patch_id`) WHERE base_patch_id IS NOT NULL;

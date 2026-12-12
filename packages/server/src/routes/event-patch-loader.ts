@@ -10,12 +10,21 @@ import {
   computeEventPatchRollup,
   createId,
   validateEventPatches,
+  type AssetUnit,
+  type BulkStock,
+  type Category,
+  type ConnectorTypeRecord,
   type EventAct,
+  type EventContainerOverride,
   type EventInputPatch,
+  type EventItem,
   type EventOutputPatch,
   type EventPatchDevice,
   type EventPatchSheetPayload,
+  type EventUnitAssignment,
+  type ItemModel,
   type PatchRoutingHop,
+  type SignalTypeRecord,
   type StageEvent,
   type VersionedList,
 } from '@stagemanifest/core';
@@ -30,6 +39,7 @@ import {
   eventOutputPatches,
   eventPatchDevices,
   eventUnitAssignments,
+  signalTypes,
 } from '../db/schema.js';
 import { loadCatalogGraph } from '../http/mappers.js';
 
@@ -70,6 +80,60 @@ export function loadEventPatchRows(
   return { acts, devices, inputPatches, outputPatches };
 }
 
+/** Computes `EventPatchSheetPayload` from already-loaded DB rows (avoids double-querying in readiness). */
+export function computeEventPatchSheetFromData(params: {
+  readonly event: StageEvent;
+  readonly acts: readonly EventAct[];
+  readonly devices: readonly EventPatchDevice[];
+  readonly inputPatches: readonly EventInputPatch[];
+  readonly outputPatches: readonly EventOutputPatch[];
+  readonly eventItems: readonly EventItem[];
+  readonly assignments: readonly EventUnitAssignment[];
+  readonly containerOverrides: readonly EventContainerOverride[];
+  readonly categories: readonly Category[];
+  readonly models: readonly ItemModel[];
+  readonly units: readonly AssetUnit[];
+  readonly bulkStock: readonly BulkStock[];
+  readonly connectorTypes: readonly ConnectorTypeRecord[];
+  readonly signalTypes?: readonly SignalTypeRecord[];
+}): EventPatchSheetPayload {
+  const rollup = computeEventPatchRollup({
+    event: params.event,
+    acts: params.acts,
+    devices: params.devices,
+    inputPatches: params.inputPatches,
+    outputPatches: params.outputPatches,
+    eventItems: params.eventItems,
+    assignments: params.assignments,
+    containerOverrides: params.containerOverrides,
+    categories: params.categories,
+    models: params.models,
+    units: params.units,
+    bulkStock: params.bulkStock,
+    connectorTypes: params.connectorTypes,
+  });
+
+  const validation = validateEventPatches({
+    acts: params.acts,
+    devices: params.devices,
+    inputPatches: params.inputPatches,
+    outputPatches: params.outputPatches,
+    models: params.models,
+    rollup,
+    connectorTypes: params.connectorTypes,
+    signalTypes: params.signalTypes,
+  });
+
+  return {
+    acts: params.acts,
+    devices: params.devices,
+    inputPatches: params.inputPatches,
+    outputPatches: params.outputPatches,
+    rollup,
+    validation,
+  };
+}
+
 /** Loads and computes the complete `EventPatchSheetPayload` (rows + rollup + validation) for an event. */
 export function loadEventPatchSheet(
   db: DatabaseAdapter,
@@ -89,8 +153,9 @@ export function loadEventPatchSheet(
     .where(eq(eventContainerOverrides.eventId, event.id))
     .all();
   const connectors = db.orm.select().from(connectorTypes).all();
+  const signals = db.orm.select().from(signalTypes).all();
 
-  const rollup = computeEventPatchRollup({
+  return computeEventPatchSheetFromData({
     event,
     acts,
     devices,
@@ -104,19 +169,8 @@ export function loadEventPatchSheet(
     units: graph.units,
     bulkStock: graph.bulkStock,
     connectorTypes: connectors,
+    signalTypes: signals,
   });
-
-  const validation = validateEventPatches({
-    acts,
-    devices,
-    inputPatches,
-    outputPatches,
-    models: graph.models,
-    rollup,
-    connectorTypes: connectors,
-  });
-
-  return { acts, devices, inputPatches, outputPatches, rollup, validation };
 }
 
 function remapRoutingHops(
@@ -142,6 +196,7 @@ export function cloneEventPatchData(
   srcEventId: string,
   dstEventId: string,
   now: string,
+  clearActSetTimes = false,
 ): void {
   const srcActs = tx
     .select()
@@ -170,8 +225,8 @@ export function cloneEventPatchData(
         name: act.name,
         actKind: act.actKind,
         sortOrder: act.sortOrder,
-        setStartAt: act.setStartAt,
-        setEndAt: act.setEndAt,
+        setStartAt: clearActSetTimes ? null : act.setStartAt,
+        setEndAt: clearActSetTimes ? null : act.setEndAt,
         notes: act.notes,
         createdAt: now,
       })

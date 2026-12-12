@@ -76,18 +76,52 @@ export class SmEventPatchOutputs extends LitElement {
     const editable =
       this.canEdit && eff.origin !== 'inherited_base' && eff.origin !== 'unused_base';
     const issueTitle = rowIssues.map((i) => i.message).join(' | ');
+    const isUnused = eff.origin === 'unused_base';
+    const selectedMixerName = p.mixerDeviceId
+      ? (mixers.find((m) => m.id === p.mixerDeviceId)?.label ?? '')
+      : '';
+    const selectedDestName = p.destinationModelId
+      ? (modelsById.get(p.destinationModelId)?.name ?? '')
+      : '';
 
     return html`
       <tr
-        class="${eff.origin === 'inherited_base' ? 'row-inherited' : ''} ${eff.origin === 'unused_base' ? 'row-unused' : ''} ${hasError ? 'row-has-error' : ''}"
+        class="${eff.origin === 'inherited_base' ? 'row-inherited' : ''} ${isUnused ? 'row-unused' : ''} ${hasError ? 'row-has-error' : ''}"
       >
         <th scope="row" class="col-ch">
-          ${p.outputNumber}
+          ${
+            editable
+              ? html`<input
+                  type="number"
+                  min="1"
+                  class="cell-input cell-input-num"
+                  style="width:44px;text-align:center"
+                  aria-label="Output number"
+                  .value=${String(p.outputNumber)}
+                  @change=${(e: Event) => {
+                    const v = Math.max(1, Math.trunc(Number((e.target as HTMLInputElement).value)));
+                    if (v !== p.outputNumber) {
+                      this.emit('sm-update-output', { patchId: p.id, body: { outputNumber: v } });
+                    }
+                  }}
+                />`
+              : html`${p.outputNumber}`
+          }
           ${
             hasError
-              ? html`<span class="issue-dot error" title=${issueTitle}></span>`
+              ? html`<span
+                  class="issue-dot error"
+                  role="img"
+                  aria-label=${issueTitle}
+                  title=${issueTitle}
+                ></span>`
               : hasWarn
-                ? html`<span class="issue-dot warning" title=${issueTitle}></span>`
+                ? html`<span
+                    class="issue-dot warning"
+                    role="img"
+                    aria-label=${issueTitle}
+                    title=${issueTitle}
+                  ></span>`
                 : ''
           }
         </th>
@@ -99,6 +133,7 @@ export class SmEventPatchOutputs extends LitElement {
                   type="text"
                   class="cell-input"
                   aria-label="Output ${p.outputNumber} bus name"
+                  title=${p.busName}
                   placeholder="e.g. Main L, Wedge 1"
                   .value=${p.busName}
                   @change=${(e: Event) =>
@@ -107,7 +142,9 @@ export class SmEventPatchOutputs extends LitElement {
                       body: { busName: (e.target as HTMLInputElement).value },
                     })}
                 />`
-              : html`<strong>${p.busName || `Out ${p.outputNumber}`}</strong>`
+              : html`<strong class=${isUnused ? 'unused-text' : ''}
+                  >${p.busName || `Out ${p.outputNumber}`}</strong
+                >`
           }
           <div class="cell-sub">
             ${eff.origin === 'inherited_base' ? html`<span class="badge">House Base</span>` : ''}
@@ -126,6 +163,7 @@ export class SmEventPatchOutputs extends LitElement {
                       ? html`<select
                           class="cell-select"
                           aria-label="Output ${p.outputNumber} mixer"
+                          title=${selectedMixerName}
                           .value=${p.mixerDeviceId ?? ''}
                           @change=${(e: Event) =>
                             this.emit('sm-update-output', {
@@ -186,21 +224,24 @@ export class SmEventPatchOutputs extends LitElement {
                         </option>`,
                     )}
                   </select>
-                  <input
-                    type="number"
-                    min="1"
-                    class="cell-input cell-input-num"
-                    aria-label="Output ${p.outputNumber} return channel"
-                    placeholder="Ret"
-                    .value=${p.returnChannel != null ? String(p.returnChannel) : ''}
-                    ?disabled=${!p.returnDeviceId}
-                    @change=${(e: Event) =>
-                      this.handleReturnChange(
-                        p,
-                        p.returnDeviceId ?? '',
-                        (e.target as HTMLInputElement).value,
-                      )}
-                  />
+                  ${
+                    p.returnDeviceId
+                      ? html`<input
+                          type="number"
+                          min="1"
+                          class="cell-input cell-input-num"
+                          aria-label="Output ${p.outputNumber} return channel"
+                          placeholder="#"
+                          .value=${p.returnChannel != null ? String(p.returnChannel) : ''}
+                          @change=${(e: Event) =>
+                            this.handleReturnChange(
+                              p,
+                              p.returnDeviceId ?? '',
+                              (e.target as HTMLInputElement).value,
+                            )}
+                        />`
+                      : ''
+                  }
                 </div>`
               : ''
           }
@@ -234,6 +275,7 @@ export class SmEventPatchOutputs extends LitElement {
                   <select
                     class="cell-select"
                     aria-label="Output ${p.outputNumber} destination model"
+                    title=${selectedDestName}
                     .value=${p.destinationModelId ?? ''}
                     @change=${(e: Event) =>
                       this.emit('sm-update-output', {
@@ -350,7 +392,14 @@ export class SmEventPatchOutputs extends LitElement {
                           <button
                             type="button"
                             class="btn btn-sm ${eff.origin === 'act_only' ? 'btn-danger' : ''}"
-                            @click=${() => this.emit('sm-delete-output', { patchId: p.id })}
+                            @click=${() =>
+                              this.emit('sm-delete-output', {
+                                patchId: p.id,
+                                confirmRequired:
+                                  eff.origin === 'act_only' &&
+                                  Boolean(p.busName.trim() || p.destinationModelId),
+                                label: p.busName.trim() || `Out ${p.outputNumber}`,
+                              })}
                           >
                             ${eff.origin === 'act_only' ? 'Del' : 'Revert'}
                           </button>
@@ -441,13 +490,13 @@ export class SmEventPatchOutputs extends LitElement {
                   <thead>
                     <tr>
                       <th class="col-ch" scope="col">Out</th>
-                      <th scope="col" style="min-width:112px">Bus / Mix</th>
-                      <th scope="col" style="min-width:155px">Console Output</th>
-                      <th scope="col" style="min-width:168px">Return Chain</th>
-                      <th scope="col" style="min-width:158px">Destination Gear</th>
-                      <th scope="col" style="width:58px">Len</th>
-                      <th scope="col" style="min-width:96px">Notes</th>
-                      ${this.canEdit ? html`<th scope="col" style="width:112px;text-align:right">Actions</th>` : ''}
+                      <th scope="col" style="min-width:140px">Bus / Mix</th>
+                      <th scope="col" style="min-width:180px">Console Output</th>
+                      <th scope="col" style="min-width:210px">Return Chain</th>
+                      <th scope="col" style="min-width:190px">Destination Gear</th>
+                      <th scope="col" style="width:68px">Len (ft)</th>
+                      <th scope="col" style="min-width:120px">Notes</th>
+                      ${this.canEdit ? html`<th scope="col" style="width:122px;text-align:right">Actions</th>` : ''}
                     </tr>
                   </thead>
                   <tbody>

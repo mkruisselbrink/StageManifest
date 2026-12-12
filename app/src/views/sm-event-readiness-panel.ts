@@ -147,9 +147,9 @@ export class SmEventReadinessPanel extends LitElement {
                     >
                       ${
                         this.patchSummary.errorCount > 0
-                          ? `${this.patchSummary.errorCount} err`
+                          ? `${this.patchSummary.errorCount} error${this.patchSummary.errorCount === 1 ? '' : 's'}`
                           : this.patchSummary.warningCount > 0
-                            ? `${this.patchSummary.warningCount} warn`
+                            ? `${this.patchSummary.warningCount} warning${this.patchSummary.warningCount === 1 ? '' : 's'}`
                             : 'Verified'
                       }
                     </span>
