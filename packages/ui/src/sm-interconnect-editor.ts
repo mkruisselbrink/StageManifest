@@ -104,6 +104,14 @@ const interconnectCss = css`
     outline: 2px solid var(--sm-accent);
     outline-offset: 2px;
   }
+  @media (max-width: 720px) {
+    .sig-chip {
+      min-height: 44px;
+      min-width: 44px;
+      justify-content: center;
+      padding: 0.4rem 0.75rem;
+    }
+  }
   .field-hint {
     font-size: 0.75rem;
     color: var(--sm-text-muted);

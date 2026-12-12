@@ -10,6 +10,7 @@
 
 import { css, html, LitElement } from 'lit';
 import { baseControlStyles } from './base-styles.css.js';
+import { getTopOpenModal } from './sm-modal.js';
 
 const toastStyles = css`
   .toast-popover {
@@ -84,12 +85,21 @@ export class SmToast extends LitElement {
   private announcedMessage = '';
   private dismissTimer: ReturnType<typeof setTimeout> | null = null;
   private announceRaf: number | null = null;
+  private modalDeferRaf: number | null = null;
   private paused = false;
 
   public override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.clearTimer();
     this.clearAnnounceRaf();
+    this.clearModalDeferRaf();
+  }
+
+  private clearModalDeferRaf(): void {
+    if (this.modalDeferRaf !== null) {
+      cancelAnimationFrame(this.modalDeferRaf);
+      this.modalDeferRaf = null;
+    }
   }
 
   private supportsAriaNotify(): boolean {
@@ -103,13 +113,38 @@ export class SmToast extends LitElement {
     if (changed.has('message') || changed.has('seq') || changed.has('variant')) {
       this.clearTimer();
       this.clearAnnounceRaf();
-      this.syncTopLayer();
-      if (this.message) {
-        this.announceMessage();
-        this.scheduleDismiss();
-      } else {
+      this.clearModalDeferRaf();
+      if (!this.message) {
         this.announcedMessage = '';
+        this.syncTopLayer(false);
+        return;
       }
+      const openModal = getTopOpenModal();
+      if (openModal) {
+        // Defer one frame so modals closing in the same action still show the outer toast,
+        // while modals that remain open display a non-inert inline toast inside <dialog>.
+        const pendingMsg = this.message;
+        const pendingVariant = this.variant;
+        const pendingSeq = this.seq;
+        this.syncTopLayer(false);
+        this.modalDeferRaf = requestAnimationFrame(() => {
+          this.modalDeferRaf = null;
+          if (this.message !== pendingMsg || this.seq !== pendingSeq) return;
+          const activeModal = getTopOpenModal();
+          if (activeModal) {
+            activeModal.showInlineToast(pendingMsg, pendingVariant);
+            this.dismiss();
+          } else {
+            this.syncTopLayer(true);
+            this.announceMessage();
+            this.scheduleDismiss();
+          }
+        });
+        return;
+      }
+      this.syncTopLayer(true);
+      this.announceMessage();
+      this.scheduleDismiss();
     }
   }
 
@@ -120,13 +155,12 @@ export class SmToast extends LitElement {
     }
   }
 
-  private syncTopLayer(): void {
+  private syncTopLayer(show: boolean): void {
     const pop = this.renderRoot.querySelector<HTMLElement>('.toast-popover');
     if (!pop) return;
-    if (this.message) {
+    if (show && this.message) {
       if (typeof pop.showPopover === 'function') {
         try {
-          // Re-promote to top of top-layer stack so errors stay above open <dialog> modals
           if (pop.matches(':popover-open')) pop.hidePopover();
           pop.showPopover();
         } catch {
@@ -182,8 +216,10 @@ export class SmToast extends LitElement {
   private dismiss(): void {
     this.clearTimer();
     this.clearAnnounceRaf();
+    this.clearModalDeferRaf();
     this.message = '';
     this.announcedMessage = '';
+    this.syncTopLayer(false);
     this.dispatchEvent(new CustomEvent('sm-dismiss', { bubbles: true, composed: true }));
   }
 

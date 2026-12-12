@@ -162,6 +162,7 @@ export class SmApp extends LitElement {
   }
 
   private openMobileNav(): void {
+    this.toastMessage = '';
     this.mobileNavOpen = true;
     void this.updateComplete.then(() => {
       if (!this.mobileNavOpen) return;
@@ -367,12 +368,7 @@ export class SmApp extends LitElement {
                 >
                   ☰ Menu
                 </button>
-                <button
-                  type="button"
-                  class="brand"
-                  style="padding:0;font-size:1.05rem"
-                  @click=${() => navigateTo('/')}
-                >
+                <button type="button" class="brand mobile-brand" @click=${() => navigateTo('/')}>
                   StageManifest
                 </button>
               </div>

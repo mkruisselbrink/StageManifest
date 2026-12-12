@@ -293,6 +293,7 @@ export const baseControlStyles = css`
       min-height: 44px;
     }
     .btn-sm {
+      min-width: 44px;
       padding: 0.35rem 0.7rem;
     }
   }

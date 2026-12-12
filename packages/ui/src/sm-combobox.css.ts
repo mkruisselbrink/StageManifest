@@ -98,4 +98,26 @@ export const comboboxStyles = css`
     font-size: 0.84rem;
     color: var(--sm-text-muted);
   }
+  @media (max-width: 720px) {
+    .combo-input {
+      min-height: 44px;
+      padding-right: 3rem;
+    }
+    .combo-input.has-clear {
+      padding-right: 5.75rem;
+    }
+    .combo-actions {
+      right: 0;
+      gap: 0;
+    }
+    .combo-icon-btn {
+      min-width: 44px;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      font-size: 0.95rem;
+    }
+  }
 `;

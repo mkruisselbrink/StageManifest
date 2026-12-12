@@ -202,6 +202,13 @@ export const appShellStyles = css`
     .mobile-bar-left {
       display: flex;
     }
+    .mobile-brand {
+      padding: 0 0.25rem;
+      font-size: 1.05rem;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+    }
     .mobile-search-toggle {
       display: inline-flex;
       margin-left: auto;

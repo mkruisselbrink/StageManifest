@@ -43,6 +43,7 @@ const labelCss = css`
     gap: 0.15in;
   }
   .label-card {
+    box-sizing: border-box;
     border: 1px dashed var(--sm-border-strong);
     border-radius: var(--sm-radius-sm);
     padding: 0.45rem 0.5rem;
@@ -88,6 +89,10 @@ const labelCss = css`
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  .label-tag {
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
   .label-card.unselected {
     opacity: 0.4;
   }
@@ -101,6 +106,10 @@ const labelCss = css`
     .label-pick,
     .label-card.unselected {
       display: none !important;
+    }
+    .label-title,
+    .label-subtitle {
+      padding: 0;
     }
     .label-card svg {
       max-width: 100%;
@@ -119,8 +128,31 @@ const labelCss = css`
       min-height: 0;
       overflow: hidden;
       border: none;
-      padding: 0.06in 0.08in;
+      padding: 0.04in 0.07in;
+      gap: 0.08rem;
       justify-content: center;
+    }
+    .label-grid.avery5160 .label-title {
+      font-size: 0.68rem;
+      line-height: 1.12;
+    }
+    .label-grid.avery5160 .label-subtitle {
+      font-size: 0.62rem;
+      line-height: 1.1;
+    }
+    .label-grid.avery5160 .label-card svg {
+      max-height: 28px;
+      width: auto;
+      max-width: 100%;
+    }
+    .label-grid.avery5160 .label-tag {
+      font-size: 0.7rem;
+      line-height: 1.1;
+    }
+    .label-grid.thermal {
+      display: block;
+      max-width: none;
+      gap: 0;
     }
     .label-grid.thermal .label-card {
       width: 2.25in;
@@ -128,11 +160,30 @@ const labelCss = css`
       min-height: 0;
       overflow: hidden;
       border: none;
+      padding: 0.05in 0.08in;
+      gap: 0.1rem;
       page-break-after: always;
       break-after: page;
       justify-content: center;
     }
-    .label-grid.thermal .label-card:last-child {
+    .label-grid.thermal .label-title {
+      font-size: 0.72rem;
+      line-height: 1.15;
+    }
+    .label-grid.thermal .label-subtitle {
+      font-size: 0.64rem;
+      line-height: 1.1;
+    }
+    .label-grid.thermal .label-card svg {
+      max-height: 36px;
+      width: auto;
+      max-width: 100%;
+    }
+    .label-grid.thermal .label-tag {
+      font-size: 0.74rem;
+      line-height: 1.1;
+    }
+    .label-grid.thermal .label-card.last-selected {
       page-break-after: auto;
       break-after: auto;
     }
@@ -236,9 +287,15 @@ export class SmLabelSheetPanel extends LitElement {
       .filter((u): u is NonNullable<typeof u> => Boolean(u));
     const visibleSelectedCount = visibleUnits.filter((u) => activeSelection.has(u.id)).length;
     const totalPrintableCount = visibleSelectedCount + hiddenSelectedUnits.length;
+    const orderedPrintUnits = [
+      ...visibleUnits.filter((u) => activeSelection.has(u.id)),
+      ...hiddenSelectedUnits,
+    ];
+    const lastSelectedId = orderedPrintUnits.at(-1)?.id ?? null;
 
     const renderLabelCard = (u: (typeof s.units)[number], hiddenSelected: boolean) => {
       const isPicked = activeSelection.has(u.id);
+      const isLastSelected = u.id === lastSelectedId;
       const modelName = modelById.get(u.modelId)?.name ?? u.assetTag;
       const subtitle = u.name && u.name.trim() && u.name.trim() !== modelName ? u.name.trim() : '';
       const svgStr = renderCode128Svg(u.assetTag, {
@@ -248,7 +305,7 @@ export class SmLabelSheetPanel extends LitElement {
       });
       return html`
         <label
-          class="label-card ${hiddenSelected ? 'hidden-selected' : isPicked ? '' : 'unselected'}"
+          class="label-card ${hiddenSelected ? 'hidden-selected' : isPicked ? '' : 'unselected'} ${isLastSelected ? 'last-selected' : ''}"
         >
           <input
             class="label-pick"
@@ -262,7 +319,7 @@ export class SmLabelSheetPanel extends LitElement {
             ${subtitle ? html`<div class="label-subtitle">${subtitle}</div>` : ''}
           </div>
           <div>${unsafeHTML(svgStr)}</div>
-          <div class="mono" style="font-size:0.78rem;font-weight:600">${u.assetTag}</div>
+          <div class="mono label-tag">${u.assetTag}</div>
         </label>
       `;
     };

@@ -42,6 +42,20 @@ const pickerCss = css`
     font-size: 0.85rem;
     line-height: 1;
   }
+  @media (max-width: 720px) {
+    .chip {
+      padding: 0 0.2rem 0 0.6rem;
+      min-height: 44px;
+    }
+    .chip button {
+      min-width: 44px;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+    }
+  }
   .fam-header {
     padding: 0.3rem 0.55rem 0.15rem;
     font-size: 0.72rem;
@@ -181,6 +195,7 @@ export class SmConnectorMultiPicker extends LitElement {
 
   private removeId(id: string, chipIndex?: number): void {
     const next = this.value.filter((x) => x !== id);
+    this.value = next;
     this.emit(next);
     if (chipIndex !== undefined) {
       void this.updateComplete.then(() => {
