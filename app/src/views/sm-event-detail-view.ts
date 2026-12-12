@@ -8,9 +8,19 @@
  * printable Pack Sheet.
  */
 
-import type { EventConflict, EventReadinessReport } from '@stagemanifest/core';
+import type {
+  EventConflict,
+  EventPatchSheetPayload,
+  EventReadinessReport,
+} from '@stagemanifest/core';
 import { cacheManualUrls, requestPersistentStorage } from '@stagemanifest/pwa/client';
-import type { AppStateSnapshot, AppStateStore, EventDetailResponse } from '@stagemanifest/state';
+import type {
+  AppStateSnapshot,
+  AppStateStore,
+  EventDetailResponse,
+  EventReadinessPatchSummary,
+  OfflineEventBundle,
+} from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import {
@@ -24,6 +34,8 @@ import './sm-event-edit-modal.js';
 import './sm-event-gear-list.js';
 import './sm-event-pack-sheet.js';
 import './sm-event-pack-tab.js';
+import './sm-event-patch-sheet.js';
+import './sm-event-patch-tab.js';
 import './sm-event-readiness-panel.js';
 
 /** Event Plan & Pack/Return detail workspace (`<sm-event-detail-view>`). */
@@ -38,7 +50,12 @@ export class SmEventDetailView extends LitElement {
     detail: { state: true },
     loadError: { state: true },
     readiness: { state: true },
+    patchSummary: { state: true },
     conflicts: { state: true },
+    offlineBundle: { state: true },
+    patchSheet: { state: true },
+    patchSelectedActId: { state: true },
+    printTarget: { state: true },
     showEditEvent: { state: true },
     confirmRemoveItemId: { state: true },
   };
@@ -47,11 +64,16 @@ export class SmEventDetailView extends LitElement {
   public state!: AppStateSnapshot;
   public eventId = '';
 
-  private tab: 'plan' | 'pack' = 'plan';
+  private tab: 'plan' | 'patch' | 'pack' = 'plan';
   private detail: EventDetailResponse | null = null;
   private loadError = '';
   private readiness: EventReadinessReport | null = null;
+  private patchSummary: EventReadinessPatchSummary | null = null;
   private conflicts: readonly EventConflict[] = [];
+  private offlineBundle: OfflineEventBundle | null = null;
+  private patchSheet: EventPatchSheetPayload | null = null;
+  private patchSelectedActId = '';
+  private printTarget: 'pack' | 'patch' = 'pack';
   private showEditEvent = false;
   private confirmRemoveItemId: string | null = null;
   private loadSeq = 0;
@@ -64,7 +86,11 @@ export class SmEventDetailView extends LitElement {
     if (changed.has('eventId') && this.eventId) {
       this.detail = null;
       this.readiness = null;
+      this.patchSummary = null;
       this.conflicts = [];
+      this.offlineBundle = null;
+      this.patchSheet = null;
+      this.patchSelectedActId = '';
       this.loadError = '';
       this.showEditEvent = false;
       this.confirmRemoveItemId = null;
@@ -86,9 +112,11 @@ export class SmEventDetailView extends LitElement {
     this.loadError = '';
     if (this.state.offlineMode) {
       this.readiness = null;
+      this.patchSummary = null;
       this.conflicts = [];
       const bundle = await this.store.offline.loadEventBundle(this.eventId);
       if (seq !== this.loadSeq) return;
+      this.offlineBundle = bundle;
       if (bundle) {
         this.detail = {
           event: bundle.event,
@@ -110,13 +138,16 @@ export class SmEventDetailView extends LitElement {
         this.store.client.getEventConflicts(this.eventId),
       ]);
       if (seq !== this.loadSeq) return;
+      this.offlineBundle = null;
       this.detail = detail;
       this.readiness = r.readiness;
+      this.patchSummary = r.patchSummary ?? null;
       this.conflicts = c.conflicts;
     } catch (err) {
       if (seq !== this.loadSeq) return;
       this.detail = null;
       this.readiness = null;
+      this.patchSummary = null;
       this.conflicts = [];
       this.loadError = err instanceof Error ? err.message : 'Failed to load event.';
       this.emitToast(this.loadError, 'error');
@@ -305,24 +336,54 @@ export class SmEventDetailView extends LitElement {
                   </button>`
                 : ''
             }
-            <button type="button" class="btn btn-sm" @click=${() => window.print()}>
-              Print Pack Sheet
+            <button
+              type="button"
+              class="btn btn-sm"
+              @click=${async () => {
+                this.printTarget = this.tab === 'patch' ? 'patch' : 'pack';
+                await this.updateComplete;
+                window.print();
+              }}
+            >
+              ${this.tab === 'patch' ? 'Print Patch Sheet' : 'Print Pack Sheet'}
             </button>
           </div>
         </div>
 
-        <div class="tabs">
+        <div class="tabs" role="tablist" aria-label="Event workspace tabs">
           <button
             type="button"
+            role="tab"
+            aria-selected=${String(this.tab === 'plan')}
             class="btn btn-sm ${this.tab === 'plan' ? 'btn-primary' : ''}"
-            @click=${() => (this.tab = 'plan')}
+            @click=${() => {
+              this.tab = 'plan';
+              this.printTarget = 'pack';
+            }}
           >
             Plan &amp; Readiness
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected=${String(this.tab === 'patch')}
+            class="btn btn-sm ${this.tab === 'patch' ? 'btn-primary' : ''}"
+            @click=${() => {
+              this.tab = 'patch';
+              this.printTarget = 'patch';
+            }}
+          >
+            Patch List
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected=${String(this.tab === 'pack')}
             class="btn btn-sm ${this.tab === 'pack' ? 'btn-primary' : ''}"
-            @click=${() => (this.tab = 'pack')}
+            @click=${() => {
+              this.tab = 'pack';
+              this.printTarget = 'pack';
+            }}
           >
             Pack &amp; Return
           </button>
@@ -348,24 +409,61 @@ export class SmEventDetailView extends LitElement {
                     .state=${s}
                     .detail=${this.detail}
                     .readiness=${this.readiness}
+                    .patchSummary=${this.patchSummary}
                     .conflicts=${this.conflicts}
                     ?isAdmin=${canEditPlan}
                     @sm-event-refresh=${() => void this.loadEvent()}
+                    @sm-open-patch-tab=${() => {
+                      this.tab = 'patch';
+                      this.printTarget = 'patch';
+                    }}
                   ></sm-event-readiness-panel>
                 </div>
               `
-            : html`
-                <sm-event-pack-tab
-                  .store=${this.store}
-                  .state=${s}
-                  .detail=${this.detail}
-                  @sm-event-refresh=${() => void this.loadEvent()}
-                ></sm-event-pack-tab>
-              `
+            : this.tab === 'patch'
+              ? html`
+                  <sm-event-patch-tab
+                    .store=${this.store}
+                    .state=${s}
+                    .detail=${this.detail}
+                    .offlineBundle=${this.offlineBundle}
+                    @sm-event-refresh=${() => void this.loadEvent()}
+                    @sm-patch-sheet-loaded=${(
+                      e: CustomEvent<{ sheet: EventPatchSheetPayload; selectedActId: string }>,
+                    ) => {
+                      this.patchSheet = e.detail.sheet;
+                      this.patchSelectedActId = e.detail.selectedActId;
+                    }}
+                    @sm-print-patch-sheet=${async () => {
+                      this.printTarget = 'patch';
+                      await this.updateComplete;
+                      window.print();
+                    }}
+                  ></sm-event-patch-tab>
+                `
+              : html`
+                  <sm-event-pack-tab
+                    .store=${this.store}
+                    .state=${s}
+                    .detail=${this.detail}
+                    @sm-event-refresh=${() => void this.loadEvent()}
+                  ></sm-event-pack-tab>
+                `
         }
       </div>
 
-      <sm-event-pack-sheet .state=${s} .detail=${this.detail}></sm-event-pack-sheet>
+      <sm-event-pack-sheet
+        ?hidden=${this.printTarget === 'patch'}
+        .state=${s}
+        .detail=${this.detail}
+      ></sm-event-pack-sheet>
+      <sm-event-patch-sheet
+        ?active=${this.printTarget === 'patch'}
+        .state=${s}
+        .event=${event}
+        .sheet=${this.patchSheet}
+        .selectedActId=${this.patchSelectedActId}
+      ></sm-event-patch-sheet>
 
       <sm-event-edit-modal
         .store=${this.store}

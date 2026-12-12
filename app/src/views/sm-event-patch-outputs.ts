@@ -1,0 +1,477 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * Hybrid inline Output / Mix Patch Table (`<sm-event-patch-outputs>`) with mixer
+ * output port suggestions, multi-hop return chain resolution, `Festival Base`
+ * inheritance (`Override`, `Unused`, `Revert`), and row details modal trigger.
+ */
+
+import {
+  getDeviceChannelCapabilities,
+  type Category,
+  type EffectiveOutputPatch,
+  type EventAct,
+  type EventOutputPatch,
+  type EventPatchDevice,
+  type ItemModel,
+  type PatchValidationIssue,
+  type SpecSchemaKey,
+} from '@stagemanifest/core';
+import { baseControlStyles } from '@stagemanifest/ui';
+import { html, LitElement } from 'lit';
+import { renderModelOptions, sortModelsForPatch } from './sm-event-patch-helpers.js';
+import { eventPatchStyles } from './sm-event-patch-tab.css.js';
+
+const OUTPUT_PREFERRED_SCHEMAS: ReadonlySet<SpecSchemaKey> = new Set(['speaker', 'wireless']);
+
+/** Event Output / Mix Patch inline table (`<sm-event-patch-outputs>`). */
+export class SmEventPatchOutputs extends LitElement {
+  public static override styles = [baseControlStyles, eventPatchStyles];
+
+  public static override properties = {
+    act: { attribute: false },
+    effectiveOutputs: { attribute: false },
+    devices: { attribute: false },
+    models: { attribute: false },
+    categories: { attribute: false },
+    eventModelIds: { attribute: false },
+    issues: { attribute: false },
+    canEdit: { type: Boolean },
+  };
+
+  public act!: EventAct;
+  public effectiveOutputs: readonly EffectiveOutputPatch[] = [];
+  public devices: readonly EventPatchDevice[] = [];
+  public models: readonly ItemModel[] = [];
+  public categories: readonly Category[] = [];
+  public eventModelIds: ReadonlySet<string> = new Set();
+  public issues: readonly PatchValidationIssue[] = [];
+  public canEdit = false;
+
+  private emit(name: string, detail?: unknown): void {
+    this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
+  }
+
+  private handleReturnChange(patch: EventOutputPatch, deviceId: string, chVal: string): void {
+    const chNum = chVal.trim() ? Math.max(1, Math.trunc(Number(chVal))) : null;
+    this.emit('sm-update-output', {
+      patchId: patch.id,
+      body: { returnDeviceId: deviceId || null, returnChannel: deviceId ? (chNum ?? 1) : null },
+    });
+  }
+
+  private renderRow(
+    eff: EffectiveOutputPatch,
+    modelsById: ReadonlyMap<string, ItemModel>,
+    mixers: readonly EventPatchDevice[],
+    returnBoxes: readonly EventPatchDevice[],
+    suggested: readonly ItemModel[],
+    others: readonly ItemModel[],
+    rowIssues: readonly PatchValidationIssue[],
+  ) {
+    const p = eff.patch;
+    const hasError = rowIssues.some((i) => i.severity === 'error');
+    const hasWarn = rowIssues.some((i) => i.severity === 'warning');
+    const editable =
+      this.canEdit && eff.origin !== 'inherited_base' && eff.origin !== 'unused_base';
+    const issueTitle = rowIssues.map((i) => i.message).join(' | ');
+
+    return html`
+      <tr
+        class="${eff.origin === 'inherited_base' ? 'row-inherited' : ''} ${eff.origin === 'unused_base' ? 'row-unused' : ''} ${hasError ? 'row-has-error' : ''}"
+      >
+        <th scope="row" class="col-ch">
+          ${p.outputNumber}
+          ${
+            hasError
+              ? html`<span class="issue-dot error" title=${issueTitle}></span>`
+              : hasWarn
+                ? html`<span class="issue-dot warning" title=${issueTitle}></span>`
+                : ''
+          }
+        </th>
+
+        <td>
+          ${
+            editable
+              ? html`<input
+                  type="text"
+                  class="cell-input"
+                  aria-label="Output ${p.outputNumber} bus name"
+                  placeholder="e.g. Main L, Wedge 1"
+                  .value=${p.busName}
+                  @change=${(e: Event) =>
+                    this.emit('sm-update-output', {
+                      patchId: p.id,
+                      body: { busName: (e.target as HTMLInputElement).value },
+                    })}
+                />`
+              : html`<strong>${p.busName || `Out ${p.outputNumber}`}</strong>`
+          }
+          <div class="cell-sub">
+            ${eff.origin === 'inherited_base' ? html`<span class="badge">House Base</span>` : ''}
+            ${eff.origin === 'overridden_base' ? html`<span class="badge badge-warn">Override</span>` : ''}
+            ${eff.origin === 'unused_base' ? html`<span class="badge">Unused</span>` : ''}
+            ${p.destinationOwner !== 'ours' ? html`<span class="badge">${p.destinationOwner === 'artist' ? 'Artist' : 'Venue'}</span>` : ''}
+          </div>
+        </td>
+
+        <td>
+          ${
+            editable
+              ? html`<div class="route-inline">
+                  ${
+                    mixers.length > 0
+                      ? html`<select
+                          class="cell-select"
+                          aria-label="Output ${p.outputNumber} mixer"
+                          .value=${p.mixerDeviceId ?? ''}
+                          @change=${(e: Event) =>
+                            this.emit('sm-update-output', {
+                              patchId: p.id,
+                              body: {
+                                mixerDeviceId: (e.target as HTMLSelectElement).value || null,
+                              },
+                            })}
+                        >
+                          <option value="">— Mixer —</option>
+                          ${mixers.map(
+                            (m) =>
+                              html`<option value=${m.id} ?selected=${p.mixerDeviceId === m.id}>
+                                ${m.label}
+                              </option>`,
+                          )}
+                        </select>`
+                      : ''
+                  }
+                  <input
+                    type="text"
+                    list="mixer-out-labels"
+                    class="cell-input"
+                    style="width:88px;flex:0 0 88px"
+                    aria-label="Output ${p.outputNumber} console port"
+                    placeholder="Out 1"
+                    .value=${p.mixerOutputLabel}
+                    @change=${(e: Event) =>
+                      this.emit('sm-update-output', {
+                        patchId: p.id,
+                        body: { mixerOutputLabel: (e.target as HTMLInputElement).value },
+                      })}
+                  />
+                </div>`
+              : html`${p.mixerOutputLabel || '—'}`
+          }
+        </td>
+
+        <td>
+          ${
+            editable && returnBoxes.length > 0
+              ? html`<div class="route-inline">
+                  <select
+                    class="cell-select"
+                    aria-label="Output ${p.outputNumber} return device"
+                    .value=${p.returnDeviceId ?? ''}
+                    @change=${(e: Event) =>
+                      this.handleReturnChange(
+                        p,
+                        (e.target as HTMLSelectElement).value,
+                        p.returnChannel != null ? String(p.returnChannel) : '',
+                      )}
+                  >
+                    <option value="">— Direct —</option>
+                    ${returnBoxes.map(
+                      (d) =>
+                        html`<option value=${d.id} ?selected=${p.returnDeviceId === d.id}>
+                          ${d.label}
+                        </option>`,
+                    )}
+                  </select>
+                  <input
+                    type="number"
+                    min="1"
+                    class="cell-input cell-input-num"
+                    aria-label="Output ${p.outputNumber} return channel"
+                    placeholder="Ret"
+                    .value=${p.returnChannel != null ? String(p.returnChannel) : ''}
+                    ?disabled=${!p.returnDeviceId}
+                    @change=${(e: Event) =>
+                      this.handleReturnChange(
+                        p,
+                        p.returnDeviceId ?? '',
+                        (e.target as HTMLInputElement).value,
+                      )}
+                  />
+                </div>`
+              : ''
+          }
+          ${
+            eff.chain.hops.length > 0
+              ? html`<div class="cell-sub">
+                  <span class="chain-pill">${eff.chain.summary}</span>
+                </div>`
+              : !editable
+                ? html`<span style="color:var(--sm-text-muted)">—</span>`
+                : ''
+          }
+        </td>
+
+        <td>
+          ${
+            editable
+              ? html`<div style="display:flex;flex-direction:column;gap:0.25rem">
+                  <input
+                    type="text"
+                    class="cell-input"
+                    aria-label="Output ${p.outputNumber} destination label"
+                    placeholder="e.g. FOH Left, DS Center"
+                    .value=${p.destinationLabel}
+                    @change=${(e: Event) =>
+                      this.emit('sm-update-output', {
+                        patchId: p.id,
+                        body: { destinationLabel: (e.target as HTMLInputElement).value },
+                      })}
+                  />
+                  <select
+                    class="cell-select"
+                    aria-label="Output ${p.outputNumber} destination model"
+                    .value=${p.destinationModelId ?? ''}
+                    @change=${(e: Event) =>
+                      this.emit('sm-update-output', {
+                        patchId: p.id,
+                        body: { destinationModelId: (e.target as HTMLSelectElement).value || null },
+                      })}
+                  >
+                    ${renderModelOptions(
+                      suggested,
+                      others,
+                      p.destinationModelId,
+                      'Speakers, IEM & Event Gear',
+                      '— Speaker / IEM Model —',
+                    )}
+                  </select>
+                </div>`
+              : html`${
+                  [
+                    p.destinationLabel,
+                    p.destinationModelId ? modelsById.get(p.destinationModelId)?.name : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') || '—'
+                }`
+          }
+        </td>
+
+        <td>
+          ${
+            editable
+              ? html`<input
+                  type="number"
+                  min="0"
+                  step="5"
+                  class="cell-input cell-input-num"
+                  aria-label="Output ${p.outputNumber} cable length feet"
+                  placeholder="25"
+                  .value=${p.cableLengthFt != null ? String(p.cableLengthFt) : ''}
+                  @change=${(e: Event) => {
+                    const raw = (e.target as HTMLInputElement).value.trim();
+                    this.emit('sm-update-output', {
+                      patchId: p.id,
+                      body: { cableLengthFt: raw === '' ? null : Number(raw) },
+                    });
+                  }}
+                />`
+              : html`<span class="tabular"
+                  >${p.cableLengthFt != null ? `${p.cableLengthFt} ft` : '—'}</span
+                >`
+          }
+        </td>
+
+        <td>
+          ${
+            editable
+              ? html`<input
+                  type="text"
+                  class="cell-input"
+                  aria-label="Output ${p.outputNumber} notes"
+                  placeholder="Notes"
+                  .value=${p.notes}
+                  @change=${(e: Event) =>
+                    this.emit('sm-update-output', {
+                      patchId: p.id,
+                      body: { notes: (e.target as HTMLInputElement).value },
+                    })}
+                />`
+              : html`${p.notes || '—'}`
+          }
+        </td>
+
+        ${
+          this.canEdit
+            ? html`<td>
+                <div class="row-actions">
+                  ${
+                    eff.origin === 'inherited_base'
+                      ? html`
+                          <button
+                            type="button"
+                            class="btn btn-sm"
+                            @click=${() =>
+                              this.emit('sm-override-output', {
+                                basePatch: eff.basePatch,
+                                action: 'replace',
+                              })}
+                          >
+                            Override
+                          </button>
+                          <button
+                            type="button"
+                            class="btn btn-sm"
+                            @click=${() =>
+                              this.emit('sm-override-output', {
+                                basePatch: eff.basePatch,
+                                action: 'unused',
+                              })}
+                          >
+                            Unused
+                          </button>
+                        `
+                      : html`
+                          ${
+                            eff.origin !== 'unused_base'
+                              ? html`<button
+                                  type="button"
+                                  class="btn btn-sm"
+                                  @click=${() => this.emit('sm-edit-output-details', { patch: p })}
+                                >
+                                  Details
+                                </button>`
+                              : ''
+                          }
+                          <button
+                            type="button"
+                            class="btn btn-sm ${eff.origin === 'act_only' ? 'btn-danger' : ''}"
+                            @click=${() => this.emit('sm-delete-output', { patchId: p.id })}
+                          >
+                            ${eff.origin === 'act_only' ? 'Del' : 'Revert'}
+                          </button>
+                        `
+                  }
+                </div>
+              </td>`
+            : ''
+        }
+      </tr>
+    `;
+  }
+
+  protected override render() {
+    const modelsById = new Map(this.models.map((m) => [m.id, m]));
+    const { suggested, others } = sortModelsForPatch(
+      this.models,
+      this.categories,
+      this.eventModelIds,
+      OUTPUT_PREFERRED_SCHEMAS,
+    );
+    const mixers = this.devices.filter((d) => d.role === 'mixer');
+    const returnBoxes = this.devices.filter((d) => d.role !== 'mixer');
+    const suggestedOutLabels = mixers[0]
+      ? getDeviceChannelCapabilities(mixers[0], modelsById.get(mixers[0].modelId)).outputPortLabels
+      : [];
+
+    const issuesByPatch = new Map<string, PatchValidationIssue[]>();
+    for (const iss of this.issues) {
+      if (iss.patchKind !== 'output' || !iss.patchId) continue;
+      if (iss.actId && iss.actId !== this.act.id) continue;
+      const list = issuesByPatch.get(iss.patchId) ?? [];
+      list.push(iss);
+      issuesByPatch.set(iss.patchId, list);
+    }
+
+    return html`
+      <section class="card">
+        <div class="section-head">
+          <h2>
+            Output / Mix Patch (${this.effectiveOutputs.filter((e) => e.isActive).length} active)
+          </h2>
+          ${
+            this.canEdit
+              ? html`<div class="act-actions">
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    @click=${() => this.emit('sm-add-output')}
+                  >
+                    + Add Output
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    @click=${() => this.emit('sm-add-stereo-output')}
+                  >
+                    + Stereo Out
+                  </button>
+                </div>`
+              : ''
+          }
+        </div>
+
+        <datalist id="mixer-out-labels">
+          ${suggestedOutLabels.map((lbl) => html`<option value=${lbl}></option>`)}
+          <option value="Main L"></option>
+          <option value="Main R"></option>
+          <option value="Aux 1"></option>
+          <option value="Aux 2"></option>
+          <option value="Aux 3"></option>
+          <option value="Aux 4"></option>
+        </datalist>
+
+        ${
+          this.effectiveOutputs.length === 0
+            ? html`<div style="color:var(--sm-text-muted);font-size:0.88rem;padding:0.5rem 0">
+                No output buses patched
+                yet.${this.canEdit ? ' Add Main L/R, subs, wedges, or IEM mixes.' : ''}
+              </div>`
+            : html`<div
+                tabindex="0"
+                role="region"
+                aria-label="Output Patch Table"
+                class="table-wrap"
+              >
+                <table class="patch-table">
+                  <thead>
+                    <tr>
+                      <th class="col-ch" scope="col">Out</th>
+                      <th scope="col" style="min-width:130px">Bus / Mix</th>
+                      <th scope="col" style="min-width:160px">Console Output</th>
+                      <th scope="col" style="min-width:190px">Return Chain</th>
+                      <th scope="col" style="min-width:185px">Destination Gear</th>
+                      <th scope="col" style="width:74px">Len (ft)</th>
+                      <th scope="col" style="min-width:110px">Notes</th>
+                      ${this.canEdit ? html`<th scope="col" style="width:145px;text-align:right">Actions</th>` : ''}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${this.effectiveOutputs.map((eff) =>
+                      this.renderRow(
+                        eff,
+                        modelsById,
+                        mixers,
+                        returnBoxes,
+                        suggested,
+                        others,
+                        issuesByPatch.get(eff.patch.id) ?? [],
+                      ),
+                    )}
+                  </tbody>
+                </table>
+              </div>`
+        }
+      </section>
+    `;
+  }
+}
+
+if (!customElements.get('sm-event-patch-outputs')) {
+  customElements.define('sm-event-patch-outputs', SmEventPatchOutputs);
+}

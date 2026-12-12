@@ -1,0 +1,362 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * Stereo Input Pair (with structured shared-stand linking) and Act Create /
+ * Rename / Clone modal dialogs (`<sm-event-patch-modals>`).
+ */
+
+import {
+  formatStandTypeLabel,
+  MIC_STAND_TYPES,
+  type EventAct,
+  type EventPatchDevice,
+  type ItemModel,
+  type PatchChangeoverMode,
+  type PatchStandType,
+} from '@stagemanifest/core';
+import { baseControlStyles } from '@stagemanifest/ui';
+import { html, LitElement } from 'lit';
+import { eventPatchStyles } from './sm-event-patch-tab.css.js';
+
+/** Active dialog mode for `<sm-event-patch-modals>`. */
+export type PatchModalMode = 'none' | 'stereo-input' | 'act';
+
+/** Stereo Input Pair and Act create/clone/rename modal bundle (`<sm-event-patch-modals>`). */
+export class SmEventPatchModals extends LitElement {
+  public static override styles = [baseControlStyles, eventPatchStyles];
+
+  public static override properties = {
+    mode: { type: String },
+    editingAct: { attribute: false },
+    cloningAct: { attribute: false },
+    nextChannel: { type: Number },
+    devices: { attribute: false },
+    models: { attribute: false },
+    stName: { state: true },
+    stChannel: { state: true },
+    stModelId: { state: true },
+    stPhantom: { state: true },
+    stStandType: { state: true },
+    stStandNote: { state: true },
+    stShareStand: { state: true },
+    stEntryDeviceId: { state: true },
+    stEntryCh: { state: true },
+    stLengthFt: { state: true },
+    stChangeover: { state: true },
+    actName: { state: true },
+    actNotes: { state: true },
+  };
+
+  public mode: PatchModalMode = 'none';
+  public editingAct: EventAct | null = null;
+  public cloningAct: EventAct | null = null;
+  public nextChannel = 1;
+  public devices: readonly EventPatchDevice[] = [];
+  public models: readonly ItemModel[] = [];
+
+  private stName = '';
+  private stChannel = 1;
+  private stModelId = '';
+  private stPhantom = false;
+  private stStandType: PatchStandType = 'extra_tall';
+  private stStandNote = '';
+  private stShareStand = true;
+  private stEntryDeviceId = '';
+  private stEntryCh = '';
+  private stLengthFt = '25';
+  private stChangeover: PatchChangeoverMode = 'reusable';
+
+  private actName = '';
+  private actNotes = '';
+
+  protected override updated(changed: Map<string, unknown>): void {
+    if (changed.has('mode') || changed.has('editingAct') || changed.has('cloningAct')) {
+      if (this.mode === 'stereo-input') {
+        this.stName = '';
+        this.stChannel = this.nextChannel;
+        this.stModelId = '';
+        this.stPhantom = false;
+        this.stStandType = 'extra_tall';
+        this.stStandNote = '';
+        this.stShareStand = true;
+        this.stEntryDeviceId = this.devices[0]?.id ?? '';
+        this.stEntryCh = String(this.nextChannel);
+        this.stLengthFt = '25';
+        this.stChangeover = 'reusable';
+      } else if (this.mode === 'act') {
+        if (this.editingAct) {
+          this.actName = this.editingAct.name;
+          this.actNotes = this.editingAct.notes;
+        } else if (this.cloningAct) {
+          this.actName = `${this.cloningAct.name} (Copy)`;
+          this.actNotes = this.cloningAct.notes;
+        } else {
+          this.actName = '';
+          this.actNotes = '';
+        }
+      }
+    }
+  }
+
+  private close(): void {
+    this.dispatchEvent(new CustomEvent('sm-close', { bubbles: true, composed: true }));
+  }
+
+  private emitSave(name: string, detail: unknown): void {
+    this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
+  }
+
+  protected override render() {
+    const activeModels = this.models.filter((m) => m.archivedAt === null);
+    const actTitle = this.editingAct
+      ? 'Rename / Edit Act'
+      : this.cloningAct
+        ? `Clone "${this.cloningAct.name}"`
+        : 'Add Act / Set';
+
+    return html`
+      <sm-modal
+        heading="Add Stereo Input Pair (L + R)"
+        ?open=${this.mode === 'stereo-input'}
+        @sm-close=${() => this.close()}
+      >
+        <form
+          class="patch-stack"
+          @submit=${(e: Event) => {
+            e.preventDefault();
+            const dev = this.devices.find((d) => d.id === this.stEntryDeviceId) ?? null;
+            const chStart = Math.max(1, Math.trunc(Number(this.stChannel) || this.nextChannel));
+            const devCh = this.stEntryCh ? Math.max(1, Math.trunc(Number(this.stEntryCh))) : null;
+            this.emitSave('sm-save-stereo-input', {
+              sourceName: this.stName.trim() || 'Stereo Pair',
+              channelNumber: chStart,
+              gearModelId: this.stModelId || null,
+              phantom48v: this.stPhantom,
+              standType: this.stStandType,
+              standNote: this.stStandNote,
+              entryDeviceId: dev && dev.role !== 'mixer' ? dev.id : null,
+              entryChannel: dev && dev.role !== 'mixer' ? devCh : null,
+              mixerDeviceId: dev && dev.role === 'mixer' ? dev.id : null,
+              mixerChannel: dev && dev.role === 'mixer' ? devCh : null,
+              cableLengthFt: this.stLengthFt !== '' ? Number(this.stLengthFt) : null,
+              changeoverMode: this.stChangeover,
+              stereoPair: true,
+              shareStandForStereo: this.stShareStand && this.stStandType !== 'none',
+            });
+          }}
+        >
+          <div class="form-grid">
+            <div class="field-group">
+              <label for="st-name">Base Source Name *</label>
+              <input
+                id="st-name"
+                type="text"
+                required
+                placeholder="e.g. Orchestra Main, Keys, OH"
+                .value=${this.stName}
+                @input=${(e: Event) => (this.stName = (e.target as HTMLInputElement).value)}
+              />
+            </div>
+            <div class="field-group">
+              <label for="st-ch">Starting Channel (L / R)</label>
+              <input
+                id="st-ch"
+                type="number"
+                min="1"
+                .value=${String(this.stChannel)}
+                @input=${(e: Event) => (this.stChannel = Number((e.target as HTMLInputElement).value))}
+              />
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label>Mic / DI Model (applied to both L and R)</label>
+            <sm-model-picker
+              .models=${activeModels}
+              .value=${this.stModelId}
+              placeholder="Search mic or stereo DI…"
+              @sm-change=${(e: CustomEvent<{ value: string }>) => {
+                this.stModelId = e.detail.value;
+                const mod = activeModels.find((m) => m.id === e.detail.value);
+                if (mod?.specs.phantomPowerRequired !== undefined) {
+                  this.stPhantom = mod.specs.phantomPowerRequired;
+                }
+              }}
+            ></sm-model-picker>
+          </div>
+
+          <div class="form-grid">
+            <div class="field-group">
+              <label for="st-stand">Stand Type</label>
+              <select
+                id="st-stand"
+                .value=${this.stStandType}
+                @change=${(e: Event) => {
+                  this.stStandType = (e.target as HTMLSelectElement).value as PatchStandType;
+                }}
+              >
+                <option value="none">${formatStandTypeLabel('none')}</option>
+                ${MIC_STAND_TYPES.map(
+                  (st) =>
+                    html`<option value=${st} ?selected=${this.stStandType === st}>
+                      ${formatStandTypeLabel(st)}
+                    </option>`,
+                )}
+                <option value="custom">${formatStandTypeLabel('custom')}</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="st-stand-note">Stand / Mount Note</label>
+              <input
+                id="st-stand-note"
+                type="text"
+                placeholder="e.g. K&M Stereo Bar, O2X Dual Boom"
+                .value=${this.stStandNote}
+                @input=${(e: Event) => (this.stStandNote = (e.target as HTMLInputElement).value)}
+              />
+            </div>
+          </div>
+
+          <div style="display:flex;gap:1.2rem;flex-wrap:wrap;align-items:center">
+            <label style="display:inline-flex;align-items:center;gap:0.4rem;font-size:0.86rem">
+              <input
+                type="checkbox"
+                .checked=${this.stShareStand}
+                ?disabled=${this.stStandType === 'none'}
+                @change=${(e: Event) => (this.stShareStand = (e.target as HTMLInputElement).checked)}
+              />
+              Share single stand (stereo bar / dual boom — R links to L)
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:0.4rem;font-size:0.86rem">
+              <input
+                type="checkbox"
+                .checked=${this.stPhantom}
+                @change=${(e: Event) => (this.stPhantom = (e.target as HTMLInputElement).checked)}
+              />
+              48V Phantom Power
+            </label>
+          </div>
+
+          <div class="form-grid">
+            ${
+              this.devices.length > 0
+                ? html`
+                    <div class="field-group">
+                      <label for="st-dev">Stage / Mixer Device</label>
+                      <select
+                        id="st-dev"
+                        .value=${this.stEntryDeviceId}
+                        @change=${(e: Event) => {
+                          this.stEntryDeviceId = (e.target as HTMLSelectElement).value;
+                        }}
+                      >
+                        <option value="">— Direct / Unrouted —</option>
+                        ${this.devices.map(
+                          (d) =>
+                            html`<option value=${d.id} ?selected=${this.stEntryDeviceId === d.id}>
+                              ${d.label} (${d.role})
+                            </option>`,
+                        )}
+                      </select>
+                    </div>
+                    <div class="field-group">
+                      <label for="st-dev-ch">Start Device Ch (L / R)</label>
+                      <input
+                        id="st-dev-ch"
+                        type="number"
+                        min="1"
+                        .value=${this.stEntryCh}
+                        ?disabled=${!this.stEntryDeviceId}
+                        @input=${(e: Event) =>
+                          (this.stEntryCh = (e.target as HTMLInputElement).value)}
+                      />
+                    </div>
+                  `
+                : ''
+            }
+            <div class="field-group">
+              <label for="st-len">Cable Length Each (ft)</label>
+              <input
+                id="st-len"
+                type="number"
+                min="0"
+                step="5"
+                .value=${this.stLengthFt}
+                @input=${(e: Event) => (this.stLengthFt = (e.target as HTMLInputElement).value)}
+              />
+            </div>
+            <div class="field-group">
+              <label for="st-mode">Changeover Mode</label>
+              <select
+                id="st-mode"
+                .value=${this.stChangeover}
+                @change=${(e: Event) => {
+                  this.stChangeover = (e.target as HTMLSelectElement).value as PatchChangeoverMode;
+                }}
+              >
+                <option value="reusable">Reusable Across Acts</option>
+                <option value="shared_house">Shared House (Locked)</option>
+                <option value="dedicated_prewired">Dedicated Pre-Wired</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="toolbar-row" style="justify-content:flex-end">
+            <button type="button" class="btn btn-sm" @click=${() => this.close()}>Cancel</button>
+            <button type="submit" class="btn btn-primary btn-sm" ?disabled=${!this.stName.trim()}>
+              Add L &amp; R Channels
+            </button>
+          </div>
+        </form>
+      </sm-modal>
+
+      <sm-modal heading=${actTitle} ?open=${this.mode === 'act'} @sm-close=${() => this.close()}>
+        <form
+          class="patch-stack"
+          @submit=${(e: Event) => {
+            e.preventDefault();
+            if (!this.actName.trim()) return;
+            this.emitSave('sm-save-act', {
+              editingActId: this.editingAct?.id ?? null,
+              cloningActId: this.cloningAct?.id ?? null,
+              body: { name: this.actName.trim(), notes: this.actNotes },
+            });
+          }}
+        >
+          <div class="field-group">
+            <label for="act-name">Act / Set Name *</label>
+            <input
+              id="act-name"
+              type="text"
+              required
+              placeholder="e.g. Act 1: Opener, Headliner, String Quartet"
+              .value=${this.actName}
+              @input=${(e: Event) => (this.actName = (e.target as HTMLInputElement).value)}
+            />
+          </div>
+          <div class="field-group">
+            <label for="act-notes">Notes</label>
+            <input
+              id="act-notes"
+              type="text"
+              placeholder="Changeover notes or stage plot info"
+              .value=${this.actNotes}
+              @input=${(e: Event) => (this.actNotes = (e.target as HTMLInputElement).value)}
+            />
+          </div>
+          <div class="toolbar-row" style="justify-content:flex-end">
+            <button type="button" class="btn btn-sm" @click=${() => this.close()}>Cancel</button>
+            <button type="submit" class="btn btn-primary btn-sm" ?disabled=${!this.actName.trim()}>
+              ${this.editingAct ? 'Save Act' : this.cloningAct ? 'Clone Act' : 'Add Act'}
+            </button>
+          </div>
+        </form>
+      </sm-modal>
+    `;
+  }
+}
+
+if (!customElements.get('sm-event-patch-modals')) {
+  customElements.define('sm-event-patch-modals', SmEventPatchModals);
+}

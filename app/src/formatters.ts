@@ -8,6 +8,7 @@
 
 import {
   CATEGORY_SPEC_SCHEMAS,
+  formatStandTypeLabel,
   type ConnectorGender,
   type EventKind,
   type EventStatus,
@@ -421,6 +422,7 @@ export function formatSpecValue(fieldKey: string, val: unknown): string {
   if (Array.isArray(val)) return val.map((item) => formatSpecValue(fieldKey, item)).join(', ');
   if (typeof val === 'boolean') return val ? 'Yes' : 'No';
   const str = String(val);
+  if (fieldKey === 'standType') return formatStandTypeLabel(str);
   return SPEC_ENUM_LABELS[fieldKey]?.[str] ?? str;
 }
 

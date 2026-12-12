@@ -16,6 +16,9 @@ export const packSheetStyles = css`
       color: #000000;
       background: #ffffff;
     }
+    :host([hidden]) {
+      display: none !important;
+    }
   }
   .meta-grid {
     display: grid;

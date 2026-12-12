@@ -6,8 +6,17 @@
  * Overrides panel (`<sm-event-readiness-panel>`) for the Event Plan tab.
  */
 
-import type { EventConflict, EventReadinessReport } from '@stagemanifest/core';
-import type { AppStateSnapshot, AppStateStore, EventDetailResponse } from '@stagemanifest/state';
+import {
+  getRequirementLabel,
+  type EventConflict,
+  type EventReadinessReport,
+} from '@stagemanifest/core';
+import type {
+  AppStateSnapshot,
+  AppStateStore,
+  EventDetailResponse,
+  EventReadinessPatchSummary,
+} from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
 import { formatDateTime } from '../formatters.js';
@@ -57,6 +66,7 @@ export class SmEventReadinessPanel extends LitElement {
     state: { attribute: false },
     detail: { attribute: false },
     readiness: { attribute: false },
+    patchSummary: { attribute: false },
     conflicts: { attribute: false },
     isAdmin: { type: Boolean },
   };
@@ -65,6 +75,7 @@ export class SmEventReadinessPanel extends LitElement {
   public state!: AppStateSnapshot;
   public detail!: EventDetailResponse;
   public readiness: EventReadinessReport | null = null;
+  public patchSummary: EventReadinessPatchSummary | null = null;
   public conflicts: readonly EventConflict[] = [];
   public isAdmin = false;
 
@@ -113,6 +124,49 @@ export class SmEventReadinessPanel extends LitElement {
                 : ''
             }
           </div>
+          ${
+            !s.offlineMode && this.patchSummary && this.patchSummary.supersededCableKinds.length > 0
+              ? html`<div
+                  class="item-row"
+                  style="background:color-mix(in srgb, var(--sm-accent) 7%, var(--sm-surface));border-radius:6px;margin-bottom:0.5rem"
+                >
+                  <div style="min-width:0;flex:1">
+                    <strong>Length-Verified in Patch List</strong>
+                    <div style="font-size:0.8rem;color:var(--sm-text-muted);margin-top:0.15rem">
+                      ${this.patchSummary.supersededCableKinds
+                        .map((k) => getRequirementLabel(k))
+                        .join(', ')}
+                      (${this.patchSummary.totalCableRuns}
+                      run${this.patchSummary.totalCableRuns === 1 ? '' : 's'}) are verified by exact
+                      connector &amp; length in the Patch List (not double-counted here).
+                    </div>
+                  </div>
+                  <div style="display:flex;flex-direction:column;align-items:flex-end;gap:0.3rem">
+                    <span
+                      class="badge ${this.patchSummary.errorCount > 0 ? 'badge-danger' : this.patchSummary.warningCount > 0 ? 'badge-warn' : 'badge-ok'}"
+                    >
+                      ${
+                        this.patchSummary.errorCount > 0
+                          ? `${this.patchSummary.errorCount} err`
+                          : this.patchSummary.warningCount > 0
+                            ? `${this.patchSummary.warningCount} warn`
+                            : 'Verified'
+                      }
+                    </span>
+                    <button
+                      type="button"
+                      class="btn btn-sm no-print"
+                      @click=${() =>
+                        this.dispatchEvent(
+                          new CustomEvent('sm-open-patch-tab', { bubbles: true, composed: true }),
+                        )}
+                    >
+                      Open Patch List →
+                    </button>
+                  </div>
+                </div>`
+              : ''
+          }
           ${
             s.offlineMode
               ? html`<div style="color:var(--sm-text-muted);font-size:0.88rem">
