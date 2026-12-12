@@ -83,9 +83,34 @@ export function registerEventAssignmentRoutes(router: Router): void {
     const now = new Date().toISOString();
     const assignment = ctx.db.transaction(() => {
       let targetItemId = body.eventItemId;
-      if (!targetItemId) {
+      if (targetItemId) {
+        const explicitItem = ctx.db.get<EventItemRow>(
+          'SELECT * FROM event_items WHERE id = ? AND event_id = ?',
+          targetItemId,
+          ev.id,
+        );
+        if (!explicitItem) {
+          throw new HttpError(404, 'not_found', 'Event item not found on this event.');
+        }
+        if (explicitItem.source === 'container_child') {
+          throw new HttpError(
+            409,
+            'container_child_item',
+            'Cannot bind directly to a container child item.',
+          );
+        }
+        if (explicitItem.model_id !== unit.model_id) {
+          throw new HttpError(
+            400,
+            'model_mismatch',
+            'Assigned unit does not belong to the specified event item model.',
+          );
+        }
+      } else {
         const matchingItems = ctx.db.all<EventItemRow>(
-          'SELECT * FROM event_items WHERE event_id = ? AND model_id = ? ORDER BY created_at ASC',
+          `SELECT * FROM event_items
+           WHERE event_id = ? AND model_id = ? AND source != 'container_child'
+           ORDER BY created_at ASC`,
           ev.id,
           unit.model_id,
         );

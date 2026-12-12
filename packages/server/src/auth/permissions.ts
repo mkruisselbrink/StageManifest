@@ -126,7 +126,11 @@ export function authorize(action: AuthAction, principal: AuthPrincipal): boolean
   return true;
 }
 
-/** Returns `true` if `principal` is permitted to see financial cost fields. */
+/**
+ * Returns `true` if `principal` is permitted to see financial cost fields,
+ * order/purchase metadata, sensitive activity diffs, and receipt attachments.
+ * Respects Bearer token scopes via `authorize('valuation:read', principal)`.
+ */
 export function canViewCosts(principal: AuthPrincipal): boolean {
-  return principal.role === 'admin';
+  return authorize('valuation:read', principal);
 }

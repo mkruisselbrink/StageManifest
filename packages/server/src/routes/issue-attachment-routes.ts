@@ -354,24 +354,34 @@ export function registerIssueAndAttachmentRoutes(router: Router): void {
   router.get('/api/activity', (ctx) => {
     const principal = requireAuth(ctx, 'catalog:read');
     const includeCosts = canViewCosts(principal);
+    const canSeeImportDumps = authorize('admin:manage', principal);
     const entityType = ctx.url.searchParams.get('entityType');
     const entityId = ctx.url.searchParams.get('entityId');
     const limit = Math.min(200, Math.max(1, Number(ctx.url.searchParams.get('limit') ?? 50)));
 
-    let rows: ActivityLogRow[];
+    const clauses: string[] = [];
+    const params: Array<string | number> = [];
     if (entityType && entityId) {
-      rows = ctx.db.all<ActivityLogRow>(
-        'SELECT * FROM activity_logs WHERE entity_type = ? AND entity_id = ? ORDER BY created_at DESC LIMIT ?',
-        entityType,
-        entityId,
-        limit,
-      );
-    } else {
-      rows = ctx.db.all<ActivityLogRow>(
-        'SELECT * FROM activity_logs ORDER BY created_at DESC LIMIT ?',
-        limit,
+      clauses.push('entity_type = ? AND entity_id = ?');
+      params.push(entityType, entityId);
+    }
+    if (!includeCosts) {
+      clauses.push(
+        "NOT (action IN ('attachment_uploaded', 'attachment_deleted') AND json_extract(details_json, '$.kind') = 'receipt')",
       );
     }
+    if (!canSeeImportDumps) {
+      clauses.push(
+        "NOT (action IN ('attachment_uploaded', 'attachment_deleted') AND json_extract(details_json, '$.kind') = 'import_dump')",
+      );
+    }
+    const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+    params.push(limit);
+
+    const rows = ctx.db.all<ActivityLogRow>(
+      `SELECT * FROM activity_logs ${whereSql} ORDER BY created_at DESC LIMIT ?`,
+      ...params,
+    );
     sendJson(ctx.res, 200, { activity: rows.map((r) => mapActivityLogRow(r, includeCosts)) });
   });
 

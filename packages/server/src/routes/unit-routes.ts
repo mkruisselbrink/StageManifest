@@ -355,7 +355,8 @@ export function registerUnitRoutes(router: Router): void {
       existing.id,
     );
     const overrides = ctx.db.get<{ c: number }>(
-      'SELECT COUNT(*) AS c FROM event_container_overrides WHERE target_unit_id = ?',
+      'SELECT COUNT(*) AS c FROM event_container_overrides WHERE target_unit_id = ? OR replacement_unit_id = ?',
+      existing.id,
       existing.id,
     );
     if (

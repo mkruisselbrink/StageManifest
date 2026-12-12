@@ -205,4 +205,36 @@ describe('@stagemanifest/state', () => {
     expect(snap.events.map((e) => e.id)).toEqual(['ev-pinned']);
     expect(snap.models[0]!.defaultReplacementCostCents).toBeNull();
   });
+
+  it('does not log out user on 401 invalid_credentials from password change', async () => {
+    let unauthorizedCount = 0;
+    const mockFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/auth/password')) {
+        return new Response(
+          JSON.stringify({
+            error: { code: 'invalid_credentials', message: 'Current password is incorrect.' },
+          }),
+          { status: 401, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return new Response(
+        JSON.stringify({ error: { code: 'unauthenticated', message: 'Expired' } }),
+        { status: 401, headers: { 'content-type': 'application/json' } },
+      );
+    };
+    const client = new StageManifestClient({
+      fetchImpl: mockFetch,
+      onUnauthorized: () => {
+        unauthorizedCount++;
+      },
+    });
+    await expect(client.changePassword('wrong', 'new-pass-123')).rejects.toThrow(
+      'Current password is incorrect.',
+    );
+    expect(unauthorizedCount).toBe(0);
+
+    await expect(client.getMe()).rejects.toThrow('Expired');
+    expect(unauthorizedCount).toBe(1);
+  });
 });

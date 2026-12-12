@@ -127,6 +127,7 @@ export function evaluateEventConflicts(input: EvaluateEventConflictsInput): Even
   const modelIntervals = new Map<string, DemandInterval[]>();
   const targetLooseBulkDemand = new Map<string, number>();
   const targetBoundUnits = new Map<string, EventUnitAssignment | null>();
+  const consumedRepairUnitIds = new Set<string>();
 
   for (const ev of overlappingEvents) {
     const win = eventWindowById.get(ev.id)!;
@@ -186,11 +187,20 @@ export function evaluateEventConflicts(input: EvaluateEventConflictsInput): Even
 
     // Repair events taking needs_repair / blocking-issue units do not consume healthy stock supply.
     if (ev.eventKind === 'repair') {
+      const overlapsTarget = windowsOverlap(
+        targetWin.start,
+        targetWin.effectiveEnd,
+        win.start,
+        win.effectiveEnd,
+      );
       for (const uid of unitIds) {
         const u = unitsById.get(uid);
         if (u && !isUnitHealthy(u) && u.status !== 'missing' && u.status !== 'retired') {
           const cur = demandByModel.get(u.modelId) ?? 0;
-          if (cur > 0) demandByModel.set(u.modelId, cur - 1);
+          if (cur > 0) {
+            demandByModel.set(u.modelId, cur - 1);
+            if (overlapsTarget) consumedRepairUnitIds.add(uid);
+          }
         }
       }
     }
@@ -202,6 +212,7 @@ export function evaluateEventConflicts(input: EvaluateEventConflictsInput): Even
     }
 
     for (const [modelId, quantity] of demandByModel.entries()) {
+      if (quantity <= 0) continue;
       const list = modelIntervals.get(modelId) ?? [];
       list.push({ eventId: ev.id, start: win.start, end: win.effectiveEnd, quantity });
       modelIntervals.set(modelId, list);
@@ -277,7 +288,12 @@ export function evaluateEventConflicts(input: EvaluateEventConflictsInput): Even
       for (const u of input.units) {
         if (u.modelId !== modelId) continue;
         if (isTargetRepair) {
-          if (u.status === 'available' || u.status === 'needs_repair') supply++;
+          if (
+            !consumedRepairUnitIds.has(u.id) &&
+            (u.status === 'available' || u.status === 'needs_repair')
+          ) {
+            supply++;
+          }
         } else if (isUnitHealthy(u)) {
           supply++;
         }
@@ -300,6 +316,7 @@ export function evaluateEventConflicts(input: EvaluateEventConflictsInput): Even
       if (otherEventIds.length === 0 && model.trackingMode === 'serialized') {
         const unavailable = input.units.filter((u) => {
           if (u.modelId !== modelId || u.status === 'retired') return false;
+          if (isTargetRepair) return u.status === 'missing';
           const hasBlocking = (openIssuesByUnit.get(u.id) ?? []).some(
             (iss) => iss.severity === 'blocking',
           );

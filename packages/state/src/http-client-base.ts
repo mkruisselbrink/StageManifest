@@ -122,10 +122,6 @@ export class ApiTransportBase {
       body: fetchBody,
     });
 
-    if (res.status === 401 && this.onUnauthorized) {
-      this.onUnauthorized();
-    }
-
     if (res.status === 204) {
       return undefined as T;
     }
@@ -143,9 +139,13 @@ export class ApiTransportBase {
     if (!res.ok) {
       const errObj = (parsed as { error?: { code?: string; message?: string; details?: unknown } })
         .error;
+      const errCode = errObj?.code ?? `http_${res.status}`;
+      if (res.status === 401 && errCode !== 'invalid_credentials' && this.onUnauthorized) {
+        this.onUnauthorized();
+      }
       throw new ApiError(
         res.status,
-        errObj?.code ?? `http_${res.status}`,
+        errCode,
         errObj?.message ?? res.statusText ?? 'Request failed',
         errObj?.details,
       );

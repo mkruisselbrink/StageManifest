@@ -444,5 +444,32 @@ describe('evaluateEventConflicts', () => {
 
     const gigConflicts = evaluateEventConflicts({ ...baseInput, targetEventId: 'ev-gig' });
     expect(gigConflicts).toEqual([]);
+
+    // Zero-demand repair event overlapping an overbooked gig must not emit false Overbooked on itself
+    const overbookedGigInput = {
+      ...baseInput,
+      eventItems: baseInput.eventItems.map((it) =>
+        it.id === 'ei-gig' ? { ...it, quantity: 2 } : it,
+      ),
+    };
+    expect(evaluateEventConflicts({ ...overbookedGigInput, targetEventId: 'ev-rep' })).toEqual([]);
+    expect(
+      evaluateEventConflicts({ ...overbookedGigInput, targetEventId: 'ev-gig' }).some(
+        (c) => c.kind === 'model_stock_shortfall',
+      ),
+    ).toBe(true);
+
+    // Bound needs_repair unit must not be double-counted in supply when repair event requests more units than exist
+    const oversizedRepairInput = {
+      ...baseInput,
+      units: [u2],
+      events: [evRepair],
+      eventItems: [{ ...baseInput.eventItems[0]!, quantity: 2 }],
+    };
+    const oversizedConflicts = evaluateEventConflicts({
+      ...oversizedRepairInput,
+      targetEventId: 'ev-rep',
+    });
+    expect(oversizedConflicts.some((c) => c.kind === 'model_stock_shortfall')).toBe(true);
   });
 });
