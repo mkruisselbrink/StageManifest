@@ -100,26 +100,33 @@ export function persistMaterializedSnapshot(
 }
 
 /**
- * Collects a container unit ID plus all recursive child unit IDs inside it,
- * unioning live `asset_units.parent_unit_id` links with materialized
- * `event_unit_assignments.pack_container_unit_id` snapshot links on `eventId`.
+ * Collects a container unit ID plus all recursive child unit IDs materialized
+ * under it on `eventId` via `event_unit_assignments.pack_container_unit_id`
+ * (falling back to live `asset_units.parent_unit_id` only for legacy unlinked
+ * `container_child` rows with `pack_container_unit_id IS NULL`).
  */
 function collectSubtreeUnitIds(db: DatabaseAdapter, rootUnitId: string, eventId: string): string[] {
   const ids: string[] = [rootUnitId];
   const seen = new Set<string>(ids);
   for (let i = 0; i < ids.length; i++) {
     const parentId = ids[i]!;
-    const liveKids = db.all<{ id: string }>(
-      'SELECT id FROM asset_units WHERE parent_unit_id = ?',
-      parentId,
-    );
     const snapKids = db.all<{ id: string }>(
       `SELECT unit_id AS id FROM event_unit_assignments
        WHERE event_id = ? AND pack_container_unit_id = ? AND binding_mode = 'container_child'`,
       eventId,
       parentId,
     );
-    for (const kid of [...liveKids, ...snapKids]) {
+    const legacyUnlinkedKids = db.all<{ id: string }>(
+      `SELECT u.id FROM asset_units u
+       JOIN event_unit_assignments a ON a.unit_id = u.id
+       WHERE u.parent_unit_id = ?
+         AND a.event_id = ?
+         AND a.binding_mode = 'container_child'
+         AND a.pack_container_unit_id IS NULL`,
+      parentId,
+      eventId,
+    );
+    for (const kid of [...snapKids, ...legacyUnlinkedKids]) {
       if (!seen.has(kid.id)) {
         seen.add(kid.id);
         ids.push(kid.id);

@@ -435,4 +435,74 @@ describe('expandPlannedEventContainers & idempotent materializeEventPackSnapshot
       { id: snap1.newEventItems[0]!.id, quantity: 2 },
     ]);
   });
+
+  it('does not steal parentEventItemId when both parent and child container are explicitly pinned', () => {
+    const r1 = makeUnit('u-r1', 'm-rack');
+    const sub = makeUnit('u-sub', 'm-case', { parentUnitId: 'u-r1', mountKind: 'stored' });
+    const mic = makeUnit('u-mic', 'm-mic', { parentUnitId: 'u-sub', mountKind: 'stored' });
+    const exp = expandPlannedEventContainers({
+      eventId: 'ev-1',
+      eventItems: [
+        {
+          id: 'ei-r1',
+          eventId: 'ev-1',
+          modelId: 'm-rack',
+          quantity: 1,
+          packedQuantity: 0,
+          returnedQuantity: 0,
+          packContainerUnitId: null,
+          source: 'manual',
+          parentEventItemId: null,
+          sourceBulkStockId: null,
+          notes: '',
+          createdAt: '2026-06-01T00:00:00.000Z',
+        },
+        {
+          id: 'ei-sub',
+          eventId: 'ev-1',
+          modelId: 'm-case',
+          quantity: 1,
+          packedQuantity: 0,
+          returnedQuantity: 0,
+          packContainerUnitId: null,
+          source: 'manual',
+          parentEventItemId: null,
+          sourceBulkStockId: null,
+          notes: '',
+          createdAt: '2026-06-01T00:00:00.000Z',
+        },
+      ],
+      assignments: [
+        {
+          id: 'a-r1',
+          eventId: 'ev-1',
+          eventItemId: 'ei-r1',
+          unitId: 'u-r1',
+          bindingMode: 'pinned',
+          packContainerUnitId: null,
+          overrideBlockingIssue: false,
+          packedAt: null,
+          returnedAt: null,
+        },
+        {
+          id: 'a-sub',
+          eventId: 'ev-1',
+          eventItemId: 'ei-sub',
+          unitId: 'u-sub',
+          bindingMode: 'pinned',
+          packContainerUnitId: null,
+          overrideBlockingIssue: false,
+          packedAt: null,
+          returnedAt: null,
+        },
+      ],
+      overrides: [],
+      units: [r1, sub, mic],
+      bulkStock: [],
+    });
+    expect(exp.childUnits).toHaveLength(1);
+    expect(exp.childUnits[0]!.unit.id).toBe('u-mic');
+    expect(exp.childUnits[0]!.parentEventItemId).toBe('ei-sub');
+    expect(exp.childUnits[0]!.packContainerUnitId).toBe('u-sub');
+  });
 });

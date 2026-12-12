@@ -94,7 +94,11 @@ export function expandPlannedEventContainers(
     }
   }
 
-  const alreadyAssignedUnitIds = new Set<string>(input.assignments.map((a) => a.unitId));
+  const eventAssignments = input.assignments.filter((a) => a.eventId === input.eventId);
+  const alreadyAssignedUnitIds = new Set<string>(eventAssignments.map((a) => a.unitId));
+  const explicitlyAssignedUnitIds = new Set<string>(
+    eventAssignments.filter((a) => a.bindingMode !== 'container_child').map((a) => a.unitId),
+  );
   const alreadyMaterializedBulkIds = new Set<string>(
     input.eventItems
       .filter((item) => item.source === 'container_child' && item.sourceBulkStockId !== null)
@@ -127,8 +131,12 @@ export function expandPlannedEventContainers(
         });
       }
 
-      // Recurse into nested containers (using effective unit if swapped).
-      walkContainer(effectiveUnit.id, rootEventItemId);
+      // Recurse into nested containers unless the child is independently assigned
+      // on this event (in which case the outer assignment loop walks it under its
+      // own `eventItemId` without stealing `parentEventItemId`).
+      if (!explicitlyAssignedUnitIds.has(effectiveUnit.id)) {
+        walkContainer(effectiveUnit.id, rootEventItemId);
+      }
     }
 
     for (const pool of bulkByContainer.get(containerUnitId) ?? []) {

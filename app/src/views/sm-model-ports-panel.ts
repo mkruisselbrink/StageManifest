@@ -249,6 +249,7 @@ export class SmModelPortsPanel extends LitElement {
                     >
                       <input
                         class="input"
+                        aria-label="Custom attribute name"
                         placeholder="Attribute name"
                         .value=${this.newCustomKey}
                         @input=${(e: Event) =>
@@ -256,6 +257,7 @@ export class SmModelPortsPanel extends LitElement {
                       />
                       <input
                         class="input"
+                        aria-label="Custom attribute value"
                         placeholder="Value"
                         .value=${this.newCustomVal}
                         @input=${(e: Event) =>
