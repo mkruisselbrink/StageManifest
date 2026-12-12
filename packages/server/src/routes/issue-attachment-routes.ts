@@ -15,26 +15,22 @@ import {
   type AttachmentEntityType,
   type AttachmentKind,
 } from '@stagemanifest/core';
+import { and, asc, count, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { authorize, canViewCosts } from '../auth/permissions.js';
-import { recordActivity, requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
 import {
-  mapActivityLogRow,
-  mapAssetUnitRow,
-  mapAttachmentRow,
-  mapEventContainerOverrideRow,
-  mapEventItemRow,
-  mapEventRow,
-  mapEventUnitAssignmentRow,
-  mapUnitIssueRow,
-  type ActivityLogRow,
-  type AssetUnitRow,
-  type AttachmentRow,
-  type EventContainerOverrideRow,
-  type EventItemRow,
-  type EventRow,
-  type EventUnitAssignmentRow,
-  type UnitIssueRow,
-} from '../http/mappers.js';
+  activityLogs,
+  assetUnits,
+  attachments,
+  eventContainerOverrides,
+  eventItems,
+  events,
+  eventUnitAssignments,
+  externalRefs,
+  itemModels,
+  unitIssues,
+} from '../db/schema.js';
+import { recordActivity, requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
+import { redactActivityLog } from '../http/mappers.js';
 import { HttpError, readRawBody, type AppContext, type AppHono } from '../http/router.js';
 import { CreateIssueSchema, PatchIssueSchema } from '../http/schemas-catalog.js';
 import { readValidatedJsonBody } from '../http/validation.js';
@@ -72,9 +68,20 @@ async function handleAttachmentUpload(
   const db = c.get('db');
   const config = c.get('config');
 
-  const table =
-    entityType === 'model' ? 'item_models' : entityType === 'unit' ? 'asset_units' : 'events';
-  const exists = db.get<{ id: string }>(`SELECT id FROM ${table} WHERE id = ?`, entityId);
+  const exists =
+    entityType === 'model'
+      ? db.orm
+          .select({ id: itemModels.id })
+          .from(itemModels)
+          .where(eq(itemModels.id, entityId))
+          .get()
+      : entityType === 'unit'
+        ? db.orm
+            .select({ id: assetUnits.id })
+            .from(assetUnits)
+            .where(eq(assetUnits.id, entityId))
+            .get()
+        : db.orm.select({ id: events.id }).from(events).where(eq(events.id, entityId)).get();
   if (!exists) throw new HttpError(404, 'not_found', `${entityType} not found.`);
 
   const filename = c.req.query('filename') ?? 'upload.bin';
@@ -102,11 +109,13 @@ async function handleAttachmentUpload(
   });
 
   if (entityType === 'model' && kind === 'photo') {
-    db.run(
-      'UPDATE item_models SET image_attachment_id = COALESCE(image_attachment_id, ?) WHERE id = ?',
-      attachment.id,
-      entityId,
-    );
+    db.orm
+      .update(itemModels)
+      .set({
+        imageAttachmentId: sql`COALESCE(${itemModels.imageAttachmentId}, ${attachment.id})`,
+      })
+      .where(eq(itemModels.id, entityId))
+      .run();
   }
 
   recordActivity(db, {
@@ -127,25 +136,24 @@ export function registerIssueAndAttachmentRoutes(app: AppHono): void {
     const db = c.get('db');
     const status = c.req.query('status') ?? null;
     const unitId = c.req.query('unitId') ?? null;
-    let rows = db
-      .all<UnitIssueRow>('SELECT * FROM unit_issues ORDER BY created_at DESC')
-      .map(mapUnitIssueRow);
+    let rows = db.orm.select().from(unitIssues).orderBy(desc(unitIssues.createdAt)).all();
     if (status) rows = rows.filter((r) => r.status === status);
     if (unitId) rows = rows.filter((r) => r.unitId === unitId);
 
-    const activeEventLinks = db.all<{
-      unit_id: string;
-      event_id: string;
-      event_name: string;
-      start_at: string;
-      status: string;
-    }>(
-      `SELECT DISTINCT a.unit_id, e.id AS event_id, e.name AS event_name, e.start_at, e.status
-       FROM event_unit_assignments a
-       JOIN events e ON e.id = a.event_id
-       WHERE e.status IN ('planned', 'packing', 'packed', 'on_site')
-       ORDER BY e.start_at ASC`,
-    );
+    const activeEventLinks = db.orm
+      .selectDistinct({
+        unitId: eventUnitAssignments.unitId,
+        eventId: events.id,
+        eventName: events.name,
+        startAt: events.startAt,
+        status: events.status,
+      })
+      .from(eventUnitAssignments)
+      .innerJoin(events, eq(events.id, eventUnitAssignments.eventId))
+      .where(inArray(events.status, ['planned', 'packing', 'packed', 'on_site']))
+      .orderBy(asc(events.startAt))
+      .all();
+
     const affectedEventsByUnitId: Record<
       string,
       Array<{ id: string; name: string; startAt: string; status: string }>
@@ -161,27 +169,25 @@ export function registerIssueAndAttachmentRoutes(app: AppHono): void {
       }
     };
     for (const row of activeEventLinks) {
-      addAffected(row.unit_id, {
-        id: row.event_id,
-        name: row.event_name,
-        startAt: row.start_at,
+      addAffected(row.unitId, {
+        id: row.eventId,
+        name: row.eventName,
+        startAt: row.startAt,
         status: row.status,
       });
     }
-    const plannedEvents = db
-      .all<EventRow>("SELECT * FROM events WHERE status = 'planned' ORDER BY start_at ASC")
-      .map(mapEventRow);
+
+    const plannedEvents = db.orm
+      .select()
+      .from(events)
+      .where(eq(events.status, 'planned'))
+      .orderBy(asc(events.startAt))
+      .all();
     if (plannedEvents.length > 0) {
-      const allUnits = db
-        .all<AssetUnitRow>('SELECT * FROM asset_units')
-        .map((u) => mapAssetUnitRow(u, false));
-      const allItems = db.all<EventItemRow>('SELECT * FROM event_items').map(mapEventItemRow);
-      const allAssigns = db
-        .all<EventUnitAssignmentRow>('SELECT * FROM event_unit_assignments')
-        .map(mapEventUnitAssignmentRow);
-      const allOverrides = db
-        .all<EventContainerOverrideRow>('SELECT * FROM event_container_overrides')
-        .map(mapEventContainerOverrideRow);
+      const allUnits = db.orm.select().from(assetUnits).all();
+      const allItems = db.orm.select().from(eventItems).all();
+      const allAssigns = db.orm.select().from(eventUnitAssignments).all();
+      const allOverrides = db.orm.select().from(eventContainerOverrides).all();
       for (const ev of plannedEvents) {
         const exp = expandPlannedEventContainers({
           eventId: ev.id,
@@ -213,25 +219,26 @@ export function registerIssueAndAttachmentRoutes(app: AppHono): void {
     const now = new Date().toISOString();
     const severity = body.severity;
 
-    db.transaction(() => {
-      db.run(
-        `INSERT INTO unit_issues
-         (id, unit_id, title, description, severity, status, reported_event_id, created_at)
-         VALUES (?, ?, ?, ?, ?, 'open', ?, ?)`,
-        id,
-        body.unitId,
-        body.title,
-        body.description,
-        severity,
-        body.reportedEventId ?? null,
-        now,
-      );
+    const issue = db.orm.transaction((tx) => {
+      const created = tx
+        .insert(unitIssues)
+        .values({
+          id,
+          unitId: body.unitId,
+          title: body.title,
+          description: body.description,
+          severity,
+          status: 'open',
+          reportedEventId: body.reportedEventId ?? null,
+          createdAt: now,
+        })
+        .returning()
+        .get()!;
       if (body.markNeedsRepair || severity === 'blocking') {
-        db.run(
-          "UPDATE asset_units SET status = 'needs_repair', updated_at = ? WHERE id = ? AND status = 'available'",
-          now,
-          body.unitId,
-        );
+        tx.update(assetUnits)
+          .set({ status: 'needs_repair', updatedAt: now })
+          .where(and(eq(assetUnits.id, body.unitId), eq(assetUnits.status, 'available')))
+          .run();
       }
       recordActivity(db, {
         entityType: 'unit',
@@ -240,88 +247,103 @@ export function registerIssueAndAttachmentRoutes(app: AppHono): void {
         principal,
         summary: `Opened ${severity} issue: ${body.title}`,
       });
+      return created;
     });
 
-    const row = db.get<UnitIssueRow>('SELECT * FROM unit_issues WHERE id = ?', id)!;
-    return c.json({ issue: mapUnitIssueRow(row) }, 201);
+    return c.json({ issue }, 201);
   });
 
   app.patch('/api/issues/:id', async (c) => {
     const principal = requireAuth(c, 'issues:write');
     const db = c.get('db');
-    const existing = db.get<UnitIssueRow>(
-      'SELECT * FROM unit_issues WHERE id = ?',
-      c.req.param('id'),
-    );
+    const existing = db.orm
+      .select()
+      .from(unitIssues)
+      .where(eq(unitIssues.id, c.req.param('id')))
+      .get();
     if (!existing) throw new HttpError(404, 'not_found', 'Issue not found.');
     const body = await readValidatedJsonBody(c, PatchIssueSchema);
 
     const nextStatus = body.status ?? existing.status;
     const nextSeverity = body.severity ?? existing.severity;
     const now = new Date().toISOString();
-    const resolvedAt = nextStatus === 'resolved' ? (existing.resolved_at ?? now) : null;
+    const resolvedAt = nextStatus === 'resolved' ? (existing.resolvedAt ?? now) : null;
 
-    db.transaction(() => {
-      db.run(
-        `UPDATE unit_issues SET title = ?, description = ?, severity = ?, status = ?,
-         resolved_at = ?, resolution_notes = ? WHERE id = ?`,
-        body.title?.trim() || existing.title,
-        body.description !== undefined ? body.description : existing.description,
-        nextSeverity,
-        nextStatus,
-        resolvedAt,
-        body.resolutionNotes !== undefined ? body.resolutionNotes : existing.resolution_notes,
-        existing.id,
-      );
+    const updated = db.orm.transaction((tx) => {
+      const next = tx
+        .update(unitIssues)
+        .set({
+          title: body.title?.trim() || existing.title,
+          description: body.description !== undefined ? body.description : existing.description,
+          severity: nextSeverity,
+          status: nextStatus,
+          resolvedAt,
+          resolutionNotes:
+            body.resolutionNotes !== undefined ? body.resolutionNotes : existing.resolutionNotes,
+        })
+        .where(eq(unitIssues.id, existing.id))
+        .returning()
+        .get()!;
 
       recordActivity(db, {
         entityType: 'unit',
-        entityId: existing.unit_id,
+        entityId: existing.unitId,
         action: nextStatus === 'resolved' ? 'issue_resolved' : 'issue_updated',
         principal,
         summary: `${nextStatus === 'resolved' ? 'Resolved' : 'Updated'} issue: ${existing.title}`,
       });
 
       if (nextStatus === 'open' && nextSeverity === 'blocking') {
-        db.run(
-          "UPDATE asset_units SET status = 'needs_repair', updated_at = ? WHERE id = ? AND status = 'available'",
-          now,
-          existing.unit_id,
-        );
+        tx.update(assetUnits)
+          .set({ status: 'needs_repair', updatedAt: now })
+          .where(and(eq(assetUnits.id, existing.unitId), eq(assetUnits.status, 'available')))
+          .run();
       }
 
       if (nextStatus === 'resolved' && body.markUnitAvailable) {
-        const remainingBlocking = db.get<{ cnt: number }>(
-          "SELECT COUNT(*) AS cnt FROM unit_issues WHERE unit_id = ? AND status = 'open' AND severity = 'blocking'",
-          existing.unit_id,
-        );
-        const unitRow = db.get<{ status: string; asset_tag: string }>(
-          'SELECT status, asset_tag FROM asset_units WHERE id = ?',
-          existing.unit_id,
-        );
-        if ((remainingBlocking?.cnt ?? 0) === 0 && unitRow?.status === 'needs_repair') {
-          db.run(
-            "UPDATE asset_units SET status = 'available', updated_at = ? WHERE id = ?",
-            now,
-            existing.unit_id,
-          );
+        const remainingBlocking =
+          tx
+            .select({ cnt: count() })
+            .from(unitIssues)
+            .where(
+              and(
+                eq(unitIssues.unitId, existing.unitId),
+                eq(unitIssues.status, 'open'),
+                eq(unitIssues.severity, 'blocking'),
+              ),
+            )
+            .get()?.cnt ?? 0;
+        const unitRow = tx
+          .select({ status: assetUnits.status, assetTag: assetUnits.assetTag })
+          .from(assetUnits)
+          .where(eq(assetUnits.id, existing.unitId))
+          .get();
+        if (remainingBlocking === 0 && unitRow?.status === 'needs_repair') {
+          tx.update(assetUnits)
+            .set({ status: 'available', updatedAt: now })
+            .where(eq(assetUnits.id, existing.unitId))
+            .run();
           recordActivity(db, {
             entityType: 'unit',
-            entityId: existing.unit_id,
+            entityId: existing.unitId,
             action: 'status_restored',
             principal,
-            summary: `Restored unit ${unitRow.asset_tag} to Available after resolving issue`,
+            summary: `Restored unit ${unitRow.assetTag} to Available after resolving issue`,
           });
         }
       }
+      return next;
     });
 
-    const updated = db.get<UnitIssueRow>('SELECT * FROM unit_issues WHERE id = ?', existing.id)!;
-    return c.json({ issue: mapUnitIssueRow(updated) }, 200);
+    return c.json({ issue: updated }, 200);
   });
 
   app.delete('/api/issues/:id', requireAuthMiddleware('catalog:write'), (c) => {
-    const res = c.get('db').run('DELETE FROM unit_issues WHERE id = ?', c.req.param('id'));
+    const res = c
+      .get('db')
+      .orm.delete(unitIssues)
+      .where(eq(unitIssues.id, c.req.param('id')))
+      .run();
     if (res.changes === 0) throw new HttpError(404, 'not_found', 'Issue not found.');
     return c.body(null, 204);
   });
@@ -335,30 +357,28 @@ export function registerIssueAndAttachmentRoutes(app: AppHono): void {
     const entityId = c.req.query('entityId') ?? null;
     const limit = Math.min(200, Math.max(1, Number(c.req.query('limit') ?? 50)));
 
-    const clauses: string[] = [];
-    const params: Array<string | number> = [];
+    const conditions: SQL[] = [];
     if (entityType && entityId) {
-      clauses.push('entity_type = ? AND entity_id = ?');
-      params.push(entityType, entityId);
+      conditions.push(
+        eq(activityLogs.entityType, entityType as typeof activityLogs.$inferSelect.entityType),
+        eq(activityLogs.entityId, entityId),
+      );
     }
     if (!includeCosts) {
-      clauses.push(
-        "NOT (action IN ('attachment_uploaded', 'attachment_deleted') AND json_extract(details_json, '$.kind') = 'receipt')",
+      conditions.push(
+        sql`NOT (${activityLogs.action} IN ('attachment_uploaded', 'attachment_deleted') AND json_extract(${activityLogs.details}, '$.kind') = 'receipt')`,
       );
     }
     if (!canSeeImportDumps) {
-      clauses.push(
-        "NOT (action IN ('attachment_uploaded', 'attachment_deleted') AND json_extract(details_json, '$.kind') = 'import_dump')",
+      conditions.push(
+        sql`NOT (${activityLogs.action} IN ('attachment_uploaded', 'attachment_deleted') AND json_extract(${activityLogs.details}, '$.kind') = 'import_dump')`,
       );
     }
-    const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
-    params.push(limit);
 
-    const rows = db.all<ActivityLogRow>(
-      `SELECT * FROM activity_logs ${whereSql} ORDER BY created_at DESC LIMIT ?`,
-      ...params,
-    );
-    return c.json({ activity: rows.map((r) => mapActivityLogRow(r, includeCosts)) }, 200);
+    const baseQuery = db.orm.select().from(activityLogs);
+    const filtered = conditions.length > 0 ? baseQuery.where(and(...conditions)) : baseQuery;
+    const rows = filtered.orderBy(desc(activityLogs.createdAt)).limit(limit).all();
+    return c.json({ activity: rows.map((r) => redactActivityLog(r, includeCosts)) }, 200);
   });
 
   app.post('/api/models/:id/attachments', (c) =>
@@ -374,19 +394,22 @@ export function registerIssueAndAttachmentRoutes(app: AppHono): void {
   app.get('/api/attachments/:id/file', (c) => {
     const principal = requireAuth(c, 'catalog:read');
     const db = c.get('db');
-    const row = db.get<AttachmentRow>('SELECT * FROM attachments WHERE id = ?', c.req.param('id'));
-    if (!row) throw new HttpError(404, 'not_found', 'Attachment not found.');
-    if (row.kind === 'receipt' && !canViewCosts(principal)) {
+    const att = db.orm
+      .select()
+      .from(attachments)
+      .where(eq(attachments.id, c.req.param('id')))
+      .get();
+    if (!att) throw new HttpError(404, 'not_found', 'Attachment not found.');
+    if (att.kind === 'receipt' && !canViewCosts(principal)) {
       throw new HttpError(403, 'forbidden', 'Financial receipts require admin access.');
     }
-    if (row.kind === 'import_dump' && !authorize('admin:manage', principal)) {
+    if (att.kind === 'import_dump' && !authorize('admin:manage', principal)) {
       throw new HttpError(403, 'forbidden', 'Import dumps require full admin access.');
     }
-    const fullPath = path.join(c.get('config').uploadsDir, row.storage_path);
+    const fullPath = path.join(c.get('config').uploadsDir, att.storagePath);
     if (!fs.existsSync(fullPath)) {
       throw new HttpError(404, 'blob_missing', 'Attachment file is missing on disk.');
     }
-    const att = mapAttachmentRow(row);
     const headers = buildAttachmentResponseHeaders(att);
     return new Response(Readable.toWeb(fs.createReadStream(fullPath)) as ReadableStream, {
       status: 200,
@@ -396,34 +419,45 @@ export function registerIssueAndAttachmentRoutes(app: AppHono): void {
 
   app.delete('/api/attachments/:id', requireAuthMiddleware('attachments:write_any'), (c) => {
     const db = c.get('db');
-    const row = db.get<AttachmentRow>('SELECT * FROM attachments WHERE id = ?', c.req.param('id'));
+    const row = db.orm
+      .select()
+      .from(attachments)
+      .where(eq(attachments.id, c.req.param('id')))
+      .get();
     if (!row) throw new HttpError(404, 'not_found', 'Attachment not found.');
-    db.transaction(() => {
-      db.run(
-        'UPDATE item_models SET image_attachment_id = NULL WHERE image_attachment_id = ?',
-        row.id,
-      );
-      db.run('DELETE FROM attachments WHERE id = ?', row.id);
+    db.orm.transaction((tx) => {
+      tx.update(itemModels)
+        .set({ imageAttachmentId: null })
+        .where(eq(itemModels.imageAttachmentId, row.id))
+        .run();
+      tx.delete(attachments).where(eq(attachments.id, row.id)).run();
     });
     return c.body(null, 204);
   });
 
   app.get('/hardware/:snipeitId', (c) => {
     const db = c.get('db');
-    const ref = db.get<{ internal_id: string }>(
-      `SELECT internal_id FROM external_refs
-       WHERE source = 'snipeit' AND external_entity = 'asset' AND external_id = ?`,
-      c.req.param('snipeitId'),
-    );
+    const ref = db.orm
+      .select({ internalId: externalRefs.internalId })
+      .from(externalRefs)
+      .where(
+        and(
+          eq(externalRefs.source, 'snipeit'),
+          eq(externalRefs.externalEntity, 'asset'),
+          eq(externalRefs.externalId, c.req.param('snipeitId')),
+        ),
+      )
+      .get();
     if (!ref) {
       throw new HttpError(404, 'not_found', 'Legacy Snipe-IT asset reference not found.');
     }
-    const unit = db.get<{ asset_tag: string }>(
-      'SELECT asset_tag FROM asset_units WHERE id = ?',
-      ref.internal_id,
-    );
+    const unit = db.orm
+      .select({ assetTag: assetUnits.assetTag })
+      .from(assetUnits)
+      .where(eq(assetUnits.id, ref.internalId))
+      .get();
     if (!unit) throw new HttpError(404, 'not_found', 'Mapped asset unit not found.');
     c.header('Cache-Control', 'private, no-store');
-    return c.redirect(`/u/${encodeURIComponent(unit.asset_tag)}`, 302);
+    return c.redirect(`/u/${encodeURIComponent(unit.assetTag)}`, 302);
   });
 }

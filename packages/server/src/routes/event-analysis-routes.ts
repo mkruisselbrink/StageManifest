@@ -18,24 +18,18 @@ import {
   type EventSpeakerExportItem,
   type WssSpeakerJson,
 } from '@stagemanifest/core';
-import { requireAuthMiddleware } from '../http/auth-context.js';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import {
-  loadCatalogGraph,
-  mapAttachmentRow,
-  mapEventContainerOverrideRow,
-  mapEventItemRow,
-  mapEventRequirementOverrideRow,
-  mapEventRow,
-  mapEventUnitAssignmentRow,
-  mapLocationRow,
-  type AttachmentRow,
-  type EventContainerOverrideRow,
-  type EventItemRow,
-  type EventRequirementOverrideRow,
-  type EventRow,
-  type EventUnitAssignmentRow,
-  type LocationRow,
-} from '../http/mappers.js';
+  attachments,
+  eventContainerOverrides,
+  eventItems,
+  eventRequirementOverrides,
+  events,
+  eventUnitAssignments,
+  locations,
+} from '../db/schema.js';
+import { requireAuthMiddleware } from '../http/auth-context.js';
+import { loadCatalogGraph } from '../http/mappers.js';
 import { HttpError, type AppHono } from '../http/router.js';
 import { UpsertWaiverSchema, WssImportSchema } from '../http/schemas-events.js';
 import { readValidatedJsonBody } from '../http/validation.js';
@@ -48,35 +42,33 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
 
   app.get('/api/events/:id/readiness', canRead, (c) => {
     const db = c.get('db');
-    const row = db.get<EventRow>('SELECT * FROM events WHERE id = ?', c.req.param('id'));
-    if (!row) throw new HttpError(404, 'not_found', 'Event not found.');
-    const event = mapEventRow(row);
+    const event = db.orm
+      .select()
+      .from(events)
+      .where(eq(events.id, c.req.param('id')))
+      .get();
+    if (!event) throw new HttpError(404, 'not_found', 'Event not found.');
     const graph = loadCatalogGraph(db, false);
-    const eventItems = db
-      .all<EventItemRow>('SELECT * FROM event_items WHERE event_id = ?', event.id)
-      .map(mapEventItemRow);
-    const assignments = db
-      .all<EventUnitAssignmentRow>(
-        'SELECT * FROM event_unit_assignments WHERE event_id = ?',
-        event.id,
-      )
-      .map(mapEventUnitAssignmentRow);
-    const containerOverrides = db
-      .all<EventContainerOverrideRow>(
-        'SELECT * FROM event_container_overrides WHERE event_id = ?',
-        event.id,
-      )
-      .map(mapEventContainerOverrideRow);
-    const waivers = db
-      .all<EventRequirementOverrideRow>(
-        'SELECT * FROM event_requirement_overrides WHERE event_id = ?',
-        event.id,
-      )
-      .map(mapEventRequirementOverrideRow);
+    const items = db.orm.select().from(eventItems).where(eq(eventItems.eventId, event.id)).all();
+    const assignments = db.orm
+      .select()
+      .from(eventUnitAssignments)
+      .where(eq(eventUnitAssignments.eventId, event.id))
+      .all();
+    const containerOverrides = db.orm
+      .select()
+      .from(eventContainerOverrides)
+      .where(eq(eventContainerOverrides.eventId, event.id))
+      .all();
+    const waivers = db.orm
+      .select()
+      .from(eventRequirementOverrides)
+      .where(eq(eventRequirementOverrides.eventId, event.id))
+      .all();
 
     const report = solveEventReadiness({
       event,
-      eventItems,
+      eventItems: items,
       assignments,
       containerOverrides,
       waivers,
@@ -89,79 +81,91 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
 
   app.put('/api/events/:id/waivers/:kind', canPlanWrite, async (c) => {
     const db = c.get('db');
-    const ev = db.get<EventRow>('SELECT * FROM events WHERE id = ?', c.req.param('id'));
+    const ev = db.orm
+      .select()
+      .from(events)
+      .where(eq(events.id, c.req.param('id')))
+      .get();
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
     assertEventPlanMutable(ev);
     const body = await readValidatedJsonBody(c, UpsertWaiverSchema);
     const qty = body.waivedQuantity;
     const kind = c.req.param('kind');
 
-    const existing = db.get<EventRequirementOverrideRow>(
-      'SELECT * FROM event_requirement_overrides WHERE event_id = ? AND requirement_kind = ?',
-      ev.id,
-      kind,
-    );
-    const id = existing?.id ?? createId();
-    if (existing) {
-      db.run(
-        'UPDATE event_requirement_overrides SET waived_quantity = ?, reason = ? WHERE id = ?',
-        qty,
-        body.reason ?? existing.reason,
-        existing.id,
-      );
-    } else {
-      db.run(
-        `INSERT INTO event_requirement_overrides (id, event_id, requirement_kind, waived_quantity, reason)
-         VALUES (?, ?, ?, ?, ?)`,
-        id,
-        ev.id,
-        kind,
-        qty,
-        body.reason ?? '',
-      );
-    }
-    const updated = db.get<EventRequirementOverrideRow>(
-      'SELECT * FROM event_requirement_overrides WHERE id = ?',
-      id,
-    )!;
-    return c.json({ waiver: mapEventRequirementOverrideRow(updated) }, 200);
+    const existing = db.orm
+      .select()
+      .from(eventRequirementOverrides)
+      .where(
+        and(
+          eq(eventRequirementOverrides.eventId, ev.id),
+          eq(eventRequirementOverrides.requirementKind, kind),
+        ),
+      )
+      .get();
+    const waiver = existing
+      ? db.orm
+          .update(eventRequirementOverrides)
+          .set({ waivedQuantity: qty, reason: body.reason ?? existing.reason })
+          .where(eq(eventRequirementOverrides.id, existing.id))
+          .returning()
+          .get()!
+      : db.orm
+          .insert(eventRequirementOverrides)
+          .values({
+            id: createId(),
+            eventId: ev.id,
+            requirementKind: kind,
+            waivedQuantity: qty,
+            reason: body.reason ?? '',
+          })
+          .returning()
+          .get()!;
+    return c.json({ waiver }, 200);
   });
 
   app.delete('/api/events/:id/waivers/:kind', canPlanWrite, (c) => {
     const db = c.get('db');
-    const ev = db.get<EventRow>('SELECT * FROM events WHERE id = ?', c.req.param('id'));
+    const ev = db.orm
+      .select()
+      .from(events)
+      .where(eq(events.id, c.req.param('id')))
+      .get();
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
     assertEventPlanMutable(ev);
-    db.run(
-      'DELETE FROM event_requirement_overrides WHERE event_id = ? AND requirement_kind = ?',
-      ev.id,
-      c.req.param('kind'),
-    );
+    db.orm
+      .delete(eventRequirementOverrides)
+      .where(
+        and(
+          eq(eventRequirementOverrides.eventId, ev.id),
+          eq(eventRequirementOverrides.requirementKind, c.req.param('kind')),
+        ),
+      )
+      .run();
     return c.body(null, 204);
   });
 
   app.get('/api/events/:id/conflicts', canRead, (c) => {
     const db = c.get('db');
-    const target = db.get<EventRow>('SELECT * FROM events WHERE id = ?', c.req.param('id'));
+    const target = db.orm
+      .select()
+      .from(events)
+      .where(eq(events.id, c.req.param('id')))
+      .get();
     if (!target) throw new HttpError(404, 'not_found', 'Event not found.');
     const graph = loadCatalogGraph(db, false);
-    const events = db.all<EventRow>('SELECT * FROM events').map(mapEventRow);
-    const eventItems = db.all<EventItemRow>('SELECT * FROM event_items').map(mapEventItemRow);
-    const assignments = db
-      .all<EventUnitAssignmentRow>('SELECT * FROM event_unit_assignments')
-      .map(mapEventUnitAssignmentRow);
-    const containerOverrides = db
-      .all<EventContainerOverrideRow>('SELECT * FROM event_container_overrides')
-      .map(mapEventContainerOverrideRow);
+    const allEvents = db.orm.select().from(events).all();
+    const allEventItems = db.orm.select().from(eventItems).all();
+    const allAssignments = db.orm.select().from(eventUnitAssignments).all();
+    const allOverrides = db.orm.select().from(eventContainerOverrides).all();
 
     const conflicts = evaluateEventConflicts({
       targetEventId: target.id,
       nowIso: new Date().toISOString(),
       turnaroundBufferHours: c.get('config').turnaroundBufferHours,
-      events,
-      eventItems,
-      assignments,
-      containerOverrides,
+      events: allEvents,
+      eventItems: allEventItems,
+      assignments: allAssignments,
+      containerOverrides: allOverrides,
       models: graph.models,
       units: graph.units,
       bulkStock: graph.bulkStock,
@@ -172,7 +176,11 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
 
   app.post('/api/events/:id/wss-import', canPlanWrite, async (c) => {
     const db = c.get('db');
-    const ev = db.get<EventRow>('SELECT * FROM events WHERE id = ?', c.req.param('id'));
+    const ev = db.orm
+      .select()
+      .from(events)
+      .where(eq(events.id, c.req.param('id')))
+      .get();
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
     assertEventPlanMutable(ev);
     const body = await readValidatedJsonBody(c, WssImportSchema);
@@ -183,7 +191,7 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
     const unmapped: Array<{ speakerId: string; quantity: number }> = [];
     const now = new Date().toISOString();
 
-    db.transaction(() => {
+    db.orm.transaction((tx) => {
       for (const tally of parsed.speakers) {
         if (tally.activeCount <= 0) continue;
         const mappedModelId = body.mapping?.[tally.speakerId] ?? tally.suggestedModelId;
@@ -191,16 +199,17 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
           unmapped.push({ speakerId: tally.speakerId, quantity: tally.activeCount });
           continue;
         }
-        db.run(
-          `INSERT INTO event_items (id, event_id, model_id, quantity, source, notes, created_at)
-           VALUES (?, ?, ?, ?, 'wss_import', ?, ?)`,
-          createId(),
-          ev.id,
-          mappedModelId,
-          tally.activeCount,
-          `Imported from WebSpeakerSim (${tally.speakerId})`,
-          now,
-        );
+        tx.insert(eventItems)
+          .values({
+            id: createId(),
+            eventId: ev.id,
+            modelId: mappedModelId,
+            quantity: tally.activeCount,
+            source: 'wss_import',
+            notes: `Imported from WebSpeakerSim (${tally.speakerId})`,
+            createdAt: now,
+          })
+          .run();
         added.push({
           speakerId: tally.speakerId,
           modelId: mappedModelId,
@@ -214,32 +223,34 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
 
   app.get('/api/events/:id/wss-export', canRead, (c) => {
     const db = c.get('db');
-    const ev = db.get<EventRow>('SELECT * FROM events WHERE id = ?', c.req.param('id'));
+    const ev = db.orm
+      .select()
+      .from(events)
+      .where(eq(events.id, c.req.param('id')))
+      .get();
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
-    const items = db
-      .all<EventItemRow>('SELECT * FROM event_items WHERE event_id = ?', ev.id)
-      .map(mapEventItemRow);
+    const items = db.orm.select().from(eventItems).where(eq(eventItems.eventId, ev.id)).all();
     const graph = loadCatalogGraph(db, false);
     const modelsById = new Map(graph.models.map((m) => [m.id, m]));
     const speakerCatIds = new Set(
-      graph.categories.filter((c2) => c2.specSchemaKey === 'speaker').map((c2) => c2.id),
+      graph.categories.filter((cat) => cat.specSchemaKey === 'speaker').map((cat) => cat.id),
     );
 
     const includeMonitors = c.req.query('includeMonitors') === 'true';
-    const wssAttachments = db.all<AttachmentRow>(
-      "SELECT * FROM attachments WHERE entity_type = 'model' AND kind = 'wss_speaker' ORDER BY created_at DESC",
-    );
+    const wssAttachments = db.orm
+      .select()
+      .from(attachments)
+      .where(and(eq(attachments.entityType, 'model'), eq(attachments.kind, 'wss_speaker')))
+      .orderBy(desc(attachments.createdAt))
+      .all();
     const attachedByModelId = new Map<string, WssSpeakerJson>();
     const uploadsDir = c.get('config').uploadsDir;
     for (const att of wssAttachments) {
-      if (attachedByModelId.has(att.entity_id)) continue;
-      const fullPath = path.join(uploadsDir, att.storage_path);
+      if (attachedByModelId.has(att.entityId)) continue;
+      const fullPath = path.join(uploadsDir, att.storagePath);
       if (!fs.existsSync(fullPath)) continue;
       try {
-        attachedByModelId.set(
-          att.entity_id,
-          parseWssSpeakerJson(fs.readFileSync(fullPath, 'utf8')),
-        );
+        attachedByModelId.set(att.entityId, parseWssSpeakerJson(fs.readFileSync(fullPath, 'utf8')));
       } catch {
         // Skip malformed attachment
       }
@@ -266,41 +277,39 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
   // Cost-free read-only offline bundle for venue PWA pinning
   app.get('/api/offline/event-bundle/:eventId', canRead, (c) => {
     const db = c.get('db');
-    const ev = db.get<EventRow>('SELECT * FROM events WHERE id = ?', c.req.param('eventId'));
-    if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
-    const event = mapEventRow(ev);
+    const event = db.orm
+      .select()
+      .from(events)
+      .where(eq(events.id, c.req.param('eventId')))
+      .get();
+    if (!event) throw new HttpError(404, 'not_found', 'Event not found.');
 
     // Explicitly includeCosts = false so offline IndexedDB NEVER stores financial figures
     const graph = loadCatalogGraph(db, false);
-    const items = db
-      .all<EventItemRow>('SELECT * FROM event_items WHERE event_id = ?', event.id)
-      .map(mapEventItemRow);
-    const assignments = db
-      .all<EventUnitAssignmentRow>(
-        'SELECT * FROM event_unit_assignments WHERE event_id = ?',
-        event.id,
-      )
-      .map(mapEventUnitAssignmentRow);
-    const containerOverrides = db
-      .all<EventContainerOverrideRow>(
-        'SELECT * FROM event_container_overrides WHERE event_id = ?',
-        event.id,
-      )
-      .map(mapEventContainerOverrideRow);
-    const waivers = db
-      .all<EventRequirementOverrideRow>(
-        'SELECT * FROM event_requirement_overrides WHERE event_id = ?',
-        event.id,
-      )
-      .map(mapEventRequirementOverrideRow);
+    const items = db.orm.select().from(eventItems).where(eq(eventItems.eventId, event.id)).all();
+    const assignments = db.orm
+      .select()
+      .from(eventUnitAssignments)
+      .where(eq(eventUnitAssignments.eventId, event.id))
+      .all();
+    const containerOverrides = db.orm
+      .select()
+      .from(eventContainerOverrides)
+      .where(eq(eventContainerOverrides.eventId, event.id))
+      .all();
+    const waivers = db.orm
+      .select()
+      .from(eventRequirementOverrides)
+      .where(eq(eventRequirementOverrides.eventId, event.id))
+      .all();
 
     const modelIds = new Set<string>(items.map((i) => i.modelId));
     const unitIds = new Set<string>(assignments.map((a) => a.unitId));
-    const attachments = db
-      .all<AttachmentRow>(
-        "SELECT * FROM attachments WHERE kind IN ('manual_pdf', 'datasheet_pdf', 'photo')",
-      )
-      .map(mapAttachmentRow)
+    const bundleAttachments = db.orm
+      .select()
+      .from(attachments)
+      .where(inArray(attachments.kind, ['manual_pdf', 'datasheet_pdf', 'photo']))
+      .all()
       .filter(
         (a) =>
           (a.entityType === 'model' && modelIds.has(a.entityId)) ||
@@ -308,9 +317,7 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
           (a.entityType === 'event' && a.entityId === event.id),
       );
 
-    const locations = db
-      .all<LocationRow>('SELECT * FROM locations ORDER BY name ASC')
-      .map(mapLocationRow);
+    const allLocations = db.orm.select().from(locations).orderBy(asc(locations.name)).all();
 
     return c.json(
       {
@@ -324,10 +331,10 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
         models: graph.models,
         units: graph.units,
         categories: graph.categories,
-        locations,
+        locations: allLocations,
         bulkStock: graph.bulkStock,
         issues: graph.openIssues,
-        attachments,
+        attachments: bundleAttachments,
       },
       200,
     );

@@ -20,6 +20,7 @@ import {
   type AttachmentKind,
 } from '@stagemanifest/core';
 import type { DatabaseAdapter } from '../db/adapter.js';
+import { attachments } from '../db/schema.js';
 import { HttpError } from '../http/router.js';
 
 const INLINE_ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
@@ -140,23 +141,23 @@ export function saveAttachment(
     createdAt: normalizeInstant(input.nowIso ?? new Date()),
   };
 
-  db.run(
-    `INSERT INTO attachments
-     (id, entity_type, entity_id, kind, filename, mime_type, byte_size, sha256, storage_path, source_url, metadata_json, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    attachment.id,
-    attachment.entityType,
-    attachment.entityId,
-    attachment.kind,
-    attachment.filename,
-    attachment.mimeType,
-    attachment.byteSize,
-    attachment.sha256,
-    attachment.storagePath,
-    attachment.sourceUrl,
-    JSON.stringify(attachment.metadata),
-    attachment.createdAt,
-  );
+  db.orm
+    .insert(attachments)
+    .values({
+      id: attachment.id,
+      entityType: attachment.entityType,
+      entityId: attachment.entityId,
+      kind: attachment.kind,
+      filename: attachment.filename,
+      mimeType: attachment.mimeType,
+      byteSize: attachment.byteSize,
+      sha256: attachment.sha256,
+      storagePath: attachment.storagePath,
+      sourceUrl: attachment.sourceUrl,
+      metadata: { ...attachment.metadata },
+      createdAt: attachment.createdAt,
+    })
+    .run();
 
   return attachment;
 }
@@ -202,7 +203,11 @@ export function gcOrphanBlobs(
   if (!fs.existsSync(blobsRoot)) return { scanned: 0, deleted: 0 };
 
   const liveShas = new Set<string>(
-    db.all<{ sha256: string }>('SELECT DISTINCT sha256 FROM attachments').map((r) => r.sha256),
+    db.orm
+      .selectDistinct({ sha256: attachments.sha256 })
+      .from(attachments)
+      .all()
+      .map((r) => r.sha256),
   );
 
   let scanned = 0;

@@ -11,12 +11,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createId, type UserRole } from '@stagemanifest/core';
 import { parseSnipeItBackupZip } from '@stagemanifest/snipeit-import';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { hashPassword } from './auth/password.js';
 import { loadServerConfig } from './config.js';
 import { openDatabase } from './db/adapter.js';
 import { createBackup } from './db/backup.js';
 import { applySnipeItImportPlan } from './db/import-snipeit.js';
 import { runMigrations } from './db/migrate.js';
+import { apiTokens, sessions, users } from './db/schema.js';
 import { createAppServer } from './server.js';
 import { gcOrphanBlobs } from './storage/attachments.js';
 
@@ -100,17 +102,10 @@ export async function runCli(argv: readonly string[]): Promise<number> {
         const hash = await hashPassword(password, config.scryptCostN);
         const now = new Date().toISOString();
         const id = createId();
-        db.run(
-          `INSERT INTO users (id, email, name, password_hash, role, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          id,
-          email,
-          name,
-          hash,
-          role,
-          now,
-          now,
-        );
+        db.orm
+          .insert(users)
+          .values({ id, email, name, passwordHash: hash, role, createdAt: now, updatedAt: now })
+          .run();
         process.stdout.write(`Created ${role} user ${email} (${id})\n`);
         return 0;
       }
@@ -123,12 +118,11 @@ export async function runCli(argv: readonly string[]): Promise<number> {
           return 1;
         }
         const hash = await hashPassword(password, config.scryptCostN);
-        const res = db.run(
-          'UPDATE users SET password_hash = ?, updated_at = ? WHERE lower(email) = ?',
-          hash,
-          new Date().toISOString(),
-          email,
-        );
+        const res = db.orm
+          .update(users)
+          .set({ passwordHash: hash, updatedAt: new Date().toISOString() })
+          .where(sql`lower(${users.email}) = ${email}`)
+          .run();
         if (res.changes === 0) {
           process.stderr.write(`User not found: ${email}\n`);
           return 1;
@@ -138,16 +132,20 @@ export async function runCli(argv: readonly string[]): Promise<number> {
       }
 
       if (sub === 'list') {
-        const users = db.all<{
-          id: string;
-          email: string;
-          name: string;
-          role: string;
-          disabled_at: string | null;
-        }>('SELECT id, email, name, role, disabled_at FROM users ORDER BY created_at ASC');
-        for (const u of users) {
+        const allUsers = db.orm
+          .select({
+            id: users.id,
+            email: users.email,
+            name: users.name,
+            role: users.role,
+            disabledAt: users.disabledAt,
+          })
+          .from(users)
+          .orderBy(asc(users.createdAt))
+          .all();
+        for (const u of allUsers) {
           process.stdout.write(
-            `${u.id}\t${u.role}\t${u.email}\t${u.name}${u.disabled_at ? '\t[disabled]' : ''}\n`,
+            `${u.id}\t${u.role}\t${u.email}\t${u.name}${u.disabledAt ? '\t[disabled]' : ''}\n`,
           );
         }
         return 0;
@@ -160,12 +158,11 @@ export async function runCli(argv: readonly string[]): Promise<number> {
           return 1;
         }
         const now = new Date().toISOString();
-        const res = db.run(
-          'UPDATE users SET disabled_at = ?, updated_at = ? WHERE lower(email) = ?',
-          now,
-          now,
-          email,
-        );
+        const res = db.orm
+          .update(users)
+          .set({ disabledAt: now, updatedAt: now })
+          .where(sql`lower(${users.email}) = ${email}`)
+          .run();
         if (res.changes === 0) {
           process.stderr.write(`User not found: ${email}\n`);
           return 1;
@@ -181,12 +178,11 @@ export async function runCli(argv: readonly string[]): Promise<number> {
           process.stderr.write('Error: --email and valid --role (admin|crew) required.\n');
           return 1;
         }
-        const res = db.run(
-          'UPDATE users SET role = ?, updated_at = ? WHERE lower(email) = ?',
-          role,
-          new Date().toISOString(),
-          email,
-        );
+        const res = db.orm
+          .update(users)
+          .set({ role, updatedAt: new Date().toISOString() })
+          .where(sql`lower(${users.email}) = ${email}`)
+          .run();
         if (res.changes === 0) {
           process.stderr.write(`User not found: ${email}\n`);
           return 1;
@@ -201,7 +197,10 @@ export async function runCli(argv: readonly string[]): Promise<number> {
           process.stderr.write('Error: --email required.\n');
           return 1;
         }
-        const res = db.run('DELETE FROM users WHERE lower(email) = ?', email);
+        const res = db.orm
+          .delete(users)
+          .where(sql`lower(${users.email}) = ${email}`)
+          .run();
         if (res.changes === 0) {
           process.stderr.write(`User not found: ${email}\n`);
           return 1;
@@ -217,11 +216,17 @@ export async function runCli(argv: readonly string[]): Promise<number> {
         process.stderr.write('Error: --email required.\n');
         return 1;
       }
-      const res = db.run(
-        'DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE lower(email) = ?)',
-        email,
-      );
-      process.stdout.write(`Revoked ${res.changes} session(s) for ${email}\n`);
+      const matchedUserIds = db.orm
+        .select({ id: users.id })
+        .from(users)
+        .where(sql`lower(${users.email}) = ${email}`)
+        .all()
+        .map((u) => u.id);
+      const changes =
+        matchedUserIds.length === 0
+          ? 0
+          : db.orm.delete(sessions).where(inArray(sessions.userId, matchedUserIds)).run().changes;
+      process.stdout.write(`Revoked ${changes} session(s) for ${email}\n`);
       return 0;
     }
 
@@ -231,11 +236,11 @@ export async function runCli(argv: readonly string[]): Promise<number> {
         process.stderr.write('Error: --id required.\n');
         return 1;
       }
-      const res = db.run(
-        'UPDATE api_tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL',
-        new Date().toISOString(),
-        id,
-      );
+      const res = db.orm
+        .update(apiTokens)
+        .set({ revokedAt: new Date().toISOString() })
+        .where(and(eq(apiTokens.id, id), isNull(apiTokens.revokedAt)))
+        .run();
       process.stdout.write(`Revoked ${res.changes} token(s)\n`);
       return 0;
     }

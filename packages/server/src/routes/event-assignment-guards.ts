@@ -8,27 +8,19 @@
  * events, and requires explicit confirmation before stray scans auto-grow plans.
  */
 
+import type { StageEvent, UnitStatus } from '@stagemanifest/core';
+import { and, eq, gt, inArray, lt, ne } from 'drizzle-orm';
 import type { DatabaseAdapter } from '../db/adapter.js';
-import type { EventRow } from '../http/mappers.js';
+import { assetUnits, events, eventUnitAssignments, unitIssues } from '../db/schema.js';
 import { HttpError } from '../http/router.js';
 
-interface UnitGuardRow {
+/** Minimal projected unit record returned by `assertUnitAssignableOrPackable`. */
+export interface UnitGuardRow {
   readonly id: string;
-  readonly model_id: string;
-  readonly asset_tag: string;
+  readonly modelId: string;
+  readonly assetTag: string;
   readonly name: string | null;
-  readonly status: string;
-}
-
-interface BlockingIssueRow {
-  readonly id: string;
-  readonly title: string;
-}
-
-interface OverlapEventRow {
-  readonly id: string;
-  readonly name: string;
-  readonly status: string;
+  readonly status: UnitStatus;
 }
 
 /**
@@ -37,35 +29,49 @@ interface OverlapEventRow {
  */
 export function assertUnitAssignableOrPackable(
   db: DatabaseAdapter,
-  ev: EventRow,
+  ev: StageEvent,
   unitId: string,
   options: {
     readonly overrideBlockingIssue?: boolean;
     readonly overrideConflict?: boolean;
   },
 ): UnitGuardRow {
-  const unit = db.get<UnitGuardRow>(
-    'SELECT id, model_id, asset_tag, name, status FROM asset_units WHERE id = ?',
-    unitId,
-  );
+  const unit = db.orm
+    .select({
+      id: assetUnits.id,
+      modelId: assetUnits.modelId,
+      assetTag: assetUnits.assetTag,
+      name: assetUnits.name,
+      status: assetUnits.status,
+    })
+    .from(assetUnits)
+    .where(eq(assetUnits.id, unitId))
+    .get();
   if (!unit) throw new HttpError(404, 'not_found', 'Unit not found.');
 
   if (unit.status === 'retired') {
     throw new HttpError(
       409,
       'unit_retired',
-      `Unit ${unit.asset_tag} is retired and cannot be packed onto an event.`,
-      { unitId: unit.id, assetTag: unit.asset_tag, unitStatus: unit.status },
+      `Unit ${unit.assetTag} is retired and cannot be packed onto an event.`,
+      { unitId: unit.id, assetTag: unit.assetTag, unitStatus: unit.status },
     );
   }
 
-  const isRepairEvent = ev.event_kind === 'repair';
+  const isRepairEvent = ev.eventKind === 'repair';
   const blockingIssues = isRepairEvent
     ? []
-    : db.all<BlockingIssueRow>(
-        "SELECT id, title FROM unit_issues WHERE unit_id = ? AND status = 'open' AND severity = 'blocking'",
-        unit.id,
-      );
+    : db.orm
+        .select({ id: unitIssues.id, title: unitIssues.title })
+        .from(unitIssues)
+        .where(
+          and(
+            eq(unitIssues.unitId, unit.id),
+            eq(unitIssues.status, 'open'),
+            eq(unitIssues.severity, 'blocking'),
+          ),
+        )
+        .all();
   const badStatus = unit.status === 'missing' || (!isRepairEvent && unit.status === 'needs_repair');
   if ((badStatus || blockingIssues.length > 0) && !options.overrideBlockingIssue) {
     const reasons: string[] = [];
@@ -77,10 +83,10 @@ export function assertUnitAssignableOrPackable(
     throw new HttpError(
       409,
       'blocking_issue_override_required',
-      `Unit ${unit.asset_tag} requires override (${reasons.join('; ')}).`,
+      `Unit ${unit.assetTag} requires override (${reasons.join('; ')}).`,
       {
         unitId: unit.id,
-        assetTag: unit.asset_tag,
+        assetTag: unit.assetTag,
         unitName: unit.name,
         unitStatus: unit.status,
         blockingIssues: blockingIssues.map((i) => i.title),
@@ -88,29 +94,29 @@ export function assertUnitAssignableOrPackable(
     );
   }
 
-  const overlapping = db.all<OverlapEventRow>(
-    `SELECT DISTINCT e.id, e.name, e.status
-     FROM event_unit_assignments a
-     JOIN events e ON e.id = a.event_id
-     WHERE a.unit_id = ?
-       AND e.id != ?
-       AND e.status IN ('planned', 'packing', 'packed', 'on_site')
-       AND e.start_at < ?
-       AND e.end_at > ?`,
-    unit.id,
-    ev.id,
-    ev.end_at,
-    ev.start_at,
-  );
+  const overlapping = db.orm
+    .selectDistinct({ id: events.id, name: events.name, status: events.status })
+    .from(eventUnitAssignments)
+    .innerJoin(events, eq(events.id, eventUnitAssignments.eventId))
+    .where(
+      and(
+        eq(eventUnitAssignments.unitId, unit.id),
+        ne(events.id, ev.id),
+        inArray(events.status, ['planned', 'packing', 'packed', 'on_site']),
+        lt(events.startAt, ev.endAt),
+        gt(events.endAt, ev.startAt),
+      ),
+    )
+    .all();
   if (overlapping.length > 0 && !options.overrideConflict) {
     const names = overlapping.map((o) => o.name).join(', ');
     throw new HttpError(
       409,
       'conflict_override_required',
-      `Unit ${unit.asset_tag} is already assigned to overlapping event(s): ${names}.`,
+      `Unit ${unit.assetTag} is already assigned to overlapping event(s): ${names}.`,
       {
         unitId: unit.id,
-        assetTag: unit.asset_tag,
+        assetTag: unit.assetTag,
         unitName: unit.name,
         overlappingEvents: overlapping.map((o) => ({ id: o.id, name: o.name, status: o.status })),
       },
@@ -121,7 +127,7 @@ export function assertUnitAssignableOrPackable(
 }
 
 /** Rejects plan/gear mutations once an event is packed, on site, or closed. */
-export function assertEventPlanMutable(ev: Pick<EventRow, 'status'>): void {
+export function assertEventPlanMutable(ev: Pick<StageEvent, 'status'>): void {
   if (ev.status === 'returned' || ev.status === 'cancelled') {
     throw new HttpError(
       409,

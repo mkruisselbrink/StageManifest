@@ -11,34 +11,45 @@ import {
   createId,
   deriveUnitLocation,
   validateParentAssignment,
+  type UnitSpecOverrides,
 } from '@stagemanifest/core';
+import { and, asc, count, desc, eq, or } from 'drizzle-orm';
 import { authorize, canViewCosts } from '../auth/permissions.js';
-import { recordActivity, requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
 import {
-  mapAssetUnitRow,
-  mapAttachmentRow,
-  mapEventRow,
-  mapEventUnitAssignmentRow,
-  mapLocationRow,
-  mapUnitIssueRow,
-  type AssetUnitRow,
-  type AttachmentRow,
-  type EventRow,
-  type EventUnitAssignmentRow,
-  type LocationRow,
-  type UnitIssueRow,
-} from '../http/mappers.js';
+  assetUnits,
+  attachments,
+  bulkStock,
+  eventContainerOverrides,
+  events,
+  eventUnitAssignments,
+  kitItems,
+  locations,
+  unitIssues,
+} from '../db/schema.js';
+import { recordActivity, requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
+import { redactAssetUnit } from '../http/mappers.js';
 import { HttpError, type AppHono } from '../http/router.js';
 import { CreateUnitSchema, PatchUnitSchema } from '../http/schemas-catalog.js';
 import { readValidatedJsonBody } from '../http/validation.js';
+
+function normalizeSpecOverrides(raw: Record<string, unknown> | undefined): UnitSpecOverrides {
+  if (!raw) return { schemaVersion: 1, custom: {} };
+  const custom =
+    raw.custom && typeof raw.custom === 'object' && !Array.isArray(raw.custom)
+      ? (raw.custom as Record<string, unknown>)
+      : {};
+  return { ...raw, schemaVersion: 1, custom } as UnitSpecOverrides;
+}
 
 /** Registers `/api/units*` routes on `app`. */
 export function registerUnitRoutes(app: AppHono): void {
   app.get('/api/units/next-tag', requireAuthMiddleware('catalog:read'), (c) => {
     const tags = c
       .get('db')
-      .all<{ asset_tag: string }>('SELECT asset_tag FROM asset_units')
-      .map((r) => r.asset_tag);
+      .orm.select({ assetTag: assetUnits.assetTag })
+      .from(assetUnits)
+      .all()
+      .map((r) => r.assetTag);
     return c.json({ nextAssetTag: allocateNextAssetTag(tags) }, 200);
   });
 
@@ -52,9 +63,12 @@ export function registerUnitRoutes(app: AppHono): void {
     const locationId = c.req.query('locationId') ?? null;
     const q = (c.req.query('q') ?? '').trim().toLowerCase();
 
-    const allRows = db
-      .all<AssetUnitRow>('SELECT * FROM asset_units ORDER BY asset_tag ASC')
-      .map((r) => mapAssetUnitRow(r, includeCosts));
+    const allRows = db.orm
+      .select()
+      .from(assetUnits)
+      .orderBy(asc(assetUnits.assetTag))
+      .all()
+      .map((u) => redactAssetUnit(u, includeCosts));
     const unitsById = new Map(allRows.map((u) => [u.id, u]));
     const resolveEffectiveLocId = (u: (typeof allRows)[number]): string | null => {
       if (!u.parentUnitId) return u.homeLocationId;
@@ -87,53 +101,57 @@ export function registerUnitRoutes(app: AppHono): void {
     const db = c.get('db');
     const idParam = c.req.param('id');
     const includeCosts = canViewCosts(principal);
-    const row = db.get<AssetUnitRow>(
-      'SELECT * FROM asset_units WHERE id = ? OR asset_tag = ?',
-      idParam,
-      idParam,
-    );
+    const row = db.orm
+      .select()
+      .from(assetUnits)
+      .where(or(eq(assetUnits.id, idParam), eq(assetUnits.assetTag, idParam)))
+      .get();
     if (!row) throw new HttpError(404, 'not_found', 'Unit not found.');
-    const unit = mapAssetUnitRow(row, includeCosts);
+    const unit = redactAssetUnit(row, includeCosts);
 
-    const allUnits = db
-      .all<AssetUnitRow>('SELECT * FROM asset_units')
-      .map((r) => mapAssetUnitRow(r, includeCosts));
-    const events = db.all<EventRow>('SELECT * FROM events').map(mapEventRow);
-    const assignments = db
-      .all<EventUnitAssignmentRow>(
-        'SELECT * FROM event_unit_assignments WHERE unit_id = ?',
-        unit.id,
-      )
-      .map(mapEventUnitAssignmentRow);
-    const issues = db
-      .all<UnitIssueRow>(
-        'SELECT * FROM unit_issues WHERE unit_id = ? ORDER BY created_at DESC',
-        unit.id,
-      )
-      .map(mapUnitIssueRow);
+    const allUnits = db.orm
+      .select()
+      .from(assetUnits)
+      .all()
+      .map((u) => redactAssetUnit(u, includeCosts));
+    const allEvents = db.orm.select().from(events).all();
+    const assignments = db.orm
+      .select()
+      .from(eventUnitAssignments)
+      .where(eq(eventUnitAssignments.unitId, unit.id))
+      .all();
+    const issues = db.orm
+      .select()
+      .from(unitIssues)
+      .where(eq(unitIssues.unitId, unit.id))
+      .orderBy(desc(unitIssues.createdAt))
+      .all();
     const canViewImportDumps = authorize('admin:manage', principal);
-    const attachments = db
-      .all<AttachmentRow>(
-        "SELECT * FROM attachments WHERE entity_type = 'unit' AND entity_id = ? ORDER BY created_at DESC",
-        unit.id,
-      )
+    const unitAttachments = db.orm
+      .select()
+      .from(attachments)
+      .where(and(eq(attachments.entityType, 'unit'), eq(attachments.entityId, unit.id)))
+      .orderBy(desc(attachments.createdAt))
+      .all()
       .filter(
         (a) =>
           (includeCosts || a.kind !== 'receipt') &&
           (canViewImportDumps || a.kind !== 'import_dump'),
-      )
-      .map(mapAttachmentRow);
+      );
     const children = allUnits.filter((u) => u.parentUnitId === unit.id);
 
-    const locations = db.all<LocationRow>('SELECT * FROM locations').map(mapLocationRow);
+    const allLocations = db.orm.select().from(locations).all();
     const locationState = deriveUnitLocation(unit, {
       unitsById: new Map(allUnits.map((u) => [u.id, u])),
-      locationsById: new Map(locations.map((l) => [l.id, l])),
-      eventsById: new Map(events.map((e) => [e.id, e])),
+      locationsById: new Map(allLocations.map((l) => [l.id, l])),
+      eventsById: new Map(allEvents.map((e) => [e.id, e])),
       assignments,
     });
 
-    return c.json({ unit, locationState, children, issues, attachments, assignments }, 200);
+    return c.json(
+      { unit, locationState, children, issues, attachments: unitAttachments, assignments },
+      200,
+    );
   });
 
   app.post('/api/units', async (c) => {
@@ -146,11 +164,9 @@ export function registerUnitRoutes(app: AppHono): void {
     const id = createId();
     const now = new Date().toISOString();
 
-    const created = db.transaction(() => {
+    const created = db.orm.transaction((tx) => {
       if (parentUnitId) {
-        const allUnits = db
-          .all<AssetUnitRow>('SELECT * FROM asset_units')
-          .map((r) => mapAssetUnitRow(r, false));
+        const allUnits = tx.select().from(assetUnits).all();
         const unitMap = new Map(allUnits.map((u) => [u.id, u]));
         const check = validateParentAssignment(id, parentUnitId, unitMap);
         if (!check.ok) {
@@ -162,37 +178,38 @@ export function registerUnitRoutes(app: AppHono): void {
         }
       }
 
-      const existingTags = db
-        .all<{ asset_tag: string }>('SELECT asset_tag FROM asset_units')
-        .map((r) => r.asset_tag);
+      const existingTags = tx
+        .select({ assetTag: assetUnits.assetTag })
+        .from(assetUnits)
+        .all()
+        .map((r) => r.assetTag);
       const assetTag = body.assetTag?.trim() || allocateNextAssetTag(existingTags);
 
-      db.run(
-        `INSERT INTO asset_units (
-           id, model_id, asset_tag, name, serial, order_number, parent_unit_id, mount_kind,
-           home_location_id, purchase_cost_cents, purchase_date, supplier_id, warranty_months,
-           weight_grams_override, spec_overrides_json, status, notes, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        id,
-        body.modelId,
-        assetTag,
-        body.name ?? null,
-        body.serial ?? null,
-        body.orderNumber ?? null,
-        parentUnitId,
-        mountKind,
-        parentUnitId ? null : (body.homeLocationId ?? null),
-        body.purchaseCostCents ?? null,
-        body.purchaseDate ?? null,
-        body.supplierId ?? null,
-        body.warrantyMonths ?? null,
-        body.weightGramsOverride ?? null,
-        JSON.stringify(body.specOverrides ?? { schemaVersion: 1, custom: {} }),
-        body.status,
-        body.notes,
-        now,
-        now,
-      );
+      const inserted = tx
+        .insert(assetUnits)
+        .values({
+          id,
+          modelId: body.modelId,
+          assetTag,
+          name: body.name ?? null,
+          serial: body.serial ?? null,
+          orderNumber: body.orderNumber ?? null,
+          parentUnitId,
+          mountKind,
+          homeLocationId: parentUnitId ? null : (body.homeLocationId ?? null),
+          purchaseCostCents: body.purchaseCostCents ?? null,
+          purchaseDate: body.purchaseDate ?? null,
+          supplierId: body.supplierId ?? null,
+          warrantyMonths: body.warrantyMonths ?? null,
+          weightGramsOverride: body.weightGramsOverride ?? null,
+          specOverrides: normalizeSpecOverrides(body.specOverrides),
+          status: body.status,
+          notes: body.notes,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning()
+        .get();
 
       recordActivity(db, {
         entityType: 'unit',
@@ -202,35 +219,34 @@ export function registerUnitRoutes(app: AppHono): void {
         summary: `Created unit ${assetTag}`,
       });
 
-      return db.get<AssetUnitRow>('SELECT * FROM asset_units WHERE id = ?', id)!;
+      return inserted!;
     });
 
-    return c.json({ unit: mapAssetUnitRow(created, canViewCosts(principal)) }, 201);
+    return c.json({ unit: redactAssetUnit(created, canViewCosts(principal)) }, 201);
   });
 
   app.patch('/api/units/:id', async (c) => {
     const principal = requireAuth(c, 'catalog:write');
     const db = c.get('db');
-    const existing = db.get<AssetUnitRow>(
-      'SELECT * FROM asset_units WHERE id = ?',
-      c.req.param('id'),
-    );
+    const existing = db.orm
+      .select()
+      .from(assetUnits)
+      .where(eq(assetUnits.id, c.req.param('id')))
+      .get();
     if (!existing) throw new HttpError(404, 'not_found', 'Unit not found.');
 
     const body = await readValidatedJsonBody(c, PatchUnitSchema);
     const nextParentId =
-      body.parentUnitId !== undefined ? body.parentUnitId : existing.parent_unit_id;
+      body.parentUnitId !== undefined ? body.parentUnitId : existing.parentUnitId;
     const nextMountKind =
       nextParentId === null
         ? null
         : body.mountKind !== undefined
           ? (body.mountKind ?? 'stored')
-          : (existing.mount_kind ?? 'stored');
+          : (existing.mountKind ?? 'stored');
 
-    if (nextParentId !== null && nextParentId !== existing.parent_unit_id) {
-      const allUnits = db
-        .all<AssetUnitRow>('SELECT * FROM asset_units')
-        .map((r) => mapAssetUnitRow(r, false));
+    if (nextParentId !== null && nextParentId !== existing.parentUnitId) {
+      const allUnits = db.orm.select().from(assetUnits).all();
       const unitMap = new Map(allUnits.map((u) => [u.id, u]));
       const check = validateParentAssignment(existing.id, nextParentId, unitMap);
       if (!check.ok) {
@@ -243,103 +259,114 @@ export function registerUnitRoutes(app: AppHono): void {
     }
 
     const nextCost =
-      body.purchaseCostCents !== undefined ? body.purchaseCostCents : existing.purchase_cost_cents;
+      body.purchaseCostCents !== undefined ? body.purchaseCostCents : existing.purchaseCostCents;
 
-    db.run(
-      `UPDATE asset_units SET
-         asset_tag = ?, name = ?, serial = ?, order_number = ?,
-         parent_unit_id = ?, mount_kind = ?, home_location_id = ?,
-         purchase_cost_cents = ?, purchase_date = ?, supplier_id = ?,
-         warranty_months = ?, weight_grams_override = ?, spec_overrides_json = ?,
-         status = ?, notes = ?, updated_at = ?
-       WHERE id = ?`,
-      body.assetTag ?? existing.asset_tag,
-      body.name !== undefined ? body.name : existing.name,
-      body.serial !== undefined ? body.serial : existing.serial,
-      body.orderNumber !== undefined ? body.orderNumber : existing.order_number,
-      nextParentId,
-      nextMountKind,
-      nextParentId !== null
-        ? null
-        : body.homeLocationId !== undefined
-          ? body.homeLocationId
-          : existing.home_location_id,
-      nextCost,
-      body.purchaseDate !== undefined ? body.purchaseDate : existing.purchase_date,
-      body.supplierId !== undefined ? body.supplierId : existing.supplier_id,
-      body.warrantyMonths !== undefined ? body.warrantyMonths : existing.warranty_months,
-      body.weightGramsOverride !== undefined
-        ? body.weightGramsOverride
-        : existing.weight_grams_override,
-      body.specOverrides !== undefined
-        ? JSON.stringify(body.specOverrides)
-        : existing.spec_overrides_json,
-      body.status ?? existing.status,
-      body.notes !== undefined ? body.notes : existing.notes,
-      new Date().toISOString(),
-      existing.id,
-    );
+    const updated = db.orm
+      .update(assetUnits)
+      .set({
+        assetTag: body.assetTag ?? existing.assetTag,
+        name: body.name !== undefined ? body.name : existing.name,
+        serial: body.serial !== undefined ? body.serial : existing.serial,
+        orderNumber: body.orderNumber !== undefined ? body.orderNumber : existing.orderNumber,
+        parentUnitId: nextParentId,
+        mountKind: nextMountKind,
+        homeLocationId:
+          nextParentId !== null
+            ? null
+            : body.homeLocationId !== undefined
+              ? body.homeLocationId
+              : existing.homeLocationId,
+        purchaseCostCents: nextCost,
+        purchaseDate: body.purchaseDate !== undefined ? body.purchaseDate : existing.purchaseDate,
+        supplierId: body.supplierId !== undefined ? body.supplierId : existing.supplierId,
+        warrantyMonths:
+          body.warrantyMonths !== undefined ? body.warrantyMonths : existing.warrantyMonths,
+        weightGramsOverride:
+          body.weightGramsOverride !== undefined
+            ? body.weightGramsOverride
+            : existing.weightGramsOverride,
+        specOverrides:
+          body.specOverrides !== undefined
+            ? normalizeSpecOverrides(body.specOverrides)
+            : existing.specOverrides,
+        status: body.status ?? existing.status,
+        notes: body.notes !== undefined ? body.notes : existing.notes,
+        updatedAt: new Date().toISOString(),
+      })
+      .where(eq(assetUnits.id, existing.id))
+      .returning()
+      .get();
 
     recordActivity(db, {
       entityType: 'unit',
       entityId: existing.id,
       action: 'updated',
       principal,
-      summary: `Updated unit ${existing.asset_tag}`,
+      summary: `Updated unit ${existing.assetTag}`,
       sensitiveDetails:
-        nextCost !== existing.purchase_cost_cents
-          ? { previousCostCents: existing.purchase_cost_cents, newCostCents: nextCost }
+        nextCost !== existing.purchaseCostCents
+          ? { previousCostCents: existing.purchaseCostCents, newCostCents: nextCost }
           : null,
     });
 
-    const updated = db.get<AssetUnitRow>('SELECT * FROM asset_units WHERE id = ?', existing.id)!;
-    return c.json({ unit: mapAssetUnitRow(updated, canViewCosts(principal)) }, 200);
+    return c.json({ unit: redactAssetUnit(updated!, canViewCosts(principal)) }, 200);
   });
 
   app.delete('/api/units/:id', requireAuthMiddleware('catalog:write'), (c) => {
     const db = c.get('db');
-    const existing = db.get<AssetUnitRow>(
-      'SELECT * FROM asset_units WHERE id = ?',
-      c.req.param('id'),
-    );
+    const existing = db.orm
+      .select()
+      .from(assetUnits)
+      .where(eq(assetUnits.id, c.req.param('id')))
+      .get();
     if (!existing) throw new HttpError(404, 'not_found', 'Unit not found.');
-    const children = db.get<{ c: number }>(
-      'SELECT COUNT(*) AS c FROM asset_units WHERE parent_unit_id = ?',
-      existing.id,
-    );
-    const assigned = db.get<{ c: number }>(
-      'SELECT COUNT(*) AS c FROM event_unit_assignments WHERE unit_id = ?',
-      existing.id,
-    );
-    const bulkPools = db.get<{ c: number }>(
-      'SELECT COUNT(*) AS c FROM bulk_stock WHERE container_unit_id = ?',
-      existing.id,
-    );
-    const kitPins = db.get<{ c: number }>(
-      'SELECT COUNT(*) AS c FROM kit_items WHERE pinned_unit_id = ?',
-      existing.id,
-    );
-    const overrides = db.get<{ c: number }>(
-      'SELECT COUNT(*) AS c FROM event_container_overrides WHERE target_unit_id = ? OR replacement_unit_id = ?',
-      existing.id,
-      existing.id,
-    );
-    if (
-      (children?.c ?? 0) > 0 ||
-      (assigned?.c ?? 0) > 0 ||
-      (bulkPools?.c ?? 0) > 0 ||
-      (kitPins?.c ?? 0) > 0 ||
-      (overrides?.c ?? 0) > 0
-    ) {
+    const children =
+      db.orm
+        .select({ c: count() })
+        .from(assetUnits)
+        .where(eq(assetUnits.parentUnitId, existing.id))
+        .get()?.c ?? 0;
+    const assigned =
+      db.orm
+        .select({ c: count() })
+        .from(eventUnitAssignments)
+        .where(eq(eventUnitAssignments.unitId, existing.id))
+        .get()?.c ?? 0;
+    const bulkPools =
+      db.orm
+        .select({ c: count() })
+        .from(bulkStock)
+        .where(eq(bulkStock.containerUnitId, existing.id))
+        .get()?.c ?? 0;
+    const kitPins =
+      db.orm
+        .select({ c: count() })
+        .from(kitItems)
+        .where(eq(kitItems.pinnedUnitId, existing.id))
+        .get()?.c ?? 0;
+    const overrides =
+      db.orm
+        .select({ c: count() })
+        .from(eventContainerOverrides)
+        .where(
+          or(
+            eq(eventContainerOverrides.targetUnitId, existing.id),
+            eq(eventContainerOverrides.replacementUnitId, existing.id),
+          ),
+        )
+        .get()?.c ?? 0;
+    if (children > 0 || assigned > 0 || bulkPools > 0 || kitPins > 0 || overrides > 0) {
       throw new HttpError(
         409,
         'in_use',
         'Unit is referenced by child units, bulk stock, kits, or events; retire it instead.',
       );
     }
-    db.transaction(() => {
-      db.run("DELETE FROM attachments WHERE entity_type = 'unit' AND entity_id = ?", existing.id);
-      db.run('DELETE FROM asset_units WHERE id = ?', existing.id);
+    db.orm.transaction((tx) => {
+      tx.delete(attachments)
+        .where(and(eq(attachments.entityType, 'unit'), eq(attachments.entityId, existing.id)))
+        .run();
+      tx.delete(assetUnits).where(eq(assetUnits.id, existing.id)).run();
     });
     return c.body(null, 204);
   });

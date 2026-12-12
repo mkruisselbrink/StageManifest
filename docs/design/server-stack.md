@@ -53,6 +53,7 @@ Relax the zero-third-party-runtime-dependency rule **only inside `@stagemanifest
 
 - **Single source of truth (`packages/server/src/db/schema.ts`):** Define all SQLite tables once in Drizzle TypeScript with `camelCase` properties mapped to `snake_case` SQL columns and typed JSON columns.
 - **Pure-TS Node 26 `node:sqlite` driver (`packages/server/src/db/node-sqlite-driver.ts`):** Adapts `drizzle-orm`’s synchronous `SQLiteSession` and `SQLiteSyncDialect` directly onto Node 26’s built-in `DatabaseSync` (`stmt.setReturnArrays(true)` + `BEGIN IMMEDIATE` / `SAVEPOINT`), with zero native addons.
+  - **Planned Drizzle v1.0 follow-up:** Stable `drizzle-orm@0.45.x` does not yet ship an official `drizzle-orm/node-sqlite` export (currently only available in `1.0.0-beta`). Once Drizzle ORM v1.0 releases stable, replace `packages/server/src/db/node-sqlite-driver.ts` with the upstream `drizzle-orm/node-sqlite` driver in `packages/server/src/db/adapter.ts` without modifying schemas or queries.
 - **Baseline migrations via `drizzle-kit` + idempotent seeding:**
   - Single generated baseline (`packages/server/drizzle/0000_initial.sql`) via `drizzle-kit generate`, bridged cleanly for pre-existing local databases so no data is lost.
   - Builtin data seeding (`DEFAULT_SIGNAL_TYPES`, `DEFAULT_CONNECTOR_TYPES`) extracted into an idempotent `seedBuiltins(orm)` startup step decoupled from schema DDL.

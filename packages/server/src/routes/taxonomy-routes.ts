@@ -6,20 +6,21 @@
  * shared `mergeBulkStockRows` helper that repoints historical event refs.
  */
 
-import { createId, slugify } from '@stagemanifest/core';
+import { createId, slugify, type BulkStock } from '@stagemanifest/core';
+import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
 import type { DatabaseAdapter } from '../db/adapter.js';
-import { requireAuthMiddleware } from '../http/auth-context.js';
 import {
-  mapCategoryRow,
-  mapLocationRow,
-  mapManufacturerRow,
-  mapSupplierRow,
-  type BulkStockRow,
-  type CategoryRow,
-  type LocationRow,
-  type ManufacturerRow,
-  type SupplierRow,
-} from '../http/mappers.js';
+  assetUnits,
+  bulkStock,
+  categories,
+  eventContainerOverrides,
+  eventItems,
+  itemModels,
+  locations,
+  manufacturers,
+  suppliers,
+} from '../db/schema.js';
+import { requireAuthMiddleware } from '../http/auth-context.js';
 import { HttpError, type AppHono } from '../http/router.js';
 import {
   CreateCategorySchema,
@@ -43,47 +44,56 @@ export function mergeBulkStockRows(
   sourceBulkId: string,
   targetBulkId: string,
   nowIso: string = new Date().toISOString(),
-): BulkStockRow {
+): BulkStock {
   if (sourceBulkId === targetBulkId) {
     throw new HttpError(400, 'invalid_input', 'Source and target bulk stock rows must differ.');
   }
-  const source = db.get<BulkStockRow>('SELECT * FROM bulk_stock WHERE id = ?', sourceBulkId);
-  const target = db.get<BulkStockRow>('SELECT * FROM bulk_stock WHERE id = ?', targetBulkId);
+  const source = db.orm.select().from(bulkStock).where(eq(bulkStock.id, sourceBulkId)).get();
+  const target = db.orm.select().from(bulkStock).where(eq(bulkStock.id, targetBulkId)).get();
   if (!source || !target) {
     throw new HttpError(404, 'not_found', 'Bulk stock row not found.');
   }
-  if (source.model_id !== target.model_id) {
+  if (source.modelId !== target.modelId) {
     throw new HttpError(400, 'model_mismatch', 'Bulk stock rows must belong to the same model.');
   }
 
-  db.run(
-    'UPDATE event_items SET source_bulk_stock_id = ? WHERE source_bulk_stock_id = ?',
-    target.id,
-    source.id,
-  );
+  db.orm
+    .update(eventItems)
+    .set({ sourceBulkStockId: target.id })
+    .where(eq(eventItems.sourceBulkStockId, source.id))
+    .run();
+
   // Deduplicate event_container_overrides if target already has an override on the same event
-  db.run(
-    `DELETE FROM event_container_overrides
-     WHERE target_bulk_stock_id = ?
-       AND event_id IN (
-         SELECT event_id FROM event_container_overrides WHERE target_bulk_stock_id = ?
-       )`,
-    source.id,
-    target.id,
-  );
-  db.run(
-    'UPDATE event_container_overrides SET target_bulk_stock_id = ? WHERE target_bulk_stock_id = ?',
-    target.id,
-    source.id,
-  );
-  db.run(
-    'UPDATE bulk_stock SET quantity = quantity + ?, updated_at = ? WHERE id = ?',
-    source.quantity,
-    nowIso,
-    target.id,
-  );
-  db.run('DELETE FROM bulk_stock WHERE id = ?', source.id);
-  return db.get<BulkStockRow>('SELECT * FROM bulk_stock WHERE id = ?', target.id)!;
+  const targetEventIds = db.orm
+    .select({ eventId: eventContainerOverrides.eventId })
+    .from(eventContainerOverrides)
+    .where(eq(eventContainerOverrides.targetBulkStockId, target.id))
+    .all()
+    .map((r) => r.eventId);
+  if (targetEventIds.length > 0) {
+    db.orm
+      .delete(eventContainerOverrides)
+      .where(
+        and(
+          eq(eventContainerOverrides.targetBulkStockId, source.id),
+          inArray(eventContainerOverrides.eventId, targetEventIds),
+        ),
+      )
+      .run();
+  }
+  db.orm
+    .update(eventContainerOverrides)
+    .set({ targetBulkStockId: target.id })
+    .where(eq(eventContainerOverrides.targetBulkStockId, source.id))
+    .run();
+  const updated = db.orm
+    .update(bulkStock)
+    .set({ quantity: sql`${bulkStock.quantity} + ${source.quantity}`, updatedAt: nowIso })
+    .where(eq(bulkStock.id, target.id))
+    .returning()
+    .get();
+  db.orm.delete(bulkStock).where(eq(bulkStock.id, source.id)).run();
+  return updated!;
 }
 
 /** Registers `/api/categories`, `/api/manufacturers`, `/api/suppliers`, and `/api/locations`. */
@@ -95,222 +105,242 @@ export function registerTaxonomyRoutes(app: AppHono): void {
   app.get('/api/categories', canRead, (c) => {
     const rows = c
       .get('db')
-      .all<CategoryRow>('SELECT * FROM categories ORDER BY sort_order ASC, name ASC');
-    return c.json({ categories: rows.map(mapCategoryRow) }, 200);
+      .orm.select()
+      .from(categories)
+      .orderBy(asc(categories.sortOrder), asc(categories.name))
+      .all();
+    return c.json({ categories: rows }, 200);
   });
 
   app.post('/api/categories', canWrite, async (c) => {
-    const db = c.get('db');
     const body = await readValidatedJsonBody(c, CreateCategorySchema);
-    const name = body.name;
     const id = createId();
-    const slug = (body.slug ?? slugify(name)).trim();
-    db.run(
-      `INSERT INTO categories (id, slug, name, spec_schema_key, default_tracking_mode, sort_order)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      id,
-      slug,
-      name,
-      body.specSchemaKey ?? null,
-      body.defaultTrackingMode,
-      body.sortOrder,
-    );
-    const row = db.get<CategoryRow>('SELECT * FROM categories WHERE id = ?', id)!;
-    return c.json({ category: mapCategoryRow(row) }, 201);
+    const row = c
+      .get('db')
+      .orm.insert(categories)
+      .values({
+        id,
+        slug: (body.slug ?? slugify(body.name)).trim(),
+        name: body.name,
+        specSchemaKey: body.specSchemaKey ?? null,
+        defaultTrackingMode: body.defaultTrackingMode,
+        sortOrder: body.sortOrder,
+      })
+      .returning()
+      .get();
+    return c.json({ category: row }, 201);
   });
 
   app.patch('/api/categories/:id', canWrite, async (c) => {
     const db = c.get('db');
-    const existing = db.get<CategoryRow>(
-      'SELECT * FROM categories WHERE id = ?',
-      c.req.param('id'),
-    );
+    const existing = db.orm
+      .select()
+      .from(categories)
+      .where(eq(categories.id, c.req.param('id')))
+      .get();
     if (!existing) throw new HttpError(404, 'not_found', 'Category not found.');
     const body = await readValidatedJsonBody(c, PatchCategorySchema);
-    db.run(
-      `UPDATE categories SET name = ?, slug = ?, spec_schema_key = ?, default_tracking_mode = ?, sort_order = ?
-       WHERE id = ?`,
-      body.name ?? existing.name,
-      body.slug ?? existing.slug,
-      body.specSchemaKey !== undefined ? body.specSchemaKey : existing.spec_schema_key,
-      body.defaultTrackingMode ?? existing.default_tracking_mode,
-      body.sortOrder ?? existing.sort_order,
-      existing.id,
-    );
-    const updated = db.get<CategoryRow>('SELECT * FROM categories WHERE id = ?', existing.id)!;
-    return c.json({ category: mapCategoryRow(updated) }, 200);
+    const updated = db.orm
+      .update(categories)
+      .set({
+        name: body.name ?? existing.name,
+        slug: body.slug ?? existing.slug,
+        specSchemaKey:
+          body.specSchemaKey !== undefined ? body.specSchemaKey : existing.specSchemaKey,
+        defaultTrackingMode: body.defaultTrackingMode ?? existing.defaultTrackingMode,
+        sortOrder: body.sortOrder ?? existing.sortOrder,
+      })
+      .where(eq(categories.id, existing.id))
+      .returning()
+      .get();
+    return c.json({ category: updated }, 200);
   });
 
   app.delete('/api/categories/:id', canWrite, (c) => {
     const db = c.get('db');
     const id = c.req.param('id');
-    const inUse = db.get<{ cnt: number }>(
-      'SELECT COUNT(*) AS cnt FROM item_models WHERE category_id = ?',
-      id,
-    );
-    if ((inUse?.cnt ?? 0) > 0) {
+    const inUse =
+      db.orm.select({ cnt: count() }).from(itemModels).where(eq(itemModels.categoryId, id)).get()
+        ?.cnt ?? 0;
+    if (inUse > 0) {
       throw new HttpError(409, 'in_use', 'Category is referenced by existing models.');
     }
-    const res = db.run('DELETE FROM categories WHERE id = ?', id);
+    const res = db.orm.delete(categories).where(eq(categories.id, id)).run();
     if (res.changes === 0) throw new HttpError(404, 'not_found', 'Category not found.');
     return c.body(null, 204);
   });
 
   // Manufacturers
   app.get('/api/manufacturers', canRead, (c) => {
-    const rows = c.get('db').all<ManufacturerRow>('SELECT * FROM manufacturers ORDER BY name ASC');
-    return c.json({ manufacturers: rows.map(mapManufacturerRow) }, 200);
+    const rows = c
+      .get('db')
+      .orm.select()
+      .from(manufacturers)
+      .orderBy(asc(manufacturers.name))
+      .all();
+    return c.json({ manufacturers: rows }, 200);
   });
 
   app.post('/api/manufacturers', canWrite, async (c) => {
-    const db = c.get('db');
     const body = await readValidatedJsonBody(c, CreateManufacturerSchema);
-    const name = body.name;
     const id = createId();
     const now = new Date().toISOString();
-    db.run(
-      `INSERT INTO manufacturers (id, slug, name, url, notes, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      id,
-      (body.slug ?? slugify(name)).trim(),
-      name,
-      body.url ?? null,
-      body.notes,
-      now,
-      now,
-    );
-    const row = db.get<ManufacturerRow>('SELECT * FROM manufacturers WHERE id = ?', id)!;
-    return c.json({ manufacturer: mapManufacturerRow(row) }, 201);
+    const row = c
+      .get('db')
+      .orm.insert(manufacturers)
+      .values({
+        id,
+        slug: (body.slug ?? slugify(body.name)).trim(),
+        name: body.name,
+        url: body.url ?? null,
+        notes: body.notes,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning()
+      .get();
+    return c.json({ manufacturer: row }, 201);
   });
 
   app.patch('/api/manufacturers/:id', canWrite, async (c) => {
     const db = c.get('db');
-    const existing = db.get<ManufacturerRow>(
-      'SELECT * FROM manufacturers WHERE id = ?',
-      c.req.param('id'),
-    );
+    const existing = db.orm
+      .select()
+      .from(manufacturers)
+      .where(eq(manufacturers.id, c.req.param('id')))
+      .get();
     if (!existing) throw new HttpError(404, 'not_found', 'Manufacturer not found.');
     const body = await readValidatedJsonBody(c, PatchManufacturerSchema);
-    db.run(
-      'UPDATE manufacturers SET name = ?, slug = ?, url = ?, notes = ?, updated_at = ? WHERE id = ?',
-      body.name ?? existing.name,
-      body.slug ?? existing.slug,
-      body.url !== undefined ? body.url : existing.url,
-      body.notes !== undefined ? body.notes : existing.notes,
-      new Date().toISOString(),
-      existing.id,
-    );
-    const updated = db.get<ManufacturerRow>(
-      'SELECT * FROM manufacturers WHERE id = ?',
-      existing.id,
-    )!;
-    return c.json({ manufacturer: mapManufacturerRow(updated) }, 200);
+    const updated = db.orm
+      .update(manufacturers)
+      .set({
+        name: body.name ?? existing.name,
+        slug: body.slug ?? existing.slug,
+        url: body.url !== undefined ? body.url : existing.url,
+        notes: body.notes !== undefined ? body.notes : existing.notes,
+        updatedAt: new Date().toISOString(),
+      })
+      .where(eq(manufacturers.id, existing.id))
+      .returning()
+      .get();
+    return c.json({ manufacturer: updated }, 200);
   });
 
   app.delete('/api/manufacturers/:id', canWrite, (c) => {
     const db = c.get('db');
     const id = c.req.param('id');
-    const inUse = db.get<{ cnt: number }>(
-      'SELECT COUNT(*) AS cnt FROM item_models WHERE manufacturer_id = ?',
-      id,
-    );
-    if ((inUse?.cnt ?? 0) > 0) {
+    const inUse =
+      db.orm
+        .select({ cnt: count() })
+        .from(itemModels)
+        .where(eq(itemModels.manufacturerId, id))
+        .get()?.cnt ?? 0;
+    if (inUse > 0) {
       throw new HttpError(409, 'in_use', 'Manufacturer is referenced by existing models.');
     }
-    const res = db.run('DELETE FROM manufacturers WHERE id = ?', id);
+    const res = db.orm.delete(manufacturers).where(eq(manufacturers.id, id)).run();
     if (res.changes === 0) throw new HttpError(404, 'not_found', 'Manufacturer not found.');
     return c.body(null, 204);
   });
 
   // Suppliers
   app.get('/api/suppliers', canRead, (c) => {
-    const rows = c.get('db').all<SupplierRow>('SELECT * FROM suppliers ORDER BY name ASC');
-    return c.json({ suppliers: rows.map(mapSupplierRow) }, 200);
+    const rows = c.get('db').orm.select().from(suppliers).orderBy(asc(suppliers.name)).all();
+    return c.json({ suppliers: rows }, 200);
   });
 
   app.post('/api/suppliers', canWrite, async (c) => {
-    const db = c.get('db');
     const body = await readValidatedJsonBody(c, CreateSupplierSchema);
-    const name = body.name;
     const id = createId();
     const now = new Date().toISOString();
-    db.run(
-      `INSERT INTO suppliers (id, name, url, contact_info, notes, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      id,
-      name,
-      body.url ?? null,
-      body.contactInfo,
-      body.notes,
-      now,
-      now,
-    );
-    const row = db.get<SupplierRow>('SELECT * FROM suppliers WHERE id = ?', id)!;
-    return c.json({ supplier: mapSupplierRow(row) }, 201);
+    const row = c
+      .get('db')
+      .orm.insert(suppliers)
+      .values({
+        id,
+        name: body.name,
+        url: body.url ?? null,
+        contactInfo: body.contactInfo,
+        notes: body.notes,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning()
+      .get();
+    return c.json({ supplier: row }, 201);
   });
 
   app.patch('/api/suppliers/:id', canWrite, async (c) => {
     const db = c.get('db');
-    const existing = db.get<SupplierRow>('SELECT * FROM suppliers WHERE id = ?', c.req.param('id'));
+    const existing = db.orm
+      .select()
+      .from(suppliers)
+      .where(eq(suppliers.id, c.req.param('id')))
+      .get();
     if (!existing) throw new HttpError(404, 'not_found', 'Supplier not found.');
     const body = await readValidatedJsonBody(c, PatchSupplierSchema);
-    db.run(
-      'UPDATE suppliers SET name = ?, url = ?, contact_info = ?, notes = ?, updated_at = ? WHERE id = ?',
-      body.name ?? existing.name,
-      body.url !== undefined ? body.url : existing.url,
-      body.contactInfo !== undefined ? body.contactInfo : existing.contact_info,
-      body.notes !== undefined ? body.notes : existing.notes,
-      new Date().toISOString(),
-      existing.id,
-    );
-    const updated = db.get<SupplierRow>('SELECT * FROM suppliers WHERE id = ?', existing.id)!;
-    return c.json({ supplier: mapSupplierRow(updated) }, 200);
+    const updated = db.orm
+      .update(suppliers)
+      .set({
+        name: body.name ?? existing.name,
+        url: body.url !== undefined ? body.url : existing.url,
+        contactInfo: body.contactInfo !== undefined ? body.contactInfo : existing.contactInfo,
+        notes: body.notes !== undefined ? body.notes : existing.notes,
+        updatedAt: new Date().toISOString(),
+      })
+      .where(eq(suppliers.id, existing.id))
+      .returning()
+      .get();
+    return c.json({ supplier: updated }, 200);
   });
 
   app.delete('/api/suppliers/:id', canWrite, (c) => {
     const db = c.get('db');
     const id = c.req.param('id');
-    const inUse = db.get<{ cnt: number }>(
-      'SELECT COUNT(*) AS cnt FROM asset_units WHERE supplier_id = ?',
-      id,
-    );
-    if ((inUse?.cnt ?? 0) > 0) {
+    const inUse =
+      db.orm.select({ cnt: count() }).from(assetUnits).where(eq(assetUnits.supplierId, id)).get()
+        ?.cnt ?? 0;
+    if (inUse > 0) {
       throw new HttpError(409, 'in_use', 'Supplier is referenced by existing units.');
     }
-    const res = db.run('DELETE FROM suppliers WHERE id = ?', id);
+    const res = db.orm.delete(suppliers).where(eq(suppliers.id, id)).run();
     if (res.changes === 0) throw new HttpError(404, 'not_found', 'Supplier not found.');
     return c.body(null, 204);
   });
 
   // Locations
   app.get('/api/locations', canRead, (c) => {
-    const rows = c.get('db').all<LocationRow>('SELECT * FROM locations ORDER BY name ASC');
-    return c.json({ locations: rows.map(mapLocationRow) }, 200);
+    const rows = c.get('db').orm.select().from(locations).orderBy(asc(locations.name)).all();
+    return c.json({ locations: rows }, 200);
   });
 
   app.post('/api/locations', canWrite, async (c) => {
-    const db = c.get('db');
     const body = await readValidatedJsonBody(c, CreateLocationSchema);
-    const name = body.name;
     const id = createId();
     const now = new Date().toISOString();
-    db.run(
-      `INSERT INTO locations (id, name, parent_location_id, notes, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      id,
-      name,
-      body.parentLocationId ?? null,
-      body.notes,
-      now,
-      now,
-    );
-    const row = db.get<LocationRow>('SELECT * FROM locations WHERE id = ?', id)!;
-    return c.json({ location: mapLocationRow(row) }, 201);
+    const row = c
+      .get('db')
+      .orm.insert(locations)
+      .values({
+        id,
+        name: body.name,
+        parentLocationId: body.parentLocationId ?? null,
+        notes: body.notes,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning()
+      .get();
+    return c.json({ location: row }, 201);
   });
 
   app.patch('/api/locations/:id', canWrite, async (c) => {
     const db = c.get('db');
-    const existing = db.get<LocationRow>('SELECT * FROM locations WHERE id = ?', c.req.param('id'));
+    const existing = db.orm
+      .select()
+      .from(locations)
+      .where(eq(locations.id, c.req.param('id')))
+      .get();
     if (!existing) throw new HttpError(404, 'not_found', 'Location not found.');
     const body = await readValidatedJsonBody(c, PatchLocationSchema);
     if (body.parentLocationId) {
@@ -325,76 +355,79 @@ export function registerTaxonomyRoutes(app: AppHono): void {
           );
         }
         seen.add(curId);
-        const parentRow: { parent_location_id: string | null } | undefined = db.get(
-          'SELECT parent_location_id FROM locations WHERE id = ?',
-          curId,
-        );
-        curId = parentRow?.parent_location_id ?? null;
+        const parentRow = db.orm
+          .select({ parentLocationId: locations.parentLocationId })
+          .from(locations)
+          .where(eq(locations.id, curId))
+          .get();
+        curId = parentRow?.parentLocationId ?? null;
       }
     }
-    db.run(
-      'UPDATE locations SET name = ?, parent_location_id = ?, notes = ?, updated_at = ? WHERE id = ?',
-      body.name?.trim() || existing.name,
-      body.parentLocationId !== undefined ? body.parentLocationId : existing.parent_location_id,
-      body.notes !== undefined ? body.notes : existing.notes,
-      new Date().toISOString(),
-      existing.id,
-    );
-    const updated = db.get<LocationRow>('SELECT * FROM locations WHERE id = ?', existing.id)!;
-    return c.json({ location: mapLocationRow(updated) }, 200);
+    const updated = db.orm
+      .update(locations)
+      .set({
+        name: body.name?.trim() || existing.name,
+        parentLocationId:
+          body.parentLocationId !== undefined ? body.parentLocationId : existing.parentLocationId,
+        notes: body.notes !== undefined ? body.notes : existing.notes,
+        updatedAt: new Date().toISOString(),
+      })
+      .where(eq(locations.id, existing.id))
+      .returning()
+      .get();
+    return c.json({ location: updated }, 200);
   });
 
   app.delete('/api/locations/:id', canWrite, (c) => {
     const db = c.get('db');
     const id = c.req.param('id');
-    const existing = db.get<LocationRow>('SELECT * FROM locations WHERE id = ?', id);
+    const existing = db.orm.select().from(locations).where(eq(locations.id, id)).get();
     if (!existing) throw new HttpError(404, 'not_found', 'Location not found.');
 
     const mergeInto = c.req.query('mergeBulkIntoLocationId') ?? null;
-    db.transaction(() => {
+    db.orm.transaction(() => {
       if (mergeInto) {
         if (mergeInto === id) {
           throw new HttpError(400, 'invalid_input', 'Cannot merge a location into itself.');
         }
-        const targetLoc = db.get<LocationRow>('SELECT * FROM locations WHERE id = ?', mergeInto);
+        const targetLoc = db.orm.select().from(locations).where(eq(locations.id, mergeInto)).get();
         if (!targetLoc) {
           throw new HttpError(404, 'not_found', 'Target merge location not found.');
         }
         const now = new Date().toISOString();
-        const bulkRows = db.all<BulkStockRow>('SELECT * FROM bulk_stock WHERE location_id = ?', id);
+        const bulkRows = db.orm.select().from(bulkStock).where(eq(bulkStock.locationId, id)).all();
         for (const src of bulkRows) {
-          const dst = db.get<BulkStockRow>(
-            'SELECT * FROM bulk_stock WHERE model_id = ? AND location_id = ?',
-            src.model_id,
-            mergeInto,
-          );
+          const dst = db.orm
+            .select()
+            .from(bulkStock)
+            .where(and(eq(bulkStock.modelId, src.modelId), eq(bulkStock.locationId, mergeInto)))
+            .get();
           if (dst) {
             mergeBulkStockRows(db, src.id, dst.id, now);
           } else {
-            db.run(
-              'UPDATE bulk_stock SET location_id = ?, updated_at = ? WHERE id = ?',
-              mergeInto,
-              now,
-              src.id,
-            );
+            db.orm
+              .update(bulkStock)
+              .set({ locationId: mergeInto, updatedAt: now })
+              .where(eq(bulkStock.id, src.id))
+              .run();
           }
         }
-        db.run(
-          'UPDATE asset_units SET home_location_id = ?, updated_at = ? WHERE home_location_id = ?',
-          mergeInto,
-          now,
-          id,
-        );
+        db.orm
+          .update(assetUnits)
+          .set({ homeLocationId: mergeInto, updatedAt: now })
+          .where(eq(assetUnits.homeLocationId, id))
+          .run();
       }
-      const bulkRemaining = db.get<{ cnt: number }>(
-        'SELECT COUNT(*) AS cnt FROM bulk_stock WHERE location_id = ?',
-        id,
-      );
-      const unitsRemaining = db.get<{ cnt: number }>(
-        'SELECT COUNT(*) AS cnt FROM asset_units WHERE home_location_id = ?',
-        id,
-      );
-      if ((bulkRemaining?.cnt ?? 0) > 0 || (unitsRemaining?.cnt ?? 0) > 0) {
+      const bulkRemaining =
+        db.orm.select({ cnt: count() }).from(bulkStock).where(eq(bulkStock.locationId, id)).get()
+          ?.cnt ?? 0;
+      const unitsRemaining =
+        db.orm
+          .select({ cnt: count() })
+          .from(assetUnits)
+          .where(eq(assetUnits.homeLocationId, id))
+          .get()?.cnt ?? 0;
+      if (bulkRemaining > 0 || unitsRemaining > 0) {
         throw new HttpError(
           409,
           'in_use',
@@ -403,7 +436,7 @@ export function registerTaxonomyRoutes(app: AppHono): void {
       }
       // Reparent child locations before deleting so ON DELETE RESTRICT never fails (avoiding cycles).
       const nowReparent = new Date().toISOString();
-      let childParentId: string | null = existing.parent_location_id;
+      let childParentId: string | null = existing.parentLocationId;
       if (mergeInto) {
         let cursor: string | null = mergeInto;
         let targetIsDescendant = false;
@@ -414,20 +447,21 @@ export function registerTaxonomyRoutes(app: AppHono): void {
             targetIsDescendant = true;
             break;
           }
-          const parentRow: { parent_location_id: string | null } | undefined = db.get<{
-            parent_location_id: string | null;
-          }>('SELECT parent_location_id FROM locations WHERE id = ?', cursor);
-          cursor = parentRow?.parent_location_id ?? null;
+          const parentRow = db.orm
+            .select({ parentLocationId: locations.parentLocationId })
+            .from(locations)
+            .where(eq(locations.id, cursor))
+            .get();
+          cursor = parentRow?.parentLocationId ?? null;
         }
-        childParentId = targetIsDescendant ? existing.parent_location_id : mergeInto;
+        childParentId = targetIsDescendant ? existing.parentLocationId : mergeInto;
       }
-      db.run(
-        'UPDATE locations SET parent_location_id = ?, updated_at = ? WHERE parent_location_id = ?',
-        childParentId,
-        nowReparent,
-        id,
-      );
-      db.run('DELETE FROM locations WHERE id = ?', id);
+      db.orm
+        .update(locations)
+        .set({ parentLocationId: childParentId, updatedAt: nowReparent })
+        .where(eq(locations.parentLocationId, id))
+        .run();
+      db.orm.delete(locations).where(eq(locations.id, id)).run();
     });
     return c.body(null, 204);
   });

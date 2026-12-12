@@ -13,28 +13,30 @@ import {
   computeEventValuation,
   computeInventoryValuation,
   createId,
+  type InternalProvision,
+  type ModelCapability,
+  type ModelPort,
+  type ModelRequirement,
+  type ModelSpecs,
+  type ProposalStatus,
+  type VersionedList,
 } from '@stagemanifest/core';
-import { recordActivity, requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
+import { and, desc, eq } from 'drizzle-orm';
 import {
-  loadCatalogGraph,
-  mapEnrichmentProposalRow,
-  mapEventContainerOverrideRow,
-  mapEventItemRow,
-  mapEventRow,
-  mapEventUnitAssignmentRow,
-  mapItemModelRow,
-  type EnrichmentProposalRow,
-  type EventContainerOverrideRow,
-  type EventItemRow,
-  type EventRow,
-  type EventUnitAssignmentRow,
-  type ItemModelRow,
-} from '../http/mappers.js';
+  enrichmentProposals,
+  eventContainerOverrides,
+  eventItems,
+  events,
+  eventUnitAssignments,
+  itemModels,
+} from '../db/schema.js';
+import { recordActivity, requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
+import { loadCatalogGraph, normalizeEnrichmentProposal } from '../http/mappers.js';
 import { HttpError, type AppHono } from '../http/router.js';
 import { ApproveProposalSchema, CreateProposalSchema } from '../http/schemas-catalog.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 
-function normalizeProposedSpecs(raw: unknown): Record<string, unknown> {
+function normalizeProposedSpecs(raw: unknown): ModelSpecs {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return { schemaVersion: 1, custom: {} };
   }
@@ -43,15 +45,15 @@ function normalizeProposedSpecs(raw: unknown): Record<string, unknown> {
     obj.custom && typeof obj.custom === 'object' && !Array.isArray(obj.custom)
       ? (obj.custom as Record<string, unknown>)
       : {};
-  return { schemaVersion: 1, ...obj, custom };
+  return { ...obj, schemaVersion: 1, custom } as ModelSpecs;
 }
 
-function normalizeProposedList(raw: unknown): { schemaVersion: 1; items: unknown[] } {
+function normalizeProposedList<T>(raw: unknown): VersionedList<T> {
   if (Array.isArray(raw)) {
-    return { schemaVersion: 1, items: raw };
+    return { schemaVersion: 1, items: raw as T[] };
   }
   if (raw && typeof raw === 'object' && Array.isArray((raw as { items?: unknown }).items)) {
-    return { schemaVersion: 1, items: (raw as { items: unknown[] }).items };
+    return { schemaVersion: 1, items: (raw as { items: T[] }).items };
   }
   return { schemaVersion: 1, items: [] };
 }
@@ -66,18 +68,24 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
     const status = c.req.query('status') ?? 'pending';
     const rows =
       status === 'all'
-        ? db.all<EnrichmentProposalRow>(
-            'SELECT * FROM enrichment_proposals ORDER BY created_at DESC',
-          )
-        : db.all<EnrichmentProposalRow>(
-            'SELECT * FROM enrichment_proposals WHERE status = ? ORDER BY created_at DESC',
-            status,
-          );
-    const proposals = rows.map(mapEnrichmentProposalRow);
+        ? db.orm
+            .select()
+            .from(enrichmentProposals)
+            .orderBy(desc(enrichmentProposals.createdAt))
+            .all()
+        : db.orm
+            .select()
+            .from(enrichmentProposals)
+            .where(eq(enrichmentProposals.status, status as ProposalStatus))
+            .orderBy(desc(enrichmentProposals.createdAt))
+            .all();
+    const proposals = rows.map(normalizeEnrichmentProposal);
     const modelsById = new Map(
-      db
-        .all<ItemModelRow>('SELECT * FROM item_models')
-        .map((r) => [r.id, mapItemModelRow(r, true)]),
+      db.orm
+        .select()
+        .from(itemModels)
+        .all()
+        .map((m) => [m.id, m]),
     );
 
     const enriched = proposals.map((p) => {
@@ -94,83 +102,86 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
   app.post('/api/models/:id/proposals', async (c) => {
     const principal = requireAuth(c, 'catalog:enrich_propose');
     const db = c.get('db');
-    const modelRow = db.get<ItemModelRow>(
-      'SELECT * FROM item_models WHERE id = ?',
-      c.req.param('id'),
-    );
+    const modelRow = db.orm
+      .select()
+      .from(itemModels)
+      .where(eq(itemModels.id, c.req.param('id')))
+      .get();
     if (!modelRow) throw new HttpError(404, 'not_found', 'Model not found.');
 
     const body = await readValidatedJsonBody(c, CreateProposalSchema);
 
     const id = createId();
     const now = new Date().toISOString();
-    db.transaction(() => {
-      db.run(
-        "UPDATE enrichment_proposals SET status = 'superseded', reviewed_at = ? WHERE model_id = ? AND status = 'pending'",
-        now,
-        modelRow.id,
-      );
-      db.run(
-        `INSERT INTO enrichment_proposals (
-           id, model_id, base_updated_at, proposed_specs_json, proposed_ports_json,
-           proposed_requirements_json, proposed_provides_json, proposed_provides_internally_json,
-           proposed_weight_grams, proposed_notes, source_summary, created_by_token_id,
-           status, created_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
-        id,
-        modelRow.id,
-        modelRow.updated_at,
-        body.proposedSpecs !== undefined && body.proposedSpecs !== null
-          ? JSON.stringify(normalizeProposedSpecs(body.proposedSpecs))
-          : null,
-        body.proposedPorts !== undefined && body.proposedPorts !== null
-          ? JSON.stringify(normalizeProposedList(body.proposedPorts))
-          : null,
-        body.proposedRequirements !== undefined && body.proposedRequirements !== null
-          ? JSON.stringify(normalizeProposedList(body.proposedRequirements))
-          : null,
-        body.proposedProvides !== undefined && body.proposedProvides !== null
-          ? JSON.stringify(normalizeProposedList(body.proposedProvides))
-          : null,
-        body.proposedProvidesInternally !== undefined && body.proposedProvidesInternally !== null
-          ? JSON.stringify(normalizeProposedList(body.proposedProvidesInternally))
-          : null,
-        body.proposedWeightGrams ?? null,
-        body.proposedNotes ?? null,
-        body.sourceSummary,
-        principal.tokenId,
-        now,
-      );
+    const created = db.orm.transaction((tx) => {
+      tx.update(enrichmentProposals)
+        .set({ status: 'superseded', reviewedAt: now })
+        .where(
+          and(
+            eq(enrichmentProposals.modelId, modelRow.id),
+            eq(enrichmentProposals.status, 'pending'),
+          ),
+        )
+        .run();
+      return tx
+        .insert(enrichmentProposals)
+        .values({
+          id,
+          modelId: modelRow.id,
+          baseUpdatedAt: modelRow.updatedAt,
+          proposedSpecs:
+            body.proposedSpecs !== undefined && body.proposedSpecs !== null
+              ? normalizeProposedSpecs(body.proposedSpecs)
+              : null,
+          proposedPorts:
+            body.proposedPorts !== undefined && body.proposedPorts !== null
+              ? normalizeProposedList<ModelPort>(body.proposedPorts)
+              : null,
+          proposedRequirements:
+            body.proposedRequirements !== undefined && body.proposedRequirements !== null
+              ? normalizeProposedList<ModelRequirement>(body.proposedRequirements)
+              : null,
+          proposedProvides:
+            body.proposedProvides !== undefined && body.proposedProvides !== null
+              ? normalizeProposedList<ModelCapability>(body.proposedProvides)
+              : null,
+          proposedProvidesInternally:
+            body.proposedProvidesInternally !== undefined &&
+            body.proposedProvidesInternally !== null
+              ? normalizeProposedList<InternalProvision>(body.proposedProvidesInternally)
+              : null,
+          proposedWeightGrams: body.proposedWeightGrams ?? null,
+          proposedNotes: body.proposedNotes ?? null,
+          sourceSummary: body.sourceSummary,
+          createdByTokenId: principal.tokenId,
+          status: 'pending',
+          createdAt: now,
+        })
+        .returning()
+        .get()!;
     });
 
-    const created = db.get<EnrichmentProposalRow>(
-      'SELECT * FROM enrichment_proposals WHERE id = ?',
-      id,
-    )!;
-    return c.json({ proposal: mapEnrichmentProposalRow(created) }, 201);
+    return c.json({ proposal: normalizeEnrichmentProposal(created) }, 201);
   });
 
   app.post('/api/enrichment/proposals/:id/approve', async (c) => {
     const principal = requireAuth(c, 'catalog:enrich_review');
     const db = c.get('db');
-    const propRow = db.get<EnrichmentProposalRow>(
-      'SELECT * FROM enrichment_proposals WHERE id = ?',
-      c.req.param('id'),
-    );
+    const propRow = db.orm
+      .select()
+      .from(enrichmentProposals)
+      .where(eq(enrichmentProposals.id, c.req.param('id')))
+      .get();
     if (!propRow) throw new HttpError(404, 'not_found', 'Enrichment proposal not found.');
     if (propRow.status !== 'pending') {
       throw new HttpError(409, 'not_pending', `Proposal is already "${propRow.status}".`);
     }
-    const modelRow = db.get<ItemModelRow>(
-      'SELECT * FROM item_models WHERE id = ?',
-      propRow.model_id,
-    );
-    if (!modelRow) throw new HttpError(404, 'not_found', 'Target model not found.');
+    const model = db.orm.select().from(itemModels).where(eq(itemModels.id, propRow.modelId)).get();
+    if (!model) throw new HttpError(404, 'not_found', 'Target model not found.');
 
     const body = await readValidatedJsonBody(c, ApproveProposalSchema);
 
-    const model = mapItemModelRow(modelRow, true);
-    const proposal = mapEnrichmentProposalRow(propRow);
+    const proposal = normalizeEnrichmentProposal(propRow);
     const diff = computeEnrichmentDiff(model, proposal);
 
     if (diff.isStale && !body.forceStale) {
@@ -186,28 +197,27 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
     const now = new Date().toISOString();
     const merged = applyApprovedEnrichment(model, proposal, approvedPaths, now);
 
-    db.transaction(() => {
-      db.run(
-        `UPDATE item_models SET
-           weight_grams = ?, notes = ?, specs_json = ?, ports_json = ?,
-           requirements_json = ?, provides_json = ?, provides_internally_json = ?,
-           enrichment_status = 'verified', updated_at = ?
-         WHERE id = ?`,
-        merged.weightGrams,
-        merged.notes,
-        JSON.stringify(merged.specs),
-        JSON.stringify(merged.ports),
-        JSON.stringify(merged.requirements),
-        JSON.stringify(merged.provides),
-        JSON.stringify(merged.providesInternally),
-        now,
-        model.id,
-      );
-      db.run(
-        "UPDATE enrichment_proposals SET status = 'approved', reviewed_at = ? WHERE id = ?",
-        now,
-        proposal.id,
-      );
+    const updatedModel = db.orm.transaction((tx) => {
+      const next = tx
+        .update(itemModels)
+        .set({
+          weightGrams: merged.weightGrams,
+          notes: merged.notes,
+          specs: merged.specs,
+          ports: merged.ports,
+          requirements: merged.requirements,
+          provides: merged.provides,
+          providesInternally: merged.providesInternally,
+          enrichmentStatus: 'verified',
+          updatedAt: now,
+        })
+        .where(eq(itemModels.id, model.id))
+        .returning()
+        .get()!;
+      tx.update(enrichmentProposals)
+        .set({ status: 'approved', reviewedAt: now })
+        .where(eq(enrichmentProposals.id, proposal.id))
+        .run();
       recordActivity(db, {
         entityType: 'model',
         entityId: model.id,
@@ -216,23 +226,24 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
         summary: `Approved enrichment proposal for ${model.name}`,
         details: { proposalId: proposal.id, approvedFields: approvedPaths },
       });
+      return next;
     });
 
-    const updatedModel = mapItemModelRow(
-      db.get<ItemModelRow>('SELECT * FROM item_models WHERE id = ?', model.id)!,
-      true,
-    );
     return c.json({ model: updatedModel }, 200);
   });
 
   app.post('/api/enrichment/proposals/:id/reject', canReview, (c) => {
     const res = c
       .get('db')
-      .run(
-        "UPDATE enrichment_proposals SET status = 'rejected', reviewed_at = ? WHERE id = ? AND status = 'pending'",
-        new Date().toISOString(),
-        c.req.param('id'),
-      );
+      .orm.update(enrichmentProposals)
+      .set({ status: 'rejected', reviewedAt: new Date().toISOString() })
+      .where(
+        and(
+          eq(enrichmentProposals.id, c.req.param('id')),
+          eq(enrichmentProposals.status, 'pending'),
+        ),
+      )
+      .run();
     if (res.changes === 0) {
       throw new HttpError(404, 'not_found', 'Pending enrichment proposal not found.');
     }
@@ -246,23 +257,19 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
     const wirelessCategoryIds = new Set(
       graph.categories.filter((cat) => cat.specSchemaKey === 'wireless').map((cat) => cat.id),
     );
-    const events = db.all<EventRow>('SELECT * FROM events').map(mapEventRow);
-    const eventItems = db.all<EventItemRow>('SELECT * FROM event_items').map(mapEventItemRow);
-    const assignments = db
-      .all<EventUnitAssignmentRow>('SELECT * FROM event_unit_assignments')
-      .map(mapEventUnitAssignmentRow);
-    const containerOverrides = db
-      .all<EventContainerOverrideRow>('SELECT * FROM event_container_overrides')
-      .map(mapEventContainerOverrideRow);
+    const allEvents = db.orm.select().from(events).all();
+    const allEventItems = db.orm.select().from(eventItems).all();
+    const allAssignments = db.orm.select().from(eventUnitAssignments).all();
+    const allOverrides = db.orm.select().from(eventContainerOverrides).all();
 
     const groups = buildRfOverview({
       models: graph.models,
       units: graph.units,
       wirelessCategoryIds,
-      events,
-      eventItems,
-      assignments,
-      containerOverrides,
+      events: allEvents,
+      eventItems: allEventItems,
+      assignments: allAssignments,
+      containerOverrides: allOverrides,
     });
     return c.json({ groups }, 200);
   });
@@ -285,15 +292,12 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
       readonly missingCostCount: number;
     } | null = null;
     if (eventId) {
-      const items = db
-        .all<EventItemRow>('SELECT * FROM event_items WHERE event_id = ?', eventId)
-        .map(mapEventItemRow);
-      const assignments = db
-        .all<EventUnitAssignmentRow>(
-          'SELECT * FROM event_unit_assignments WHERE event_id = ?',
-          eventId,
-        )
-        .map(mapEventUnitAssignmentRow);
+      const items = db.orm.select().from(eventItems).where(eq(eventItems.eventId, eventId)).all();
+      const assignments = db.orm
+        .select()
+        .from(eventUnitAssignments)
+        .where(eq(eventUnitAssignments.eventId, eventId))
+        .all();
       const modelsById = new Map(graph.models.map((m) => [m.id, m]));
       const unitsById = new Map(graph.units.map((u) => [u.id, u]));
       eventValuation = computeEventValuation(items, assignments, modelsById, unitsById);

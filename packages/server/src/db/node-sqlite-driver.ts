@@ -5,6 +5,10 @@
  * Pure-TypeScript synchronous Drizzle ORM driver for Node 26 built-in `node:sqlite`
  * (`DatabaseSync`), supporting typed `.get()`/`.all()`/`.run()`, savepoint-backed
  * nested transactions, and `drizzle-orm` SQL migration execution with zero native addons.
+ *
+ * Follow-up: Stable `drizzle-orm@0.45.x` does not yet ship `drizzle-orm/node-sqlite`.
+ * Replace this shim with the official upstream driver in `adapter.ts` once Drizzle v1.0
+ * ships stable (tracked in `docs/design/server-stack.md` and `docs/design/roadmap.md`).
  */
 
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';

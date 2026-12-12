@@ -5,7 +5,8 @@
  * Health check, login/logout/password, and scoped Bearer API token routes.
  */
 
-import { createId, normalizeInstant, type TokenScope } from '@stagemanifest/core';
+import { createId, normalizeInstant } from '@stagemanifest/core';
+import { and, count, desc, eq, isNull, sql } from 'drizzle-orm';
 import { generateOpaqueToken, hashPassword, hashToken, verifyPassword } from '../auth/password.js';
 import {
   buildClearSessionCookie,
@@ -16,6 +17,7 @@ import {
   SESSION_TTL_MS,
   validateCsrfForCookieMutation,
 } from '../auth/security.js';
+import { apiTokens, sessions, users } from '../db/schema.js';
 import { requireAuth } from '../http/auth-context.js';
 import { HttpError, type AppHono } from '../http/router.js';
 import { ChangePasswordSchema, CreateTokenSchema, LoginSchema } from '../http/schemas-catalog.js';
@@ -24,7 +26,7 @@ import { readValidatedJsonBody } from '../http/validation.js';
 /** Registers `/healthz`, `/api/auth/*`, and `/api/tokens*` routes on `app`. */
 export function registerAuthRoutes(app: AppHono, rateLimiter: LoginRateLimiter): void {
   app.get('/healthz', (c) => {
-    const probe = c.get('db').get<{ ok: number }>('SELECT 1 AS ok');
+    const probe = c.get('db').orm.get<{ ok: number }>(sql`SELECT 1 AS ok`);
     const ok = probe?.ok === 1;
     return c.json({ ok, db: ok ? 'ok' : 'error' }, ok ? 200 : 503);
   });
@@ -46,20 +48,14 @@ export function registerAuthRoutes(app: AppHono, rateLimiter: LoginRateLimiter):
       );
     }
 
-    const user = db.get<{
-      id: string;
-      email: string;
-      name: string;
-      password_hash: string;
-      role: 'admin' | 'crew';
-      disabled_at: string | null;
-    }>(
-      'SELECT id, email, name, password_hash, role, disabled_at FROM users WHERE lower(email) = ?',
-      email,
-    );
+    const user = db.orm
+      .select()
+      .from(users)
+      .where(sql`lower(${users.email}) = ${email}`)
+      .get();
 
     const valid =
-      user && user.disabled_at === null && (await verifyPassword(password, user.password_hash));
+      user && user.disabledAt === null && (await verifyPassword(password, user.passwordHash));
     if (!valid || !user) {
       rateLimiter.recordFailure(clientIp, email);
       throw new HttpError(401, 'invalid_credentials', 'Invalid email or password.');
@@ -71,17 +67,18 @@ export function registerAuthRoutes(app: AppHono, rateLimiter: LoginRateLimiter):
     const nowIso = new Date(nowMs).toISOString();
     const expiresAt = new Date(nowMs + SESSION_TTL_MS).toISOString();
 
-    db.run(
-      `INSERT INTO sessions (id, user_id, token_hash, user_agent, expires_at, last_seen_at, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      createId(),
-      user.id,
-      hashToken(sessionToken),
-      String(c.req.header('user-agent') ?? '').slice(0, 255),
-      expiresAt,
-      nowIso,
-      nowIso,
-    );
+    db.orm
+      .insert(sessions)
+      .values({
+        id: createId(),
+        userId: user.id,
+        tokenHash: hashToken(sessionToken),
+        userAgent: String(c.req.header('user-agent') ?? '').slice(0, 255),
+        expiresAt,
+        lastSeenAt: nowIso,
+        createdAt: nowIso,
+      })
+      .run();
 
     c.header('Set-Cookie', buildSessionSetCookie(sessionToken, config.isHttpsOrigin));
     return c.json(
@@ -109,7 +106,10 @@ export function registerAuthRoutes(app: AppHono, rateLimiter: LoginRateLimiter):
     const cookieName = getSessionCookieName(config.isHttpsOrigin);
     const rawSession = parseCookies(c.req.header('cookie')).get(cookieName);
     if (rawSession) {
-      c.get('db').run('DELETE FROM sessions WHERE token_hash = ?', hashToken(rawSession));
+      c.get('db')
+        .orm.delete(sessions)
+        .where(eq(sessions.tokenHash, hashToken(rawSession)))
+        .run();
     }
     c.header('Set-Cookie', buildClearSessionCookie(config.isHttpsOrigin));
     return c.body(null, 204);
@@ -119,7 +119,7 @@ export function registerAuthRoutes(app: AppHono, rateLimiter: LoginRateLimiter):
     const db = c.get('db');
     const config = c.get('config');
     const principal = c.get('principal');
-    const hasUsers = (db.get<{ cnt: number }>('SELECT COUNT(*) AS cnt FROM users')?.cnt ?? 0) > 0;
+    const hasUsers = (db.orm.select({ cnt: count() }).from(users).get()?.cnt ?? 0) > 0;
     if (!principal) {
       return c.json(
         {
@@ -170,58 +170,45 @@ export function registerAuthRoutes(app: AppHono, rateLimiter: LoginRateLimiter):
         `Too many password attempts. Retry in ${Math.ceil(waitMs / 1000)}s.`,
       );
     }
-    const row = db.get<{ password_hash: string }>(
-      'SELECT password_hash FROM users WHERE id = ?',
-      principal.userId,
-    );
-    if (!row || !(await verifyPassword(body.currentPassword, row.password_hash))) {
+    const row = db.orm
+      .select({ passwordHash: users.passwordHash })
+      .from(users)
+      .where(eq(users.id, principal.userId))
+      .get();
+    if (!row || !(await verifyPassword(body.currentPassword, row.passwordHash))) {
       rateLimiter.recordFailure(clientIp, rateKey);
       throw new HttpError(401, 'invalid_credentials', 'Current password is incorrect.');
     }
     rateLimiter.recordSuccess(clientIp, rateKey);
     const nextHash = await hashPassword(body.newPassword, config.scryptCostN);
-    db.run(
-      'UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?',
-      nextHash,
-      new Date().toISOString(),
-      principal.userId,
-    );
+    db.orm
+      .update(users)
+      .set({ passwordHash: nextHash, updatedAt: new Date().toISOString() })
+      .where(eq(users.id, principal.userId))
+      .run();
     return c.body(null, 204);
   });
 
   app.get('/api/tokens', (c) => {
     const principal = requireAuth(c, 'tokens:manage');
-    const rows = c.get('db').all<{
-      id: string;
-      user_id: string;
-      name: string;
-      token_prefix: string;
-      scopes_json: string;
-      last_used_at: string | null;
-      expires_at: string | null;
-      revoked_at: string | null;
-      created_at: string;
-    }>(
-      `SELECT id, user_id, name, token_prefix, scopes_json, last_used_at, expires_at, revoked_at, created_at
-       FROM api_tokens WHERE user_id = ? ORDER BY created_at DESC`,
-      principal.userId,
-    );
-    return c.json(
-      {
-        tokens: rows.map((r) => ({
-          id: r.id,
-          userId: r.user_id,
-          name: r.name,
-          tokenPrefix: r.token_prefix,
-          scopes: JSON.parse(r.scopes_json) as TokenScope[],
-          lastUsedAt: r.last_used_at,
-          expiresAt: r.expires_at,
-          revokedAt: r.revoked_at,
-          createdAt: r.created_at,
-        })),
-      },
-      200,
-    );
+    const rows = c
+      .get('db')
+      .orm.select({
+        id: apiTokens.id,
+        userId: apiTokens.userId,
+        name: apiTokens.name,
+        tokenPrefix: apiTokens.tokenPrefix,
+        scopes: apiTokens.scopes,
+        lastUsedAt: apiTokens.lastUsedAt,
+        expiresAt: apiTokens.expiresAt,
+        revokedAt: apiTokens.revokedAt,
+        createdAt: apiTokens.createdAt,
+      })
+      .from(apiTokens)
+      .where(eq(apiTokens.userId, principal.userId))
+      .orderBy(desc(apiTokens.createdAt))
+      .all();
+    return c.json({ tokens: rows }, 200);
   });
 
   app.post('/api/tokens', async (c) => {
@@ -244,18 +231,19 @@ export function registerAuthRoutes(app: AppHono, rateLimiter: LoginRateLimiter):
     const plaintext = generateOpaqueToken('smt_');
     const id = createId();
 
-    c.get('db').run(
-      `INSERT INTO api_tokens (id, user_id, name, token_prefix, token_hash, scopes_json, expires_at, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      id,
-      principal.userId,
-      name,
-      plaintext.slice(0, 12),
-      hashToken(plaintext),
-      JSON.stringify(scopes),
-      expiresAt,
-      nowIso,
-    );
+    c.get('db')
+      .orm.insert(apiTokens)
+      .values({
+        id,
+        userId: principal.userId,
+        name,
+        tokenPrefix: plaintext.slice(0, 12),
+        tokenHash: hashToken(plaintext),
+        scopes,
+        expiresAt,
+        createdAt: nowIso,
+      })
+      .run();
 
     return c.json(
       {
@@ -275,12 +263,16 @@ export function registerAuthRoutes(app: AppHono, rateLimiter: LoginRateLimiter):
     const principal = requireAuth(c, 'tokens:manage');
     const res = c
       .get('db')
-      .run(
-        'UPDATE api_tokens SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL',
-        new Date().toISOString(),
-        c.req.param('id'),
-        principal.userId,
-      );
+      .orm.update(apiTokens)
+      .set({ revokedAt: new Date().toISOString() })
+      .where(
+        and(
+          eq(apiTokens.id, c.req.param('id')),
+          eq(apiTokens.userId, principal.userId),
+          isNull(apiTokens.revokedAt),
+        ),
+      )
+      .run();
     if (res.changes === 0) throw new HttpError(404, 'not_found', 'API token not found.');
     return c.body(null, 204);
   });

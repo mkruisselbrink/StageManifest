@@ -6,13 +6,8 @@
  * tokens), authorization guard (`requireAuth` / `requireAuthMiddleware`), and activity log writer.
  */
 
-import {
-  createId,
-  normalizeInstant,
-  type ActivityEntityType,
-  type TokenScope,
-  type UserRole,
-} from '@stagemanifest/core';
+import { createId, normalizeInstant, type ActivityEntityType } from '@stagemanifest/core';
+import { eq } from 'drizzle-orm';
 import { hashToken } from '../auth/password.js';
 import { authorize, type AuthAction, type AuthPrincipal } from '../auth/permissions.js';
 import {
@@ -23,6 +18,7 @@ import {
   validateCsrfForCookieMutation,
 } from '../auth/security.js';
 import type { DatabaseAdapter } from '../db/adapter.js';
+import { activityLogs, apiTokens, sessions, users } from '../db/schema.js';
 import { HttpError, type AppContext, type AppMiddleware } from './router.js';
 
 /**
@@ -42,37 +38,34 @@ export function resolveRequestPrincipal(
     const rawToken = authHeader.slice(7).trim();
     if (!rawToken) return null;
     const tokenHash = hashToken(rawToken);
-    const row = db.get<{
-      token_id: string;
-      scopes_json: string;
-      expires_at: string | null;
-      revoked_at: string | null;
-      user_id: string;
-      email: string;
-      name: string;
-      role: UserRole;
-      disabled_at: string | null;
-    }>(
-      `SELECT t.id AS token_id, t.scopes_json, t.expires_at, t.revoked_at,
-              u.id AS user_id, u.email, u.name, u.role, u.disabled_at
-       FROM api_tokens t
-       JOIN users u ON u.id = t.user_id
-       WHERE t.token_hash = ?`,
-      tokenHash,
-    );
-    if (!row || row.revoked_at !== null || row.disabled_at !== null) return null;
-    if (row.expires_at !== null && row.expires_at <= nowIso) return null;
+    const row = db.orm
+      .select({
+        tokenId: apiTokens.id,
+        scopes: apiTokens.scopes,
+        expiresAt: apiTokens.expiresAt,
+        revokedAt: apiTokens.revokedAt,
+        userId: users.id,
+        email: users.email,
+        name: users.name,
+        role: users.role,
+        disabledAt: users.disabledAt,
+      })
+      .from(apiTokens)
+      .innerJoin(users, eq(users.id, apiTokens.userId))
+      .where(eq(apiTokens.tokenHash, tokenHash))
+      .get();
+    if (!row || row.revokedAt !== null || row.disabledAt !== null) return null;
+    if (row.expiresAt !== null && row.expiresAt <= nowIso) return null;
 
-    db.run('UPDATE api_tokens SET last_used_at = ? WHERE id = ?', nowIso, row.token_id);
-    const scopes = JSON.parse(row.scopes_json) as TokenScope[];
+    db.orm.update(apiTokens).set({ lastUsedAt: nowIso }).where(eq(apiTokens.id, row.tokenId)).run();
     return {
-      userId: row.user_id,
+      userId: row.userId,
       email: row.email,
       name: row.name,
       role: row.role,
       authKind: 'token',
-      tokenId: row.token_id,
-      scopes,
+      tokenId: row.tokenId,
+      scopes: row.scopes,
     };
   }
 
@@ -82,41 +75,38 @@ export function resolveRequestPrincipal(
   if (!rawSession) return null;
 
   const sessionHash = hashToken(rawSession);
-  const row = db.get<{
-    session_id: string;
-    expires_at: string;
-    last_seen_at: string;
-    user_id: string;
-    email: string;
-    name: string;
-    role: UserRole;
-    disabled_at: string | null;
-  }>(
-    `SELECT s.id AS session_id, s.expires_at, s.last_seen_at,
-            u.id AS user_id, u.email, u.name, u.role, u.disabled_at
-     FROM sessions s
-     JOIN users u ON u.id = s.user_id
-     WHERE s.token_hash = ?`,
-    sessionHash,
-  );
-  if (!row || row.disabled_at !== null || row.expires_at <= nowIso) return null;
+  const row = db.orm
+    .select({
+      sessionId: sessions.id,
+      expiresAt: sessions.expiresAt,
+      lastSeenAt: sessions.lastSeenAt,
+      userId: users.id,
+      email: users.email,
+      name: users.name,
+      role: users.role,
+      disabledAt: users.disabledAt,
+    })
+    .from(sessions)
+    .innerJoin(users, eq(users.id, sessions.userId))
+    .where(eq(sessions.tokenHash, sessionHash))
+    .get();
+  if (!row || row.disabledAt !== null || row.expiresAt <= nowIso) return null;
 
   // Slide session TTL forward when last_seen_at is > 1 hour old
-  if (nowMs - Date.parse(row.last_seen_at) > 60 * 60 * 1000) {
+  if (nowMs - Date.parse(row.lastSeenAt) > 60 * 60 * 1000) {
     const newExpires = new Date(nowMs + SESSION_TTL_MS).toISOString();
-    db.run(
-      'UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id = ?',
-      nowIso,
-      newExpires,
-      row.session_id,
-    );
+    db.orm
+      .update(sessions)
+      .set({ lastSeenAt: nowIso, expiresAt: newExpires })
+      .where(eq(sessions.id, row.sessionId))
+      .run();
     c.header('Set-Cookie', buildSessionSetCookie(rawSession, config.isHttpsOrigin), {
       append: true,
     });
   }
 
   return {
-    userId: row.user_id,
+    userId: row.userId,
     email: row.email,
     name: row.name,
     role: row.role,
@@ -178,19 +168,19 @@ export function recordActivity(
     readonly nowIso?: string;
   },
 ): void {
-  db.run(
-    `INSERT INTO activity_logs
-     (id, entity_type, entity_id, action, actor_user_id, actor_token_id, summary, details_json, sensitive_details_json, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    createId(),
-    entry.entityType,
-    entry.entityId,
-    entry.action,
-    entry.principal?.userId ?? null,
-    entry.principal?.tokenId ?? null,
-    entry.summary,
-    JSON.stringify(entry.details ?? {}),
-    entry.sensitiveDetails ? JSON.stringify(entry.sensitiveDetails) : null,
-    normalizeInstant(entry.nowIso ?? new Date()),
-  );
+  db.orm
+    .insert(activityLogs)
+    .values({
+      id: createId(),
+      entityType: entry.entityType,
+      entityId: entry.entityId,
+      action: entry.action,
+      actorUserId: entry.principal?.userId ?? null,
+      actorTokenId: entry.principal?.tokenId ?? null,
+      summary: entry.summary,
+      details: { ...(entry.details ?? {}) },
+      sensitiveDetails: entry.sensitiveDetails ? { ...entry.sensitiveDetails } : null,
+      createdAt: normalizeInstant(entry.nowIso ?? new Date()),
+    })
+    .run();
 }

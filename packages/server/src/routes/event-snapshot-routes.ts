@@ -5,19 +5,22 @@
  * Idempotent event pack-snapshot materialization and container child override routes.
  */
 
-import { createId, materializeEventPackSnapshot } from '@stagemanifest/core';
-import type { DatabaseAdapter } from '../db/adapter.js';
-import { requireAuthMiddleware } from '../http/auth-context.js';
 import {
-  loadCatalogGraph,
-  mapEventContainerOverrideRow,
-  mapEventItemRow,
-  mapEventUnitAssignmentRow,
-  type EventContainerOverrideRow,
-  type EventItemRow,
-  type EventRow,
-  type EventUnitAssignmentRow,
-} from '../http/mappers.js';
+  createId,
+  materializeEventPackSnapshot,
+  type EventUnitAssignment,
+} from '@stagemanifest/core';
+import { and, eq, gt, isNotNull, isNull } from 'drizzle-orm';
+import type { DatabaseAdapter } from '../db/adapter.js';
+import {
+  assetUnits,
+  eventContainerOverrides,
+  eventItems,
+  events,
+  eventUnitAssignments,
+} from '../db/schema.js';
+import { requireAuthMiddleware } from '../http/auth-context.js';
+import { loadCatalogGraph } from '../http/mappers.js';
 import { HttpError, type AppHono } from '../http/router.js';
 import { UpsertContainerOverrideSchema } from '../http/schemas-events.js';
 import { readValidatedJsonBody } from '../http/validation.js';
@@ -30,23 +33,22 @@ export function persistMaterializedSnapshot(
   nowIso: string,
 ): void {
   const graph = loadCatalogGraph(db, false);
-  const eventItems = db
-    .all<EventItemRow>('SELECT * FROM event_items WHERE event_id = ?', eventId)
-    .map(mapEventItemRow);
-  const assignments = db
-    .all<EventUnitAssignmentRow>('SELECT * FROM event_unit_assignments WHERE event_id = ?', eventId)
-    .map(mapEventUnitAssignmentRow);
-  const overrides = db
-    .all<EventContainerOverrideRow>(
-      'SELECT * FROM event_container_overrides WHERE event_id = ?',
-      eventId,
-    )
-    .map(mapEventContainerOverrideRow);
+  const items = db.orm.select().from(eventItems).where(eq(eventItems.eventId, eventId)).all();
+  const assignments = db.orm
+    .select()
+    .from(eventUnitAssignments)
+    .where(eq(eventUnitAssignments.eventId, eventId))
+    .all();
+  const overrides = db.orm
+    .select()
+    .from(eventContainerOverrides)
+    .where(eq(eventContainerOverrides.eventId, eventId))
+    .all();
 
   const snap = materializeEventPackSnapshot(
     {
       eventId,
-      eventItems,
+      eventItems: items,
       assignments,
       overrides,
       units: graph.units,
@@ -56,44 +58,47 @@ export function persistMaterializedSnapshot(
   );
 
   for (const item of snap.newEventItems) {
-    db.run(
-      `INSERT INTO event_items (
-         id, event_id, model_id, quantity, packed_quantity, returned_quantity,
-         pack_container_unit_id, source, parent_event_item_id, source_bulk_stock_id, notes, created_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      item.id,
-      item.eventId,
-      item.modelId,
-      item.quantity,
-      item.packedQuantity,
-      item.returnedQuantity,
-      item.packContainerUnitId,
-      item.source,
-      item.parentEventItemId,
-      item.sourceBulkStockId,
-      item.notes,
-      item.createdAt,
-    );
+    db.orm
+      .insert(eventItems)
+      .values({
+        id: item.id,
+        eventId: item.eventId,
+        modelId: item.modelId,
+        quantity: item.quantity,
+        packedQuantity: item.packedQuantity,
+        returnedQuantity: item.returnedQuantity,
+        packContainerUnitId: item.packContainerUnitId,
+        source: item.source,
+        parentEventItemId: item.parentEventItemId,
+        sourceBulkStockId: item.sourceBulkStockId,
+        notes: item.notes,
+        createdAt: item.createdAt,
+      })
+      .run();
   }
   for (const upd of snap.updatedEventItemQuantities) {
-    db.run('UPDATE event_items SET quantity = ? WHERE id = ?', upd.quantity, upd.id);
+    db.orm
+      .update(eventItems)
+      .set({ quantity: upd.quantity })
+      .where(eq(eventItems.id, upd.id))
+      .run();
   }
   for (const a of snap.newAssignments) {
-    db.run(
-      `INSERT OR IGNORE INTO event_unit_assignments (
-         id, event_id, event_item_id, unit_id, binding_mode, pack_container_unit_id,
-         override_blocking_issue, packed_at, returned_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      a.id,
-      a.eventId,
-      a.eventItemId,
-      a.unitId,
-      a.bindingMode,
-      a.packContainerUnitId,
-      a.overrideBlockingIssue ? 1 : 0,
-      a.packedAt,
-      a.returnedAt,
-    );
+    db.orm
+      .insert(eventUnitAssignments)
+      .values({
+        id: a.id,
+        eventId: a.eventId,
+        eventItemId: a.eventItemId,
+        unitId: a.unitId,
+        bindingMode: a.bindingMode,
+        packContainerUnitId: a.packContainerUnitId,
+        overrideBlockingIssue: a.overrideBlockingIssue,
+        packedAt: a.packedAt,
+        returnedAt: a.returnedAt,
+      })
+      .onConflictDoNothing()
+      .run();
   }
 }
 
@@ -108,22 +113,30 @@ function collectSubtreeUnitIds(db: DatabaseAdapter, rootUnitId: string, eventId:
   const seen = new Set<string>(ids);
   for (let i = 0; i < ids.length; i++) {
     const parentId = ids[i]!;
-    const snapKids = db.all<{ id: string }>(
-      `SELECT unit_id AS id FROM event_unit_assignments
-       WHERE event_id = ? AND pack_container_unit_id = ? AND binding_mode = 'container_child'`,
-      eventId,
-      parentId,
-    );
-    const legacyUnlinkedKids = db.all<{ id: string }>(
-      `SELECT u.id FROM asset_units u
-       JOIN event_unit_assignments a ON a.unit_id = u.id
-       WHERE u.parent_unit_id = ?
-         AND a.event_id = ?
-         AND a.binding_mode = 'container_child'
-         AND a.pack_container_unit_id IS NULL`,
-      parentId,
-      eventId,
-    );
+    const snapKids = db.orm
+      .select({ id: eventUnitAssignments.unitId })
+      .from(eventUnitAssignments)
+      .where(
+        and(
+          eq(eventUnitAssignments.eventId, eventId),
+          eq(eventUnitAssignments.packContainerUnitId, parentId),
+          eq(eventUnitAssignments.bindingMode, 'container_child'),
+        ),
+      )
+      .all();
+    const legacyUnlinkedKids = db.orm
+      .select({ id: assetUnits.id })
+      .from(assetUnits)
+      .innerJoin(eventUnitAssignments, eq(eventUnitAssignments.unitId, assetUnits.id))
+      .where(
+        and(
+          eq(assetUnits.parentUnitId, parentId),
+          eq(eventUnitAssignments.eventId, eventId),
+          eq(eventUnitAssignments.bindingMode, 'container_child'),
+          isNull(eventUnitAssignments.packContainerUnitId),
+        ),
+      )
+      .all();
     for (const kid of [...snapKids, ...legacyUnlinkedKids]) {
       if (!seen.has(kid.id)) {
         seen.add(kid.id);
@@ -150,19 +163,25 @@ export function removeMaterializedDescendantsForContainer(
   const subtree = collectSubtreeUnitIds(db, containerUnitId, eventId);
   const subtreeSet = new Set(subtree);
   const childUnitIds = options.includeRootAsChild ? subtree : subtree.slice(1);
-  const belongsToSubtree = (ca: EventUnitAssignmentRow): boolean =>
-    (options.includeRootAsChild && ca.unit_id === containerUnitId) ||
-    ca.pack_container_unit_id === null ||
-    subtreeSet.has(ca.pack_container_unit_id);
+  const belongsToSubtree = (ca: EventUnitAssignment): boolean =>
+    (options.includeRootAsChild && ca.unitId === containerUnitId) ||
+    ca.packContainerUnitId === null ||
+    subtreeSet.has(ca.packContainerUnitId);
 
   if (options.requireUnpacked) {
     for (const uid of childUnitIds) {
-      const childAssigns = db.all<EventUnitAssignmentRow>(
-        "SELECT * FROM event_unit_assignments WHERE event_id = ? AND unit_id = ? AND binding_mode = 'container_child'",
-        eventId,
-        uid,
-      );
-      if (childAssigns.some((ca) => belongsToSubtree(ca) && ca.packed_at !== null)) {
+      const childAssigns = db.orm
+        .select()
+        .from(eventUnitAssignments)
+        .where(
+          and(
+            eq(eventUnitAssignments.eventId, eventId),
+            eq(eventUnitAssignments.unitId, uid),
+            eq(eventUnitAssignments.bindingMode, 'container_child'),
+          ),
+        )
+        .all();
+      if (childAssigns.some((ca) => belongsToSubtree(ca) && ca.packedAt !== null)) {
         throw new HttpError(
           409,
           'descendant_already_packed',
@@ -171,11 +190,19 @@ export function removeMaterializedDescendantsForContainer(
       }
     }
     for (const cid of subtree) {
-      const packedBulk = db.get<{ id: string }>(
-        "SELECT id FROM event_items WHERE event_id = ? AND pack_container_unit_id = ? AND source = 'container_child' AND source_bulk_stock_id IS NOT NULL AND packed_quantity > 0",
-        eventId,
-        cid,
-      );
+      const packedBulk = db.orm
+        .select({ id: eventItems.id })
+        .from(eventItems)
+        .where(
+          and(
+            eq(eventItems.eventId, eventId),
+            eq(eventItems.packContainerUnitId, cid),
+            eq(eventItems.source, 'container_child'),
+            isNotNull(eventItems.sourceBulkStockId),
+            gt(eventItems.packedQuantity, 0),
+          ),
+        )
+        .get();
       if (packedBulk) {
         throw new HttpError(
           409,
@@ -187,39 +214,51 @@ export function removeMaterializedDescendantsForContainer(
   }
 
   for (const unitId of childUnitIds) {
-    const childAssigns = db
-      .all<EventUnitAssignmentRow>(
-        "SELECT * FROM event_unit_assignments WHERE event_id = ? AND unit_id = ? AND binding_mode = 'container_child'",
-        eventId,
-        unitId,
+    const childAssigns = db.orm
+      .select()
+      .from(eventUnitAssignments)
+      .where(
+        and(
+          eq(eventUnitAssignments.eventId, eventId),
+          eq(eventUnitAssignments.unitId, unitId),
+          eq(eventUnitAssignments.bindingMode, 'container_child'),
+        ),
       )
+      .all()
       .filter(belongsToSubtree);
     for (const ca of childAssigns) {
-      db.run('DELETE FROM event_unit_assignments WHERE id = ?', ca.id);
-      const childItem = db.get<EventItemRow>(
-        "SELECT * FROM event_items WHERE id = ? AND source = 'container_child'",
-        ca.event_item_id,
-      );
+      db.orm.delete(eventUnitAssignments).where(eq(eventUnitAssignments.id, ca.id)).run();
+      const childItem = db.orm
+        .select()
+        .from(eventItems)
+        .where(and(eq(eventItems.id, ca.eventItemId), eq(eventItems.source, 'container_child')))
+        .get();
       if (childItem) {
         if (childItem.quantity <= 1) {
-          db.run('DELETE FROM event_items WHERE id = ?', childItem.id);
+          db.orm.delete(eventItems).where(eq(eventItems.id, childItem.id)).run();
         } else {
-          db.run(
-            'UPDATE event_items SET quantity = ? WHERE id = ?',
-            childItem.quantity - 1,
-            childItem.id,
-          );
+          db.orm
+            .update(eventItems)
+            .set({ quantity: childItem.quantity - 1 })
+            .where(eq(eventItems.id, childItem.id))
+            .run();
         }
       }
     }
   }
 
   for (const cid of subtree) {
-    db.run(
-      "DELETE FROM event_items WHERE event_id = ? AND pack_container_unit_id = ? AND source = 'container_child' AND source_bulk_stock_id IS NOT NULL",
-      eventId,
-      cid,
-    );
+    db.orm
+      .delete(eventItems)
+      .where(
+        and(
+          eq(eventItems.eventId, eventId),
+          eq(eventItems.packContainerUnitId, cid),
+          eq(eventItems.source, 'container_child'),
+          isNotNull(eventItems.sourceBulkStockId),
+        ),
+      )
+      .run();
   }
 }
 
@@ -229,39 +268,50 @@ export function registerEventOverrideRoutes(app: AppHono): void {
 
   app.put('/api/events/:id/container-overrides', canPlanWrite, async (c) => {
     const db = c.get('db');
-    const ev = db.get<EventRow>('SELECT * FROM events WHERE id = ?', c.req.param('id'));
+    const ev = db.orm
+      .select()
+      .from(events)
+      .where(eq(events.id, c.req.param('id')))
+      .get();
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
     assertEventPlanMutable(ev);
     const body = await readValidatedJsonBody(c, UpsertContainerOverrideSchema);
     const id = createId();
     const now = new Date().toISOString();
-    db.transaction(() => {
+    const override = db.orm.transaction((tx) => {
       if (body.targetUnitId) {
-        db.run(
-          'DELETE FROM event_container_overrides WHERE event_id = ? AND target_unit_id = ?',
-          ev.id,
-          body.targetUnitId,
-        );
+        tx.delete(eventContainerOverrides)
+          .where(
+            and(
+              eq(eventContainerOverrides.eventId, ev.id),
+              eq(eventContainerOverrides.targetUnitId, body.targetUnitId),
+            ),
+          )
+          .run();
       } else if (body.targetBulkStockId) {
-        db.run(
-          'DELETE FROM event_container_overrides WHERE event_id = ? AND target_bulk_stock_id = ?',
-          ev.id,
-          body.targetBulkStockId,
-        );
+        tx.delete(eventContainerOverrides)
+          .where(
+            and(
+              eq(eventContainerOverrides.eventId, ev.id),
+              eq(eventContainerOverrides.targetBulkStockId, body.targetBulkStockId),
+            ),
+          )
+          .run();
       }
-      db.run(
-        `INSERT INTO event_container_overrides
-         (id, event_id, target_unit_id, target_bulk_stock_id, action, replacement_unit_id, reason, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        id,
-        ev.id,
-        body.targetUnitId ?? null,
-        body.targetBulkStockId ?? null,
-        body.action,
-        body.replacementUnitId ?? null,
-        body.reason,
-        now,
-      );
+      const created = tx
+        .insert(eventContainerOverrides)
+        .values({
+          id,
+          eventId: ev.id,
+          targetUnitId: body.targetUnitId ?? null,
+          targetBulkStockId: body.targetBulkStockId ?? null,
+          action: body.action,
+          replacementUnitId: body.replacementUnitId ?? null,
+          reason: body.reason,
+          createdAt: now,
+        })
+        .returning()
+        .get()!;
       if (ev.status === 'packing' && body.action === 'exclude') {
         if (body.targetUnitId) {
           removeMaterializedDescendantsForContainer(db, ev.id, body.targetUnitId, {
@@ -270,34 +320,43 @@ export function registerEventOverrideRoutes(app: AppHono): void {
           });
         }
         if (body.targetBulkStockId) {
-          db.run(
-            "DELETE FROM event_items WHERE event_id = ? AND source_bulk_stock_id = ? AND source = 'container_child'",
-            ev.id,
-            body.targetBulkStockId,
-          );
+          tx.delete(eventItems)
+            .where(
+              and(
+                eq(eventItems.eventId, ev.id),
+                eq(eventItems.sourceBulkStockId, body.targetBulkStockId),
+                eq(eventItems.source, 'container_child'),
+              ),
+            )
+            .run();
         }
       }
+      return created;
     });
 
-    const row = db.get<EventContainerOverrideRow>(
-      'SELECT * FROM event_container_overrides WHERE id = ?',
-      id,
-    )!;
-    return c.json({ override: mapEventContainerOverrideRow(row) }, 200);
+    return c.json({ override }, 200);
   });
 
   app.delete('/api/events/:id/container-overrides/:overrideId', canPlanWrite, (c) => {
     const db = c.get('db');
-    const ev = db.get<EventRow>('SELECT * FROM events WHERE id = ?', c.req.param('id'));
+    const ev = db.orm
+      .select()
+      .from(events)
+      .where(eq(events.id, c.req.param('id')))
+      .get();
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
     assertEventPlanMutable(ev);
     const now = new Date().toISOString();
-    db.transaction(() => {
-      const res = db.run(
-        'DELETE FROM event_container_overrides WHERE id = ? AND event_id = ?',
-        c.req.param('overrideId'),
-        ev.id,
-      );
+    db.orm.transaction((tx) => {
+      const res = tx
+        .delete(eventContainerOverrides)
+        .where(
+          and(
+            eq(eventContainerOverrides.id, c.req.param('overrideId')),
+            eq(eventContainerOverrides.eventId, ev.id),
+          ),
+        )
+        .run();
       if (res.changes === 0) throw new HttpError(404, 'not_found', 'Container override not found.');
       if (ev.status === 'packing') {
         persistMaterializedSnapshot(db, ev.id, now);

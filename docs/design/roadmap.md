@@ -7,7 +7,7 @@ Living roadmap combining remaining v1 polish from [implementation-plan.md](imple
 ## Current Baseline (Completed)
 
 - **Core & Importer (`@stagemanifest/core`, `@stagemanifest/snipeit-import`):** UUIDv7, exact money/weight/UTC dates, 9 AV category spec schemas, container/attachment tree + location derivation, Edmonds-Karp max-flow cable/RF readiness solver, sweep-line conflict detection, event state machine, Code128 SVG encoder, `.wss-speaker.json` / `.wss-project.json` codecs, and lossless Snipe-IT backup ZIP importer.
-- **Backend & Agent Tooling (`@stagemanifest/server`, `@stagemanifest/mcp`):** Zero-dep Node 26 + `node:sqlite` REST API, `scrypt` sessions, RBAC (`admin` / `crew`), scoped Bearer tokens, raw-binary attachments + blob GC, `stagemanifest` CLI (`user`, `import`, `backup`, `gc-blobs`), MCP server, and `sm-cli`.
+- **Backend & Agent Tooling (`@stagemanifest/server`, `@stagemanifest/mcp`):** Pure-TS Node 26 + `node:sqlite` REST API (Zod v4 validation, Hono HTTP/static layer, Drizzle ORM + generated SQL migrations), `scrypt` sessions, RBAC (`admin` / `crew`), scoped Bearer tokens, raw-binary attachments + blob GC, `stagemanifest` CLI (`user`, `import`, `backup`, `gc-blobs`), MCP server, and `sm-cli`.
 - **Web App & UI Redesign (`@stagemanifest/state`, `@stagemanifest/pwa`, `@stagemanifest/ui`, `app/`):** URL-routed Lit PWA with Snipe-IT-style Inventory Dashboard, table-first Catalog + full tabbed Model Editor, All Assets table + full Unit Detail editor with inline Code128 barcode, Bulk Stock manager, Taxonomy admin, Containers, Kits, Events & Pack Mode, RF Overview, Issues, Valuation, Enrichment Review, Settings, read-only offline PWA, Playwright E2E, and visually verified Retina docs screenshots.
 
 ---
@@ -107,6 +107,8 @@ Smaller items from [implementation-plan.md](implementation-plan.md) to finish cl
   - Configurable Code128 label sheet layout settings (`@page` size, columns, label width/height, margins) supporting both Avery-style sheets and Brother/Dymo/Zebra thermal printers.
 - **Expanded E2E Coverage:**
   - Playwright E2E coverage for `crew` vs. `admin` RBAC (cost redaction), read-only offline mode + `401` re-login cache preservation, Snipe-IT CLI import round-trip, and MCP enrichment proposal approval.
+- **Drizzle ORM v1.0 Driver Swap:**
+  - Once `drizzle-orm` v1.0 ships stable with official `drizzle-orm/node-sqlite` support, remove the custom `packages/server/src/db/node-sqlite-driver.ts` shim and wire `packages/server/src/db/adapter.ts` directly to the upstream driver (see [server-stack.md](server-stack.md)).
 
 ---
 
