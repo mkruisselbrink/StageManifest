@@ -58,6 +58,7 @@ export class SmModelDetailView extends LitElement {
     initialTab: { type: String },
     initialEdit: { type: Boolean },
     detail: { state: true },
+    loadError: { state: true },
     tab: { state: true },
     editing: { state: true },
     isDirty: { state: true },
@@ -74,6 +75,7 @@ export class SmModelDetailView extends LitElement {
   public initialEdit = false;
 
   private detail: ModelDetailResponse | null = null;
+  private loadError = '';
   private tab: 'overview' | 'units' | 'specs' | 'files' = 'overview';
   private editing = false;
   private isDirty = false;
@@ -110,6 +112,7 @@ export class SmModelDetailView extends LitElement {
   }
 
   private async loadModel(): Promise<void> {
+    this.loadError = '';
     if (this.state.offlineMode) {
       const m = this.state.models.find((x) => x.id === this.modelId);
       if (m) {
@@ -118,13 +121,18 @@ export class SmModelDetailView extends LitElement {
           units: this.state.units.filter((u) => u.modelId === m.id),
           attachments: [],
         };
+      } else {
+        this.detail = null;
+        this.loadError = 'Model not found in offline cache.';
       }
       return;
     }
     try {
       this.detail = await this.store.client.getModel(this.modelId);
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to load model', 'error');
+      this.detail = null;
+      this.loadError = err instanceof Error ? err.message : 'Failed to load model.';
+      this.emitToast(this.loadError, 'error');
     }
   }
 
@@ -181,7 +189,16 @@ export class SmModelDetailView extends LitElement {
   }
 
   protected override render() {
-    if (!this.detail) return html`<div class="card">Loading model…</div>`;
+    if (!this.detail) {
+      return this.loadError
+        ? html`<div class="card">
+            <p style="margin:0 0 0.75rem">${this.loadError}</p>
+            <button type="button" class="btn btn-sm" @click=${() => navigateTo('/catalog')}>
+              ← Back to Catalog
+            </button>
+          </div>`
+        : html`<div class="card">Loading model…</div>`;
+    }
     const { model, units, attachments } = this.detail;
     const s = this.state;
     const cat = s.categories.find((c) => c.id === model.categoryId) ?? null;
@@ -289,6 +306,7 @@ export class SmModelDetailView extends LitElement {
           @click=${() =>
             this.guardDiscard(() => {
               this.tab = 'units';
+              this.editing = false;
               this.isDirty = false;
             })}
         >
@@ -315,6 +333,7 @@ export class SmModelDetailView extends LitElement {
           @click=${() =>
             this.guardDiscard(() => {
               this.tab = 'files';
+              this.editing = false;
               this.isDirty = false;
             })}
         >
@@ -361,7 +380,6 @@ export class SmModelDetailView extends LitElement {
                   .model=${model}
                   .units=${units}
                   ?isAdmin=${this.isAdmin}
-                  @sm-open-add-unit=${() => (this.showAddUnit = true)}
                 ></sm-model-units-tab>
               `
             : this.tab === 'specs'
@@ -463,6 +481,8 @@ export class SmModelDetailView extends LitElement {
         @sm-confirm=${() => {
           const fn = this.pendingDiscardAction;
           this.pendingDiscardAction = null;
+          this.editing = false;
+          this.isDirty = false;
           fn?.();
         }}
       ></sm-confirm-dialog>

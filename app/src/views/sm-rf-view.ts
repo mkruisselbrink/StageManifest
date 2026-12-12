@@ -7,7 +7,7 @@
  * and repair/blocking-issue status indicators.
  */
 
-import type { RfBandGroup } from '@stagemanifest/core';
+import { buildRfOverview, type RfBandGroup } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
@@ -43,6 +43,21 @@ export class SmRfView extends LitElement {
 
   private async load(): Promise<void> {
     this.loading = true;
+    const s = this.state ?? this.store.getSnapshot();
+    if (s.offlineMode) {
+      const wirelessCategoryIds = new Set(
+        s.categories.filter((c) => c.specSchemaKey === 'wireless').map((c) => c.id),
+      );
+      this.groups = buildRfOverview({
+        models: s.models,
+        units: s.units,
+        wirelessCategoryIds,
+        events: s.events,
+        assignments: [],
+      });
+      this.loading = false;
+      return;
+    }
     try {
       const res = await this.store.client.getRfOverview();
       this.groups = res.groups;
@@ -62,6 +77,14 @@ export class SmRfView extends LitElement {
 
     return html`
       <h1 style="margin:0 0 1rem;font-size:1.35rem">RF &amp; Wireless Overview</h1>
+      ${
+        this.state?.offlineMode
+          ? html`<p style="margin:-0.5rem 0 0.85rem;font-size:0.84rem;color:var(--sm-text-muted)">
+              Offline — showing cached wireless inventory (live event assignments unavailable
+              offline).
+            </p>`
+          : ''
+      }
       ${
         this.loading
           ? html`<div class="card">Loading RF inventory…</div>`

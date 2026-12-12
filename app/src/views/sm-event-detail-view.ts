@@ -36,6 +36,7 @@ export class SmEventDetailView extends LitElement {
     eventId: { type: String },
     tab: { state: true },
     detail: { state: true },
+    loadError: { state: true },
     readiness: { state: true },
     conflicts: { state: true },
     showEditEvent: { state: true },
@@ -48,6 +49,7 @@ export class SmEventDetailView extends LitElement {
 
   private tab: 'plan' | 'pack' = 'plan';
   private detail: EventDetailResponse | null = null;
+  private loadError = '';
   private readiness: EventReadinessReport | null = null;
   private conflicts: readonly EventConflict[] = [];
   private showEditEvent = false;
@@ -67,6 +69,7 @@ export class SmEventDetailView extends LitElement {
 
   private async loadEvent(): Promise<void> {
     if (!this.eventId) return;
+    this.loadError = '';
     if (this.state.offlineMode) {
       const bundle = await this.store.offline.loadEventBundle(this.eventId);
       if (bundle) {
@@ -77,6 +80,9 @@ export class SmEventDetailView extends LitElement {
           containerOverrides: bundle.containerOverrides,
           waivers: bundle.waivers,
         };
+      } else {
+        this.detail = null;
+        this.loadError = 'This event is not pinned for offline access. Reconnect to load it.';
       }
       return;
     }
@@ -90,7 +96,9 @@ export class SmEventDetailView extends LitElement {
       this.readiness = r.readiness;
       this.conflicts = c.conflicts;
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to load event', 'error');
+      this.detail = null;
+      this.loadError = err instanceof Error ? err.message : 'Failed to load event.';
+      this.emitToast(this.loadError, 'error');
     }
   }
 
@@ -140,7 +148,23 @@ export class SmEventDetailView extends LitElement {
   }
 
   protected override render() {
-    if (!this.detail) return html`<div class="card">Loading event…</div>`;
+    if (!this.detail) {
+      return this.loadError
+        ? html`<div class="card">
+            <p style="margin:0 0 0.75rem">${this.loadError}</p>
+            <button
+              type="button"
+              class="btn btn-sm"
+              @click=${() =>
+                this.dispatchEvent(
+                  new CustomEvent('sm-back-events', { bubbles: true, composed: true }),
+                )}
+            >
+              ← All Events
+            </button>
+          </div>`
+        : html`<div class="card">Loading event…</div>`;
+    }
     const { event } = this.detail;
     const s = this.state;
     const isAdmin = s.user?.role === 'admin' && !s.offlineMode;

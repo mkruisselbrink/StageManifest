@@ -245,8 +245,14 @@ export class SmBulkView extends LitElement {
                             aria-label="Quantity for ${m?.name ?? pool.modelId}"
                             .value=${String(pool.quantity)}
                             @change=${(e: Event) => {
-                              const val = Number((e.target as HTMLInputElement).value);
-                              if (!Number.isNaN(val)) void this.setPoolQty(pool, val);
+                              const input = e.target as HTMLInputElement;
+                              const raw = input.value.trim();
+                              const val = Number(raw);
+                              if (!raw || Number.isNaN(val) || val < 0) {
+                                input.value = String(pool.quantity);
+                                return;
+                              }
+                              void this.setPoolQty(pool, val);
                             }}
                           />`
                         : html`<strong>${pool.quantity}</strong>`
@@ -297,7 +303,10 @@ export class SmBulkView extends LitElement {
             ${
               s.bulkStock.length === 0
                 ? html`<tr>
-                    <td colspan="5" style="text-align:center;color:var(--sm-text-muted)">
+                    <td
+                      colspan=${this.isAdmin ? 5 : 4}
+                      style="text-align:center;color:var(--sm-text-muted)"
+                    >
                       No bulk or consumable stock pools yet.
                     </td>
                   </tr>`
@@ -391,7 +400,8 @@ export class SmBulkView extends LitElement {
               ? html`
                   <sm-location-picker
                     label="Target Location"
-                    .locations=${s.locations.filter((l) => l.id !== this.transferSource?.locationId)}
+                    .locations=${s.locations}
+                    .excludeIds=${this.transferSource?.locationId ? [this.transferSource.locationId] : []}
                     .value=${this.transferLocId}
                     @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
                       this.transferLocId = e.detail.value ?? '';

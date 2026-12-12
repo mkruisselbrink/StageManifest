@@ -79,6 +79,12 @@ export async function runEventLifecycleJourneys(
     .click();
   await expect(page.getByText('Cancelled', { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Edit Notes' })).toBeVisible();
+  // Verify closed-event notes-only Edit Notes modal submits cleanly (R3-P0-10)
+  await page.getByRole('button', { name: 'Edit Notes' }).click();
+  await page.getByRole('heading', { name: 'Edit Event Notes' }).waitFor();
+  await page.getByLabel('Internal Notes').fill('Cancelled — repaired in-house.');
+  await page.getByRole('button', { name: 'Save Notes' }).click();
+  await page.getByRole('heading', { name: 'Edit Event Notes' }).waitFor({ state: 'hidden' });
 
   // CUJ-8b: Civic Center Summer Gala — Plan, Readiness, WSS Export/Import, Edit, Pin, Note, Waiver & Exclusions
   await nav()
@@ -104,7 +110,10 @@ export async function runEventLifecycleJourneys(
     mimeType: 'application/json',
     buffer: Buffer.from(wssJson, 'utf-8'),
   });
-  await page.getByText(/Imported speakers from gala-layout\.wss-project\.json/).waitFor();
+  await page
+    .getByRole('region', { name: 'Notifications' })
+    .getByText(/Imported speakers from gala-layout\.wss-project\.json/)
+    .waitFor();
   await expect(page.getByText('WSS Import', { exact: true })).toBeVisible();
   // Remove the extra WSS-imported speaker line via confirmed Remove dialog so Gala stays at 2 Everse 8s
   const wssRow = page.locator('sm-event-gear-list .item-row', { hasText: 'WSS Import' });
@@ -118,8 +127,10 @@ export async function runEventLifecycleJourneys(
 
   await page.getByRole('button', { name: 'Edit Event' }).click();
   await page.getByRole('heading', { name: 'Edit Event' }).waitFor();
+  await page.getByLabel('Internal Notes').fill('Confirmed south dock loading pass.');
   await snap('cuj08-event-edit-modal');
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Save Event' }).click();
+  await page.getByRole('heading', { name: 'Edit Event' }).waitFor({ state: 'hidden' });
 
   // Add a gear line note on Allen & Heath SQ-5 Console
   await page.getByLabel('Edit note for Allen & Heath SQ-5 Console').click();

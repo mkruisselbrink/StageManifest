@@ -53,6 +53,11 @@ const labelCss = css`
     position: relative;
     cursor: pointer;
   }
+  .label-card svg {
+    max-width: 100%;
+    height: auto;
+    display: block;
+  }
   .label-card.hidden-selected {
     display: none;
   }
@@ -87,13 +92,15 @@ const labelCss = css`
     left: 0.35rem;
   }
   @media print {
-    @page {
-      margin: 0.35in 0.1875in;
-    }
     .no-print,
     .label-pick,
     .label-card.unselected {
       display: none !important;
+    }
+    .label-card svg {
+      max-width: 100%;
+      height: auto;
+      display: block;
     }
     .label-card.hidden-selected {
       display: flex !important;

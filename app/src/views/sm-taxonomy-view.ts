@@ -58,11 +58,17 @@ function orderLocationsHierarchically(
     }
   }
   const ordered: Array<{ loc: Location; depth: number }> = [];
+  const visited = new Set<string>();
   const walk = (loc: Location, depth: number) => {
+    if (visited.has(loc.id)) return;
+    visited.add(loc.id);
     ordered.push({ loc, depth });
     for (const child of childrenByParent.get(loc.id) ?? []) walk(child, depth + 1);
   };
   for (const r of roots) walk(r, 0);
+  for (const loc of locations) {
+    if (!visited.has(loc.id)) walk(loc, 0);
+  }
   return ordered;
 }
 

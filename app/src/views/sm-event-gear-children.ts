@@ -6,10 +6,43 @@
  * disclosure and exclusion controls inside `<sm-event-gear-list>`.
  */
 
-import type { AssetUnit, BulkStock, EventContainerOverride, ItemModel } from '@stagemanifest/core';
+import type {
+  AssetUnit,
+  BulkStock,
+  EventContainerOverride,
+  EventItem,
+  EventUnitAssignment,
+  ItemModel,
+} from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
 import { formatUnitStatus, unitStatusBadgeClass } from '../formatters.js';
 import { navigateTo } from '../router.js';
+
+/** Recursively collects all descendant units and nested bulk pools inside `rootContainerIds`. */
+export function collectContainerDescendants(
+  rootContainerIds: readonly string[],
+  units: readonly AssetUnit[],
+  bulkStock: readonly BulkStock[],
+): { readonly childUnits: AssetUnit[]; readonly childBulk: BulkStock[] } {
+  const visited = new Set<string>(rootContainerIds);
+  const queue = [...rootContainerIds];
+  const childUnits: AssetUnit[] = [];
+  const childBulk: BulkStock[] = [];
+  for (let i = 0; i < queue.length; i++) {
+    const parentId = queue[i]!;
+    for (const b of bulkStock) {
+      if (b.containerUnitId === parentId && b.quantity > 0) childBulk.push(b);
+    }
+    for (const u of units) {
+      if (u.parentUnitId === parentId && !visited.has(u.id)) {
+        visited.add(u.id);
+        childUnits.push(u);
+        queue.push(u.id);
+      }
+    }
+  }
+  return { childUnits, childBulk };
+}
 
 /** Props needed to render inline container child exclusions on a gear line. */
 export interface GearChildrenRenderOpts {
@@ -142,5 +175,83 @@ export function renderGearContainerChildren(opts: GearChildrenRenderOpts): Templ
         })}
       </div>
     </details>
+  `;
+}
+
+/** Props needed to render the pinned unit chips & inline pin picker for a serialized gear line. */
+export interface GearPinBarOpts {
+  readonly item: EventItem;
+  readonly lineAssignments: readonly EventUnitAssignment[];
+  readonly pinCandidates: readonly AssetUnit[];
+  readonly unitById: ReadonlyMap<string, AssetUnit>;
+  readonly models: readonly ItemModel[];
+  readonly isAdmin: boolean;
+  readonly isPinning: boolean;
+  readonly onStartPin: () => void;
+  readonly onCancelPin: () => void;
+  readonly onPinUnit: (unitId: string) => void;
+  readonly onUnpin: (assignmentId: string) => void;
+}
+
+/** Renders pinned unit chips and the `+ Pin unit` combobox for one serialized gear line. */
+export function renderGearPinBar(opts: GearPinBarOpts): TemplateResult | string {
+  const { item, lineAssignments, pinCandidates, unitById, models, isAdmin, isPinning } = opts;
+  if (lineAssignments.length === 0 && !(isAdmin && pinCandidates.length > 0)) return '';
+  return html`
+    <div class="pin-bar">
+      ${lineAssignments.map((a) => {
+        const u = unitById.get(a.unitId);
+        return html`
+          <span class="pin-chip">
+            <button
+              type="button"
+              class="link-btn mono"
+              @click=${() => navigateTo(`/u/${encodeURIComponent(u?.assetTag ?? a.unitId)}`)}
+            >
+              ${u?.assetTag ?? a.unitId}
+            </button>
+            ${u?.name ? html`<span>· ${u.name}</span>` : ''}
+            ${
+              isAdmin && !a.packedAt
+                ? html`<button
+                    type="button"
+                    class="x-btn"
+                    aria-label="Unpin ${u?.assetTag ?? a.unitId}"
+                    @click=${() => opts.onUnpin(a.id)}
+                  >
+                    ✕
+                  </button>`
+                : ''
+            }
+          </span>
+        `;
+      })}
+      ${
+        isAdmin && lineAssignments.length < item.quantity && pinCandidates.length > 0
+          ? isPinning
+            ? html`
+                <div style="min-width:220px;flex:0 1 260px">
+                  <sm-unit-picker
+                    .units=${pinCandidates}
+                    .models=${models}
+                    placeholder="Select unit to pin…"
+                    @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+                      if (e.detail.value) opts.onPinUnit(e.detail.value);
+                    }}
+                  ></sm-unit-picker>
+                </div>
+                <button type="button" class="btn btn-sm" @click=${opts.onCancelPin}>Cancel</button>
+              `
+            : html`<button
+                type="button"
+                class="link-btn"
+                style="font-size:0.78rem"
+                @click=${opts.onStartPin}
+              >
+                + Pin unit
+              </button>`
+          : ''
+      }
+    </div>
   `;
 }

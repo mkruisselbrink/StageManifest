@@ -19,7 +19,7 @@ import type { AppStateSnapshot } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
 import { formatMountKind, formatShortDate, formatSpecValue } from '../formatters.js';
-import { formatLocationPath } from '../location-helpers.js';
+import { formatLocationPath, resolveInheritedLocationId } from '../location-helpers.js';
 import { navigateTo } from '../router.js';
 
 const roCss = css`
@@ -62,7 +62,13 @@ export class SmUnitReadonlyCard extends LitElement {
     const u = this.unit;
     const m = this.model;
     const sup = s.suppliers.find((x) => x.id === u.supplierId);
-    const parent = s.units.find((x) => x.id === u.parentUnitId);
+    const unitById = new Map(s.units.map((x) => [x.id, x]));
+    const parent = u.parentUnitId ? unitById.get(u.parentUnitId) : undefined;
+    const inheritedLocId =
+      !u.homeLocationId && u.parentUnitId
+        ? resolveInheritedLocationId(u.parentUnitId, unitById)
+        : '';
+    const effectiveLocId = u.homeLocationId || inheritedLocId || null;
     const cat = m ? s.categories.find((c) => c.id === m.categoryId) : null;
     const schema = cat?.specSchemaKey ? CATEGORY_SPEC_SCHEMAS[cat.specSchemaKey] : null;
     const effectiveSpecs = m ? getEffectiveUnitSpecs(m, u) : u.specOverrides;
@@ -109,7 +115,10 @@ export class SmUnitReadonlyCard extends LitElement {
             </div>
             <div>
               <div class="kv-label">Home Location</div>
-              <div class="kv-val">${formatLocationPath(u.homeLocationId, s.locations)}</div>
+              <div class="kv-val">
+                ${formatLocationPath(effectiveLocId, s.locations)}
+                ${inheritedLocId ? html`<span class="badge">inherited</span>` : ''}
+              </div>
             </div>
             <div>
               <div class="kv-label">Parent Container</div>

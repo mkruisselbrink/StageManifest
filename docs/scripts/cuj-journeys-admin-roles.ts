@@ -122,7 +122,10 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
     .click();
   await page.getByRole('heading', { name: /Edit Connector \(trs-6\.35-m\)/ }).waitFor();
   await snap('cuj11-taxonomy-connector-edit');
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.locator('sm-modal[open]').getByRole('button', { name: 'Save', exact: true }).click();
+  await page
+    .getByRole('heading', { name: /Edit Connector \(trs-6\.35-m\)/ })
+    .waitFor({ state: 'hidden' });
 
   // Valuation (inline Missing Cost Audit + Totals row)
   await nav()
@@ -132,17 +135,27 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
   await expect(page.getByRole('heading', { name: /Missing Cost Audit/ })).toBeVisible();
   await snap('cuj11-valuation');
 
-  // AI Enrichment — partial selection + REAL Approve Selected submission!
+  // AI Enrichment — partial selection + REAL Approve Selected AND REAL Reject confirmation!
   await nav()
     .getByRole('button', { name: /Enrichment/ })
     .click();
   await page.getByRole('heading', { name: /Enrichment/ }).waitFor();
-  // Uncheck the first field checkbox (index 1 because index 0 is the Select-All header checkbox)
-  await page.locator('tbody input[type="checkbox"]').first().uncheck();
-  await expect(page.getByRole('button', { name: /Approve Selected \(1 of 2\)/ })).toBeVisible();
-  await expect(page.getByText('XLR 3-pin Male (xlr-3m)')).toBeVisible();
+  const sm58Card = page.locator('section.card', { hasText: 'Shure SM58 Vocal Mic' });
+  await sm58Card.locator('tbody input[type="checkbox"]').first().uncheck();
+  await expect(sm58Card.getByRole('button', { name: /Approve Selected \(1 of 2\)/ })).toBeVisible();
+  await expect(sm58Card.getByText('XLR 3-pin Male (xlr-3m)')).toBeVisible();
   await snap('cuj11-enrichment');
-  await page.getByRole('button', { name: /Approve Selected \(1 of 2\)/ }).click();
+  await sm58Card.getByRole('button', { name: /Approve Selected \(1 of 2\)/ }).click();
+  await expect(sm58Card).toHaveCount(0);
+
+  // Reject the second pending proposal (SQ-5) via single confirmed <sm-confirm-dialog>
+  const sq5Card = page.locator('section.card', { hasText: 'Allen & Heath SQ-5 Console' });
+  await sq5Card.getByRole('button', { name: 'Reject', exact: true }).click();
+  await expect(page.locator('sm-confirm-dialog[open]')).toHaveCount(1);
+  await page
+    .locator('sm-confirm-dialog[open]')
+    .getByRole('button', { name: 'Reject', exact: true })
+    .click();
   await expect(page.getByText(/No pending AI enrichment proposals/)).toBeVisible();
 
   // CUJ-12a: Settings (Metric persistence + Live Scoped API Token Mint, Full Admin caution & Revoke)
@@ -188,10 +201,13 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
   await page.getByRole('heading', { name: 'Inventory Dashboard' }).waitFor();
   expect(new URL(page.url()).pathname).toBe('/');
 
-  // CUJ-12c: Crew Unit Detail (Report Issue live as crew; Edit/Delete/Costs/Order #/Purchase Date hidden)
+  // CUJ-12c: Crew Unit Detail (Report Issue live; non-vacuous Order #/Purchase Date/receipt redaction)
   await page.goto(`${baseUrl}/u/00001`);
   await page.getByRole('heading', { name: '00001' }).waitFor();
   await expect(page.getByRole('button', { name: '+ Report Issue' })).toBeVisible();
+  await expect(page.getByText('everse-front.png', { exact: true })).toBeVisible();
+  await expect(page.getByText('everse-receipt.pdf', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('SW-2026-8841')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Edit Unit' })).toHaveCount(0);
   await expect(page.getByText('Purchase Cost')).toHaveCount(0);
   await expect(page.getByText('Order #')).toHaveCount(0);
@@ -214,7 +230,10 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
   await page.getByLabel('New Password (min 8 characters)').fill('crew-pass-456');
   await page.getByLabel('Confirm New Password').fill('crew-pass-456');
   await page.getByRole('button', { name: 'Update Password' }).click();
-  await page.getByText('Password updated successfully').waitFor();
+  await page
+    .getByRole('region', { name: 'Notifications' })
+    .getByText('Password updated successfully')
+    .waitFor();
 
   // CUJ-12e: Crew Event Pack Mode (admin controls hidden + N2 Blocking Issue Override modal)
   await nav()
@@ -243,6 +262,9 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
   // CUJ-12f: Mobile Viewport (390x844) 1-row sticky topbar, expandable scan, Nav Drawer & Unit Detail
   await page.setViewportSize({ width: 390, height: 844 });
   await snap('cuj12-mobile-pack');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
   // Verify compact mobile search toggle expands global scanner cleanly
   await page.getByRole('button', { name: 'Search or scan asset tag' }).click();
   await expect(page.locator('header.topbar').getByRole('searchbox')).toBeVisible();
@@ -255,6 +277,9 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
 
   await page.goto(`${baseUrl}/u/00001`);
   await page.getByRole('heading', { name: '00001' }).waitFor();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
   await snap('cuj12-mobile-unit');
 
   // CUJ-12g: Dark Mode Dashboard & Dark Mode Pack Mode (desktop)
@@ -274,4 +299,18 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
   await page.getByRole('button', { name: 'Pack & Return' }).click();
   await page.getByRole('button', { name: 'Mark Packed' }).waitFor();
   await snap('cuj12-dark-pack');
+
+  // Verify live N2 Override & Pack submission + override_pack activity log on 00012
+  const darkPackScan = page
+    .getByRole('main')
+    .getByRole('searchbox', { name: 'Scan barcode or enter asset tag' });
+  await darkPackScan.fill('00012');
+  await darkPackScan.press('Enter');
+  await page.getByRole('heading', { name: /Unit Has Blocking Issue \/ Needs Repair/ }).waitFor();
+  await page.getByRole('button', { name: 'Override & Pack', exact: true }).click();
+  await expect(
+    page
+      .locator('sm-event-pack-units .item-row', { hasText: '00012' })
+      .getByRole('button', { name: '✓ Packed' }),
+  ).toBeVisible();
 }

@@ -8,6 +8,7 @@
 
 import {
   CATEGORY_SPEC_SCHEMAS,
+  getRequirementLabel,
   JSON_SCHEMA_VERSION,
   REQUIREMENT_VOCABULARY,
   type Category,
@@ -338,7 +339,8 @@ export class SmModelSpecsTab extends LitElement {
                 (r, idx) => html`
                   <div class="rule-row">
                     <span>
-                      <strong>${r.kind}</strong> <span class="tabular">×${r.quantity}</span>
+                      <strong>${getRequirementLabel(r.kind)}</strong>
+                      <span class="tabular">×${r.quantity}</span>
                     </span>
                     ${
                       isEditing
@@ -416,7 +418,8 @@ export class SmModelSpecsTab extends LitElement {
                 (p, idx) => html`
                   <div class="rule-row">
                     <span>
-                      <strong>${p.kind}</strong> <span class="tabular">(cap ${p.capacity})</span>
+                      <strong>${getRequirementLabel(p.kind)}</strong>
+                      <span class="tabular">(cap ${p.capacity})</span>
                     </span>
                     ${
                       isEditing

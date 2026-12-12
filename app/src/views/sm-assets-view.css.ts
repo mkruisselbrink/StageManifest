@@ -17,9 +17,17 @@ export const assetsStyles = css`
   }
   .filters {
     display: grid;
-    grid-template-columns: minmax(220px, 1.8fr) repeat(auto-fit, minmax(145px, 1fr));
+    grid-template-columns: minmax(min(220px, 100%), 1.8fr) repeat(
+        auto-fit,
+        minmax(min(145px, 100%), 1fr)
+      );
     gap: 0.55rem;
     margin-bottom: 0.85rem;
+  }
+  @media (max-width: 600px) {
+    .filters {
+      grid-template-columns: 1fr;
+    }
   }
   .batch-bar {
     display: flex;

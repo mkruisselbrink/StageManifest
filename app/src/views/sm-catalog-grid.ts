@@ -22,6 +22,11 @@ export function renderCatalogCardGrid(params: {
   readonly unitSystem: UnitSystem;
 }): TemplateResult {
   const { models, catById, mfrById, stockOf, unitSystem } = params;
+  if (models.length === 0) {
+    return html`<div class="card" style="text-align:center;color:var(--sm-text-muted)">
+      No matching equipment models.
+    </div>`;
+  }
   return html`
     <div class="card-grid">
       ${models.map((m) => {

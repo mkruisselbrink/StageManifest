@@ -238,7 +238,15 @@ export class SmEventEditModal extends LitElement {
     const isEdit = this.event !== null;
     const closed = this.isClosedEvent;
     const tz = this.activeTimeZone;
-    const tzShort = formatTimezoneShort(tz, this.event ? new Date(this.event.startAt) : new Date());
+    const refDateFor = (localVal: string, fallbackIso?: string): Date => {
+      if (localVal) {
+        const parsed = new Date(parseDatetimeInputInTimezone(localVal, tz));
+        if (!Number.isNaN(parsed.getTime())) return parsed;
+      }
+      return fallbackIso ? new Date(fallbackIso) : new Date();
+    };
+    const startTzShort = formatTimezoneShort(tz, refDateFor(this.draftStart, this.event?.startAt));
+    const endTzShort = formatTimezoneShort(tz, refDateFor(this.draftEnd, this.event?.endAt));
     const heading = !isEdit ? 'New Event' : closed ? 'Edit Event Notes' : 'Edit Event';
 
     return html`
@@ -280,7 +288,7 @@ export class SmEventEditModal extends LitElement {
                       </select>
                     </div>
                     <div class="field">
-                      <label for="ev-start">Start (${tzShort})</label>
+                      <label for="ev-start">Start (${startTzShort})</label>
                       <input
                         id="ev-start"
                         class="input"
@@ -294,7 +302,7 @@ export class SmEventEditModal extends LitElement {
                       />
                     </div>
                     <div class="field">
-                      <label for="ev-end">End (${tzShort})</label>
+                      <label for="ev-end">End (${endTzShort})</label>
                       <input
                         id="ev-end"
                         class="input"

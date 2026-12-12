@@ -7,12 +7,21 @@
  * pinning, and unified inline Container Child (units + bulk) Exclusions.
  */
 
-import type { AppStateSnapshot, AppStateStore, EventDetailResponse } from '@stagemanifest/state';
+import {
+  ApiError,
+  type AppStateSnapshot,
+  type AppStateStore,
+  type EventDetailResponse,
+} from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import { formatItemSource } from '../formatters.js';
 import { navigateTo } from '../router.js';
-import { renderGearContainerChildren } from './sm-event-gear-children.js';
+import {
+  collectContainerDescendants,
+  renderGearContainerChildren,
+  renderGearPinBar,
+} from './sm-event-gear-children.js';
 import { gearListStyles } from './sm-event-gear-list.css.js';
 
 /** Event Gear List card with unit pinning, notes, and inline container exclusions. */
@@ -30,6 +39,7 @@ export class SmEventGearList extends LitElement {
     pinningItemId: { state: true },
     editingNoteItemId: { state: true },
     draftNote: { state: true },
+    pendingPinOverride: { state: true },
   };
 
   public store!: AppStateStore;
@@ -43,6 +53,13 @@ export class SmEventGearList extends LitElement {
   private pinningItemId: string | null = null;
   private editingNoteItemId: string | null = null;
   private draftNote = '';
+  private pendingPinOverride: {
+    readonly itemId: string;
+    readonly unitId: string;
+    readonly message: string;
+    readonly overrideBlockingIssue: boolean;
+    readonly overrideConflict: boolean;
+  } | null = null;
 
   private emitRefresh(): void {
     this.dispatchEvent(new CustomEvent('sm-event-refresh', { bubbles: true, composed: true }));
@@ -107,18 +124,42 @@ export class SmEventGearList extends LitElement {
     }
   }
 
-  private async pinUnit(itemId: string, unitId: string): Promise<void> {
+  private async pinUnit(
+    itemId: string,
+    unitId: string,
+    overrides: { overrideBlockingIssue?: boolean; overrideConflict?: boolean } = {},
+  ): Promise<void> {
     if (!unitId) return;
     try {
       await this.store.client.addEventAssignment(this.detail.event.id, {
         unitId,
         eventItemId: itemId,
         bindingMode: 'pinned',
+        ...overrides,
       });
       this.pinningItemId = null;
+      this.pendingPinOverride = null;
       this.emitRefresh();
       this.emitToast('Pinned unit to gear line', 'success');
     } catch (err) {
+      if (
+        err instanceof ApiError &&
+        err.status === 409 &&
+        (err.code === 'blocking_issue_override_required' ||
+          err.code === 'conflict_override_required')
+      ) {
+        this.pendingPinOverride = {
+          itemId,
+          unitId,
+          message: err.message,
+          overrideBlockingIssue:
+            Boolean(overrides.overrideBlockingIssue) ||
+            err.code === 'blocking_issue_override_required',
+          overrideConflict:
+            Boolean(overrides.overrideConflict) || err.code === 'conflict_override_required',
+        };
+        return;
+      }
       this.emitToast(err instanceof Error ? err.message : 'Failed to pin unit', 'error');
     }
   }
@@ -274,15 +315,8 @@ export class SmEventGearList extends LitElement {
               : m?.isContainer && modelUnits.length === 1
                 ? [modelUnits[0]!.id]
                 : [];
-          const inlineChildren = s.units.filter(
-            (u) => u.parentUnitId && effectiveContainerIds.includes(u.parentUnitId),
-          );
-          const inlineChildBulk = s.bulkStock.filter(
-            (b) =>
-              b.containerUnitId &&
-              effectiveContainerIds.includes(b.containerUnitId) &&
-              b.quantity > 0,
-          );
+          const { childUnits: inlineChildren, childBulk: inlineChildBulk } =
+            collectContainerDescendants(effectiveContainerIds, s.units, s.bulkStock);
 
           const pinCandidates = isSerialized
             ? s.units.filter(
@@ -362,75 +396,24 @@ export class SmEventGearList extends LitElement {
               </div>
 
               ${
-                isSerialized &&
-                (lineAssignments.length > 0 || (this.isAdmin && pinCandidates.length > 0))
-                  ? html`
-                      <div class="pin-bar">
-                        ${lineAssignments.map((a) => {
-                          const u = unitById.get(a.unitId);
-                          return html`
-                            <span class="pin-chip">
-                              <button
-                                type="button"
-                                class="link-btn mono"
-                                @click=${() =>
-                                  navigateTo(`/u/${encodeURIComponent(u?.assetTag ?? a.unitId)}`)}
-                              >
-                                ${u?.assetTag ?? a.unitId}
-                              </button>
-                              ${u?.name ? html`<span>· ${u.name}</span>` : ''}
-                              ${
-                                this.isAdmin && !a.packedAt
-                                  ? html`<button
-                                      type="button"
-                                      class="x-btn"
-                                      aria-label="Unpin ${u?.assetTag ?? a.unitId}"
-                                      @click=${() => void this.unpinAssignment(a.id)}
-                                    >
-                                      ✕
-                                    </button>`
-                                  : ''
-                              }
-                            </span>
-                          `;
-                        })}
-                        ${
-                          this.isAdmin &&
-                          lineAssignments.length < it.quantity &&
-                          pinCandidates.length > 0
-                            ? this.pinningItemId === it.id
-                              ? html`
-                                  <div style="min-width:220px;flex:0 1 260px">
-                                    <sm-unit-picker
-                                      .units=${pinCandidates}
-                                      .models=${s.models}
-                                      placeholder="Select unit to pin…"
-                                      @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
-                                        if (e.detail.value)
-                                          void this.pinUnit(it.id, e.detail.value);
-                                      }}
-                                    ></sm-unit-picker>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    class="btn btn-sm"
-                                    @click=${() => (this.pinningItemId = null)}
-                                  >
-                                    Cancel
-                                  </button>
-                                `
-                              : html`<button
-                                  type="button"
-                                  class="link-btn"
-                                  style="font-size:0.78rem"
-                                  @click=${() => (this.pinningItemId = it.id)}
-                                >
-                                  + Pin unit
-                                </button>`
-                            : ''
-                        }
-                      </div>
-                    `
+                isSerialized
+                  ? renderGearPinBar({
+                      item: it,
+                      lineAssignments,
+                      pinCandidates,
+                      unitById,
+                      models: s.models,
+                      isAdmin: this.isAdmin,
+                      isPinning: this.pinningItemId === it.id,
+                      onStartPin: () => {
+                        this.pinningItemId = it.id;
+                      },
+                      onCancelPin: () => {
+                        this.pinningItemId = null;
+                      },
+                      onPinUnit: (uid) => void this.pinUnit(it.id, uid),
+                      onUnpin: (aid) => void this.unpinAssignment(aid),
+                    })
                   : ''
               }
               ${
@@ -487,6 +470,24 @@ export class SmEventGearList extends LitElement {
           `;
         })}
       </div>
+      <sm-confirm-dialog
+        heading="Override Warning &amp; Pin Unit?"
+        message=${this.pendingPinOverride?.message ?? ''}
+        confirm-label="Override & Pin"
+        danger
+        ?open=${this.pendingPinOverride !== null}
+        @sm-cancel=${() => (this.pendingPinOverride = null)}
+        @sm-confirm=${() => {
+          const p = this.pendingPinOverride;
+          this.pendingPinOverride = null;
+          if (p) {
+            void this.pinUnit(p.itemId, p.unitId, {
+              overrideBlockingIssue: p.overrideBlockingIssue,
+              overrideConflict: p.overrideConflict,
+            });
+          }
+        }}
+      ></sm-confirm-dialog>
     `;
   }
 }

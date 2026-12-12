@@ -133,6 +133,19 @@ export class SmAddModelModal extends LitElement {
   private async submitModel(openAfterSave: boolean): Promise<void> {
     const catId = this.draftCategoryId || this.state.categories[0]?.id;
     if (!this.draftName.trim() || !catId || this.saving) return;
+    const qty = Math.max(0, Math.trunc(this.initialQty));
+    if (
+      qty > 0 &&
+      this.draftTrackingMode !== 'serialized' &&
+      this.initialHolderMode === 'container' &&
+      !this.initialContainerId
+    ) {
+      this.emitToast(
+        'Select a container unit for initial bulk stock, or switch to Storage Location.',
+        'error',
+      );
+      return;
+    }
     this.saving = true;
     try {
       const { model } = await this.store.client.createModel({
@@ -147,7 +160,6 @@ export class SmAddModelModal extends LitElement {
         notes: this.draftNotes.trim(),
       });
 
-      const qty = Math.max(0, Math.trunc(this.initialQty));
       if (qty > 0) {
         if (
           this.initialLocationId &&
@@ -393,7 +405,7 @@ export class SmAddModelModal extends LitElement {
                     : html`
                         <sm-unit-picker
                           label="Container Unit"
-                          .units=${s.units}
+                          .units=${s.units.filter((u) => u.status !== 'retired')}
                           .models=${s.models}
                           containers-first
                           .value=${this.initialContainerId}

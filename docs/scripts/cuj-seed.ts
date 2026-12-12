@@ -217,17 +217,17 @@ export async function seedCujDatabase(db: DatabaseAdapter): Promise<void> {
     ('mod-gaff', 'gaffer-tape-2in', 'Black Gaffer Tape 2"', 'GAFF-2-BLK', NULL, 'cat-cons', 'consumable', 0, 1800, 450, '{"schemaVersion":1,"custom":{}}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '${now}', '${now}')`);
 
   db.run(`INSERT INTO asset_units
-    (id, model_id, asset_tag, name, serial, parent_unit_id, mount_kind, home_location_id, purchase_cost_cents, supplier_id, spec_overrides_json, status, created_at, updated_at)
+    (id, model_id, asset_tag, name, serial, order_number, purchase_date, parent_unit_id, mount_kind, home_location_id, purchase_cost_cents, supplier_id, spec_overrides_json, status, created_at, updated_at)
     VALUES
-    ('u-ev1', 'mod-ev8', '00001', 'Everse 8 #1', 'EV8-24001', NULL, NULL, 'loc-shop', 74900, 'sup-sw', '{"schemaVersion":1,"custom":{}}', 'available', '${now}', '${now}'),
-    ('u-ev2', 'mod-ev8', '00002', 'Everse 8 #2', 'EV8-24002', NULL, NULL, 'loc-shop', 74900, 'sup-sw', '{"schemaVersion":1,"custom":{}}', 'available', '${now}', '${now}'),
-    ('u-bag1', 'mod-ev8-bag', '00003', 'Everse 8 Bag #1', NULL, 'u-ev1', 'attached', 'loc-shop', 7900, 'sup-sw', '{"schemaVersion":1,"custom":{}}', 'available', '${now}', '${now}'),
-    ('u-sq5', 'mod-sq5', '00005', 'FOH SQ-5', 'SQ5-8821', NULL, NULL, 'loc-shop', 379900, 'sup-sw', '{"schemaVersion":1,"custom":{}}', 'available', '${now}', '${now}'),
-    ('u-rack', 'mod-rack', '00010', 'RF Rack A', 'GR4-101', NULL, NULL, 'loc-shop', 22900, 'sup-sw', '{"schemaVersion":1,"custom":{}}', 'available', '${now}', '${now}'),
-    ('u-rf1', 'mod-ewd', '00011', 'EW-D Ch 1', 'EWD-101', 'u-rack', 'mounted', 'loc-shop', 57900, 'sup-sw', '{"schemaVersion":1,"custom":{},"band":"Q1-6","radioFrequencyRange":"470.2–526 MHz"}', 'available', '${now}', '${now}'),
-    ('u-rf2', 'mod-ewd', '00012', 'EW-D Ch 2', 'EWD-102', 'u-rack', 'mounted', 'loc-shop', 57900, 'sup-sw', '{"schemaVersion":1,"custom":{},"band":"R1-6","radioFrequencyRange":"520–576 MHz"}', 'needs_repair', '${now}', '${now}'),
-    ('u-sm58', 'mod-sm58', '00020', 'SM58 #1', 'SM-001', NULL, NULL, 'loc-shop', 9900, 'sup-sw', '{"schemaVersion":1,"custom":{}}', 'available', '${now}', '${now}'),
-    ('u-snake', 'mod-snake', '00030', 'Stage Snake A', 'LB-01', NULL, NULL, 'loc-shelf', 18900, 'sup-sw', '{"schemaVersion":1,"custom":{}}', 'available', '${now}', '${now}')`);
+    ('u-ev1', 'mod-ev8', '00001', 'Everse 8 #1', 'EV8-24001', 'SW-2026-8841', '2026-02-14', NULL, NULL, 'loc-shop', 74900, 'sup-sw', '{"schemaVersion":1,"custom":{}}', 'available', '${now}', '${now}'),
+    ('u-ev2', 'mod-ev8', '00002', 'Everse 8 #2', 'EV8-24002', NULL, NULL, NULL, NULL, 'loc-shop', 74900, 'sup-sw', '{"schemaVersion":1,"custom":{}}', 'available', '${now}', '${now}'),
+    ('u-bag1', 'mod-ev8-bag', '00003', 'Everse 8 Bag #1', NULL, NULL, NULL, 'u-ev1', 'attached', 'loc-shop', 7900, 'sup-sw', '{"schemaVersion":1,"custom":{}}', 'available', '${now}', '${now}'),
+    ('u-sq5', 'mod-sq5', '00005', 'FOH SQ-5', 'SQ5-8821', NULL, NULL, NULL, NULL, 'loc-shop', 379900, 'sup-sw', '{"schemaVersion":1,"custom":{}}', 'available', '${now}', '${now}'),
+    ('u-rack', 'mod-rack', '00010', 'RF Rack A', 'GR4-101', NULL, NULL, NULL, NULL, 'loc-shop', 22900, 'sup-sw', '{"schemaVersion":1,"custom":{}}', 'available', '${now}', '${now}'),
+    ('u-rf1', 'mod-ewd', '00011', 'EW-D Ch 1', 'EWD-101', NULL, NULL, 'u-rack', 'mounted', 'loc-shop', 57900, 'sup-sw', '{"schemaVersion":1,"custom":{},"band":"Q1-6","radioFrequencyRange":"470.2–526 MHz"}', 'available', '${now}', '${now}'),
+    ('u-rf2', 'mod-ewd', '00012', 'EW-D Ch 2', 'EWD-102', NULL, NULL, 'u-rack', 'mounted', 'loc-shop', 57900, 'sup-sw', '{"schemaVersion":1,"custom":{},"band":"R1-6","radioFrequencyRange":"520–576 MHz"}', 'needs_repair', '${now}', '${now}'),
+    ('u-sm58', 'mod-sm58', '00020', 'SM58 #1', 'SM-001', NULL, NULL, NULL, NULL, 'loc-shop', 9900, 'sup-sw', '{"schemaVersion":1,"custom":{}}', 'available', '${now}', '${now}'),
+    ('u-snake', 'mod-snake', '00030', 'Stage Snake A', 'LB-01', NULL, NULL, NULL, NULL, 'loc-shelf', 18900, 'sup-sw', '{"schemaVersion":1,"custom":{}}', 'available', '${now}', '${now}')`);
 
   db.run(`INSERT INTO bulk_stock (id, model_id, location_id, container_unit_id, quantity, notes, updated_at) VALUES
     ('bs-xlr-shop', 'mod-xlr25', 'loc-shelf', NULL, 12, 'Coiled in bin A', '${now}'),
@@ -247,7 +247,8 @@ export async function seedCujDatabase(db: DatabaseAdapter): Promise<void> {
   db.run(`INSERT INTO enrichment_proposals
     (id, model_id, base_updated_at, proposed_specs_json, proposed_weight_grams, source_summary, status, created_at)
     VALUES
-    ('prop-1', 'mod-sm58', '${now}', '{"schemaVersion":1,"custom":{},"frequencyResponse":"50 Hz – 15 kHz","connector":"xlr-3m"}', 298, 'Shure SM58 official datasheet PDF', 'pending', '${now}')`);
+    ('prop-1', 'mod-sm58', '${now}', '{"schemaVersion":1,"custom":{},"frequencyResponse":"50 Hz – 15 kHz","connector":"xlr-3m"}', 298, 'Shure SM58 official datasheet PDF', 'pending', '${now}'),
+    ('prop-2', 'mod-sq5', '${now}', '{"schemaVersion":1,"custom":{"firmwareVersion":"1.5.10"}}', 10500, 'Allen & Heath SQ-5 firmware release notes', 'pending', '${now}')`);
 
   db.run(`INSERT INTO events (id, name, event_kind, venue, address, client, contact_name, contact_phone, crew_notes, start_at, end_at, status, created_at, updated_at) VALUES
     ('evt-gala', 'Civic Center Summer Gala', 'gig', 'Civic Center Ballroom', '400 Main Plaza', 'City Arts Foundation', 'Maya Lin', '555-0142', 'Load-in via South Dock at 14:00; house provides speaker stands.', '2026-07-18T17:00:00.000Z', '2026-07-19T05:00:00.000Z', 'planned', '${now}', '${now}'),

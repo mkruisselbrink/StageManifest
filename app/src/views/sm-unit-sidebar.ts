@@ -86,6 +86,15 @@ export class SmUnitSidebar extends LitElement {
     if (changed.has('unitId')) {
       this.activity = [];
       this.activityLoaded = false;
+      this.showReportIssue = false;
+      this.issueTitle = '';
+      this.issueDescription = '';
+      this.issueSeverity = 'warning';
+      this.resolvingIssue = null;
+      const det = this.renderRoot.querySelector<HTMLDetailsElement>('details.activity-details');
+      if (det?.open && this.unitId && !this.state.offlineMode) {
+        void this.loadActivity();
+      }
     }
   }
 
@@ -133,6 +142,8 @@ export class SmUnitSidebar extends LitElement {
       this.activityLoaded = false;
       await this.store.refreshAll();
       this.dispatchEvent(new CustomEvent('sm-unit-refresh', { bubbles: true, composed: true }));
+      const det = this.renderRoot.querySelector<HTMLDetailsElement>('details.activity-details');
+      if (det?.open) void this.loadActivity();
       this.emitToast('Issue reported', 'success');
     } catch (err) {
       this.emitToast(err instanceof Error ? err.message : 'Failed to report issue', 'error');
@@ -160,6 +171,9 @@ export class SmUnitSidebar extends LitElement {
         e.detail.contentType,
       );
       this.dispatchEvent(new CustomEvent('sm-unit-refresh', { bubbles: true, composed: true }));
+      this.emitToast('File uploaded', 'success');
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Upload failed', 'error');
     } finally {
       this.uploading = false;
     }
@@ -325,6 +339,7 @@ export class SmUnitSidebar extends LitElement {
             ? html`
                 <section class="card">
                   <details
+                    class="activity-details"
                     @toggle=${(e: Event) => {
                       const det = e.target as HTMLDetailsElement;
                       if (det.open && !this.activityLoaded && !this.activityLoading) {
@@ -435,6 +450,8 @@ export class SmUnitSidebar extends LitElement {
         @sm-issue-resolved=${() => {
           this.activityLoaded = false;
           this.dispatchEvent(new CustomEvent('sm-unit-refresh', { bubbles: true, composed: true }));
+          const det = this.renderRoot.querySelector<HTMLDetailsElement>('details.activity-details');
+          if (det?.open) void this.loadActivity();
         }}
       ></sm-issue-resolve-modal>
     `;

@@ -311,7 +311,7 @@ export class SmSettingsView extends LitElement {
                     style="display:flex;flex-direction:column;gap:0.65rem"
                     @submit=${this.handleCreateToken}
                   >
-                    <div style="display:grid;grid-template-columns:1fr auto;gap:0.5rem">
+                    <div class="tok-form-row">
                       <div class="field">
                         <label for="tok-name">Token Name</label>
                         <input
@@ -339,8 +339,8 @@ export class SmSettingsView extends LitElement {
                     </div>
 
                     <div class="field">
-                      <label>Token Scopes</label>
-                      <div class="scope-grid">
+                      <span id="tok-scopes-lbl" class="field-label">Token Scopes</span>
+                      <div class="scope-grid" role="group" aria-labelledby="tok-scopes-lbl">
                         ${ALL_TOKEN_SCOPES.map(
                           ({ scope, label }) => html`
                             <label>

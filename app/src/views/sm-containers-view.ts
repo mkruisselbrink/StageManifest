@@ -191,14 +191,16 @@ export class SmContainersView extends LitElement {
             }
             ${
               node.rollups.bulkItemCount > 0
-                ? html`<button
-                    type="button"
-                    class="btn btn-sm"
-                    style="padding:0.12rem 0.5rem;font-size:0.76rem"
-                    @click=${() => this.toggleBulk(node.unit.id)}
-                  >
-                    ${bulkExpanded ? '▾' : '▸'} ${node.rollups.bulkItemCount} bulk
-                  </button>`
+                ? hasBulk
+                  ? html`<button
+                      type="button"
+                      class="btn btn-sm"
+                      style="padding:0.12rem 0.5rem;font-size:0.76rem"
+                      @click=${() => this.toggleBulk(node.unit.id)}
+                    >
+                      ${bulkExpanded ? '▾' : '▸'} ${node.rollups.bulkItemCount} bulk
+                    </button>`
+                  : html`<span class="badge">${node.rollups.bulkItemCount} bulk</span>`
                 : ''
             }
             <span

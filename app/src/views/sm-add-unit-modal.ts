@@ -12,7 +12,11 @@ import { formatCents, type MountKind } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
-import { getDefaultHomeLocationId, rememberLastLocationId } from '../location-helpers.js';
+import {
+  getDefaultHomeLocationId,
+  rememberLastLocationId,
+  resolveInheritedLocationId,
+} from '../location-helpers.js';
 
 const addUnitCss = css`
   .form-grid {
@@ -176,6 +180,8 @@ export class SmAddUnitModal extends LitElement {
     const selectedModel = serializedModels.find((m) => m.id === this.draftModelId);
     const isBatch = this.draftQuantity > 1;
     const isNested = Boolean(this.draftParentId);
+    const activeUnits = s.units.filter((u) => u.status !== 'retired');
+    const unitById = new Map(s.units.map((u) => [u.id, u]));
     const costHint =
       selectedModel?.defaultReplacementCostCents != null
         ? `Model replacement cost: ${formatCents(selectedModel.defaultReplacementCostCents, s.instanceCurrency)}`
@@ -252,7 +258,7 @@ export class SmAddUnitModal extends LitElement {
             }
             <sm-unit-picker
               label="Parent Container (optional)"
-              .units=${s.units}
+              .units=${activeUnits}
               .models=${s.models}
               containers-first
               .value=${this.draftParentId}
@@ -286,8 +292,9 @@ export class SmAddUnitModal extends LitElement {
               <sm-location-picker
                 label="Home Location"
                 .locations=${s.locations}
-                .value=${isNested ? '' : this.draftLocationId}
+                .value=${isNested ? resolveInheritedLocationId(this.draftParentId, unitById) : this.draftLocationId}
                 ?disabled=${isNested}
+                placeholder=${isNested ? 'Inherited from parent container' : 'Search or select…'}
                 empty-label=${isNested ? 'Inherited from parent container' : '— Unassigned —'}
                 @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
                   this.draftLocationId = e.detail.value ?? '';

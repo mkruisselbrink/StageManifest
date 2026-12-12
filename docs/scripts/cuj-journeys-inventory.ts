@@ -146,8 +146,11 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.getByRole('heading', { name: 'EV Everse 8 Powered Speaker' }).waitFor();
   await page.getByRole('button', { name: 'Edit Model' }).click();
   await expect(page.locator('#md-track')).toBeDisabled();
+  await page.locator('#md-notes').fill('Battery-powered portable PA speaker with Bluetooth.');
   await snap('cuj03-model-edit-overview');
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Save Changes' }).click();
+  await page.getByRole('button', { name: 'Edit Model' }).waitFor();
+  await expect(page.getByText('Battery-powered portable PA speaker with Bluetooth.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Units (2)' }).click();
   await snap('cuj03-model-units-tab');
@@ -168,7 +171,10 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   });
   await page.getByText(/121 dB/).waitFor();
   await page.getByRole('button', { name: 'Apply Specs to Model' }).click();
-  await page.getByText('Applied acoustic specs to model').waitFor();
+  await page
+    .getByRole('region', { name: 'Notifications' })
+    .getByText('Applied acoustic specs to model')
+    .waitFor();
   // Verify canonical R3-P0-7 keys persisted in DB
   const ev8Specs = JSON.parse(
     db.get<{ specs_json: string }>(`SELECT specs_json FROM item_models WHERE id = 'mod-ev8'`)!
@@ -210,7 +216,29 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
       ?.quantity,
   ).toBe(14);
 
-  // Restore via inline direct quantity input (14 -> 12)
+  // Also exercise Set exact (=) mode via Add / Adjust Stock Pool modal (14 -> 13)
+  await page.getByRole('button', { name: '+ Add / Adjust Stock Pool' }).click();
+  await page.getByRole('heading', { name: /Stock Pool/ }).waitFor();
+  await page.getByRole('combobox', { name: 'Bulk / Consumable Model', exact: true }).click();
+  await page
+    .getByRole('listbox', { name: 'Bulk / Consumable Model' })
+    .getByRole('option', { name: /XLR Cable 25 ft/ })
+    .click();
+  await page.getByRole('combobox', { name: 'Storage Location', exact: true }).click();
+  await page
+    .getByRole('listbox', { name: 'Storage Location' })
+    .getByRole('option', { name: /Cable Bin A/ })
+    .click();
+  await page.getByRole('button', { name: /Set exact/ }).click();
+  await page.locator('sm-modal[open]').getByLabel('Quantity', { exact: true }).fill('13');
+  await page.getByRole('button', { name: 'Set to 13' }).click();
+  await page.getByRole('heading', { name: /Stock Pool/ }).waitFor({ state: 'hidden' });
+  expect(
+    db.get<{ quantity: number }>(`SELECT quantity FROM bulk_stock WHERE id = 'bs-xlr-shop'`)
+      ?.quantity,
+  ).toBe(13);
+
+  // Restore via inline direct quantity input (13 -> 12)
   const xlrShopRow = page
     .locator('tr', { hasText: 'Cable Bin A' })
     .filter({ hasText: 'XLR Cable' });
@@ -271,13 +299,20 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await topSearch.press('Enter');
   await page.getByRole('heading', { name: '00001' }).waitFor();
   expect(new URL(page.url()).pathname).toBe('/u/00001');
-  // Upload real unit photo (verifies auto-hidden single-option kind select + attachment upload)
+  // Upload real unit photo + admin-only receipt PDF (used in CUJ-12c to verify crew receipt redaction)
   await page.locator('sm-unit-sidebar input[type="file"]').setInputFiles({
     name: 'everse-front.png',
     mimeType: 'image/png',
     buffer: buildSamplePng(),
   });
   await page.getByText('everse-front.png', { exact: true }).waitFor();
+  await page.locator('sm-unit-sidebar').getByLabel('Attachment kind').selectOption('receipt');
+  await page.locator('sm-unit-sidebar input[type="file"]').setInputFiles({
+    name: 'everse-receipt.pdf',
+    mimeType: 'application/pdf',
+    buffer: buildSampleManualPdf(),
+  });
+  await page.getByText('everse-receipt.pdf', { exact: true }).waitFor();
   await snap('cuj05-barcode-jump');
 
   await nav()
@@ -317,8 +352,12 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await snap('cuj05-unit-readonly');
 
   await page.getByRole('button', { name: 'Edit Unit' }).click();
+  await page.locator('#u-order').fill('SW-2026-9910');
+  await page.locator('#u-pdate').fill('2026-03-01');
   await snap('cuj05-unit-edit');
-  await page.getByRole('button', { name: 'Cancel', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Save Unit' }).first().click();
+  await page.getByRole('button', { name: 'Edit Unit' }).waitFor();
+  await expect(page.getByText('SW-2026-9910', { exact: true })).toBeVisible();
 
   // CUJ-6: Containers (expand nested bulk + REAL Move submit + restore) & Code128 Labels + Avery 5160 print
   await nav()

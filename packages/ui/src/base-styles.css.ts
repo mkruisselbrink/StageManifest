@@ -89,6 +89,9 @@ export const baseControlStyles = css`
     padding: 0.48rem 0.9rem;
     border-radius: var(--sm-radius-sm);
     border: 1px solid var(--sm-control-border);
+    background: var(--sm-surface);
+    color: var(--sm-text);
+    cursor: pointer;
     font-weight: 500;
     line-height: 1.2;
     min-height: 36px;

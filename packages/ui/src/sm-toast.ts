@@ -184,7 +184,7 @@ export class SmToast extends LitElement {
                     this.scheduleDismiss();
                   }}
                 >
-                  <span>${this.message}</span>
+                  <span aria-hidden="true">${this.message}</span>
                   <button
                     type="button"
                     class="btn btn-sm"

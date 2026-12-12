@@ -455,7 +455,12 @@ export class SmCatalogView extends LitElement {
                       filtered.length === 0
                         ? html`<tr>
                             <td
-                              colspan=${showCosts ? 6 : 5}
+                              colspan=${
+                                3 +
+                                (!this.categoryFilter ? 1 : 0) +
+                                (specCols ? specCols.length : 1) +
+                                (showCosts ? 1 : 0)
+                              }
                               style="text-align:center;color:var(--sm-text-muted)"
                             >
                               No matching equipment models.

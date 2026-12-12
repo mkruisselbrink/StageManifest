@@ -20,9 +20,6 @@ export const packSheetStyles = css`
     margin-top: 1rem;
   }
   @media print {
-    @page {
-      margin: 0.45in;
-    }
     :host {
       display: block !important;
       color: #000000;

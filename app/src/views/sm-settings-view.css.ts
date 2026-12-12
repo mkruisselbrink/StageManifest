@@ -8,11 +8,26 @@ import { css } from 'lit';
 export const settingsStyles = css`
   .settings-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
     gap: 1rem;
   }
   .settings-grid.single-col {
     grid-template-columns: minmax(0, 560px);
+  }
+  .tok-form-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.5rem;
+  }
+  @media (max-width: 600px) {
+    .tok-form-row {
+      grid-template-columns: 1fr;
+    }
+  }
+  .field-label {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--sm-text-muted);
   }
   .scope-grid {
     display: flex;

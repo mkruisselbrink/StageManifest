@@ -12,7 +12,7 @@ import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
 import { formatUnitStatus, unitStatusBadgeClass } from '../formatters.js';
-import { formatLocationPath } from '../location-helpers.js';
+import { formatLocationPath, resolveInheritedLocationId } from '../location-helpers.js';
 import { navigateTo } from '../router.js';
 import './sm-bulk-pool-modal.js';
 
@@ -127,8 +127,14 @@ export class SmModelUnitsTab extends LitElement {
                             aria-label="Stock quantity"
                             .value=${String(b.quantity)}
                             @change=${(e: Event) => {
-                              const val = Number((e.target as HTMLInputElement).value);
-                              if (!Number.isNaN(val)) void this.setPoolQty(b, val);
+                              const input = e.target as HTMLInputElement;
+                              const raw = input.value.trim();
+                              const val = Number(raw);
+                              if (!raw || Number.isNaN(val) || val < 0) {
+                                input.value = String(b.quantity);
+                                return;
+                              }
+                              void this.setPoolQty(b, val);
                             }}
                           />
                           <button
@@ -219,7 +225,18 @@ export class SmModelUnitsTab extends LitElement {
                         >${formatUnitStatus(u.status)}</span
                       >
                     </td>
-                    <td>${formatLocationPath(u.homeLocationId, s.locations)}</td>
+                    <td>
+                      ${
+                        u.parentUnitId
+                          ? html`↳
+                            ${unitById.get(u.parentUnitId)?.name ?? unitById.get(u.parentUnitId)?.assetTag ?? 'Container'}${
+                              resolveInheritedLocationId(u.parentUnitId, unitById)
+                                ? ` · ${formatLocationPath(resolveInheritedLocationId(u.parentUnitId, unitById), s.locations)}`
+                                : ''
+                            }`
+                          : formatLocationPath(u.homeLocationId, s.locations)
+                      }
+                    </td>
                     ${
                       this.isAdmin
                         ? html`<td class="tabular num-col">
@@ -237,7 +254,10 @@ export class SmModelUnitsTab extends LitElement {
               ${
                 this.units.length === 0
                   ? html`<tr>
-                      <td colspan="6" style="text-align:center;color:var(--sm-text-muted)">
+                      <td
+                        colspan=${this.isAdmin ? 6 : 5}
+                        style="text-align:center;color:var(--sm-text-muted)"
+                      >
                         No serialized units for this model yet.
                       </td>
                     </tr>`

@@ -10,6 +10,7 @@ import type { EventConflict, EventReadinessReport } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore, EventDetailResponse } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
+import { formatDateTime } from '../formatters.js';
 import { navigateTo } from '../router.js';
 
 const panelCss = css`
@@ -149,11 +150,16 @@ export class SmEventReadinessPanel extends LitElement {
                                           class="btn btn-sm"
                                           @click=${async () => {
                                             try {
+                                              const cap = Math.max(1, sug.capacityPerUnit);
+                                              const unitsNeeded = Math.ceil(ri.shortfall / cap);
                                               await this.store.client.addEventItem(eventId, {
                                                 modelId: sug.modelId,
-                                                quantity: Math.min(
-                                                  ri.shortfall,
-                                                  sug.availableQuantity || ri.shortfall,
+                                                quantity: Math.max(
+                                                  1,
+                                                  Math.min(
+                                                    unitsNeeded,
+                                                    sug.availableQuantity || unitsNeeded,
+                                                  ),
                                                 ),
                                                 source: 'requirement',
                                               });
@@ -268,7 +274,13 @@ export class SmEventReadinessPanel extends LitElement {
                     return html`
                       <div class="item-row">
                         <div>
-                          <div>${c.message}</div>
+                          <div>
+                            ${c.message}${
+                              c.overdueSince
+                                ? ` (ended ${formatDateTime(c.overdueSince, s.instanceTimezone)})`
+                                : ''
+                            }
+                          </div>
                           ${
                             otherEvents.length > 0
                               ? html`<div style="font-size:0.8rem;margin-top:0.2rem">

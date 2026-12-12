@@ -11,6 +11,7 @@ import {
   CATEGORY_SPEC_SCHEMAS,
   formatCents,
   formatWeight,
+  getRequirementLabel,
   WSS_BUILTIN_SPEAKERS,
   type Attachment,
   type ItemModel,
@@ -240,7 +241,10 @@ export class SmModelReadonlyOverview extends LitElement {
                   ${
                     m.requirements.items.length > 0
                       ? m.requirements.items.map(
-                          (r) => html`<span class="badge">${r.kind} ×${r.quantity}</span>`,
+                          (r) =>
+                            html`<span class="badge"
+                              >${getRequirementLabel(r.kind)} ×${r.quantity}</span
+                            >`,
                         )
                       : html`<span style="color:var(--sm-text-muted)">None</span>`
                   }
@@ -252,7 +256,10 @@ export class SmModelReadonlyOverview extends LitElement {
                   ${
                     m.provides.items.length > 0
                       ? m.provides.items.map(
-                          (p) => html`<span class="badge">${p.kind} (cap ${p.capacity})</span>`,
+                          (p) =>
+                            html`<span class="badge"
+                              >${getRequirementLabel(p.kind)} (cap ${p.capacity})</span
+                            >`,
                         )
                       : html`<span style="color:var(--sm-text-muted)">None</span>`
                   }

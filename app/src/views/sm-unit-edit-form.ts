@@ -109,7 +109,7 @@ export class SmUnitEditForm extends LitElement {
     e.preventDefault();
     this.saving = true;
     try {
-      await this.store.client.updateUnit(this.unit.id, {
+      const res = await this.store.client.updateUnit(this.unit.id, {
         assetTag: this.draftTag.trim(),
         name: this.draftName.trim() || null,
         serial: this.draftSerial.trim() || null,
@@ -133,7 +133,13 @@ export class SmUnitEditForm extends LitElement {
       if (!this.draftParentUnitId && this.draftLocationId) {
         rememberLastLocationId(this.draftLocationId);
       }
-      this.dispatchEvent(new CustomEvent('sm-unit-saved', { bubbles: true, composed: true }));
+      this.dispatchEvent(
+        new CustomEvent('sm-unit-saved', {
+          detail: { unit: res.unit },
+          bubbles: true,
+          composed: true,
+        }),
+      );
       this.dispatchEvent(
         new CustomEvent('sm-toast', {
           detail: { message: 'Unit updated', variant: 'success' },

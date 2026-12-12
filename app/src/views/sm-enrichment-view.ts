@@ -13,7 +13,7 @@ import {
   type EnrichmentProposal,
   type UnitSystem,
 } from '@stagemanifest/core';
-import type { AppStateStore } from '@stagemanifest/state';
+import { ApiError, type AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import { navigateTo } from '../router.js';
@@ -213,6 +213,9 @@ export class SmEnrichmentView extends LitElement {
                                     'success',
                                   );
                                 } catch (err) {
+                                  if (err instanceof ApiError && err.code === 'proposal_stale') {
+                                    await this.load();
+                                  }
                                   this.emitToast(
                                     err instanceof Error ? err.message : 'Approval failed',
                                     'error',
@@ -315,23 +318,6 @@ export class SmEnrichmentView extends LitElement {
                             : ''
                         }
                       </section>
-                      <sm-confirm-dialog
-                        heading="Reject Enrichment Proposal?"
-                        message=${
-                          this.confirmRejectItem
-                            ? `Reject proposed updates for "${this.confirmRejectItem.modelName ?? this.confirmRejectItem.proposal.modelId}"?`
-                            : ''
-                        }
-                        confirm-label="Reject"
-                        danger
-                        ?open=${this.confirmRejectItem !== null}
-                        @sm-cancel=${() => (this.confirmRejectItem = null)}
-                        @sm-confirm=${() => {
-                          const id = this.confirmRejectItem?.proposal.id;
-                          this.confirmRejectItem = null;
-                          if (id) void this.handleReject(id);
-                        }}
-                      ></sm-confirm-dialog>
                     `;
                   })}
                 </div>

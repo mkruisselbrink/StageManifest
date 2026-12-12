@@ -348,7 +348,10 @@ export class SmEventPackUnits extends LitElement {
                         ${a.packedAt ? '✓ Packed' : 'Pack'}
                       </button>
                       ${
-                        this.canPack && !a.packedAt && a.bindingMode !== 'pinned'
+                        this.canPack &&
+                        !a.packedAt &&
+                        a.bindingMode !== 'pinned' &&
+                        a.bindingMode !== 'container_child'
                           ? html`<button
                               type="button"
                               class="btn btn-sm"

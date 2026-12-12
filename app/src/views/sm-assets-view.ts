@@ -17,7 +17,7 @@ import {
   formatUnitStatus,
   unitStatusBadgeClass,
 } from '../formatters.js';
-import { formatLocationPath } from '../location-helpers.js';
+import { formatLocationPath, resolveInheritedLocationId } from '../location-helpers.js';
 import { navigateTo } from '../router.js';
 import { assetsStyles } from './sm-assets-view.css.js';
 import './sm-catalog-modals.js';
@@ -136,7 +136,10 @@ export class SmAssetsView extends LitElement {
       const m = modelById.get(u.modelId);
       if (this.categoryFilter && m?.categoryId !== this.categoryFilter) return false;
       if (this.statusFilter && u.status !== this.statusFilter) return false;
-      if (this.locationFilter && u.homeLocationId !== this.locationFilter) return false;
+      if (this.locationFilter) {
+        const effLoc = u.homeLocationId || resolveInheritedLocationId(u.parentUnitId, unitById);
+        if (effLoc !== this.locationFilter) return false;
+      }
       if (this.nestingFilter === 'top' && u.parentUnitId !== null) return false;
       if (this.nestingFilter === 'nested' && u.parentUnitId === null) return false;
       if (q) {
@@ -455,7 +458,10 @@ export class SmAssetsView extends LitElement {
             ${
               filtered.length === 0
                 ? html`<tr>
-                    <td colspan="7" style="text-align:center;color:var(--sm-text-muted)">
+                    <td
+                      colspan=${5 + (this.isAdmin ? 1 : 0) + (showCosts ? 1 : 0)}
+                      style="text-align:center;color:var(--sm-text-muted)"
+                    >
                       No matching assets.
                     </td>
                   </tr>`

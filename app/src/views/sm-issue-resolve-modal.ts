@@ -86,22 +86,20 @@ export class SmIssueResolveModal extends LitElement {
   private async handleSubmit(e: Event): Promise<void> {
     e.preventDefault();
     if (!this.issue || this.saving) return;
+    const restored = this.canOfferRestore && this.markUnitAvailable;
     this.saving = true;
     try {
       await this.store.client.updateIssue(this.issue.id, {
         status: 'resolved',
         resolutionNotes: this.resolutionNotes.trim(),
-        markUnitAvailable: this.canOfferRestore ? this.markUnitAvailable : false,
+        markUnitAvailable: restored,
       });
       await this.store.refreshAll();
       this.dispatchEvent(new CustomEvent('sm-issue-resolved', { bubbles: true, composed: true }));
       this.dispatchEvent(
         new CustomEvent('sm-toast', {
           detail: {
-            message:
-              this.canOfferRestore && this.markUnitAvailable
-                ? 'Issue resolved and unit marked Available'
-                : 'Issue resolved',
+            message: restored ? 'Issue resolved and unit marked Available' : 'Issue resolved',
             variant: 'success',
           },
           bubbles: true,

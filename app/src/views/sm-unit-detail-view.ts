@@ -7,7 +7,7 @@
  * effective specs, contained children, issues, photos) with an Edit Unit toggle.
  */
 
-import { renderCode128Svg } from '@stagemanifest/core';
+import { deriveUnitLocation, renderCode128Svg, type AssetUnit } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore, UnitDetailResponse } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
@@ -29,6 +29,7 @@ export class SmUnitDetailView extends LitElement {
     state: { attribute: false },
     idOrTag: { type: String },
     detail: { state: true },
+    loadError: { state: true },
     editing: { state: true },
     isDirty: { state: true },
     pendingDiscardAction: { state: true },
@@ -40,6 +41,7 @@ export class SmUnitDetailView extends LitElement {
   public idOrTag = '';
 
   private detail: UnitDetailResponse | null = null;
+  private loadError = '';
   private editing = false;
   private isDirty = false;
   private pendingDiscardAction: (() => void) | null = null;
@@ -79,10 +81,39 @@ export class SmUnitDetailView extends LitElement {
   }
 
   private async loadUnit(): Promise<void> {
+    this.loadError = '';
+    if (this.state.offlineMode) {
+      const target = this.idOrTag.toLowerCase();
+      const found = this.state.units.find(
+        (u) => u.id === this.idOrTag || u.assetTag.toLowerCase() === target,
+      );
+      if (!found) {
+        this.detail = null;
+        this.loadError = 'Unit not found in offline cache.';
+        return;
+      }
+      const locationState = deriveUnitLocation(found, {
+        unitsById: new Map(this.state.units.map((u) => [u.id, u])),
+        locationsById: new Map(this.state.locations.map((l) => [l.id, l])),
+        eventsById: new Map(this.state.events.map((e) => [e.id, e])),
+        assignments: [],
+      });
+      this.detail = {
+        unit: found,
+        locationState,
+        children: this.state.units.filter((u) => u.parentUnitId === found.id),
+        issues: this.state.issues.filter((i) => i.unitId === found.id),
+        attachments: [],
+        assignments: [],
+      };
+      return;
+    }
     try {
       this.detail = await this.store.client.getUnit(this.idOrTag);
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Unit not found', 'error');
+      this.detail = null;
+      this.loadError = err instanceof Error ? err.message : 'Unit not found.';
+      this.emitToast(this.loadError, 'error');
     }
   }
 
@@ -99,7 +130,16 @@ export class SmUnitDetailView extends LitElement {
   }
 
   protected override render() {
-    if (!this.detail) return html`<div class="card">Loading unit…</div>`;
+    if (!this.detail) {
+      return this.loadError
+        ? html`<div class="card">
+            <p style="margin:0 0 0.75rem">${this.loadError}</p>
+            <button type="button" class="btn btn-sm" @click=${() => navigateTo('/assets')}>
+              ← All Assets
+            </button>
+          </div>`
+        : html`<div class="card">Loading unit…</div>`;
+    }
     const { unit, locationState, children, issues, attachments } = this.detail;
     const s = this.state;
     const model = s.models.find((m) => m.id === unit.modelId) ?? null;
@@ -268,11 +308,16 @@ export class SmUnitDetailView extends LitElement {
                   .model=${model}
                   @sm-dirty=${() => (this.isDirty = true)}
                   @sm-cancel-edit=${() => this.requestCancelEdit()}
-                  @sm-unit-saved=${async () => {
+                  @sm-unit-saved=${async (e: CustomEvent<{ unit?: AssetUnit }>) => {
                     this.editing = false;
                     this.isDirty = false;
                     await this.store.refreshAll();
-                    await this.loadUnit();
+                    const nextTag = e.detail?.unit?.assetTag;
+                    if (nextTag && nextTag !== this.idOrTag) {
+                      navigateTo(`/u/${encodeURIComponent(nextTag)}`);
+                    } else {
+                      await this.loadUnit();
+                    }
                   }}
                 ></sm-unit-edit-form>
               `

@@ -176,9 +176,9 @@ export class SmEventPackSheet extends LitElement {
         }
       }
 
-      // Container bulk rows (materialized or planned-expanded)
+      // Container bulk rows (materialized or planned-expanded + excluded pools after Start Packing)
       const matBulk = containerBulkItemsByParent.get(u.id) ?? [];
-      if (matBulk.length > 0) {
+      if (matBulk.length > 0 || !plannedExpansion) {
         for (const it of matBulk) {
           const bm = modelById.get(it.modelId);
           section1Rows.push({
@@ -194,7 +194,26 @@ export class SmEventPackSheet extends LitElement {
           });
           addWeightAndValue(null, it.modelId, it.quantity);
         }
-      } else if (plannedExpansion) {
+        // Also surface excluded container bulk pools with strikethrough once packing started
+        const excludedPools = s.bulkStock.filter(
+          (b: BulkStock) =>
+            b.containerUnitId === u.id && b.quantity > 0 && excludedBulkIds.has(b.id),
+        );
+        for (const pool of excludedPools) {
+          const bm = modelById.get(pool.modelId);
+          section1Rows.push({
+            kind: 'bulk',
+            data: {
+              modelId: pool.modelId,
+              quantity: pool.quantity,
+              packedQty: 0,
+              returnedQty: 0,
+              isConsumable: bm?.trackingMode === 'consumable',
+              excluded: true,
+            },
+          });
+        }
+      } else {
         const containerPools = s.bulkStock.filter(
           (b: BulkStock) => b.containerUnitId === u.id && b.quantity > 0,
         );
@@ -324,12 +343,25 @@ export class SmEventPackSheet extends LitElement {
                     const bm = modelById.get(b.modelId);
                     const outOk = b.packedQty >= b.quantity && b.quantity > 0;
                     const inOk = !b.isConsumable && b.packedQty > 0 && b.returnedQty >= b.packedQty;
+                    const outMark = b.excluded
+                      ? '—'
+                      : outOk
+                        ? '☑'
+                        : b.packedQty > 0
+                          ? `${b.packedQty}/${b.quantity}`
+                          : '☐';
+                    const inMark =
+                      b.excluded || b.isConsumable
+                        ? '—'
+                        : inOk
+                          ? '☑'
+                          : b.returnedQty > 0
+                            ? `${b.returnedQty}/${b.packedQty}`
+                            : '☐';
                     return html`
                       <tr class=${b.excluded ? 'excluded-row' : ''}>
-                        <td class="chk">${b.excluded ? '—' : outOk ? '☑' : '☐'}</td>
-                        <td class="chk">
-                          ${b.excluded || b.isConsumable ? '—' : inOk ? '☑' : '☐'}
-                        </td>
+                        <td class="chk tabular">${outMark}</td>
+                        <td class="chk tabular">${inMark}</td>
                         <td class="nested-cell">↳ Bulk</td>
                         <td>
                           ${bm?.name ?? b.modelId}
@@ -401,10 +433,22 @@ export class SmEventPackSheet extends LitElement {
                       !isConsumable &&
                       it.packedQuantity > 0 &&
                       it.returnedQuantity >= it.packedQuantity;
+                    const outMark = outOk
+                      ? '☑'
+                      : it.packedQuantity > 0
+                        ? `${it.packedQuantity}/${it.quantity}`
+                        : '☐';
+                    const inMark = isConsumable
+                      ? '—'
+                      : inOk
+                        ? '☑'
+                        : it.returnedQuantity > 0
+                          ? `${it.returnedQuantity}/${it.packedQuantity}`
+                          : '☐';
                     return html`
                       <tr>
-                        <td class="chk">${outOk ? '☑' : '☐'}</td>
-                        <td class="chk">${isConsumable ? '—' : inOk ? '☑' : '☐'}</td>
+                        <td class="chk tabular">${outMark}</td>
+                        <td class="chk tabular">${inMark}</td>
                         <td class="tabular col-qty">${it.quantity}</td>
                         <td>
                           ${m?.name ?? it.modelId}
