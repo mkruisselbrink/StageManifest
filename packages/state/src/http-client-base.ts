@@ -29,6 +29,11 @@ export class ApiTransportBase {
     return `${this.baseUrl}/api/attachments/${encodeURIComponent(attachmentId)}/file`;
   }
 
+  /** Builds a relative or absolute URL for an admin-only staged enrichment attachment preview. */
+  public stagedAttachmentFileUrl(attachmentId: string): string {
+    return `${this.baseUrl}/api/enrichment/attachments/${encodeURIComponent(attachmentId)}/file`;
+  }
+
   // Auth & Tokens
   public getMe(): Promise<AuthMeResponse> {
     return this.request<AuthMeResponse>('GET', '/api/auth/me');

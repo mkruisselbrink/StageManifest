@@ -48,6 +48,15 @@ describe('interconnect registries, mating, and length-aware cable matching', () 
     expect(checkConnectorMating('ta4-m', 'ta4-f')).toBe('clean');
     expect(checkConnectorMating('trs-3.5-lock-m', 'trs-3.5-lock-f')).toBe('clean');
     expect(checkConnectorMating('trs-3.5-lock-m', 'trs-3.5-f')).toBe('warn');
+    expect(checkConnectorMating('dc-barrel-2.1-m', 'dc-barrel-2.1-f')).toBe('clean');
+    expect(checkConnectorMating('dc-barrel-2.1-m', 'dc-barrel-2.1-lock-f')).toBe('warn');
+    expect(checkConnectorMating('dc-barrel-2.5-lock-m', 'dc-barrel-2.5-lock-f')).toBe('clean');
+    expect(checkConnectorMating('dc-barrel-2.5-m', 'dc-barrel-2.5-lock-f')).toBe('warn');
+    expect(checkConnectorMating('dc-barrel-2.1-m', 'dc-barrel-2.5-f')).toBe('incompatible');
+    expect(checkConnectorMating('dc-barrel-2.5-m', 'dc-barrel-2.1-f')).toBe('incompatible');
+    expect(checkConnectorMating('dc-barrel-2.1-lock-m', 'dc-barrel-2.5-lock-f')).toBe(
+      'incompatible',
+    );
     expect(checkConnectorMating('xlr-3m', 'xlr-3m')).toBe('incompatible');
     expect(checkConnectorMating('powercon-blue-m', 'powercon-grey-f')).toBe('incompatible');
   });

@@ -15,6 +15,13 @@
       "when": 1797056200418,
       "tag": "0001_category_default_ports",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797104799804,
+      "tag": "0002_enrichment_attachments_and_dc_barrels",
+      "breakpoints": true
     }
   ]
 }

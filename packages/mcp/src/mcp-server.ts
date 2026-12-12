@@ -10,7 +10,7 @@
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
-import type { AttachmentKind } from '@stagemanifest/core';
+import type { StagedProposalAttachmentKind } from '@stagemanifest/core';
 import { loadAttachmentPayload } from './attachment-loader.js';
 import { loadMcpConfig, StageManifestBearerClient } from './client.js';
 
@@ -66,9 +66,9 @@ export const STAGE_MANIFEST_MCP_TOOLS = [
     },
   },
   {
-    name: 'upload_model_attachment',
+    name: 'propose_model_attachment',
     description:
-      'Attach a manual PDF, datasheet PDF, photo, or .wss-speaker.json to an equipment model (requires attachments:write token scope). Supply either an https:// sourceUrl (downloaded and verified for valid PDF/JSON/image magic bytes), a local filePath, or contentBase64.',
+      'Stage a manual PDF, datasheet PDF, photo, .wss-speaker.json, or other reference file on a model enrichment proposal for admin preview & approval in /enrichment (requires only catalog:enrich scope). Attaches to the model’s active pending proposal or creates one automatically. Supply an https:// sourceUrl, local filePath, or contentBase64.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -82,6 +82,8 @@ export const STAGE_MANIFEST_MCP_TOOLS = [
         filePath: { type: 'string' },
         contentBase64: { type: 'string' },
         mimeType: { type: 'string' },
+        proposalId: { type: 'string' },
+        sourceSummary: { type: 'string' },
       },
       required: ['modelId', 'kind'],
     },
@@ -159,8 +161,8 @@ export function createStageManifestMcpServer(
           sourceSummary: typeof args.sourceSummary === 'string' ? args.sourceSummary : undefined,
         });
         break;
-      case 'upload_model_attachment': {
-        const kind = String(args.kind) as AttachmentKind;
+      case 'propose_model_attachment': {
+        const kind = String(args.kind) as StagedProposalAttachmentKind;
         const loaded = await loadAttachmentPayload({
           kind,
           filename: typeof args.filename === 'string' ? args.filename : undefined,
@@ -170,12 +172,14 @@ export function createStageManifestMcpServer(
           mimeType: typeof args.mimeType === 'string' ? args.mimeType : undefined,
           fetchImpl: options.remoteFetchImpl,
         });
-        result = await client.uploadModelAttachment(String(args.modelId), {
+        result = await client.proposeModelAttachment(String(args.modelId), {
           kind,
           filename: loaded.filename,
           mimeType: loaded.mimeType,
           data: loaded.data,
           sourceUrl: loaded.sourceUrl,
+          proposalId: typeof args.proposalId === 'string' ? args.proposalId : undefined,
+          sourceSummary: typeof args.sourceSummary === 'string' ? args.sourceSummary : undefined,
         });
         break;
       }

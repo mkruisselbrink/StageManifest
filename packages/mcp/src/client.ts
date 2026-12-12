@@ -7,8 +7,6 @@
 
 import {
   CATEGORY_SPEC_SCHEMAS,
-  type Attachment,
-  type AttachmentKind,
   type Category,
   type CategorySpecSchema,
   type ConnectorTypeRecord,
@@ -19,7 +17,10 @@ import {
   type RfBandGroup,
   type SignalTypeRecord,
   type SpecSchemaKey,
+  type StagedProposalAttachment,
+  type StagedProposalAttachmentKind,
   type StageEvent,
+  type Attachment,
 } from '@stagemanifest/core';
 
 /** Configuration for connecting to a running StageManifest instance. */
@@ -138,22 +139,29 @@ export class StageManifestBearerClient {
     return this.call('POST', `/api/models/${encodeURIComponent(modelId)}/proposals`, payload);
   }
 
-  public async uploadModelAttachment(
+  public async proposeModelAttachment(
     modelId: string,
     payload: {
-      readonly kind: AttachmentKind;
+      readonly kind: StagedProposalAttachmentKind;
       readonly filename: string;
       readonly mimeType: string;
       readonly data: Uint8Array;
       readonly sourceUrl?: string;
+      readonly proposalId?: string;
+      readonly sourceSummary?: string;
     },
-  ): Promise<{ readonly attachment: Attachment }> {
+  ): Promise<{
+    readonly proposalId: string;
+    readonly stagedAttachment: StagedProposalAttachment;
+  }> {
     const qs = new URLSearchParams({ kind: payload.kind, filename: payload.filename });
     if (payload.sourceUrl) qs.set('sourceUrl', payload.sourceUrl);
+    if (payload.proposalId) qs.set('proposalId', payload.proposalId);
+    if (payload.sourceSummary) qs.set('sourceSummary', payload.sourceSummary);
     const headers: Record<string, string> = { 'Content-Type': payload.mimeType };
     if (this.token) headers.Authorization = `Bearer ${this.token}`;
     const res = await this.fetchImpl(
-      `${this.baseUrl}/api/models/${encodeURIComponent(modelId)}/attachments?${qs.toString()}`,
+      `${this.baseUrl}/api/models/${encodeURIComponent(modelId)}/proposal-attachments?${qs.toString()}`,
       {
         method: 'POST',
         headers,
@@ -168,7 +176,10 @@ export class StageManifestBearerClient {
         `HTTP ${res.status} ${res.statusText}`;
       throw new Error(msg);
     }
-    return parsed as { readonly attachment: Attachment };
+    return parsed as {
+      readonly proposalId: string;
+      readonly stagedAttachment: StagedProposalAttachment;
+    };
   }
 
   public listEvents(): Promise<{ readonly events: readonly StageEvent[] }> {

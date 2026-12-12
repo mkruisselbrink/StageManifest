@@ -3,125 +3,34 @@
 
 /**
  * Admin AI Enrichment Review Queue (`<sm-enrichment-view>`) with 3-way stale check,
- * per-field approval checkboxes (`approvedFields`), and friendly field labels.
+ * per-field approval checkboxes (`approvedFields`), staged attachment previews &
+ * checkboxes (`approvedAttachmentIds`), and friendly field labels.
  */
 
-import {
-  CATEGORY_SPEC_SCHEMAS,
-  formatCents,
-  formatPortLabel,
-  formatWeight,
-  getPortSignals,
-  type EnrichmentDiffResult,
-  type EnrichmentProposal,
-  type ModelPort,
-  type UnitSystem,
+import type {
+  EnrichmentDiffResult,
+  EnrichmentProposal,
+  StagedProposalAttachment,
+  UnitSystem,
 } from '@stagemanifest/core';
 import { ApiError, type AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
-import { formatSpecValue } from '../formatters.js';
+import { formatAttachmentKind } from '../formatters.js';
 import { navigateTo } from '../router.js';
+import {
+  formatByteSize,
+  formatDiffValue,
+  formatPortListLines,
+  formatSourceHost,
+  humanFieldPath,
+} from './enrichment-formatters.js';
 
 interface ProposalRowItem {
   readonly proposal: EnrichmentProposal;
   readonly modelName: string | null;
   readonly diff: EnrichmentDiffResult | null;
-}
-
-const SCHEMA_FIELD_LABELS: ReadonlyMap<string, string> = (() => {
-  const map = new Map<string, string>();
-  for (const schema of Object.values(CATEGORY_SPEC_SCHEMAS)) {
-    for (const field of schema.fields) {
-      map.set(`specs.${field.key}`, field.label);
-    }
-  }
-  return map;
-})();
-
-function humanFieldPath(path: string): string {
-  const schemaLabel = SCHEMA_FIELD_LABELS.get(path);
-  if (schemaLabel) return schemaLabel;
-  const known: Record<string, string> = {
-    weightGrams: 'Weight',
-    defaultReplacementCostCents: 'Default Replacement Cost',
-    modelNumber: 'Model / Part Number',
-    ports: 'Physical I/O Ports',
-    'specs.coverageH': 'Horizontal Coverage (°)',
-    'specs.coverageV': 'Vertical Coverage (°)',
-    'specs.interconnect': 'Interconnect Spec',
-  };
-  if (known[path]) return known[path];
-  return path
-    .replace(/^specs\./, '')
-    .replace(/([A-Z])/g, ' $1')
-    .replace(/[_.-]+/g, ' ')
-    .replace(/^\w/, (c) => c.toUpperCase());
-}
-
-function formatPortListLines(
-  val: unknown,
-  connectorLabels: ReadonlyMap<string, string>,
-  signalLabels: ReadonlyMap<string, string>,
-): readonly string[] | null {
-  const items = Array.isArray(val)
-    ? (val as readonly ModelPort[])
-    : val && typeof val === 'object' && Array.isArray((val as { items?: unknown }).items)
-      ? ((val as { items: readonly ModelPort[] }).items ?? [])
-      : null;
-  if (!items) return null;
-  return items.map((p) => {
-    const dir = p.direction === 'in' ? 'Input' : p.direction === 'out' ? 'Output' : 'Bidirectional';
-    const connName = connectorLabels.get(p.connector);
-    const conn = connName ? `${connName} (${p.connector})` : p.connector;
-    const sigs = getPortSignals(p)
-      .map((id) => signalLabels.get(id) ?? id)
-      .join(', ');
-    const formattedLabel = formatPortLabel(p);
-    const labelPart = formattedLabel ? `${formattedLabel} · ` : '';
-    return `${p.count}× ${dir} · ${labelPart}${conn}${sigs ? ` · ${sigs}` : ''}`;
-  });
-}
-
-function formatDiffValue(
-  fieldPath: string,
-  val: unknown,
-  connectorLabels: ReadonlyMap<string, string>,
-  signalLabels: ReadonlyMap<string, string>,
-  unitSystem: UnitSystem,
-  currency: string,
-): string {
-  if (val === null || val === undefined) return '—';
-  if (fieldPath === 'ports') {
-    const lines = formatPortListLines(val, connectorLabels, signalLabels);
-    if (lines !== null) return lines.length === 0 ? '—' : lines.join('; ');
-  }
-  if (typeof val === 'boolean') return val ? 'Yes' : 'No';
-  if (typeof val === 'number') {
-    if (fieldPath === 'weightGrams') return `${formatWeight(val, unitSystem)} (${val} g)`;
-    if (fieldPath === 'defaultReplacementCostCents') return formatCents(val, currency);
-    return String(val);
-  }
-  if (typeof val === 'string') {
-    if (!val.trim()) return '—';
-    if (fieldPath === 'specs.role' || fieldPath === 'specs.wirelessType') {
-      return formatSpecValue(fieldPath.slice('specs.'.length), val);
-    }
-    const connName = connectorLabels.get(val);
-    return connName ? `${connName} (${val})` : val;
-  }
-  if (Array.isArray(val)) {
-    if (val.length === 0) return '—';
-    if (val.every((item) => item === null || typeof item !== 'object')) {
-      return val
-        .map((item) =>
-          formatDiffValue(fieldPath, item, connectorLabels, signalLabels, unitSystem, currency),
-        )
-        .join(', ');
-    }
-    return JSON.stringify(val);
-  }
-  return JSON.stringify(val);
+  readonly stagedAttachments: readonly StagedProposalAttachment[];
 }
 
 function renderDiffCell(
@@ -159,6 +68,7 @@ export class SmEnrichmentView extends LitElement {
     items: { state: true },
     loading: { state: true },
     selectedFieldsById: { state: true },
+    selectedAttachmentsById: { state: true },
     confirmRejectItem: { state: true },
   };
 
@@ -166,6 +76,7 @@ export class SmEnrichmentView extends LitElement {
   private items: readonly ProposalRowItem[] = [];
   private loading = true;
   private selectedFieldsById: Record<string, Set<string>> = {};
+  private selectedAttachmentsById: Record<string, Set<string>> = {};
   private confirmRejectItem: ProposalRowItem | null = null;
 
   public override connectedCallback(): void {
@@ -184,11 +95,14 @@ export class SmEnrichmentView extends LitElement {
     try {
       const res = await this.store.client.listEnrichmentProposals('pending');
       this.items = res.proposals;
-      const sel: Record<string, Set<string>> = {};
+      const selFields: Record<string, Set<string>> = {};
+      const selAtts: Record<string, Set<string>> = {};
       for (const item of res.proposals) {
-        sel[item.proposal.id] = new Set(item.diff?.changes.map((c) => c.fieldPath) ?? []);
+        selFields[item.proposal.id] = new Set(item.diff?.changes.map((c) => c.fieldPath) ?? []);
+        selAtts[item.proposal.id] = new Set(item.stagedAttachments.map((a) => a.id));
       }
-      this.selectedFieldsById = sel;
+      this.selectedFieldsById = selFields;
+      this.selectedAttachmentsById = selAtts;
     } catch {
       this.items = [];
     } finally {
@@ -210,6 +124,49 @@ export class SmEnrichmentView extends LitElement {
     };
   }
 
+  private toggleAttachment(proposalId: string, attachmentId: string): void {
+    const cur = new Set(this.selectedAttachmentsById[proposalId] ?? []);
+    if (cur.has(attachmentId)) cur.delete(attachmentId);
+    else cur.add(attachmentId);
+    this.selectedAttachmentsById = { ...this.selectedAttachmentsById, [proposalId]: cur };
+  }
+
+  private setAllAttachments(proposalId: string, ids: readonly string[], checked: boolean): void {
+    this.selectedAttachmentsById = {
+      ...this.selectedAttachmentsById,
+      [proposalId]: checked ? new Set(ids) : new Set(),
+    };
+  }
+
+  private async handleApprove(
+    item: ProposalRowItem,
+    selectedFields: ReadonlySet<string>,
+    selectedAttachments: ReadonlySet<string>,
+  ): Promise<void> {
+    try {
+      await this.store.client.approveEnrichmentProposal(
+        item.proposal.id,
+        [...selectedFields],
+        Boolean(item.diff?.isStale),
+        [...selectedAttachments],
+      );
+      await this.store.refreshAll();
+      await this.load();
+      const parts: string[] = [];
+      if (selectedFields.size > 0) parts.push(`${selectedFields.size} field(s)`);
+      if (selectedAttachments.size > 0) parts.push(`${selectedAttachments.size} attachment(s)`);
+      this.emitToast(
+        `Approved ${parts.join(' and ') || 'proposal'} for ${item.modelName ?? 'model'}`,
+        'success',
+      );
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'proposal_stale') {
+        await this.load();
+      }
+      this.emitToast(err instanceof Error ? err.message : 'Approval failed', 'error');
+    }
+  }
+
   private async handleReject(proposalId: string): Promise<void> {
     try {
       await this.store.client.rejectEnrichmentProposal(proposalId);
@@ -218,6 +175,110 @@ export class SmEnrichmentView extends LitElement {
     } catch (err) {
       this.emitToast(err instanceof Error ? err.message : 'Rejection failed', 'error');
     }
+  }
+
+  private renderStagedAttachmentsSection(item: ProposalRowItem, selectedAtts: ReadonlySet<string>) {
+    if (item.stagedAttachments.length === 0) return '';
+    const allIds = item.stagedAttachments.map((a) => a.id);
+    const allChecked = allIds.length > 0 && selectedAtts.size === allIds.length;
+    return html`
+      <div style="margin-top:0.85rem">
+        <div
+          style="font-size:0.82rem;font-weight:600;color:var(--sm-text-muted);margin-bottom:0.4rem"
+        >
+          Proposed Attachments (${item.stagedAttachments.length})
+        </div>
+        <div class="table-wrap" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" style="width:42px">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all attachments for ${item.modelName ?? item.proposal.modelId}"
+                    .checked=${allChecked}
+                    @change=${(e: Event) =>
+                      this.setAllAttachments(
+                        item.proposal.id,
+                        allIds,
+                        (e.target as HTMLInputElement).checked,
+                      )}
+                  />
+                </th>
+                <th scope="col">File</th>
+                <th scope="col">Type</th>
+                <th scope="col">Size</th>
+                <th scope="col">Preview</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${item.stagedAttachments.map((att) => {
+                const previewUrl = this.store.client.stagedAttachmentFileUrl(att.id);
+                const host = formatSourceHost(att.sourceUrl);
+                return html`
+                  <tr>
+                    <td>
+                      <input
+                        type="checkbox"
+                        aria-label="Approve attachment ${att.filename}"
+                        .checked=${selectedAtts.has(att.id)}
+                        @change=${() => this.toggleAttachment(item.proposal.id, att.id)}
+                      />
+                    </td>
+                    <td>
+                      <div style="display:flex;align-items:center;gap:0.55rem">
+                        ${
+                          att.kind === 'photo'
+                            ? html`<img
+                                src=${previewUrl}
+                                alt=""
+                                style="width:36px;height:36px;object-fit:cover;border-radius:6px;border:1px solid var(--sm-border);flex-shrink:0"
+                              />`
+                            : ''
+                        }
+                        <div style="min-width:0">
+                          <strong>${att.filename}</strong>
+                          ${
+                            att.sourceUrl
+                              ? html`
+                                  <div style="font-size:0.76rem;color:var(--sm-text-muted)">
+                                    Source:
+                                    <a
+                                      href=${att.sourceUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      style="color:var(--sm-accent);text-decoration:none"
+                                    >
+                                      ${host ?? att.sourceUrl}
+                                    </a>
+                                  </div>
+                                `
+                              : ''
+                          }
+                        </div>
+                      </div>
+                    </td>
+                    <td><span class="badge">${formatAttachmentKind(att.kind)}</span></td>
+                    <td class="tabular">${formatByteSize(att.byteSize)}</td>
+                    <td>
+                      <a
+                        href=${previewUrl}
+                        target="_blank"
+                        rel="noopener"
+                        class="btn btn-sm"
+                        style="text-decoration:none"
+                      >
+                        Preview ↗
+                      </a>
+                    </td>
+                  </tr>
+                `;
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
   }
 
   protected override render() {
@@ -237,9 +298,16 @@ export class SmEnrichmentView extends LitElement {
                 <div style="display:flex;flex-direction:column;gap:0.85rem">
                   ${this.items.map((item) => {
                     const allFields = item.diff?.changes.map((c) => c.fieldPath) ?? [];
-                    const selected =
+                    const selectedFields =
                       this.selectedFieldsById[item.proposal.id] ?? new Set(allFields);
-                    const allChecked = allFields.length > 0 && selected.size === allFields.length;
+                    const allAttIds = item.stagedAttachments.map((a) => a.id);
+                    const selectedAtts =
+                      this.selectedAttachmentsById[item.proposal.id] ?? new Set(allAttIds);
+                    const allFieldsChecked =
+                      allFields.length > 0 && selectedFields.size === allFields.length;
+                    const totalItems = allFields.length + allAttIds.length;
+                    const selectedTotal = selectedFields.size + selectedAtts.size;
+                    const allSelected = totalItems > 0 && selectedTotal === totalItems;
                     return html`
                       <section class="card">
                         <div
@@ -255,7 +323,7 @@ export class SmEnrichmentView extends LitElement {
                               ${item.modelName ?? item.proposal.modelId}
                             </button>
                             ${
-                              item.diff?.isStale
+                              item.diff?.isStale && allFields.length > 0
                                 ? html`<span class="badge badge-warning"
                                     >Stale (edited since proposal)</span
                                   >`
@@ -266,35 +334,14 @@ export class SmEnrichmentView extends LitElement {
                             <button
                               type="button"
                               class="btn btn-primary btn-sm"
-                              ?disabled=${selected.size === 0}
-                              @click=${async () => {
-                                try {
-                                  await this.store.client.approveEnrichmentProposal(
-                                    item.proposal.id,
-                                    [...selected],
-                                    Boolean(item.diff?.isStale),
-                                  );
-                                  await this.store.refreshAll();
-                                  await this.load();
-                                  this.emitToast(
-                                    `Approved ${selected.size} field(s) for ${item.modelName ?? 'model'}`,
-                                    'success',
-                                  );
-                                } catch (err) {
-                                  if (err instanceof ApiError && err.code === 'proposal_stale') {
-                                    await this.load();
-                                  }
-                                  this.emitToast(
-                                    err instanceof Error ? err.message : 'Approval failed',
-                                    'error',
-                                  );
-                                }
-                              }}
+                              ?disabled=${selectedTotal === 0}
+                              @click=${() =>
+                                void this.handleApprove(item, selectedFields, selectedAtts)}
                             >
                               ${
-                                allChecked
+                                allSelected
                                   ? 'Approve All'
-                                  : `Approve Selected (${selected.size} of ${allFields.length})`
+                                  : `Approve Selected (${selectedTotal} of ${totalItems})`
                               }
                             </button>
                             <button
@@ -310,7 +357,7 @@ export class SmEnrichmentView extends LitElement {
                           ${item.proposal.sourceSummary || 'No source summary provided.'}
                         </p>
                         ${
-                          item.diff
+                          item.diff && item.diff.changes.length > 0
                             ? html`
                                 <div class="table-wrap" tabindex="0">
                                   <table>
@@ -320,7 +367,7 @@ export class SmEnrichmentView extends LitElement {
                                           <input
                                             type="checkbox"
                                             aria-label="Select all fields for ${item.modelName ?? item.proposal.modelId}"
-                                            .checked=${allChecked}
+                                            .checked=${allFieldsChecked}
                                             @change=${(e: Event) =>
                                               this.setAllFields(
                                                 item.proposal.id,
@@ -342,7 +389,7 @@ export class SmEnrichmentView extends LitElement {
                                               <input
                                                 type="checkbox"
                                                 aria-label="Approve ${humanFieldPath(c.fieldPath)}"
-                                                .checked=${selected.has(c.fieldPath)}
+                                                .checked=${selectedFields.has(c.fieldPath)}
                                                 @change=${() =>
                                                   this.toggleField(item.proposal.id, c.fieldPath)}
                                               />
@@ -387,6 +434,7 @@ export class SmEnrichmentView extends LitElement {
                               `
                             : ''
                         }
+                        ${this.renderStagedAttachmentsSection(item, selectedAtts)}
                       </section>
                     `;
                   })}

@@ -289,5 +289,6 @@ export const CreateProposalSchema = z.object({
 
 export const ApproveProposalSchema = z.object({
   approvedFields: z.array(z.string()).optional(),
+  approvedAttachmentIds: z.array(z.string()).optional(),
   forceStale: z.boolean().optional(),
 });

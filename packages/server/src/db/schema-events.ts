@@ -20,6 +20,7 @@ import type {
   ModelRequirement,
   ModelSpecs,
   ProposalStatus,
+  StagedProposalAttachmentKind,
   UnitBindingMode,
   VersionedList,
 } from '@stagemanifest/core';
@@ -305,6 +306,41 @@ export const enrichmentProposals = sqliteTable(
   (t) => [
     check('chk_proposals_status', sql`status IN ('pending', 'approved', 'rejected', 'superseded')`),
     index('idx_proposals_model_status').on(t.modelId, t.status),
+  ],
+);
+
+/** Staged model attachments proposed via enrichment pending admin approval. */
+export const enrichmentProposalAttachments = sqliteTable(
+  'enrichment_proposal_attachments',
+  {
+    id: text('id').primaryKey(),
+    proposalId: text('proposal_id')
+      .notNull()
+      .references(() => enrichmentProposals.id, { onDelete: 'cascade' }),
+    modelId: text('model_id')
+      .notNull()
+      .references(() => itemModels.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<StagedProposalAttachmentKind>().notNull(),
+    filename: text('filename').notNull(),
+    mimeType: text('mime_type').notNull(),
+    byteSize: integer('byte_size').notNull(),
+    sha256: text('sha256').notNull(),
+    storagePath: text('storage_path').notNull(),
+    sourceUrl: text('source_url'),
+    metadata: text('metadata_json', { mode: 'json' })
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    createdAt: text('created_at').notNull(),
+  },
+  (t) => [
+    check(
+      'chk_epa_kind',
+      sql`kind IN ('manual_pdf', 'datasheet_pdf', 'photo', 'wss_speaker', 'other')`,
+    ),
+    check('chk_epa_byte_size', sql`byte_size >= 0`),
+    index('idx_epa_proposal').on(t.proposalId),
+    index('idx_epa_sha256').on(t.sha256),
   ],
 );
 

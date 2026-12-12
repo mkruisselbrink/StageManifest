@@ -116,11 +116,13 @@ All API endpoints return JSON with `Cache-Control: private, no-store` and `X-Con
 
 ## AI Enrichment, RF Overview & Valuation
 
-| Method | Path                                    | Description                                                                      |
-| ------ | --------------------------------------- | -------------------------------------------------------------------------------- |
-| `GET`  | `/api/enrichment/proposals`             | List AI enrichment proposals with live 3-way diffs (`admin`).                    |
-| `POST` | `/api/models/:id/proposals`             | Submit an enrichment proposal for a model, superseding prior pending proposals.  |
-| `POST` | `/api/enrichment/proposals/:id/approve` | Approve selected field paths with 3-way `baseUpdatedAt` stale check (`admin`).   |
-| `POST` | `/api/enrichment/proposals/:id/reject`  | Reject a pending enrichment proposal (`admin`).                                  |
-| `GET`  | `/api/rf/overview`                      | Group wireless inventory by `(systemFamily, normalizedBand)` and active events.  |
-| `GET`  | `/api/valuation`                        | Compute exact integer-cent inventory and optional per-event valuation (`admin`). |
+| Method | Path                                    | Description                                                                                                |
+| ------ | --------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/enrichment/proposals`             | List AI enrichment proposals with live 3-way diffs and staged attachments (`admin`).                       |
+| `POST` | `/api/models/:id/proposals`             | Submit an enrichment proposal for a model, superseding prior pending proposals.                            |
+| `POST` | `/api/models/:id/proposal-attachments`  | Stage a model attachment (manual, datasheet, photo, speaker JSON, or other) for review (`catalog:enrich`). |
+| `GET`  | `/api/enrichment/attachments/:id/file`  | Stream a staged enrichment attachment preview inline/download (`admin`).                                   |
+| `POST` | `/api/enrichment/proposals/:id/approve` | Approve selected fields & staged attachments with 3-way `baseUpdatedAt` stale check (`admin`).             |
+| `POST` | `/api/enrichment/proposals/:id/reject`  | Reject a pending enrichment proposal and delete its staged attachment blobs (`admin`).                     |
+| `GET`  | `/api/rf/overview`                      | Group wireless inventory by `(systemFamily, normalizedBand)` and active events.                            |
+| `GET`  | `/api/valuation`                        | Compute exact integer-cent inventory and optional per-event valuation (`admin`).                           |

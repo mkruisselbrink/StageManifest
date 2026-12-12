@@ -13,16 +13,19 @@ import {
   computeEventValuation,
   computeInventoryValuation,
   createId,
+  type Attachment,
   type InternalProvision,
   type ModelCapability,
   type ModelPort,
   type ModelRequirement,
   type ModelSpecs,
   type ProposalStatus,
+  type StagedProposalAttachment,
   type VersionedList,
 } from '@stagemanifest/core';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import {
+  enrichmentProposalAttachments,
   enrichmentProposals,
   eventContainerOverrides,
   eventItems,
@@ -35,6 +38,11 @@ import { loadCatalogGraph, normalizeEnrichmentProposal } from '../http/mappers.j
 import { HttpError, type AppHono } from '../http/router.js';
 import { ApproveProposalSchema, CreateProposalSchema } from '../http/schemas-catalog.js';
 import { readValidatedJsonBody } from '../http/validation.js';
+import {
+  cleanupUnreferencedBlobs,
+  promoteStagedProposalAttachment,
+} from '../storage/attachments.js';
+import { registerEnrichmentAttachmentRoutes } from './enrichment-attachment-routes.js';
 
 function normalizeProposedSpecs(raw: unknown): ModelSpecs {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -87,6 +95,21 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
         .all()
         .map((m) => [m.id, m]),
     );
+    const proposalIds = proposals.map((p) => p.id);
+    const stagedByProposal = new Map<string, StagedProposalAttachment[]>();
+    if (proposalIds.length > 0) {
+      const stagedRows = db.orm
+        .select()
+        .from(enrichmentProposalAttachments)
+        .where(inArray(enrichmentProposalAttachments.proposalId, proposalIds))
+        .orderBy(asc(enrichmentProposalAttachments.createdAt))
+        .all();
+      for (const s of stagedRows) {
+        const list = stagedByProposal.get(s.proposalId) ?? [];
+        list.push(s);
+        stagedByProposal.set(s.proposalId, list);
+      }
+    }
 
     const enriched = proposals.map((p) => {
       const model = modelsById.get(p.modelId);
@@ -94,6 +117,7 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
         proposal: p,
         modelName: model?.name ?? null,
         diff: model ? computeEnrichmentDiff(model, p) : null,
+        stagedAttachments: stagedByProposal.get(p.id) ?? [],
       };
     });
     return c.json({ proposals: enriched }, 200);
@@ -114,16 +138,24 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
     const id = createId();
     const now = new Date().toISOString();
     const created = db.orm.transaction((tx) => {
-      tx.update(enrichmentProposals)
-        .set({ status: 'superseded', reviewedAt: now })
+      const supersededIds = tx
+        .select({ id: enrichmentProposals.id })
+        .from(enrichmentProposals)
         .where(
           and(
             eq(enrichmentProposals.modelId, modelRow.id),
             eq(enrichmentProposals.status, 'pending'),
           ),
         )
-        .run();
-      return tx
+        .all()
+        .map((r) => r.id);
+      if (supersededIds.length > 0) {
+        tx.update(enrichmentProposals)
+          .set({ status: 'superseded', reviewedAt: now })
+          .where(inArray(enrichmentProposals.id, supersededIds))
+          .run();
+      }
+      const inserted = tx
         .insert(enrichmentProposals)
         .values({
           id,
@@ -159,14 +191,26 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
         })
         .returning()
         .get()!;
+      // Carry forward staged attachments from superseded pending proposals so
+      // proposing specs and proposing attachments works seamlessly in either order.
+      if (supersededIds.length > 0) {
+        tx.update(enrichmentProposalAttachments)
+          .set({ proposalId: id })
+          .where(inArray(enrichmentProposalAttachments.proposalId, supersededIds))
+          .run();
+      }
+      return inserted;
     });
 
     return c.json({ proposal: normalizeEnrichmentProposal(created) }, 201);
   });
 
+  registerEnrichmentAttachmentRoutes(app);
+
   app.post('/api/enrichment/proposals/:id/approve', async (c) => {
     const principal = requireAuth(c, 'catalog:enrich_review');
     const db = c.get('db');
+    const config = c.get('config');
     const propRow = db.orm
       .select()
       .from(enrichmentProposals)
@@ -183,8 +227,17 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
 
     const proposal = normalizeEnrichmentProposal(propRow);
     const diff = computeEnrichmentDiff(model, proposal);
+    const stagedList = db.orm
+      .select()
+      .from(enrichmentProposalAttachments)
+      .where(eq(enrichmentProposalAttachments.proposalId, proposal.id))
+      .orderBy(asc(enrichmentProposalAttachments.createdAt))
+      .all();
 
-    if (diff.isStale && !body.forceStale) {
+    const approvedPaths = body.approvedFields ?? diff.changes.map((ch) => ch.fieldPath);
+    const approvedAttIds = new Set(body.approvedAttachmentIds ?? stagedList.map((a) => a.id));
+
+    if (diff.isStale && approvedPaths.length > 0 && !body.forceStale) {
       throw new HttpError(
         409,
         'proposal_stale',
@@ -193,59 +246,105 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
       );
     }
 
-    const approvedPaths = body.approvedFields ?? diff.changes.map((ch) => ch.fieldPath);
     const now = new Date().toISOString();
-    const merged = applyApprovedEnrichment(model, proposal, approvedPaths, now);
+    const discardedShas: string[] = [];
+    const { updatedModel, promotedAttachments } = db.orm.transaction((tx) => {
+      if (approvedPaths.length > 0) {
+        const merged = applyApprovedEnrichment(model, proposal, approvedPaths, now);
+        tx.update(itemModels)
+          .set({
+            weightGrams: merged.weightGrams,
+            notes: merged.notes,
+            specs: merged.specs,
+            ports: merged.ports,
+            requirements: merged.requirements,
+            provides: merged.provides,
+            providesInternally: merged.providesInternally,
+            enrichmentStatus: 'verified',
+            updatedAt: now,
+          })
+          .where(eq(itemModels.id, model.id))
+          .run();
+      }
 
-    const updatedModel = db.orm.transaction((tx) => {
-      const next = tx
-        .update(itemModels)
-        .set({
-          weightGrams: merged.weightGrams,
-          notes: merged.notes,
-          specs: merged.specs,
-          ports: merged.ports,
-          requirements: merged.requirements,
-          provides: merged.provides,
-          providesInternally: merged.providesInternally,
-          enrichmentStatus: 'verified',
-          updatedAt: now,
-        })
-        .where(eq(itemModels.id, model.id))
-        .returning()
-        .get()!;
+      const promoted: Attachment[] = [];
+      for (const staged of stagedList) {
+        if (approvedAttIds.has(staged.id)) {
+          promoted.push(promoteStagedProposalAttachment(tx, staged, now));
+        } else {
+          tx.delete(enrichmentProposalAttachments)
+            .where(eq(enrichmentProposalAttachments.id, staged.id))
+            .run();
+          discardedShas.push(staged.sha256);
+        }
+      }
+
       tx.update(enrichmentProposals)
         .set({ status: 'approved', reviewedAt: now })
         .where(eq(enrichmentProposals.id, proposal.id))
         .run();
+
+      const nextModel = tx.select().from(itemModels).where(eq(itemModels.id, model.id)).get()!;
       recordActivity(db, {
         entityType: 'model',
         entityId: model.id,
         action: 'enrichment_approved',
         principal,
         summary: `Approved enrichment proposal for ${model.name}`,
-        details: { proposalId: proposal.id, approvedFields: approvedPaths },
+        details: {
+          proposalId: proposal.id,
+          approvedFields: approvedPaths,
+          approvedAttachments: promoted.map((a) => ({
+            id: a.id,
+            kind: a.kind,
+            filename: a.filename,
+          })),
+        },
       });
-      return next;
+      return { updatedModel: nextModel, promotedAttachments: promoted };
     });
 
-    return c.json({ model: updatedModel }, 200);
+    if (discardedShas.length > 0) {
+      cleanupUnreferencedBlobs(db, config.uploadsDir, discardedShas);
+    }
+
+    return c.json({ model: updatedModel, attachments: promotedAttachments }, 200);
   });
 
   app.post('/api/enrichment/proposals/:id/reject', canReview, (c) => {
-    const res = c
-      .get('db')
-      .orm.update(enrichmentProposals)
-      .set({ status: 'rejected', reviewedAt: new Date().toISOString() })
-      .where(
-        and(
-          eq(enrichmentProposals.id, c.req.param('id')),
-          eq(enrichmentProposals.status, 'pending'),
-        ),
-      )
-      .run();
-    if (res.changes === 0) {
+    const db = c.get('db');
+    const config = c.get('config');
+    const proposalId = c.req.param('id');
+    const stagedList = db.orm
+      .select()
+      .from(enrichmentProposalAttachments)
+      .where(eq(enrichmentProposalAttachments.proposalId, proposalId))
+      .all();
+
+    const changes = db.orm.transaction((tx) => {
+      const res = tx
+        .update(enrichmentProposals)
+        .set({ status: 'rejected', reviewedAt: new Date().toISOString() })
+        .where(
+          and(eq(enrichmentProposals.id, proposalId), eq(enrichmentProposals.status, 'pending')),
+        )
+        .run();
+      if (res.changes > 0) {
+        tx.delete(enrichmentProposalAttachments)
+          .where(eq(enrichmentProposalAttachments.proposalId, proposalId))
+          .run();
+      }
+      return res.changes;
+    });
+    if (changes === 0) {
       throw new HttpError(404, 'not_found', 'Pending enrichment proposal not found.');
+    }
+    if (stagedList.length > 0) {
+      cleanupUnreferencedBlobs(
+        db,
+        config.uploadsDir,
+        stagedList.map((a) => a.sha256),
+      );
     }
     return c.json({ status: 'rejected' }, 200);
   });

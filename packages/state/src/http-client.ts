@@ -34,6 +34,7 @@ import type {
   Location,
   Manufacturer,
   RfBandGroup,
+  StagedProposalAttachment,
   StageEvent,
   Supplier,
   UnitBindingMode,
@@ -475,6 +476,7 @@ export class StageManifestClient extends ApiTransportBase {
       readonly proposal: EnrichmentProposal;
       readonly modelName: string | null;
       readonly diff: EnrichmentDiffResult | null;
+      readonly stagedAttachments: readonly StagedProposalAttachment[];
     }[];
   }> {
     return this.request('GET', `/api/enrichment/proposals?status=${encodeURIComponent(status)}`);
@@ -483,9 +485,11 @@ export class StageManifestClient extends ApiTransportBase {
     id: string,
     approvedFields: readonly string[],
     forceStale = false,
-  ): Promise<{ readonly model: ItemModel }> {
+    approvedAttachmentIds?: readonly string[],
+  ): Promise<{ readonly model: ItemModel; readonly attachments: readonly Attachment[] }> {
     return this.request('POST', `/api/enrichment/proposals/${encodeURIComponent(id)}/approve`, {
       approvedFields,
+      ...(approvedAttachmentIds !== undefined ? { approvedAttachmentIds } : {}),
       forceStale,
     });
   }

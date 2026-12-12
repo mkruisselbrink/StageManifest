@@ -184,17 +184,34 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
   await expect(page.getByRole('heading', { name: /Missing Cost Audit/ })).toBeVisible();
   await snap('cuj11-valuation');
 
-  // AI Enrichment — partial selection + REAL Approve Selected AND REAL Reject confirmation!
+  // AI Enrichment — stage a manual PDF on SM58's pending proposal, then test partial selection + Approve Selected & Reject!
+  await page.evaluate(async () => {
+    const pdf = new TextEncoder().encode('%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF\n');
+    const qs = new URLSearchParams({
+      kind: 'manual_pdf',
+      filename: 'Shure-SM58-User-Guide.pdf',
+      sourceUrl: 'https://pubs.shure.com/guide/SM58/en-US',
+    });
+    const res = await fetch(`/api/models/mod-sm58/proposal-attachments?${qs.toString()}`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/pdf', 'X-StageManifest-Request': '1' },
+      body: pdf,
+    });
+    if (!res.ok) throw new Error(`Failed to stage CUJ manual PDF: HTTP ${res.status}`);
+  });
   await nav()
     .getByRole('button', { name: /Enrichment/ })
     .click();
   await page.getByRole('heading', { name: /Enrichment/ }).waitFor();
   const sm58Card = page.locator('section.card', { hasText: 'Shure SM58 Vocal Mic' });
+  await expect(sm58Card.getByText('Shure-SM58-User-Guide.pdf')).toBeVisible();
+  await expect(sm58Card.getByRole('link', { name: /Preview/ })).toBeVisible();
   await sm58Card.locator('tbody input[type="checkbox"]').first().uncheck();
-  await expect(sm58Card.getByRole('button', { name: /Approve Selected \(1 of 2\)/ })).toBeVisible();
+  await expect(sm58Card.getByRole('button', { name: /Approve Selected \(2 of 3\)/ })).toBeVisible();
   await expect(sm58Card.getByText(/Mic Out · XLR 3-pin Male \(xlr-3m\)/)).toBeVisible();
   await snap('cuj11-enrichment');
-  await sm58Card.getByRole('button', { name: /Approve Selected \(1 of 2\)/ }).click();
+  await sm58Card.getByRole('button', { name: /Approve Selected \(2 of 3\)/ }).click();
   await expect(sm58Card).toHaveCount(0);
 
   // Reject the second pending proposal (SQ-5) via single confirmed <sm-confirm-dialog>

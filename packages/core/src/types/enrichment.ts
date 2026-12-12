@@ -16,6 +16,26 @@ import type { ModelSpecs, VersionedList } from './specs.js';
 /** Lifecycle status of an `EnrichmentProposal`. */
 export type ProposalStatus = 'pending' | 'approved' | 'rejected' | 'superseded';
 
+/** Attachment kinds that external enrichment agents may propose for human approval. */
+export type StagedProposalAttachmentKind =
+  'manual_pdf' | 'datasheet_pdf' | 'photo' | 'wss_speaker' | 'other';
+
+/** Content-addressed file attachment staged on an `EnrichmentProposal` pending admin review. */
+export interface StagedProposalAttachment {
+  readonly id: string;
+  readonly proposalId: string;
+  readonly modelId: string;
+  readonly kind: StagedProposalAttachmentKind;
+  readonly filename: string;
+  readonly mimeType: string;
+  readonly byteSize: number;
+  readonly sha256: string;
+  readonly storagePath: string;
+  readonly sourceUrl: string | null;
+  readonly metadata: Readonly<Record<string, unknown>>;
+  readonly createdAt: string;
+}
+
 /** Proposed changes submitted by an external agent (`catalog:enrich`) for human review. */
 export interface EnrichmentProposal {
   readonly id: string;

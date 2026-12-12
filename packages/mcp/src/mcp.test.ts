@@ -17,7 +17,7 @@ describe('@stagemanifest/mcp', () => {
       'get_model',
       'get_catalog_taxonomy',
       'propose_model_enrichment',
-      'upload_model_attachment',
+      'propose_model_attachment',
       'list_events',
       'get_event_readiness',
       'get_rf_overview',
@@ -126,10 +126,11 @@ describe('@stagemanifest/mcp', () => {
         uploadBytes = (init?.body as Uint8Array)?.byteLength ?? 0;
         return new Response(
           JSON.stringify({
-            attachment: {
-              id: 'att-1',
-              entityType: 'model',
-              entityId: 'mod-1',
+            proposalId: 'prop-1',
+            stagedAttachment: {
+              id: 'staged-att-1',
+              proposalId: 'prop-1',
+              modelId: 'mod-1',
               kind: 'manual_pdf',
               filename: loaded.filename,
             },
@@ -139,20 +140,23 @@ describe('@stagemanifest/mcp', () => {
       },
     });
 
-    const res = await client.uploadModelAttachment('mod-1', {
+    const res = await client.proposeModelAttachment('mod-1', {
       kind: 'manual_pdf',
       filename: loaded.filename,
       mimeType: loaded.mimeType,
       data: loaded.data,
       sourceUrl: loaded.sourceUrl,
+      proposalId: 'prop-1',
     });
-    expect(res.attachment.id).toBe('att-1');
+    expect(res.proposalId).toBe('prop-1');
+    expect(res.stagedAttachment.id).toBe('staged-att-1');
     expect(uploadAuth).toBe('Bearer smt_attach');
     expect(uploadContentType).toBe('application/pdf');
     expect(uploadBytes).toBe(pdfBytes.byteLength);
-    expect(uploadUrl).toContain('/api/models/mod-1/attachments?');
+    expect(uploadUrl).toContain('/api/models/mod-1/proposal-attachments?');
     expect(uploadUrl).toContain('kind=manual_pdf');
     expect(uploadUrl).toContain('filename=sm58-user-guide.pdf');
+    expect(uploadUrl).toContain('proposalId=prop-1');
     expect(uploadUrl).toContain(
       `sourceUrl=${encodeURIComponent('https://pubs.example.com/manuals/sm58-user-guide.pdf')}`,
     );

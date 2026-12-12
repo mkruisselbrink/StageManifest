@@ -18,9 +18,12 @@ import {
   type Attachment,
   type AttachmentEntityType,
   type AttachmentKind,
+  type StagedProposalAttachment,
+  type StagedProposalAttachmentKind,
 } from '@stagemanifest/core';
+import { eq, sql } from 'drizzle-orm';
 import type { DatabaseAdapter } from '../db/adapter.js';
-import { attachments } from '../db/schema.js';
+import { attachments, enrichmentProposalAttachments, itemModels } from '../db/schema.js';
 import { HttpError } from '../http/router.js';
 
 const INLINE_ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
@@ -64,11 +67,35 @@ export function isVerifiedImageBytes(bytes: Uint8Array): boolean {
   return magic !== null && PHOTO_ALLOWED_MIMES.has(magic);
 }
 
+/** Returns true when `bytes` begin with the `%PDF-` magic header. */
+export function isVerifiedPdfBytes(bytes: Uint8Array): boolean {
+  return (
+    bytes.length >= 5 &&
+    bytes[0] === 0x25 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x44 &&
+    bytes[3] === 0x46 &&
+    bytes[4] === 0x2d
+  );
+}
+
 /** Input for persisting a raw-binary attachment upload. */
 export interface SaveAttachmentInput {
   readonly entityType: AttachmentEntityType;
   readonly entityId: string;
   readonly kind: AttachmentKind;
+  readonly filename: string;
+  readonly declaredMimeType?: string;
+  readonly sourceUrl?: string | null;
+  readonly data: Uint8Array;
+  readonly nowIso?: string;
+}
+
+/** Input for staging a raw-binary attachment on a pending enrichment proposal. */
+export interface SaveStagedProposalAttachmentInput {
+  readonly proposalId: string;
+  readonly modelId: string;
+  readonly kind: StagedProposalAttachmentKind;
   readonly filename: string;
   readonly declaredMimeType?: string;
   readonly sourceUrl?: string | null;
@@ -84,15 +111,21 @@ function sanitizeFilename(raw: string): string {
   return base || 'upload.bin';
 }
 
-/**
- * Validates and persists a raw-binary attachment under `uploadsDir/blobs/<ab>/<sha256>`
- * and inserts its metadata row into `attachments`.
- */
-export function saveAttachment(
-  db: DatabaseAdapter,
+function prepareAndWriteBlob(
   uploadsDir: string,
-  input: SaveAttachmentInput,
-): Attachment {
+  input: {
+    readonly kind: AttachmentKind;
+    readonly filename: string;
+    readonly declaredMimeType?: string;
+    readonly data: Uint8Array;
+  },
+): {
+  readonly filename: string;
+  readonly mimeType: string;
+  readonly sha256: string;
+  readonly storagePath: string;
+  readonly metadata: Record<string, unknown>;
+} {
   const filename = sanitizeFilename(input.filename);
   const magicMime = detectStrictMagicMime(input.data);
   const declared = input.declaredMimeType?.split(';')[0]?.trim().toLowerCase() ?? '';
@@ -126,18 +159,32 @@ export function saveAttachment(
     fs.writeFileSync(fullPath, input.data);
   }
 
+  return { filename, mimeType, sha256, storagePath, metadata };
+}
+
+/**
+ * Validates and persists a raw-binary attachment under `uploadsDir/blobs/<ab>/<sha256>`
+ * and inserts its metadata row into `attachments`.
+ */
+export function saveAttachment(
+  db: DatabaseAdapter,
+  uploadsDir: string,
+  input: SaveAttachmentInput,
+): Attachment {
+  const prepared = prepareAndWriteBlob(uploadsDir, input);
+
   const attachment: Attachment = {
     id: createId(),
     entityType: input.entityType,
     entityId: input.entityId,
     kind: input.kind,
-    filename,
-    mimeType,
+    filename: prepared.filename,
+    mimeType: prepared.mimeType,
     byteSize: input.data.byteLength,
-    sha256,
-    storagePath,
+    sha256: prepared.sha256,
+    storagePath: prepared.storagePath,
     sourceUrl: input.sourceUrl ?? null,
-    metadata,
+    metadata: prepared.metadata,
     createdAt: normalizeInstant(input.nowIso ?? new Date()),
   };
 
@@ -160,6 +207,144 @@ export function saveAttachment(
     .run();
 
   return attachment;
+}
+
+/**
+ * Validates and persists a content-addressed blob staged on an enrichment proposal
+ * without exposing it on the live model until approved in `/enrichment`.
+ */
+export function saveStagedProposalAttachment(
+  db: DatabaseAdapter,
+  uploadsDir: string,
+  input: SaveStagedProposalAttachmentInput,
+): StagedProposalAttachment {
+  const prepared = prepareAndWriteBlob(uploadsDir, input);
+  const staged: StagedProposalAttachment = {
+    id: createId(),
+    proposalId: input.proposalId,
+    modelId: input.modelId,
+    kind: input.kind,
+    filename: prepared.filename,
+    mimeType: prepared.mimeType,
+    byteSize: input.data.byteLength,
+    sha256: prepared.sha256,
+    storagePath: prepared.storagePath,
+    sourceUrl: input.sourceUrl ?? null,
+    metadata: prepared.metadata,
+    createdAt: normalizeInstant(input.nowIso ?? new Date()),
+  };
+
+  db.orm
+    .insert(enrichmentProposalAttachments)
+    .values({
+      id: staged.id,
+      proposalId: staged.proposalId,
+      modelId: staged.modelId,
+      kind: staged.kind,
+      filename: staged.filename,
+      mimeType: staged.mimeType,
+      byteSize: staged.byteSize,
+      sha256: staged.sha256,
+      storagePath: staged.storagePath,
+      sourceUrl: staged.sourceUrl,
+      metadata: { ...staged.metadata },
+      createdAt: staged.createdAt,
+    })
+    .run();
+
+  return staged;
+}
+
+/**
+ * Promotes a staged proposal attachment into a live model `attachments` row
+ * (and sets `itemModels.imageAttachmentId` if promoting a photo for a model without one).
+ */
+export function promoteStagedProposalAttachment(
+  orm: Pick<DatabaseAdapter['orm'], 'insert' | 'update' | 'delete'>,
+  staged: StagedProposalAttachment,
+  nowIso: string,
+): Attachment {
+  const promoted: Attachment = {
+    id: createId(),
+    entityType: 'model',
+    entityId: staged.modelId,
+    kind: staged.kind,
+    filename: staged.filename,
+    mimeType: staged.mimeType,
+    byteSize: staged.byteSize,
+    sha256: staged.sha256,
+    storagePath: staged.storagePath,
+    sourceUrl: staged.sourceUrl,
+    metadata: staged.metadata,
+    createdAt: normalizeInstant(nowIso),
+  };
+
+  orm
+    .insert(attachments)
+    .values({
+      id: promoted.id,
+      entityType: promoted.entityType,
+      entityId: promoted.entityId,
+      kind: promoted.kind,
+      filename: promoted.filename,
+      mimeType: promoted.mimeType,
+      byteSize: promoted.byteSize,
+      sha256: promoted.sha256,
+      storagePath: promoted.storagePath,
+      sourceUrl: promoted.sourceUrl,
+      metadata: { ...promoted.metadata },
+      createdAt: promoted.createdAt,
+    })
+    .run();
+
+  if (staged.kind === 'photo') {
+    orm
+      .update(itemModels)
+      .set({
+        imageAttachmentId: sql`COALESCE(${itemModels.imageAttachmentId}, ${promoted.id})`,
+      })
+      .where(eq(itemModels.id, staged.modelId))
+      .run();
+  }
+
+  orm
+    .delete(enrichmentProposalAttachments)
+    .where(eq(enrichmentProposalAttachments.id, staged.id))
+    .run();
+
+  return promoted;
+}
+
+/**
+ * Immediately unlinks blob files for `sha256List` when no row in either `attachments`
+ * or `enrichment_proposal_attachments` still references them.
+ */
+export function cleanupUnreferencedBlobs(
+  db: DatabaseAdapter,
+  uploadsDir: string,
+  sha256List: readonly string[],
+): number {
+  let deleted = 0;
+  for (const sha of new Set(sha256List)) {
+    const liveRef = db.orm
+      .select({ id: attachments.id })
+      .from(attachments)
+      .where(eq(attachments.sha256, sha))
+      .get();
+    if (liveRef) continue;
+    const stagedRef = db.orm
+      .select({ id: enrichmentProposalAttachments.id })
+      .from(enrichmentProposalAttachments)
+      .where(eq(enrichmentProposalAttachments.sha256, sha))
+      .get();
+    if (stagedRef) continue;
+    const fullPath = path.join(uploadsDir, 'blobs', sha.slice(0, 2), sha);
+    if (fs.existsSync(fullPath)) {
+      fs.unlinkSync(fullPath);
+      deleted++;
+    }
+  }
+  return deleted;
 }
 
 /**
@@ -202,13 +387,18 @@ export function gcOrphanBlobs(
   const blobsRoot = path.join(uploadsDir, 'blobs');
   if (!fs.existsSync(blobsRoot)) return { scanned: 0, deleted: 0 };
 
-  const liveShas = new Set<string>(
-    db.orm
+  const liveShas = new Set<string>([
+    ...db.orm
       .selectDistinct({ sha256: attachments.sha256 })
       .from(attachments)
       .all()
       .map((r) => r.sha256),
-  );
+    ...db.orm
+      .selectDistinct({ sha256: enrichmentProposalAttachments.sha256 })
+      .from(enrichmentProposalAttachments)
+      .all()
+      .map((r) => r.sha256),
+  ]);
 
   let scanned = 0;
   let deleted = 0;

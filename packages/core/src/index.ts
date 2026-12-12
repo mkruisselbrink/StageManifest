@@ -88,6 +88,8 @@ export type {
   EnrichmentFieldDiff,
   EnrichmentProposal,
   ProposalStatus,
+  StagedProposalAttachment,
+  StagedProposalAttachmentKind,
 } from './types/enrichment.js';
 
 export {
