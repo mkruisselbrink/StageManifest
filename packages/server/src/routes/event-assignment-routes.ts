@@ -106,6 +106,32 @@ export function registerEventAssignmentRoutes(router: Router): void {
             'Assigned unit does not belong to the specified event item model.',
           );
         }
+        const assignedCount =
+          ctx.db.get<{ c: number }>(
+            'SELECT COUNT(*) AS c FROM event_unit_assignments WHERE event_item_id = ?',
+            explicitItem.id,
+          )?.c ?? 0;
+        if (assignedCount + 1 > explicitItem.quantity) {
+          if (!body.allowAutoGrow) {
+            throw new HttpError(
+              409,
+              'line_capacity_reached',
+              `Planned quantity (${explicitItem.quantity}) is already assigned; increase quantity first.`,
+              {
+                unitId: unit.id,
+                assetTag: unit.asset_tag,
+                modelId: unit.model_id,
+                currentQuantity: explicitItem.quantity,
+                assignedCount,
+              },
+            );
+          }
+          ctx.db.run(
+            'UPDATE event_items SET quantity = ? WHERE id = ?',
+            assignedCount + 1,
+            explicitItem.id,
+          );
+        }
       } else {
         const matchingItems = ctx.db.all<EventItemRow>(
           `SELECT * FROM event_items

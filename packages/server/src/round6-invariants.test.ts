@@ -413,12 +413,88 @@ describe('Round 6 RBAC, activity filtering, unit delete & event assignment invar
     expect(strayRes.status).toBe(201);
     const afterStray = (
       await dispatch(handle, 'GET', `/api/events/${ev1Id}`, { headers: adminHeaders })
-    ).json<{ items: Array<{ id: string; modelId: string; source: string; quantity: number }> }>();
+    ).json<{
+      items: Array<{ id: string; modelId: string; source: string; quantity: number }>;
+      assignments: Array<{ id: string; unitId: string; eventItemId: string; bindingMode: string }>;
+    }>();
     expect(afterStray.items.find((i) => i.id === childItem!.id)?.quantity).toBe(1);
+    const manualRxItem = afterStray.items.find(
+      (i) => i.modelId === rxModelId && i.source === 'manual',
+    );
+    expect(manualRxItem?.quantity).toBe(1);
+
+    // Explicit eventItemId respects line capacity (409 line_capacity_reached), and PATCH quantity rejects dropping below assigned count
+    const rx3Id = (
+      await dispatch(handle, 'POST', '/api/units', {
+        headers: adminHeaders,
+        body: JSON.stringify({ modelId: rxModelId, assetTag: 'RX3' }),
+      })
+    ).json<{ unit: { id: string } }>().unit.id;
     expect(
-      afterStray.items.some(
-        (i) => i.modelId === rxModelId && i.source === 'manual' && i.quantity === 1,
-      ),
-    ).toBe(true);
+      (
+        await dispatch(handle, 'POST', `/api/events/${ev1Id}/assignments`, {
+          headers: adminHeaders,
+          body: JSON.stringify({ unitId: rx3Id, eventItemId: manualRxItem!.id }),
+        })
+      ).status,
+    ).toBe(409);
+    await dispatch(handle, 'PATCH', `/api/events/${ev1Id}/items/${manualRxItem!.id}`, {
+      headers: adminHeaders,
+      body: JSON.stringify({ quantity: 2 }),
+    });
+    expect(
+      (
+        await dispatch(handle, 'POST', `/api/events/${ev1Id}/assignments`, {
+          headers: adminHeaders,
+          body: JSON.stringify({ unitId: rx3Id, eventItemId: manualRxItem!.id }),
+        })
+      ).status,
+    ).toBe(201);
+    expect(
+      (
+        await dispatch(handle, 'PATCH', `/api/events/${ev1Id}/items/${manualRxItem!.id}`, {
+          headers: adminHeaders,
+          body: JSON.stringify({ quantity: 1 }),
+        })
+      ).status,
+    ).toBe(409);
+
+    // Move rx1 out of rack in live Assets while ev1 is packing: snapshot link still enforces requireUnpacked & cleans up descendants
+    await dispatch(handle, 'PATCH', `/api/units/${rx1Id}`, {
+      headers: adminHeaders,
+      body: JSON.stringify({ parentUnitId: null }),
+    });
+    const rackAssign = afterStray.assignments.find((a) => a.unitId === rackId)!;
+    const rx1Assign = afterStray.assignments.find((a) => a.unitId === rx1Id)!;
+    await dispatch(handle, 'PATCH', `/api/events/${ev1Id}/assignments/${rx1Assign.id}`, {
+      headers: adminHeaders,
+      body: JSON.stringify({ packed: true }),
+    });
+    expect(
+      (
+        await dispatch(handle, 'DELETE', `/api/events/${ev1Id}/assignments/${rackAssign.id}`, {
+          headers: adminHeaders,
+        })
+      ).status,
+    ).toBe(409);
+    await dispatch(handle, 'PATCH', `/api/events/${ev1Id}/assignments/${rx1Assign.id}`, {
+      headers: adminHeaders,
+      body: JSON.stringify({ packed: false }),
+    });
+    expect(
+      (
+        await dispatch(handle, 'DELETE', `/api/events/${ev1Id}/assignments/${rackAssign.id}`, {
+          headers: adminHeaders,
+        })
+      ).status,
+    ).toBe(204);
+    const afterUnassignRack = (
+      await dispatch(handle, 'GET', `/api/events/${ev1Id}`, { headers: adminHeaders })
+    ).json<{
+      items: Array<{ id: string; source: string }>;
+      assignments: Array<{ unitId: string }>;
+    }>();
+    expect(afterUnassignRack.assignments.some((a) => a.unitId === rx1Id)).toBe(false);
+    expect(afterUnassignRack.items.some((i) => i.id === childItem!.id)).toBe(false);
   });
 });

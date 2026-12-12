@@ -100,17 +100,26 @@ export function persistMaterializedSnapshot(
 }
 
 /**
- * Collects a container unit ID plus all recursive child unit IDs inside it.
+ * Collects a container unit ID plus all recursive child unit IDs inside it,
+ * unioning live `asset_units.parent_unit_id` links with materialized
+ * `event_unit_assignments.pack_container_unit_id` snapshot links on `eventId`.
  */
-function collectSubtreeUnitIds(db: DatabaseAdapter, rootUnitId: string): string[] {
+function collectSubtreeUnitIds(db: DatabaseAdapter, rootUnitId: string, eventId: string): string[] {
   const ids: string[] = [rootUnitId];
   const seen = new Set<string>(ids);
   for (let i = 0; i < ids.length; i++) {
-    const kids = db.all<{ id: string }>(
+    const parentId = ids[i]!;
+    const liveKids = db.all<{ id: string }>(
       'SELECT id FROM asset_units WHERE parent_unit_id = ?',
-      ids[i]!,
+      parentId,
     );
-    for (const kid of kids) {
+    const snapKids = db.all<{ id: string }>(
+      `SELECT unit_id AS id FROM event_unit_assignments
+       WHERE event_id = ? AND pack_container_unit_id = ? AND binding_mode = 'container_child'`,
+      eventId,
+      parentId,
+    );
+    for (const kid of [...liveKids, ...snapKids]) {
       if (!seen.has(kid.id)) {
         seen.add(kid.id);
         ids.push(kid.id);
@@ -133,17 +142,22 @@ export function removeMaterializedDescendantsForContainer(
   containerUnitId: string,
   options: { readonly includeRootAsChild: boolean; readonly requireUnpacked: boolean },
 ): void {
-  const subtree = collectSubtreeUnitIds(db, containerUnitId);
+  const subtree = collectSubtreeUnitIds(db, containerUnitId, eventId);
+  const subtreeSet = new Set(subtree);
   const childUnitIds = options.includeRootAsChild ? subtree : subtree.slice(1);
+  const belongsToSubtree = (ca: EventUnitAssignmentRow): boolean =>
+    (options.includeRootAsChild && ca.unit_id === containerUnitId) ||
+    ca.pack_container_unit_id === null ||
+    subtreeSet.has(ca.pack_container_unit_id);
 
   if (options.requireUnpacked) {
     for (const uid of childUnitIds) {
-      const packedChild = db.get<{ id: string }>(
-        "SELECT id FROM event_unit_assignments WHERE event_id = ? AND unit_id = ? AND binding_mode = 'container_child' AND packed_at IS NOT NULL",
+      const childAssigns = db.all<EventUnitAssignmentRow>(
+        "SELECT * FROM event_unit_assignments WHERE event_id = ? AND unit_id = ? AND binding_mode = 'container_child'",
         eventId,
         uid,
       );
-      if (packedChild) {
+      if (childAssigns.some((ca) => belongsToSubtree(ca) && ca.packed_at !== null)) {
         throw new HttpError(
           409,
           'descendant_already_packed',
@@ -168,11 +182,13 @@ export function removeMaterializedDescendantsForContainer(
   }
 
   for (const unitId of childUnitIds) {
-    const childAssigns = db.all<EventUnitAssignmentRow>(
-      "SELECT * FROM event_unit_assignments WHERE event_id = ? AND unit_id = ? AND binding_mode = 'container_child'",
-      eventId,
-      unitId,
-    );
+    const childAssigns = db
+      .all<EventUnitAssignmentRow>(
+        "SELECT * FROM event_unit_assignments WHERE event_id = ? AND unit_id = ? AND binding_mode = 'container_child'",
+        eventId,
+        unitId,
+      )
+      .filter(belongsToSubtree);
     for (const ca of childAssigns) {
       db.run('DELETE FROM event_unit_assignments WHERE id = ?', ca.id);
       const childItem = db.get<EventItemRow>(

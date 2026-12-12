@@ -71,10 +71,21 @@ export class SmSettingsView extends LitElement {
   private newPassword = '';
   private confirmPassword = '';
   private changingPassword = false;
+  private wasOffline = false;
 
   public override connectedCallback(): void {
     super.connectedCallback();
-    if (this.state?.user?.role === 'admin' && !this.state.offlineMode) {
+    this.wasOffline = Boolean(this.state?.offlineMode);
+    if (this.state?.user?.role === 'admin' && !this.wasOffline) {
+      void this.loadTokens();
+    }
+  }
+
+  protected override updated(): void {
+    const nowOffline = Boolean(this.state?.offlineMode);
+    const reconnected = this.wasOffline && !nowOffline;
+    this.wasOffline = nowOffline;
+    if (reconnected && this.state?.user?.role === 'admin') {
       void this.loadTokens();
     }
   }

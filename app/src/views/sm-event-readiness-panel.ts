@@ -27,7 +27,11 @@ const panelCss = css`
   }
 `;
 
-function conflictBadgeLabel(kind: EventConflict['kind'], hasOverlaps = true): string {
+function conflictBadgeLabel(
+  kind: EventConflict['kind'],
+  hasOverlaps = true,
+  severity: EventConflict['severity'] = 'error',
+): string {
   switch (kind) {
     case 'unit_double_booked':
       return 'Overbooked';
@@ -36,7 +40,7 @@ function conflictBadgeLabel(kind: EventConflict['kind'], hasOverlaps = true): st
     case 'unit_unavailable_status':
       return 'Unavailable';
     case 'unit_open_issue':
-      return 'Blocking Issue';
+      return severity === 'error' ? 'Blocking Issue' : 'Open Issue';
     case 'event_overdue':
       return 'Overdue';
     case 'loose_bulk_requires_trunk':
@@ -305,7 +309,7 @@ export class SmEventReadinessPanel extends LitElement {
                         <span
                           class="badge ${c.severity === 'error' ? 'badge-danger' : 'badge-warn'}"
                         >
-                          ${conflictBadgeLabel(c.kind, otherEvents.length > 0)}
+                          ${conflictBadgeLabel(c.kind, otherEvents.length > 0, c.severity)}
                         </span>
                       </div>
                     `;

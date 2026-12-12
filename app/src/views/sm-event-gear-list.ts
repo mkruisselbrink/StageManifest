@@ -359,8 +359,17 @@ export class SmEventGearList extends LitElement {
                             type="button"
                             class="btn btn-sm"
                             aria-label="Decrease quantity of ${m?.name ?? it.modelId}"
-                            ?disabled=${it.quantity <= 1}
-                            @click=${() => void this.updateQty(it.id, Math.max(1, it.quantity - 1))}
+                            ?disabled=${it.quantity <= Math.max(1, lineAssignments.length, it.packedQuantity)}
+                            @click=${() =>
+                              void this.updateQty(
+                                it.id,
+                                Math.max(
+                                  1,
+                                  lineAssignments.length,
+                                  it.packedQuantity,
+                                  it.quantity - 1,
+                                ),
+                              )}
                           >
                             −
                           </button>
@@ -423,7 +432,7 @@ export class SmEventGearList extends LitElement {
                       <div class="note-editor">
                         <input
                           class="input"
-                          style="min-height:30px;padding:0.2rem 0.5rem;font-size:0.82rem"
+                          aria-label="Line note for ${m?.name ?? it.modelId}"
                           placeholder="Line note (e.g. stage left, backup)…"
                           .value=${this.draftNote}
                           @input=${(e: Event) =>

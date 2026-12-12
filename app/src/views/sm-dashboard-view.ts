@@ -41,10 +41,21 @@ export class SmDashboardView extends LitElement {
   private recentActivity: readonly ActivityLog[] = [];
   private sortKey: CatSortKey = 'units';
   private sortDir: 'asc' | 'desc' = 'desc';
+  private wasOffline = false;
 
   public override connectedCallback(): void {
     super.connectedCallback();
-    if (!this.state?.offlineMode) {
+    this.wasOffline = Boolean(this.state?.offlineMode);
+    if (!this.wasOffline) {
+      void this.loadActivity();
+    }
+  }
+
+  protected override updated(): void {
+    const nowOffline = Boolean(this.state?.offlineMode);
+    const reconnected = this.wasOffline && !nowOffline;
+    this.wasOffline = nowOffline;
+    if (reconnected) {
       void this.loadActivity();
     }
   }

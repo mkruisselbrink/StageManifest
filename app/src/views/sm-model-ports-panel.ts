@@ -116,6 +116,7 @@ export class SmModelPortsPanel extends LitElement {
                       ? html`<button
                           type="button"
                           class="btn btn-sm"
+                          aria-label="Remove ${p.direction} ${connById.get(p.connector) ?? p.connector} port"
                           @click=${() => this.emitPorts(this.ports.filter((_, i) => i !== idx))}
                         >
                           ✕
@@ -219,6 +220,7 @@ export class SmModelPortsPanel extends LitElement {
                       ? html`<button
                           type="button"
                           class="btn btn-sm"
+                          aria-label="Remove custom attribute ${k}"
                           @click=${() => {
                             const next = { ...this.customSpecs };
                             delete next[k];

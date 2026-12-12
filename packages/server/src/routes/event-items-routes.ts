@@ -178,11 +178,35 @@ export function registerEventItemsRoutes(router: Router): void {
         ? Math.max(0, Math.trunc(body.returnedQuantity))
         : Math.min(existing.returned_quantity, nextPacked);
 
+    const nextQuantity =
+      body.quantity !== undefined ? Math.max(1, Math.trunc(body.quantity)) : existing.quantity;
+    if (body.quantity !== undefined) {
+      const assignedCount =
+        ctx.db.get<{ c: number }>(
+          'SELECT COUNT(*) AS c FROM event_unit_assignments WHERE event_item_id = ?',
+          existing.id,
+        )?.c ?? 0;
+      if (nextQuantity < assignedCount) {
+        throw new HttpError(
+          409,
+          'quantity_below_assigned',
+          `Cannot reduce quantity below ${assignedCount} assigned unit(s); unassign units first.`,
+        );
+      }
+      if (nextQuantity < nextPacked) {
+        throw new HttpError(
+          409,
+          'quantity_below_packed',
+          `Cannot reduce quantity below ${nextPacked} packed item(s); reduce packed count first.`,
+        );
+      }
+    }
+
     ctx.db.run(
       `UPDATE event_items
        SET quantity = ?, packed_quantity = ?, returned_quantity = ?, source_bulk_stock_id = ?, notes = ?
        WHERE id = ?`,
-      body.quantity !== undefined ? Math.max(1, Math.trunc(body.quantity)) : existing.quantity,
+      nextQuantity,
       nextPacked,
       nextReturned,
       body.sourceBulkStockId !== undefined ? body.sourceBulkStockId : existing.source_bulk_stock_id,

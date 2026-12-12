@@ -93,6 +93,7 @@ export class SmToast extends LitElement {
     this.clearTimer();
     this.clearAnnounceRaf();
     this.clearModalDeferRaf();
+    this.paused = false;
   }
 
   private clearModalDeferRaf(): void {
@@ -116,6 +117,7 @@ export class SmToast extends LitElement {
       this.clearModalDeferRaf();
       if (!this.message) {
         this.announcedMessage = '';
+        this.paused = false;
         this.syncTopLayer(false);
         return;
       }
@@ -217,6 +219,7 @@ export class SmToast extends LitElement {
     this.clearTimer();
     this.clearAnnounceRaf();
     this.clearModalDeferRaf();
+    this.paused = false;
     this.message = '';
     this.announcedMessage = '';
     this.syncTopLayer(false);

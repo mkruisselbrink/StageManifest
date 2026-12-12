@@ -62,6 +62,30 @@ export const gearListStyles = css`
     align-items: center;
     margin-top: 0.2rem;
   }
+  .note-editor .input {
+    min-height: 30px;
+    padding: 0.2rem 0.5rem;
+    font-size: 0.82rem;
+  }
+  @media (max-width: 720px) {
+    .pin-chip {
+      padding: 0 0.2rem 0 0.55rem;
+      min-height: 44px;
+    }
+    .pin-chip button.x-btn {
+      min-width: 44px;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+    }
+    .note-editor .input {
+      min-height: 44px;
+      padding: 0.45rem 0.65rem;
+      font-size: 0.9rem;
+    }
+  }
   details.child-box {
     margin-left: 0.45rem;
     font-size: 0.82rem;

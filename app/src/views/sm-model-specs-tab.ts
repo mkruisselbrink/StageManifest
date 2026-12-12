@@ -359,6 +359,7 @@ export class SmModelSpecsTab extends LitElement {
                         ? html`<button
                             type="button"
                             class="btn btn-sm"
+                            aria-label="Remove requirement ${getRequirementLabel(r.kind)}"
                             @click=${() => {
                               this.draftReqs = this.draftReqs.filter((_, i) => i !== idx);
                               this.markDirty();
@@ -379,6 +380,7 @@ export class SmModelSpecsTab extends LitElement {
                       >
                         <select
                           class="select"
+                          aria-label="Requirement kind"
                           .value=${this.newReqKind}
                           @change=${(e: Event) => {
                             this.newReqKind = (e.target as HTMLSelectElement).value;
@@ -395,6 +397,7 @@ export class SmModelSpecsTab extends LitElement {
                           class="input tabular"
                           type="number"
                           min="1"
+                          aria-label="Requirement quantity"
                           .value=${String(this.newReqQty)}
                           @input=${(e: Event) => {
                             this.newReqQty = Math.max(
@@ -438,6 +441,7 @@ export class SmModelSpecsTab extends LitElement {
                         ? html`<button
                             type="button"
                             class="btn btn-sm"
+                            aria-label="Remove provided supply ${getRequirementLabel(p.kind)}"
                             @click=${() => {
                               this.draftProvides = this.draftProvides.filter((_, i) => i !== idx);
                               this.markDirty();
@@ -458,6 +462,7 @@ export class SmModelSpecsTab extends LitElement {
                       >
                         <select
                           class="select"
+                          aria-label="Provided supply kind"
                           .value=${this.newProvKind}
                           @change=${(e: Event) => {
                             this.newProvKind = (e.target as HTMLSelectElement).value;
@@ -474,6 +479,7 @@ export class SmModelSpecsTab extends LitElement {
                           class="input tabular"
                           type="number"
                           min="1"
+                          aria-label="Provided supply capacity"
                           .value=${String(this.newProvCap)}
                           @input=${(e: Event) => {
                             this.newProvCap = Math.max(

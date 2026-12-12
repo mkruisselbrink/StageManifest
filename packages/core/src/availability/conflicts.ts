@@ -138,15 +138,18 @@ export function evaluateEventConflicts(input: EvaluateEventConflictsInput): Even
     const demandByModel = new Map<string, number>();
     const unitIds = new Set<string>();
 
+    const assignedByItemId = new Map<string, number>();
     for (const a of evAssignments) {
       unitIds.add(a.unitId);
+      assignedByItemId.set(a.eventItemId, (assignedByItemId.get(a.eventItemId) ?? 0) + 1);
       if (ev.id === targetEvent.id) {
         targetBoundUnits.set(a.unitId, a);
       }
     }
 
     for (const item of evItems) {
-      demandByModel.set(item.modelId, (demandByModel.get(item.modelId) ?? 0) + item.quantity);
+      const effectiveQty = Math.max(item.quantity, assignedByItemId.get(item.id) ?? 0);
+      demandByModel.set(item.modelId, (demandByModel.get(item.modelId) ?? 0) + effectiveQty);
       const model = modelsById.get(item.modelId);
       if (
         ev.id === targetEvent.id &&
