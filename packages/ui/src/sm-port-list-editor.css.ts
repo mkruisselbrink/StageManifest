@@ -55,9 +55,9 @@ export const portListEditorCss = css`
   }
   .port-row-primary {
     display: grid;
-    grid-template-columns: 126px minmax(180px, 1fr) minmax(180px, 1fr);
+    grid-template-columns: 120px minmax(170px, 1fr) minmax(240px, 1.45fr);
     gap: 0.5rem;
-    align-items: end;
+    align-items: start;
   }
   .port-row-secondary {
     display: grid;
@@ -72,41 +72,6 @@ export const portListEditorCss = css`
     font-size: 0.78rem;
     color: var(--sm-text-muted);
     margin-top: -0.2rem;
-  }
-  .extra-selected {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.35rem;
-  }
-  .extra-label {
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: var(--sm-text-muted);
-  }
-  .extra-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.14rem 0.4rem 0.14rem 0.55rem;
-    border: 1px solid var(--sm-accent-fill);
-    border-radius: 999px;
-    background: var(--sm-accent-fill);
-    color: var(--sm-accent-text);
-    font: inherit;
-    font-size: 0.76rem;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .extra-pill:focus-visible {
-    outline: 2px solid var(--sm-accent);
-    outline-offset: 1px;
-  }
-  .extra-select {
-    width: auto;
-    max-width: 240px;
-    padding: 0.24rem 2.1rem 0.24rem 0.55rem;
-    font-size: 0.8rem;
   }
   .editor-footer {
     display: flex;
@@ -126,7 +91,7 @@ export const portListEditorCss = css`
     display: inline-flex;
     gap: 0.4rem;
   }
-  @container (max-width: 560px) {
+  @container (max-width: 600px) {
     .port-row-primary {
       grid-template-columns: 1fr;
     }

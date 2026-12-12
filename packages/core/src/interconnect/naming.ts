@@ -204,21 +204,29 @@ export function suggestInterconnectModelName(
     } else if (hasPair(a, b, 'xlr-5f', 'xlr-5m')) base = 'DMX 5-pin Cable';
     else if (a === 'hdmi-m' && b === 'hdmi-m') base = 'HDMI Cable';
     else if (a === 'bnc-75-m' && b === 'bnc-75-m') {
-      base = sigs.includes('video-sdi')
-        ? 'SDI Cable'
-        : sigs.includes('audio-digital-madi-coax')
-          ? 'MADI Coax Cable'
-          : 'BNC 75 Ω Cable';
+      base =
+        sigs.includes('video-sdi') && !sigs.includes('audio-digital-madi-coax')
+          ? 'SDI Cable'
+          : sigs.includes('audio-digital-madi-coax') && !sigs.includes('video-sdi')
+            ? 'MADI Coax Cable'
+            : 'BNC 75 Ω Cable';
     } else if (a === 'bnc-50-m' && b === 'bnc-50-m') base = 'BNC RF Cable';
     else if (a === 'nl4-m' && b === 'nl4-m') base = 'NL4 SpeakON Cable';
     else if (a === 'nl2-m' && b === 'nl2-m') base = 'NL2 SpeakON Cable';
     else if (a === 'trs-6.35-m' && b === 'trs-6.35-m') base = '1/4" TRS Cable';
-    else if (a === 'ts-6.35-m' && b === 'ts-6.35-m') base = '1/4" TS Instrument Cable';
-    else if (a === 'trs-3.5-m' && b === 'trs-3.5-m') base = '3.5 mm TRS Cable';
+    else if (a === 'ts-6.35-m' && b === 'ts-6.35-m') {
+      base =
+        sigs.includes('audio-analog-speaker') && !sigs.includes('audio-analog-inst')
+          ? '1/4" TS Speaker Cable'
+          : '1/4" TS Instrument Cable';
+    } else if (a === 'trs-3.5-m' && b === 'trs-3.5-m') base = '3.5 mm TRS Cable';
     else if (a === 'ethercon-m' && b === 'ethercon-m') base = 'EtherCON Cat6 Cable';
     else if (a === 'rj45-m' && b === 'rj45-m') base = 'Ethernet Cable';
     else if (a === 'toslink-m' && b === 'toslink-m') {
-      base = sigs.includes('audio-digital-adat') ? 'ADAT Optical Cable' : 'TOSLINK Optical Cable';
+      base =
+        sigs.includes('audio-digital-adat') && !sigs.includes('audio-digital-spdif')
+          ? 'ADAT Optical Cable'
+          : 'TOSLINK Optical Cable';
     } else if (a === 'din-5-m' && b === 'din-5-m') base = 'MIDI Cable';
     else if (hasPair(a, b, 'nema-5-15-m', 'iec-c13-f')) base = 'IEC C13 Power Cord';
     else if (hasPair(a, b, 'nema-5-15-m', 'nema-5-15-f')) base = 'AC Extension Cord';

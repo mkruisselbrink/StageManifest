@@ -8,6 +8,13 @@ import {
   getCompatibleAdditionalSignals,
   getDefaultPortConnector,
 } from './compatibility.js';
+import {
+  CONNECTOR_SIGNAL_DEFAULTS,
+  getCompatibleSignalTypesForCableEnds,
+  getCompatibleSignalTypesForConnector,
+  getDefaultSignalsForCableEnds,
+  getDefaultSignalsForPortConnector,
+} from './connector-signals.js';
 import { DEFAULT_CONNECTOR_TYPES, DEFAULT_SIGNAL_TYPES } from './defaults.js';
 
 describe('hardware port multi-signal compatibility & bank numbering', () => {
@@ -85,5 +92,123 @@ describe('hardware port multi-signal compatibility & bank numbering', () => {
       'In 8',
     ]);
     expect(expandPortNames({ count: 2 })).toEqual(['Port 1', 'Port 2']);
+  });
+
+  it('derives sensible connector-first signal defaults and filters for all built-in connectors', () => {
+    // Every built-in connector has a non-empty valid port + cable default compatible with itself
+    for (const c of DEFAULT_CONNECTOR_TYPES) {
+      expect(CONNECTOR_SIGNAL_DEFAULTS[c.id], `Missing defaults for ${c.id}`).toBeDefined();
+      const portDefs = getDefaultSignalsForPortConnector(c.id, DEFAULT_SIGNAL_TYPES);
+      expect(portDefs.length, `Empty port default for ${c.id}`).toBeGreaterThan(0);
+      const compatIds = new Set(
+        getCompatibleSignalTypesForConnector(c.id, DEFAULT_SIGNAL_TYPES).map((s) => s.id),
+      );
+      for (const sig of portDefs) {
+        expect(compatIds.has(sig), `Port default ${sig} incompatible with ${c.id}`).toBe(true);
+      }
+      const cableDefs = getDefaultSignalsForCableEnds(
+        { form: 'flying', connectors: [{ connectorType: c.id, count: 1 }] },
+        { form: 'flying', connectors: [{ connectorType: c.id, count: 1 }] },
+        DEFAULT_SIGNAL_TYPES,
+      );
+      expect(cableDefs.length, `Empty cable default for ${c.id}`).toBeGreaterThan(0);
+    }
+
+    // Specific sensible defaults: no DMX on 3-pin XLR, no audio on 5-pin XLR, no speaker on 1/4" TS
+    expect(getDefaultSignalsForPortConnector('xlr-3m')).toEqual(['audio-analog-mic-line']);
+    expect(getDefaultSignalsForPortConnector('xlr-5f')).toEqual(['control-dmx']);
+    expect(getDefaultSignalsForPortConnector('xlr-combo-f')).toEqual([
+      'audio-analog-mic-line',
+      'audio-analog-inst',
+    ]);
+    expect(getDefaultSignalsForPortConnector('ts-6.35-f')).toEqual(['audio-analog-inst']);
+
+    // Compatible signals for XLR-3 exclude audio-analog-cat & HDMI, include AES3 & DMX
+    const xlr3Compat = getCompatibleSignalTypesForConnector('xlr-3m').map((s) => s.id);
+    expect(xlr3Compat).toEqual(['audio-analog-mic-line', 'audio-digital-aes3', 'control-dmx']);
+
+    // Compatible signals for XLR-5 include only DMX
+    expect(getCompatibleSignalTypesForConnector('xlr-5f').map((s) => s.id)).toEqual([
+      'control-dmx',
+    ]);
+
+    // Cable defaults: XLR-3 -> Mic/Line only; EtherCON -> AV-over-CAT; CAT Tails -> Analog over CAT
+    expect(
+      getDefaultSignalsForCableEnds(
+        { form: 'flying', connectors: [{ connectorType: 'xlr-3f', count: 1 }] },
+        { form: 'flying', connectors: [{ connectorType: 'xlr-3m', count: 1 }] },
+      ),
+    ).toEqual(['audio-analog-mic-line']);
+
+    expect(
+      getDefaultSignalsForCableEnds(
+        { form: 'flying', connectors: [{ connectorType: 'ethercon-m', count: 1 }] },
+        { form: 'flying', connectors: [{ connectorType: 'ethercon-m', count: 1 }] },
+      ),
+    ).toEqual([
+      'audio-analog-cat',
+      'audio-digital-aes50',
+      'audio-digital-dante',
+      'audio-digital-slink',
+      'network-ethernet',
+    ]);
+
+    // Mixed-end CAT Tails: EtherCON + 4x XLR-3 -> Analog Audio over CAT only
+    expect(
+      getDefaultSignalsForCableEnds(
+        { form: 'flying', connectors: [{ connectorType: 'ethercon-f', count: 1 }] },
+        { form: 'flying', connectors: [{ connectorType: 'xlr-3m', count: 4 }] },
+      ),
+    ).toEqual(['audio-analog-cat']);
+
+    // Mixed-end DMX-over-CAT: EtherCON + XLR-5 -> DMX512 only
+    expect(
+      getDefaultSignalsForCableEnds(
+        { form: 'flying', connectors: [{ connectorType: 'ethercon-f', count: 1 }] },
+        { form: 'flying', connectors: [{ connectorType: 'xlr-5m', count: 1 }] },
+      ),
+    ).toEqual(['control-dmx']);
+
+    // Mixed-end XLR-3 + 1/4" TS -> Analog Mic/Line (not speaker level)
+    expect(
+      getDefaultSignalsForCableEnds(
+        { form: 'flying', connectors: [{ connectorType: 'xlr-3f', count: 1 }] },
+        { form: 'flying', connectors: [{ connectorType: 'ts-6.35-m', count: 1 }] },
+      ),
+    ).toEqual(['audio-analog-mic-line']);
+
+    // Hybrid snake (XLR + AC power) unions compatible pairs
+    expect(
+      getDefaultSignalsForCableEnds(
+        {
+          form: 'chassis',
+          connectors: [
+            { connectorType: 'xlr-3f', count: 4 },
+            { connectorType: 'nema-5-15-m', count: 1 },
+          ],
+        },
+        {
+          form: 'flying',
+          connectors: [
+            { connectorType: 'xlr-3m', count: 4 },
+            { connectorType: 'iec-c13-f', count: 1 },
+          ],
+        },
+      ),
+    ).toEqual(['audio-analog-mic-line', 'power-ac']);
+
+    // Cable compatible signals filter strictly (HDMI cable -> HDMI only; XLR cable -> Mic/Line, AES3, DMX)
+    expect(
+      getCompatibleSignalTypesForCableEnds(
+        { form: 'flying', connectors: [{ connectorType: 'hdmi-m', count: 1 }] },
+        { form: 'flying', connectors: [{ connectorType: 'hdmi-m', count: 1 }] },
+      ).map((s) => s.id),
+    ).toEqual(['video-hdmi']);
+    expect(
+      getCompatibleSignalTypesForCableEnds(
+        { form: 'flying', connectors: [{ connectorType: 'xlr-3f', count: 1 }] },
+        { form: 'flying', connectors: [{ connectorType: 'xlr-3m', count: 1 }] },
+      ).map((s) => s.id),
+    ).toEqual(['audio-analog-mic-line', 'audio-digital-aes3', 'control-dmx']);
   });
 });

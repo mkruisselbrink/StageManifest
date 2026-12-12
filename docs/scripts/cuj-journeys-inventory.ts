@@ -101,44 +101,45 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.getByRole('heading', { name: 'Shure Beta 52A Kick Mic' }).waitFor();
   await expect(page.getByRole('button', { name: 'Save Specs & Rules' }).first()).toBeVisible();
   // Verify Microphones category default port (1x Output Mic Out XLR 3-pin Male) was automatically pre-seeded,
-  // editor starts collapsed, Edit works in-place, and + Add Port restricts secondary signals to compatible jacks
+  // editor starts collapsed, Edit works in-place, and + Add Port uses connector-first smart signal defaults
   const portPanel = page.locator('sm-model-ports-panel');
   await portPanel.scrollIntoViewIfNeeded();
   await expect(portPanel.getByText('Mic Out', { exact: true })).toBeVisible();
   await expect(portPanel.getByLabel('Direction', { exact: true })).toHaveCount(0);
 
-  // Edit existing port in-place and verify direction -> connector auto-flip
+  // Edit existing port in-place and verify connector + default signal preservation
   await portPanel.getByRole('button', { name: 'Edit Mic Out port' }).click();
   await expect(portPanel.getByRole('combobox', { name: 'Connector', exact: true })).toHaveValue(
     'XLR 3-pin Male',
   );
-  await portPanel.getByLabel('Direction', { exact: true }).selectOption('in');
-  await expect(portPanel.getByRole('combobox', { name: 'Connector', exact: true })).toHaveValue(
-    'XLR 3-pin Female',
-  );
-  await portPanel.getByLabel('Direction', { exact: true }).selectOption('out');
-  await expect(portPanel.getByRole('combobox', { name: 'Connector', exact: true })).toHaveValue(
-    'XLR 3-pin Male',
-  );
+  await expect(
+    portPanel.getByRole('button', { name: 'Remove Analog Mic / Line (Balanced)' }),
+  ).toBeVisible();
+  await expect(portPanel.getByRole('button', { name: /Remove DMX512/ })).toHaveCount(0);
   await portPanel.getByRole('button', { name: 'Save Port', exact: true }).click();
   await expect(portPanel.getByLabel('Direction', { exact: true })).toHaveCount(0);
 
-  // Open compact + Add Port editor, verify strict compatible secondary signals + numbered bank preview
+  // Open compact + Add Port editor, verify connector-first combo jack defaults + numbered bank preview
   await portPanel.getByRole('button', { name: '+ Add Port', exact: true }).click();
-  await portPanel.getByRole('combobox', { name: 'Signal Type', exact: true }).click();
+  const portSignalsInput = portPanel.getByRole('combobox', { name: 'Signal Types', exact: true });
+  await expect(portSignalsInput).toBeDisabled();
+  await portPanel.getByRole('combobox', { name: 'Connector', exact: true }).click();
   await portPanel
-    .getByRole('listbox', { name: 'Signal Type' })
-    .getByRole('option', { name: /Analog Mic \/ Line \(Balanced\)/ })
+    .getByRole('listbox', { name: 'Connector' })
+    .getByRole('option', { name: /XLR \/ 1\/4" Combo Jack/ })
     .click();
-  await expect(portPanel.getByRole('combobox', { name: 'Connector', exact: true })).toHaveValue(
-    'XLR 3-pin Female',
-  );
-  const extraSigSelect = portPanel.getByLabel('Also carries compatible signal', { exact: true });
-  await expect(extraSigSelect.locator('option[value="video-hdmi"]')).toHaveCount(0);
-  await extraSigSelect.selectOption('audio-analog-inst');
-  await expect(portPanel.getByRole('combobox', { name: 'Connector', exact: true })).toHaveValue(
-    'XLR / 1/4" Combo Jack',
-  );
+  await expect(portSignalsInput).toBeEnabled();
+  await expect(
+    portPanel.getByRole('button', { name: 'Remove Analog Mic / Line (Balanced)' }),
+  ).toBeVisible();
+  await expect(
+    portPanel.getByRole('button', { name: 'Remove Analog Instrument (Unbalanced)' }),
+  ).toBeVisible();
+  await portSignalsInput.click();
+  await expect(
+    portPanel.getByRole('listbox', { name: 'Signal Types' }).getByRole('option', { name: 'HDMI' }),
+  ).toHaveCount(0);
+  await portSignalsInput.press('Escape');
   await portPanel.getByLabel('Qty', { exact: true }).fill('4');
   await portPanel.getByLabel('Start #', { exact: true }).fill('5');
   await portPanel.getByLabel('Port Name / Prefix (optional)', { exact: true }).fill('In');
@@ -177,23 +178,30 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
     .click();
   await page.getByLabel('Filter by category').selectOption('cat-cab');
 
-  // Verify inline Cable Add Model: HDMI signal auto-populates HDMI-M <-> HDMI-M, filters out XLR, and auto-names
+  // Verify inline Cable Add Model: connector-first End A HDMI auto-mirrors End B, auto-fills HDMI signal, and auto-names
   await page.getByRole('button', { name: '+ Add Model' }).click();
   await page.getByRole('heading', { name: 'Add Equipment Model' }).waitFor();
   const addModal = page.locator('sm-add-model-modal');
-  await addModal.getByRole('button', { name: 'Video & Data', exact: true }).click();
-  await addModal.getByRole('button', { name: 'HDMI', exact: true }).click();
-  await addModal.getByLabel(/Length/).fill('10');
-  await expect(
-    addModal.getByRole('combobox', { name: 'End A connector 1', exact: true }),
-  ).toHaveValue('HDMI Plug (Male)');
+  await addModal.getByRole('combobox', { name: 'End A connector 1', exact: true }).fill('HDMI');
+  await addModal
+    .getByRole('listbox', { name: 'End A connector 1' })
+    .getByRole('option', { name: /HDMI Plug \(Male\)/ })
+    .click();
   await expect(
     addModal.getByRole('combobox', { name: 'End B connector 1', exact: true }),
   ).toHaveValue('HDMI Plug (Male)');
+  await expect(addModal.getByRole('button', { name: 'Remove HDMI' })).toBeVisible();
+  await addModal.getByLabel(/Length/).fill('10');
   await expect(addModal.getByText('Will save as: HDMI Cable 10 ft')).toBeVisible();
   await snap('cuj04-add-cable-modal');
-  await addModal.getByRole('combobox', { name: 'End A connector 1', exact: true }).click();
-  await expect(addModal.getByRole('option', { name: /XLR 3-pin Female/ })).toHaveCount(0);
+  const cableModalSignals = addModal.getByRole('combobox', { name: 'Signal Types', exact: true });
+  await cableModalSignals.click();
+  await expect(
+    addModal
+      .getByRole('listbox', { name: 'Signal Types' })
+      .getByRole('option', { name: /Analog Mic \/ Line/ }),
+  ).toHaveCount(0);
+  await cableModalSignals.press('Escape');
   await addModal.getByRole('button', { name: 'Cancel', exact: true }).click();
 
   await page.getByText('Little Bro 6x2 30ft Snake', { exact: true }).click();
@@ -204,15 +212,20 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
 
   await page.getByRole('button', { name: 'AV Specs & Readiness' }).click();
   await page.getByRole('button', { name: 'Edit Model' }).click();
-  // Verify cable models hide redundant Physical I/O Ports and use two-step Signal Category -> Sub-Type picker
+  // Verify cable models hide redundant Physical I/O Ports and use compact connector-filtered Signal Types token combobox
   await expect(page.getByRole('heading', { name: 'Physical I/O Ports' })).toHaveCount(0);
   await expect(page.getByText('Advanced: Manual Pack Readiness Overrides')).toBeVisible();
-  await page.getByRole('button', { name: 'Power', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'AC Mains Power', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: /Audio \(Analog\)/ }).click();
+  const snakeSignals = page.getByRole('combobox', { name: 'Signal Types', exact: true });
+  await snakeSignals.click();
   await expect(
-    page.getByRole('button', { name: 'Analog Mic / Line (Balanced)', exact: true }),
+    page.getByRole('listbox', { name: 'Signal Types' }).getByRole('option', { name: /AES3/ }),
   ).toBeVisible();
+  await expect(
+    page
+      .getByRole('listbox', { name: 'Signal Types' })
+      .getByRole('option', { name: /AC Mains Power/ }),
+  ).toHaveCount(0);
+  await snakeSignals.press('Escape');
   await page.getByLabel('Coiled cable').check();
   await snap('cuj04-interconnect-editor');
   await page.getByRole('button', { name: 'Save Specs & Rules' }).first().click();

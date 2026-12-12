@@ -4,20 +4,18 @@
 /**
  * Reusable Physical I/O Port list & compact inline editor (`<sm-port-list-editor>`).
  * Shared across Equipment Model AV Specs and Taxonomy Category Default Ports.
- * Stays collapsed until `+ Add Port` or `Edit` is clicked, restricts multi-signal
- * jacks strictly to physically compatible signals sharing a connector, and supports
- * numbered channel banks (`Qty > 1` with optional `Start #`).
+ * Stays collapsed until `+ Add Port` or `Edit` is clicked, uses a connector-first
+ * flow (picking a Connector auto-populates sensible Signal Types editable in a
+ * compact token combobox), and supports numbered channel banks (`Qty > 1` + `Start #`).
  */
 
 import {
   DEFAULT_CONNECTOR_TYPES,
   DEFAULT_SIGNAL_TYPES,
   expandPortNames,
-  filterCompatibleSecondarySignals,
   formatPortLabel,
-  getCompatibleAdditionalSignals,
-  getCompatibleConnectorTypes,
-  getDefaultPortConnector,
+  getCompatibleSignalTypesForConnector,
+  getDefaultSignalsForPortConnector,
   getPortSignals,
   type ConnectorTypeRecord,
   type ModelPort,
@@ -27,11 +25,18 @@ import { html, LitElement } from 'lit';
 import { baseControlStyles } from './base-styles.css.js';
 import './sm-pickers.js';
 import { portListEditorCss } from './sm-port-list-editor.css.js';
+import './sm-signal-multi-picker.js';
 
 type EditorMode =
   | { readonly kind: 'closed' }
   | { readonly kind: 'add' }
   | { readonly kind: 'edit'; readonly index: number };
+
+function sameStringList(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  const setB = new Set(b);
+  return a.every((item) => setB.has(item));
+}
 
 /** Displays and edits a list of `ModelPort` hardware jacks (`<sm-port-list-editor>`). */
 export class SmPortListEditor extends LitElement {
@@ -45,9 +50,8 @@ export class SmPortListEditor extends LitElement {
     emptyText: { type: String, attribute: 'empty-text' },
     editorMode: { state: true },
     draftDir: { state: true },
-    draftPrimarySignal: { state: true },
-    draftExtraSignals: { state: true },
     draftConn: { state: true },
+    draftSignals: { state: true },
     draftCount: { state: true },
     draftLabel: { state: true },
     draftStartNumber: { state: true },
@@ -61,10 +65,9 @@ export class SmPortListEditor extends LitElement {
 
   private editorMode: EditorMode = { kind: 'closed' };
   private draftDir: 'in' | 'out' | 'bidirectional' = 'in';
-  private draftPrimarySignal = '';
-  private draftExtraSignals: readonly string[] = [];
   private draftConn = '';
-  private connOverridden = false;
+  private draftSignals: readonly string[] = [];
+  private signalsManuallyEdited = false;
   private draftCount = 1;
   private draftLabel = '';
   private draftStartNumber = 1;
@@ -73,10 +76,6 @@ export class SmPortListEditor extends LitElement {
     if (changed.has('editing') && !this.editing && this.editorMode.kind !== 'closed') {
       this.editorMode = { kind: 'closed' };
     }
-  }
-
-  private get allDraftSignals(): readonly string[] {
-    return this.draftPrimarySignal ? [this.draftPrimarySignal, ...this.draftExtraSignals] : [];
   }
 
   private emitPorts(ports: readonly ModelPort[]): void {
@@ -92,10 +91,9 @@ export class SmPortListEditor extends LitElement {
   private openAdd(): void {
     this.editorMode = { kind: 'add' };
     this.draftDir = 'in';
-    this.draftPrimarySignal = '';
-    this.draftExtraSignals = [];
     this.draftConn = '';
-    this.connOverridden = false;
+    this.draftSignals = [];
+    this.signalsManuallyEdited = false;
     this.draftCount = 1;
     this.draftLabel = '';
     this.draftStartNumber = 1;
@@ -105,14 +103,12 @@ export class SmPortListEditor extends LitElement {
     const p = this.ports[index];
     if (!p) return;
     const sigs = getPortSignals(p);
+    const defaults = getDefaultSignalsForPortConnector(p.connector, this.signalTypes);
     this.editorMode = { kind: 'edit', index };
     this.draftDir = p.direction;
-    this.draftPrimarySignal = sigs[0] ?? '';
-    this.draftExtraSignals = sigs.slice(1);
     this.draftConn = p.connector;
-    this.connOverridden =
-      sigs.length === 0 ||
-      p.connector !== getDefaultPortConnector(sigs, p.direction, this.connectorTypes);
+    this.draftSignals = sigs;
+    this.signalsManuallyEdited = sigs.length > 0 && !sameStringList(sigs, defaults);
     this.draftCount = Math.max(1, Math.trunc(p.count));
     this.draftLabel = p.label ?? '';
     this.draftStartNumber = Math.max(1, Math.trunc(p.startNumber ?? 1));
@@ -122,57 +118,33 @@ export class SmPortListEditor extends LitElement {
     this.editorMode = { kind: 'closed' };
   }
 
-  private handlePrimarySignalChange(nextPrimary: string): void {
-    if (!nextPrimary) {
-      this.draftPrimarySignal = '';
-      this.draftExtraSignals = [];
+  private handleConnectorChange(nextConn: string): void {
+    if (!nextConn) {
       this.draftConn = '';
-      this.connOverridden = false;
+      this.draftSignals = [];
+      this.signalsManuallyEdited = false;
       return;
     }
-    this.draftPrimarySignal = nextPrimary;
-    this.draftExtraSignals = filterCompatibleSecondarySignals(
-      nextPrimary,
-      this.draftExtraSignals,
-      this.connectorTypes,
+    this.draftConn = nextConn;
+    if (!this.signalsManuallyEdited) {
+      this.draftSignals = getDefaultSignalsForPortConnector(nextConn, this.signalTypes);
+      return;
+    }
+    const compatIds = new Set(
+      getCompatibleSignalTypesForConnector(nextConn, this.signalTypes).map((s) => s.id),
     );
-    const allSigs = [nextPrimary, ...this.draftExtraSignals];
-    const compat = getCompatibleConnectorTypes(allSigs, this.connectorTypes, {
-      mode: 'intersection',
-    });
-    if (!this.connOverridden || !compat.some((c) => c.id === this.draftConn)) {
-      this.connOverridden = false;
-      this.draftConn = getDefaultPortConnector(allSigs, this.draftDir, this.connectorTypes);
+    const survived = this.draftSignals.filter((id) => compatIds.has(id));
+    if (survived.length > 0) {
+      this.draftSignals = survived;
+    } else {
+      this.draftSignals = getDefaultSignalsForPortConnector(nextConn, this.signalTypes);
+      this.signalsManuallyEdited = false;
     }
   }
 
-  private handleToggleExtraSignal(sigId: string): void {
-    if (!this.draftPrimarySignal) return;
-    const has = this.draftExtraSignals.includes(sigId);
-    const nextExtra = has
-      ? this.draftExtraSignals.filter((id) => id !== sigId)
-      : [...this.draftExtraSignals, sigId];
-    this.draftExtraSignals = filterCompatibleSecondarySignals(
-      this.draftPrimarySignal,
-      nextExtra,
-      this.connectorTypes,
-    );
-    const allSigs = [this.draftPrimarySignal, ...this.draftExtraSignals];
-    const compat = getCompatibleConnectorTypes(allSigs, this.connectorTypes, {
-      mode: 'intersection',
-    });
-    if (!this.connOverridden || !compat.some((c) => c.id === this.draftConn)) {
-      this.connOverridden = false;
-      this.draftConn = getDefaultPortConnector(allSigs, this.draftDir, this.connectorTypes);
-    }
-  }
-
-  private handleDirChange(nextDir: 'in' | 'out' | 'bidirectional'): void {
-    this.draftDir = nextDir;
-    const allSigs = this.allDraftSignals;
-    if (!this.connOverridden && allSigs.length > 0) {
-      this.draftConn = getDefaultPortConnector(allSigs, nextDir, this.connectorTypes);
-    }
+  private handleSignalsChange(nextSignals: readonly string[]): void {
+    this.draftSignals = nextSignals;
+    this.signalsManuallyEdited = true;
   }
 
   private handleRemovePort(index: number): void {
@@ -188,16 +160,15 @@ export class SmPortListEditor extends LitElement {
   }
 
   private handleCommitPort(): void {
-    const allSigs = this.allDraftSignals;
-    if (allSigs.length === 0 || !this.draftConn) return;
+    if (!this.draftConn || this.draftSignals.length === 0) return;
     const trimmedLabel = this.draftLabel.trim();
     const count = Math.max(1, Math.trunc(this.draftCount));
     const startNumber = Math.max(1, Math.trunc(this.draftStartNumber));
     const port: ModelPort = {
       direction: this.draftDir,
       connector: this.draftConn,
-      signal: allSigs[0],
-      ...(allSigs.length > 1 ? { signals: [...allSigs] } : {}),
+      signal: this.draftSignals[0],
+      ...(this.draftSignals.length > 1 ? { signals: [...this.draftSignals] } : {}),
       count,
       ...(trimmedLabel ? { label: trimmedLabel } : {}),
       ...(count > 1 && trimmedLabel && startNumber > 1 ? { startNumber } : {}),
@@ -213,29 +184,11 @@ export class SmPortListEditor extends LitElement {
 
   private renderInlineEditor() {
     const isEdit = this.editorMode.kind === 'edit';
-    const allSigs = this.allDraftSignals;
-    const compatibleConnectors =
-      allSigs.length > 0
-        ? getCompatibleConnectorTypes(allSigs, this.connectorTypes, {
-            mode: 'intersection',
-            alwaysIncludeIds: this.draftConn ? [this.draftConn] : [],
-          })
-        : [];
-    const compatibleExtra = this.draftPrimarySignal
-      ? getCompatibleAdditionalSignals(allSigs, this.signalTypes, this.connectorTypes)
+    const compatibleSignals = this.draftConn
+      ? getCompatibleSignalTypesForConnector(this.draftConn, this.signalTypes, {
+          alwaysIncludeIds: this.draftSignals,
+        })
       : [];
-    const sigById = new Map(this.signalTypes.map((s) => [s.id, s]));
-    const selectedExtraRecords = this.draftExtraSignals.map(
-      (id) =>
-        sigById.get(id) ?? {
-          id,
-          label: id,
-          groupName: '',
-          notes: '',
-          sortOrder: 0,
-          isBuiltin: false,
-        },
-    );
     const showBankStart = this.draftCount > 1;
     const trimmedLabel = this.draftLabel.trim();
     const bankPreview =
@@ -270,10 +223,10 @@ export class SmPortListEditor extends LitElement {
               name="portDirection"
               class="select"
               .value=${this.draftDir}
-              @change=${(e: Event) =>
-                this.handleDirChange(
-                  (e.target as HTMLSelectElement).value as 'in' | 'out' | 'bidirectional',
-                )}
+              @change=${(e: Event) => {
+                this.draftDir = (e.target as HTMLSelectElement).value as
+                  'in' | 'out' | 'bidirectional';
+              }}
             >
               <option value="in" ?selected=${this.draftDir === 'in'}>Input</option>
               <option value="out" ?selected=${this.draftDir === 'out'}>Output</option>
@@ -282,32 +235,29 @@ export class SmPortListEditor extends LitElement {
               </option>
             </select>
           </div>
-          <sm-signal-picker
-            label="Signal Type"
-            placeholder="Select signal type…"
-            .allowEmpty=${false}
-            .signalTypes=${this.signalTypes}
-            .value=${this.draftPrimarySignal}
-            @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
-              e.stopPropagation();
-              this.handlePrimarySignalChange(e.detail.value ?? '');
-            }}
-          ></sm-signal-picker>
           <sm-connector-picker
             label="Connector"
-            placeholder=${this.draftPrimarySignal ? 'Select connector…' : 'Pick signal first…'}
-            ?disabled=${!this.draftPrimarySignal}
+            placeholder="Select connector…"
             .allowEmpty=${false}
-            .connectorTypes=${compatibleConnectors}
+            .connectorTypes=${this.connectorTypes}
             .value=${this.draftConn}
             @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
               e.stopPropagation();
-              if (e.detail.value) {
-                this.draftConn = e.detail.value;
-                this.connOverridden = true;
-              }
+              this.handleConnectorChange(e.detail.value ?? '');
             }}
           ></sm-connector-picker>
+          <sm-signal-multi-picker
+            label="Signal Types"
+            placeholder=${this.draftConn ? 'Select signal type…' : 'Pick connector first…'}
+            ?disabled=${!this.draftConn}
+            .signalTypes=${compatibleSignals}
+            .allSignalTypes=${this.signalTypes}
+            .value=${this.draftSignals}
+            @sm-change=${(e: CustomEvent<{ value: readonly string[] }>) => {
+              e.stopPropagation();
+              this.handleSignalsChange(e.detail.value);
+            }}
+          ></sm-signal-multi-picker>
         </div>
 
         <div class="port-row-secondary ${showBankStart ? 'has-start' : ''}">
@@ -365,51 +315,9 @@ export class SmPortListEditor extends LitElement {
         </div>
 
         ${bankPreview ? html`<div class="bank-preview">Channels: ${bankPreview}</div>` : ''}
-        ${
-          selectedExtraRecords.length > 0
-            ? html`
-                <div class="extra-selected" role="group" aria-label="Additional signals">
-                  <span class="extra-label">Also carries:</span>
-                  ${selectedExtraRecords.map(
-                    (st) => html`
-                      <button
-                        type="button"
-                        class="extra-pill"
-                        aria-label="Remove ${st.label}"
-                        @click=${() => this.handleToggleExtraSignal(st.id)}
-                      >
-                        <span>${st.label}</span>
-                        <span aria-hidden="true">×</span>
-                      </button>
-                    `,
-                  )}
-                </div>
-              `
-            : ''
-        }
 
         <div class="editor-footer">
-          ${
-            compatibleExtra.length > 0
-              ? html`
-                  <select
-                    class="select extra-select"
-                    aria-label="Also carries compatible signal"
-                    @change=${(e: Event) => {
-                      const sel = e.target as HTMLSelectElement;
-                      const picked = sel.value;
-                      sel.value = '';
-                      if (picked) this.handleToggleExtraSignal(picked);
-                    }}
-                  >
-                    <option value="">+ Also carries…</option>
-                    ${compatibleExtra.map(
-                      (st) => html`<option value=${st.id}>${st.label}</option>`,
-                    )}
-                  </select>
-                `
-              : html`<span class="editor-caption">${isEdit ? 'Edit Port' : 'New Port'}</span>`
-          }
+          <span class="editor-caption">${isEdit ? 'Edit Port' : 'New Port'}</span>
           <div class="editor-actions">
             <button type="button" class="btn btn-sm" @click=${() => this.closeEditor()}>
               Cancel
@@ -417,7 +325,7 @@ export class SmPortListEditor extends LitElement {
             <button
               type="button"
               class="btn btn-primary btn-sm"
-              ?disabled=${!this.draftPrimarySignal || !this.draftConn}
+              ?disabled=${!this.draftConn || this.draftSignals.length === 0}
               @click=${() => this.handleCommitPort()}
             >
               ${isEdit ? 'Save Port' : 'Add Port'}

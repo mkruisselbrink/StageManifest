@@ -1,166 +1,130 @@
 // Copyright (C) 2026 StageManifest Contributors
 // SPDX-License-Identifier: MIT
 
-/** Shadow DOM styles for `<sm-signal-multi-picker>`. */
+/** Shadow DOM styles for the compact inline token combobox `<sm-signal-multi-picker>`. */
 
 import { css } from 'lit';
 
-/** Styles for the compact two-step Signal Category -> Signal Type selector. */
+/** Styles for inline signal tokens, input wrapper, and grouped dropdown headers. */
 export const signalMultiPickerCss = css`
   :host {
     display: block;
+    min-width: 0;
   }
-  .sig-header {
+  .token-box {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 0.45rem 0.65rem;
-    margin-bottom: 0.3rem;
-  }
-  .field-label {
-    font-size: 0.82rem;
-    font-weight: 600;
-    color: var(--sm-text-muted);
-  }
-  .field-hint {
-    font-size: 0.75rem;
-    color: var(--sm-text-muted);
-  }
-  .selected-pills {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.35rem;
-  }
-  .selected-pill {
-    display: inline-flex;
     align-items: center;
     gap: 0.25rem;
-    padding: 0.14rem 0.35rem 0.14rem 0.55rem;
+    min-height: 36px;
+    width: 100%;
+    padding: 0.2rem 2.25rem 0.2rem 0.4rem;
+    border-radius: var(--sm-radius-sm);
+    border: 1px solid var(--sm-control-border);
+    background-color: var(--sm-surface);
+    color: var(--sm-text);
+    cursor: text;
+  }
+  .token-box:focus-within:not(.disabled) {
+    outline: 2px solid var(--sm-accent);
+    outline-offset: 1px;
+  }
+  .token-box.disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+    background-color: var(--sm-surface-raised);
+  }
+  .token-box .combo-actions {
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .token {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.18rem;
+    max-width: 100%;
+    padding: 0.1rem 0.22rem 0.1rem 0.48rem;
     border-radius: 999px;
     border: 1px solid var(--sm-border-strong);
     background: var(--sm-surface-raised);
     color: var(--sm-text);
-    font-size: 0.76rem;
-    font-weight: 500;
-  }
-  .pill-remove {
-    background: none;
-    border: none;
-    color: var(--sm-text-muted);
-    font: inherit;
-    font-size: 0.92rem;
-    line-height: 1;
-    cursor: pointer;
-    padding: 0 0.15rem;
-    border-radius: 999px;
-  }
-  .pill-remove:hover {
-    color: var(--sm-text);
-  }
-  .pill-remove:focus-visible {
-    outline: 2px solid var(--sm-accent);
-    outline-offset: 1px;
-  }
-  .sig-picker {
-    border: 1px solid var(--sm-border);
-    border-radius: var(--sm-radius-sm);
-    background: var(--sm-surface);
-    overflow: hidden;
-  }
-  .sig-cats {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-    padding: 0.35rem 0.45rem;
-    background: var(--sm-surface-raised);
-    border-bottom: 1px solid var(--sm-border);
-  }
-  .sig-cat-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.28rem 0.6rem;
-    border: 1px solid transparent;
-    border-radius: var(--sm-radius-sm);
-    background: transparent;
-    color: var(--sm-text-muted);
-    font: inherit;
     font-size: 0.78rem;
     font-weight: 500;
-    cursor: pointer;
+    line-height: 1.3;
   }
-  .sig-cat-btn:hover {
-    color: var(--sm-text);
-    background: var(--sm-surface);
+  .token-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .sig-cat-btn.active {
-    background: var(--sm-surface);
-    color: var(--sm-text);
-    border-color: var(--sm-border-strong);
-    box-shadow: inset 0 -2px 0 var(--sm-accent);
-    font-weight: 600;
-  }
-  .sig-cat-btn:focus-visible {
-    outline: 2px solid var(--sm-accent);
-    outline-offset: 1px;
-  }
-  .cat-count {
+  .token-remove {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 1.15rem;
-    height: 1.15rem;
-    padding: 0 0.3rem;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: none;
     border-radius: 999px;
-    background: var(--sm-accent-fill);
-    color: var(--sm-accent-text);
-    font-size: 0.68rem;
-    font-weight: 700;
+    background: none;
+    color: var(--sm-text-muted);
+    font: inherit;
+    font-size: 0.9rem;
     line-height: 1;
-  }
-  .sig-subtypes {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    padding: 0.6rem 0.65rem;
-  }
-  .sig-chip {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.24rem 0.6rem;
-    border-radius: 999px;
-    border: 1px solid var(--sm-control-border);
-    font-size: 0.78rem;
     cursor: pointer;
-    background: var(--sm-surface);
-    color: inherit;
-    font-family: inherit;
+    flex-shrink: 0;
   }
-  .sig-chip.active {
-    background: var(--sm-accent-fill);
-    color: var(--sm-accent-text);
-    border-color: var(--sm-accent-fill);
+  .token-remove:hover {
+    background: var(--sm-surface-hover);
+    color: var(--sm-text);
   }
-  .sig-chip:focus-visible {
+  .token-remove:focus-visible {
     outline: 2px solid var(--sm-accent);
-    outline-offset: 2px;
+    outline-offset: 1px;
+  }
+  .token-input {
+    flex: 1 1 56px;
+    min-width: 44px;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 0.88rem;
+    padding: 0.16rem 0.25rem;
+    outline: none;
+    line-height: 1.3;
+  }
+  .token-input.minimal {
+    flex: 0 1 4px;
+    min-width: 4px;
+    width: 4px;
+    padding: 0;
+  }
+  .token-input:disabled {
+    cursor: not-allowed;
+  }
+  .group-header {
+    padding: 0.3rem 0.55rem 0.15rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--sm-text-muted);
   }
   @media (max-width: 720px) {
-    .sig-cat-btn,
-    .sig-chip {
+    .token-box {
       min-height: 44px;
-      min-width: 44px;
-      justify-content: center;
-      padding: 0.4rem 0.75rem;
+      padding: 0.25rem 3rem 0.25rem 0.45rem;
     }
-    .selected-pill {
-      min-height: 36px;
-      padding-left: 0.65rem;
+    .token {
+      min-height: 32px;
+      padding-left: 0.55rem;
     }
-    .pill-remove {
-      min-width: 36px;
-      min-height: 36px;
+    .token-remove {
+      width: 28px;
+      height: 28px;
+      font-size: 1rem;
     }
   }
 `;

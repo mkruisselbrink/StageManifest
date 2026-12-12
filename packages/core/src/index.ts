@@ -246,6 +246,14 @@ export {
   type SignalConnectorRule,
 } from './interconnect/compatibility.js';
 export {
+  CONNECTOR_SIGNAL_DEFAULTS,
+  getCompatibleSignalTypesForCableEnds,
+  getCompatibleSignalTypesForConnector,
+  getDefaultSignalsForCableEnds,
+  getDefaultSignalsForPortConnector,
+  type CompatibleSignalOptions,
+} from './interconnect/connector-signals.js';
+export {
   suggestInterconnectModelName,
   type SuggestInterconnectNameOptions,
 } from './interconnect/naming.js';
