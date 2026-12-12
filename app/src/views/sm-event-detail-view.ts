@@ -139,7 +139,9 @@ export class SmEventDetailView extends LitElement {
       this.patchSummary = r.patchSummary ?? null;
       this.conflicts = c.conflicts;
       if (this.state.pinnedEventIds.includes(this.eventId)) {
-        void this.store.refreshPinnedEvent(this.eventId);
+        void this.store.refreshPinnedEvent(this.eventId, async (urls) => {
+          await cacheManualUrls(urls);
+        });
       }
     } catch (err) {
       if (seq !== this.loadSeq) return;

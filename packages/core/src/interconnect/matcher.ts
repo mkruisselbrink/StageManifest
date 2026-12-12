@@ -36,7 +36,7 @@ export function deriveInterconnectKindLabel(
   const countA = spec.endA.connectors.reduce((s, c) => s + c.count, 0);
   const countB = spec.endB.connectors.reduce((s, c) => s + c.count, 0);
   const hasChassis = spec.endA.form === 'chassis' || spec.endB.form === 'chassis';
-  const length = spec.lengthFt ?? 0;
+  const length = spec.lengthFt ?? spec.lengthM ?? 0;
 
   if (length === 0 && hasChassis) return 'Box';
   if (length === 0) return 'Adapter';

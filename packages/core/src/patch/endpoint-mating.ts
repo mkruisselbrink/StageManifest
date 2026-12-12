@@ -64,32 +64,52 @@ export function checkPatchEndpointCompatibility(
 
 /**
  * Picks the best-matching connector from a multi-port device's connector list for `peerConn`
- * (preferring direct clean M→F, then clean symmetric M-to-M jack-to-jack, then caveat match).
+ * (honoring any explicit adapter `explicitCable` first, then direct clean M→F, clean symmetric
+ * M-to-M jack-to-jack, direct caveat match, and symmetric caveat match).
  */
 export function pickBestDeviceConnector(
   candidates: readonly string[],
   peerConn: string,
   connectorTypes: readonly ConnectorTypeRecord[],
   fallback: string,
+  explicitCable?: ItemModel,
 ): string {
   if (candidates.length === 0) return fallback;
   if (candidates.length === 1) return candidates[0]!;
+
+  if (explicitCable?.specs.interconnect) {
+    let warnCandidate: string | null = null;
+    for (const c of candidates) {
+      const m = cableMatchesEndpoints(
+        explicitCable.specs.interconnect,
+        peerConn,
+        c,
+        connectorTypes,
+      );
+      if (m.ok && !m.warn) return c;
+      if (m.ok && warnCandidate === null) warnCandidate = c;
+    }
+    if (warnCandidate !== null) return warnCandidate;
+  }
+
   for (const c of candidates) {
     if (checkConnectorMating(peerConn, c, connectorTypes) === 'clean') return c;
   }
+  let symWarnCandidate: string | null = null;
   for (const c of candidates) {
     for (const plug of connectorTypes) {
       if (plug.gender !== 'male' || plug.family === 'XLR' || plug.family === 'Power AC') continue;
-      if (
-        checkConnectorMating(plug.id, peerConn, connectorTypes) === 'clean' &&
-        checkConnectorMating(plug.id, c, connectorTypes) === 'clean'
-      ) {
-        return c;
-      }
+      const m1 = checkConnectorMating(plug.id, peerConn, connectorTypes);
+      if (m1 === 'incompatible') continue;
+      const m2 = checkConnectorMating(plug.id, c, connectorTypes);
+      if (m2 === 'incompatible') continue;
+      if (m1 === 'clean' && m2 === 'clean') return c;
+      if (symWarnCandidate === null) symWarnCandidate = c;
     }
   }
   for (const c of candidates) {
     if (checkConnectorMating(peerConn, c, connectorTypes) === 'warn') return c;
   }
+  if (symWarnCandidate !== null) return symWarnCandidate;
   return candidates[0]!;
 }

@@ -18,6 +18,7 @@ import {
   type ItemModel,
   type ResolvedActPatches,
 } from '@stagemanifest/core';
+import { cacheManualUrls } from '@stagemanifest/pwa/client';
 import type {
   AppStateSnapshot,
   AppStateStore,
@@ -144,7 +145,9 @@ export class SmEventPatchTab extends LitElement {
       await this.loadSheet();
       const evId = this.detail?.event?.id;
       if (evId && !this.state.offlineMode && this.state.pinnedEventIds.includes(evId)) {
-        void this.store.refreshPinnedEvent(evId);
+        void this.store.refreshPinnedEvent(evId, async (urls) => {
+          await cacheManualUrls(urls);
+        });
       }
     } catch (err) {
       this.emitToast(err instanceof Error ? err.message : fallbackErr, 'error');

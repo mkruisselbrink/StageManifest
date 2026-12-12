@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildFestivalChangeoverMatrix,
   computeEventPatchRollup,
+  deriveInterconnectKindLabel,
   emptyModelSpecs,
   emptyVersionedList,
   formatPatchStandDisplay,
@@ -1060,7 +1061,7 @@ describe('Cross-act peak rollup, shared stands, validation & Two-Tier Cable Read
     });
     const models = [...ALL_MODELS, trsSynth, dualPortMixer, trs25, smallAmp];
 
-    // 1. Permanent (15ft) + Act1 flex (25ft) + Act2 flex (15ft) with 1 packed 25ft XLR -> true peak delta = 1 (not 2!)
+    // 1. Permanent (15ft) + Act1 flex (25ft) + Act2 flex (15ft + estimated run) with 1 packed 25ft XLR -> peak delta = 2 (no cross-act double count)
     const a1 = makeAct('a1', 'Act 1', { sortOrder: 1 });
     const a2 = makeAct('a2', 'Act 2', { sortOrder: 2 });
     const dMix = makeDevice('d-mix', 'mixer', 'FOH Hybrid', dualPortMixer.id);
@@ -1194,5 +1195,201 @@ describe('Cross-act peak rollup, shared stands, validation & Two-Tier Cable Read
     const cell = m2.inputRows[0]!.cellsByActId[a1.id]!;
     expect(cell.label).toBe('Guest Brass');
     expect(cell.changes).not.toContain('Duplicate Slot');
+  });
+
+  it('handles explicit adapter cables on hybrid mixers, metric-only cable self-matching, non-legacy signal readiness shortfalls, and unpacked warehouse stock', () => {
+    const hybridMixer = makeModel('m-hyb', 'Hybrid Mixer', {
+      categoryId: 'cat-mixers',
+      specs: { ...emptyModelSpecs(), preampCount: 8, outputCount: 4 },
+      ports: {
+        schemaVersion: 1,
+        items: [
+          { direction: 'in', connector: 'xlr-3f', signal: 'audio-analog-mic-line', count: 4 },
+          { direction: 'in', connector: 'trs-6.35-f', signal: 'audio-analog-mic-line', count: 4 },
+        ],
+      },
+    });
+    const laptop = makeModel('m-lap', 'Playback Laptop 3.5mm', {
+      categoryId: 'cat-mics',
+      ports: {
+        schemaVersion: 1,
+        items: [
+          { direction: 'out', connector: 'trs-3.5-f', signal: 'audio-analog-mic-line', count: 1 },
+        ],
+      },
+    });
+    const tsGuitar = makeModel('m-gtr', 'Acoustic Guitar TS', {
+      categoryId: 'cat-mics',
+      ports: {
+        schemaVersion: 1,
+        items: [
+          { direction: 'out', connector: 'ts-6.35-f', signal: 'audio-analog-inst', count: 1 },
+        ],
+      },
+    });
+    const adapterCable = makeModel('m-adp', '3.5mm TRS to 1/4" TRS 10 ft', {
+      categoryId: 'cat-cables',
+      specs: {
+        ...emptyModelSpecs(),
+        interconnect: {
+          lengthFt: 10,
+          lengthM: null,
+          signalTypes: ['audio-analog-mic-line'],
+          endA: { form: 'flying', connectors: [{ connectorType: 'trs-3.5-m', count: 1 }] },
+          endB: { form: 'flying', connectors: [{ connectorType: 'trs-6.35-m', count: 1 }] },
+        },
+      },
+    });
+    const metricXlr10m = makeModel('m-xlr10m', 'XLR Cable 10 m', {
+      categoryId: 'cat-cables',
+      specs: {
+        ...emptyModelSpecs(),
+        interconnect: {
+          lengthFt: null,
+          lengthM: 10,
+          signalTypes: ['audio-analog-mic-line'],
+          endA: { form: 'flying', connectors: [{ connectorType: 'xlr-3m', count: 1 }] },
+          endB: { form: 'flying', connectors: [{ connectorType: 'xlr-3f', count: 1 }] },
+        },
+      },
+    });
+    const xlr50 = makeModel('m-xlr50', 'XLR Cable 50 ft', {
+      categoryId: 'cat-cables',
+      specs: {
+        ...emptyModelSpecs(),
+        interconnect: {
+          lengthFt: 50,
+          lengthM: 15.24,
+          signalTypes: ['audio-analog-mic-line'],
+          endA: { form: 'flying', connectors: [{ connectorType: 'xlr-3m', count: 1 }] },
+          endB: { form: 'flying', connectors: [{ connectorType: 'xlr-3f', count: 1 }] },
+        },
+      },
+    });
+    const tsCable15 = makeModel('m-ts15', 'TS Instrument Cable 15 ft', {
+      categoryId: 'cat-cables',
+      specs: {
+        ...emptyModelSpecs(),
+        interconnect: {
+          lengthFt: 15,
+          lengthM: null,
+          signalTypes: ['audio-analog-inst'],
+          endA: { form: 'flying', connectors: [{ connectorType: 'ts-6.35-m', count: 1 }] },
+          endB: { form: 'flying', connectors: [{ connectorType: 'ts-6.35-m', count: 1 }] },
+        },
+      },
+    });
+
+    // M1: Metric-only cable is classified as 'Cable', not 'Adapter'
+    expect(deriveInterconnectKindLabel(metricXlr10m.specs.interconnect!)).toBe('Cable');
+
+    const act = makeAct('a1', 'Main Set');
+    const dMix = makeDevice('d-hyb', 'mixer', 'FOH Hybrid', hybridMixer.id);
+    const models = [
+      ...ALL_MODELS,
+      hybridMixer,
+      laptop,
+      tsGuitar,
+      adapterCable,
+      metricXlr10m,
+      xlr50,
+      tsCable15,
+    ];
+    const inputs: EventInputPatch[] = [
+      // 1. Explicit adapter cable into multi-port hybrid mixer selects trs-6.35-f (not xlr-3f!)
+      makeInput('i-adp', act.id, 1, 'Playback', {
+        gearModelId: laptop.id,
+        mixerDeviceId: dMix.id,
+        mixerChannel: 5,
+        cableModelId: adapterCable.id,
+        cableLengthFt: null,
+      }),
+      // 2. Metric-only explicit cable (10 m) matches itself without false too_short
+      makeInput('i-met', act.id, 2, 'Metric Vox', {
+        gearModelId: SM58_MODEL.id,
+        mixerDeviceId: dMix.id,
+        mixerChannel: 1,
+        cableModelId: metricXlr10m.id,
+        cableLengthFt: null,
+      }),
+      // 3. Unmet non-legacy signal run (audio-analog-inst TS -> hybrid trs-6.35-f via symmetric warn)
+      makeInput('i-ts', act.id, 3, 'Guitar TS', {
+        gearModelId: tsGuitar.id,
+        mixerDeviceId: dMix.id,
+        mixerChannel: 6,
+        signalType: 'audio-analog-inst',
+        cableLengthFt: 15,
+      }),
+      // 4. Three 25ft XLR runs when 2× 50ft XLR are already packed + 2× 25ft XLR remain unpacked in warehouse
+      makeInput('i-x1', act.id, 4, 'Vox 1', {
+        gearModelId: SM58_MODEL.id,
+        mixerDeviceId: dMix.id,
+        mixerChannel: 2,
+        cableLengthFt: 25,
+      }),
+      makeInput('i-x2', act.id, 5, 'Vox 2', {
+        gearModelId: SM58_MODEL.id,
+        mixerDeviceId: dMix.id,
+        mixerChannel: 3,
+        cableLengthFt: 25,
+      }),
+      makeInput('i-x3', act.id, 6, 'Vox 3', {
+        gearModelId: SM58_MODEL.id,
+        mixerDeviceId: dMix.id,
+        mixerChannel: 4,
+        cableLengthFt: 25,
+      }),
+    ];
+
+    const rollup = computeEventPatchRollup({
+      event: EVENT,
+      acts: [act],
+      devices: [dMix],
+      inputPatches: inputs,
+      outputPatches: [],
+      eventItems: [
+        makeEventItem('ei-adp', adapterCable.id, 1),
+        makeEventItem('ei-met', metricXlr10m.id, 1),
+        makeEventItem('ei-x50', xlr50.id, 2),
+      ],
+      assignments: [],
+      containerOverrides: [],
+      categories: CATEGORIES,
+      models,
+      units: [],
+      bulkStock: [
+        makeBulk('b-x50', xlr50.id, 2), // all 2 packed -> 0 unpacked!
+        makeBulk('b-x25', XLR_25_MODEL.id, 2), // 2 unpacked!
+        makeBulk('b-ts', tsCable15.id, 2),
+      ],
+    });
+
+    // Explicit adapter cable & metric-only 10m cable both match cleanly!
+    expect(rollup.cableRuns.find((r) => r.patchId === 'i-adp')?.packedMatch.status).toBe('ok');
+    expect(rollup.cableRuns.find((r) => r.patchId === 'i-met')?.packedMatch.status).toBe('ok');
+    // Unmet TS run resolves warehouse TS cable via symmetric warn port selection and flags non-legacy shortfall
+    const tsRun = rollup.cableRuns.find((r) => r.patchId === 'i-ts')!;
+    expect(tsRun.destinationConnectorType).toBe('trs-6.35-f');
+    expect(tsRun.warehouseFallback?.matchedModelId).toBe(tsCable15.id);
+    expect(rollup.supersededCableShortfallKinds).toContain('audio-analog-inst');
+
+    // Non-legacy signal shortfall causes solveEventReadiness().isReady === false
+    const readiness = solveEventReadiness({
+      event: EVENT,
+      eventItems: [],
+      assignments: [],
+      waivers: [],
+      containerOverrides: [],
+      models,
+      units: [],
+      bulkStock: [],
+      supersededRequirementKinds: new Set(rollup.supersededCableRequirementKinds),
+      supersededShortfalls: new Set(rollup.supersededCableShortfallKinds),
+    });
+    expect(readiness.isReady).toBe(false);
+
+    // M2: Unpacked warehouse stock suggests +1× 25ft XLR (NOT already-100%-packed 50ft XLR!)
+    expect(rollup.cableDemand.find((c) => c.modelId === xlr50.id)).toBeUndefined();
+    expect(rollup.cableDemand.find((c) => c.modelId === XLR_25_MODEL.id)?.quantityToAdd).toBe(1);
   });
 });

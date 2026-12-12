@@ -212,7 +212,7 @@ export function registerEventPatchRowRoutes(app: AppHono): void {
                 basePatchId: null,
                 overrideAction: null,
                 notes: body.notes,
-                sortOrder: ch,
+                sortOrder: (body.sortOrder ?? startChannel) + i,
               })
               .returning()
               .get()!,

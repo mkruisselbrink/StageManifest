@@ -88,7 +88,7 @@ function resolveExplicitCableFeet(model: ItemModel | undefined): number | null {
   const inter = model?.specs.interconnect;
   if (!inter) return null;
   if (inter.lengthFt !== null) return inter.lengthFt;
-  if (inter.lengthM !== null) return Math.round(inter.lengthM * 3.28084);
+  if (inter.lengthM !== null) return Math.floor(inter.lengthM * 3.28084 * 100) / 100;
   return null;
 }
 
@@ -168,6 +168,7 @@ export function evaluatePatchCableRuns(
         srcConn,
         connectorTypes,
         'xlr-3f',
+        explicitCable,
       );
       const inferredLen =
         p.cableLengthFt ?? resolveExplicitCableFeet(explicitCable) ?? DEFAULT_STAGE_CABLE_FT;
@@ -230,6 +231,7 @@ export function evaluatePatchCableRuns(
         dstConn,
         connectorTypes,
         'xlr-3m',
+        explicitCable,
       );
       const inferredLen =
         p.cableLengthFt ?? resolveExplicitCableFeet(explicitCable) ?? DEFAULT_STAGE_CABLE_FT;
@@ -271,7 +273,13 @@ export function evaluatePatchCableRuns(
   // 3. Evaluate permanent runs alongside each act's flex runs, retaining worst permanent verdict
   //    and per-model peak simultaneous unmet cable demand across batches (never double-counting permanent + flex)
   const packedCableSupply = buildCableSupply(models, input.packedByModel, true);
-  const warehouseCableSupply = buildCableSupply(models, input.warehouseByModel, false);
+  // Suggest warehouse additions only from unallocated stock remaining outside already-packed event cables
+  const unpackedWarehouseByModel = new Map<string, number>();
+  for (const [modelId, whQty] of input.warehouseByModel) {
+    const remaining = Math.max(0, whQty - (input.packedByModel.get(modelId) ?? 0));
+    if (remaining > 0) unpackedWarehouseByModel.set(modelId, remaining);
+  }
+  const warehouseCableSupply = buildCableSupply(models, unpackedWarehouseByModel, false);
   const permanentResultById = new Map<string, PatchCableRunResult>();
   const flexResults: PatchCableRunResult[] = [];
   const peakUnmetByModel = new Map<string, { modelName: string; qty: number; runs: string[] }>();
@@ -304,7 +312,14 @@ export function evaluatePatchCableRuns(
     const combined = [...permanentRuns, ...flexBatch];
     if (combined.length === 0) return;
     const packedResults = matchCableRunsToInventory(combined, packedCableSupply, connectorTypes);
-    const whResults = matchCableRunsToInventory(combined, warehouseCableSupply, connectorTypes);
+    const unmetRuns = combined.filter(
+      (_, idx) =>
+        packedResults[idx]!.status === 'missing' || packedResults[idx]!.status === 'too_short',
+    );
+    const whResults =
+      unmetRuns.length > 0
+        ? matchCableRunsToInventory(unmetRuns, warehouseCableSupply, connectorTypes)
+        : [];
     const whById = new Map(whResults.map((r) => [r.runId, r]));
     const batchUnmet = new Map<string, { modelName: string; qty: number; runs: string[] }>();
 
@@ -326,7 +341,7 @@ export function evaluatePatchCableRuns(
       }
 
       if (isUnmet(res)) {
-        if (run.readinessKind) shortfallKinds.add(run.readinessKind);
+        shortfallKinds.add(run.readinessKind ?? run.signalType);
         const fb = res.warehouseFallback;
         if (fb?.matchedModelId) {
           const cur = batchUnmet.get(fb.matchedModelId) ?? {

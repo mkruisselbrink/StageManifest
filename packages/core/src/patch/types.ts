@@ -264,7 +264,7 @@ export interface EventPatchRollup {
   readonly cableDemand: readonly PatchCableDemandItem[];
   /** Legacy readiness requirement kinds superseded by explicit Patch List cable runs (Two-Tier Readiness). */
   readonly supersededCableRequirementKinds: readonly string[];
-  /** Subset of `supersededCableRequirementKinds` with unresolved `missing` or `too_short` runs. */
+  /** Readiness requirement kinds (or raw signal types when non-legacy) with unresolved `missing` or `too_short` runs. */
   readonly supersededCableShortfallKinds: readonly string[];
 }
 
