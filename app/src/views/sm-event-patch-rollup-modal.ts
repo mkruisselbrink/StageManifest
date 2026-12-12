@@ -9,12 +9,18 @@
 
 import type { EventPatchRollup, StageEvent } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui';
-import { html, LitElement } from 'lit';
+import { css, html, LitElement } from 'lit';
 import { eventPatchStyles } from './sm-event-patch-tab.css.js';
+
+const rollupModalStyles = css`
+  sm-modal {
+    --sm-modal-max-width: 780px;
+  }
+`;
 
 /** Cross-act peak gear, stand, and cable rollup preview + pack-list sync modal. */
 export class SmEventPatchRollupModal extends LitElement {
-  public static override styles = [baseControlStyles, eventPatchStyles];
+  public static override styles = [baseControlStyles, eventPatchStyles, rollupModalStyles];
 
   public static override properties = {
     open: { type: Boolean },
@@ -52,7 +58,8 @@ export class SmEventPatchRollupModal extends LitElement {
       for (const s of this.rollup.standDemand) {
         const best = s.candidateStandModels.find((c) => c.exactMatch) ?? s.candidateStandModels[0];
         if (best) nextStandMod.set(s.standType, best.modelId);
-        if (s.deltaToAdd > 0 && best) nextStands.add(s.standType);
+        // Only auto-check stand rows when an exact catalog standType match exists
+        if (s.deltaToAdd > 0 && best?.exactMatch) nextStands.add(s.standType);
       }
       this.checkedStands = nextStands;
       this.selectedStandModel = nextStandMod;
@@ -413,40 +420,37 @@ export class SmEventPatchRollupModal extends LitElement {
                           </div>`
                     }
                   </div>
-
-                  <div class="toolbar-row" style="justify-content:flex-end">
-                    <button type="button" class="btn btn-sm" @click=${() => this.close()}>
-                      Close
-                    </button>
-                    ${
-                      this.canSyncPackList
-                        ? html`<button
-                            type="button"
-                            class="btn btn-primary btn-sm"
-                            ?disabled=${payload.length === 0 || this.syncing}
-                            @click=${() => {
-                              this.syncing = true;
-                              this.dispatchEvent(
-                                new CustomEvent('sm-sync-rollup', {
-                                  detail: { items: payload },
-                                  bubbles: true,
-                                  composed: true,
-                                }),
-                              );
-                            }}
-                          >
-                            ${
-                              this.syncing
-                                ? 'Syncing…'
-                                : `Sync Selected to Event Pack List (${payload.length})`
-                            }
-                          </button>`
-                        : ''
-                    }
-                  </div>
                 </div>
               `
         }
+        <div slot="footer">
+          <button type="button" class="btn btn-sm" @click=${() => this.close()}>Close</button>
+          ${
+            r && this.canSyncPackList
+              ? html`<button
+                  type="button"
+                  class="btn btn-primary btn-sm"
+                  ?disabled=${payload.length === 0 || this.syncing}
+                  @click=${() => {
+                    this.syncing = true;
+                    this.dispatchEvent(
+                      new CustomEvent('sm-sync-rollup', {
+                        detail: { items: payload },
+                        bubbles: true,
+                        composed: true,
+                      }),
+                    );
+                  }}
+                >
+                  ${
+                    this.syncing
+                      ? 'Syncing…'
+                      : `Sync Selected to Event Pack List (${payload.length})`
+                  }
+                </button>`
+              : ''
+          }
+        </div>
       </sm-modal>
     `;
   }

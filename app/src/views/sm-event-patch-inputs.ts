@@ -127,7 +127,7 @@ export class SmEventPatchInputs extends LitElement {
                   type="number"
                   min="1"
                   class="cell-input cell-input-num"
-                  style="width:46px;text-align:center"
+                  style="width:40px;text-align:center"
                   aria-label="Channel number"
                   .value=${String(p.channelNumber)}
                   @change=${(e: Event) => {
@@ -484,14 +484,14 @@ export class SmEventPatchInputs extends LitElement {
                   <thead>
                     <tr>
                       <th class="col-ch" scope="col">Ch</th>
-                      <th scope="col" style="min-width:140px">Source</th>
-                      <th scope="col" style="min-width:170px">Mic / DI</th>
-                      <th scope="col" style="width:62px;text-align:center">48V</th>
-                      <th scope="col" style="min-width:165px">Stand / Mount</th>
-                      <th scope="col" style="min-width:210px">Stage / Signal Chain</th>
-                      <th scope="col" style="width:74px">Len (ft)</th>
-                      <th scope="col" style="min-width:120px">Notes</th>
-                      ${this.canEdit ? html`<th scope="col" style="width:145px;text-align:right">Actions</th>` : ''}
+                      <th scope="col" style="min-width:112px">Source</th>
+                      <th scope="col" style="min-width:142px">Mic / DI</th>
+                      <th scope="col" style="width:48px;text-align:center">48V</th>
+                      <th scope="col" style="min-width:130px">Stand / Mount</th>
+                      <th scope="col" style="min-width:175px">Stage / Signal Chain</th>
+                      <th scope="col" style="width:58px">Len</th>
+                      <th scope="col" style="min-width:96px">Notes</th>
+                      ${this.canEdit ? html`<th scope="col" style="width:112px;text-align:right">Actions</th>` : ''}
                     </tr>
                   </thead>
                   <tbody>

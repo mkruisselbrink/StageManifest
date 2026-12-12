@@ -55,7 +55,7 @@ export async function runEventLifecycleJourneys(
   await snap('cuj08-repair-event');
 
   // Verify Back to Planned confirmation gate (Start Packing -> Back to Planned -> Confirm -> Planned)
-  await page.getByRole('button', { name: 'Pack & Return' }).click();
+  await page.getByRole('tab', { name: 'Pack & Return' }).click();
   await page.getByRole('button', { name: 'Start Packing' }).click();
   await page.getByRole('button', { name: 'Back to Planned' }).waitFor();
   await page.getByRole('button', { name: 'Back to Planned' }).click();
@@ -70,7 +70,7 @@ export async function runEventLifecycleJourneys(
   const repairRow = page.locator('article', { hasText: 'Repair Bench: EW-D Ch 2' }).first();
   await repairRow.getByRole('button', { name: 'Duplicate' }).click();
   await page.getByRole('heading', { name: /Repair Bench: EW-D Ch 2 \(Copy\)/ }).waitFor();
-  await page.getByRole('button', { name: 'Pack & Return' }).click();
+  await page.getByRole('tab', { name: 'Pack & Return' }).click();
   await page.getByRole('button', { name: 'Cancel Event' }).click();
   await page.getByRole('heading', { name: 'Cancel Event?' }).waitFor();
   await page
@@ -156,7 +156,7 @@ export async function runEventLifecycleJourneys(
   await page.evaluate(() => window.scrollTo(0, 0));
 
   // CUJ-9a: Planned preview -> Start Packing -> Scan 00001 + Unplanned Scan -> Pack 00010 + Bulk
-  await page.getByRole('button', { name: 'Pack & Return' }).click();
+  await page.getByRole('tab', { name: 'Pack & Return' }).click();
   await page.getByText('Event is still in Planned status.').waitFor();
   await snap('cuj09-event-pack-planned');
 
@@ -303,7 +303,7 @@ export async function runEventLifecycleJourneys(
     .getByRole('button', { name: /^Events/ })
     .click();
   await page.getByText('Courtyard Jazz Quartet', { exact: true }).click();
-  await page.getByRole('button', { name: 'Pack & Return' }).click();
+  await page.getByRole('tab', { name: 'Pack & Return' }).click();
   await page.getByRole('button', { name: 'Start Packing' }).click();
   await page.getByRole('button', { name: 'Mark Packed' }).waitFor();
 }

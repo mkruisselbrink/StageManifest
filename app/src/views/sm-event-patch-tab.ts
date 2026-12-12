@@ -134,7 +134,9 @@ export class SmEventPatchTab extends LitElement {
   private async loadSheet(): Promise<void> {
     if (!this.detail?.event) return;
     if (this.state.offlineMode) {
-      this.applyLoadedSheet(buildOfflinePatchSheet(this.detail, this.state, this.offlineBundle));
+      const bundle =
+        this.offlineBundle ?? (await this.store.offline.loadEventBundle(this.detail.event.id));
+      this.applyLoadedSheet(buildOfflinePatchSheet(this.detail, this.state, bundle));
       return;
     }
     this.loading = !this.sheet;

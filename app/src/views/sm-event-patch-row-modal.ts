@@ -169,9 +169,16 @@ export class SmEventPatchRowModal extends LitElement {
           ? `Out ${this.outputPatch.outputNumber} (${this.outputPatch.busName || 'Output'}) — Details`
           : 'Patch Row Details';
 
+    const signalGroups = new Map<string, SignalTypeRecord[]>();
+    for (const st of this.signalTypes) {
+      const list = signalGroups.get(st.groupName) ?? [];
+      list.push(st);
+      signalGroups.set(st.groupName, list);
+    }
+
     return html`
       <sm-modal heading=${heading} ?open=${this.open} @sm-close=${() => this.close()}>
-        <form class="patch-stack" @submit=${(e: Event) => this.handleSave(e)}>
+        <form id="patch-row-form" class="patch-stack" @submit=${(e: Event) => this.handleSave(e)}>
           <div class="form-grid">
             <div class="field-group">
               <label for="rd-owner"
@@ -179,6 +186,7 @@ export class SmEventPatchRowModal extends LitElement {
               >
               <select
                 id="rd-owner"
+                class="select"
                 .value=${this.owner}
                 @change=${(e: Event) =>
                   (this.owner = (e.target as HTMLSelectElement).value as PatchGearOwner)}
@@ -195,6 +203,7 @@ export class SmEventPatchRowModal extends LitElement {
               <label for="rd-mode">Multi-Act Changeover Mode</label>
               <select
                 id="rd-mode"
+                class="select"
                 .value=${this.changeoverMode}
                 @change=${(e: Event) =>
                   (this.changeoverMode = (e.target as HTMLSelectElement)
@@ -224,6 +233,7 @@ export class SmEventPatchRowModal extends LitElement {
                       <label for="rd-shared-stand">Shared Stand With Channel</label>
                       <select
                         id="rd-shared-stand"
+                        class="select"
                         .value=${this.sharedStandId}
                         @change=${(e: Event) =>
                           (this.sharedStandId = (e.target as HTMLSelectElement).value)}
@@ -244,6 +254,7 @@ export class SmEventPatchRowModal extends LitElement {
                       <label for="rd-stand-owner">Stand Owner</label>
                       <select
                         id="rd-stand-owner"
+                        class="select"
                         .value=${this.standOwner}
                         @change=${(e: Event) =>
                           (this.standOwner = (e.target as HTMLSelectElement)
@@ -263,6 +274,7 @@ export class SmEventPatchRowModal extends LitElement {
                     <label for="rd-stand-note">Stand / Mount Note (optional free-form)</label>
                     <input
                       id="rd-stand-note"
+                      class="input"
                       type="text"
                       placeholder="e.g. K&M Stereo Bar, Triad-Orbit O2X Dual Boom, Piano Magnet Mount"
                       .value=${this.standNote}
@@ -279,20 +291,28 @@ export class SmEventPatchRowModal extends LitElement {
               <label for="rd-signal">Signal Type</label>
               <select
                 id="rd-signal"
+                class="select"
                 .value=${this.signalType}
                 @change=${(e: Event) => (this.signalType = (e.target as HTMLSelectElement).value)}
               >
-                ${this.signalTypes.map(
-                  (st) =>
-                    html`<option value=${st.id} ?selected=${this.signalType === st.id}>
-                      ${st.label} (${st.groupName})
-                    </option>`,
+                ${[...signalGroups.entries()].map(
+                  ([groupName, list]) => html`
+                    <optgroup label=${groupName}>
+                      ${list.map(
+                        (st) =>
+                          html`<option value=${st.id} ?selected=${this.signalType === st.id}>
+                            ${st.label}
+                          </option>`,
+                      )}
+                    </optgroup>
+                  `,
                 )}
               </select>
             </div>
             <div class="field-group">
               <label>Explicit Cable Model Override (optional)</label>
               <sm-model-picker
+                accessible-label="Explicit Cable Model Override"
                 .models=${cableModels}
                 .value=${this.cableModelId}
                 placeholder="Auto-match from packed cables"
@@ -383,18 +403,25 @@ export class SmEventPatchRowModal extends LitElement {
             <label for="rd-notes">Row Notes</label>
             <input
               id="rd-notes"
+              class="input"
               type="text"
               placeholder="Placement, clip, gain staging, or changeover note"
               .value=${this.notes}
               @input=${(e: Event) => (this.notes = (e.target as HTMLInputElement).value)}
             />
           </div>
-
-          <div class="toolbar-row" style="justify-content:flex-end">
-            <button type="button" class="btn btn-sm" @click=${() => this.close()}>Cancel</button>
-            <button type="submit" class="btn btn-primary btn-sm">Save Details</button>
-          </div>
         </form>
+        <div slot="footer">
+          <button type="button" class="btn btn-sm" @click=${() => this.close()}>Cancel</button>
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            @click=${() =>
+              this.renderRoot.querySelector<HTMLFormElement>('#patch-row-form')?.requestSubmit()}
+          >
+            Save Details
+          </button>
+        </div>
       </sm-modal>
     `;
   }

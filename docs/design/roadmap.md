@@ -40,7 +40,9 @@ Unified physical `InterconnectSpec` covering single cables, adapters/breakouts, 
 
 ---
 
-## Milestone 2 — Event Input/Output Patch Lists, Multi-Act / Festival Patches & Hardware Validation
+## Milestone 2 — Event Input/Output Patch Lists, Multi-Act / Festival Patches & Hardware Validation (Completed)
+
+> Implemented: first-class `event_acts` (including unique live-linked `festival_base`), multi-hop `event_patch_devices` (`mixer | subsnake | stagebox` with default upstream channel offsets and trunk lengths), `event_input_patches` & `event_output_patches` (Drizzle migration `0003_event_patch_lists.sql`), unified `STAND_TYPES` vocabulary shared across `Stands` catalog models and Patch Lists plus structured `sharedStandWithPatchId` and free-form `standNote`, one-click `+ Add Stereo Pair`, hybrid inline editing + **Patch Row Details** modal (ownership, changeover mode, custom multi-hop overrides), side-by-side **Festival Changeover Matrix**, cross-act peak inventory/stand/cable solver (`computeEventPatchRollup`) with checkbox **Rollup & Sync**, **Two-Tier Cable Readiness** suppression in `solveEventReadiness` (zero double-counting), 17-code live hardware validation (`validateEventPatches`), dedicated `@media print` Patch Sheet, `on_site` admin soundcheck editing, pinned offline crew read-only access, `get_event_patch_sheet` MCP tool, and full **CUJ-13** verification with visually inspected Retina screenshots.
 
 **Goal:** Give every event structured Input & Output Patch Sheets—supporting single-act gigs, multi-act bills, and festival patches—tied directly to packed gear, subsnakes, mixer/interface I/O, and event-level stand planning.
 
@@ -114,7 +116,7 @@ Completed items from [implementation-plan.md](implementation-plan.md):
 
 - **Model & Unit Detail Enhancements:** Wired `<sm-speaker-acoustics-card>` (FR & H/V polar SVG plots + "Apply Specs"), inline manual previews, and per-unit / per-model **Activity Timelines**.
 - **Event Plan & Pack Mode Completeness:** Shipped `event_container_overrides` child exclude/restore controls, searchable **Apply Kit** picker, `.wss-project.json` **Import** & **Export**, explicit bulk pool picker in Pack Mode, and printable **Standard Grid**, **Avery 5160**, and **Thermal Roll (`2.25″ × 1.25″`)** Code128 label sheets.
-- **Automated CUJ Verification:** 12 end-to-end Critical User Journeys with 68 visually verified Retina screenshots covering Admin & Crew RBAC, cost/receipt redaction, offline venue mode, enrichment approval, container moves, mobile viewports, and dark mode.
+- **Automated CUJ Verification:** 13 end-to-end Critical User Journeys with visually verified Retina screenshots covering Inventory, Interconnects, Event Pack Mode, Event Patch Lists & Festival Changeover Matrix, Admin & Crew RBAC, cost/receipt redaction, offline venue mode, enrichment approval, container moves, mobile viewports, and dark mode.
 - **MCP Enrichment & Staged Attachment Approval (`@stagemanifest/mcp`):** Exposed `get_catalog_taxonomy` (categories, manufacturers, signal/connector registries, and canonical spec schemas) and `propose_model_attachment` (staging manuals, datasheets, photos, `.wss-speaker.json`, and other model attachments under `catalog:enrich` for admin preview & selective approval in `/enrichment`), plus split DC Barrel 5.5×2.1 mm and 5.5×2.5 mm standard & locking connector defaults.
 
 Remaining small operational polish items:

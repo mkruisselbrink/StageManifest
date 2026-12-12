@@ -145,6 +145,11 @@ export function validateEventPatches(
   }
   for (const st of input.rollup.standDemand) {
     if (st.deltaToAdd > 0) {
+      const standDesc = st.label.toLowerCase().includes('stand')
+        ? st.peakNeededQty === 1
+          ? st.label
+          : st.label.replace(/Stand\b/i, 'Stands')
+        : `${st.label} stand${st.peakNeededQty === 1 ? '' : 's'}`;
       issues.push({
         severity: 'warning',
         code: 'pack_list_shortfall',
@@ -153,7 +158,7 @@ export function validateEventPatches(
         patchKind: 'event',
         patchId: null,
         deviceId: null,
-        message: `Patch List needs ${st.peakNeededQty}× ${st.label} stand${st.peakNeededQty === 1 ? '' : 's'} (${st.packedMatchingQty} matching on Pack List).`,
+        message: `Patch List needs ${st.peakNeededQty}× ${standDesc} (${st.packedMatchingQty} matching on Pack List).`,
       });
     }
   }

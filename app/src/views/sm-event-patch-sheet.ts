@@ -92,7 +92,7 @@ export class SmEventPatchSheet extends LitElement {
                 ${this.sheet.devices.map((d) => {
                   const mod = modelsById.get(d.modelId);
                   const up = d.upstreamDeviceId ? devicesById.get(d.upstreamDeviceId) : null;
-                  return html`<div>
+                  return html`<div class="topo-item">
                     <strong>${d.label}</strong> (${mod?.name ?? d.role})${
                       up
                         ? ` → ${up.label}${d.upstreamStartChannel ? ` Ch ${d.upstreamStartChannel}+` : ''}${d.trunkLengthFt ? ` [${d.trunkLengthFt} ft]` : ''}`
@@ -188,7 +188,9 @@ export class SmEventPatchSheet extends LitElement {
                               <tr class=${eff.isActive ? '' : 'row-unused'}>
                                 <td class="col-num">${p.outputNumber}</td>
                                 <td><strong>${p.busName || `Out ${p.outputNumber}`}</strong></td>
-                                <td>${p.mixerOutputLabel || '—'}</td>
+                                <td>
+                                  ${p.mixerOutputLabel || (p.mixerDeviceId ? `Out ${p.outputNumber}` : '—')}
+                                </td>
                                 <td>${eff.chain.summary}</td>
                                 <td>
                                   ${

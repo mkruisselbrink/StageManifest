@@ -15,6 +15,7 @@ import { createAppServer, loadServerConfig } from '@stagemanifest/server';
 import { runAdminAndRoleJourneys } from './cuj-journeys-admin-roles.js';
 import { runInventoryJourneys } from './cuj-journeys-inventory.js';
 import { runEventLifecycleJourneys } from './cuj-journeys-ops.js';
+import { runPatchListJourneys } from './cuj-journeys-patch.js';
 
 const OUT_DIR = path.resolve(process.cwd(), 'docs/cujs/images');
 fs.mkdirSync(OUT_DIR, { recursive: true });
@@ -59,8 +60,9 @@ async function main(): Promise<void> {
     await runInventoryJourneys(runnerCtx);
     await runEventLifecycleJourneys(runnerCtx, ctx);
     await runAdminAndRoleJourneys(runnerCtx);
+    await runPatchListJourneys(runnerCtx, ctx);
 
-    console.log(`Verified all 12 CUJs and generated ${shotCount} Retina screenshots in ${OUT_DIR}`);
+    console.log(`Verified all 13 CUJs and generated ${shotCount} Retina screenshots in ${OUT_DIR}`);
   } finally {
     await browser.close();
     await handle.close();

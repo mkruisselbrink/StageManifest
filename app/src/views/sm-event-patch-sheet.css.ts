@@ -38,12 +38,15 @@ export const patchSheetStyles = css`
   .topo-strip {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: 0.4rem;
     margin-bottom: 0.85rem;
-    padding: 0.45rem 0.6rem;
-    border: 1px solid #888;
-    border-radius: 4px;
-    font-size: 0.8rem;
+    font-size: 0.78rem;
+  }
+  .topo-item {
+    padding: 0.25rem 0.5rem;
+    border: 1px solid #999;
+    border-radius: 3px;
+    background: #f8f8f8;
   }
   h2 {
     margin: 0.85rem 0 0.35rem;

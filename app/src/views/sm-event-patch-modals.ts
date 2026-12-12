@@ -122,6 +122,7 @@ export class SmEventPatchModals extends LitElement {
         @sm-close=${() => this.close()}
       >
         <form
+          id="stereo-input-form"
           class="patch-stack"
           @submit=${(e: Event) => {
             e.preventDefault();
@@ -151,6 +152,7 @@ export class SmEventPatchModals extends LitElement {
               <label for="st-name">Base Source Name *</label>
               <input
                 id="st-name"
+                class="input"
                 type="text"
                 required
                 placeholder="e.g. Orchestra Main, Keys, OH"
@@ -162,6 +164,7 @@ export class SmEventPatchModals extends LitElement {
               <label for="st-ch">Starting Channel (L / R)</label>
               <input
                 id="st-ch"
+                class="input"
                 type="number"
                 min="1"
                 .value=${String(this.stChannel)}
@@ -173,6 +176,7 @@ export class SmEventPatchModals extends LitElement {
           <div class="field-group">
             <label>Mic / DI Model (applied to both L and R)</label>
             <sm-model-picker
+              accessible-label="Stereo Mic or DI Model"
               .models=${activeModels}
               .value=${this.stModelId}
               placeholder="Search mic or stereo DI…"
@@ -191,6 +195,7 @@ export class SmEventPatchModals extends LitElement {
               <label for="st-stand">Stand Type</label>
               <select
                 id="st-stand"
+                class="select"
                 .value=${this.stStandType}
                 @change=${(e: Event) => {
                   this.stStandType = (e.target as HTMLSelectElement).value as PatchStandType;
@@ -210,6 +215,7 @@ export class SmEventPatchModals extends LitElement {
               <label for="st-stand-note">Stand / Mount Note</label>
               <input
                 id="st-stand-note"
+                class="input"
                 type="text"
                 placeholder="e.g. K&M Stereo Bar, O2X Dual Boom"
                 .value=${this.stStandNote}
@@ -246,6 +252,7 @@ export class SmEventPatchModals extends LitElement {
                       <label for="st-dev">Stage / Mixer Device</label>
                       <select
                         id="st-dev"
+                        class="select"
                         .value=${this.stEntryDeviceId}
                         @change=${(e: Event) => {
                           this.stEntryDeviceId = (e.target as HTMLSelectElement).value;
@@ -264,6 +271,7 @@ export class SmEventPatchModals extends LitElement {
                       <label for="st-dev-ch">Start Device Ch (L / R)</label>
                       <input
                         id="st-dev-ch"
+                        class="input"
                         type="number"
                         min="1"
                         .value=${this.stEntryCh}
@@ -279,6 +287,7 @@ export class SmEventPatchModals extends LitElement {
               <label for="st-len">Cable Length Each (ft)</label>
               <input
                 id="st-len"
+                class="input"
                 type="number"
                 min="0"
                 step="5"
@@ -290,6 +299,7 @@ export class SmEventPatchModals extends LitElement {
               <label for="st-mode">Changeover Mode</label>
               <select
                 id="st-mode"
+                class="select"
                 .value=${this.stChangeover}
                 @change=${(e: Event) => {
                   this.stChangeover = (e.target as HTMLSelectElement).value as PatchChangeoverMode;
@@ -301,18 +311,24 @@ export class SmEventPatchModals extends LitElement {
               </select>
             </div>
           </div>
-
-          <div class="toolbar-row" style="justify-content:flex-end">
-            <button type="button" class="btn btn-sm" @click=${() => this.close()}>Cancel</button>
-            <button type="submit" class="btn btn-primary btn-sm" ?disabled=${!this.stName.trim()}>
-              Add L &amp; R Channels
-            </button>
-          </div>
         </form>
+        <div slot="footer">
+          <button type="button" class="btn btn-sm" @click=${() => this.close()}>Cancel</button>
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            ?disabled=${!this.stName.trim()}
+            @click=${() =>
+              this.renderRoot.querySelector<HTMLFormElement>('#stereo-input-form')?.requestSubmit()}
+          >
+            Add L &amp; R Channels
+          </button>
+        </div>
       </sm-modal>
 
       <sm-modal heading=${actTitle} ?open=${this.mode === 'act'} @sm-close=${() => this.close()}>
         <form
+          id="patch-act-form"
           class="patch-stack"
           @submit=${(e: Event) => {
             e.preventDefault();
@@ -328,6 +344,7 @@ export class SmEventPatchModals extends LitElement {
             <label for="act-name">Act / Set Name *</label>
             <input
               id="act-name"
+              class="input"
               type="text"
               required
               placeholder="e.g. Act 1: Opener, Headliner, String Quartet"
@@ -339,19 +356,26 @@ export class SmEventPatchModals extends LitElement {
             <label for="act-notes">Notes</label>
             <input
               id="act-notes"
+              class="input"
               type="text"
               placeholder="Changeover notes or stage plot info"
               .value=${this.actNotes}
               @input=${(e: Event) => (this.actNotes = (e.target as HTMLInputElement).value)}
             />
           </div>
-          <div class="toolbar-row" style="justify-content:flex-end">
-            <button type="button" class="btn btn-sm" @click=${() => this.close()}>Cancel</button>
-            <button type="submit" class="btn btn-primary btn-sm" ?disabled=${!this.actName.trim()}>
-              ${this.editingAct ? 'Save Act' : this.cloningAct ? 'Clone Act' : 'Add Act'}
-            </button>
-          </div>
         </form>
+        <div slot="footer">
+          <button type="button" class="btn btn-sm" @click=${() => this.close()}>Cancel</button>
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            ?disabled=${!this.actName.trim()}
+            @click=${() =>
+              this.renderRoot.querySelector<HTMLFormElement>('#patch-act-form')?.requestSubmit()}
+          >
+            ${this.editingAct ? 'Save Act' : this.cloningAct ? 'Clone Act' : 'Add Act'}
+          </button>
+        </div>
       </sm-modal>
     `;
   }

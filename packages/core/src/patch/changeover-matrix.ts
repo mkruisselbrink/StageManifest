@@ -27,7 +27,7 @@ function describeInputDiff(
   if (base.sourceName !== cur.sourceName) diffs.push('Source');
   if (base.gearModelId !== cur.gearModelId || base.gearOwner !== cur.gearOwner) {
     const name = cur.gearModelId ? (modelsById.get(cur.gearModelId)?.name ?? 'Mic') : 'No mic';
-    diffs.push(`Mic -> ${name}`);
+    diffs.push(`Mic → ${name}`);
   }
   if (base.phantom48v !== cur.phantom48v) diffs.push(cur.phantom48v ? '+48V ON' : '48V OFF');
   if (
@@ -60,7 +60,7 @@ function describeOutputDiff(
     const name = cur.destinationModelId
       ? (modelsById.get(cur.destinationModelId)?.name ?? 'Gear')
       : 'None';
-    diffs.push(`Gear -> ${name}`);
+    diffs.push(`Gear → ${name}`);
   }
   if (
     base.mixerOutputLabel !== cur.mixerOutputLabel ||

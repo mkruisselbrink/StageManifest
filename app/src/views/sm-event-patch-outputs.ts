@@ -120,7 +120,7 @@ export class SmEventPatchOutputs extends LitElement {
         <td>
           ${
             editable
-              ? html`<div class="route-inline">
+              ? html`<div style="display:flex;flex-direction:column;gap:0.25rem">
                   ${
                     mixers.length > 0
                       ? html`<select
@@ -149,9 +149,8 @@ export class SmEventPatchOutputs extends LitElement {
                     type="text"
                     list="mixer-out-labels"
                     class="cell-input"
-                    style="width:88px;flex:0 0 88px"
                     aria-label="Output ${p.outputNumber} console port"
-                    placeholder="Out 1"
+                    placeholder="Out ${p.outputNumber}"
                     .value=${p.mixerOutputLabel}
                     @change=${(e: Event) =>
                       this.emit('sm-update-output', {
@@ -160,7 +159,7 @@ export class SmEventPatchOutputs extends LitElement {
                       })}
                   />
                 </div>`
-              : html`${p.mixerOutputLabel || '—'}`
+              : html`${p.mixerOutputLabel || (p.mixerDeviceId ? `Out ${p.outputNumber}` : '—')}`
           }
         </td>
 
@@ -442,13 +441,13 @@ export class SmEventPatchOutputs extends LitElement {
                   <thead>
                     <tr>
                       <th class="col-ch" scope="col">Out</th>
-                      <th scope="col" style="min-width:130px">Bus / Mix</th>
-                      <th scope="col" style="min-width:160px">Console Output</th>
-                      <th scope="col" style="min-width:190px">Return Chain</th>
-                      <th scope="col" style="min-width:185px">Destination Gear</th>
-                      <th scope="col" style="width:74px">Len (ft)</th>
-                      <th scope="col" style="min-width:110px">Notes</th>
-                      ${this.canEdit ? html`<th scope="col" style="width:145px;text-align:right">Actions</th>` : ''}
+                      <th scope="col" style="min-width:112px">Bus / Mix</th>
+                      <th scope="col" style="min-width:155px">Console Output</th>
+                      <th scope="col" style="min-width:168px">Return Chain</th>
+                      <th scope="col" style="min-width:158px">Destination Gear</th>
+                      <th scope="col" style="width:58px">Len</th>
+                      <th scope="col" style="min-width:96px">Notes</th>
+                      ${this.canEdit ? html`<th scope="col" style="width:112px;text-align:right">Actions</th>` : ''}
                     </tr>
                   </thead>
                   <tbody>

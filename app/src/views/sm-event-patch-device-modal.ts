@@ -87,6 +87,7 @@ export class SmEventPatchDeviceModal extends LitElement {
         @sm-close=${() => this.close()}
       >
         <form
+          id="patch-device-form"
           class="patch-stack"
           @submit=${(e: Event) => {
             e.preventDefault();
@@ -120,6 +121,7 @@ export class SmEventPatchDeviceModal extends LitElement {
               <label for="pd-role">Device Role</label>
               <select
                 id="pd-role"
+                class="select"
                 .value=${this.devRole}
                 @change=${(e: Event) => {
                   this.devRole = (e.target as HTMLSelectElement).value as EventPatchDeviceRole;
@@ -140,6 +142,7 @@ export class SmEventPatchDeviceModal extends LitElement {
               <label for="pd-label">Stage / Console Label *</label>
               <input
                 id="pd-label"
+                class="input"
                 type="text"
                 required
                 placeholder="e.g. FOH SQ-5, DX168, SL Drum Subsnake"
@@ -152,6 +155,7 @@ export class SmEventPatchDeviceModal extends LitElement {
           <div class="field-group">
             <label>Catalog Model *</label>
             <sm-model-picker
+              accessible-label="Catalog Model"
               .models=${activeModels}
               .value=${this.devModelId}
               placeholder="Search mixer, stagebox, subsnake, or CAT box…"
@@ -171,6 +175,7 @@ export class SmEventPatchDeviceModal extends LitElement {
               ? html`<div class="field-group">
                   <label>Specific Serialized Unit (optional)</label>
                   <sm-unit-picker
+                    accessible-label="Assigned Serialized Unit"
                     .units=${matchingUnits}
                     .models=${activeModels}
                     .value=${this.devUnitId}
@@ -190,6 +195,7 @@ export class SmEventPatchDeviceModal extends LitElement {
                       <label for="pd-up">Connects Upstream Into</label>
                       <select
                         id="pd-up"
+                        class="select"
                         .value=${this.devUpstreamId}
                         @change=${(e: Event) => {
                           this.devUpstreamId = (e.target as HTMLSelectElement).value;
@@ -209,6 +215,7 @@ export class SmEventPatchDeviceModal extends LitElement {
                       <label for="pd-up-ch">Upstream Start Send Ch</label>
                       <input
                         id="pd-up-ch"
+                        class="input"
                         type="number"
                         min="1"
                         placeholder="1"
@@ -222,6 +229,7 @@ export class SmEventPatchDeviceModal extends LitElement {
                       <label for="pd-up-ret">Upstream Start Return Ch</label>
                       <input
                         id="pd-up-ret"
+                        class="input"
                         type="number"
                         min="1"
                         placeholder="Optional"
@@ -235,6 +243,7 @@ export class SmEventPatchDeviceModal extends LitElement {
                       <label for="pd-trunk">Trunk Cable Length (ft)</label>
                       <input
                         id="pd-trunk"
+                        class="input"
                         type="number"
                         min="0"
                         step="5"
@@ -254,24 +263,26 @@ export class SmEventPatchDeviceModal extends LitElement {
             <label for="pd-notes">Notes</label>
             <input
               id="pd-notes"
+              class="input"
               type="text"
               placeholder="Placement, SLink/Dante port, or stage side"
               .value=${this.devNotes}
               @input=${(e: Event) => (this.devNotes = (e.target as HTMLInputElement).value)}
             />
           </div>
-
-          <div class="toolbar-row" style="justify-content:flex-end">
-            <button type="button" class="btn btn-sm" @click=${() => this.close()}>Cancel</button>
-            <button
-              type="submit"
-              class="btn btn-primary btn-sm"
-              ?disabled=${!this.devLabel.trim() || !this.devModelId}
-            >
-              ${this.editingDevice ? 'Save Device' : 'Add Device'}
-            </button>
-          </div>
         </form>
+        <div slot="footer">
+          <button type="button" class="btn btn-sm" @click=${() => this.close()}>Cancel</button>
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            ?disabled=${!this.devLabel.trim() || !this.devModelId}
+            @click=${() =>
+              this.renderRoot.querySelector<HTMLFormElement>('#patch-device-form')?.requestSubmit()}
+          >
+            ${this.editingDevice ? 'Save Device' : 'Add Device'}
+          </button>
+        </div>
       </sm-modal>
     `;
   }

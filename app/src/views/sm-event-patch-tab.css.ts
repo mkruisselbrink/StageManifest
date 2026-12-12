@@ -55,10 +55,13 @@ export const eventPatchStyles = css`
   }
   .act-tab[aria-selected='true'] {
     color: var(--sm-text);
-    background: var(--sm-surface);
-    border-color: var(--sm-border);
-    border-bottom-color: transparent;
+    background: color-mix(in srgb, var(--sm-accent) 10%, transparent);
+    border-color: transparent;
     font-weight: 600;
+  }
+  .act-tab:focus-visible {
+    outline: 2px solid var(--sm-accent);
+    outline-offset: -2px;
   }
   .act-tab[aria-selected='true']::after {
     content: '';
@@ -172,8 +175,8 @@ export const eventPatchStyles = css`
     width: 100%;
     border-collapse: separate;
     border-spacing: 0;
-    font-size: 0.84rem;
-    min-width: 820px;
+    font-size: 0.83rem;
+    min-width: 780px;
   }
   .patch-table thead th {
     position: sticky;
@@ -181,9 +184,9 @@ export const eventPatchStyles = css`
     z-index: 2;
     background: var(--sm-surface-2);
     border-bottom: 1px solid var(--sm-border);
-    padding: 0.48rem 0.5rem;
+    padding: 0.44rem 0.42rem;
     text-align: left;
-    font-size: 0.74rem;
+    font-size: 0.72rem;
     text-transform: uppercase;
     letter-spacing: 0.03em;
     color: var(--sm-text-muted);
@@ -191,7 +194,7 @@ export const eventPatchStyles = css`
   }
   .patch-table tbody td,
   .patch-table tbody th {
-    padding: 0.4rem 0.45rem;
+    padding: 0.36rem 0.38rem;
     border-bottom: 1px solid var(--sm-border);
     vertical-align: top;
     background: var(--sm-surface);
@@ -204,7 +207,7 @@ export const eventPatchStyles = css`
     position: sticky;
     left: 0;
     z-index: 1;
-    width: 58px;
+    width: 50px;
     font-weight: 600;
     text-align: center;
     font-variant-numeric: tabular-nums;
@@ -242,10 +245,15 @@ export const eventPatchStyles = css`
     box-sizing: border-box;
   }
   .cell-select {
+    appearance: none;
     padding-right: 1.65rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%2364748b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.45rem center;
+    background-size: 11px 11px;
   }
   .cell-input-num {
-    width: 60px;
+    width: 54px;
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
@@ -260,12 +268,14 @@ export const eventPatchStyles = css`
   }
   .chain-pill {
     display: inline-block;
-    font-size: 0.75rem;
+    font-size: 0.73rem;
     color: var(--sm-accent);
     background: color-mix(in srgb, var(--sm-accent) 10%, transparent);
-    padding: 0.1rem 0.35rem;
+    padding: 0.14rem 0.36rem;
     border-radius: 4px;
-    white-space: nowrap;
+    white-space: normal;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
   }
   .shared-stand-pill {
     display: inline-flex;
@@ -306,23 +316,27 @@ export const eventPatchStyles = css`
 
   .route-inline {
     display: flex;
-    gap: 0.28rem;
+    gap: 0.25rem;
     align-items: center;
   }
   .route-inline .cell-select {
-    flex: 1 1 115px;
+    flex: 1 1 96px;
   }
   .route-inline .cell-input-num {
-    flex: 0 0 54px;
-    width: 54px;
+    flex: 0 0 46px;
+    width: 46px;
   }
 
   .row-actions {
     display: flex;
-    gap: 0.28rem;
+    gap: 0.24rem;
     flex-wrap: nowrap;
     align-items: center;
     justify-content: flex-end;
+  }
+  .row-actions .btn-sm {
+    padding: 0.2rem 0.45rem;
+    font-size: 0.78rem;
   }
 
   /* Festival Changeover Matrix */
@@ -414,6 +428,8 @@ export const eventPatchStyles = css`
     .device-chip {
       min-width: 100%;
       max-width: 100%;
+      padding: 0.4rem 0.6rem;
+      gap: 0.12rem;
     }
     .act-bar {
       align-items: stretch;

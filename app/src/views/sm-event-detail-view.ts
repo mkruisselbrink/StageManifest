@@ -81,7 +81,7 @@ export class SmEventDetailView extends LitElement {
 
   protected override updated(changed: Map<string, unknown>): void {
     const nowOffline = Boolean(this.state?.offlineMode);
-    const reconnected = this.wasOffline && !nowOffline;
+    const offlineToggled = this.wasOffline !== nowOffline;
     this.wasOffline = nowOffline;
     if (changed.has('eventId') && this.eventId) {
       this.detail = null;
@@ -95,7 +95,7 @@ export class SmEventDetailView extends LitElement {
       this.showEditEvent = false;
       this.confirmRemoveItemId = null;
       void this.loadEvent();
-    } else if (reconnected && this.eventId) {
+    } else if (offlineToggled && this.eventId) {
       void this.loadEvent();
     }
   }

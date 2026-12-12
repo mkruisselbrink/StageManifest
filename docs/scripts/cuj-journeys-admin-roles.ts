@@ -307,7 +307,7 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
     .getByRole('button', { name: /^Events/ })
     .click();
   await page.getByText('Courtyard Jazz Quartet', { exact: true }).click();
-  await page.getByRole('button', { name: 'Pack & Return' }).click();
+  await page.getByRole('tab', { name: 'Pack & Return' }).click();
   await page.getByRole('button', { name: 'Mark Packed' }).waitFor();
   await expect(page.getByRole('button', { name: 'Cancel Event' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Export WSS' })).toHaveCount(0);
@@ -387,7 +387,7 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
     .getByRole('button', { name: /^Events/ })
     .click();
   await page.getByText('Courtyard Jazz Quartet', { exact: true }).click();
-  await page.getByRole('button', { name: 'Pack & Return' }).click();
+  await page.getByRole('tab', { name: 'Pack & Return' }).click();
   await page.getByRole('button', { name: 'Mark Packed' }).waitFor();
   await snap('cuj12-dark-pack');
 

@@ -135,6 +135,27 @@ All API endpoints return JSON with `Cache-Control: private, no-store` and `X-Con
 | `PATCH`  | `/api/events/:id/acts/:actId/outputs/:patchId` | Update an output patch row's bus name, console output, return hop, destination, or cable (`admin`).                                              |
 | `DELETE` | `/api/events/:id/acts/:actId/outputs/:patchId` | Delete an output patch row or revert a `festival_base` override (`admin`).                                                                       |
 
+## Event Patch Lists, Multi-Act / Festival Base & Rollups
+
+| Method   | Path                                           | Description                                                                                                                                      |
+| -------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET`    | `/api/events/:id/patch-sheet`                  | Load an event's acts, named multi-hop patch devices, input/output patch rows, cross-act peak rollup, and live hardware validation diagnostics.   |
+| `GET`    | `/api/events/:id/patch-rollup`                 | Compute cross-act peak gear, stand, and cable run rollup plus hardware validation diagnostics for an event.                                      |
+| `POST`   | `/api/events/:id/patch-rollup/sync`            | Transactionally add checked peak gear, stand, and cable deltas from the Patch List onto the Event Pack List (`admin`, `planned`/`packing` only). |
+| `POST`   | `/api/events/:id/acts`                         | Create an event act or enable the event's shared `festival_base` house-patch layer (`admin`, editable through `on_site`).                        |
+| `PATCH`  | `/api/events/:id/acts/:actId`                  | Rename, reorder, or update set time/notes on an act (`admin`, editable through `on_site`).                                                       |
+| `DELETE` | `/api/events/:id/acts/:actId`                  | Delete an act and cascade its input/output patch rows (`admin`, editable through `on_site`).                                                     |
+| `POST`   | `/api/events/:id/acts/:actId/clone`            | Clone an act and its patch rows (remapping structured `sharedStandWithPatchId` links) into a new act (`admin`).                                  |
+| `POST`   | `/api/events/:id/patch-devices`                | Add a named mixer, stagebox, or subsnake/CAT-box with optional upstream link and trunk length (`admin`).                                         |
+| `PATCH`  | `/api/events/:id/patch-devices/:deviceId`      | Update a named patch device's label, model, unit pin, upstream link, or trunk length (`admin`).                                                  |
+| `DELETE` | `/api/events/:id/patch-devices/:deviceId`      | Delete a named patch device (`ON DELETE SET NULL` clears referencing hops; `admin`).                                                             |
+| `POST`   | `/api/events/:id/acts/:actId/inputs`           | Add a single input patch row, stereo pair (`stereoPair: true`), or batch blank channels (`count`, `admin`).                                      |
+| `PATCH`  | `/api/events/:id/acts/:actId/inputs/:patchId`  | Update an input patch row's source, mic/DI, 48V, stand/shared-stand, multi-hop routing, or cable length (`admin`).                               |
+| `DELETE` | `/api/events/:id/acts/:actId/inputs/:patchId`  | Delete an input patch row or revert a `festival_base` override (`admin`).                                                                        |
+| `POST`   | `/api/events/:id/acts/:actId/outputs`          | Add a single output mix/bus patch row or stereo output pair (`stereoPair: true`, `admin`).                                                       |
+| `PATCH`  | `/api/events/:id/acts/:actId/outputs/:patchId` | Update an output patch row's bus name, console output, return hop, destination, or cable (`admin`).                                              |
+| `DELETE` | `/api/events/:id/acts/:actId/outputs/:patchId` | Delete an output patch row or revert a `festival_base` override (`admin`).                                                                       |
+
 ## AI Enrichment, RF Overview & Valuation
 
 | Method | Path                                    | Description                                                                                                |

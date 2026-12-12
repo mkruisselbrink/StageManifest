@@ -98,7 +98,7 @@ export class SmEventPatchHeader extends LitElement {
 
           <div class="act-actions">
             ${
-              this.canEditPatch
+              this.canEditPatch && sheet.acts.length > 0
                 ? html`
                     <button
                       type="button"
@@ -159,17 +159,12 @@ export class SmEventPatchHeader extends LitElement {
             }
             <button
               type="button"
-              class="btn btn-sm ${totalDelta > 0 ? 'btn-primary' : ''}"
+              class="btn btn-sm ${this.canEditPatch && totalDelta > 0 ? 'btn-primary' : ''}"
               @click=${() => this.emit('sm-open-rollup')}
             >
-              Rollup &amp; Sync${totalDelta > 0 ? ` (+${totalDelta})` : ''}
-            </button>
-            <button
-              type="button"
-              class="btn btn-sm"
-              @click=${() => this.emit('sm-print-patch-sheet')}
-            >
-              Print Patch Sheet
+              ${this.canEditPatch ? 'Rollup & Sync' : 'Peak Rollup'}${
+                totalDelta > 0 ? ` (+${totalDelta})` : ''
+              }
             </button>
           </div>
         </div>

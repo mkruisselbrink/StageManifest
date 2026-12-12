@@ -207,7 +207,7 @@ try {
   await page.getByRole('heading', { name: 'Cable & RF Readiness' }).waitFor();
   await page.screenshot({ path: path.join(outDir, 'event-detail.png') });
 
-  await page.getByRole('button', { name: 'Pack & Return' }).click();
+  await page.getByRole('tab', { name: 'Pack & Return' }).click();
   await page.getByRole('button', { name: 'Start Packing' }).click();
   await page.getByRole('button', { name: 'Mark Packed' }).waitFor();
   const packScan = page
