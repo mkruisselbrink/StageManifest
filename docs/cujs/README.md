@@ -2,7 +2,7 @@
 
 Reproducible end-to-end **mutating** verification and visual walkthrough of all 12 Critical User Journeys implemented in StageManifest — covering first-run bootstrap (wrapped CLI + Copy command + disabled form), sign-in, dashboard triage, category-aware catalog browsing (table, applied facet, grid, and top-bar free-text search), model & serialized unit onboarding (`Save & Configure →`, searchable combobox pickers, default root Home Location, live next-tag placeholder), model editing with locked tracking mode, Units tab, live PDF manual + `.wss-speaker.json` acoustics upload (applying canonical `coverage`/`frequencyRange`), unified cable/snake interconnect editing + post-save verification, Bulk & Consumable Add (`+`)/Set (`=`)/inline/Transfer mutations, top-bar barcode jump + live photo upload, Assets batch → Print Labels handoff & blocking issue reporting (`Needs Repair`), Containers tree + Move + Code128 & Avery 5160 print labels, Kits pin preservation + creation + confirmed delete, Events list with overlap warnings & `Past & Closed` grouping + Repair event creation + searchable Apply Kit + `Back to Planned` confirm + Duplicate + confirmed `Cancel Event` + closed-event notes-only immutability + WSS Export/Import round-trip + Event Plan notes/Waiver/unified inline Container Exclusions, full event pack → unplanned scan override → full-page 3-section `@media print` Pack Sheet → Offline Venue Mode → `409` incomplete pack assertion → On-Site → Return check-off → `409` unreturned assertion (only packed-and-unreturned items + opt-in bulk write-off + consumable auto-decrement DB verification) → `Returned`, RF overview, Maintenance Issues (`Open` default + **Resolve Issue** modal with resolution notes & unit recovery + `Reopen`), Taxonomy Categories / Hierarchical Location Merge with child reparenting / Connectors Edit, Valuation with inline **Missing Cost Audit**, AI Enrichment partial `Approve Selected` live submission, Settings Metric persistence + Token Mint/Full Admin caution/Revoke, `Sign out` → `crew` RBAC (hiding costs, `Order #`, `Purchase Date`, and `receipt` attachments) + Crew Change Password + issue report + server `409` blocking-issue override modal, `390×844` mobile 1-row sticky topbar / expandable scanner / native `<dialog>` nav drawer / mobile Unit Detail, and WCAG AA Dark Mode Dashboard + Pack Mode.
 
-Regenerate and verify all **67** Retina screenshots and programmatic assertions at any time with:
+Regenerate and verify all **68** Retina screenshots and programmatic assertions at any time with:
 
 ```bash
 npm run build:app && npm run docs:cujs
@@ -45,7 +45,7 @@ npm run build:app && npm run docs:cujs
 
 ## CUJ-3 — Onboarding, Inspecting & Documenting a Model (`/models/:id`)
 
-1. Clicking **+ Add Model** opens the streamlined creation modal with **Category → Tracking Mode** auto-sync, a single-control searchable **Manufacturer** combobox, optional **Model Name** (auto-suggested from `<Manufacturer> <Part #>` such as `Shure BETA52A` or from inline cable details when `Cables` is selected), collapsible **Additional Details (Optional)** (Cost, Weight, Container, Notes) and **Initial Inventory (Optional)**, and **Save & Configure →** (`Shure Beta 52A Kick Mic` / `BETA52A` navigates directly into `/models/:id?tab=specs&edit=1`, where signal-first **Physical I/O Ports** auto-flips connector gender on `Input` → `Output` and supports multi-signal combo jacks + optional port names).
+1. Clicking **+ Add Model** opens the streamlined creation modal with **Category → Tracking Mode** auto-sync, a live preview of category **Default Physical I/O Ports** (such as `1× Mic Out (XLR 3-pin Male)` on `Microphones`), a single-control searchable **Manufacturer** combobox, optional **Model Name** (auto-suggested from `<Manufacturer> <Part #>` such as `Shure BETA52A` or from inline cable details when `Cables` is selected), collapsible **Additional Details (Optional)** (Cost, Weight, Container, Notes) and **Initial Inventory (Optional)**, and **Save & Configure →** (`Shure Beta 52A Kick Mic` / `BETA52A` navigates directly into `/models/:id?tab=specs&edit=1`, where the `Microphones` category's default `1× Output · Mic Out · XLR 3-pin Male` port is already pre-seeded and the shared signal-first **Physical I/O Ports** editor auto-flips connector gender on `Input` → `Output` and supports multi-signal combo jacks + optional port names).
 2. Clicking **+ Add Unit** opens **Add Serialized Unit** with a live next-tag placeholder (`Auto (next: 00031)`), **Quantity** batch creation (`1..50`), **Custom Name / Label** (`Beta 52A #1`), container-first **Parent Container** combobox, and collapsible **Purchase Details** (`B52-9001` created live, updating `Units (1)`, followed by opening and cancelling the `Archive / Delete` confirmation dialog so the unpriced Beta 52A remains for CUJ-11's Valuation audit).
 3. Clicking any model opens a clean **Read-Only Overview** first (Model Summary, single Interconnect card, Event Readiness / Ports & Readiness—omitting hardware ports on cable models and auto-deriving cable capabilities from Interconnect—plus Manuals & Files) with unified **Edit Model** and modal-backed **+ Add Unit** actions in the hero header.
 4. Clicking **Edit Model** on Overview switches into the editable metadata form with a single **Cancel / Save Changes** action bar, searchable `<sm-manufacturer-picker>`, and locked **Tracking Mode** whenever units, bulk pools, or kits reference the model (saved live).
@@ -206,23 +206,25 @@ npm run build:app && npm run docs:cujs
 
 ## CUJ-11 — Taxonomy CRUD, Insurance Valuation & AI Enrichment Review (`/taxonomy`, `/valuation`, `/enrichment`)
 
-1. **Taxonomy → Categories** displays `New category name`, spec schema bindings, humanized `Serialized` / `Bulk` / `Consumable` default tracking modes, singular/plural model counts (`1 model`), and inline create/edit/delete controls.
+1. **Taxonomy → Categories** displays `New category name`, spec schema bindings, humanized `Serialized` / `Bulk` / `Consumable` default tracking modes, configured default port count badges (`1 default port`), singular/plural model counts (`1 model`), and inline create/edit/delete controls. Clicking **Edit** on a non-cable category opens **Edit Category** with editable **Default Physical I/O Ports** (`<sm-port-list-editor>` + **Load schema defaults**) that automatically seed onto newly created models in that category without modifying existing models.
 2. **Taxonomy → Locations** supports creating/editing **Parent Location**, displays hierarchical parent/child indentation (`↳ Cable Bin A` under `Main Warehouse`), and executes **Merge & Delete** live — displaying the count of moved units, bulk pools, and sub-locations and safely reparenting child locations before deleting the old location.
 3. **Taxonomy → Connector Types** provides search & family filtering, humanized `Male`/`Female` genders, an inline `warn` compatibility legend, and an **Edit Connector** modal (`trs-6.35-m`) powered by `<sm-connector-multi-picker>`.
 4. **Insurance & Valuation** displays updated post-write-off totals, right-aligned financials with a **Total** footer row, and an inline **Missing Cost Audit** table listing every unpriced unit/model with direct clickable links matching the KPI count 100%.
-5. **AI Enrichment Review Queue** provides a Select-All checkbox, formats null values as `—`, formats weights/currency cleanly, resolves connector IDs (`XLR 3-pin Male (xlr-3m)`), submits **Approve Selected (1 of 2)** live on Shure SM58, and confirms **Reject** via a single `<sm-confirm-dialog>` on Allen & Heath SQ-5.
+5. **AI Enrichment Review Queue** provides a Select-All checkbox, formats null values as `—`, formats weights/currency and **Physical I/O Ports** diffs cleanly (`1× Output · Mic Out · XLR 3-pin Male (xlr-3m)`), submits **Approve Selected (1 of 2)** live on Shure SM58, and confirms **Reject** via a single `<sm-confirm-dialog>` on Allen & Heath SQ-5.
 
 ![CUJ-11a Taxonomy Categories](images/cuj11-taxonomy-categories.png)
 
-![CUJ-11b Taxonomy Location Hierarchy & Merge/Delete Modal](images/cuj11-taxonomy-location-merge.png)
+![CUJ-11b Taxonomy Edit Category & Default Physical I/O Ports](images/cuj11-taxonomy-category-edit.png)
 
-![CUJ-11c Taxonomy Connector Types](images/cuj11-taxonomy-connectors.png)
+![CUJ-11c Taxonomy Location Hierarchy & Merge/Delete Modal](images/cuj11-taxonomy-location-merge.png)
 
-![CUJ-11d Taxonomy Edit Connector Modal (trs-6.35-m)](images/cuj11-taxonomy-connector-edit.png)
+![CUJ-11d Taxonomy Connector Types](images/cuj11-taxonomy-connectors.png)
 
-![CUJ-11e Insurance & Valuation](images/cuj11-valuation.png)
+![CUJ-11e Taxonomy Edit Connector Modal (trs-6.35-m)](images/cuj11-taxonomy-connector-edit.png)
 
-![CUJ-11f AI Enrichment Review Queue (Partial Selection)](images/cuj11-enrichment.png)
+![CUJ-11f Insurance & Valuation](images/cuj11-valuation.png)
+
+![CUJ-11g AI Enrichment Review Queue (Partial Selection)](images/cuj11-enrichment.png)
 
 ---
 
