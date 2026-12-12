@@ -3,10 +3,9 @@
 
 /**
  * Request authentication resolver (30-day sliding session cookie + scoped Bearer
- * tokens), authorization guard (`requireAuth`), and activity log writer.
+ * tokens), authorization guard (`requireAuth` / `requireAuthMiddleware`), and activity log writer.
  */
 
-import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   createId,
   normalizeInstant,
@@ -23,23 +22,21 @@ import {
   SESSION_TTL_MS,
   validateCsrfForCookieMutation,
 } from '../auth/security.js';
-import type { ServerConfig } from '../config.js';
 import type { DatabaseAdapter } from '../db/adapter.js';
-import { HttpError, type RequestContext } from './router.js';
+import { HttpError, type AppContext, type AppMiddleware } from './router.js';
 
 /**
  * Resolves the authenticated principal from `Authorization: Bearer <token>` or
  * session cookie, refreshing active sliding sessions when older than 1 hour.
  */
 export function resolveRequestPrincipal(
-  req: IncomingMessage,
-  res: ServerResponse,
-  db: DatabaseAdapter,
-  config: ServerConfig,
+  c: AppContext,
   nowMs: number = Date.now(),
 ): AuthPrincipal | null {
+  const db = c.get('db');
+  const config = c.get('config');
   const nowIso = new Date(nowMs).toISOString();
-  const authHeader = req.headers.authorization;
+  const authHeader = c.req.header('authorization');
 
   if (authHeader && authHeader.startsWith('Bearer ')) {
     const rawToken = authHeader.slice(7).trim();
@@ -80,7 +77,7 @@ export function resolveRequestPrincipal(
   }
 
   const cookieName = getSessionCookieName(config.isHttpsOrigin);
-  const cookies = parseCookies(req.headers.cookie);
+  const cookies = parseCookies(c.req.header('cookie'));
   const rawSession = cookies.get(cookieName);
   if (!rawSession) return null;
 
@@ -113,7 +110,9 @@ export function resolveRequestPrincipal(
       newExpires,
       row.session_id,
     );
-    res.setHeader('Set-Cookie', buildSessionSetCookie(rawSession, config.isHttpsOrigin));
+    c.header('Set-Cookie', buildSessionSetCookie(rawSession, config.isHttpsOrigin), {
+      append: true,
+    });
   }
 
   return {
@@ -131,20 +130,38 @@ export function resolveRequestPrincipal(
  * Ensures the request is authenticated, passes CSRF checks (for cookie mutations),
  * and is authorized for `action` via the central `authorize(action, principal)` matrix.
  */
-export function requireAuth(ctx: RequestContext, action?: AuthAction): AuthPrincipal {
-  if (!ctx.principal) {
+export function requireAuth(c: AppContext, action?: AuthAction): AuthPrincipal {
+  const principal = c.get('principal');
+  if (!principal) {
     throw new HttpError(401, 'unauthorized', 'Authentication required.');
   }
-  if (ctx.principal.authKind === 'session') {
-    const csrf = validateCsrfForCookieMutation(ctx.req, ctx.config.publicOrigin);
+  if (principal.authKind === 'session') {
+    const csrf = validateCsrfForCookieMutation(
+      {
+        method: c.req.method,
+        headers: {
+          origin: c.req.header('origin'),
+          'x-stagemanifest-request': c.req.header('x-stagemanifest-request'),
+        },
+      },
+      c.get('config').publicOrigin,
+    );
     if (!csrf.ok) {
       throw new HttpError(403, 'csrf_failed', csrf.reason ?? 'CSRF validation failed.');
     }
   }
-  if (action && !authorize(action, ctx.principal)) {
+  if (action && !authorize(action, principal)) {
     throw new HttpError(403, 'forbidden', `Insufficient permissions for action "${action}".`);
   }
-  return ctx.principal;
+  return principal;
+}
+
+/** Declarative Hono middleware enforcing authentication, CSRF, and RBAC `action`. */
+export function requireAuthMiddleware(action?: AuthAction): AppMiddleware {
+  return async (c, next) => {
+    requireAuth(c, action);
+    await next();
+  };
 }
 
 /** Writes an audit entry to `activity_logs`, keeping cost diffs in `sensitive_details_json`. */

@@ -6,7 +6,6 @@
  * `__Host-sm_session` cookie helpers, and dual `(IP, email)` + per-email login backoff.
  */
 
-import type { IncomingMessage } from 'node:http';
 import { BlockList, isIP } from 'node:net';
 import type { ServerConfig } from '../config.js';
 
@@ -53,7 +52,10 @@ function normalizeRemoteIp(raw: string | undefined): string {
  * `req.socket.remoteAddress` matches `trustedProxyMatcher` (defence in depth, `P6`).
  */
 export function resolveClientIp(
-  req: Pick<IncomingMessage, 'headers' | 'socket'>,
+  req: {
+    readonly headers: Readonly<Record<string, string | string[] | undefined>>;
+    readonly socket?: { readonly remoteAddress?: string } | null;
+  },
   config: Pick<ServerConfig, 'clientIpHeader' | 'trustedProxyCidrs'>,
   trustedProxyMatcher: BlockList,
   onUntrustedHeader?: (remoteIp: string, headerName: string) => void,
@@ -120,14 +122,18 @@ export function parseCookies(cookieHeader: string | undefined): Map<string, stri
  * requires `Origin` matching `publicOrigin` AND custom header `X-StageManifest-Request: 1`.
  */
 export function validateCsrfForCookieMutation(
-  req: Pick<IncomingMessage, 'headers' | 'method'>,
+  req: {
+    readonly method?: string;
+    readonly headers: Readonly<Record<string, string | string[] | undefined>>;
+  },
   publicOrigin: string,
 ): { readonly ok: boolean; readonly reason?: string } {
   const method = (req.method ?? 'GET').toUpperCase();
   if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') {
     return { ok: true };
   }
-  const origin = req.headers.origin;
+  const rawOrigin = req.headers.origin;
+  const origin = Array.isArray(rawOrigin) ? rawOrigin[0] : rawOrigin;
   if (!origin || origin.replace(/\/+$/, '') !== publicOrigin) {
     return { ok: false, reason: 'Missing or mismatched Origin header.' };
   }

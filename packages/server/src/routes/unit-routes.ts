@@ -13,7 +13,7 @@ import {
   validateParentAssignment,
 } from '@stagemanifest/core';
 import { authorize, canViewCosts } from '../auth/permissions.js';
-import { recordActivity, requireAuth } from '../http/auth-context.js';
+import { recordActivity, requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
 import {
   mapAssetUnitRow,
   mapAttachmentRow,
@@ -28,31 +28,31 @@ import {
   type LocationRow,
   type UnitIssueRow,
 } from '../http/mappers.js';
-import { HttpError, sendJson, sendNoContent, type Router } from '../http/router.js';
+import { HttpError, type AppHono } from '../http/router.js';
 import { CreateUnitSchema, PatchUnitSchema } from '../http/schemas-catalog.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 
-/** Registers `/api/units*` routes on `router`. */
-export function registerUnitRoutes(router: Router): void {
-  router.get('/api/units/next-tag', (ctx) => {
-    requireAuth(ctx, 'catalog:read');
-    const tags = ctx.db
+/** Registers `/api/units*` routes on `app`. */
+export function registerUnitRoutes(app: AppHono): void {
+  app.get('/api/units/next-tag', requireAuthMiddleware('catalog:read'), (c) => {
+    const tags = c
+      .get('db')
       .all<{ asset_tag: string }>('SELECT asset_tag FROM asset_units')
       .map((r) => r.asset_tag);
-    sendJson(ctx.res, 200, { nextAssetTag: allocateNextAssetTag(tags) });
+    return c.json({ nextAssetTag: allocateNextAssetTag(tags) }, 200);
   });
 
-  router.get('/api/units', (ctx) => {
-    const principal = requireAuth(ctx, 'catalog:read');
+  app.get('/api/units', (c) => {
+    const principal = requireAuth(c, 'catalog:read');
+    const db = c.get('db');
     const includeCosts = canViewCosts(principal);
-    const params = ctx.url.searchParams;
-    const modelId = params.get('modelId');
-    const status = params.get('status');
-    const parentUnitId = params.get('parentUnitId');
-    const locationId = params.get('locationId');
-    const q = (params.get('q') ?? '').trim().toLowerCase();
+    const modelId = c.req.query('modelId') ?? null;
+    const status = c.req.query('status') ?? null;
+    const parentUnitId = c.req.query('parentUnitId') ?? null;
+    const locationId = c.req.query('locationId') ?? null;
+    const q = (c.req.query('q') ?? '').trim().toLowerCase();
 
-    const allRows = ctx.db
+    const allRows = db
       .all<AssetUnitRow>('SELECT * FROM asset_units ORDER BY asset_tag ASC')
       .map((r) => mapAssetUnitRow(r, includeCosts));
     const unitsById = new Map(allRows.map((u) => [u.id, u]));
@@ -79,38 +79,40 @@ export function registerUnitRoutes(router: Router): void {
           (u.serial?.toLowerCase().includes(q) ?? false),
       );
     }
-    sendJson(ctx.res, 200, { units: rows });
+    return c.json({ units: rows }, 200);
   });
 
-  router.get('/api/units/:id', (ctx) => {
-    const principal = requireAuth(ctx, 'catalog:read');
+  app.get('/api/units/:id', (c) => {
+    const principal = requireAuth(c, 'catalog:read');
+    const db = c.get('db');
+    const idParam = c.req.param('id');
     const includeCosts = canViewCosts(principal);
-    const row = ctx.db.get<AssetUnitRow>(
+    const row = db.get<AssetUnitRow>(
       'SELECT * FROM asset_units WHERE id = ? OR asset_tag = ?',
-      ctx.params.id,
-      ctx.params.id,
+      idParam,
+      idParam,
     );
     if (!row) throw new HttpError(404, 'not_found', 'Unit not found.');
     const unit = mapAssetUnitRow(row, includeCosts);
 
-    const allUnits = ctx.db
+    const allUnits = db
       .all<AssetUnitRow>('SELECT * FROM asset_units')
       .map((r) => mapAssetUnitRow(r, includeCosts));
-    const events = ctx.db.all<EventRow>('SELECT * FROM events').map(mapEventRow);
-    const assignments = ctx.db
+    const events = db.all<EventRow>('SELECT * FROM events').map(mapEventRow);
+    const assignments = db
       .all<EventUnitAssignmentRow>(
         'SELECT * FROM event_unit_assignments WHERE unit_id = ?',
         unit.id,
       )
       .map(mapEventUnitAssignmentRow);
-    const issues = ctx.db
+    const issues = db
       .all<UnitIssueRow>(
         'SELECT * FROM unit_issues WHERE unit_id = ? ORDER BY created_at DESC',
         unit.id,
       )
       .map(mapUnitIssueRow);
     const canViewImportDumps = authorize('admin:manage', principal);
-    const attachments = ctx.db
+    const attachments = db
       .all<AttachmentRow>(
         "SELECT * FROM attachments WHERE entity_type = 'unit' AND entity_id = ? ORDER BY created_at DESC",
         unit.id,
@@ -123,7 +125,7 @@ export function registerUnitRoutes(router: Router): void {
       .map(mapAttachmentRow);
     const children = allUnits.filter((u) => u.parentUnitId === unit.id);
 
-    const locations = ctx.db.all<LocationRow>('SELECT * FROM locations').map(mapLocationRow);
+    const locations = db.all<LocationRow>('SELECT * FROM locations').map(mapLocationRow);
     const locationState = deriveUnitLocation(unit, {
       unitsById: new Map(allUnits.map((u) => [u.id, u])),
       locationsById: new Map(locations.map((l) => [l.id, l])),
@@ -131,28 +133,22 @@ export function registerUnitRoutes(router: Router): void {
       assignments,
     });
 
-    sendJson(ctx.res, 200, {
-      unit,
-      locationState,
-      children,
-      issues,
-      attachments,
-      assignments,
-    });
+    return c.json({ unit, locationState, children, issues, attachments, assignments }, 200);
   });
 
-  router.post('/api/units', async (ctx) => {
-    const principal = requireAuth(ctx, 'catalog:write');
-    const body = await readValidatedJsonBody(ctx.req, CreateUnitSchema);
+  app.post('/api/units', async (c) => {
+    const principal = requireAuth(c, 'catalog:write');
+    const db = c.get('db');
+    const body = await readValidatedJsonBody(c, CreateUnitSchema);
     const parentUnitId = body.parentUnitId ?? null;
     const mountKind = parentUnitId ? (body.mountKind ?? 'stored') : null;
 
     const id = createId();
     const now = new Date().toISOString();
 
-    const created = ctx.db.transaction(() => {
+    const created = db.transaction(() => {
       if (parentUnitId) {
-        const allUnits = ctx.db
+        const allUnits = db
           .all<AssetUnitRow>('SELECT * FROM asset_units')
           .map((r) => mapAssetUnitRow(r, false));
         const unitMap = new Map(allUnits.map((u) => [u.id, u]));
@@ -166,19 +162,19 @@ export function registerUnitRoutes(router: Router): void {
         }
       }
 
-      const existingTags = ctx.db
+      const existingTags = db
         .all<{ asset_tag: string }>('SELECT asset_tag FROM asset_units')
         .map((r) => r.asset_tag);
       const assetTag = body.assetTag?.trim() || allocateNextAssetTag(existingTags);
 
-      ctx.db.run(
+      db.run(
         `INSERT INTO asset_units (
            id, model_id, asset_tag, name, serial, order_number, parent_unit_id, mount_kind,
            home_location_id, purchase_cost_cents, purchase_date, supplier_id, warranty_months,
            weight_grams_override, spec_overrides_json, status, notes, created_at, updated_at
          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id,
-        body.modelId!,
+        body.modelId,
         assetTag,
         body.name ?? null,
         body.serial ?? null,
@@ -198,7 +194,7 @@ export function registerUnitRoutes(router: Router): void {
         now,
       );
 
-      recordActivity(ctx.db, {
+      recordActivity(db, {
         entityType: 'unit',
         entityId: id,
         action: 'created',
@@ -206,21 +202,22 @@ export function registerUnitRoutes(router: Router): void {
         summary: `Created unit ${assetTag}`,
       });
 
-      return ctx.db.get<AssetUnitRow>('SELECT * FROM asset_units WHERE id = ?', id)!;
+      return db.get<AssetUnitRow>('SELECT * FROM asset_units WHERE id = ?', id)!;
     });
 
-    sendJson(ctx.res, 201, { unit: mapAssetUnitRow(created, canViewCosts(principal)) });
+    return c.json({ unit: mapAssetUnitRow(created, canViewCosts(principal)) }, 201);
   });
 
-  router.patch('/api/units/:id', async (ctx) => {
-    const principal = requireAuth(ctx, 'catalog:write');
-    const existing = ctx.db.get<AssetUnitRow>(
+  app.patch('/api/units/:id', async (c) => {
+    const principal = requireAuth(c, 'catalog:write');
+    const db = c.get('db');
+    const existing = db.get<AssetUnitRow>(
       'SELECT * FROM asset_units WHERE id = ?',
-      ctx.params.id,
+      c.req.param('id'),
     );
     if (!existing) throw new HttpError(404, 'not_found', 'Unit not found.');
 
-    const body = await readValidatedJsonBody(ctx.req, PatchUnitSchema);
+    const body = await readValidatedJsonBody(c, PatchUnitSchema);
     const nextParentId =
       body.parentUnitId !== undefined ? body.parentUnitId : existing.parent_unit_id;
     const nextMountKind =
@@ -231,7 +228,7 @@ export function registerUnitRoutes(router: Router): void {
           : (existing.mount_kind ?? 'stored');
 
     if (nextParentId !== null && nextParentId !== existing.parent_unit_id) {
-      const allUnits = ctx.db
+      const allUnits = db
         .all<AssetUnitRow>('SELECT * FROM asset_units')
         .map((r) => mapAssetUnitRow(r, false));
       const unitMap = new Map(allUnits.map((u) => [u.id, u]));
@@ -248,7 +245,7 @@ export function registerUnitRoutes(router: Router): void {
     const nextCost =
       body.purchaseCostCents !== undefined ? body.purchaseCostCents : existing.purchase_cost_cents;
 
-    ctx.db.run(
+    db.run(
       `UPDATE asset_units SET
          asset_tag = ?, name = ?, serial = ?, order_number = ?,
          parent_unit_id = ?, mount_kind = ?, home_location_id = ?,
@@ -283,7 +280,7 @@ export function registerUnitRoutes(router: Router): void {
       existing.id,
     );
 
-    recordActivity(ctx.db, {
+    recordActivity(db, {
       entityType: 'unit',
       entityId: existing.id,
       action: 'updated',
@@ -295,37 +292,34 @@ export function registerUnitRoutes(router: Router): void {
           : null,
     });
 
-    const updated = ctx.db.get<AssetUnitRow>(
-      'SELECT * FROM asset_units WHERE id = ?',
-      existing.id,
-    )!;
-    sendJson(ctx.res, 200, { unit: mapAssetUnitRow(updated, canViewCosts(principal)) });
+    const updated = db.get<AssetUnitRow>('SELECT * FROM asset_units WHERE id = ?', existing.id)!;
+    return c.json({ unit: mapAssetUnitRow(updated, canViewCosts(principal)) }, 200);
   });
 
-  router.delete('/api/units/:id', (ctx) => {
-    requireAuth(ctx, 'catalog:write');
-    const existing = ctx.db.get<AssetUnitRow>(
+  app.delete('/api/units/:id', requireAuthMiddleware('catalog:write'), (c) => {
+    const db = c.get('db');
+    const existing = db.get<AssetUnitRow>(
       'SELECT * FROM asset_units WHERE id = ?',
-      ctx.params.id,
+      c.req.param('id'),
     );
     if (!existing) throw new HttpError(404, 'not_found', 'Unit not found.');
-    const children = ctx.db.get<{ c: number }>(
+    const children = db.get<{ c: number }>(
       'SELECT COUNT(*) AS c FROM asset_units WHERE parent_unit_id = ?',
       existing.id,
     );
-    const assigned = ctx.db.get<{ c: number }>(
+    const assigned = db.get<{ c: number }>(
       'SELECT COUNT(*) AS c FROM event_unit_assignments WHERE unit_id = ?',
       existing.id,
     );
-    const bulkPools = ctx.db.get<{ c: number }>(
+    const bulkPools = db.get<{ c: number }>(
       'SELECT COUNT(*) AS c FROM bulk_stock WHERE container_unit_id = ?',
       existing.id,
     );
-    const kitPins = ctx.db.get<{ c: number }>(
+    const kitPins = db.get<{ c: number }>(
       'SELECT COUNT(*) AS c FROM kit_items WHERE pinned_unit_id = ?',
       existing.id,
     );
-    const overrides = ctx.db.get<{ c: number }>(
+    const overrides = db.get<{ c: number }>(
       'SELECT COUNT(*) AS c FROM event_container_overrides WHERE target_unit_id = ? OR replacement_unit_id = ?',
       existing.id,
       existing.id,
@@ -343,13 +337,10 @@ export function registerUnitRoutes(router: Router): void {
         'Unit is referenced by child units, bulk stock, kits, or events; retire it instead.',
       );
     }
-    ctx.db.transaction(() => {
-      ctx.db.run(
-        "DELETE FROM attachments WHERE entity_type = 'unit' AND entity_id = ?",
-        existing.id,
-      );
-      ctx.db.run('DELETE FROM asset_units WHERE id = ?', existing.id);
+    db.transaction(() => {
+      db.run("DELETE FROM attachments WHERE entity_type = 'unit' AND entity_id = ?", existing.id);
+      db.run('DELETE FROM asset_units WHERE id = ?', existing.id);
     });
-    sendNoContent(ctx.res);
+    return c.body(null, 204);
   });
 }

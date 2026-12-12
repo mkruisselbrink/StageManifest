@@ -7,7 +7,7 @@
  */
 
 import { createId, slugify } from '@stagemanifest/core';
-import { recordActivity, requireAuth } from '../http/auth-context.js';
+import { recordActivity, requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
 import {
   mapBulkStockRow,
   mapKitItemRow,
@@ -16,7 +16,7 @@ import {
   type KitItemRow,
   type KitRow,
 } from '../http/mappers.js';
-import { HttpError, sendJson, sendNoContent, type Router } from '../http/router.js';
+import { HttpError, type AppHono } from '../http/router.js';
 import {
   CreateKitSchema,
   MergeBulkStockSchema,
@@ -29,19 +29,23 @@ import { registerIssueAndAttachmentRoutes } from './issue-attachment-routes.js';
 import { mergeBulkStockRows } from './taxonomy-routes.js';
 
 /** Registers bulk-stock, kits, issues, activity, attachments, and legacy Snipe-IT redirect routes. */
-export function registerStockKitIssueRoutes(router: Router): void {
-  router.get('/api/bulk-stock', (ctx) => {
-    requireAuth(ctx, 'catalog:read');
-    const modelId = ctx.url.searchParams.get('modelId');
+export function registerStockKitIssueRoutes(app: AppHono): void {
+  const canRead = requireAuthMiddleware('catalog:read');
+  const canWrite = requireAuthMiddleware('catalog:write');
+
+  app.get('/api/bulk-stock', canRead, (c) => {
+    const db = c.get('db');
+    const modelId = c.req.query('modelId') ?? null;
     const rows = modelId
-      ? ctx.db.all<BulkStockRow>('SELECT * FROM bulk_stock WHERE model_id = ?', modelId)
-      : ctx.db.all<BulkStockRow>('SELECT * FROM bulk_stock');
-    sendJson(ctx.res, 200, { bulkStock: rows.map(mapBulkStockRow) });
+      ? db.all<BulkStockRow>('SELECT * FROM bulk_stock WHERE model_id = ?', modelId)
+      : db.all<BulkStockRow>('SELECT * FROM bulk_stock');
+    return c.json({ bulkStock: rows.map(mapBulkStockRow) }, 200);
   });
 
-  router.put('/api/bulk-stock', async (ctx) => {
-    const principal = requireAuth(ctx, 'catalog:write');
-    const body = await readValidatedJsonBody(ctx.req, UpsertBulkStockSchema);
+  app.put('/api/bulk-stock', async (c) => {
+    const principal = requireAuth(c, 'catalog:write');
+    const db = c.get('db');
+    const body = await readValidatedJsonBody(c, UpsertBulkStockSchema);
     const locationId = body.locationId ?? null;
     const containerUnitId = body.containerUnitId ?? null;
     if (locationId && containerUnitId) {
@@ -53,25 +57,25 @@ export function registerStockKitIssueRoutes(router: Router): void {
     }
     const now = new Date().toISOString();
     const existing = locationId
-      ? ctx.db.get<BulkStockRow>(
+      ? db.get<BulkStockRow>(
           'SELECT * FROM bulk_stock WHERE model_id = ? AND location_id = ?',
           body.modelId,
           locationId,
         )
       : containerUnitId
-        ? ctx.db.get<BulkStockRow>(
+        ? db.get<BulkStockRow>(
             'SELECT * FROM bulk_stock WHERE model_id = ? AND container_unit_id = ?',
             body.modelId,
             containerUnitId,
           )
-        : ctx.db.get<BulkStockRow>(
+        : db.get<BulkStockRow>(
             'SELECT * FROM bulk_stock WHERE model_id = ? AND location_id IS NULL AND container_unit_id IS NULL',
             body.modelId,
           );
 
     const id = existing?.id ?? createId();
     if (existing) {
-      ctx.db.run(
+      db.run(
         'UPDATE bulk_stock SET quantity = ?, notes = ?, updated_at = ? WHERE id = ?',
         Math.trunc(body.quantity),
         body.notes ?? existing.notes,
@@ -79,7 +83,7 @@ export function registerStockKitIssueRoutes(router: Router): void {
         existing.id,
       );
     } else {
-      ctx.db.run(
+      db.run(
         `INSERT INTO bulk_stock (id, model_id, location_id, container_unit_id, quantity, notes, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
         id,
@@ -92,7 +96,7 @@ export function registerStockKitIssueRoutes(router: Router): void {
       );
     }
 
-    recordActivity(ctx.db, {
+    recordActivity(db, {
       entityType: 'bulk_stock',
       entityId: id,
       action: 'updated',
@@ -101,13 +105,14 @@ export function registerStockKitIssueRoutes(router: Router): void {
       details: { modelId: body.modelId, quantity: Math.trunc(body.quantity) },
     });
 
-    const row = ctx.db.get<BulkStockRow>('SELECT * FROM bulk_stock WHERE id = ?', id)!;
-    sendJson(ctx.res, 200, { bulkStock: mapBulkStockRow(row) });
+    const row = db.get<BulkStockRow>('SELECT * FROM bulk_stock WHERE id = ?', id)!;
+    return c.json({ bulkStock: mapBulkStockRow(row) }, 200);
   });
 
-  router.post('/api/bulk-stock/transfer', async (ctx) => {
-    const principal = requireAuth(ctx, 'catalog:write');
-    const body = await readValidatedJsonBody(ctx.req, TransferBulkStockSchema);
+  app.post('/api/bulk-stock/transfer', async (c) => {
+    const principal = requireAuth(c, 'catalog:write');
+    const db = c.get('db');
+    const body = await readValidatedJsonBody(c, TransferBulkStockSchema);
     const targetLoc = body.targetLocationId ?? null;
     const targetContainer = body.targetContainerUnitId ?? null;
     if (targetLoc && targetContainer) {
@@ -118,13 +123,13 @@ export function registerStockKitIssueRoutes(router: Router): void {
       );
     }
 
-    const result = ctx.db.transaction(() => {
-      const src = ctx.db.get<BulkStockRow>(
+    const result = db.transaction(() => {
+      const src = db.get<BulkStockRow>(
         'SELECT * FROM bulk_stock WHERE id = ?',
-        body.sourceBulkStockId!,
+        body.sourceBulkStockId,
       );
       if (!src) throw new HttpError(404, 'not_found', 'Source bulk stock not found.');
-      const qty = Math.trunc(body.quantity!);
+      const qty = Math.trunc(body.quantity);
       if (src.quantity < qty) {
         throw new HttpError(
           409,
@@ -133,38 +138,38 @@ export function registerStockKitIssueRoutes(router: Router): void {
         );
       }
       const now = new Date().toISOString();
-      ctx.db.run(
+      db.run(
         'UPDATE bulk_stock SET quantity = quantity - ?, updated_at = ? WHERE id = ?',
         qty,
         now,
         src.id,
       );
       const dst = targetLoc
-        ? ctx.db.get<BulkStockRow>(
+        ? db.get<BulkStockRow>(
             'SELECT * FROM bulk_stock WHERE model_id = ? AND location_id = ?',
             src.model_id,
             targetLoc,
           )
         : targetContainer
-          ? ctx.db.get<BulkStockRow>(
+          ? db.get<BulkStockRow>(
               'SELECT * FROM bulk_stock WHERE model_id = ? AND container_unit_id = ?',
               src.model_id,
               targetContainer,
             )
-          : ctx.db.get<BulkStockRow>(
+          : db.get<BulkStockRow>(
               'SELECT * FROM bulk_stock WHERE model_id = ? AND location_id IS NULL AND container_unit_id IS NULL',
               src.model_id,
             );
       const dstId = dst?.id ?? createId();
       if (dst) {
-        ctx.db.run(
+        db.run(
           'UPDATE bulk_stock SET quantity = quantity + ?, updated_at = ? WHERE id = ?',
           qty,
           now,
           dst.id,
         );
       } else {
-        ctx.db.run(
+        db.run(
           `INSERT INTO bulk_stock (id, model_id, location_id, container_unit_id, quantity, notes, updated_at)
            VALUES (?, ?, ?, ?, ?, '', ?)`,
           dstId,
@@ -175,7 +180,7 @@ export function registerStockKitIssueRoutes(router: Router): void {
           now,
         );
       }
-      recordActivity(ctx.db, {
+      recordActivity(db, {
         entityType: 'bulk_stock',
         entityId: dstId,
         action: 'transferred',
@@ -185,23 +190,24 @@ export function registerStockKitIssueRoutes(router: Router): void {
       });
       return {
         source: mapBulkStockRow(
-          ctx.db.get<BulkStockRow>('SELECT * FROM bulk_stock WHERE id = ?', src.id)!,
+          db.get<BulkStockRow>('SELECT * FROM bulk_stock WHERE id = ?', src.id)!,
         ),
         target: mapBulkStockRow(
-          ctx.db.get<BulkStockRow>('SELECT * FROM bulk_stock WHERE id = ?', dstId)!,
+          db.get<BulkStockRow>('SELECT * FROM bulk_stock WHERE id = ?', dstId)!,
         ),
       };
     });
 
-    sendJson(ctx.res, 200, result);
+    return c.json(result, 200);
   });
 
-  router.post('/api/bulk-stock/merge', async (ctx) => {
-    const principal = requireAuth(ctx, 'catalog:write');
-    const body = await readValidatedJsonBody(ctx.req, MergeBulkStockSchema);
-    const merged = ctx.db.transaction(() => {
-      const row = mergeBulkStockRows(ctx.db, body.sourceBulkStockId, body.targetBulkStockId);
-      recordActivity(ctx.db, {
+  app.post('/api/bulk-stock/merge', async (c) => {
+    const principal = requireAuth(c, 'catalog:write');
+    const db = c.get('db');
+    const body = await readValidatedJsonBody(c, MergeBulkStockSchema);
+    const merged = db.transaction(() => {
+      const row = mergeBulkStockRows(db, body.sourceBulkStockId, body.targetBulkStockId);
+      recordActivity(db, {
         entityType: 'bulk_stock',
         entityId: row.id,
         action: 'merged',
@@ -210,36 +216,37 @@ export function registerStockKitIssueRoutes(router: Router): void {
       });
       return mapBulkStockRow(row);
     });
-    sendJson(ctx.res, 200, { bulkStock: merged });
+    return c.json({ bulkStock: merged }, 200);
   });
 
-  router.get('/api/kits', (ctx) => {
-    requireAuth(ctx, 'catalog:read');
-    const kits = ctx.db.all<KitRow>('SELECT * FROM kits ORDER BY name ASC').map(mapKitRow);
-    const items = ctx.db.all<KitItemRow>('SELECT * FROM kit_items').map(mapKitItemRow);
-    sendJson(ctx.res, 200, { kits, kitItems: items });
+  app.get('/api/kits', canRead, (c) => {
+    const db = c.get('db');
+    const kits = db.all<KitRow>('SELECT * FROM kits ORDER BY name ASC').map(mapKitRow);
+    const items = db.all<KitItemRow>('SELECT * FROM kit_items').map(mapKitItemRow);
+    return c.json({ kits, kitItems: items }, 200);
   });
 
-  router.get('/api/kits/:id', (ctx) => {
-    requireAuth(ctx, 'catalog:read');
-    const kit = ctx.db.get<KitRow>('SELECT * FROM kits WHERE id = ?', ctx.params.id);
+  app.get('/api/kits/:id', canRead, (c) => {
+    const db = c.get('db');
+    const kit = db.get<KitRow>('SELECT * FROM kits WHERE id = ?', c.req.param('id'));
     if (!kit) throw new HttpError(404, 'not_found', 'Kit not found.');
-    const items = ctx.db
+    const items = db
       .all<KitItemRow>('SELECT * FROM kit_items WHERE kit_id = ?', kit.id)
       .map(mapKitItemRow);
-    sendJson(ctx.res, 200, { kit: mapKitRow(kit), items });
+    return c.json({ kit: mapKitRow(kit), items }, 200);
   });
 
-  router.post('/api/kits', async (ctx) => {
-    const principal = requireAuth(ctx, 'catalog:write');
-    const body = await readValidatedJsonBody(ctx.req, CreateKitSchema);
+  app.post('/api/kits', async (c) => {
+    const principal = requireAuth(c, 'catalog:write');
+    const db = c.get('db');
+    const body = await readValidatedJsonBody(c, CreateKitSchema);
     const name = body.name;
     const id = createId();
     const now = new Date().toISOString();
     const slug = (body.slug ?? `${slugify(name, 'kit')}-${id.slice(-6)}`).trim();
 
-    ctx.db.transaction(() => {
-      ctx.db.run(
+    db.transaction(() => {
+      db.run(
         `INSERT INTO kits (id, slug, name, description, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?)`,
         id,
@@ -252,7 +259,7 @@ export function registerStockKitIssueRoutes(router: Router): void {
       for (const item of body.items) {
         const pinned = item.pinnedUnitId ?? null;
         const qty = pinned ? 1 : (item.quantity ?? 1);
-        ctx.db.run(
+        db.run(
           `INSERT INTO kit_items (id, kit_id, model_id, pinned_unit_id, quantity, notes)
            VALUES (?, ?, ?, ?, ?, ?)`,
           createId(),
@@ -263,7 +270,7 @@ export function registerStockKitIssueRoutes(router: Router): void {
           item.notes,
         );
       }
-      recordActivity(ctx.db, {
+      recordActivity(db, {
         entityType: 'kit',
         entityId: id,
         action: 'created',
@@ -272,21 +279,21 @@ export function registerStockKitIssueRoutes(router: Router): void {
       });
     });
 
-    const kit = mapKitRow(ctx.db.get<KitRow>('SELECT * FROM kits WHERE id = ?', id)!);
-    const items = ctx.db
+    const kit = mapKitRow(db.get<KitRow>('SELECT * FROM kits WHERE id = ?', id)!);
+    const items = db
       .all<KitItemRow>('SELECT * FROM kit_items WHERE kit_id = ?', id)
       .map(mapKitItemRow);
-    sendJson(ctx.res, 201, { kit, items });
+    return c.json({ kit, items }, 201);
   });
 
-  router.patch('/api/kits/:id', async (ctx) => {
-    requireAuth(ctx, 'catalog:write');
-    const existing = ctx.db.get<KitRow>('SELECT * FROM kits WHERE id = ?', ctx.params.id);
+  app.patch('/api/kits/:id', canWrite, async (c) => {
+    const db = c.get('db');
+    const existing = db.get<KitRow>('SELECT * FROM kits WHERE id = ?', c.req.param('id'));
     if (!existing) throw new HttpError(404, 'not_found', 'Kit not found.');
-    const body = await readValidatedJsonBody(ctx.req, PatchKitSchema);
+    const body = await readValidatedJsonBody(c, PatchKitSchema);
 
-    ctx.db.transaction(() => {
-      ctx.db.run(
+    db.transaction(() => {
+      db.run(
         'UPDATE kits SET name = ?, description = ?, updated_at = ? WHERE id = ?',
         body.name ?? existing.name,
         body.description !== undefined ? body.description : existing.description,
@@ -294,11 +301,11 @@ export function registerStockKitIssueRoutes(router: Router): void {
         existing.id,
       );
       if (body.items !== undefined) {
-        ctx.db.run('DELETE FROM kit_items WHERE kit_id = ?', existing.id);
+        db.run('DELETE FROM kit_items WHERE kit_id = ?', existing.id);
         for (const item of body.items) {
           const pinned = item.pinnedUnitId ?? null;
           const qty = pinned ? 1 : (item.quantity ?? 1);
-          ctx.db.run(
+          db.run(
             `INSERT INTO kit_items (id, kit_id, model_id, pinned_unit_id, quantity, notes)
              VALUES (?, ?, ?, ?, ?, ?)`,
             createId(),
@@ -312,19 +319,18 @@ export function registerStockKitIssueRoutes(router: Router): void {
       }
     });
 
-    const kit = mapKitRow(ctx.db.get<KitRow>('SELECT * FROM kits WHERE id = ?', existing.id)!);
-    const items = ctx.db
+    const kit = mapKitRow(db.get<KitRow>('SELECT * FROM kits WHERE id = ?', existing.id)!);
+    const items = db
       .all<KitItemRow>('SELECT * FROM kit_items WHERE kit_id = ?', existing.id)
       .map(mapKitItemRow);
-    sendJson(ctx.res, 200, { kit, items });
+    return c.json({ kit, items }, 200);
   });
 
-  router.delete('/api/kits/:id', (ctx) => {
-    requireAuth(ctx, 'catalog:write');
-    const res = ctx.db.run('DELETE FROM kits WHERE id = ?', ctx.params.id);
+  app.delete('/api/kits/:id', canWrite, (c) => {
+    const res = c.get('db').run('DELETE FROM kits WHERE id = ?', c.req.param('id'));
     if (res.changes === 0) throw new HttpError(404, 'not_found', 'Kit not found.');
-    sendNoContent(ctx.res);
+    return c.body(null, 204);
   });
 
-  registerIssueAndAttachmentRoutes(router);
+  registerIssueAndAttachmentRoutes(app);
 }

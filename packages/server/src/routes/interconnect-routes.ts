@@ -7,8 +7,8 @@
  */
 
 import type { ConnectorGender, ConnectorTypeRecord, SignalTypeRecord } from '@stagemanifest/core';
-import { requireAuth } from '../http/auth-context.js';
-import { HttpError, sendJson, sendNoContent, type Router } from '../http/router.js';
+import { requireAuthMiddleware } from '../http/auth-context.js';
+import { HttpError, type AppHono } from '../http/router.js';
 import {
   CreateConnectorTypeSchema,
   CreateSignalTypeSchema,
@@ -79,22 +79,24 @@ function normalizeId(raw: string): string {
 }
 
 /** Registers `/api/signal-types` and `/api/connector-types` CRUD endpoints. */
-export function registerInterconnectRoutes(router: Router): void {
-  router.get('/api/signal-types', (ctx) => {
-    requireAuth(ctx, 'catalog:read');
-    const rows = ctx.db.all<SignalTypeRow>(
-      'SELECT * FROM signal_types ORDER BY sort_order ASC, label ASC',
-    );
-    sendJson(ctx.res, 200, { signalTypes: rows.map(mapSignalTypeRow) });
+export function registerInterconnectRoutes(app: AppHono): void {
+  const canRead = requireAuthMiddleware('catalog:read');
+  const canWrite = requireAuthMiddleware('catalog:write');
+
+  app.get('/api/signal-types', canRead, (c) => {
+    const rows = c
+      .get('db')
+      .all<SignalTypeRow>('SELECT * FROM signal_types ORDER BY sort_order ASC, label ASC');
+    return c.json({ signalTypes: rows.map(mapSignalTypeRow) }, 200);
   });
 
-  router.post('/api/signal-types', async (ctx) => {
-    requireAuth(ctx, 'catalog:write');
-    const body = await readValidatedJsonBody(ctx.req, CreateSignalTypeSchema);
+  app.post('/api/signal-types', canWrite, async (c) => {
+    const db = c.get('db');
+    const body = await readValidatedJsonBody(c, CreateSignalTypeSchema);
     const label = body.label;
     const id = normalizeId(body.id || label);
     if (!id) throw new HttpError(400, 'invalid_input', 'Invalid signal type id.');
-    ctx.db.run(
+    db.run(
       `INSERT INTO signal_types (id, label, group_name, notes, sort_order, is_builtin)
        VALUES (?, ?, ?, ?, ?, 0)`,
       id,
@@ -103,19 +105,19 @@ export function registerInterconnectRoutes(router: Router): void {
       body.notes,
       body.sortOrder,
     );
-    const row = ctx.db.get<SignalTypeRow>('SELECT * FROM signal_types WHERE id = ?', id)!;
-    sendJson(ctx.res, 201, { signalType: mapSignalTypeRow(row) });
+    const row = db.get<SignalTypeRow>('SELECT * FROM signal_types WHERE id = ?', id)!;
+    return c.json({ signalType: mapSignalTypeRow(row) }, 201);
   });
 
-  router.patch('/api/signal-types/:id', async (ctx) => {
-    requireAuth(ctx, 'catalog:write');
-    const existing = ctx.db.get<SignalTypeRow>(
+  app.patch('/api/signal-types/:id', canWrite, async (c) => {
+    const db = c.get('db');
+    const existing = db.get<SignalTypeRow>(
       'SELECT * FROM signal_types WHERE id = ?',
-      ctx.params.id,
+      c.req.param('id'),
     );
     if (!existing) throw new HttpError(404, 'not_found', 'Signal type not found.');
-    const body = await readValidatedJsonBody(ctx.req, PatchSignalTypeSchema);
-    ctx.db.run(
+    const body = await readValidatedJsonBody(c, PatchSignalTypeSchema);
+    db.run(
       `UPDATE signal_types SET label = ?, group_name = ?, notes = ?, sort_order = ? WHERE id = ?`,
       body.label ?? existing.label,
       body.groupName ?? existing.group_name,
@@ -123,36 +125,31 @@ export function registerInterconnectRoutes(router: Router): void {
       body.sortOrder ?? existing.sort_order,
       existing.id,
     );
-    const updated = ctx.db.get<SignalTypeRow>(
-      'SELECT * FROM signal_types WHERE id = ?',
-      existing.id,
-    )!;
-    sendJson(ctx.res, 200, { signalType: mapSignalTypeRow(updated) });
+    const updated = db.get<SignalTypeRow>('SELECT * FROM signal_types WHERE id = ?', existing.id)!;
+    return c.json({ signalType: mapSignalTypeRow(updated) }, 200);
   });
 
-  router.delete('/api/signal-types/:id', (ctx) => {
-    requireAuth(ctx, 'catalog:write');
-    const res = ctx.db.run('DELETE FROM signal_types WHERE id = ?', ctx.params.id);
+  app.delete('/api/signal-types/:id', canWrite, (c) => {
+    const res = c.get('db').run('DELETE FROM signal_types WHERE id = ?', c.req.param('id'));
     if (res.changes === 0) throw new HttpError(404, 'not_found', 'Signal type not found.');
-    sendNoContent(ctx.res);
+    return c.body(null, 204);
   });
 
-  router.get('/api/connector-types', (ctx) => {
-    requireAuth(ctx, 'catalog:read');
-    const rows = ctx.db.all<ConnectorTypeRow>(
-      'SELECT * FROM connector_types ORDER BY sort_order ASC, label ASC',
-    );
-    sendJson(ctx.res, 200, { connectorTypes: rows.map(mapConnectorTypeRow) });
+  app.get('/api/connector-types', canRead, (c) => {
+    const rows = c
+      .get('db')
+      .all<ConnectorTypeRow>('SELECT * FROM connector_types ORDER BY sort_order ASC, label ASC');
+    return c.json({ connectorTypes: rows.map(mapConnectorTypeRow) }, 200);
   });
 
-  router.post('/api/connector-types', async (ctx) => {
-    requireAuth(ctx, 'catalog:write');
-    const body = await readValidatedJsonBody(ctx.req, CreateConnectorTypeSchema);
+  app.post('/api/connector-types', canWrite, async (c) => {
+    const db = c.get('db');
+    const body = await readValidatedJsonBody(c, CreateConnectorTypeSchema);
     const label = body.label;
     const gender = body.gender;
     const rawId = normalizeId(body.id || `${label}-${gender === 'male' ? 'm' : 'f'}`);
     if (!rawId) throw new HttpError(400, 'invalid_input', 'Invalid connector type id.');
-    ctx.db.run(
+    db.run(
       `INSERT INTO connector_types
        (id, label, family, gender, mates_with_json, warn_mates_with_json, sort_order, is_builtin)
        VALUES (?, ?, ?, ?, ?, ?, ?, 0)`,
@@ -164,19 +161,19 @@ export function registerInterconnectRoutes(router: Router): void {
       JSON.stringify(body.warnMatesWith),
       body.sortOrder,
     );
-    const row = ctx.db.get<ConnectorTypeRow>('SELECT * FROM connector_types WHERE id = ?', rawId)!;
-    sendJson(ctx.res, 201, { connectorType: mapConnectorTypeRow(row) });
+    const row = db.get<ConnectorTypeRow>('SELECT * FROM connector_types WHERE id = ?', rawId)!;
+    return c.json({ connectorType: mapConnectorTypeRow(row) }, 201);
   });
 
-  router.patch('/api/connector-types/:id', async (ctx) => {
-    requireAuth(ctx, 'catalog:write');
-    const existing = ctx.db.get<ConnectorTypeRow>(
+  app.patch('/api/connector-types/:id', canWrite, async (c) => {
+    const db = c.get('db');
+    const existing = db.get<ConnectorTypeRow>(
       'SELECT * FROM connector_types WHERE id = ?',
-      ctx.params.id,
+      c.req.param('id'),
     );
     if (!existing) throw new HttpError(404, 'not_found', 'Connector type not found.');
-    const body = await readValidatedJsonBody(ctx.req, PatchConnectorTypeSchema);
-    ctx.db.run(
+    const body = await readValidatedJsonBody(c, PatchConnectorTypeSchema);
+    db.run(
       `UPDATE connector_types
        SET label = ?, family = ?, gender = ?, mates_with_json = ?, warn_mates_with_json = ?, sort_order = ?
        WHERE id = ?`,
@@ -190,17 +187,16 @@ export function registerInterconnectRoutes(router: Router): void {
       body.sortOrder ?? existing.sort_order,
       existing.id,
     );
-    const updated = ctx.db.get<ConnectorTypeRow>(
+    const updated = db.get<ConnectorTypeRow>(
       'SELECT * FROM connector_types WHERE id = ?',
       existing.id,
     )!;
-    sendJson(ctx.res, 200, { connectorType: mapConnectorTypeRow(updated) });
+    return c.json({ connectorType: mapConnectorTypeRow(updated) }, 200);
   });
 
-  router.delete('/api/connector-types/:id', (ctx) => {
-    requireAuth(ctx, 'catalog:write');
-    const res = ctx.db.run('DELETE FROM connector_types WHERE id = ?', ctx.params.id);
+  app.delete('/api/connector-types/:id', canWrite, (c) => {
+    const res = c.get('db').run('DELETE FROM connector_types WHERE id = ?', c.req.param('id'));
     if (res.changes === 0) throw new HttpError(404, 'not_found', 'Connector type not found.');
-    sendNoContent(ctx.res);
+    return c.body(null, 204);
   });
 }

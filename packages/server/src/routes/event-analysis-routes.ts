@@ -18,7 +18,7 @@ import {
   type EventSpeakerExportItem,
   type WssSpeakerJson,
 } from '@stagemanifest/core';
-import { requireAuth } from '../http/auth-context.js';
+import { requireAuthMiddleware } from '../http/auth-context.js';
 import {
   loadCatalogGraph,
   mapAttachmentRow,
@@ -36,35 +36,38 @@ import {
   type EventUnitAssignmentRow,
   type LocationRow,
 } from '../http/mappers.js';
-import { HttpError, sendJson, sendNoContent, type Router } from '../http/router.js';
+import { HttpError, type AppHono } from '../http/router.js';
 import { UpsertWaiverSchema, WssImportSchema } from '../http/schemas-events.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import { assertEventPlanMutable } from './event-assignment-guards.js';
 
 /** Registers readiness, waivers, conflicts, WSS project import/export, and offline bundle routes. */
-export function registerEventAnalysisRoutes(router: Router): void {
-  router.get('/api/events/:id/readiness', (ctx) => {
-    requireAuth(ctx, 'events:read');
-    const row = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
+export function registerEventAnalysisRoutes(app: AppHono): void {
+  const canRead = requireAuthMiddleware('events:read');
+  const canPlanWrite = requireAuthMiddleware('events:plan_write');
+
+  app.get('/api/events/:id/readiness', canRead, (c) => {
+    const db = c.get('db');
+    const row = db.get<EventRow>('SELECT * FROM events WHERE id = ?', c.req.param('id'));
     if (!row) throw new HttpError(404, 'not_found', 'Event not found.');
     const event = mapEventRow(row);
-    const graph = loadCatalogGraph(ctx.db, false);
-    const eventItems = ctx.db
+    const graph = loadCatalogGraph(db, false);
+    const eventItems = db
       .all<EventItemRow>('SELECT * FROM event_items WHERE event_id = ?', event.id)
       .map(mapEventItemRow);
-    const assignments = ctx.db
+    const assignments = db
       .all<EventUnitAssignmentRow>(
         'SELECT * FROM event_unit_assignments WHERE event_id = ?',
         event.id,
       )
       .map(mapEventUnitAssignmentRow);
-    const containerOverrides = ctx.db
+    const containerOverrides = db
       .all<EventContainerOverrideRow>(
         'SELECT * FROM event_container_overrides WHERE event_id = ?',
         event.id,
       )
       .map(mapEventContainerOverrideRow);
-    const waivers = ctx.db
+    const waivers = db
       .all<EventRequirementOverrideRow>(
         'SELECT * FROM event_requirement_overrides WHERE event_id = ?',
         event.id,
@@ -81,33 +84,33 @@ export function registerEventAnalysisRoutes(router: Router): void {
       units: graph.units,
       bulkStock: graph.bulkStock,
     });
-    sendJson(ctx.res, 200, { readiness: report });
+    return c.json({ readiness: report }, 200);
   });
 
-  router.put('/api/events/:id/waivers/:kind', async (ctx) => {
-    requireAuth(ctx, 'events:plan_write');
-    const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
+  app.put('/api/events/:id/waivers/:kind', canPlanWrite, async (c) => {
+    const db = c.get('db');
+    const ev = db.get<EventRow>('SELECT * FROM events WHERE id = ?', c.req.param('id'));
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
     assertEventPlanMutable(ev);
-    const body = await readValidatedJsonBody(ctx.req, UpsertWaiverSchema);
+    const body = await readValidatedJsonBody(c, UpsertWaiverSchema);
     const qty = body.waivedQuantity;
-    const kind = ctx.params.kind;
+    const kind = c.req.param('kind');
 
-    const existing = ctx.db.get<EventRequirementOverrideRow>(
+    const existing = db.get<EventRequirementOverrideRow>(
       'SELECT * FROM event_requirement_overrides WHERE event_id = ? AND requirement_kind = ?',
       ev.id,
       kind,
     );
     const id = existing?.id ?? createId();
     if (existing) {
-      ctx.db.run(
+      db.run(
         'UPDATE event_requirement_overrides SET waived_quantity = ?, reason = ? WHERE id = ?',
         qty,
         body.reason ?? existing.reason,
         existing.id,
       );
     } else {
-      ctx.db.run(
+      db.run(
         `INSERT INTO event_requirement_overrides (id, event_id, requirement_kind, waived_quantity, reason)
          VALUES (?, ?, ?, ?, ?)`,
         id,
@@ -117,44 +120,44 @@ export function registerEventAnalysisRoutes(router: Router): void {
         body.reason ?? '',
       );
     }
-    const updated = ctx.db.get<EventRequirementOverrideRow>(
+    const updated = db.get<EventRequirementOverrideRow>(
       'SELECT * FROM event_requirement_overrides WHERE id = ?',
       id,
     )!;
-    sendJson(ctx.res, 200, { waiver: mapEventRequirementOverrideRow(updated) });
+    return c.json({ waiver: mapEventRequirementOverrideRow(updated) }, 200);
   });
 
-  router.delete('/api/events/:id/waivers/:kind', (ctx) => {
-    requireAuth(ctx, 'events:plan_write');
-    const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
+  app.delete('/api/events/:id/waivers/:kind', canPlanWrite, (c) => {
+    const db = c.get('db');
+    const ev = db.get<EventRow>('SELECT * FROM events WHERE id = ?', c.req.param('id'));
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
     assertEventPlanMutable(ev);
-    ctx.db.run(
+    db.run(
       'DELETE FROM event_requirement_overrides WHERE event_id = ? AND requirement_kind = ?',
-      ctx.params.id,
-      ctx.params.kind,
+      ev.id,
+      c.req.param('kind'),
     );
-    sendNoContent(ctx.res);
+    return c.body(null, 204);
   });
 
-  router.get('/api/events/:id/conflicts', (ctx) => {
-    requireAuth(ctx, 'events:read');
-    const target = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
+  app.get('/api/events/:id/conflicts', canRead, (c) => {
+    const db = c.get('db');
+    const target = db.get<EventRow>('SELECT * FROM events WHERE id = ?', c.req.param('id'));
     if (!target) throw new HttpError(404, 'not_found', 'Event not found.');
-    const graph = loadCatalogGraph(ctx.db, false);
-    const events = ctx.db.all<EventRow>('SELECT * FROM events').map(mapEventRow);
-    const eventItems = ctx.db.all<EventItemRow>('SELECT * FROM event_items').map(mapEventItemRow);
-    const assignments = ctx.db
+    const graph = loadCatalogGraph(db, false);
+    const events = db.all<EventRow>('SELECT * FROM events').map(mapEventRow);
+    const eventItems = db.all<EventItemRow>('SELECT * FROM event_items').map(mapEventItemRow);
+    const assignments = db
       .all<EventUnitAssignmentRow>('SELECT * FROM event_unit_assignments')
       .map(mapEventUnitAssignmentRow);
-    const containerOverrides = ctx.db
+    const containerOverrides = db
       .all<EventContainerOverrideRow>('SELECT * FROM event_container_overrides')
       .map(mapEventContainerOverrideRow);
 
     const conflicts = evaluateEventConflicts({
       targetEventId: target.id,
       nowIso: new Date().toISOString(),
-      turnaroundBufferHours: ctx.config.turnaroundBufferHours,
+      turnaroundBufferHours: c.get('config').turnaroundBufferHours,
       events,
       eventItems,
       assignments,
@@ -164,23 +167,23 @@ export function registerEventAnalysisRoutes(router: Router): void {
       bulkStock: graph.bulkStock,
       issues: graph.openIssues,
     });
-    sendJson(ctx.res, 200, { conflicts });
+    return c.json({ conflicts }, 200);
   });
 
-  router.post('/api/events/:id/wss-import', async (ctx) => {
-    requireAuth(ctx, 'events:plan_write');
-    const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
+  app.post('/api/events/:id/wss-import', canPlanWrite, async (c) => {
+    const db = c.get('db');
+    const ev = db.get<EventRow>('SELECT * FROM events WHERE id = ?', c.req.param('id'));
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
     assertEventPlanMutable(ev);
-    const body = await readValidatedJsonBody(ctx.req, WssImportSchema);
-    const models = loadCatalogGraph(ctx.db, false).models;
+    const body = await readValidatedJsonBody(c, WssImportSchema);
+    const models = loadCatalogGraph(db, false).models;
     const parsed = parseWssProjectSpeakers(body.projectJson, models);
 
     const added: Array<{ speakerId: string; modelId: string; quantity: number }> = [];
     const unmapped: Array<{ speakerId: string; quantity: number }> = [];
     const now = new Date().toISOString();
 
-    ctx.db.transaction(() => {
+    db.transaction(() => {
       for (const tally of parsed.speakers) {
         if (tally.activeCount <= 0) continue;
         const mappedModelId = body.mapping?.[tally.speakerId] ?? tally.suggestedModelId;
@@ -188,7 +191,7 @@ export function registerEventAnalysisRoutes(router: Router): void {
           unmapped.push({ speakerId: tally.speakerId, quantity: tally.activeCount });
           continue;
         }
-        ctx.db.run(
+        db.run(
           `INSERT INTO event_items (id, event_id, model_id, quantity, source, notes, created_at)
            VALUES (?, ?, ?, ?, 'wss_import', ?, ?)`,
           createId(),
@@ -206,34 +209,31 @@ export function registerEventAnalysisRoutes(router: Router): void {
       }
     });
 
-    sendJson(ctx.res, 200, {
-      projectName: parsed.projectName,
-      added,
-      unmapped,
-    });
+    return c.json({ projectName: parsed.projectName, added, unmapped }, 200);
   });
 
-  router.get('/api/events/:id/wss-export', (ctx) => {
-    requireAuth(ctx, 'events:read');
-    const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
+  app.get('/api/events/:id/wss-export', canRead, (c) => {
+    const db = c.get('db');
+    const ev = db.get<EventRow>('SELECT * FROM events WHERE id = ?', c.req.param('id'));
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
-    const items = ctx.db
+    const items = db
       .all<EventItemRow>('SELECT * FROM event_items WHERE event_id = ?', ev.id)
       .map(mapEventItemRow);
-    const graph = loadCatalogGraph(ctx.db, false);
+    const graph = loadCatalogGraph(db, false);
     const modelsById = new Map(graph.models.map((m) => [m.id, m]));
     const speakerCatIds = new Set(
-      graph.categories.filter((c) => c.specSchemaKey === 'speaker').map((c) => c.id),
+      graph.categories.filter((c2) => c2.specSchemaKey === 'speaker').map((c2) => c2.id),
     );
 
-    const includeMonitors = ctx.url.searchParams.get('includeMonitors') === 'true';
-    const wssAttachments = ctx.db.all<AttachmentRow>(
+    const includeMonitors = c.req.query('includeMonitors') === 'true';
+    const wssAttachments = db.all<AttachmentRow>(
       "SELECT * FROM attachments WHERE entity_type = 'model' AND kind = 'wss_speaker' ORDER BY created_at DESC",
     );
     const attachedByModelId = new Map<string, WssSpeakerJson>();
+    const uploadsDir = c.get('config').uploadsDir;
     for (const att of wssAttachments) {
       if (attachedByModelId.has(att.entity_id)) continue;
-      const fullPath = path.join(ctx.config.uploadsDir, att.storage_path);
+      const fullPath = path.join(uploadsDir, att.storage_path);
       if (!fs.existsSync(fullPath)) continue;
       try {
         attachedByModelId.set(
@@ -260,34 +260,34 @@ export function registerEventAnalysisRoutes(router: Router): void {
       includeMonitors,
       exportedAtIso: new Date().toISOString(),
     });
-    sendJson(ctx.res, 200, exported);
+    return c.json(exported, 200);
   });
 
   // Cost-free read-only offline bundle for venue PWA pinning
-  router.get('/api/offline/event-bundle/:eventId', (ctx) => {
-    requireAuth(ctx, 'events:read');
-    const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.eventId);
+  app.get('/api/offline/event-bundle/:eventId', canRead, (c) => {
+    const db = c.get('db');
+    const ev = db.get<EventRow>('SELECT * FROM events WHERE id = ?', c.req.param('eventId'));
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
     const event = mapEventRow(ev);
 
     // Explicitly includeCosts = false so offline IndexedDB NEVER stores financial figures
-    const graph = loadCatalogGraph(ctx.db, false);
-    const items = ctx.db
+    const graph = loadCatalogGraph(db, false);
+    const items = db
       .all<EventItemRow>('SELECT * FROM event_items WHERE event_id = ?', event.id)
       .map(mapEventItemRow);
-    const assignments = ctx.db
+    const assignments = db
       .all<EventUnitAssignmentRow>(
         'SELECT * FROM event_unit_assignments WHERE event_id = ?',
         event.id,
       )
       .map(mapEventUnitAssignmentRow);
-    const containerOverrides = ctx.db
+    const containerOverrides = db
       .all<EventContainerOverrideRow>(
         'SELECT * FROM event_container_overrides WHERE event_id = ?',
         event.id,
       )
       .map(mapEventContainerOverrideRow);
-    const waivers = ctx.db
+    const waivers = db
       .all<EventRequirementOverrideRow>(
         'SELECT * FROM event_requirement_overrides WHERE event_id = ?',
         event.id,
@@ -296,7 +296,7 @@ export function registerEventAnalysisRoutes(router: Router): void {
 
     const modelIds = new Set<string>(items.map((i) => i.modelId));
     const unitIds = new Set<string>(assignments.map((a) => a.unitId));
-    const attachments = ctx.db
+    const attachments = db
       .all<AttachmentRow>(
         "SELECT * FROM attachments WHERE kind IN ('manual_pdf', 'datasheet_pdf', 'photo')",
       )
@@ -308,25 +308,28 @@ export function registerEventAnalysisRoutes(router: Router): void {
           (a.entityType === 'event' && a.entityId === event.id),
       );
 
-    const locations = ctx.db
+    const locations = db
       .all<LocationRow>('SELECT * FROM locations ORDER BY name ASC')
       .map(mapLocationRow);
 
-    sendJson(ctx.res, 200, {
-      syncedAt: new Date().toISOString(),
-      instanceTimezone: ctx.config.instanceTimezone,
-      event,
-      items,
-      assignments,
-      containerOverrides,
-      waivers,
-      models: graph.models,
-      units: graph.units,
-      categories: graph.categories,
-      locations,
-      bulkStock: graph.bulkStock,
-      issues: graph.openIssues,
-      attachments,
-    });
+    return c.json(
+      {
+        syncedAt: new Date().toISOString(),
+        instanceTimezone: c.get('config').instanceTimezone,
+        event,
+        items,
+        assignments,
+        containerOverrides,
+        waivers,
+        models: graph.models,
+        units: graph.units,
+        categories: graph.categories,
+        locations,
+        bulkStock: graph.bulkStock,
+        issues: graph.openIssues,
+        attachments,
+      },
+      200,
+    );
   });
 }

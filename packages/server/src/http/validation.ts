@@ -6,9 +6,8 @@
  * and domain-aligned primitive schemas for `@stagemanifest/server`.
  */
 
-import type { IncomingMessage } from 'node:http';
 import { z } from 'zod';
-import { HttpError, readJsonBody } from './router.js';
+import { HttpError, readJsonBody, type AppContext } from './router.js';
 
 /** Formats Zod v4 validation issues into StageManifest's `HttpError(400, 'invalid_input')`. */
 function toValidationError(error: z.ZodError): HttpError {
@@ -46,11 +45,11 @@ export function parseQuery<S extends z.ZodType>(schema: S, params: URLSearchPara
 
 /** Reads a JSON HTTP request body and validates it with Zod in a single call. */
 export async function readValidatedJsonBody<S extends z.ZodType>(
-  req: IncomingMessage,
+  c: AppContext,
   schema: S,
   maxBytes?: number,
 ): Promise<z.output<S>> {
-  const raw = await readJsonBody<unknown>(req, maxBytes);
+  const raw = await readJsonBody<unknown>(c, maxBytes);
   return parseBody(schema, raw);
 }
 

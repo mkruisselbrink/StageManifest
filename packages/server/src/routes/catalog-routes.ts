@@ -17,26 +17,26 @@ import {
   type AttachmentRow,
   type ItemModelRow,
 } from '../http/mappers.js';
-import { HttpError, sendJson, sendNoContent, type Router } from '../http/router.js';
+import { HttpError, type AppHono } from '../http/router.js';
 import { CreateModelSchema, PatchModelSchema } from '../http/schemas-catalog.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import { registerUnitRoutes } from './unit-routes.js';
 
-/** Registers `/api/models*` and `/api/units*` routes on `router`. */
-export function registerCatalogRoutes(router: Router): void {
-  router.get('/api/models', (ctx) => {
-    const principal = requireAuth(ctx, 'catalog:read');
+/** Registers `/api/models*` and `/api/units*` routes on `app`. */
+export function registerCatalogRoutes(app: AppHono): void {
+  app.get('/api/models', (c) => {
+    const principal = requireAuth(c, 'catalog:read');
+    const db = c.get('db');
     const includeCosts = canViewCosts(principal);
-    const params = ctx.url.searchParams;
-    const includeArchived = params.get('includeArchived') === 'true';
-    const categoryId = params.get('categoryId');
-    const manufacturerId = params.get('manufacturerId');
-    const trackingMode = params.get('trackingMode');
-    const q = (params.get('q') ?? '').trim().toLowerCase();
-    const missingManual = params.get('missingManual') === 'true';
-    const missingSpeakerRole = params.get('missingSpeakerRole') === 'true';
+    const includeArchived = c.req.query('includeArchived') === 'true';
+    const categoryId = c.req.query('categoryId') ?? null;
+    const manufacturerId = c.req.query('manufacturerId') ?? null;
+    const trackingMode = c.req.query('trackingMode') ?? null;
+    const q = (c.req.query('q') ?? '').trim().toLowerCase();
+    const missingManual = c.req.query('missingManual') === 'true';
+    const missingSpeakerRole = c.req.query('missingSpeakerRole') === 'true';
 
-    let rows = ctx.db
+    let rows = db
       .all<ItemModelRow>('SELECT * FROM item_models ORDER BY name ASC')
       .map((r) => mapItemModelRow(r, includeCosts));
 
@@ -54,7 +54,7 @@ export function registerCatalogRoutes(router: Router): void {
     }
     if (missingManual) {
       const hasManual = new Set(
-        ctx.db
+        db
           .all<{ entity_id: string }>(
             "SELECT DISTINCT entity_id FROM attachments WHERE entity_type = 'model' AND kind IN ('manual_pdf', 'datasheet_pdf')",
           )
@@ -64,7 +64,7 @@ export function registerCatalogRoutes(router: Router): void {
     }
     if (missingSpeakerRole) {
       const speakerCatIds = new Set(
-        ctx.db
+        db
           .all<{ id: string }>("SELECT id FROM categories WHERE spec_schema_key = 'speaker'")
           .map((r) => r.id),
       );
@@ -73,22 +73,23 @@ export function registerCatalogRoutes(router: Router): void {
       );
     }
 
-    sendJson(ctx.res, 200, { models: rows });
+    return c.json({ models: rows }, 200);
   });
 
-  router.get('/api/models/:id', (ctx) => {
-    const principal = requireAuth(ctx, 'catalog:read');
+  app.get('/api/models/:id', (c) => {
+    const principal = requireAuth(c, 'catalog:read');
+    const db = c.get('db');
     const includeCosts = canViewCosts(principal);
-    const row = ctx.db.get<ItemModelRow>('SELECT * FROM item_models WHERE id = ?', ctx.params.id);
+    const row = db.get<ItemModelRow>('SELECT * FROM item_models WHERE id = ?', c.req.param('id'));
     if (!row) throw new HttpError(404, 'not_found', 'Model not found.');
-    const units = ctx.db
+    const units = db
       .all<AssetUnitRow>(
         'SELECT * FROM asset_units WHERE model_id = ? ORDER BY asset_tag ASC',
         row.id,
       )
       .map((u) => mapAssetUnitRow(u, includeCosts));
     const canViewImportDumps = authorize('admin:manage', principal);
-    const attachments = ctx.db
+    const attachments = db
       .all<AttachmentRow>(
         "SELECT * FROM attachments WHERE entity_type = 'model' AND entity_id = ? ORDER BY created_at DESC",
         row.id,
@@ -99,22 +100,19 @@ export function registerCatalogRoutes(router: Router): void {
           (canViewImportDumps || a.kind !== 'import_dump'),
       )
       .map(mapAttachmentRow);
-    sendJson(ctx.res, 200, {
-      model: mapItemModelRow(row, includeCosts),
-      units,
-      attachments,
-    });
+    return c.json({ model: mapItemModelRow(row, includeCosts), units, attachments }, 200);
   });
 
-  router.post('/api/models', async (ctx) => {
-    const principal = requireAuth(ctx, 'catalog:write');
-    const body = await readValidatedJsonBody(ctx.req, CreateModelSchema);
+  app.post('/api/models', async (c) => {
+    const principal = requireAuth(c, 'catalog:write');
+    const db = c.get('db');
+    const body = await readValidatedJsonBody(c, CreateModelSchema);
     const name = body.name;
     const id = createId();
     const now = new Date().toISOString();
     const slug = (body.slug ?? `${slugify(name, 'model')}-${id.slice(-6)}`).trim();
 
-    ctx.db.run(
+    db.run(
       `INSERT INTO item_models (
          id, slug, name, model_number, manufacturer_id, category_id, tracking_mode,
          is_container, is_public, default_replacement_cost_cents, weight_grams,
@@ -143,7 +141,7 @@ export function registerCatalogRoutes(router: Router): void {
       now,
     );
 
-    recordActivity(ctx.db, {
+    recordActivity(db, {
       entityType: 'model',
       entityId: id,
       action: 'created',
@@ -151,37 +149,36 @@ export function registerCatalogRoutes(router: Router): void {
       summary: `Created model ${name}`,
     });
 
-    const created = ctx.db.get<ItemModelRow>('SELECT * FROM item_models WHERE id = ?', id)!;
-    sendJson(ctx.res, 201, { model: mapItemModelRow(created, canViewCosts(principal)) });
+    const created = db.get<ItemModelRow>('SELECT * FROM item_models WHERE id = ?', id)!;
+    return c.json({ model: mapItemModelRow(created, canViewCosts(principal)) }, 201);
   });
 
-  router.patch('/api/models/:id', async (ctx) => {
-    const principal = requireAuth(ctx, 'catalog:write');
-    const existing = ctx.db.get<ItemModelRow>(
+  app.patch('/api/models/:id', async (c) => {
+    const principal = requireAuth(c, 'catalog:write');
+    const db = c.get('db');
+    const existing = db.get<ItemModelRow>(
       'SELECT * FROM item_models WHERE id = ?',
-      ctx.params.id,
+      c.req.param('id'),
     );
     if (!existing) throw new HttpError(404, 'not_found', 'Model not found.');
 
-    const body = await readValidatedJsonBody(ctx.req, PatchModelSchema);
+    const body = await readValidatedJsonBody(c, PatchModelSchema);
     if (body.trackingMode && body.trackingMode !== existing.tracking_mode) {
       const unitCount =
-        ctx.db.get<{ c: number }>(
+        db.get<{ c: number }>(
           'SELECT COUNT(*) AS c FROM asset_units WHERE model_id = ?',
           existing.id,
         )?.c ?? 0;
       const bulkCount =
-        ctx.db.get<{ c: number }>(
+        db.get<{ c: number }>(
           'SELECT COUNT(*) AS c FROM bulk_stock WHERE model_id = ?',
           existing.id,
         )?.c ?? 0;
       const kitCount =
-        ctx.db.get<{ c: number }>(
-          'SELECT COUNT(*) AS c FROM kit_items WHERE model_id = ?',
-          existing.id,
-        )?.c ?? 0;
+        db.get<{ c: number }>('SELECT COUNT(*) AS c FROM kit_items WHERE model_id = ?', existing.id)
+          ?.c ?? 0;
       const eventCount =
-        ctx.db.get<{ c: number }>(
+        db.get<{ c: number }>(
           'SELECT COUNT(*) AS c FROM event_items WHERE model_id = ?',
           existing.id,
         )?.c ?? 0;
@@ -199,7 +196,7 @@ export function registerCatalogRoutes(router: Router): void {
         ? body.defaultReplacementCostCents
         : existing.default_replacement_cost_cents;
 
-    ctx.db.run(
+    db.run(
       `UPDATE item_models SET
          name = ?, model_number = ?, manufacturer_id = ?, category_id = ?,
          tracking_mode = ?, is_container = ?, is_public = ?,
@@ -238,7 +235,7 @@ export function registerCatalogRoutes(router: Router): void {
     );
 
     const costChanged = nextCost !== existing.default_replacement_cost_cents;
-    recordActivity(ctx.db, {
+    recordActivity(db, {
       entityType: 'model',
       entityId: existing.id,
       action: 'updated',
@@ -252,75 +249,62 @@ export function registerCatalogRoutes(router: Router): void {
         : null,
     });
 
-    const updated = ctx.db.get<ItemModelRow>(
-      'SELECT * FROM item_models WHERE id = ?',
-      existing.id,
-    )!;
-    sendJson(ctx.res, 200, { model: mapItemModelRow(updated, canViewCosts(principal)) });
+    const updated = db.get<ItemModelRow>('SELECT * FROM item_models WHERE id = ?', existing.id)!;
+    return c.json({ model: mapItemModelRow(updated, canViewCosts(principal)) }, 200);
   });
 
-  router.delete('/api/models/:id', (ctx) => {
-    const principal = requireAuth(ctx, 'catalog:write');
-    const existing = ctx.db.get<ItemModelRow>(
+  app.delete('/api/models/:id', (c) => {
+    const principal = requireAuth(c, 'catalog:write');
+    const db = c.get('db');
+    const existing = db.get<ItemModelRow>(
       'SELECT * FROM item_models WHERE id = ?',
-      ctx.params.id,
+      c.req.param('id'),
     );
     if (!existing) throw new HttpError(404, 'not_found', 'Model not found.');
 
     const refs =
-      (ctx.db.get<{ c: number }>(
+      (db.get<{ c: number }>(
         'SELECT COUNT(*) AS c FROM asset_units WHERE model_id = ?',
         existing.id,
       )?.c ?? 0) +
-      (ctx.db.get<{ c: number }>(
-        'SELECT COUNT(*) AS c FROM bulk_stock WHERE model_id = ?',
-        existing.id,
-      )?.c ?? 0) +
-      (ctx.db.get<{ c: number }>(
+      (db.get<{ c: number }>('SELECT COUNT(*) AS c FROM bulk_stock WHERE model_id = ?', existing.id)
+        ?.c ?? 0) +
+      (db.get<{ c: number }>(
         'SELECT COUNT(*) AS c FROM event_items WHERE model_id = ?',
         existing.id,
       )?.c ?? 0) +
-      (ctx.db.get<{ c: number }>(
-        'SELECT COUNT(*) AS c FROM kit_items WHERE model_id = ?',
-        existing.id,
-      )?.c ?? 0);
+      (db.get<{ c: number }>('SELECT COUNT(*) AS c FROM kit_items WHERE model_id = ?', existing.id)
+        ?.c ?? 0);
 
     if (refs > 0) {
       const now = new Date().toISOString();
-      ctx.db.run(
+      db.run(
         'UPDATE item_models SET archived_at = ?, updated_at = ? WHERE id = ?',
         now,
         now,
         existing.id,
       );
-      recordActivity(ctx.db, {
+      recordActivity(db, {
         entityType: 'model',
         entityId: existing.id,
         action: 'archived',
         principal,
         summary: `Archived model ${existing.name}`,
       });
-      const archived = ctx.db.get<ItemModelRow>(
-        'SELECT * FROM item_models WHERE id = ?',
-        existing.id,
-      )!;
-      sendJson(ctx.res, 200, {
-        archived: true,
-        model: mapItemModelRow(archived, canViewCosts(principal)),
-      });
-      return;
+      const archived = db.get<ItemModelRow>('SELECT * FROM item_models WHERE id = ?', existing.id)!;
+      return c.json(
+        { archived: true, model: mapItemModelRow(archived, canViewCosts(principal)) },
+        200,
+      );
     }
 
-    ctx.db.transaction(() => {
-      ctx.db.run('UPDATE item_models SET image_attachment_id = NULL WHERE id = ?', existing.id);
-      ctx.db.run(
-        "DELETE FROM attachments WHERE entity_type = 'model' AND entity_id = ?",
-        existing.id,
-      );
-      ctx.db.run('DELETE FROM item_models WHERE id = ?', existing.id);
+    db.transaction(() => {
+      db.run('UPDATE item_models SET image_attachment_id = NULL WHERE id = ?', existing.id);
+      db.run("DELETE FROM attachments WHERE entity_type = 'model' AND entity_id = ?", existing.id);
+      db.run('DELETE FROM item_models WHERE id = ?', existing.id);
     });
-    sendNoContent(ctx.res);
+    return c.body(null, 204);
   });
 
-  registerUnitRoutes(router);
+  registerUnitRoutes(app);
 }

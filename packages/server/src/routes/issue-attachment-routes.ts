@@ -8,6 +8,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import {
   createId,
   expandPlannedEventContainers,
@@ -15,7 +16,7 @@ import {
   type AttachmentKind,
 } from '@stagemanifest/core';
 import { authorize, canViewCosts } from '../auth/permissions.js';
-import { recordActivity, requireAuth } from '../http/auth-context.js';
+import { recordActivity, requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
 import {
   mapActivityLogRow,
   mapAssetUnitRow,
@@ -34,14 +35,7 @@ import {
   type EventUnitAssignmentRow,
   type UnitIssueRow,
 } from '../http/mappers.js';
-import {
-  HttpError,
-  readRawBody,
-  sendJson,
-  sendNoContent,
-  type RequestContext,
-  type Router,
-} from '../http/router.js';
+import { HttpError, readRawBody, type AppContext, type AppHono } from '../http/router.js';
 import { CreateIssueSchema, PatchIssueSchema } from '../http/schemas-catalog.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import {
@@ -62,11 +56,11 @@ const ALLOWED_ATTACHMENT_KINDS = new Set<AttachmentKind>([
 ]);
 
 async function handleAttachmentUpload(
-  ctx: RequestContext,
+  c: AppContext,
   entityType: AttachmentEntityType,
   entityId: string,
-): Promise<void> {
-  const kind = (ctx.url.searchParams.get('kind') ?? 'other') as AttachmentKind;
+): Promise<Response> {
+  const kind = (c.req.query('kind') ?? 'other') as AttachmentKind;
   if (!ALLOWED_ATTACHMENT_KINDS.has(kind)) {
     throw new HttpError(400, 'invalid_input', `Unsupported attachment kind "${kind}".`);
   }
@@ -74,16 +68,18 @@ async function handleAttachmentUpload(
     entityType === 'unit' && kind === 'photo'
       ? 'attachments:write_unit_photo'
       : 'attachments:write_any';
-  const principal = requireAuth(ctx, action);
+  const principal = requireAuth(c, action);
+  const db = c.get('db');
+  const config = c.get('config');
 
   const table =
     entityType === 'model' ? 'item_models' : entityType === 'unit' ? 'asset_units' : 'events';
-  const exists = ctx.db.get<{ id: string }>(`SELECT id FROM ${table} WHERE id = ?`, entityId);
+  const exists = db.get<{ id: string }>(`SELECT id FROM ${table} WHERE id = ?`, entityId);
   if (!exists) throw new HttpError(404, 'not_found', `${entityType} not found.`);
 
-  const filename = ctx.url.searchParams.get('filename') ?? 'upload.bin';
-  const sourceUrl = ctx.url.searchParams.get('sourceUrl');
-  const data = await readRawBody(ctx.req, ctx.config.maxUploadBytes);
+  const filename = c.req.query('filename') ?? 'upload.bin';
+  const sourceUrl = c.req.query('sourceUrl') ?? null;
+  const data = await readRawBody(c, config.maxUploadBytes);
   if (data.byteLength === 0) {
     throw new HttpError(400, 'empty_upload', 'Upload body is empty.');
   }
@@ -95,26 +91,25 @@ async function handleAttachmentUpload(
     );
   }
 
-  const uploadsDir = ctx.config.uploadsDir;
-  const attachment = saveAttachment(ctx.db, uploadsDir, {
+  const attachment = saveAttachment(db, config.uploadsDir, {
     entityType,
     entityId,
     kind,
     filename,
-    declaredMimeType: ctx.req.headers['content-type'],
+    declaredMimeType: c.req.header('content-type'),
     sourceUrl,
     data,
   });
 
   if (entityType === 'model' && kind === 'photo') {
-    ctx.db.run(
+    db.run(
       'UPDATE item_models SET image_attachment_id = COALESCE(image_attachment_id, ?) WHERE id = ?',
       attachment.id,
       entityId,
     );
   }
 
-  recordActivity(ctx.db, {
+  recordActivity(db, {
     entityType: entityType === 'import' ? 'import' : entityType,
     entityId,
     action: 'attachment_uploaded',
@@ -123,22 +118,22 @@ async function handleAttachmentUpload(
     details: { attachmentId: attachment.id, kind, filename: attachment.filename },
   });
 
-  sendJson(ctx.res, 201, { attachment });
+  return c.json({ attachment }, 201);
 }
 
 /** Registers `/api/issues*`, `/api/activity`, attachment routes, and `/hardware/:snipeitId`. */
-export function registerIssueAndAttachmentRoutes(router: Router): void {
-  router.get('/api/issues', (ctx) => {
-    requireAuth(ctx, 'catalog:read');
-    const status = ctx.url.searchParams.get('status');
-    const unitId = ctx.url.searchParams.get('unitId');
-    let rows = ctx.db
+export function registerIssueAndAttachmentRoutes(app: AppHono): void {
+  app.get('/api/issues', requireAuthMiddleware('catalog:read'), (c) => {
+    const db = c.get('db');
+    const status = c.req.query('status') ?? null;
+    const unitId = c.req.query('unitId') ?? null;
+    let rows = db
       .all<UnitIssueRow>('SELECT * FROM unit_issues ORDER BY created_at DESC')
       .map(mapUnitIssueRow);
     if (status) rows = rows.filter((r) => r.status === status);
     if (unitId) rows = rows.filter((r) => r.unitId === unitId);
 
-    const activeEventLinks = ctx.db.all<{
+    const activeEventLinks = db.all<{
       unit_id: string;
       event_id: string;
       event_name: string;
@@ -173,18 +168,18 @@ export function registerIssueAndAttachmentRoutes(router: Router): void {
         status: row.status,
       });
     }
-    const plannedEvents = ctx.db
+    const plannedEvents = db
       .all<EventRow>("SELECT * FROM events WHERE status = 'planned' ORDER BY start_at ASC")
       .map(mapEventRow);
     if (plannedEvents.length > 0) {
-      const allUnits = ctx.db
+      const allUnits = db
         .all<AssetUnitRow>('SELECT * FROM asset_units')
         .map((u) => mapAssetUnitRow(u, false));
-      const allItems = ctx.db.all<EventItemRow>('SELECT * FROM event_items').map(mapEventItemRow);
-      const allAssigns = ctx.db
+      const allItems = db.all<EventItemRow>('SELECT * FROM event_items').map(mapEventItemRow);
+      const allAssigns = db
         .all<EventUnitAssignmentRow>('SELECT * FROM event_unit_assignments')
         .map(mapEventUnitAssignmentRow);
-      const allOverrides = ctx.db
+      const allOverrides = db
         .all<EventContainerOverrideRow>('SELECT * FROM event_container_overrides')
         .map(mapEventContainerOverrideRow);
       for (const ev of plannedEvents) {
@@ -207,18 +202,19 @@ export function registerIssueAndAttachmentRoutes(router: Router): void {
       }
     }
 
-    sendJson(ctx.res, 200, { issues: rows, affectedEventsByUnitId });
+    return c.json({ issues: rows, affectedEventsByUnitId }, 200);
   });
 
-  router.post('/api/issues', async (ctx) => {
-    const principal = requireAuth(ctx, 'issues:write');
-    const body = await readValidatedJsonBody(ctx.req, CreateIssueSchema);
+  app.post('/api/issues', async (c) => {
+    const principal = requireAuth(c, 'issues:write');
+    const db = c.get('db');
+    const body = await readValidatedJsonBody(c, CreateIssueSchema);
     const id = createId();
     const now = new Date().toISOString();
     const severity = body.severity;
 
-    ctx.db.transaction(() => {
-      ctx.db.run(
+    db.transaction(() => {
+      db.run(
         `INSERT INTO unit_issues
          (id, unit_id, title, description, severity, status, reported_event_id, created_at)
          VALUES (?, ?, ?, ?, ?, 'open', ?, ?)`,
@@ -231,13 +227,13 @@ export function registerIssueAndAttachmentRoutes(router: Router): void {
         now,
       );
       if (body.markNeedsRepair || severity === 'blocking') {
-        ctx.db.run(
+        db.run(
           "UPDATE asset_units SET status = 'needs_repair', updated_at = ? WHERE id = ? AND status = 'available'",
           now,
           body.unitId,
         );
       }
-      recordActivity(ctx.db, {
+      recordActivity(db, {
         entityType: 'unit',
         entityId: body.unitId,
         action: 'issue_opened',
@@ -246,26 +242,27 @@ export function registerIssueAndAttachmentRoutes(router: Router): void {
       });
     });
 
-    const row = ctx.db.get<UnitIssueRow>('SELECT * FROM unit_issues WHERE id = ?', id)!;
-    sendJson(ctx.res, 201, { issue: mapUnitIssueRow(row) });
+    const row = db.get<UnitIssueRow>('SELECT * FROM unit_issues WHERE id = ?', id)!;
+    return c.json({ issue: mapUnitIssueRow(row) }, 201);
   });
 
-  router.patch('/api/issues/:id', async (ctx) => {
-    const principal = requireAuth(ctx, 'issues:write');
-    const existing = ctx.db.get<UnitIssueRow>(
+  app.patch('/api/issues/:id', async (c) => {
+    const principal = requireAuth(c, 'issues:write');
+    const db = c.get('db');
+    const existing = db.get<UnitIssueRow>(
       'SELECT * FROM unit_issues WHERE id = ?',
-      ctx.params.id,
+      c.req.param('id'),
     );
     if (!existing) throw new HttpError(404, 'not_found', 'Issue not found.');
-    const body = await readValidatedJsonBody(ctx.req, PatchIssueSchema);
+    const body = await readValidatedJsonBody(c, PatchIssueSchema);
 
     const nextStatus = body.status ?? existing.status;
     const nextSeverity = body.severity ?? existing.severity;
     const now = new Date().toISOString();
     const resolvedAt = nextStatus === 'resolved' ? (existing.resolved_at ?? now) : null;
 
-    ctx.db.transaction(() => {
-      ctx.db.run(
+    db.transaction(() => {
+      db.run(
         `UPDATE unit_issues SET title = ?, description = ?, severity = ?, status = ?,
          resolved_at = ?, resolution_notes = ? WHERE id = ?`,
         body.title?.trim() || existing.title,
@@ -277,7 +274,7 @@ export function registerIssueAndAttachmentRoutes(router: Router): void {
         existing.id,
       );
 
-      recordActivity(ctx.db, {
+      recordActivity(db, {
         entityType: 'unit',
         entityId: existing.unit_id,
         action: nextStatus === 'resolved' ? 'issue_resolved' : 'issue_updated',
@@ -286,7 +283,7 @@ export function registerIssueAndAttachmentRoutes(router: Router): void {
       });
 
       if (nextStatus === 'open' && nextSeverity === 'blocking') {
-        ctx.db.run(
+        db.run(
           "UPDATE asset_units SET status = 'needs_repair', updated_at = ? WHERE id = ? AND status = 'available'",
           now,
           existing.unit_id,
@@ -294,21 +291,21 @@ export function registerIssueAndAttachmentRoutes(router: Router): void {
       }
 
       if (nextStatus === 'resolved' && body.markUnitAvailable) {
-        const remainingBlocking = ctx.db.get<{ cnt: number }>(
+        const remainingBlocking = db.get<{ cnt: number }>(
           "SELECT COUNT(*) AS cnt FROM unit_issues WHERE unit_id = ? AND status = 'open' AND severity = 'blocking'",
           existing.unit_id,
         );
-        const unitRow = ctx.db.get<{ status: string; asset_tag: string }>(
+        const unitRow = db.get<{ status: string; asset_tag: string }>(
           'SELECT status, asset_tag FROM asset_units WHERE id = ?',
           existing.unit_id,
         );
         if ((remainingBlocking?.cnt ?? 0) === 0 && unitRow?.status === 'needs_repair') {
-          ctx.db.run(
+          db.run(
             "UPDATE asset_units SET status = 'available', updated_at = ? WHERE id = ?",
             now,
             existing.unit_id,
           );
-          recordActivity(ctx.db, {
+          recordActivity(db, {
             entityType: 'unit',
             entityId: existing.unit_id,
             action: 'status_restored',
@@ -319,27 +316,24 @@ export function registerIssueAndAttachmentRoutes(router: Router): void {
       }
     });
 
-    const updated = ctx.db.get<UnitIssueRow>(
-      'SELECT * FROM unit_issues WHERE id = ?',
-      existing.id,
-    )!;
-    sendJson(ctx.res, 200, { issue: mapUnitIssueRow(updated) });
+    const updated = db.get<UnitIssueRow>('SELECT * FROM unit_issues WHERE id = ?', existing.id)!;
+    return c.json({ issue: mapUnitIssueRow(updated) }, 200);
   });
 
-  router.delete('/api/issues/:id', (ctx) => {
-    requireAuth(ctx, 'catalog:write');
-    const res = ctx.db.run('DELETE FROM unit_issues WHERE id = ?', ctx.params.id);
+  app.delete('/api/issues/:id', requireAuthMiddleware('catalog:write'), (c) => {
+    const res = c.get('db').run('DELETE FROM unit_issues WHERE id = ?', c.req.param('id'));
     if (res.changes === 0) throw new HttpError(404, 'not_found', 'Issue not found.');
-    sendNoContent(ctx.res);
+    return c.body(null, 204);
   });
 
-  router.get('/api/activity', (ctx) => {
-    const principal = requireAuth(ctx, 'catalog:read');
+  app.get('/api/activity', (c) => {
+    const principal = requireAuth(c, 'catalog:read');
+    const db = c.get('db');
     const includeCosts = canViewCosts(principal);
     const canSeeImportDumps = authorize('admin:manage', principal);
-    const entityType = ctx.url.searchParams.get('entityType');
-    const entityId = ctx.url.searchParams.get('entityId');
-    const limit = Math.min(200, Math.max(1, Number(ctx.url.searchParams.get('limit') ?? 50)));
+    const entityType = c.req.query('entityType') ?? null;
+    const entityId = c.req.query('entityId') ?? null;
+    const limit = Math.min(200, Math.max(1, Number(c.req.query('limit') ?? 50)));
 
     const clauses: string[] = [];
     const params: Array<string | number> = [];
@@ -360,26 +354,27 @@ export function registerIssueAndAttachmentRoutes(router: Router): void {
     const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
     params.push(limit);
 
-    const rows = ctx.db.all<ActivityLogRow>(
+    const rows = db.all<ActivityLogRow>(
       `SELECT * FROM activity_logs ${whereSql} ORDER BY created_at DESC LIMIT ?`,
       ...params,
     );
-    sendJson(ctx.res, 200, { activity: rows.map((r) => mapActivityLogRow(r, includeCosts)) });
+    return c.json({ activity: rows.map((r) => mapActivityLogRow(r, includeCosts)) }, 200);
   });
 
-  router.post('/api/models/:id/attachments', (ctx) =>
-    handleAttachmentUpload(ctx, 'model', ctx.params.id),
+  app.post('/api/models/:id/attachments', (c) =>
+    handleAttachmentUpload(c, 'model', c.req.param('id')),
   );
-  router.post('/api/units/:id/attachments', (ctx) =>
-    handleAttachmentUpload(ctx, 'unit', ctx.params.id),
+  app.post('/api/units/:id/attachments', (c) =>
+    handleAttachmentUpload(c, 'unit', c.req.param('id')),
   );
-  router.post('/api/events/:id/attachments', (ctx) =>
-    handleAttachmentUpload(ctx, 'event', ctx.params.id),
+  app.post('/api/events/:id/attachments', (c) =>
+    handleAttachmentUpload(c, 'event', c.req.param('id')),
   );
 
-  router.get('/api/attachments/:id/file', (ctx) => {
-    const principal = requireAuth(ctx, 'catalog:read');
-    const row = ctx.db.get<AttachmentRow>('SELECT * FROM attachments WHERE id = ?', ctx.params.id);
+  app.get('/api/attachments/:id/file', (c) => {
+    const principal = requireAuth(c, 'catalog:read');
+    const db = c.get('db');
+    const row = db.get<AttachmentRow>('SELECT * FROM attachments WHERE id = ?', c.req.param('id'));
     if (!row) throw new HttpError(404, 'not_found', 'Attachment not found.');
     if (row.kind === 'receipt' && !canViewCosts(principal)) {
       throw new HttpError(403, 'forbidden', 'Financial receipts require admin access.');
@@ -387,48 +382,48 @@ export function registerIssueAndAttachmentRoutes(router: Router): void {
     if (row.kind === 'import_dump' && !authorize('admin:manage', principal)) {
       throw new HttpError(403, 'forbidden', 'Import dumps require full admin access.');
     }
-    const fullPath = path.join(ctx.config.uploadsDir, row.storage_path);
+    const fullPath = path.join(c.get('config').uploadsDir, row.storage_path);
     if (!fs.existsSync(fullPath)) {
       throw new HttpError(404, 'blob_missing', 'Attachment file is missing on disk.');
     }
     const att = mapAttachmentRow(row);
     const headers = buildAttachmentResponseHeaders(att);
-    ctx.res.writeHead(200, headers);
-    fs.createReadStream(fullPath).pipe(ctx.res);
+    return new Response(Readable.toWeb(fs.createReadStream(fullPath)) as ReadableStream, {
+      status: 200,
+      headers,
+    });
   });
 
-  router.delete('/api/attachments/:id', (ctx) => {
-    requireAuth(ctx, 'attachments:write_any');
-    const row = ctx.db.get<AttachmentRow>('SELECT * FROM attachments WHERE id = ?', ctx.params.id);
+  app.delete('/api/attachments/:id', requireAuthMiddleware('attachments:write_any'), (c) => {
+    const db = c.get('db');
+    const row = db.get<AttachmentRow>('SELECT * FROM attachments WHERE id = ?', c.req.param('id'));
     if (!row) throw new HttpError(404, 'not_found', 'Attachment not found.');
-    ctx.db.transaction(() => {
-      ctx.db.run(
+    db.transaction(() => {
+      db.run(
         'UPDATE item_models SET image_attachment_id = NULL WHERE image_attachment_id = ?',
         row.id,
       );
-      ctx.db.run('DELETE FROM attachments WHERE id = ?', row.id);
+      db.run('DELETE FROM attachments WHERE id = ?', row.id);
     });
-    sendNoContent(ctx.res);
+    return c.body(null, 204);
   });
 
-  router.get('/hardware/:snipeitId', (ctx) => {
-    const ref = ctx.db.get<{ internal_id: string }>(
+  app.get('/hardware/:snipeitId', (c) => {
+    const db = c.get('db');
+    const ref = db.get<{ internal_id: string }>(
       `SELECT internal_id FROM external_refs
        WHERE source = 'snipeit' AND external_entity = 'asset' AND external_id = ?`,
-      ctx.params.snipeitId,
+      c.req.param('snipeitId'),
     );
     if (!ref) {
       throw new HttpError(404, 'not_found', 'Legacy Snipe-IT asset reference not found.');
     }
-    const unit = ctx.db.get<{ asset_tag: string }>(
+    const unit = db.get<{ asset_tag: string }>(
       'SELECT asset_tag FROM asset_units WHERE id = ?',
       ref.internal_id,
     );
     if (!unit) throw new HttpError(404, 'not_found', 'Mapped asset unit not found.');
-    ctx.res.writeHead(302, {
-      Location: `/u/${encodeURIComponent(unit.asset_tag)}`,
-      'Cache-Control': 'private, no-store',
-    });
-    ctx.res.end();
+    c.header('Cache-Control', 'private, no-store');
+    return c.redirect(`/u/${encodeURIComponent(unit.asset_tag)}`, 302);
   });
 }

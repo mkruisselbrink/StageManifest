@@ -7,7 +7,7 @@
  */
 
 import { canWritePackedCheckoffs, canWriteReturnCheckoffs, createId } from '@stagemanifest/core';
-import { requireAuth } from '../http/auth-context.js';
+import { requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
 import {
   mapEventItemRow,
   mapKitItemRow,
@@ -16,7 +16,7 @@ import {
   type EventUnitAssignmentRow,
   type KitItemRow,
 } from '../http/mappers.js';
-import { HttpError, sendJson, sendNoContent, type Router } from '../http/router.js';
+import { HttpError, type AppHono } from '../http/router.js';
 import {
   ApplyKitSchema,
   CreateEventItemSchema,
@@ -37,26 +37,28 @@ import {
 export { persistMaterializedSnapshot };
 
 /** Registers event item, kit application, assignment, and container-override routes. */
-export function registerEventItemsRoutes(router: Router): void {
-  router.post('/api/events/:id/items', async (ctx) => {
-    requireAuth(ctx, 'events:plan_write');
-    const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
+export function registerEventItemsRoutes(app: AppHono): void {
+  const canPlanWrite = requireAuthMiddleware('events:plan_write');
+
+  app.post('/api/events/:id/items', canPlanWrite, async (c) => {
+    const db = c.get('db');
+    const ev = db.get<EventRow>('SELECT * FROM events WHERE id = ?', c.req.param('id'));
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
     assertEventPlanMutable(ev);
-    const body = await readValidatedJsonBody(ctx.req, CreateEventItemSchema);
+    const body = await readValidatedJsonBody(c, CreateEventItemSchema);
     const qty = body.quantity;
     const itemId = createId();
     const now = new Date().toISOString();
 
     if (body.pinnedUnitId) {
-      const unit = assertUnitAssignableOrPackable(ctx.db, ev, body.pinnedUnitId, {
+      const unit = assertUnitAssignableOrPackable(db, ev, body.pinnedUnitId, {
         overrideBlockingIssue: body.overrideBlockingIssue,
         overrideConflict: body.overrideConflict,
       });
       if (unit.model_id !== body.modelId) {
         throw new HttpError(400, 'model_mismatch', 'Pinned unit does not match item modelId.');
       }
-      const dup = ctx.db.get<{ id: string }>(
+      const dup = db.get<{ id: string }>(
         'SELECT id FROM event_unit_assignments WHERE event_id = ? AND unit_id = ?',
         ev.id,
         unit.id,
@@ -66,8 +68,8 @@ export function registerEventItemsRoutes(router: Router): void {
       }
     }
 
-    ctx.db.transaction(() => {
-      ctx.db.run(
+    db.transaction(() => {
+      db.run(
         `INSERT INTO event_items (id, event_id, model_id, quantity, source, notes, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
         itemId,
@@ -79,7 +81,7 @@ export function registerEventItemsRoutes(router: Router): void {
         now,
       );
       if (body.pinnedUnitId) {
-        ctx.db.run(
+        db.run(
           `INSERT INTO event_unit_assignments (id, event_id, event_item_id, unit_id, binding_mode, override_blocking_issue)
            VALUES (?, ?, ?, ?, 'pinned', ?)`,
           createId(),
@@ -89,26 +91,27 @@ export function registerEventItemsRoutes(router: Router): void {
           body.overrideBlockingIssue ? 1 : 0,
         );
         if (ev.status === 'packing') {
-          persistMaterializedSnapshot(ctx.db, ev.id, now);
+          persistMaterializedSnapshot(db, ev.id, now);
         }
       }
     });
-    const item = ctx.db.get<EventItemRow>('SELECT * FROM event_items WHERE id = ?', itemId)!;
-    sendJson(ctx.res, 201, { item: mapEventItemRow(item) });
+    const item = db.get<EventItemRow>('SELECT * FROM event_items WHERE id = ?', itemId)!;
+    return c.json({ item: mapEventItemRow(item) }, 201);
   });
 
-  router.patch('/api/events/:id/items/:itemId', async (ctx) => {
-    requireAuth(ctx, 'events:pack_checkoff');
-    const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
+  app.patch('/api/events/:id/items/:itemId', async (c) => {
+    requireAuth(c, 'events:pack_checkoff');
+    const db = c.get('db');
+    const ev = db.get<EventRow>('SELECT * FROM events WHERE id = ?', c.req.param('id'));
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
-    const existing = ctx.db.get<EventItemRow>(
+    const existing = db.get<EventItemRow>(
       'SELECT * FROM event_items WHERE id = ? AND event_id = ?',
-      ctx.params.itemId,
+      c.req.param('itemId'),
       ev.id,
     );
     if (!existing) throw new HttpError(404, 'not_found', 'Event item not found.');
 
-    const body = await readValidatedJsonBody(ctx.req, PatchEventItemSchema);
+    const body = await readValidatedJsonBody(c, PatchEventItemSchema);
 
     const isCheckoffOnly =
       body.quantity === undefined &&
@@ -117,7 +120,7 @@ export function registerEventItemsRoutes(router: Router): void {
         body.returnedQuantity !== undefined ||
         (body.sourceBulkStockId !== undefined && canWritePackedCheckoffs(ev.status)));
     if (!isCheckoffOnly) {
-      requireAuth(ctx, 'events:plan_write');
+      requireAuth(c, 'events:plan_write');
       assertEventPlanMutable(ev);
     }
 
@@ -168,7 +171,7 @@ export function registerEventItemsRoutes(router: Router): void {
       body.quantity !== undefined ? Math.max(1, Math.trunc(body.quantity)) : existing.quantity;
     if (body.quantity !== undefined) {
       const assignedCount =
-        ctx.db.get<{ c: number }>(
+        db.get<{ c: number }>(
           'SELECT COUNT(*) AS c FROM event_unit_assignments WHERE event_item_id = ?',
           existing.id,
         )?.c ?? 0;
@@ -188,7 +191,7 @@ export function registerEventItemsRoutes(router: Router): void {
       }
     }
 
-    ctx.db.run(
+    db.run(
       `UPDATE event_items
        SET quantity = ?, packed_quantity = ?, returned_quantity = ?, source_bulk_stock_id = ?, notes = ?
        WHERE id = ?`,
@@ -199,21 +202,18 @@ export function registerEventItemsRoutes(router: Router): void {
       body.notes !== undefined ? body.notes : existing.notes,
       existing.id,
     );
-    const updated = ctx.db.get<EventItemRow>(
-      'SELECT * FROM event_items WHERE id = ?',
-      existing.id,
-    )!;
-    sendJson(ctx.res, 200, { item: mapEventItemRow(updated) });
+    const updated = db.get<EventItemRow>('SELECT * FROM event_items WHERE id = ?', existing.id)!;
+    return c.json({ item: mapEventItemRow(updated) }, 200);
   });
 
-  router.delete('/api/events/:id/items/:itemId', (ctx) => {
-    requireAuth(ctx, 'events:plan_write');
-    const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
+  app.delete('/api/events/:id/items/:itemId', canPlanWrite, (c) => {
+    const db = c.get('db');
+    const ev = db.get<EventRow>('SELECT * FROM events WHERE id = ?', c.req.param('id'));
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
     assertEventPlanMutable(ev);
-    const existing = ctx.db.get<EventItemRow>(
+    const existing = db.get<EventItemRow>(
       'SELECT * FROM event_items WHERE id = ? AND event_id = ?',
-      ctx.params.itemId,
+      c.req.param('itemId'),
       ev.id,
     );
     if (!existing) throw new HttpError(404, 'not_found', 'Event item not found.');
@@ -224,7 +224,7 @@ export function registerEventItemsRoutes(router: Router): void {
         'Container child items must be excluded via Container Exclusions rather than deleted.',
       );
     }
-    const packedAssign = ctx.db.get<{ id: string }>(
+    const packedAssign = db.get<{ id: string }>(
       'SELECT id FROM event_unit_assignments WHERE event_item_id = ? AND packed_at IS NOT NULL',
       existing.id,
     );
@@ -235,41 +235,41 @@ export function registerEventItemsRoutes(router: Router): void {
         'Unpack units/quantities on this line before removing it from the event.',
       );
     }
-    ctx.db.transaction(() => {
+    db.transaction(() => {
       if (ev.status === 'packing') {
-        const bound = ctx.db.all<EventUnitAssignmentRow>(
+        const bound = db.all<EventUnitAssignmentRow>(
           'SELECT * FROM event_unit_assignments WHERE event_item_id = ?',
           existing.id,
         );
         for (const a of bound) {
-          removeMaterializedDescendantsForContainer(ctx.db, ev.id, a.unit_id, {
+          removeMaterializedDescendantsForContainer(db, ev.id, a.unit_id, {
             includeRootAsChild: false,
             requireUnpacked: true,
           });
         }
       }
-      ctx.db.run('DELETE FROM event_items WHERE id = ? AND event_id = ?', existing.id, ev.id);
+      db.run('DELETE FROM event_items WHERE id = ? AND event_id = ?', existing.id, ev.id);
     });
-    sendNoContent(ctx.res);
+    return c.body(null, 204);
   });
 
-  router.post('/api/events/:id/apply-kit', async (ctx) => {
-    requireAuth(ctx, 'events:plan_write');
-    const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
+  app.post('/api/events/:id/apply-kit', canPlanWrite, async (c) => {
+    const db = c.get('db');
+    const ev = db.get<EventRow>('SELECT * FROM events WHERE id = ?', c.req.param('id'));
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
     assertEventPlanMutable(ev);
-    const body = await readValidatedJsonBody(ctx.req, ApplyKitSchema);
-    const kitItems = ctx.db
+    const body = await readValidatedJsonBody(c, ApplyKitSchema);
+    const kitItems = db
       .all<KitItemRow>('SELECT * FROM kit_items WHERE kit_id = ?', body.kitId)
       .map(mapKitItemRow);
     if (kitItems.length === 0)
       throw new HttpError(404, 'not_found', 'Kit has no items or does not exist.');
 
     const now = new Date().toISOString();
-    ctx.db.transaction(() => {
+    db.transaction(() => {
       for (const ki of kitItems) {
         const itemId = createId();
-        ctx.db.run(
+        db.run(
           `INSERT INTO event_items (id, event_id, model_id, quantity, source, notes, created_at)
            VALUES (?, ?, ?, ?, 'kit', ?, ?)`,
           itemId,
@@ -280,7 +280,7 @@ export function registerEventItemsRoutes(router: Router): void {
           now,
         );
         if (ki.pinnedUnitId) {
-          ctx.db.run(
+          db.run(
             `INSERT OR IGNORE INTO event_unit_assignments (id, event_id, event_item_id, unit_id, binding_mode)
              VALUES (?, ?, ?, ?, 'pinned')`,
             createId(),
@@ -291,12 +291,12 @@ export function registerEventItemsRoutes(router: Router): void {
         }
       }
       if (ev.status === 'packing') {
-        persistMaterializedSnapshot(ctx.db, ev.id, now);
+        persistMaterializedSnapshot(db, ev.id, now);
       }
     });
-    sendJson(ctx.res, 200, { appliedCount: kitItems.length });
+    return c.json({ appliedCount: kitItems.length }, 200);
   });
 
-  registerEventAssignmentRoutes(router);
-  registerEventOverrideRoutes(router);
+  registerEventAssignmentRoutes(app);
+  registerEventOverrideRoutes(app);
 }

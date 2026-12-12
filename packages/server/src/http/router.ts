@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Lightweight zero-dependency typed HTTP router with path parameters, JSON/binary
- * body readers, structured error envelopes, and route introspection for API docs sync.
+ * Shared Hono application types, structured `HttpError`, streaming raw/JSON
+ * body readers with size caps, and route introspection for API docs verification.
  */
 
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { HttpBindings } from '@hono/node-server';
+import type { Context, Hono, MiddlewareHandler } from 'hono';
 import type { AuthPrincipal } from '../auth/permissions.js';
 import type { ServerConfig } from '../config.js';
 import type { DatabaseAdapter } from '../db/adapter.js';
@@ -25,149 +26,111 @@ export class HttpError extends Error {
   }
 }
 
-/** Per-request context passed to route handlers. */
-export interface RequestContext {
-  readonly req: IncomingMessage;
-  readonly res: ServerResponse;
-  readonly url: URL;
-  readonly params: Readonly<Record<string, string>>;
-  readonly db: DatabaseAdapter;
-  readonly config: ServerConfig;
-  readonly clientIp: string;
-  readonly requestId: string;
-  readonly principal: AuthPrincipal | null;
+/** Per-request Hono context variables injected by server middleware. */
+export interface AppVariables {
+  db: DatabaseAdapter;
+  config: ServerConfig;
+  clientIp: string;
+  requestId: string;
+  principal: AuthPrincipal | null;
 }
 
-/** Route handler signature. */
-export type RouteHandler = (ctx: RequestContext) => Promise<void> | void;
+/** Typed Hono environment shared across all StageManifest routes and middlewares. */
+export type AppEnv = {
+  Variables: AppVariables;
+  Bindings: Partial<HttpBindings>;
+};
 
-interface RegisteredRoute {
+/** Typed StageManifest Hono application instance. */
+export type AppHono = Hono<AppEnv>;
+
+/** Typed StageManifest Hono request context. */
+export type AppContext = Context<AppEnv>;
+
+/** Typed StageManifest Hono middleware handler. */
+export type AppMiddleware = MiddlewareHandler<AppEnv>;
+
+/** Registered HTTP route descriptor used for API documentation verification. */
+export interface RegisteredRouteInfo {
   readonly method: string;
   readonly pattern: string;
-  readonly regex: RegExp;
-  readonly paramNames: readonly string[];
-  readonly handler: RouteHandler;
 }
 
-function compilePattern(pattern: string): {
-  readonly regex: RegExp;
-  readonly paramNames: string[];
-} {
-  const paramNames: string[] = [];
-  const escaped = pattern.replace(/:([A-Za-z0-9_]+)/g, (_m, name: string) => {
-    paramNames.push(name);
-    return '([^/]+)';
-  });
-  return { regex: new RegExp(`^${escaped}$`), paramNames };
-}
-
-/** Typed HTTP router registering exact/parameterized API routes. */
-export class Router {
-  private readonly routes: RegisteredRoute[] = [];
-
-  public add(method: string, pattern: string, handler: RouteHandler): void {
-    const { regex, paramNames } = compilePattern(pattern);
-    this.routes.push({ method: method.toUpperCase(), pattern, regex, paramNames, handler });
+/**
+ * Lists distinct explicit HTTP method routes registered on `app`, excluding
+ * `'ALL'` middleware entries.
+ */
+export function listAppRoutes(app: AppHono): readonly RegisteredRouteInfo[] {
+  const seen = new Set<string>();
+  const out: RegisteredRouteInfo[] = [];
+  for (const route of app.routes) {
+    if (route.method === 'ALL') continue;
+    const key = `${route.method} ${route.path}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ method: route.method, pattern: route.path });
   }
-
-  public get(pattern: string, handler: RouteHandler): void {
-    this.add('GET', pattern, handler);
-  }
-  public post(pattern: string, handler: RouteHandler): void {
-    this.add('POST', pattern, handler);
-  }
-  public put(pattern: string, handler: RouteHandler): void {
-    this.add('PUT', pattern, handler);
-  }
-  public patch(pattern: string, handler: RouteHandler): void {
-    this.add('PATCH', pattern, handler);
-  }
-  public delete(pattern: string, handler: RouteHandler): void {
-    this.add('DELETE', pattern, handler);
-  }
-
-  public listRoutes(): readonly { readonly method: string; readonly pattern: string }[] {
-    return this.routes.map((r) => ({ method: r.method, pattern: r.pattern }));
-  }
-
-  public match(
-    method: string,
-    pathname: string,
-  ): { readonly handler: RouteHandler; readonly params: Record<string, string> } | null {
-    const upper = method.toUpperCase();
-    for (const route of this.routes) {
-      if (route.method !== upper) continue;
-      const m = route.regex.exec(pathname);
-      if (!m) continue;
-      const params: Record<string, string> = {};
-      for (let i = 0; i < route.paramNames.length; i++) {
-        params[route.paramNames[i]] = decodeURIComponent(m[i + 1]);
-      }
-      return { handler: route.handler, params };
-    }
-    return null;
-  }
+  return out;
 }
 
 /** Reads the raw request body into a `Uint8Array`, enforcing `maxBytes`. */
-export async function readRawBody(req: IncomingMessage, maxBytes: number): Promise<Uint8Array> {
-  const chunks: Buffer[] = [];
-  let total = 0;
-  for await (const chunk of req) {
-    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array);
-    total += buf.byteLength;
-    if (total > maxBytes) {
+export async function readRawBody(c: AppContext, maxBytes: number): Promise<Uint8Array> {
+  const contentLengthHeader = c.req.header('content-length');
+  if (contentLengthHeader) {
+    const declared = Number(contentLengthHeader);
+    if (Number.isFinite(declared) && declared > maxBytes) {
       throw new HttpError(
         413,
         'payload_too_large',
         `Request body exceeds limit (${maxBytes} bytes).`,
       );
     }
-    chunks.push(buf);
   }
-  return new Uint8Array(Buffer.concat(chunks, total));
+
+  const stream = c.req.raw.body;
+  if (!stream) return new Uint8Array(0);
+
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw new HttpError(
+          413,
+          'payload_too_large',
+          `Request body exceeds limit (${maxBytes} bytes).`,
+        );
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
 }
 
 /** Reads and parses a JSON request body (default cap `2 MB`). */
 export async function readJsonBody<T = Record<string, unknown>>(
-  req: IncomingMessage,
+  c: AppContext,
   maxBytes: number = 2 * 1024 * 1024,
 ): Promise<T> {
-  const raw = await readRawBody(req, maxBytes);
+  const raw = await readRawBody(c, maxBytes);
   if (raw.byteLength === 0) return {} as T;
   try {
     return JSON.parse(new TextDecoder('utf-8').decode(raw)) as T;
   } catch {
     throw new HttpError(400, 'invalid_json', 'Request body is not valid JSON.');
   }
-}
-
-/** Writes a JSON response with `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`. */
-export function sendJson(
-  res: ServerResponse,
-  status: number,
-  body: unknown,
-  extraHeaders: Readonly<Record<string, string | string[]>> = {},
-): void {
-  const payload = JSON.stringify(body);
-  res.writeHead(status, {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'private, no-store',
-    'X-Content-Type-Options': 'nosniff',
-    ...extraHeaders,
-  });
-  res.end(payload);
-}
-
-/** Writes an empty `204 No Content` response. */
-export function sendNoContent(
-  res: ServerResponse,
-  extraHeaders: Readonly<Record<string, string | string[]>> = {},
-): void {
-  res.writeHead(204, {
-    'Cache-Control': 'private, no-store',
-    'X-Content-Type-Options': 'nosniff',
-    ...extraHeaders,
-  });
-  res.end();
 }

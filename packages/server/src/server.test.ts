@@ -8,15 +8,15 @@
  */
 
 import fs from 'node:fs';
-import type { IncomingMessage, ServerResponse } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { Readable, Writable } from 'node:stream';
 import { afterEach, describe, expect, it } from 'vitest';
 import { hashPassword } from './auth/password.js';
 import { runCli } from './cli.js';
 import { loadServerConfig } from './config.js';
-import { buildAppRouter, createAppServer, type AppServerHandle } from './server.js';
+import { listAppRoutes } from './http/router.js';
+import { buildApiApp, createAppServer, type AppServerHandle } from './server.js';
+import { cookieFromSetCookie, dispatch } from './test-helpers.js';
 
 const tempDirs: string[] = [];
 const handles: AppServerHandle[] = [];
@@ -36,104 +36,6 @@ afterEach(async () => {
     fs.rmSync(tempDirs.pop()!, { recursive: true, force: true });
   }
 });
-
-interface MockResponse {
-  readonly status: number;
-  readonly headers: Readonly<Record<string, string | string[]>>;
-  readonly body: Buffer;
-  json<T = unknown>(): T;
-}
-
-/**
- * Dispatches an HTTP request directly through `handle.server`'s request listener
- * without opening a TCP socket, exercising the full routing, auth, CSRF, and body pipeline.
- */
-function dispatch(
-  handle: AppServerHandle,
-  method: string,
-  urlPath: string,
-  options: {
-    readonly headers?: Record<string, string>;
-    readonly body?: string | Uint8Array;
-  } = {},
-): Promise<MockResponse> {
-  return new Promise((resolve) => {
-    const payload =
-      options.body === undefined
-        ? Buffer.alloc(0)
-        : typeof options.body === 'string'
-          ? Buffer.from(options.body, 'utf8')
-          : Buffer.from(options.body);
-
-    const req = Readable.from(
-      payload.byteLength > 0 ? [payload] : [],
-    ) as unknown as IncomingMessage;
-    req.method = method;
-    req.url = urlPath;
-    const normalizedHeaders: Record<string, string> = {};
-    for (const [k, v] of Object.entries(options.headers ?? {})) {
-      normalizedHeaders[k.toLowerCase()] = v;
-    }
-    req.headers = normalizedHeaders;
-    (req as unknown as { socket: { remoteAddress: string } }).socket = {
-      remoteAddress: '127.0.0.1',
-    };
-
-    const chunks: Buffer[] = [];
-    const resHeaders: Record<string, string | string[]> = {};
-    let statusCode = 200;
-    let headersSent = false;
-
-    const writable = new Writable({
-      write(chunk, _enc, cb) {
-        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array));
-        cb();
-      },
-    });
-
-    const res = writable as unknown as ServerResponse;
-    Object.defineProperty(res, 'statusCode', {
-      get: () => statusCode,
-      set: (v: number) => {
-        statusCode = v;
-      },
-    });
-    Object.defineProperty(res, 'headersSent', {
-      get: () => headersSent,
-    });
-    res.setHeader = ((name: string, value: string | number | readonly string[]) => {
-      resHeaders[name.toLowerCase()] = Array.isArray(value) ? [...value] : String(value);
-      return res;
-    }) as ServerResponse['setHeader'];
-    res.writeHead = ((
-      code: number,
-      headers?: Record<string, string | number | readonly string[]>,
-    ) => {
-      statusCode = code;
-      headersSent = true;
-      if (headers) {
-        for (const [k, v] of Object.entries(headers)) {
-          resHeaders[k.toLowerCase()] = Array.isArray(v) ? [...v] : String(v);
-        }
-      }
-      return res;
-    }) as ServerResponse['writeHead'];
-
-    writable.on('finish', () => {
-      const body = Buffer.concat(chunks);
-      resolve({
-        status: statusCode,
-        headers: resHeaders,
-        body,
-        json<T = unknown>(): T {
-          return JSON.parse(body.toString('utf8')) as T;
-        },
-      });
-    });
-
-    handle.server.emit('request', req, res);
-  });
-}
 
 async function createTestApp() {
   const dataDir = makeTempDir();
@@ -174,9 +76,7 @@ async function login(handle: AppServerHandle, email: string, password: string): 
     body: JSON.stringify({ email, password }),
   });
   expect(res.status).toBe(200);
-  const raw = res.headers['set-cookie'];
-  const cookieHeader = Array.isArray(raw) ? raw[0] : (raw ?? '');
-  return cookieHeader.split(';')[0];
+  return cookieFromSetCookie(res.headers['set-cookie']);
 }
 
 function authHeaders(cookie: string, isJson = true): Record<string, string> {
@@ -196,7 +96,7 @@ describe('@stagemanifest/server HTTP integration', () => {
   it('documents every registered route in docs/api/rest-api.md', () => {
     const docsPath = path.resolve(import.meta.dirname, '../../../docs/api/rest-api.md');
     const docs = fs.readFileSync(docsPath, 'utf8');
-    const routes = buildAppRouter().listRoutes();
+    const routes = listAppRoutes(buildApiApp());
     expect(routes.length).toBeGreaterThan(40);
     for (const r of routes) {
       const re = new RegExp(

@@ -8,7 +8,7 @@
 
 import { createId, slugify } from '@stagemanifest/core';
 import type { DatabaseAdapter } from '../db/adapter.js';
-import { requireAuth } from '../http/auth-context.js';
+import { requireAuthMiddleware } from '../http/auth-context.js';
 import {
   mapCategoryRow,
   mapLocationRow,
@@ -20,7 +20,7 @@ import {
   type ManufacturerRow,
   type SupplierRow,
 } from '../http/mappers.js';
-import { HttpError, sendJson, sendNoContent, type Router } from '../http/router.js';
+import { HttpError, type AppHono } from '../http/router.js';
 import {
   CreateCategorySchema,
   CreateLocationSchema,
@@ -87,23 +87,25 @@ export function mergeBulkStockRows(
 }
 
 /** Registers `/api/categories`, `/api/manufacturers`, `/api/suppliers`, and `/api/locations`. */
-export function registerTaxonomyRoutes(router: Router): void {
+export function registerTaxonomyRoutes(app: AppHono): void {
+  const canRead = requireAuthMiddleware('catalog:read');
+  const canWrite = requireAuthMiddleware('catalog:write');
+
   // Categories
-  router.get('/api/categories', (ctx) => {
-    requireAuth(ctx, 'catalog:read');
-    const rows = ctx.db.all<CategoryRow>(
-      'SELECT * FROM categories ORDER BY sort_order ASC, name ASC',
-    );
-    sendJson(ctx.res, 200, { categories: rows.map(mapCategoryRow) });
+  app.get('/api/categories', canRead, (c) => {
+    const rows = c
+      .get('db')
+      .all<CategoryRow>('SELECT * FROM categories ORDER BY sort_order ASC, name ASC');
+    return c.json({ categories: rows.map(mapCategoryRow) }, 200);
   });
 
-  router.post('/api/categories', async (ctx) => {
-    requireAuth(ctx, 'catalog:write');
-    const body = await readValidatedJsonBody(ctx.req, CreateCategorySchema);
+  app.post('/api/categories', canWrite, async (c) => {
+    const db = c.get('db');
+    const body = await readValidatedJsonBody(c, CreateCategorySchema);
     const name = body.name;
     const id = createId();
     const slug = (body.slug ?? slugify(name)).trim();
-    ctx.db.run(
+    db.run(
       `INSERT INTO categories (id, slug, name, spec_schema_key, default_tracking_mode, sort_order)
        VALUES (?, ?, ?, ?, ?, ?)`,
       id,
@@ -113,19 +115,19 @@ export function registerTaxonomyRoutes(router: Router): void {
       body.defaultTrackingMode,
       body.sortOrder,
     );
-    const row = ctx.db.get<CategoryRow>('SELECT * FROM categories WHERE id = ?', id)!;
-    sendJson(ctx.res, 201, { category: mapCategoryRow(row) });
+    const row = db.get<CategoryRow>('SELECT * FROM categories WHERE id = ?', id)!;
+    return c.json({ category: mapCategoryRow(row) }, 201);
   });
 
-  router.patch('/api/categories/:id', async (ctx) => {
-    requireAuth(ctx, 'catalog:write');
-    const existing = ctx.db.get<CategoryRow>(
+  app.patch('/api/categories/:id', canWrite, async (c) => {
+    const db = c.get('db');
+    const existing = db.get<CategoryRow>(
       'SELECT * FROM categories WHERE id = ?',
-      ctx.params.id,
+      c.req.param('id'),
     );
     if (!existing) throw new HttpError(404, 'not_found', 'Category not found.');
-    const body = await readValidatedJsonBody(ctx.req, PatchCategorySchema);
-    ctx.db.run(
+    const body = await readValidatedJsonBody(c, PatchCategorySchema);
+    db.run(
       `UPDATE categories SET name = ?, slug = ?, spec_schema_key = ?, default_tracking_mode = ?, sort_order = ?
        WHERE id = ?`,
       body.name ?? existing.name,
@@ -135,38 +137,38 @@ export function registerTaxonomyRoutes(router: Router): void {
       body.sortOrder ?? existing.sort_order,
       existing.id,
     );
-    const updated = ctx.db.get<CategoryRow>('SELECT * FROM categories WHERE id = ?', existing.id)!;
-    sendJson(ctx.res, 200, { category: mapCategoryRow(updated) });
+    const updated = db.get<CategoryRow>('SELECT * FROM categories WHERE id = ?', existing.id)!;
+    return c.json({ category: mapCategoryRow(updated) }, 200);
   });
 
-  router.delete('/api/categories/:id', (ctx) => {
-    requireAuth(ctx, 'catalog:write');
-    const inUse = ctx.db.get<{ cnt: number }>(
+  app.delete('/api/categories/:id', canWrite, (c) => {
+    const db = c.get('db');
+    const id = c.req.param('id');
+    const inUse = db.get<{ cnt: number }>(
       'SELECT COUNT(*) AS cnt FROM item_models WHERE category_id = ?',
-      ctx.params.id,
+      id,
     );
     if ((inUse?.cnt ?? 0) > 0) {
       throw new HttpError(409, 'in_use', 'Category is referenced by existing models.');
     }
-    const res = ctx.db.run('DELETE FROM categories WHERE id = ?', ctx.params.id);
+    const res = db.run('DELETE FROM categories WHERE id = ?', id);
     if (res.changes === 0) throw new HttpError(404, 'not_found', 'Category not found.');
-    sendNoContent(ctx.res);
+    return c.body(null, 204);
   });
 
   // Manufacturers
-  router.get('/api/manufacturers', (ctx) => {
-    requireAuth(ctx, 'catalog:read');
-    const rows = ctx.db.all<ManufacturerRow>('SELECT * FROM manufacturers ORDER BY name ASC');
-    sendJson(ctx.res, 200, { manufacturers: rows.map(mapManufacturerRow) });
+  app.get('/api/manufacturers', canRead, (c) => {
+    const rows = c.get('db').all<ManufacturerRow>('SELECT * FROM manufacturers ORDER BY name ASC');
+    return c.json({ manufacturers: rows.map(mapManufacturerRow) }, 200);
   });
 
-  router.post('/api/manufacturers', async (ctx) => {
-    requireAuth(ctx, 'catalog:write');
-    const body = await readValidatedJsonBody(ctx.req, CreateManufacturerSchema);
+  app.post('/api/manufacturers', canWrite, async (c) => {
+    const db = c.get('db');
+    const body = await readValidatedJsonBody(c, CreateManufacturerSchema);
     const name = body.name;
     const id = createId();
     const now = new Date().toISOString();
-    ctx.db.run(
+    db.run(
       `INSERT INTO manufacturers (id, slug, name, url, notes, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
       id,
@@ -177,19 +179,19 @@ export function registerTaxonomyRoutes(router: Router): void {
       now,
       now,
     );
-    const row = ctx.db.get<ManufacturerRow>('SELECT * FROM manufacturers WHERE id = ?', id)!;
-    sendJson(ctx.res, 201, { manufacturer: mapManufacturerRow(row) });
+    const row = db.get<ManufacturerRow>('SELECT * FROM manufacturers WHERE id = ?', id)!;
+    return c.json({ manufacturer: mapManufacturerRow(row) }, 201);
   });
 
-  router.patch('/api/manufacturers/:id', async (ctx) => {
-    requireAuth(ctx, 'catalog:write');
-    const existing = ctx.db.get<ManufacturerRow>(
+  app.patch('/api/manufacturers/:id', canWrite, async (c) => {
+    const db = c.get('db');
+    const existing = db.get<ManufacturerRow>(
       'SELECT * FROM manufacturers WHERE id = ?',
-      ctx.params.id,
+      c.req.param('id'),
     );
     if (!existing) throw new HttpError(404, 'not_found', 'Manufacturer not found.');
-    const body = await readValidatedJsonBody(ctx.req, PatchManufacturerSchema);
-    ctx.db.run(
+    const body = await readValidatedJsonBody(c, PatchManufacturerSchema);
+    db.run(
       'UPDATE manufacturers SET name = ?, slug = ?, url = ?, notes = ?, updated_at = ? WHERE id = ?',
       body.name ?? existing.name,
       body.slug ?? existing.slug,
@@ -198,41 +200,41 @@ export function registerTaxonomyRoutes(router: Router): void {
       new Date().toISOString(),
       existing.id,
     );
-    const updated = ctx.db.get<ManufacturerRow>(
+    const updated = db.get<ManufacturerRow>(
       'SELECT * FROM manufacturers WHERE id = ?',
       existing.id,
     )!;
-    sendJson(ctx.res, 200, { manufacturer: mapManufacturerRow(updated) });
+    return c.json({ manufacturer: mapManufacturerRow(updated) }, 200);
   });
 
-  router.delete('/api/manufacturers/:id', (ctx) => {
-    requireAuth(ctx, 'catalog:write');
-    const inUse = ctx.db.get<{ cnt: number }>(
+  app.delete('/api/manufacturers/:id', canWrite, (c) => {
+    const db = c.get('db');
+    const id = c.req.param('id');
+    const inUse = db.get<{ cnt: number }>(
       'SELECT COUNT(*) AS cnt FROM item_models WHERE manufacturer_id = ?',
-      ctx.params.id,
+      id,
     );
     if ((inUse?.cnt ?? 0) > 0) {
       throw new HttpError(409, 'in_use', 'Manufacturer is referenced by existing models.');
     }
-    const res = ctx.db.run('DELETE FROM manufacturers WHERE id = ?', ctx.params.id);
+    const res = db.run('DELETE FROM manufacturers WHERE id = ?', id);
     if (res.changes === 0) throw new HttpError(404, 'not_found', 'Manufacturer not found.');
-    sendNoContent(ctx.res);
+    return c.body(null, 204);
   });
 
   // Suppliers
-  router.get('/api/suppliers', (ctx) => {
-    requireAuth(ctx, 'catalog:read');
-    const rows = ctx.db.all<SupplierRow>('SELECT * FROM suppliers ORDER BY name ASC');
-    sendJson(ctx.res, 200, { suppliers: rows.map(mapSupplierRow) });
+  app.get('/api/suppliers', canRead, (c) => {
+    const rows = c.get('db').all<SupplierRow>('SELECT * FROM suppliers ORDER BY name ASC');
+    return c.json({ suppliers: rows.map(mapSupplierRow) }, 200);
   });
 
-  router.post('/api/suppliers', async (ctx) => {
-    requireAuth(ctx, 'catalog:write');
-    const body = await readValidatedJsonBody(ctx.req, CreateSupplierSchema);
+  app.post('/api/suppliers', canWrite, async (c) => {
+    const db = c.get('db');
+    const body = await readValidatedJsonBody(c, CreateSupplierSchema);
     const name = body.name;
     const id = createId();
     const now = new Date().toISOString();
-    ctx.db.run(
+    db.run(
       `INSERT INTO suppliers (id, name, url, contact_info, notes, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
       id,
@@ -243,16 +245,16 @@ export function registerTaxonomyRoutes(router: Router): void {
       now,
       now,
     );
-    const row = ctx.db.get<SupplierRow>('SELECT * FROM suppliers WHERE id = ?', id)!;
-    sendJson(ctx.res, 201, { supplier: mapSupplierRow(row) });
+    const row = db.get<SupplierRow>('SELECT * FROM suppliers WHERE id = ?', id)!;
+    return c.json({ supplier: mapSupplierRow(row) }, 201);
   });
 
-  router.patch('/api/suppliers/:id', async (ctx) => {
-    requireAuth(ctx, 'catalog:write');
-    const existing = ctx.db.get<SupplierRow>('SELECT * FROM suppliers WHERE id = ?', ctx.params.id);
+  app.patch('/api/suppliers/:id', canWrite, async (c) => {
+    const db = c.get('db');
+    const existing = db.get<SupplierRow>('SELECT * FROM suppliers WHERE id = ?', c.req.param('id'));
     if (!existing) throw new HttpError(404, 'not_found', 'Supplier not found.');
-    const body = await readValidatedJsonBody(ctx.req, PatchSupplierSchema);
-    ctx.db.run(
+    const body = await readValidatedJsonBody(c, PatchSupplierSchema);
+    db.run(
       'UPDATE suppliers SET name = ?, url = ?, contact_info = ?, notes = ?, updated_at = ? WHERE id = ?',
       body.name ?? existing.name,
       body.url !== undefined ? body.url : existing.url,
@@ -261,38 +263,38 @@ export function registerTaxonomyRoutes(router: Router): void {
       new Date().toISOString(),
       existing.id,
     );
-    const updated = ctx.db.get<SupplierRow>('SELECT * FROM suppliers WHERE id = ?', existing.id)!;
-    sendJson(ctx.res, 200, { supplier: mapSupplierRow(updated) });
+    const updated = db.get<SupplierRow>('SELECT * FROM suppliers WHERE id = ?', existing.id)!;
+    return c.json({ supplier: mapSupplierRow(updated) }, 200);
   });
 
-  router.delete('/api/suppliers/:id', (ctx) => {
-    requireAuth(ctx, 'catalog:write');
-    const inUse = ctx.db.get<{ cnt: number }>(
+  app.delete('/api/suppliers/:id', canWrite, (c) => {
+    const db = c.get('db');
+    const id = c.req.param('id');
+    const inUse = db.get<{ cnt: number }>(
       'SELECT COUNT(*) AS cnt FROM asset_units WHERE supplier_id = ?',
-      ctx.params.id,
+      id,
     );
     if ((inUse?.cnt ?? 0) > 0) {
       throw new HttpError(409, 'in_use', 'Supplier is referenced by existing units.');
     }
-    const res = ctx.db.run('DELETE FROM suppliers WHERE id = ?', ctx.params.id);
+    const res = db.run('DELETE FROM suppliers WHERE id = ?', id);
     if (res.changes === 0) throw new HttpError(404, 'not_found', 'Supplier not found.');
-    sendNoContent(ctx.res);
+    return c.body(null, 204);
   });
 
   // Locations
-  router.get('/api/locations', (ctx) => {
-    requireAuth(ctx, 'catalog:read');
-    const rows = ctx.db.all<LocationRow>('SELECT * FROM locations ORDER BY name ASC');
-    sendJson(ctx.res, 200, { locations: rows.map(mapLocationRow) });
+  app.get('/api/locations', canRead, (c) => {
+    const rows = c.get('db').all<LocationRow>('SELECT * FROM locations ORDER BY name ASC');
+    return c.json({ locations: rows.map(mapLocationRow) }, 200);
   });
 
-  router.post('/api/locations', async (ctx) => {
-    requireAuth(ctx, 'catalog:write');
-    const body = await readValidatedJsonBody(ctx.req, CreateLocationSchema);
+  app.post('/api/locations', canWrite, async (c) => {
+    const db = c.get('db');
+    const body = await readValidatedJsonBody(c, CreateLocationSchema);
     const name = body.name;
     const id = createId();
     const now = new Date().toISOString();
-    ctx.db.run(
+    db.run(
       `INSERT INTO locations (id, name, parent_location_id, notes, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?)`,
       id,
@@ -302,15 +304,15 @@ export function registerTaxonomyRoutes(router: Router): void {
       now,
       now,
     );
-    const row = ctx.db.get<LocationRow>('SELECT * FROM locations WHERE id = ?', id)!;
-    sendJson(ctx.res, 201, { location: mapLocationRow(row) });
+    const row = db.get<LocationRow>('SELECT * FROM locations WHERE id = ?', id)!;
+    return c.json({ location: mapLocationRow(row) }, 201);
   });
 
-  router.patch('/api/locations/:id', async (ctx) => {
-    requireAuth(ctx, 'catalog:write');
-    const existing = ctx.db.get<LocationRow>('SELECT * FROM locations WHERE id = ?', ctx.params.id);
+  app.patch('/api/locations/:id', canWrite, async (c) => {
+    const db = c.get('db');
+    const existing = db.get<LocationRow>('SELECT * FROM locations WHERE id = ?', c.req.param('id'));
     if (!existing) throw new HttpError(404, 'not_found', 'Location not found.');
-    const body = await readValidatedJsonBody(ctx.req, PatchLocationSchema);
+    const body = await readValidatedJsonBody(c, PatchLocationSchema);
     if (body.parentLocationId) {
       let curId: string | null = body.parentLocationId;
       const seen = new Set<string>([existing.id]);
@@ -323,14 +325,14 @@ export function registerTaxonomyRoutes(router: Router): void {
           );
         }
         seen.add(curId);
-        const parentRow: { parent_location_id: string | null } | undefined = ctx.db.get(
+        const parentRow: { parent_location_id: string | null } | undefined = db.get(
           'SELECT parent_location_id FROM locations WHERE id = ?',
           curId,
         );
         curId = parentRow?.parent_location_id ?? null;
       }
     }
-    ctx.db.run(
+    db.run(
       'UPDATE locations SET name = ?, parent_location_id = ?, notes = ?, updated_at = ? WHERE id = ?',
       body.name?.trim() || existing.name,
       body.parentLocationId !== undefined ? body.parentLocationId : existing.parent_location_id,
@@ -338,44 +340,38 @@ export function registerTaxonomyRoutes(router: Router): void {
       new Date().toISOString(),
       existing.id,
     );
-    const updated = ctx.db.get<LocationRow>('SELECT * FROM locations WHERE id = ?', existing.id)!;
-    sendJson(ctx.res, 200, { location: mapLocationRow(updated) });
+    const updated = db.get<LocationRow>('SELECT * FROM locations WHERE id = ?', existing.id)!;
+    return c.json({ location: mapLocationRow(updated) }, 200);
   });
 
-  router.delete('/api/locations/:id', (ctx) => {
-    requireAuth(ctx, 'catalog:write');
-    const id = ctx.params.id;
-    const existing = ctx.db.get<LocationRow>('SELECT * FROM locations WHERE id = ?', id);
+  app.delete('/api/locations/:id', canWrite, (c) => {
+    const db = c.get('db');
+    const id = c.req.param('id');
+    const existing = db.get<LocationRow>('SELECT * FROM locations WHERE id = ?', id);
     if (!existing) throw new HttpError(404, 'not_found', 'Location not found.');
 
-    const mergeInto = ctx.url.searchParams.get('mergeBulkIntoLocationId');
-    ctx.db.transaction(() => {
+    const mergeInto = c.req.query('mergeBulkIntoLocationId') ?? null;
+    db.transaction(() => {
       if (mergeInto) {
         if (mergeInto === id) {
           throw new HttpError(400, 'invalid_input', 'Cannot merge a location into itself.');
         }
-        const targetLoc = ctx.db.get<LocationRow>(
-          'SELECT * FROM locations WHERE id = ?',
-          mergeInto,
-        );
+        const targetLoc = db.get<LocationRow>('SELECT * FROM locations WHERE id = ?', mergeInto);
         if (!targetLoc) {
           throw new HttpError(404, 'not_found', 'Target merge location not found.');
         }
         const now = new Date().toISOString();
-        const bulkRows = ctx.db.all<BulkStockRow>(
-          'SELECT * FROM bulk_stock WHERE location_id = ?',
-          id,
-        );
+        const bulkRows = db.all<BulkStockRow>('SELECT * FROM bulk_stock WHERE location_id = ?', id);
         for (const src of bulkRows) {
-          const dst = ctx.db.get<BulkStockRow>(
+          const dst = db.get<BulkStockRow>(
             'SELECT * FROM bulk_stock WHERE model_id = ? AND location_id = ?',
             src.model_id,
             mergeInto,
           );
           if (dst) {
-            mergeBulkStockRows(ctx.db, src.id, dst.id, now);
+            mergeBulkStockRows(db, src.id, dst.id, now);
           } else {
-            ctx.db.run(
+            db.run(
               'UPDATE bulk_stock SET location_id = ?, updated_at = ? WHERE id = ?',
               mergeInto,
               now,
@@ -383,18 +379,18 @@ export function registerTaxonomyRoutes(router: Router): void {
             );
           }
         }
-        ctx.db.run(
+        db.run(
           'UPDATE asset_units SET home_location_id = ?, updated_at = ? WHERE home_location_id = ?',
           mergeInto,
           now,
           id,
         );
       }
-      const bulkRemaining = ctx.db.get<{ cnt: number }>(
+      const bulkRemaining = db.get<{ cnt: number }>(
         'SELECT COUNT(*) AS cnt FROM bulk_stock WHERE location_id = ?',
         id,
       );
-      const unitsRemaining = ctx.db.get<{ cnt: number }>(
+      const unitsRemaining = db.get<{ cnt: number }>(
         'SELECT COUNT(*) AS cnt FROM asset_units WHERE home_location_id = ?',
         id,
       );
@@ -418,21 +414,21 @@ export function registerTaxonomyRoutes(router: Router): void {
             targetIsDescendant = true;
             break;
           }
-          const parentRow: { parent_location_id: string | null } | undefined = ctx.db.get<{
+          const parentRow: { parent_location_id: string | null } | undefined = db.get<{
             parent_location_id: string | null;
           }>('SELECT parent_location_id FROM locations WHERE id = ?', cursor);
           cursor = parentRow?.parent_location_id ?? null;
         }
         childParentId = targetIsDescendant ? existing.parent_location_id : mergeInto;
       }
-      ctx.db.run(
+      db.run(
         'UPDATE locations SET parent_location_id = ?, updated_at = ? WHERE parent_location_id = ?',
         childParentId,
         nowReparent,
         id,
       );
-      ctx.db.run('DELETE FROM locations WHERE id = ?', id);
+      db.run('DELETE FROM locations WHERE id = ?', id);
     });
-    sendNoContent(ctx.res);
+    return c.body(null, 204);
   });
 }

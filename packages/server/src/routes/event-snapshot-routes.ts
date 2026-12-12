@@ -7,7 +7,7 @@
 
 import { createId, materializeEventPackSnapshot } from '@stagemanifest/core';
 import type { DatabaseAdapter } from '../db/adapter.js';
-import { requireAuth } from '../http/auth-context.js';
+import { requireAuthMiddleware } from '../http/auth-context.js';
 import {
   loadCatalogGraph,
   mapEventContainerOverrideRow,
@@ -18,7 +18,7 @@ import {
   type EventRow,
   type EventUnitAssignmentRow,
 } from '../http/mappers.js';
-import { HttpError, sendJson, sendNoContent, type Router } from '../http/router.js';
+import { HttpError, type AppHono } from '../http/router.js';
 import { UpsertContainerOverrideSchema } from '../http/schemas-events.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import { assertEventPlanMutable } from './event-assignment-guards.js';
@@ -224,30 +224,32 @@ export function removeMaterializedDescendantsForContainer(
 }
 
 /** Registers event container child override routes. */
-export function registerEventOverrideRoutes(router: Router): void {
-  router.put('/api/events/:id/container-overrides', async (ctx) => {
-    requireAuth(ctx, 'events:plan_write');
-    const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
+export function registerEventOverrideRoutes(app: AppHono): void {
+  const canPlanWrite = requireAuthMiddleware('events:plan_write');
+
+  app.put('/api/events/:id/container-overrides', canPlanWrite, async (c) => {
+    const db = c.get('db');
+    const ev = db.get<EventRow>('SELECT * FROM events WHERE id = ?', c.req.param('id'));
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
     assertEventPlanMutable(ev);
-    const body = await readValidatedJsonBody(ctx.req, UpsertContainerOverrideSchema);
+    const body = await readValidatedJsonBody(c, UpsertContainerOverrideSchema);
     const id = createId();
     const now = new Date().toISOString();
-    ctx.db.transaction(() => {
+    db.transaction(() => {
       if (body.targetUnitId) {
-        ctx.db.run(
+        db.run(
           'DELETE FROM event_container_overrides WHERE event_id = ? AND target_unit_id = ?',
           ev.id,
           body.targetUnitId,
         );
       } else if (body.targetBulkStockId) {
-        ctx.db.run(
+        db.run(
           'DELETE FROM event_container_overrides WHERE event_id = ? AND target_bulk_stock_id = ?',
           ev.id,
           body.targetBulkStockId,
         );
       }
-      ctx.db.run(
+      db.run(
         `INSERT INTO event_container_overrides
          (id, event_id, target_unit_id, target_bulk_stock_id, action, replacement_unit_id, reason, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -262,13 +264,13 @@ export function registerEventOverrideRoutes(router: Router): void {
       );
       if (ev.status === 'packing' && body.action === 'exclude') {
         if (body.targetUnitId) {
-          removeMaterializedDescendantsForContainer(ctx.db, ev.id, body.targetUnitId, {
+          removeMaterializedDescendantsForContainer(db, ev.id, body.targetUnitId, {
             includeRootAsChild: true,
             requireUnpacked: false,
           });
         }
         if (body.targetBulkStockId) {
-          ctx.db.run(
+          db.run(
             "DELETE FROM event_items WHERE event_id = ? AND source_bulk_stock_id = ? AND source = 'container_child'",
             ev.id,
             body.targetBulkStockId,
@@ -277,30 +279,30 @@ export function registerEventOverrideRoutes(router: Router): void {
       }
     });
 
-    const row = ctx.db.get<EventContainerOverrideRow>(
+    const row = db.get<EventContainerOverrideRow>(
       'SELECT * FROM event_container_overrides WHERE id = ?',
       id,
     )!;
-    sendJson(ctx.res, 200, { override: mapEventContainerOverrideRow(row) });
+    return c.json({ override: mapEventContainerOverrideRow(row) }, 200);
   });
 
-  router.delete('/api/events/:id/container-overrides/:overrideId', (ctx) => {
-    requireAuth(ctx, 'events:plan_write');
-    const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
+  app.delete('/api/events/:id/container-overrides/:overrideId', canPlanWrite, (c) => {
+    const db = c.get('db');
+    const ev = db.get<EventRow>('SELECT * FROM events WHERE id = ?', c.req.param('id'));
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
     assertEventPlanMutable(ev);
     const now = new Date().toISOString();
-    ctx.db.transaction(() => {
-      const res = ctx.db.run(
+    db.transaction(() => {
+      const res = db.run(
         'DELETE FROM event_container_overrides WHERE id = ? AND event_id = ?',
-        ctx.params.overrideId,
+        c.req.param('overrideId'),
         ev.id,
       );
       if (res.changes === 0) throw new HttpError(404, 'not_found', 'Container override not found.');
       if (ev.status === 'packing') {
-        persistMaterializedSnapshot(ctx.db, ev.id, now);
+        persistMaterializedSnapshot(db, ev.id, now);
       }
     });
-    sendNoContent(ctx.res);
+    return c.body(null, 204);
   });
 }

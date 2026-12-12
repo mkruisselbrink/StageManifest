@@ -14,7 +14,7 @@ import {
   type EventRow,
   type EventUnitAssignmentRow,
 } from '../http/mappers.js';
-import { HttpError, sendJson, sendNoContent, type Router } from '../http/router.js';
+import { HttpError, type AppHono } from '../http/router.js';
 import { CreateAssignmentSchema, PatchAssignmentSchema } from '../http/schemas-events.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import {
@@ -26,15 +26,16 @@ import {
   removeMaterializedDescendantsForContainer,
 } from './event-snapshot-routes.js';
 
-/** Registers `/api/events/:id/assignments*` routes on `router`. */
-export function registerEventAssignmentRoutes(router: Router): void {
-  router.post('/api/events/:id/assignments', async (ctx) => {
-    const principal = requireAuth(ctx, 'events:pack_checkoff');
-    const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
+/** Registers `/api/events/:id/assignments*` routes on `app`. */
+export function registerEventAssignmentRoutes(app: AppHono): void {
+  app.post('/api/events/:id/assignments', async (c) => {
+    const principal = requireAuth(c, 'events:pack_checkoff');
+    const db = c.get('db');
+    const ev = db.get<EventRow>('SELECT * FROM events WHERE id = ?', c.req.param('id'));
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
     assertEventPlanMutable(ev);
     if (ev.status === 'planned') {
-      requireAuth(ctx, 'events:plan_write');
+      requireAuth(c, 'events:plan_write');
     } else if (ev.status !== 'packing') {
       throw new HttpError(
         409,
@@ -42,10 +43,10 @@ export function registerEventAssignmentRoutes(router: Router): void {
         'Unit assignments can only be added while planned or packing.',
       );
     }
-    const body = await readValidatedJsonBody(ctx.req, CreateAssignmentSchema);
+    const body = await readValidatedJsonBody(c, CreateAssignmentSchema);
     const bindingMode = body.bindingMode;
     if (bindingMode === 'pinned') {
-      requireAuth(ctx, 'events:plan_write');
+      requireAuth(c, 'events:plan_write');
     }
 
     if (body.packed && !canWritePackedCheckoffs(ev.status)) {
@@ -56,16 +57,16 @@ export function registerEventAssignmentRoutes(router: Router): void {
       );
     }
 
-    const unit = assertUnitAssignableOrPackable(ctx.db, ev, body.unitId, {
+    const unit = assertUnitAssignableOrPackable(db, ev, body.unitId, {
       overrideBlockingIssue: body.overrideBlockingIssue,
       overrideConflict: body.overrideConflict,
     });
 
     const now = new Date().toISOString();
-    const assignment = ctx.db.transaction(() => {
+    const assignment = db.transaction(() => {
       let targetItemId = body.eventItemId;
       if (targetItemId) {
-        const explicitItem = ctx.db.get<EventItemRow>(
+        const explicitItem = db.get<EventItemRow>(
           'SELECT * FROM event_items WHERE id = ? AND event_id = ?',
           targetItemId,
           ev.id,
@@ -88,7 +89,7 @@ export function registerEventAssignmentRoutes(router: Router): void {
           );
         }
         const assignedCount =
-          ctx.db.get<{ c: number }>(
+          db.get<{ c: number }>(
             'SELECT COUNT(*) AS c FROM event_unit_assignments WHERE event_item_id = ?',
             explicitItem.id,
           )?.c ?? 0;
@@ -107,14 +108,14 @@ export function registerEventAssignmentRoutes(router: Router): void {
               },
             );
           }
-          ctx.db.run(
+          db.run(
             'UPDATE event_items SET quantity = ? WHERE id = ?',
             assignedCount + 1,
             explicitItem.id,
           );
         }
       } else {
-        const matchingItems = ctx.db.all<EventItemRow>(
+        const matchingItems = db.all<EventItemRow>(
           `SELECT * FROM event_items
            WHERE event_id = ? AND model_id = ? AND source != 'container_child'
            ORDER BY created_at ASC`,
@@ -125,7 +126,7 @@ export function registerEventAssignmentRoutes(router: Router): void {
         let chosenAssigned = 0;
         for (const candidate of matchingItems) {
           const assignedCount =
-            ctx.db.get<{ c: number }>(
+            db.get<{ c: number }>(
               'SELECT COUNT(*) AS c FROM event_unit_assignments WHERE event_item_id = ?',
               candidate.id,
             )?.c ?? 0;
@@ -150,7 +151,7 @@ export function registerEventAssignmentRoutes(router: Router): void {
                 },
               );
             }
-            ctx.db.run(
+            db.run(
               'UPDATE event_items SET quantity = ? WHERE id = ?',
               chosenAssigned + 1,
               chosenItem.id,
@@ -172,7 +173,7 @@ export function registerEventAssignmentRoutes(router: Router): void {
             );
           }
           targetItemId = createId();
-          ctx.db.run(
+          db.run(
             `INSERT INTO event_items (id, event_id, model_id, quantity, source, created_at)
              VALUES (?, ?, ?, 1, 'manual', ?)`,
             targetItemId,
@@ -184,7 +185,7 @@ export function registerEventAssignmentRoutes(router: Router): void {
       }
 
       const id = createId();
-      ctx.db.run(
+      db.run(
         `INSERT INTO event_unit_assignments
          (id, event_id, event_item_id, unit_id, binding_mode, override_blocking_issue, packed_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -201,7 +202,7 @@ export function registerEventAssignmentRoutes(router: Router): void {
         const reasons: string[] = [];
         if (body.overrideBlockingIssue) reasons.push('blocking issue / repair status');
         if (body.overrideConflict) reasons.push('scheduling conflict');
-        recordActivity(ctx.db, {
+        recordActivity(db, {
           entityType: 'event',
           entityId: ev.id,
           action: 'override_pack',
@@ -210,29 +211,30 @@ export function registerEventAssignmentRoutes(router: Router): void {
         });
       }
       if (ev.status === 'packing') {
-        persistMaterializedSnapshot(ctx.db, ev.id, now);
+        persistMaterializedSnapshot(db, ev.id, now);
       }
-      return ctx.db.get<EventUnitAssignmentRow>(
+      return db.get<EventUnitAssignmentRow>(
         'SELECT * FROM event_unit_assignments WHERE id = ?',
         id,
       )!;
     });
 
-    sendJson(ctx.res, 201, { assignment: mapEventUnitAssignmentRow(assignment) });
+    return c.json({ assignment: mapEventUnitAssignmentRow(assignment) }, 201);
   });
 
-  router.patch('/api/events/:id/assignments/:assignmentId', async (ctx) => {
-    const principal = requireAuth(ctx, 'events:pack_checkoff');
-    const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
+  app.patch('/api/events/:id/assignments/:assignmentId', async (c) => {
+    const principal = requireAuth(c, 'events:pack_checkoff');
+    const db = c.get('db');
+    const ev = db.get<EventRow>('SELECT * FROM events WHERE id = ?', c.req.param('id'));
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
-    const existing = ctx.db.get<EventUnitAssignmentRow>(
+    const existing = db.get<EventUnitAssignmentRow>(
       'SELECT * FROM event_unit_assignments WHERE id = ? AND event_id = ?',
-      ctx.params.assignmentId,
+      c.req.param('assignmentId'),
       ev.id,
     );
     if (!existing) throw new HttpError(404, 'not_found', 'Assignment not found.');
 
-    const body = await readValidatedJsonBody(ctx.req, PatchAssignmentSchema);
+    const body = await readValidatedJsonBody(c, PatchAssignmentSchema);
 
     const now = new Date().toISOString();
     let nextPackedAt = existing.packed_at;
@@ -247,7 +249,7 @@ export function registerEventAssignmentRoutes(router: Router): void {
         );
       }
       if (body.packed) {
-        assertUnitAssignableOrPackable(ctx.db, ev, existing.unit_id, {
+        assertUnitAssignableOrPackable(db, ev, existing.unit_id, {
           overrideBlockingIssue:
             body.overrideBlockingIssue ?? Boolean(existing.override_blocking_issue),
           overrideConflict: body.overrideConflict,
@@ -274,7 +276,7 @@ export function registerEventAssignmentRoutes(router: Router): void {
       nextReturnedAt = body.returned ? now : null;
     }
 
-    ctx.db.run(
+    db.run(
       `UPDATE event_unit_assignments
        SET packed_at = ?, returned_at = ?, override_blocking_issue = ?
        WHERE id = ?`,
@@ -288,14 +290,14 @@ export function registerEventAssignmentRoutes(router: Router): void {
       existing.id,
     );
     if (body.packed && (body.overrideBlockingIssue || body.overrideConflict)) {
-      const unitRow = ctx.db.get<{ asset_tag: string }>(
+      const unitRow = db.get<{ asset_tag: string }>(
         'SELECT asset_tag FROM asset_units WHERE id = ?',
         existing.unit_id,
       );
       const reasons: string[] = [];
       if (body.overrideBlockingIssue) reasons.push('blocking issue / repair status');
       if (body.overrideConflict) reasons.push('scheduling conflict');
-      recordActivity(ctx.db, {
+      recordActivity(db, {
         entityType: 'event',
         entityId: ev.id,
         action: 'override_pack',
@@ -303,26 +305,27 @@ export function registerEventAssignmentRoutes(router: Router): void {
         summary: `Overrode ${reasons.join(' & ')} to pack unit ${unitRow?.asset_tag ?? existing.unit_id} on ${ev.name}`,
       });
     }
-    const updated = ctx.db.get<EventUnitAssignmentRow>(
+    const updated = db.get<EventUnitAssignmentRow>(
       'SELECT * FROM event_unit_assignments WHERE id = ?',
       existing.id,
     )!;
-    sendJson(ctx.res, 200, { assignment: mapEventUnitAssignmentRow(updated) });
+    return c.json({ assignment: mapEventUnitAssignmentRow(updated) }, 200);
   });
 
-  router.delete('/api/events/:id/assignments/:assignmentId', (ctx) => {
-    requireAuth(ctx, 'events:pack_checkoff');
-    const ev = ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ?', ctx.params.id);
+  app.delete('/api/events/:id/assignments/:assignmentId', (c) => {
+    requireAuth(c, 'events:pack_checkoff');
+    const db = c.get('db');
+    const ev = db.get<EventRow>('SELECT * FROM events WHERE id = ?', c.req.param('id'));
     if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
     assertEventPlanMutable(ev);
-    const existing = ctx.db.get<EventUnitAssignmentRow>(
+    const existing = db.get<EventUnitAssignmentRow>(
       'SELECT * FROM event_unit_assignments WHERE id = ? AND event_id = ?',
-      ctx.params.assignmentId,
+      c.req.param('assignmentId'),
       ev.id,
     );
     if (!existing) throw new HttpError(404, 'not_found', 'Assignment not found.');
     if (ev.status === 'planned') {
-      requireAuth(ctx, 'events:plan_write');
+      requireAuth(c, 'events:plan_write');
     } else if (ev.status !== 'packing') {
       throw new HttpError(
         409,
@@ -345,21 +348,21 @@ export function registerEventAssignmentRoutes(router: Router): void {
       );
     }
     if (existing.binding_mode === 'pinned' && ev.status === 'packing') {
-      requireAuth(ctx, 'events:plan_write');
+      requireAuth(c, 'events:plan_write');
     }
-    ctx.db.transaction(() => {
+    db.transaction(() => {
       if (ev.status === 'packing') {
-        removeMaterializedDescendantsForContainer(ctx.db, ev.id, existing.unit_id, {
+        removeMaterializedDescendantsForContainer(db, ev.id, existing.unit_id, {
           includeRootAsChild: false,
           requireUnpacked: true,
         });
       }
-      ctx.db.run(
+      db.run(
         'DELETE FROM event_unit_assignments WHERE id = ? AND event_id = ?',
         existing.id,
         ev.id,
       );
     });
-    sendNoContent(ctx.res);
+    return c.body(null, 204);
   });
 }

@@ -2,20 +2,26 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Main StageManifest HTTP server wiring SQLite migrations, all REST routes,
- * structured JSON request logging, strict SPA CSP headers, and static asset serving.
+ * Main StageManifest HTTP server built on Hono + `@hono/node-server`, wiring
+ * SQLite migrations, all REST routes, structured JSON request logging, strict
+ * SPA CSP headers, and static asset serving with `ETag` / `Range` support.
  */
 
 import fs from 'node:fs';
-import http, { type IncomingMessage, type ServerResponse } from 'node:http';
+import type http from 'node:http';
 import path from 'node:path';
+import { createAdaptorServer } from '@hono/node-server';
+import { serveStatic } from '@hono/node-server/serve-static';
 import { createId } from '@stagemanifest/core';
+import { Hono } from 'hono';
+import { etag } from 'hono/etag';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { buildTrustedProxyMatcher, LoginRateLimiter, resolveClientIp } from './auth/security.js';
 import type { ServerConfig } from './config.js';
 import { openDatabase, type DatabaseAdapter } from './db/adapter.js';
 import { runMigrations } from './db/migrate.js';
 import { resolveRequestPrincipal } from './http/auth-context.js';
-import { HttpError, Router, sendJson } from './http/router.js';
+import { HttpError, listAppRoutes, type AppEnv, type AppHono } from './http/router.js';
 import { registerAuthRoutes } from './routes/auth-routes.js';
 import { registerCatalogRoutes } from './routes/catalog-routes.js';
 import { registerEnrichmentAndDashboardRoutes } from './routes/enrichment-dashboard-routes.js';
@@ -25,83 +31,143 @@ import { registerInterconnectRoutes } from './routes/interconnect-routes.js';
 import { registerStockKitIssueRoutes } from './routes/stock-kit-issue-routes.js';
 import { registerTaxonomyRoutes } from './routes/taxonomy-routes.js';
 
-const STATIC_MIMES: Readonly<Record<string, string>> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.webp': 'image/webp',
-  '.ico': 'image/x-icon',
-  '.webmanifest': 'application/manifest+json',
-  '.woff2': 'font/woff2',
-};
-
 const SPA_CSP =
   "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'";
 
-/** Running StageManifest server handle with router introspection and clean shutdown. */
+/** Running StageManifest server handle with Hono app introspection and clean shutdown. */
 export interface AppServerHandle {
   readonly server: http.Server;
+  readonly app: AppHono;
   readonly db: DatabaseAdapter;
-  readonly router: Router;
   readonly config: ServerConfig;
   start(): Promise<{ readonly host: string; readonly port: number; readonly url: string }>;
   close(): Promise<void>;
 }
 
-/** Builds and registers the complete StageManifest API router. */
-export function buildAppRouter(rateLimiter: LoginRateLimiter = new LoginRateLimiter()): Router {
-  const router = new Router();
-  registerAuthRoutes(router, rateLimiter);
-  registerTaxonomyRoutes(router);
-  registerInterconnectRoutes(router);
-  registerCatalogRoutes(router);
-  registerStockKitIssueRoutes(router);
-  registerEventRoutes(router);
-  registerEventAnalysisRoutes(router);
-  registerEnrichmentAndDashboardRoutes(router);
-  return router;
+function registerApiRoutes(app: AppHono, rateLimiter: LoginRateLimiter): void {
+  registerAuthRoutes(app, rateLimiter);
+  registerTaxonomyRoutes(app);
+  registerInterconnectRoutes(app);
+  registerCatalogRoutes(app);
+  registerStockKitIssueRoutes(app);
+  registerEventRoutes(app);
+  registerEventAnalysisRoutes(app);
+  registerEnrichmentAndDashboardRoutes(app);
 }
 
-function tryServeStatic(staticDir: string | null, pathname: string, res: ServerResponse): boolean {
-  if (!staticDir || !fs.existsSync(staticDir)) return false;
-  if (pathname.startsWith('/api/') || pathname === '/api' || pathname.startsWith('/hardware/')) {
-    return false;
+/** Builds a standalone Hono app with all StageManifest API routes registered. */
+export function buildApiApp(rateLimiter: LoginRateLimiter = new LoginRateLimiter()): AppHono {
+  const app = new Hono<AppEnv>();
+  registerApiRoutes(app, rateLimiter);
+  return app;
+}
+
+function isContainedPath(rootReal: string, targetPath: string): boolean {
+  return targetPath === rootReal || targetPath.startsWith(rootReal + path.sep);
+}
+
+function resolveSafeStaticTarget(
+  staticDir: string,
+  rawPathname: string,
+): { readonly rootReal: string; readonly relPath: string } | null {
+  if (!fs.existsSync(staticDir)) return null;
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(rawPathname);
+  } catch {
+    return null;
+  }
+  if (decoded.includes('\0') || decoded.includes('\\')) return null;
+
+  const rootReal = fs.realpathSync(staticDir);
+  const rel = decoded === '/' ? 'index.html' : decoded.replace(/^\/+/, '');
+  const segments = rel.split('/');
+  if (segments.some((seg) => seg === '..')) return null;
+
+  let candidate = path.resolve(rootReal, rel);
+  if (!isContainedPath(rootReal, candidate)) return null;
+
+  let existsFile = false;
+  if (fs.existsSync(candidate)) {
+    const stat = fs.statSync(candidate);
+    if (stat.isDirectory()) {
+      candidate = path.join(candidate, 'index.html');
+      existsFile = fs.existsSync(candidate) && fs.statSync(candidate).isFile();
+    } else if (stat.isFile()) {
+      existsFile = true;
+    }
   }
 
-  const rootResolved = path.resolve(staticDir);
-  const rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
-  let candidate = path.resolve(rootResolved, rel);
-  if (!candidate.startsWith(rootResolved)) return false;
-
-  if (!fs.existsSync(candidate) || fs.statSync(candidate).isDirectory()) {
-    // SPA fallback to index.html for client-side routes (never for asset extensions)
-    if (path.extname(rel)) return false;
-    candidate = path.join(rootResolved, 'index.html');
-    if (!fs.existsSync(candidate)) return false;
+  if (!existsFile) {
+    // SPA fallback to index.html for extensionless client-side routes only
+    if (path.extname(rel)) return null;
+    candidate = path.join(rootReal, 'index.html');
+    if (!fs.existsSync(candidate) || !fs.statSync(candidate).isFile()) return null;
   }
 
-  const ext = path.extname(candidate).toLowerCase();
-  const mime = STATIC_MIMES[ext] ?? 'application/octet-stream';
+  let candidateReal: string;
+  try {
+    candidateReal = fs.realpathSync(candidate);
+  } catch {
+    return null;
+  }
+  if (!isContainedPath(rootReal, candidateReal)) return null;
+
+  const relPath = path.relative(rootReal, candidateReal).split(path.sep).join('/');
+  return { rootReal, relPath };
+}
+
+function applyStaticHeaders(headers: Headers, relPath: string): void {
+  const ext = path.extname(relPath).toLowerCase();
   const isHtml = ext === '.html';
-  const isSw = path.basename(candidate) === 'sw.js';
+  const isSw = path.basename(relPath) === 'sw.js';
 
-  const headers: Record<string, string> = {
-    'Content-Type': mime,
-    'X-Content-Type-Options': 'nosniff',
-    'Cache-Control': isHtml || isSw ? 'no-cache' : 'public, max-age=31536000, immutable',
-  };
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('Cache-Control', isHtml || isSw ? 'no-cache' : 'public, max-age=31536000, immutable');
   if (isHtml) {
-    headers['Content-Security-Policy'] = SPA_CSP;
-    headers['Referrer-Policy'] = 'same-origin';
+    headers.set('Content-Security-Policy', SPA_CSP);
+    headers.set('Referrer-Policy', 'same-origin');
   }
+}
 
-  res.writeHead(200, headers);
-  fs.createReadStream(candidate).pipe(res);
-  return true;
+function registerStaticServing(app: AppHono, staticDir: string): void {
+  const etagMiddleware = etag();
+  app.use('*', async (c, next) => {
+    if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
+      return next();
+    }
+    const pathname = c.req.path;
+    if (pathname === '/api' || pathname.startsWith('/api/') || pathname.startsWith('/hardware/')) {
+      return next();
+    }
+    const target = resolveSafeStaticTarget(staticDir, pathname);
+    if (!target) {
+      return next();
+    }
+
+    const staticHandler = serveStatic({
+      root: target.rootReal,
+      path: target.relPath,
+    });
+
+    await etagMiddleware(c, async () => {
+      const res = await staticHandler(c, async () => {});
+      if (res) {
+        c.res = res;
+      }
+      if (c.res.status >= 200 && c.res.status < 300) {
+        applyStaticHeaders(c.res.headers, target.relPath);
+      }
+    });
+  });
+}
+
+function buildErrorHeaders(requestId?: string): Record<string, string> {
+  return {
+    'Cache-Control': 'private, no-store',
+    'X-Content-Type-Options': 'nosniff',
+    ...(requestId ? { 'X-Request-Id': requestId } : {}),
+  };
 }
 
 /**
@@ -119,85 +185,138 @@ export function createAppServer(
   runMigrations(db);
 
   const rateLimiter = new LoginRateLimiter();
-  const router = buildAppRouter(rateLimiter);
   const trustedProxyMatcher = buildTrustedProxyMatcher(config.trustedProxyCidrs);
+  const app = new Hono<AppEnv>();
 
-  const server = http.createServer((req: IncomingMessage, res: ServerResponse) => {
+  // Request ID, structured access logging, and per-request context binding
+  app.use('*', async (c, next) => {
     const startMs = Date.now();
     const requestId = createId();
-    res.setHeader('X-Request-Id', requestId);
+    c.set('requestId', requestId);
+    c.set('db', db);
+    c.set('config', config);
 
-    void (async () => {
-      const method = req.method ?? 'GET';
-      const url = new URL(req.url ?? '/', config.publicOrigin);
-      const clientIp = resolveClientIp(req, config, trustedProxyMatcher);
-      const matched = router.match(method, url.pathname);
+    const ipHeaders: Record<string, string | undefined> = {};
+    if (config.clientIpHeader) {
+      ipHeaders[config.clientIpHeader] = c.req.header(config.clientIpHeader);
+    }
+    const clientIp = resolveClientIp(
+      { headers: ipHeaders, socket: c.env?.incoming?.socket },
+      config,
+      trustedProxyMatcher,
+    );
+    c.set('clientIp', clientIp);
+    c.header('X-Request-Id', requestId);
 
-      if (matched) {
-        const principal = resolveRequestPrincipal(req, res, db, config);
-        await matched.handler({
-          req,
-          res,
-          url,
-          params: matched.params,
-          db,
-          config,
-          clientIp,
-          requestId,
-          principal,
-        });
-      } else if (method === 'GET' && tryServeStatic(config.staticDir, url.pathname, res)) {
-        // Static file or SPA index.html served
-      } else {
-        throw new HttpError(404, 'not_found', `Route not found: ${method} ${url.pathname}`);
-      }
-    })()
-      .catch((err: unknown) => {
-        if (res.headersSent) return;
-        if (err instanceof HttpError) {
-          sendJson(res, err.status, {
-            error: {
-              code: err.code,
-              message: err.message,
-              ...(err.details !== undefined ? { details: err.details } : {}),
-            },
-          });
-          return;
-        }
-        const message = err instanceof Error ? err.message : 'Internal server error.';
-        if (message.includes('UNIQUE constraint failed')) {
-          sendJson(res, 409, { error: { code: 'conflict', message: 'Duplicate unique value.' } });
-          return;
-        }
-        if (message.includes('FOREIGN KEY constraint failed')) {
-          sendJson(res, 400, {
-            error: { code: 'invalid_reference', message: 'Referenced entity does not exist.' },
-          });
-          return;
-        }
-        sendJson(res, 500, {
-          error: { code: 'internal_error', message: 'Internal server error.' },
-        });
-      })
-      .finally(() => {
-        if (!options.quiet) {
-          const logLine = JSON.stringify({
-            ts: new Date().toISOString(),
-            requestId,
-            method: req.method,
-            path: req.url,
-            status: res.statusCode,
-            durationMs: Date.now() - startMs,
-          });
-          process.stdout.write(`${logLine}\n`);
-        }
+    try {
+      decodeURIComponent(c.req.path);
+    } catch {
+      throw new HttpError(400, 'invalid_uri', 'Malformed percent-encoding in request URI.');
+    }
+
+    const principal = resolveRequestPrincipal(c);
+    c.set('principal', principal);
+
+    await next();
+
+    if (c.res && !c.res.headers.has('X-Request-Id')) {
+      c.res.headers.set('X-Request-Id', requestId);
+    }
+
+    if (!options.quiet) {
+      const url = new URL(c.req.url);
+      const logLine = JSON.stringify({
+        ts: new Date().toISOString(),
+        requestId,
+        method: c.req.method,
+        path: `${url.pathname}${url.search}`,
+        status: c.res.status,
+        durationMs: Date.now() - startMs,
       });
+      process.stdout.write(`${logLine}\n`);
+    }
   });
+
+  // Default security headers for API and health responses
+  app.use('/api/*', async (c, next) => {
+    await next();
+    if (!c.res.headers.has('Cache-Control')) {
+      c.res.headers.set('Cache-Control', 'private, no-store');
+    }
+    if (!c.res.headers.has('X-Content-Type-Options')) {
+      c.res.headers.set('X-Content-Type-Options', 'nosniff');
+    }
+  });
+  app.use('/healthz', async (c, next) => {
+    await next();
+    c.res.headers.set('Cache-Control', 'private, no-store');
+    c.res.headers.set('X-Content-Type-Options', 'nosniff');
+  });
+
+  registerApiRoutes(app, rateLimiter);
+
+  if (config.staticDir) {
+    registerStaticServing(app, config.staticDir);
+  }
+
+  app.notFound((c) => {
+    const requestId = c.get('requestId');
+    return c.json(
+      {
+        error: {
+          code: 'not_found',
+          message: `Route not found: ${c.req.method} ${c.req.path}`,
+        },
+      },
+      404,
+      buildErrorHeaders(requestId),
+    );
+  });
+
+  app.onError((err, c) => {
+    const requestId = c.get('requestId');
+    const headers = buildErrorHeaders(requestId);
+    if (err instanceof HttpError) {
+      return c.json(
+        {
+          error: {
+            code: err.code,
+            message: err.message,
+            ...(err.details !== undefined ? { details: err.details } : {}),
+          },
+        },
+        err.status as ContentfulStatusCode,
+        headers,
+      );
+    }
+    const message = err instanceof Error ? err.message : 'Internal server error.';
+    if (message.includes('UNIQUE constraint failed')) {
+      return c.json(
+        { error: { code: 'conflict', message: 'Duplicate unique value.' } },
+        409,
+        headers,
+      );
+    }
+    if (message.includes('FOREIGN KEY constraint failed')) {
+      return c.json(
+        { error: { code: 'invalid_reference', message: 'Referenced entity does not exist.' } },
+        400,
+        headers,
+      );
+    }
+    return c.json(
+      { error: { code: 'internal_error', message: 'Internal server error.' } },
+      500,
+      headers,
+    );
+  });
+
+  const server = createAdaptorServer({ fetch: app.fetch }) as http.Server;
 
   return {
     server,
+    app,
     db,
-    router,
     config,
     start(): Promise<{ readonly host: string; readonly port: number; readonly url: string }> {
       return new Promise((resolve, reject) => {
@@ -221,3 +340,5 @@ export function createAppServer(
     },
   };
 }
+
+export { listAppRoutes };

@@ -7,10 +7,8 @@
  */
 
 import fs from 'node:fs';
-import type { IncomingMessage, ServerResponse } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { Readable, Writable } from 'node:stream';
 import { afterEach } from 'vitest';
 import { hashPassword } from './auth/password.js';
 import { loadServerConfig } from './config.js';
@@ -28,7 +26,7 @@ export interface TestResponse {
 /** Options accepted by `dispatch()`. */
 export interface DispatchOptions {
   readonly headers?: Readonly<Record<string, string>>;
-  readonly body?: string | Buffer;
+  readonly body?: string | Buffer | Uint8Array;
   readonly json?: unknown;
 }
 
@@ -49,86 +47,68 @@ export function cookieFromSetCookie(hdr: string | string[] | undefined): string 
   return (first ?? '').split(';')[0] ?? '';
 }
 
-/** Dispatches a synthetic HTTP request directly into `handle.server` without binding a socket. */
-export function dispatch(
+/** Dispatches an HTTP request directly through `handle.app.request()` without binding a socket. */
+export async function dispatch(
   handle: AppServerHandle,
   method: string,
   urlPath: string,
   options: DispatchOptions = {},
 ): Promise<TestResponse> {
-  return new Promise((resolve) => {
-    const rawBody =
-      options.json !== undefined
-        ? Buffer.from(JSON.stringify(options.json), 'utf8')
-        : options.body === undefined
-          ? Buffer.alloc(0)
-          : Buffer.isBuffer(options.body)
-            ? options.body
-            : Buffer.from(options.body, 'utf8');
+  const reqHeaders = new Headers();
+  for (const [k, v] of Object.entries(options.headers ?? {})) {
+    reqHeaders.set(k, v);
+  }
 
-    const req = Readable.from(
-      rawBody.byteLength > 0 ? [rawBody] : [],
-    ) as unknown as IncomingMessage;
-    req.method = method;
-    req.url = urlPath;
-
-    const headers: Record<string, string> = { host: '127.0.0.1:3100' };
-    for (const [k, v] of Object.entries(options.headers ?? {})) {
-      headers[k.toLowerCase()] = v;
+  let body: RequestInit['body'];
+  if (options.json !== undefined) {
+    if (!reqHeaders.has('content-type')) {
+      reqHeaders.set('content-type', 'application/json');
     }
-    if (options.json !== undefined && !headers['content-type']) {
-      headers['content-type'] = 'application/json';
+    body = JSON.stringify(options.json);
+  } else if (options.body !== undefined) {
+    body =
+      typeof options.body === 'string'
+        ? options.body
+        : new Uint8Array(options.body.buffer, options.body.byteOffset, options.body.byteLength);
+  }
+
+  const upper = method.toUpperCase();
+  const init: RequestInit = { method: upper, headers: reqHeaders };
+  if (body !== undefined && upper !== 'GET' && upper !== 'HEAD') {
+    init.body = body;
+  }
+
+  const url =
+    urlPath.startsWith('http://') || urlPath.startsWith('https://')
+      ? urlPath
+      : `http://127.0.0.1:3100${urlPath.startsWith('/') ? urlPath : `/${urlPath}`}`;
+
+  const res = await handle.app.request(url, init);
+  const resHeaders: Record<string, string | string[] | undefined> = {};
+  res.headers.forEach((value, key) => {
+    const lower = key.toLowerCase();
+    if (lower !== 'set-cookie') {
+      resHeaders[lower] = value;
     }
-    req.headers = headers;
-    (req as unknown as { socket: { remoteAddress: string } }).socket = {
-      remoteAddress: '127.0.0.1',
-    };
-
-    const chunks: Buffer[] = [];
-    const resHeaders: Record<string, string | string[] | undefined> = {};
-    let statusCode = 200;
-    const writable = new Writable({
-      write(chunk, _enc, cb) {
-        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array));
-        cb();
-      },
-    });
-    const res = writable as unknown as ServerResponse;
-    Object.defineProperty(res, 'statusCode', {
-      get: () => statusCode,
-      set: (v: number) => {
-        statusCode = v;
-      },
-    });
-    res.setHeader = (name: string, value: number | string | readonly string[]) => {
-      resHeaders[name.toLowerCase()] = Array.isArray(value) ? [...value] : String(value);
-      return res;
-    };
-    res.getHeader = (name: string) => resHeaders[name.toLowerCase()];
-    res.writeHead = ((code: number, hdrs?: Record<string, string | string[]>) => {
-      statusCode = code;
-      if (hdrs) {
-        for (const [k, v] of Object.entries(hdrs)) resHeaders[k.toLowerCase()] = v;
-      }
-      return res;
-    }) as ServerResponse['writeHead'];
-
-    writable.on('finish', () => {
-      const bodyBuffer = Buffer.concat(chunks);
-      const bodyText = bodyBuffer.toString('utf8');
-      resolve({
-        status: statusCode,
-        headers: resHeaders,
-        bodyBuffer,
-        bodyText,
-        json<T = unknown>() {
-          return JSON.parse(bodyText) as T;
-        },
-      });
-    });
-
-    handle.server.emit('request', req, res);
   });
+  const setCookies = res.headers.getSetCookie();
+  if (setCookies.length === 1) {
+    resHeaders['set-cookie'] = setCookies[0];
+  } else if (setCookies.length > 1) {
+    resHeaders['set-cookie'] = setCookies;
+  }
+
+  const bodyBuffer = Buffer.from(await res.arrayBuffer());
+  const bodyText = bodyBuffer.toString('utf8');
+  return {
+    status: res.status,
+    headers: resHeaders,
+    bodyBuffer,
+    bodyText,
+    json<T = unknown>() {
+      return JSON.parse(bodyText) as T;
+    },
+  };
 }
 
 /**
