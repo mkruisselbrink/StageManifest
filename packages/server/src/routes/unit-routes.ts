@@ -14,7 +14,7 @@ import {
   type MountKind,
   type UnitStatus,
 } from '@stagemanifest/core';
-import { canViewCosts } from '../auth/permissions.js';
+import { authorize, canViewCosts } from '../auth/permissions.js';
 import { recordActivity, requireAuth } from '../http/auth-context.js';
 import {
   mapAssetUnitRow,
@@ -52,13 +52,25 @@ export function registerUnitRoutes(router: Router): void {
     const locationId = params.get('locationId');
     const q = (params.get('q') ?? '').trim().toLowerCase();
 
-    let rows = ctx.db
+    const allRows = ctx.db
       .all<AssetUnitRow>('SELECT * FROM asset_units ORDER BY asset_tag ASC')
       .map((r) => mapAssetUnitRow(r, includeCosts));
+    const unitsById = new Map(allRows.map((u) => [u.id, u]));
+    const resolveEffectiveLocId = (u: (typeof allRows)[number]): string | null => {
+      if (!u.parentUnitId) return u.homeLocationId;
+      const seen = new Set<string>([u.id]);
+      let cur: (typeof allRows)[number] | undefined = u;
+      while (cur?.parentUnitId && !seen.has(cur.parentUnitId)) {
+        seen.add(cur.parentUnitId);
+        cur = unitsById.get(cur.parentUnitId);
+      }
+      return cur?.homeLocationId ?? null;
+    };
+    let rows = allRows;
     if (modelId) rows = rows.filter((u) => u.modelId === modelId);
     if (status) rows = rows.filter((u) => u.status === status);
     if (parentUnitId) rows = rows.filter((u) => u.parentUnitId === parentUnitId);
-    if (locationId) rows = rows.filter((u) => u.homeLocationId === locationId);
+    if (locationId) rows = rows.filter((u) => resolveEffectiveLocId(u) === locationId);
     if (q) {
       rows = rows.filter(
         (u) =>
@@ -97,12 +109,16 @@ export function registerUnitRoutes(router: Router): void {
         unit.id,
       )
       .map(mapUnitIssueRow);
+    const canViewImportDumps = authorize('admin:manage', principal);
     const attachments = ctx.db
       .all<AttachmentRow>(
-        includeCosts
-          ? "SELECT * FROM attachments WHERE entity_type = 'unit' AND entity_id = ? ORDER BY created_at DESC"
-          : "SELECT * FROM attachments WHERE entity_type = 'unit' AND entity_id = ? AND kind != 'receipt' ORDER BY created_at DESC",
+        "SELECT * FROM attachments WHERE entity_type = 'unit' AND entity_id = ? ORDER BY created_at DESC",
         unit.id,
+      )
+      .filter(
+        (a) =>
+          (includeCosts || a.kind !== 'receipt') &&
+          (canViewImportDumps || a.kind !== 'import_dump'),
       )
       .map(mapAttachmentRow);
     const children = allUnits.filter((u) => u.parentUnitId === unit.id);
@@ -188,7 +204,7 @@ export function registerUnitRoutes(router: Router): void {
         body.orderNumber ?? null,
         parentUnitId,
         mountKind,
-        body.homeLocationId ?? null,
+        parentUnitId ? null : (body.homeLocationId ?? null),
         body.purchaseCostCents ?? null,
         body.purchaseDate ?? null,
         body.supplierId ?? null,
@@ -271,9 +287,11 @@ export function registerUnitRoutes(router: Router): void {
       body.orderNumber !== undefined ? (body.orderNumber as string | null) : existing.order_number,
       nextParentId,
       nextMountKind,
-      body.homeLocationId !== undefined
-        ? (body.homeLocationId as string | null)
-        : existing.home_location_id,
+      nextParentId !== null
+        ? null
+        : body.homeLocationId !== undefined
+          ? (body.homeLocationId as string | null)
+          : existing.home_location_id,
       nextCost,
       body.purchaseDate !== undefined
         ? (body.purchaseDate as string | null)

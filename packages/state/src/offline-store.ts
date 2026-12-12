@@ -10,8 +10,14 @@ import type {
   AssetUnit,
   BulkStock,
   Category,
+  ConnectorTypeRecord,
   ItemModel,
+  Kit,
+  KitItem,
   Location,
+  Manufacturer,
+  SignalTypeRecord,
+  Supplier,
   UnitIssue,
 } from '@stagemanifest/core';
 import type { OfflineEventBundle } from './http-client.js';
@@ -26,10 +32,16 @@ export interface OfflineCatalogSnapshot {
   readonly syncedAt: string;
   readonly instanceTimezone?: string;
   readonly categories: readonly Category[];
+  readonly manufacturers?: readonly Manufacturer[];
+  readonly suppliers?: readonly Supplier[];
+  readonly signalTypes?: readonly SignalTypeRecord[];
+  readonly connectorTypes?: readonly ConnectorTypeRecord[];
   readonly models: readonly ItemModel[];
   readonly units: readonly AssetUnit[];
   readonly locations?: readonly Location[];
   readonly bulkStock?: readonly BulkStock[];
+  readonly kits?: readonly Kit[];
+  readonly kitItems?: readonly KitItem[];
   readonly issues?: readonly UnitIssue[];
 }
 
@@ -38,9 +50,14 @@ export function stripCostsFromModels(models: readonly ItemModel[]): ItemModel[] 
   return models.map((m) => ({ ...m, defaultReplacementCostCents: null }));
 }
 
-/** Defensively strips all purchase cost fields from units before persisting offline (`SEC5`). */
+/** Defensively strips all purchase cost, order, and date fields from units before persisting offline (`SEC5`). */
 export function stripCostsFromUnits(units: readonly AssetUnit[]): AssetUnit[] {
-  return units.map((u) => ({ ...u, purchaseCostCents: null }));
+  return units.map((u) => ({
+    ...u,
+    purchaseCostCents: null,
+    orderNumber: null,
+    purchaseDate: null,
+  }));
 }
 
 function stripCostsFromBundle(bundle: OfflineEventBundle): OfflineEventBundle {
@@ -134,10 +151,16 @@ export class OfflineMirrorStore {
       syncedAt: snapshot.syncedAt,
       ...(snapshot.instanceTimezone ? { instanceTimezone: snapshot.instanceTimezone } : {}),
       categories: snapshot.categories,
+      ...(snapshot.manufacturers ? { manufacturers: snapshot.manufacturers } : {}),
+      ...(snapshot.suppliers ? { suppliers: snapshot.suppliers } : {}),
+      ...(snapshot.signalTypes ? { signalTypes: snapshot.signalTypes } : {}),
+      ...(snapshot.connectorTypes ? { connectorTypes: snapshot.connectorTypes } : {}),
       models: stripCostsFromModels(snapshot.models),
       units: stripCostsFromUnits(snapshot.units),
       ...(snapshot.locations ? { locations: snapshot.locations } : {}),
       ...(snapshot.bulkStock ? { bulkStock: snapshot.bulkStock } : {}),
+      ...(snapshot.kits ? { kits: snapshot.kits } : {}),
+      ...(snapshot.kitItems ? { kitItems: snapshot.kitItems } : {}),
       ...(snapshot.issues ? { issues: snapshot.issues } : {}),
     };
     if (this.mode === 'memory') {
@@ -188,6 +211,13 @@ export class OfflineMirrorStore {
       return Array.from(this.memBundles.keys());
     }
     return this.idbKeys(STORE_BUNDLES);
+  }
+
+  /** Loads all pinned event bundles currently cached offline. */
+  public async loadAllEventBundles(): Promise<OfflineEventBundle[]> {
+    const ids = await this.listPinnedEventIds();
+    const bundles = await Promise.all(ids.map((id) => this.loadEventBundle(id)));
+    return bundles.filter((b): b is OfflineEventBundle => b !== null);
   }
 
   /** Wipes all offline caches — called ONLY on explicit user logout (never on `401`). */

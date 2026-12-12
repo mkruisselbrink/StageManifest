@@ -334,4 +334,115 @@ describe('evaluateEventConflicts', () => {
       conflicts.some((c) => c.kind === 'loose_bulk_requires_trunk' && c.severity === 'warning'),
     ).toBe(true);
   });
+
+  it('allows needs_repair units on repair events without false errors or overbooking overlapping gigs', () => {
+    const model = makeModel('m-rx', 'serialized');
+    const u1: AssetUnit = {
+      id: 'u-1',
+      modelId: 'm-rx',
+      assetTag: '00001',
+      name: 'RX 1',
+      serial: null,
+      orderNumber: null,
+      parentUnitId: null,
+      mountKind: null,
+      homeLocationId: null,
+      purchaseCostCents: null,
+      purchaseDate: null,
+      supplierId: null,
+      warrantyMonths: null,
+      weightGramsOverride: null,
+      specOverrides: emptyModelSpecs(),
+      status: 'available',
+      notes: '',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const u2: AssetUnit = {
+      ...u1,
+      id: 'u-2',
+      assetTag: '00002',
+      name: 'RX 2',
+      status: 'needs_repair',
+    };
+    const evRepair: StageEvent = {
+      ...makeEvent('ev-rep', '2026-06-10T10:00:00.000Z', '2026-06-10T18:00:00.000Z'),
+      eventKind: 'repair',
+    };
+    const evGig = makeEvent('ev-gig', '2026-06-10T12:00:00.000Z', '2026-06-10T16:00:00.000Z');
+    const baseInput = {
+      nowIso: '2026-06-09T12:00:00.000Z',
+      events: [evRepair, evGig],
+      eventItems: [
+        {
+          id: 'ei-rep',
+          eventId: 'ev-rep',
+          modelId: 'm-rx',
+          quantity: 1,
+          packedQuantity: 0,
+          returnedQuantity: 0,
+          packContainerUnitId: null,
+          source: 'manual' as const,
+          parentEventItemId: null,
+          sourceBulkStockId: null,
+          notes: '',
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+        {
+          id: 'ei-gig',
+          eventId: 'ev-gig',
+          modelId: 'm-rx',
+          quantity: 1,
+          packedQuantity: 0,
+          returnedQuantity: 0,
+          packContainerUnitId: null,
+          source: 'manual' as const,
+          parentEventItemId: null,
+          sourceBulkStockId: null,
+          notes: '',
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+      assignments: [
+        {
+          id: 'a-rep',
+          eventId: 'ev-rep',
+          eventItemId: 'ei-rep',
+          unitId: 'u-2',
+          bindingMode: 'pinned' as const,
+          packContainerUnitId: null,
+          overrideBlockingIssue: false,
+          packedAt: null,
+          returnedAt: null,
+        },
+      ],
+      containerOverrides: [],
+      models: [model],
+      units: [u1, u2],
+      bulkStock: [],
+      issues: [
+        {
+          id: 'iss-1',
+          unitId: 'u-2',
+          severity: 'blocking' as const,
+          status: 'open' as const,
+          title: 'Dead RF output',
+          description: '',
+          resolutionNotes: '',
+          reportedByUserId: null,
+          resolvedByUserId: null,
+          reportedEventId: null,
+          resolvedAt: null,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+    };
+
+    const repairConflicts = evaluateEventConflicts({ ...baseInput, targetEventId: 'ev-rep' });
+    expect(repairConflicts).toEqual([]);
+
+    const gigConflicts = evaluateEventConflicts({ ...baseInput, targetEventId: 'ev-gig' });
+    expect(gigConflicts).toEqual([]);
+  });
 });

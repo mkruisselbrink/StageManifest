@@ -186,7 +186,7 @@ export function computeEventValuation(
       const bound = assignmentsByItem.get(item.id) ?? [];
       for (const a of bound) {
         const u = unitsById.get(a.unitId);
-        const purchase = u?.purchaseCostCents ?? model.defaultReplacementCostCents;
+        const purchase = u?.purchaseCostCents ?? null;
         const replacement = model.defaultReplacementCostCents ?? u?.purchaseCostCents ?? null;
         if (purchase === null && replacement === null) {
           missingCostCount++;
@@ -201,7 +201,6 @@ export function computeEventValuation(
           missingCostCount += unbound;
         } else {
           const val = model.defaultReplacementCostCents * unbound;
-          totalPurchaseCostCents += val;
           totalReplacementValueCents += val;
         }
       }

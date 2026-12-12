@@ -48,7 +48,10 @@ export interface AppStateSnapshot {
   readonly locations: readonly Location[];
   readonly signalTypes: readonly SignalTypeRecord[];
   readonly connectorTypes: readonly ConnectorTypeRecord[];
+  /** Active (non-archived) catalog models for browsing and creation pickers. */
   readonly models: readonly ItemModel[];
+  /** All models including archived records, for resolving existing unit/bulk/kit references. */
+  readonly allModels: readonly ItemModel[];
   readonly units: readonly AssetUnit[];
   readonly bulkStock: readonly BulkStock[];
   readonly kits: readonly Kit[];
@@ -100,6 +103,7 @@ export class AppStateStore {
       signalTypes: DEFAULT_SIGNAL_TYPES,
       connectorTypes: DEFAULT_CONNECTOR_TYPES,
       models: [],
+      allModels: [],
       units: [],
       bulkStock: [],
       kits: [],
@@ -202,6 +206,7 @@ export class AppStateStore {
       const pinnedEvents = validBundles
         .map((b) => b.event)
         .sort((a, b) => a.startAt.localeCompare(b.startAt));
+      const cachedModels = cached?.models ?? firstBundle?.models ?? this.state.allModels;
       this.setState({
         authLoading: false,
         online: false,
@@ -209,10 +214,17 @@ export class AppStateStore {
         instanceTimezone:
           cached?.instanceTimezone ?? firstBundle?.instanceTimezone ?? this.state.instanceTimezone,
         categories: cached?.categories ?? firstBundle?.categories ?? this.state.categories,
-        models: cached?.models ?? firstBundle?.models ?? this.state.models,
+        manufacturers: cached?.manufacturers ?? this.state.manufacturers,
+        suppliers: cached?.suppliers ?? this.state.suppliers,
+        signalTypes: cached?.signalTypes ?? this.state.signalTypes,
+        connectorTypes: cached?.connectorTypes ?? this.state.connectorTypes,
+        models: cachedModels.filter((m) => m.archivedAt === null),
+        allModels: cachedModels,
         units: cached?.units ?? firstBundle?.units ?? this.state.units,
         locations: cached?.locations ?? firstBundle?.locations ?? this.state.locations,
         bulkStock: cached?.bulkStock ?? firstBundle?.bulkStock ?? this.state.bulkStock,
+        kits: cached?.kits ?? this.state.kits,
+        kitItems: cached?.kitItems ?? this.state.kitItems,
         issues: cached?.issues ?? firstBundle?.issues ?? this.state.issues,
         events: pinnedEvents.length > 0 ? pinnedEvents : this.state.events,
         lastSyncedAt: cached?.syncedAt ?? firstBundle?.syncedAt ?? this.state.lastSyncedAt,
@@ -262,6 +274,7 @@ export class AppStateStore {
       signalTypes: DEFAULT_SIGNAL_TYPES,
       connectorTypes: DEFAULT_CONNECTOR_TYPES,
       models: [],
+      allModels: [],
       units: [],
       bulkStock: [],
       kits: [],
@@ -282,7 +295,7 @@ export class AppStateStore {
         this.client.listLocations(),
         this.client.listSignalTypes(),
         this.client.listConnectorTypes(),
-        this.client.listModels(),
+        this.client.listModels('includeArchived=true'),
         this.client.listUnits(),
         this.client.listBulkStock(),
         this.client.listKits(),
@@ -290,6 +303,7 @@ export class AppStateStore {
         this.client.listEvents(),
       ]);
     const syncedAt = new Date().toISOString();
+    const activeModels = mods.models.filter((m) => m.archivedAt === null);
     this.setState({
       categories: cats.categories,
       manufacturers: mfrs.manufacturers,
@@ -297,7 +311,8 @@ export class AppStateStore {
       locations: locs.locations,
       signalTypes: sigs.signalTypes,
       connectorTypes: conns.connectorTypes,
-      models: mods.models,
+      models: activeModels,
+      allModels: mods.models,
       units: units.units,
       bulkStock: bulk.bulkStock,
       kits: kits.kits,
@@ -310,10 +325,16 @@ export class AppStateStore {
       syncedAt,
       instanceTimezone: this.state.instanceTimezone,
       categories: cats.categories,
+      manufacturers: mfrs.manufacturers,
+      suppliers: sups.suppliers,
+      signalTypes: sigs.signalTypes,
+      connectorTypes: conns.connectorTypes,
       models: mods.models,
       units: units.units,
       locations: locs.locations,
       bulkStock: bulk.bulkStock,
+      kits: kits.kits,
+      kitItems: kits.kitItems,
       issues: issues.issues,
     });
   }

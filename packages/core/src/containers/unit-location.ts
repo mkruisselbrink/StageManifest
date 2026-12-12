@@ -63,8 +63,11 @@ export function deriveUnitLocation(unit: AssetUnit, ctx: UnitLocationContext): D
   const containerChain = buildContainerChain(unit, ctx.unitsById);
   const outermostParentId =
     containerChain.length > 0 ? containerChain[containerChain.length - 1].id : unit.id;
+  // Nested units always inherit home location from their outermost container.
   const effectiveLocId =
-    unit.homeLocationId ?? ctx.unitsById.get(outermostParentId)?.homeLocationId ?? null;
+    containerChain.length > 0
+      ? (ctx.unitsById.get(outermostParentId)?.homeLocationId ?? null)
+      : unit.homeLocationId;
   const loc = effectiveLocId ? (ctx.locationsById.get(effectiveLocId) ?? null) : null;
   const homeLocation = loc ? { id: loc.id, name: loc.name } : null;
 

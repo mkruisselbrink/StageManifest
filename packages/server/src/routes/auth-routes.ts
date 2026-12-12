@@ -146,12 +146,33 @@ export function registerAuthRoutes(router: Router, rateLimiter: LoginRateLimiter
 
   router.post('/api/auth/password', async (ctx) => {
     const principal = requireAuth(ctx);
-    const body = await readJsonBody<{ currentPassword?: string; newPassword?: string }>(ctx.req);
-    if (!body.currentPassword || !body.newPassword || body.newPassword.length < 8) {
+    if (principal.authKind !== 'session') {
+      throw new HttpError(
+        403,
+        'session_required',
+        'Password changes require an interactive browser session.',
+      );
+    }
+    const body = await readJsonBody<{ currentPassword?: unknown; newPassword?: unknown }>(ctx.req);
+    if (
+      typeof body.currentPassword !== 'string' ||
+      typeof body.newPassword !== 'string' ||
+      !body.currentPassword ||
+      body.newPassword.length < 8
+    ) {
       throw new HttpError(
         400,
         'invalid_input',
         'Current password and new password (min 8 chars) required.',
+      );
+    }
+    const rateKey = `password:${principal.userId}`;
+    const waitMs = rateLimiter.check(ctx.clientIp, rateKey);
+    if (waitMs > 0) {
+      throw new HttpError(
+        429,
+        'rate_limited',
+        `Too many password attempts. Retry in ${Math.ceil(waitMs / 1000)}s.`,
       );
     }
     const row = ctx.db.get<{ password_hash: string }>(
@@ -159,8 +180,10 @@ export function registerAuthRoutes(router: Router, rateLimiter: LoginRateLimiter
       principal.userId,
     );
     if (!row || !(await verifyPassword(body.currentPassword, row.password_hash))) {
+      rateLimiter.recordFailure(ctx.clientIp, rateKey);
       throw new HttpError(401, 'invalid_credentials', 'Current password is incorrect.');
     }
+    rateLimiter.recordSuccess(ctx.clientIp, rateKey);
     const nextHash = await hashPassword(body.newPassword, ctx.config.scryptCostN);
     ctx.db.run(
       'UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?',

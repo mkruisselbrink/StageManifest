@@ -328,6 +328,7 @@ export async function parseSnipeItBackupZip(
         );
         childUnit.parentUnitId = parentUnitId;
         childUnit.mountKind = mountKind;
+        childUnit.homeLocationId = null;
         if (parentIsContainer && parentModel && !parentModel.isContainer) {
           (parentModel as { isContainer: boolean }).isContainer = true;
         }

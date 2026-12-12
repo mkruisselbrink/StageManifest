@@ -19,10 +19,49 @@ import {
   type AttachmentEntityType,
   type AttachmentKind,
 } from '@stagemanifest/core';
-import { detectMimeFromMagicBytes } from '@stagemanifest/snipeit-import';
 import type { DatabaseAdapter } from '../db/adapter.js';
+import { HttpError } from '../http/router.js';
 
 const INLINE_ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
+const PHOTO_ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+
+/**
+ * Inspects leading magic bytes ONLY (never filename extension or `Content-Type`)
+ * to identify known safe raster image and PDF payloads.
+ */
+export function detectStrictMagicMime(bytes: Uint8Array): string | null {
+  if (bytes.length < 4) return null;
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
+  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+    return 'image/png';
+  }
+  if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) {
+    return 'image/gif';
+  }
+  if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) {
+    return 'application/pdf';
+  }
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return 'image/webp';
+  }
+  return null;
+}
+
+/** Returns true when `bytes` have verified raster image magic bytes (JPEG, PNG, WebP, or GIF). */
+export function isVerifiedImageBytes(bytes: Uint8Array): boolean {
+  const magic = detectStrictMagicMime(bytes);
+  return magic !== null && PHOTO_ALLOWED_MIMES.has(magic);
+}
 
 /** Input for persisting a raw-binary attachment upload. */
 export interface SaveAttachmentInput {
@@ -54,16 +93,27 @@ export function saveAttachment(
   input: SaveAttachmentInput,
 ): Attachment {
   const filename = sanitizeFilename(input.filename);
-  const detectedMime = detectMimeFromMagicBytes(input.data, filename);
+  const magicMime = detectStrictMagicMime(input.data);
+  const declared = input.declaredMimeType?.split(';')[0]?.trim().toLowerCase() ?? '';
+  // Never grant an inline-rendered MIME via extension or Content-Type unless leading magic bytes match.
   const mimeType =
-    detectedMime !== 'application/octet-stream'
-      ? detectedMime
-      : input.declaredMimeType?.split(';')[0]?.trim().toLowerCase() || 'application/octet-stream';
+    magicMime ??
+    (declared && !INLINE_ALLOWED_MIMES.has(declared) && declared !== 'text/html'
+      ? declared
+      : 'application/octet-stream');
 
   let metadata: Record<string, unknown> = {};
   if (input.kind === 'wss_speaker' && filename.toLowerCase().endsWith('.json')) {
-    const parsed = parseWssSpeakerJson(new TextDecoder('utf-8').decode(input.data));
-    metadata = { acousticSummary: buildAcousticProfileSummary(parsed), speakerId: parsed.id };
+    try {
+      const parsed = parseWssSpeakerJson(new TextDecoder('utf-8').decode(input.data));
+      metadata = { acousticSummary: buildAcousticProfileSummary(parsed), speakerId: parsed.id };
+    } catch (err) {
+      throw new HttpError(
+        400,
+        'invalid_wss_speaker',
+        err instanceof Error ? err.message : 'Invalid WebSpeakerSim speaker JSON.',
+      );
+    }
   }
 
   const sha256 = createHash('sha256').update(input.data).digest('hex');

@@ -120,13 +120,20 @@ export function assertUnitAssignableOrPackable(
   return unit;
 }
 
-/** Rejects plan/gear mutations once an event is closed (`returned` or `cancelled`). */
+/** Rejects plan/gear mutations once an event is packed, on site, or closed. */
 export function assertEventPlanMutable(ev: Pick<EventRow, 'status'>): void {
   if (ev.status === 'returned' || ev.status === 'cancelled') {
     throw new HttpError(
       409,
       'event_closed',
       `Event is ${ev.status} and its gear plan can no longer be modified.`,
+    );
+  }
+  if (ev.status !== 'planned' && ev.status !== 'packing') {
+    throw new HttpError(
+      409,
+      'plan_locked',
+      'Event gear plan is locked while packed or on site. Reopen packing to modify it.',
     );
   }
 }

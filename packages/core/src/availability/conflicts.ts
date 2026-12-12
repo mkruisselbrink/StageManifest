@@ -99,7 +99,11 @@ export function evaluateEventConflicts(input: EvaluateEventConflictsInput): Even
     openIssuesByUnit.set(iss.unitId, list);
   }
 
-  // Collect effective unit bindings & model demands per active overlapping event.
+  const isUnitHealthy = (u: AssetUnit): boolean => {
+    if (u.status !== 'available') return false;
+    return !(openIssuesByUnit.get(u.id) ?? []).some((iss) => iss.severity === 'blocking');
+  };
+  const isTargetRepair = targetEvent.eventKind === 'repair';
   const activeEvents = input.events.filter((e) => isReservingStatus(e.status));
   const eventWindowById = new Map<string, ReturnType<typeof effectiveEventWindow>>();
   const overlappingEvents: StageEvent[] = [];
@@ -180,6 +184,17 @@ export function evaluateEventConflicts(input: EvaluateEventConflictsInput): Even
       }
     }
 
+    // Repair events taking needs_repair / blocking-issue units do not consume healthy stock supply.
+    if (ev.eventKind === 'repair') {
+      for (const uid of unitIds) {
+        const u = unitsById.get(uid);
+        if (u && !isUnitHealthy(u) && u.status !== 'missing' && u.status !== 'retired') {
+          const cur = demandByModel.get(u.modelId) ?? 0;
+          if (cur > 0) demandByModel.set(u.modelId, cur - 1);
+        }
+      }
+    }
+
     for (const uid of unitIds) {
       const list = unitEventWindows.get(uid) ?? [];
       list.push({ eventId: ev.id, start: win.start, end: win.effectiveEnd });
@@ -216,7 +231,11 @@ export function evaluateEventConflicts(input: EvaluateEventConflictsInput): Even
       });
     }
 
-    if (unit && unit.status !== 'available') {
+    if (
+      unit &&
+      unit.status !== 'available' &&
+      !(isTargetRepair && unit.status === 'needs_repair')
+    ) {
       conflicts.push({
         kind: 'unit_unavailable_status',
         severity: 'error',
@@ -228,6 +247,7 @@ export function evaluateEventConflicts(input: EvaluateEventConflictsInput): Even
 
     const unitIssues = openIssuesByUnit.get(unitId) ?? [];
     for (const iss of unitIssues) {
+      if (isTargetRepair && iss.severity === 'blocking') continue;
       const isBlocking =
         iss.severity === 'blocking' && !(assignment?.overrideBlockingIssue ?? false);
       conflicts.push({
@@ -255,11 +275,12 @@ export function evaluateEventConflicts(input: EvaluateEventConflictsInput): Even
     let supply = 0;
     if (model.trackingMode === 'serialized') {
       for (const u of input.units) {
-        if (u.modelId !== modelId || u.status !== 'available') continue;
-        const hasBlocking = (openIssuesByUnit.get(u.id) ?? []).some(
-          (iss) => iss.severity === 'blocking',
-        );
-        if (!hasBlocking) supply++;
+        if (u.modelId !== modelId) continue;
+        if (isTargetRepair) {
+          if (u.status === 'available' || u.status === 'needs_repair') supply++;
+        } else if (isUnitHealthy(u)) {
+          supply++;
+        }
       }
     } else {
       for (const pool of input.bulkStock) {

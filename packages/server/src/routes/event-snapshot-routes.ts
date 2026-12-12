@@ -99,6 +99,109 @@ export function persistMaterializedSnapshot(
   }
 }
 
+/**
+ * Collects a container unit ID plus all recursive child unit IDs inside it.
+ */
+function collectSubtreeUnitIds(db: DatabaseAdapter, rootUnitId: string): string[] {
+  const ids: string[] = [rootUnitId];
+  const seen = new Set<string>(ids);
+  for (let i = 0; i < ids.length; i++) {
+    const kids = db.all<{ id: string }>(
+      'SELECT id FROM asset_units WHERE parent_unit_id = ?',
+      ids[i]!,
+    );
+    for (const kid of kids) {
+      if (!seen.has(kid.id)) {
+        seen.add(kid.id);
+        ids.push(kid.id);
+      }
+    }
+  }
+  return ids;
+}
+
+/**
+ * Removes materialized `container_child` assignments and `container_child` event items
+ * belonging to `containerUnitId` (and nested sub-containers) on `eventId`.
+ * When `includeRootAsChild` is `false` (container itself is being unassigned), only strict
+ * descendants' assignments and container bulk pools owned by `containerUnitId` or descendants
+ * are removed; if `requireUnpacked` is `true`, throws `409` if any descendant is packed.
+ */
+export function removeMaterializedDescendantsForContainer(
+  db: DatabaseAdapter,
+  eventId: string,
+  containerUnitId: string,
+  options: { readonly includeRootAsChild: boolean; readonly requireUnpacked: boolean },
+): void {
+  const subtree = collectSubtreeUnitIds(db, containerUnitId);
+  const childUnitIds = options.includeRootAsChild ? subtree : subtree.slice(1);
+
+  if (options.requireUnpacked) {
+    for (const uid of childUnitIds) {
+      const packedChild = db.get<{ id: string }>(
+        "SELECT id FROM event_unit_assignments WHERE event_id = ? AND unit_id = ? AND binding_mode = 'container_child' AND packed_at IS NOT NULL",
+        eventId,
+        uid,
+      );
+      if (packedChild) {
+        throw new HttpError(
+          409,
+          'descendant_already_packed',
+          'Unpack child units inside this container before unassigning it.',
+        );
+      }
+    }
+    for (const cid of subtree) {
+      const packedBulk = db.get<{ id: string }>(
+        "SELECT id FROM event_items WHERE event_id = ? AND pack_container_unit_id = ? AND source = 'container_child' AND source_bulk_stock_id IS NOT NULL AND packed_quantity > 0",
+        eventId,
+        cid,
+      );
+      if (packedBulk) {
+        throw new HttpError(
+          409,
+          'descendant_already_packed',
+          'Clear packed bulk quantities inside this container before unassigning it.',
+        );
+      }
+    }
+  }
+
+  for (const unitId of childUnitIds) {
+    const childAssigns = db.all<EventUnitAssignmentRow>(
+      "SELECT * FROM event_unit_assignments WHERE event_id = ? AND unit_id = ? AND binding_mode = 'container_child'",
+      eventId,
+      unitId,
+    );
+    for (const ca of childAssigns) {
+      db.run('DELETE FROM event_unit_assignments WHERE id = ?', ca.id);
+      const childItem = db.get<EventItemRow>(
+        "SELECT * FROM event_items WHERE id = ? AND source = 'container_child'",
+        ca.event_item_id,
+      );
+      if (childItem) {
+        if (childItem.quantity <= 1) {
+          db.run('DELETE FROM event_items WHERE id = ?', childItem.id);
+        } else {
+          db.run(
+            'UPDATE event_items SET quantity = ? WHERE id = ?',
+            childItem.quantity - 1,
+            childItem.id,
+          );
+        }
+      }
+    }
+  }
+
+  for (const cid of subtree) {
+    db.run(
+      "DELETE FROM event_items WHERE event_id = ? AND pack_container_unit_id = ? AND source = 'container_child' AND source_bulk_stock_id IS NOT NULL",
+      eventId,
+      cid,
+    );
+  }
+}
+
 /** Registers event container child override routes. */
 export function registerEventOverrideRoutes(router: Router): void {
   router.put('/api/events/:id/container-overrides', async (ctx) => {
@@ -152,51 +255,10 @@ export function registerEventOverrideRoutes(router: Router): void {
       );
       if (ev.status === 'packing' && body.action === 'exclude') {
         if (body.targetUnitId) {
-          // Collect excluded unit and any nested sub-container descendants
-          const excludedUnitIds: string[] = [body.targetUnitId];
-          const seen = new Set<string>(excludedUnitIds);
-          for (let i = 0; i < excludedUnitIds.length; i++) {
-            const kids = ctx.db.all<{ id: string }>(
-              'SELECT id FROM asset_units WHERE parent_unit_id = ?',
-              excludedUnitIds[i]!,
-            );
-            for (const kid of kids) {
-              if (!seen.has(kid.id)) {
-                seen.add(kid.id);
-                excludedUnitIds.push(kid.id);
-              }
-            }
-          }
-          for (const unitId of excludedUnitIds) {
-            const childAssigns = ctx.db.all<EventUnitAssignmentRow>(
-              "SELECT * FROM event_unit_assignments WHERE event_id = ? AND unit_id = ? AND binding_mode = 'container_child'",
-              ev.id,
-              unitId,
-            );
-            for (const ca of childAssigns) {
-              ctx.db.run('DELETE FROM event_unit_assignments WHERE id = ?', ca.id);
-              const childItem = ctx.db.get<EventItemRow>(
-                "SELECT * FROM event_items WHERE id = ? AND source = 'container_child'",
-                ca.event_item_id,
-              );
-              if (childItem) {
-                if (childItem.quantity <= 1) {
-                  ctx.db.run('DELETE FROM event_items WHERE id = ?', childItem.id);
-                } else {
-                  ctx.db.run(
-                    'UPDATE event_items SET quantity = ? WHERE id = ?',
-                    childItem.quantity - 1,
-                    childItem.id,
-                  );
-                }
-              }
-            }
-            ctx.db.run(
-              "DELETE FROM event_items WHERE event_id = ? AND pack_container_unit_id = ? AND source = 'container_child' AND source_bulk_stock_id IS NOT NULL",
-              ev.id,
-              unitId,
-            );
-          }
+          removeMaterializedDescendantsForContainer(ctx.db, ev.id, body.targetUnitId, {
+            includeRootAsChild: true,
+            requireUnpacked: false,
+          });
         }
         if (body.targetBulkStockId) {
           ctx.db.run(

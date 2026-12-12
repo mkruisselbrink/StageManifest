@@ -45,7 +45,11 @@ import {
   type RequestContext,
   type Router,
 } from '../http/router.js';
-import { buildAttachmentResponseHeaders, saveAttachment } from '../storage/attachments.js';
+import {
+  buildAttachmentResponseHeaders,
+  isVerifiedImageBytes,
+  saveAttachment,
+} from '../storage/attachments.js';
 
 const ALLOWED_ATTACHMENT_KINDS = new Set<AttachmentKind>([
   'photo',
@@ -83,6 +87,13 @@ async function handleAttachmentUpload(
   const data = await readRawBody(ctx.req, ctx.config.maxUploadBytes);
   if (data.byteLength === 0) {
     throw new HttpError(400, 'empty_upload', 'Upload body is empty.');
+  }
+  if (kind === 'photo' && !isVerifiedImageBytes(data)) {
+    throw new HttpError(
+      400,
+      'invalid_image_file',
+      'Photo uploads must be a valid JPEG, PNG, WebP, or GIF image.',
+    );
   }
 
   const uploadsDir = ctx.config.uploadsDir;

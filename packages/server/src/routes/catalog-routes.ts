@@ -7,7 +7,7 @@
  */
 
 import { createId, type TrackingMode } from '@stagemanifest/core';
-import { canViewCosts } from '../auth/permissions.js';
+import { authorize, canViewCosts } from '../auth/permissions.js';
 import { recordActivity, requireAuth } from '../http/auth-context.js';
 import {
   mapAssetUnitRow,
@@ -95,12 +95,16 @@ export function registerCatalogRoutes(router: Router): void {
         row.id,
       )
       .map((u) => mapAssetUnitRow(u, includeCosts));
+    const canViewImportDumps = authorize('admin:manage', principal);
     const attachments = ctx.db
       .all<AttachmentRow>(
-        includeCosts
-          ? "SELECT * FROM attachments WHERE entity_type = 'model' AND entity_id = ? ORDER BY created_at DESC"
-          : "SELECT * FROM attachments WHERE entity_type = 'model' AND entity_id = ? AND kind != 'receipt' ORDER BY created_at DESC",
+        "SELECT * FROM attachments WHERE entity_type = 'model' AND entity_id = ? ORDER BY created_at DESC",
         row.id,
+      )
+      .filter(
+        (a) =>
+          (includeCosts || a.kind !== 'receipt') &&
+          (canViewImportDumps || a.kind !== 'import_dump'),
       )
       .map(mapAttachmentRow);
     sendJson(ctx.res, 200, {

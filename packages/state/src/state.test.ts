@@ -41,7 +41,7 @@ function makeModelWithCost(): ItemModel {
 }
 
 describe('@stagemanifest/state', () => {
-  it('strips cost fields defensively before saving to OfflineMirrorStore', async () => {
+  it('strips cost, orderNumber, and purchaseDate fields defensively before saving to OfflineMirrorStore', async () => {
     const mirror = new OfflineMirrorStore('memory');
     expect(mirror.backend).toBe('memory');
 
@@ -49,12 +49,37 @@ describe('@stagemanifest/state', () => {
       syncedAt: '2026-06-01T00:00:00.000Z',
       categories: [],
       models: [makeModelWithCost()],
-      units: [],
+      units: [
+        {
+          id: 'u1',
+          modelId: 'm1',
+          assetTag: '00001',
+          name: 'Everse #1',
+          serial: 'EV-1',
+          orderNumber: 'SW-9999',
+          parentUnitId: null,
+          mountKind: null,
+          homeLocationId: null,
+          purchaseCostCents: 74900,
+          purchaseDate: '2026-02-14',
+          supplierId: null,
+          warrantyMonths: null,
+          weightGramsOverride: null,
+          specOverrides: { schemaVersion: 1, custom: {} },
+          status: 'available',
+          notes: '',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
     });
 
     const loaded = await mirror.loadCatalogSnapshot();
     expect(loaded).not.toBeNull();
     expect(loaded!.models[0].defaultReplacementCostCents).toBeNull();
+    expect(loaded!.units[0].purchaseCostCents).toBeNull();
+    expect(loaded!.units[0].orderNumber).toBeNull();
+    expect(loaded!.units[0].purchaseDate).toBeNull();
   });
 
   it('preserves offline cache on 401 and wipes completely on explicit logout', async () => {

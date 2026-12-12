@@ -204,6 +204,46 @@ describe('deriveUnitLocation', () => {
     expect(onSite.containerChain.map((c) => c.id)).toEqual(['u-rack']);
     expect(onSite.homeLocation?.name).toBe('Studio');
   });
+
+  it('always inherits outermost container homeLocationId even when child has stale homeLocationId', () => {
+    const locOld: Location = {
+      id: 'loc-old',
+      name: 'Old Room',
+      parentLocationId: null,
+      notes: '',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const locNew: Location = {
+      id: 'loc-new',
+      name: 'New Room',
+      parentLocationId: null,
+      notes: '',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const rack = makeUnit('u-rack', 'm-rack', { homeLocationId: 'loc-new' });
+    const child = makeUnit('u-child', 'm-rx', {
+      parentUnitId: 'u-rack',
+      mountKind: 'mounted',
+      homeLocationId: 'loc-old',
+    });
+    const derived = deriveUnitLocation(child, {
+      unitsById: new Map([
+        ['u-rack', rack],
+        ['u-child', child],
+      ]),
+      locationsById: new Map([
+        ['loc-old', locOld],
+        ['loc-new', locNew],
+      ]),
+      eventsById: new Map(),
+      assignments: [],
+    });
+    expect(derived.state).toBe('in_container');
+    expect(derived.homeLocation?.id).toBe('loc-new');
+    expect(derived.homeLocation?.name).toBe('New Room');
+  });
 });
 
 describe('expandPlannedEventContainers & idempotent materializeEventPackSnapshot', () => {
