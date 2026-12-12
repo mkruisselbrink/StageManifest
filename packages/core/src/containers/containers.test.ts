@@ -505,4 +505,135 @@ describe('expandPlannedEventContainers & idempotent materializeEventPackSnapshot
     expect(exp.childUnits[0]!.parentEventItemId).toBe('ei-sub');
     expect(exp.childUnits[0]!.packContainerUnitId).toBe('u-sub');
   });
+
+  it('resolves root parentEventItemId when restoring a grandchild inside a materialized sub-container regardless of assignment order or live move', () => {
+    const r1 = makeUnit('u-r1', 'm-rack');
+    const r2 = makeUnit('u-r2', 'm-rack');
+    // Sub was materialized under R2, then live-moved into R1 mid-pack; Mic2 is newly restored inside Sub
+    const sub = makeUnit('u-00-sub', 'm-case', { parentUnitId: 'u-r1', mountKind: 'stored' });
+    const mic1 = makeUnit('u-mic1', 'm-mic', { parentUnitId: 'u-00-sub', mountKind: 'stored' });
+    const mic2 = makeUnit('u-mic2', 'm-mic', { parentUnitId: 'u-00-sub', mountKind: 'stored' });
+    const items: EventItem[] = [
+      {
+        id: 'ei-r1',
+        eventId: 'ev-1',
+        modelId: 'm-rack',
+        quantity: 1,
+        packedQuantity: 0,
+        returnedQuantity: 0,
+        packContainerUnitId: null,
+        source: 'manual',
+        parentEventItemId: null,
+        sourceBulkStockId: null,
+        notes: '',
+        createdAt: '2026-06-01T00:00:00.000Z',
+      },
+      {
+        id: 'ei-r2',
+        eventId: 'ev-1',
+        modelId: 'm-rack',
+        quantity: 1,
+        packedQuantity: 0,
+        returnedQuantity: 0,
+        packContainerUnitId: null,
+        source: 'manual',
+        parentEventItemId: null,
+        sourceBulkStockId: null,
+        notes: '',
+        createdAt: '2026-06-01T00:00:00.000Z',
+      },
+      {
+        id: 'ei-sub',
+        eventId: 'ev-1',
+        modelId: 'm-case',
+        quantity: 1,
+        packedQuantity: 0,
+        returnedQuantity: 0,
+        packContainerUnitId: null,
+        source: 'container_child',
+        parentEventItemId: 'ei-r2',
+        sourceBulkStockId: null,
+        notes: '',
+        createdAt: '2026-06-01T00:05:00.000Z',
+      },
+      {
+        id: 'ei-mic',
+        eventId: 'ev-1',
+        modelId: 'm-mic',
+        quantity: 1,
+        packedQuantity: 0,
+        returnedQuantity: 0,
+        packContainerUnitId: null,
+        source: 'container_child',
+        parentEventItemId: 'ei-r2',
+        sourceBulkStockId: null,
+        notes: '',
+        createdAt: '2026-06-01T00:05:00.000Z',
+      },
+    ];
+    // Place container_child a-sub BEFORE pinned a-r1 and a-r2 (simulating SQLite unit_id ASC order)
+    const assignments: EventUnitAssignment[] = [
+      {
+        id: 'a-sub',
+        eventId: 'ev-1',
+        eventItemId: 'ei-sub',
+        unitId: 'u-00-sub',
+        bindingMode: 'container_child',
+        packContainerUnitId: 'u-r2',
+        overrideBlockingIssue: false,
+        packedAt: null,
+        returnedAt: null,
+      },
+      {
+        id: 'a-r1',
+        eventId: 'ev-1',
+        eventItemId: 'ei-r1',
+        unitId: 'u-r1',
+        bindingMode: 'pinned',
+        packContainerUnitId: null,
+        overrideBlockingIssue: false,
+        packedAt: null,
+        returnedAt: null,
+      },
+      {
+        id: 'a-r2',
+        eventId: 'ev-1',
+        eventItemId: 'ei-r2',
+        unitId: 'u-r2',
+        bindingMode: 'pinned',
+        packContainerUnitId: null,
+        overrideBlockingIssue: false,
+        packedAt: null,
+        returnedAt: null,
+      },
+      {
+        id: 'a-mic1',
+        eventId: 'ev-1',
+        eventItemId: 'ei-mic',
+        unitId: 'u-mic1',
+        bindingMode: 'container_child',
+        packContainerUnitId: 'u-00-sub',
+        overrideBlockingIssue: false,
+        packedAt: null,
+        returnedAt: null,
+      },
+    ];
+    const snap = materializeEventPackSnapshot(
+      {
+        eventId: 'ev-1',
+        eventItems: items,
+        assignments,
+        overrides: [],
+        units: [r1, r2, sub, mic1, mic2],
+        bulkStock: [],
+      },
+      '2026-06-01T00:10:00.000Z',
+    );
+    expect(snap.newEventItems).toHaveLength(0);
+    expect(snap.updatedEventItemQuantities).toEqual([{ id: 'ei-mic', quantity: 2 }]);
+    expect(snap.newAssignments).toHaveLength(1);
+    expect(snap.newAssignments[0]!.unitId).toBe('u-mic2');
+    expect(snap.newAssignments[0]!.eventItemId).toBe('ei-mic');
+    expect(snap.newAssignments[0]!.packContainerUnitId).toBe('u-00-sub');
+  });
 });

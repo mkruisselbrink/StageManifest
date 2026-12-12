@@ -184,6 +184,12 @@ describe('Snapshot container subtree isolation', () => {
         body: JSON.stringify({ modelId: micModelId, assetTag: 'MIC1', parentUnitId: subId }),
       })
     ).json<{ unit: { id: string } }>().unit.id;
+    const mic2Id = (
+      await dispatch(handle, 'POST', '/api/units', {
+        headers: adminHeaders,
+        body: JSON.stringify({ modelId: micModelId, assetTag: 'MIC2', parentUnitId: subId }),
+      })
+    ).json<{ unit: { id: string } }>().unit.id;
     const bulkRes = await dispatch(handle, 'PUT', '/api/bulk-stock', {
       headers: adminHeaders,
       body: JSON.stringify({ modelId: xlrModelId, containerUnitId: subId, quantity: 4 }),
@@ -200,14 +206,22 @@ describe('Snapshot container subtree isolation', () => {
         }),
       })
     ).json<{ event: { id: string } }>().event.id;
-    await dispatch(handle, 'POST', `/api/events/${evId}/items`, {
-      headers: adminHeaders,
-      body: JSON.stringify({ modelId: rackModelId, quantity: 1, pinnedUnitId: r1Id }),
-    });
+    const eiR1Id = (
+      await dispatch(handle, 'POST', `/api/events/${evId}/items`, {
+        headers: adminHeaders,
+        body: JSON.stringify({ modelId: rackModelId, quantity: 1, pinnedUnitId: r1Id }),
+      })
+    ).json<{ item: { id: string } }>().item.id;
     await dispatch(handle, 'POST', `/api/events/${evId}/items`, {
       headers: adminHeaders,
       body: JSON.stringify({ modelId: rackModelId, quantity: 1, pinnedUnitId: r2Id }),
     });
+    // Exclude MIC2 before packing so we can restore it mid-pack after live-moving Sub into R1
+    const exclRes = await dispatch(handle, 'PUT', `/api/events/${evId}/container-overrides`, {
+      headers: adminHeaders,
+      body: JSON.stringify({ containerUnitId: subId, targetUnitId: mic2Id, action: 'exclude' }),
+    });
+    const exclId = exclRes.json<{ override: { id: string } }>().override.id;
     await dispatch(handle, 'POST', `/api/events/${evId}/transition`, {
       headers: adminHeaders,
       body: JSON.stringify({ targetStatus: 'packing' }),
@@ -216,13 +230,12 @@ describe('Snapshot container subtree isolation', () => {
     const initial = (
       await dispatch(handle, 'GET', `/api/events/${evId}`, { headers: adminHeaders })
     ).json<{
-      items: Array<{ id: string; modelId: string; source: string }>;
+      items: Array<{ id: string; modelId: string; source: string; quantity: number }>;
       assignments: Array<{ id: string; unitId: string }>;
     }>();
-    const r1Assign = initial.assignments.find((a) => a.unitId === r1Id)!;
     const micAssign = initial.assignments.find((a) => a.unitId === micId)!;
 
-    // Pack Mic1 (which belongs to R2 -> SubCase in the snapshot), then move SubCase into R1 live!
+    // Pack Mic1 (belongs to R2 -> Sub), live-move Sub into R1, then restore excluded Mic2 & pack it!
     await dispatch(handle, 'PATCH', `/api/events/${evId}/assignments/${micAssign.id}`, {
       headers: adminHeaders,
       body: JSON.stringify({ packed: true }),
@@ -231,15 +244,37 @@ describe('Snapshot container subtree isolation', () => {
       headers: adminHeaders,
       body: JSON.stringify({ parentUnitId: r1Id, mountKind: 'stored' }),
     });
+    expect(
+      (
+        await dispatch(handle, 'DELETE', `/api/events/${evId}/container-overrides/${exclId}`, {
+          headers: adminHeaders,
+        })
+      ).status,
+    ).toBe(204);
 
-    // Unassigning empty R1 must succeed (204) and preserve SubCase, Mic1, and SubCase's bulk pool!
-    const unassignR1 = await dispatch(
-      handle,
-      'DELETE',
-      `/api/events/${evId}/assignments/${r1Assign.id}`,
-      { headers: adminHeaders },
+    const afterRestore = (
+      await dispatch(handle, 'GET', `/api/events/${evId}`, { headers: adminHeaders })
+    ).json<{
+      items: Array<{ id: string; modelId: string; source: string; quantity: number }>;
+      assignments: Array<{ id: string; unitId: string }>;
+    }>();
+    // Mic2 must merge into R2's existing mic container_child item (quantity 2, no duplicate item!)
+    const micItems = afterRestore.items.filter(
+      (i) => i.modelId === micModelId && i.source === 'container_child',
     );
-    expect(unassignR1.status).toBe(204);
+    expect(micItems).toHaveLength(1);
+    expect(micItems[0]!.quantity).toBe(2);
+    const mic2Assign = afterRestore.assignments.find((a) => a.unitId === mic2Id)!;
+    await dispatch(handle, 'PATCH', `/api/events/${evId}/assignments/${mic2Assign.id}`, {
+      headers: adminHeaders,
+      body: JSON.stringify({ packed: true }),
+    });
+
+    // Deleting empty R1's item (ON DELETE CASCADE on parent_event_item_id) must NOT delete Sub, Mic1, Mic2, or bulk!
+    const deleteR1Item = await dispatch(handle, 'DELETE', `/api/events/${evId}/items/${eiR1Id}`, {
+      headers: adminHeaders,
+    });
+    expect(deleteR1Item.status).toBe(204);
 
     const after = (
       await dispatch(handle, 'GET', `/api/events/${evId}`, { headers: adminHeaders })
@@ -249,6 +284,7 @@ describe('Snapshot container subtree isolation', () => {
     }>();
     expect(after.assignments.some((a) => a.unitId === subId)).toBe(true);
     expect(after.assignments.some((a) => a.unitId === micId)).toBe(true);
+    expect(after.assignments.some((a) => a.unitId === mic2Id)).toBe(true);
     expect(
       after.items.some((i) => i.modelId === xlrModelId && i.source === 'container_child'),
     ).toBe(true);

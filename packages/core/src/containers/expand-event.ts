@@ -94,16 +94,27 @@ export function expandPlannedEventContainers(
     }
   }
 
+  const eventItemsForEvent = input.eventItems.filter((item) => item.eventId === input.eventId);
+  const eventItemsById = new Map<string, EventItem>(eventItemsForEvent.map((i) => [i.id, i]));
   const eventAssignments = input.assignments.filter((a) => a.eventId === input.eventId);
   const alreadyAssignedUnitIds = new Set<string>(eventAssignments.map((a) => a.unitId));
-  const explicitlyAssignedUnitIds = new Set<string>(
-    eventAssignments.filter((a) => a.bindingMode !== 'container_child').map((a) => a.unitId),
-  );
   const alreadyMaterializedBulkIds = new Set<string>(
-    input.eventItems
+    eventItemsForEvent
       .filter((item) => item.source === 'container_child' && item.sourceBulkStockId !== null)
       .map((item) => item.sourceBulkStockId!),
   );
+
+  const resolveRootEventItemId = (eventItemId: string): string => {
+    let cur = eventItemId;
+    const seen = new Set<string>();
+    while (!seen.has(cur)) {
+      seen.add(cur);
+      const item = eventItemsById.get(cur);
+      if (!item?.parentEventItemId || !eventItemsById.has(item.parentEventItemId)) break;
+      cur = item.parentEventItemId;
+    }
+    return cur;
+  };
 
   const visitedContainers = new Set<string>();
   const emittedUnitIds = new Set<string>();
@@ -121,7 +132,8 @@ export function expandPlannedEventContainers(
       const effectiveUnit = swapId ? unitsById.get(swapId) : child;
       if (!effectiveUnit) continue;
 
-      if (!alreadyAssignedUnitIds.has(effectiveUnit.id) && !emittedUnitIds.has(effectiveUnit.id)) {
+      const isAlreadyAssigned = alreadyAssignedUnitIds.has(effectiveUnit.id);
+      if (!isAlreadyAssigned && !emittedUnitIds.has(effectiveUnit.id)) {
         emittedUnitIds.add(effectiveUnit.id);
         childUnits.push({
           parentEventItemId: rootEventItemId,
@@ -131,10 +143,11 @@ export function expandPlannedEventContainers(
         });
       }
 
-      // Recurse into nested containers unless the child is independently assigned
-      // on this event (in which case the outer assignment loop walks it under its
-      // own `eventItemId` without stealing `parentEventItemId`).
-      if (!explicitlyAssignedUnitIds.has(effectiveUnit.id)) {
+      // Never recurse into a child that is already assigned on this event (either
+      // independently pinned/assigned or already materialized as a container_child
+      // under its own owning snapshot root); the outer assignment loop walks it
+      // under its resolved root `eventItemId`.
+      if (!isAlreadyAssigned) {
         walkContainer(effectiveUnit.id, rootEventItemId);
       }
     }
@@ -150,9 +163,12 @@ export function expandPlannedEventContainers(
     }
   };
 
-  for (const assignment of input.assignments) {
-    if (assignment.eventId !== input.eventId) continue;
-    walkContainer(assignment.unitId, assignment.eventItemId);
+  for (const assignment of eventAssignments) {
+    const rootEventItemId =
+      assignment.bindingMode === 'container_child'
+        ? resolveRootEventItemId(assignment.eventItemId)
+        : assignment.eventItemId;
+    walkContainer(assignment.unitId, rootEventItemId);
   }
 
   return { childUnits, childBulk, excludedUnitIds, excludedBulkStockIds };
