@@ -265,6 +265,16 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
+  // Assert >= 44px touch targets on primary mobile controls (topbar, pack buttons, nav drawer)
+  for (const locator of [
+    page.getByRole('button', { name: 'Open navigation menu' }),
+    page.getByRole('button', { name: 'Search or scan asset tag' }),
+    page.getByRole('button', { name: 'Mark Packed' }),
+    page.locator('sm-event-pack-units .item-row button.btn-sm').first(),
+  ]) {
+    const box = await locator.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  }
   // Verify compact mobile search toggle expands global scanner cleanly
   await page.getByRole('button', { name: 'Search or scan asset tag' }).click();
   await expect(page.locator('header.topbar').getByRole('searchbox')).toBeVisible();
@@ -272,6 +282,11 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
 
   await page.getByRole('button', { name: 'Open navigation menu' }).click();
   await page.locator('dialog#mobile-nav-drawer[open]').waitFor();
+  const drawerBtnBox = await page
+    .locator('dialog#mobile-nav-drawer[open] .nav-btn')
+    .first()
+    .boundingBox();
+  expect(drawerBtnBox?.height ?? 0).toBeGreaterThanOrEqual(44);
   await snap('cuj12-mobile-drawer');
   await page.getByRole('button', { name: 'Close navigation menu' }).click();
 

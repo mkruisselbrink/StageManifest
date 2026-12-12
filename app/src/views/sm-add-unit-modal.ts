@@ -135,9 +135,9 @@ export class SmAddUnitModal extends LitElement {
       this.draftModelId || this.state.models.find((m) => m.trackingMode === 'serialized')?.id || '';
     if (!modelId || this.saving) return;
     this.saving = true;
+    const createdTags: string[] = [];
     try {
       const count = Math.max(1, Math.min(50, Math.trunc(this.draftQuantity)));
-      const createdTags: string[] = [];
       const baseName = this.draftName.trim();
       for (let i = 0; i < count; i += 1) {
         const unitName = baseName ? (count > 1 ? `${baseName} #${i + 1}` : baseName) : null;
@@ -168,7 +168,18 @@ export class SmAddUnitModal extends LitElement {
         'success',
       );
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to create unit', 'error');
+      if (createdTags.length > 0) {
+        await this.store.refreshAll();
+        this.dispatchEvent(new CustomEvent('sm-unit-created', { bubbles: true, composed: true }));
+      }
+      this.emitToast(
+        createdTags.length > 0
+          ? `Created ${createdTags.length} unit(s), then failed: ${err instanceof Error ? err.message : 'error'}`
+          : err instanceof Error
+            ? err.message
+            : 'Failed to create unit',
+        'error',
+      );
     } finally {
       this.saving = false;
     }
@@ -190,6 +201,14 @@ export class SmAddUnitModal extends LitElement {
     return html`
       <sm-modal heading="Add Serialized Unit" ?open=${this.open} @sm-close=${this.close}>
         <form id="add-unit-form" @submit=${this.handleCreateUnit}>
+          ${
+            serializedModels.length === 0
+              ? html`<p style="margin:0 0 0.75rem;color:var(--sm-warning);font-size:0.86rem">
+                  No serialized equipment models exist yet. Create a serialized model in Catalog
+                  first.
+                </p>`
+              : ''
+          }
           <div class="form-grid">
             <sm-model-picker
               label="Model"
@@ -259,7 +278,7 @@ export class SmAddUnitModal extends LitElement {
             <sm-unit-picker
               label="Parent Container (optional)"
               .units=${activeUnits}
-              .models=${s.models}
+              .models=${s.allModels}
               containers-first
               .value=${this.draftParentId}
               placeholder="Search rack, case, or parent unit…"
@@ -353,7 +372,7 @@ export class SmAddUnitModal extends LitElement {
             type="submit"
             form="add-unit-form"
             class="btn btn-primary"
-            ?disabled=${this.saving}
+            ?disabled=${this.saving || serializedModels.length === 0}
           >
             ${this.saving ? 'Saving…' : isBatch ? `Create ${this.draftQuantity} Units` : 'Save Unit'}
           </button>

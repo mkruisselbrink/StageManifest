@@ -7,8 +7,20 @@
  * effective specs, contained children, issues, photos) with an Edit Unit toggle.
  */
 
-import { deriveUnitLocation, renderCode128Svg, type AssetUnit } from '@stagemanifest/core';
-import type { AppStateSnapshot, AppStateStore, UnitDetailResponse } from '@stagemanifest/state';
+import {
+  deriveUnitLocation,
+  renderCode128Svg,
+  type AssetUnit,
+  type Attachment,
+  type EventUnitAssignment,
+  type StageEvent,
+} from '@stagemanifest/core';
+import {
+  ApiError,
+  type AppStateSnapshot,
+  type AppStateStore,
+  type UnitDetailResponse,
+} from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
@@ -46,11 +58,22 @@ export class SmUnitDetailView extends LitElement {
   private isDirty = false;
   private pendingDiscardAction: (() => void) | null = null;
   private confirmDelete = false;
+  private loadSeq = 0;
+  private wasOffline = false;
 
   protected override updated(changed: Map<string, unknown>): void {
+    const nowOffline = Boolean(this.state?.offlineMode);
+    const reconnected = this.wasOffline && !nowOffline;
+    this.wasOffline = nowOffline;
     if (changed.has('idOrTag') && this.idOrTag) {
+      this.detail = null;
+      this.loadError = '';
       this.editing = false;
       this.isDirty = false;
+      this.pendingDiscardAction = null;
+      this.confirmDelete = false;
+      void this.loadUnit();
+    } else if (reconnected && this.idOrTag) {
       void this.loadUnit();
     }
   }
@@ -80,37 +103,67 @@ export class SmUnitDetailView extends LitElement {
     );
   }
 
+  private async buildOfflineDetail(seq: number): Promise<boolean> {
+    const target = this.idOrTag.toLowerCase();
+    const found = this.state.units.find(
+      (u) => u.id === this.idOrTag || u.assetTag.toLowerCase() === target,
+    );
+    if (!found) return false;
+    const bundles = await this.store.offline.loadAllEventBundles();
+    if (seq !== this.loadSeq) return true;
+    const eventsById = new Map<string, StageEvent>(this.state.events.map((e) => [e.id, e]));
+    const assignmentsMap = new Map<string, EventUnitAssignment>();
+    const attachmentsMap = new Map<string, Attachment>();
+    for (const b of bundles) {
+      eventsById.set(b.event.id, b.event);
+      for (const a of b.assignments) {
+        if (a.unitId === found.id) assignmentsMap.set(a.id, a);
+      }
+      for (const att of b.attachments) {
+        if (att.entityType === 'unit' && att.entityId === found.id) {
+          attachmentsMap.set(att.id, att);
+        }
+      }
+    }
+    const assignments = Array.from(assignmentsMap.values());
+    const locationState = deriveUnitLocation(found, {
+      unitsById: new Map(this.state.units.map((u) => [u.id, u])),
+      locationsById: new Map(this.state.locations.map((l) => [l.id, l])),
+      eventsById,
+      assignments,
+    });
+    this.detail = {
+      unit: found,
+      locationState,
+      children: this.state.units.filter((u) => u.parentUnitId === found.id),
+      issues: this.state.issues.filter((i) => i.unitId === found.id),
+      attachments: Array.from(attachmentsMap.values()),
+      assignments,
+    };
+    return true;
+  }
+
   private async loadUnit(): Promise<void> {
+    const seq = ++this.loadSeq;
     this.loadError = '';
     if (this.state.offlineMode) {
-      const target = this.idOrTag.toLowerCase();
-      const found = this.state.units.find(
-        (u) => u.id === this.idOrTag || u.assetTag.toLowerCase() === target,
-      );
-      if (!found) {
+      const ok = await this.buildOfflineDetail(seq);
+      if (seq === this.loadSeq && !ok) {
         this.detail = null;
         this.loadError = 'Unit not found in offline cache.';
-        return;
       }
-      const locationState = deriveUnitLocation(found, {
-        unitsById: new Map(this.state.units.map((u) => [u.id, u])),
-        locationsById: new Map(this.state.locations.map((l) => [l.id, l])),
-        eventsById: new Map(this.state.events.map((e) => [e.id, e])),
-        assignments: [],
-      });
-      this.detail = {
-        unit: found,
-        locationState,
-        children: this.state.units.filter((u) => u.parentUnitId === found.id),
-        issues: this.state.issues.filter((i) => i.unitId === found.id),
-        attachments: [],
-        assignments: [],
-      };
       return;
     }
     try {
-      this.detail = await this.store.client.getUnit(this.idOrTag);
+      const res = await this.store.client.getUnit(this.idOrTag);
+      if (seq !== this.loadSeq) return;
+      this.detail = res;
     } catch (err) {
+      if (seq !== this.loadSeq) return;
+      if (!(err instanceof ApiError) && (await this.buildOfflineDetail(seq))) {
+        return;
+      }
+      if (seq !== this.loadSeq) return;
       this.detail = null;
       this.loadError = err instanceof Error ? err.message : 'Unit not found.';
       this.emitToast(this.loadError, 'error');
@@ -142,7 +195,7 @@ export class SmUnitDetailView extends LitElement {
     }
     const { unit, locationState, children, issues, attachments } = this.detail;
     const s = this.state;
-    const model = s.models.find((m) => m.id === unit.modelId) ?? null;
+    const model = s.allModels.find((m) => m.id === unit.modelId) ?? null;
     const barcodeSvg = renderCode128Svg(unit.assetTag, {
       barHeightPx: 34,
       moduleWidthPx: 1.4,

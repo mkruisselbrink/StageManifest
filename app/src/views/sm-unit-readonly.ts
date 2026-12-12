@@ -64,11 +64,10 @@ export class SmUnitReadonlyCard extends LitElement {
     const sup = s.suppliers.find((x) => x.id === u.supplierId);
     const unitById = new Map(s.units.map((x) => [x.id, x]));
     const parent = u.parentUnitId ? unitById.get(u.parentUnitId) : undefined;
-    const inheritedLocId =
-      !u.homeLocationId && u.parentUnitId
-        ? resolveInheritedLocationId(u.parentUnitId, unitById)
-        : '';
-    const effectiveLocId = u.homeLocationId || inheritedLocId || null;
+    const inheritedLocId = u.parentUnitId
+      ? resolveInheritedLocationId(u.parentUnitId, unitById)
+      : '';
+    const effectiveLocId = u.parentUnitId ? inheritedLocId || null : u.homeLocationId;
     const cat = m ? s.categories.find((c) => c.id === m.categoryId) : null;
     const schema = cat?.specSchemaKey ? CATEGORY_SPEC_SCHEMAS[cat.specSchemaKey] : null;
     const effectiveSpecs = m ? getEffectiveUnitSpecs(m, u) : u.specOverrides;
@@ -206,34 +205,43 @@ export class SmUnitReadonlyCard extends LitElement {
               `
             : ''
         }
-
-        <section class="card">
-          <h2 style="margin:0 0 0.7rem;font-size:1.02rem">
-            Effective Specifications
-            ${schema ? html`<span class="badge">${schema.label}</span>` : ''}
-          </h2>
-          ${
-            specRows.length > 0
-              ? html`
-                  <div class="kv-grid">
-                    ${specRows.map(
-                      (r) => html`
-                        <div>
-                          <div class="kv-label">
-                            ${r.label}
-                            ${r.overridden ? html`<span class="badge badge-accent">unit</span>` : ''}
+        ${
+          cat?.specSchemaKey !== 'cable' || specRows.length > 0
+            ? html`
+                <section class="card">
+                  <h2 style="margin:0 0 0.7rem;font-size:1.02rem">
+                    Effective Specifications
+                    ${schema ? html`<span class="badge">${schema.label}</span>` : ''}
+                  </h2>
+                  ${
+                    specRows.length > 0
+                      ? html`
+                          <div class="kv-grid">
+                            ${specRows.map(
+                              (r) => html`
+                                <div>
+                                  <div class="kv-label">
+                                    ${r.label}
+                                    ${
+                                      r.overridden
+                                        ? html`<span class="badge badge-accent">unit</span>`
+                                        : ''
+                                    }
+                                  </div>
+                                  <div class="kv-val">${r.value}</div>
+                                </div>
+                              `,
+                            )}
                           </div>
-                          <div class="kv-val">${r.value}</div>
-                        </div>
-                      `,
-                    )}
-                  </div>
-                `
-              : html`<p style="margin:0;color:var(--sm-text-muted);font-size:0.86rem">
-                  No specifications recorded for this unit or its model yet.
-                </p>`
-          }
-        </section>
+                        `
+                      : html`<p style="margin:0;color:var(--sm-text-muted);font-size:0.86rem">
+                          No specifications recorded for this unit or its model yet.
+                        </p>`
+                  }
+                </section>
+              `
+            : ''
+        }
       </div>
     `;
   }

@@ -143,7 +143,7 @@ export class SmKitsView extends LitElement {
 
   protected override render() {
     const s = this.state;
-    const modelById = new Map(s.models.map((m) => [m.id, m]));
+    const modelById = new Map(s.allModels.map((m) => [m.id, m]));
     const unitById = new Map(s.units.map((u) => [u.id, u]));
 
     return html`
@@ -335,7 +335,11 @@ export class SmKitsView extends LitElement {
               const m = modelById.get(di.modelId);
               const modelUnits =
                 m?.trackingMode === 'serialized'
-                  ? s.units.filter((u) => u.modelId === di.modelId && u.status !== 'retired')
+                  ? s.units.filter(
+                      (u) =>
+                        u.modelId === di.modelId &&
+                        (u.status !== 'retired' || u.id === di.pinnedUnitId),
+                    )
                   : [];
               return html`
                 <div class="item-row" style="flex-direction:column;align-items:stretch;gap:0.35rem">
@@ -380,7 +384,7 @@ export class SmKitsView extends LitElement {
                             <div style="flex:1 1 200px">
                               <sm-unit-picker
                                 .units=${modelUnits}
-                                .models=${s.models}
+                                .models=${s.allModels}
                                 .value=${di.pinnedUnitId ?? ''}
                                 empty-label="Any unit (unpinned)"
                                 placeholder="Any unit (unpinned)"

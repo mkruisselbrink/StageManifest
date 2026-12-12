@@ -223,7 +223,8 @@ export class SmEventGearList extends LitElement {
   protected override render() {
     const s = this.state;
     const { items, assignments, containerOverrides } = this.detail;
-    const modelById = new Map(s.models.map((m) => [m.id, m]));
+    const planItems = items.filter((it) => it.source !== 'container_child');
+    const modelById = new Map(s.allModels.map((m) => [m.id, m]));
     const unitById = new Map(s.units.map((u) => [u.id, u]));
     const assignedUnitIds = new Set(assignments.map((a) => a.unitId));
     const blockingUnitIds = new Set(
@@ -232,7 +233,7 @@ export class SmEventGearList extends LitElement {
 
     return html`
       <div class="card">
-        <h2 style="margin:0 0 0.75rem;font-size:1.05rem">Gear List (${items.length})</h2>
+        <h2 style="margin:0 0 0.75rem;font-size:1.05rem">Gear List (${planItems.length})</h2>
         ${
           this.isAdmin
             ? html`
@@ -299,7 +300,7 @@ export class SmEventGearList extends LitElement {
               `
             : ''
         }
-        ${items.map((it) => {
+        ${planItems.map((it) => {
           const m = modelById.get(it.modelId);
           const isSerialized = !m || m.trackingMode === 'serialized';
           const lineAssignments = assignments.filter((a) => a.eventItemId === it.id);
@@ -402,7 +403,7 @@ export class SmEventGearList extends LitElement {
                       lineAssignments,
                       pinCandidates,
                       unitById,
-                      models: s.models,
+                      models: s.allModels,
                       isAdmin: this.isAdmin,
                       isPinning: this.pinningItemId === it.id,
                       onStartPin: () => {

@@ -181,9 +181,13 @@ export async function runEventLifecycleJourneys(
 
   await packScan.fill('00001');
   await packScan.press('Enter');
+  const ev1PackRow = packUnits.locator('.item-row', { hasText: '00001' }).first();
+  await expect(ev1PackRow.getByRole('button', { name: '✓ Packed' })).toBeVisible();
+  // Pack attached tote bag 00003 via Pack + Contents batch shortcut on 00001
+  await ev1PackRow.getByRole('button', { name: 'Pack + Contents' }).click();
   await expect(
     packUnits
-      .locator('.item-row', { hasText: '00001' })
+      .locator('.item-row', { hasText: '00003' })
       .first()
       .getByRole('button', { name: '✓ Packed' }),
   ).toBeVisible();
@@ -194,18 +198,20 @@ export async function runEventLifecycleJourneys(
   await rackRow.getByRole('button', { name: 'Pack', exact: true }).click();
   await expect(rackRow.getByRole('button', { name: '✓ Packed' })).toBeVisible();
 
-  // Bind loose XLR row to Cable Bin A pool and pack 1; pack all 2 rolls of consumable Gaffer Tape
+  // Bind loose XLR row to Cable Bin A pool, wait for binding update, pack 1, then pack all 2 rolls of Gaffer Tape
   const packBulk = page.locator('sm-event-pack-bulk');
-  await packBulk.getByLabel('Source stock pool for XLR Cable 25 ft').selectOption('bs-xlr-shop');
   const looseXlrRow = packBulk
     .locator('.item-row', { hasText: 'XLR Cable 25 ft' })
-    .filter({ hasText: 'Loose / Manual' });
+    .filter({ has: page.getByLabel('Source stock pool for XLR Cable 25 ft') });
+  await looseXlrRow.getByLabel('Source stock pool for XLR Cable 25 ft').selectOption('bs-xlr-shop');
+  await expect(looseXlrRow.getByText(/From Main Warehouse › Cable Bin A/)).toBeVisible();
   await looseXlrRow.getByLabel('Increase packed quantity').click();
+  await expect(looseXlrRow.getByText('Packed: 1/2')).toBeVisible();
   const gaffRow = packBulk.locator('.item-row', { hasText: 'Black Gaffer Tape 2"' });
   await gaffRow.getByRole('button', { name: 'Pack All' }).click();
   await expect(gaffRow.getByRole('button', { name: '✓ Packed' })).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 0));
-  await snap('cuj09-event-pack-active');
+  await snapFull('cuj09-event-pack-active');
 
   // CUJ-9b: Dedicated @media print 3-section Pack Sheet (fullPage capture!)
   await page.emulateMedia({ media: 'print' });
@@ -247,10 +253,17 @@ export async function runEventLifecycleJourneys(
   await expect(rf1Row.getByText('Not packed', { exact: true })).toBeVisible();
   await expect(rf1Row.getByRole('button', { name: 'Return' })).toHaveCount(0);
 
-  // Return ONLY 00001 (leaving 00010 and 1 loose XLR Cable unreturned)
+  // Return 00001 + attached 00003 together via Return + Contents (leaving 00010 and 1 loose XLR unreturned)
   const ev1Row = packUnits.locator('.item-row', { hasText: '00001' }).first();
-  await ev1Row.getByRole('button', { name: 'Return', exact: true }).click();
+  await expect(ev1Row.getByRole('button', { name: 'Return + Contents' })).toBeVisible();
+  await ev1Row.getByRole('button', { name: 'Return + Contents' }).click();
   await expect(ev1Row.getByRole('button', { name: '✓ Returned' })).toBeVisible();
+  await expect(
+    packUnits
+      .locator('.item-row', { hasText: '00003' })
+      .first()
+      .getByRole('button', { name: '✓ Returned' }),
+  ).toBeVisible();
   await snap('cuj09-event-return-active');
 
   // Trigger 409 Unreturned Items -> Programmatically assert P0-1 + N5!
@@ -259,6 +272,7 @@ export async function runEventLifecycleJourneys(
   const returnModalList = packModals.locator('ul.inc-list');
   await expect(returnModalList.getByText(/00010.*Not returned/s)).toBeVisible();
   await expect(returnModalList.getByText(/XLR Cable 25 ft.*0\/1 returned/s)).toBeVisible();
+  await expect(returnModalList.getByText(/00003/)).toHaveCount(0);
   await expect(returnModalList.getByText(/00011/)).toHaveCount(0);
 
   await packModals.getByLabel('Mark unreturned serialized units as Missing').check();

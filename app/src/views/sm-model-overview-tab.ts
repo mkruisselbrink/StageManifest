@@ -61,9 +61,19 @@ export class SmModelOverviewTab extends LitElement {
   private draftCostCents: number | null = null;
   private draftWssBuiltinId = '';
   private draftNotes = '';
+  private loadedModelId = '';
+  private wasEditing = false;
 
   protected override willUpdate(changed: Map<string, unknown>): void {
-    if ((changed.has('model') || changed.has('editing')) && this.model) {
+    const enteringEdit = !this.wasEditing && this.editing;
+    this.wasEditing = this.editing;
+    if (
+      this.model &&
+      (this.model.id !== this.loadedModelId ||
+        enteringEdit ||
+        (!this.editing && changed.has('model')))
+    ) {
+      this.loadedModelId = this.model.id;
       const m = this.model;
       this.draftName = m.name;
       this.draftModelNumber = m.modelNumber ?? '';

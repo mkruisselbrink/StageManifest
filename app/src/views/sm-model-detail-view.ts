@@ -10,46 +10,28 @@
 import {
   formatWeight,
   type AcousticProfileSummary,
+  type Attachment,
   type AttachmentKind,
 } from '@stagemanifest/core';
-import type { AppStateSnapshot, AppStateStore, ModelDetailResponse } from '@stagemanifest/state';
+import {
+  ApiError,
+  type AppStateSnapshot,
+  type AppStateStore,
+  type ModelDetailResponse,
+} from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import { formatTrackingMode } from '../formatters.js';
 import { navigateTo } from '../router.js';
 import './sm-catalog-modals.js';
 import './sm-model-overview-tab.js';
 import './sm-model-specs-tab.js';
 import './sm-model-units-tab.js';
-
-const detailCss = css`
-  .hero {
-    display: flex;
-    gap: 1rem;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    margin-bottom: 1rem;
-  }
-  .hero-left {
-    display: flex;
-    gap: 1rem;
-    align-items: center;
-    min-width: 0;
-  }
-  .tabs {
-    display: flex;
-    gap: 0.45rem;
-    flex-wrap: wrap;
-    border-bottom: 1px solid var(--sm-border);
-    padding-bottom: 0.55rem;
-    margin-bottom: 1rem;
-  }
-`;
+import { modelDetailViewStyles } from './sm-model-detail-view.css.js';
 
 /** Full tabbed Model Detail & Editor workspace (`<sm-model-detail-view>`). */
 export class SmModelDetailView extends LitElement {
-  public static override styles = [baseControlStyles, detailCss];
+  public static override styles = [baseControlStyles, modelDetailViewStyles];
 
   public static override properties = {
     store: { attribute: false },
@@ -83,12 +65,24 @@ export class SmModelDetailView extends LitElement {
   private showAddUnit = false;
   private uploading = false;
   private confirmDelete = false;
+  private loadSeq = 0;
+  private wasOffline = false;
 
   protected override updated(changed: Map<string, unknown>): void {
+    const nowOffline = Boolean(this.state?.offlineMode);
+    const reconnected = this.wasOffline && !nowOffline;
+    this.wasOffline = nowOffline;
     if (changed.has('modelId') && this.modelId) {
+      this.detail = null;
+      this.loadError = '';
       this.tab = this.initialTab || 'overview';
       this.editing = this.initialEdit && this.isAdmin;
       this.isDirty = false;
+      this.pendingDiscardAction = null;
+      this.showAddUnit = false;
+      this.confirmDelete = false;
+      void this.loadModel();
+    } else if (reconnected && this.modelId) {
       void this.loadModel();
     }
   }
@@ -111,25 +105,44 @@ export class SmModelDetailView extends LitElement {
     );
   }
 
+  private async buildOfflineDetail(seq: number): Promise<boolean> {
+    const m = this.state.allModels.find((x) => x.id === this.modelId);
+    if (!m) return false;
+    const bundles = await this.store.offline.loadAllEventBundles();
+    if (seq !== this.loadSeq) return true;
+    const attMap = new Map<string, Attachment>();
+    for (const b of bundles) {
+      for (const att of b.attachments) {
+        if (att.entityType === 'model' && att.entityId === m.id) attMap.set(att.id, att);
+      }
+    }
+    this.detail = {
+      model: m,
+      units: this.state.units.filter((u) => u.modelId === m.id),
+      attachments: Array.from(attMap.values()),
+    };
+    return true;
+  }
+
   private async loadModel(): Promise<void> {
+    const seq = ++this.loadSeq;
     this.loadError = '';
     if (this.state.offlineMode) {
-      const m = this.state.models.find((x) => x.id === this.modelId);
-      if (m) {
-        this.detail = {
-          model: m,
-          units: this.state.units.filter((u) => u.modelId === m.id),
-          attachments: [],
-        };
-      } else {
+      const ok = await this.buildOfflineDetail(seq);
+      if (seq === this.loadSeq && !ok) {
         this.detail = null;
         this.loadError = 'Model not found in offline cache.';
       }
       return;
     }
     try {
-      this.detail = await this.store.client.getModel(this.modelId);
+      const res = await this.store.client.getModel(this.modelId);
+      if (seq !== this.loadSeq) return;
+      this.detail = res;
     } catch (err) {
+      if (seq !== this.loadSeq) return;
+      if (!(err instanceof ApiError) && (await this.buildOfflineDetail(seq))) return;
+      if (seq !== this.loadSeq) return;
       this.detail = null;
       this.loadError = err instanceof Error ? err.message : 'Failed to load model.';
       this.emitToast(this.loadError, 'error');
@@ -232,6 +245,7 @@ export class SmModelDetailView extends LitElement {
             <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.35rem">
               <span class="badge">${cat?.name ?? 'Uncategorized'}</span>
               <span class="badge">${formatTrackingMode(model.trackingMode)}</span>
+              ${model.archivedAt ? html`<span class="badge badge-warn">Archived</span>` : ''}
               ${model.isContainer ? html`<span class="badge">Container</span>` : ''}
               ${
                 model.weightGrams !== null

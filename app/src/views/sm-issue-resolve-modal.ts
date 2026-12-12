@@ -58,7 +58,7 @@ export class SmIssueResolveModal extends LitElement {
   private saving = false;
 
   private get canOfferRestore(): boolean {
-    if (!this.issue || !this.state) return false;
+    if (!this.issue || !this.state || this.issue.severity !== 'blocking') return false;
     const u = this.state.units.find((x) => x.id === this.issue!.unitId);
     if (!u || u.status !== 'needs_repair') return false;
     const otherOpenBlocking = this.state.issues.some(
@@ -86,15 +86,19 @@ export class SmIssueResolveModal extends LitElement {
   private async handleSubmit(e: Event): Promise<void> {
     e.preventDefault();
     if (!this.issue || this.saving) return;
-    const restored = this.canOfferRestore && this.markUnitAvailable;
+    const unitId = this.issue.unitId;
+    const requestedRestore = this.canOfferRestore && this.markUnitAvailable;
     this.saving = true;
     try {
       await this.store.client.updateIssue(this.issue.id, {
         status: 'resolved',
         resolutionNotes: this.resolutionNotes.trim(),
-        markUnitAvailable: restored,
+        markUnitAvailable: requestedRestore,
       });
       await this.store.refreshAll();
+      const restored =
+        requestedRestore &&
+        this.store.getSnapshot().units.find((u) => u.id === unitId)?.status === 'available';
       this.dispatchEvent(new CustomEvent('sm-issue-resolved', { bubbles: true, composed: true }));
       this.dispatchEvent(
         new CustomEvent('sm-toast', {
@@ -126,7 +130,7 @@ export class SmIssueResolveModal extends LitElement {
   protected override render() {
     const iss = this.issue;
     const unit = iss ? this.state?.units.find((u) => u.id === iss.unitId) : null;
-    const model = unit ? this.state?.models.find((m) => m.id === unit.modelId) : null;
+    const model = unit ? this.state?.allModels.find((m) => m.id === unit.modelId) : null;
     const showRestore = this.canOfferRestore;
 
     return html`

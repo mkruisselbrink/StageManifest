@@ -33,7 +33,7 @@ Start the server (`npm run server`) and sign in at `http://127.0.0.1:3100`.
 
 ## Step 4: Pack, Pin Offline & Return
 
-1. Switch to **Pack & Return** and click **→ packing** to materialize container child snapshots.
-2. Scan each unit's Code128 barcode (or click **Pack**) as it goes into the truck, then advance to **→ packed** and **→ on_site**.
+1. Switch to **Pack & Return** and click **Start Packing** to materialize container child snapshots.
+2. Scan each unit's Code128 barcode (or click **Pack**) as it goes into the truck, then advance to **Mark Packed** and **Load Out (On Site)**.
 3. Before leaving for a venue with spotty Wi-Fi, click **Pin Offline** to cache the cost-free pack list and manuals locally.
-4. Back at the warehouse, scan units back in (**Return**) and click **→ returned** to close the event and automatically decrement consumed consumables.
+4. Back at the warehouse, scan units back in (**Return**) and click **Mark Returned** to close the event and automatically decrement consumed consumables.

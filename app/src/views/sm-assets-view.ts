@@ -103,22 +103,24 @@ export class SmAssetsView extends LitElement {
 
   private async handleBatchStatus(): Promise<void> {
     if (this.selectedIds.size === 0) return;
+    let updated = 0;
     try {
       for (const id of this.selectedIds) {
         await this.store.client.updateUnit(id, { status: this.batchStatus });
+        updated++;
       }
-      const count = this.selectedIds.size;
       this.selectedIds = new Set();
-      await this.store.refreshAll();
-      this.emitToast(`Updated status on ${count} unit(s)`, 'success');
+      this.emitToast(`Updated status on ${updated} unit(s)`, 'success');
     } catch (err) {
       this.emitToast(err instanceof Error ? err.message : 'Batch update failed', 'error');
+    } finally {
+      if (updated > 0) await this.store.refreshAll();
     }
   }
 
   protected override render() {
     const s = this.state;
-    const modelById = new Map(s.models.map((m) => [m.id, m]));
+    const modelById = new Map(s.allModels.map((m) => [m.id, m]));
     const unitById = new Map(s.units.map((u) => [u.id, u]));
     const showCosts = s.user?.role === 'admin' && !s.offlineMode;
 
@@ -137,7 +139,9 @@ export class SmAssetsView extends LitElement {
       if (this.categoryFilter && m?.categoryId !== this.categoryFilter) return false;
       if (this.statusFilter && u.status !== this.statusFilter) return false;
       if (this.locationFilter) {
-        const effLoc = u.homeLocationId || resolveInheritedLocationId(u.parentUnitId, unitById);
+        const effLoc = u.parentUnitId
+          ? resolveInheritedLocationId(u.parentUnitId, unitById)
+          : u.homeLocationId;
         if (effLoc !== this.locationFilter) return false;
       }
       if (this.nestingFilter === 'top' && u.parentUnitId !== null) return false;

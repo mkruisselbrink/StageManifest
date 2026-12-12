@@ -91,7 +91,7 @@ export class SmEventPackUnits extends LitElement {
 
   protected override render() {
     const s = this.state;
-    const modelById = new Map(s.models.map((m) => [m.id, m]));
+    const modelById = new Map(s.allModels.map((m) => [m.id, m]));
     const unitById = new Map(s.units.map((u) => [u.id, u]));
     const assignedUnitIds = new Set(this.assignments.map((a) => a.unitId));
 
@@ -212,7 +212,7 @@ export class SmEventPackUnits extends LitElement {
                       <div style="min-width:230px;flex:0 1 280px">
                         <sm-unit-picker
                           .units=${candidates}
-                          .models=${s.models}
+                          .models=${s.allModels}
                           .value=${''}
                           placeholder="+ Assign & pack unit…"
                           empty-label="— Select unit —"

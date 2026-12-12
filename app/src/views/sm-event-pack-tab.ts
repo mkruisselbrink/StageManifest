@@ -272,7 +272,7 @@ export class SmEventPackTab extends LitElement {
     const { event, items, assignments } = this.detail;
     const s = this.state;
     const isAdmin = s.user?.role === 'admin' && !s.offlineMode;
-    const modelById = new Map(s.models.map((m) => [m.id, m]));
+    const modelById = new Map(s.allModels.map((m) => [m.id, m]));
     const canPack = !s.offlineMode && canWritePackedCheckoffs(event.status);
     const canReturn = !s.offlineMode && canWriteReturnCheckoffs(event.status);
     const isReturnPhase =

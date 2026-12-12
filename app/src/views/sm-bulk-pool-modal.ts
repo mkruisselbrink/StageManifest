@@ -241,7 +241,7 @@ export class SmBulkPoolModal extends LitElement {
                   <sm-unit-picker
                     label="Container Unit"
                     .units=${s.units.filter((u) => u.status !== 'retired')}
-                    .models=${s.models}
+                    .models=${s.allModels}
                     containers-first
                     .value=${this.draftContainerId}
                     @sm-change=${(e: CustomEvent<{ value: string | null }>) => {

@@ -109,7 +109,7 @@ export class SmEventPackModals extends LitElement {
 
   protected override render() {
     const s = this.state;
-    const modelById = new Map(s.models.map((m) => [m.id, m]));
+    const modelById = new Map(s.allModels.map((m) => [m.id, m]));
     const unitById = new Map(s.units.map((u) => [u.id, u]));
     const isAdmin = s.user?.role === 'admin' && !s.offlineMode;
     const isReturnGate = this.pendingTransition === 'returned';

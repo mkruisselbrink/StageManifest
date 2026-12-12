@@ -10,7 +10,7 @@ import type { ItemModel } from '@stagemanifest/core';
 import type { AppStateSnapshot, EventDetailResponse } from '@stagemanifest/state';
 import { html, type TemplateResult } from 'lit';
 import { formatTrackingMode } from '../formatters.js';
-import { collectContainerDescendants } from './sm-event-gear-children.js';
+import { collectContainerDescendants, isAncestorExcluded } from './sm-event-gear-children.js';
 
 /** Renders the Planned Gear Preview block with nested pinned container children. */
 export function renderPlannedPackPreview(
@@ -44,6 +44,7 @@ export function renderPlannedPackPreview(
         s.units,
         s.bulkStock,
       );
+      const unitById = new Map(s.units.map((u) => [u.id, u]));
       return html`
         <div class="item-row">
           <div>
@@ -53,7 +54,9 @@ export function renderPlannedPackPreview(
           <span class="tabular">×${it.quantity}</span>
         </div>
         ${childUnits.map((cu) => {
-          const excluded = excludedUnitIds.has(cu.id);
+          const excluded =
+            excludedUnitIds.has(cu.id) ||
+            isAncestorExcluded(cu.parentUnitId, excludedUnitIds, unitById);
           return html`
             <div class="item-row nested">
               <span>
@@ -66,7 +69,9 @@ export function renderPlannedPackPreview(
           `;
         })}
         ${childBulk.map((cb) => {
-          const excluded = excludedBulkIds.has(cb.id);
+          const excluded =
+            excludedBulkIds.has(cb.id) ||
+            isAncestorExcluded(cb.containerUnitId, excludedUnitIds, unitById);
           return html`
             <div class="item-row nested">
               <span>

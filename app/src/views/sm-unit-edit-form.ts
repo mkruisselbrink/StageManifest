@@ -68,6 +68,7 @@ export class SmUnitEditForm extends LitElement {
   public model: ItemModel | null = null;
 
   private saving = false;
+  private loadedUnitId = '';
   private draftTag = '';
   private draftName = '';
   private draftSerial = '';
@@ -85,7 +86,8 @@ export class SmUnitEditForm extends LitElement {
   private draftNotes = '';
 
   protected override willUpdate(changed: Map<string, unknown>): void {
-    if (changed.has('unit') && this.unit) {
+    if (changed.has('unit') && this.unit && this.unit.id !== this.loadedUnitId) {
+      this.loadedUnitId = this.unit.id;
       const u = this.unit;
       this.draftTag = u.assetTag;
       this.draftName = u.name ?? '';
@@ -170,7 +172,9 @@ export class SmUnitEditForm extends LitElement {
     const isNested = Boolean(this.draftParentUnitId);
     const unitsById = new Map(s.units.map((x) => [x.id, x]));
     const parentCandidates = s.units.filter(
-      (x) => x.status !== 'retired' && validateParentAssignment(this.unit.id, x.id, unitsById).ok,
+      (x) =>
+        (x.status !== 'retired' || x.id === this.draftParentUnitId) &&
+        validateParentAssignment(this.unit.id, x.id, unitsById).ok,
     );
     const modelSpecsRecord = (this.model?.specs ?? {}) as unknown as Record<string, unknown>;
 
@@ -276,7 +280,7 @@ export class SmUnitEditForm extends LitElement {
           <sm-unit-picker
             label="Parent Container"
             .units=${parentCandidates}
-            .models=${s.models}
+            .models=${s.allModels}
             containers-first
             .value=${this.draftParentUnitId}
             @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
@@ -373,7 +377,7 @@ export class SmUnitEditForm extends LitElement {
                       const hasModelDefault =
                         modelRaw !== undefined && modelRaw !== null && modelRaw !== '';
                       const inheritLabel = hasModelDefault
-                        ? `Inherit from model (${formatSpecValue(f.key, modelRaw)})`
+                        ? `Model: ${formatSpecValue(f.key, modelRaw)}`
                         : 'Inherit from model';
                       if (f.allowedValues && f.allowedValues.length > 0) {
                         return html`

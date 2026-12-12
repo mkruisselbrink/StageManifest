@@ -87,7 +87,7 @@ export class SmEventPackBulk extends LitElement {
   protected override render() {
     if (this.bulkItems.length === 0) return '';
     const s = this.state;
-    const modelById = new Map(s.models.map((m) => [m.id, m]));
+    const modelById = new Map(s.allModels.map((m) => [m.id, m]));
     const unitById = new Map(s.units.map((u) => [u.id, u]));
     const stockById = new Map(s.bulkStock.map((b) => [b.id, b]));
 

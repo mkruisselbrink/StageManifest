@@ -44,6 +44,22 @@ export function collectContainerDescendants(
   return { childUnits, childBulk };
 }
 
+/** Returns true when `startParentId` or any ancestor container above it is in `excludedUnitIds`. */
+export function isAncestorExcluded(
+  startParentId: string | null,
+  excludedUnitIds: ReadonlySet<string>,
+  unitsById: ReadonlyMap<string, AssetUnit>,
+): boolean {
+  const seen = new Set<string>();
+  let cur = startParentId;
+  while (cur && !seen.has(cur)) {
+    if (excludedUnitIds.has(cur)) return true;
+    seen.add(cur);
+    cur = unitsById.get(cur)?.parentUnitId ?? null;
+  }
+  return false;
+}
+
 /** Props needed to render inline container child exclusions on a gear line. */
 export interface GearChildrenRenderOpts {
   readonly inlineChildren: readonly AssetUnit[];
@@ -68,19 +84,24 @@ export function renderGearContainerChildren(opts: GearChildrenRenderOpts): Templ
   } = opts;
   if (inlineChildren.length === 0 && inlineChildBulk.length === 0) return '';
 
-  const excludedUnitCount = inlineChildren.filter((cu) =>
-    containerOverrides.some((o) => o.action === 'exclude' && o.targetUnitId === cu.id),
-  ).length;
-  const excludedBulkCount = inlineChildBulk.filter((cb) =>
-    containerOverrides.some((o) => o.action === 'exclude' && o.targetBulkStockId === cb.id),
-  ).length;
+  const excludedUnitIds = new Set(
+    containerOverrides
+      .filter((o) => o.action === 'exclude' && o.targetUnitId)
+      .map((o) => o.targetUnitId!),
+  );
+  const childById = new Map(inlineChildren.map((u) => [u.id, u]));
+  const isChildExcluded = (cu: AssetUnit): boolean =>
+    excludedUnitIds.has(cu.id) || isAncestorExcluded(cu.parentUnitId, excludedUnitIds, childById);
+  const isBulkExcluded = (cb: BulkStock): boolean =>
+    containerOverrides.some((o) => o.action === 'exclude' && o.targetBulkStockId === cb.id) ||
+    isAncestorExcluded(cb.containerUnitId, excludedUnitIds, childById);
+
+  const excludedUnitCount = inlineChildren.filter(isChildExcluded).length;
+  const excludedBulkCount = inlineChildBulk.filter(isBulkExcluded).length;
   const totalExcluded = excludedUnitCount + excludedBulkCount;
-  const childIssueCount = inlineChildren.filter((cu) => {
-    const excluded = containerOverrides.some(
-      (o) => o.action === 'exclude' && o.targetUnitId === cu.id,
-    );
-    return !excluded && (cu.status !== 'available' || blockingUnitIds.has(cu.id));
-  }).length;
+  const childIssueCount = inlineChildren.filter(
+    (cu) => !isChildExcluded(cu) && (cu.status !== 'available' || blockingUnitIds.has(cu.id)),
+  ).length;
 
   return html`
     <details class="child-box">
@@ -108,6 +129,7 @@ export function renderGearContainerChildren(opts: GearChildrenRenderOpts): Templ
           const ov = containerOverrides.find(
             (o) => o.action === 'exclude' && o.targetUnitId === cu.id,
           );
+          const viaParent = !ov && isAncestorExcluded(cu.parentUnitId, excludedUnitIds, childById);
           const hasBlocking = blockingUnitIds.has(cu.id);
           return html`
             <div class="child-row">
@@ -129,9 +151,10 @@ export function renderGearContainerChildren(opts: GearChildrenRenderOpts): Templ
                 }
                 ${hasBlocking ? html`<span class="badge badge-danger">Blocking Issue</span>` : ''}
                 ${ov ? html`<span class="badge badge-warn">Excluded</span>` : ''}
+                ${viaParent ? html`<span class="badge badge-warn">Excluded (via parent)</span>` : ''}
               </span>
               ${
-                isAdmin
+                isAdmin && !viaParent
                   ? html`<button
                       type="button"
                       class="btn btn-sm"
@@ -150,6 +173,8 @@ export function renderGearContainerChildren(opts: GearChildrenRenderOpts): Templ
           const ov = containerOverrides.find(
             (o) => o.action === 'exclude' && o.targetBulkStockId === cb.id,
           );
+          const viaParent =
+            !ov && isAncestorExcluded(cb.containerUnitId, excludedUnitIds, childById);
           const label = bm?.name ?? cb.modelId;
           return html`
             <div class="child-row">
@@ -157,9 +182,10 @@ export function renderGearContainerChildren(opts: GearChildrenRenderOpts): Templ
                 <span>${label}</span>
                 <span class="badge tabular">×${cb.quantity} bulk</span>
                 ${ov ? html`<span class="badge badge-warn">Excluded</span>` : ''}
+                ${viaParent ? html`<span class="badge badge-warn">Excluded (via parent)</span>` : ''}
               </span>
               ${
-                isAdmin
+                isAdmin && !viaParent
                   ? html`<button
                       type="button"
                       class="btn btn-sm"
@@ -212,7 +238,7 @@ export function renderGearPinBar(opts: GearPinBarOpts): TemplateResult | string 
             </button>
             ${u?.name ? html`<span>· ${u.name}</span>` : ''}
             ${
-              isAdmin && !a.packedAt
+              isAdmin && !a.packedAt && a.bindingMode !== 'container_child'
                 ? html`<button
                     type="button"
                     class="x-btn"

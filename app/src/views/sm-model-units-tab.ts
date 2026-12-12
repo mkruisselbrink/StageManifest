@@ -54,9 +54,16 @@ export class SmModelUnitsTab extends LitElement {
     );
   }
 
-  private async setPoolQty(pool: BulkStock, nextQty: number): Promise<void> {
+  private async setPoolQty(
+    pool: BulkStock,
+    nextQty: number,
+    inputEl?: HTMLInputElement,
+  ): Promise<void> {
     const clean = Math.max(0, Math.trunc(nextQty));
-    if (clean === pool.quantity) return;
+    if (clean === pool.quantity) {
+      if (inputEl) inputEl.value = String(pool.quantity);
+      return;
+    }
     try {
       await this.store.client.upsertBulkStock({
         modelId: pool.modelId,
@@ -66,6 +73,7 @@ export class SmModelUnitsTab extends LitElement {
       });
       await this.store.refreshAll();
     } catch (err) {
+      if (inputEl) inputEl.value = String(pool.quantity);
       this.emitToast(err instanceof Error ? err.message : 'Failed to update stock pool', 'error');
     }
   }
@@ -134,7 +142,7 @@ export class SmModelUnitsTab extends LitElement {
                                 input.value = String(b.quantity);
                                 return;
                               }
-                              void this.setPoolQty(b, val);
+                              void this.setPoolQty(b, val, input);
                             }}
                           />
                           <button

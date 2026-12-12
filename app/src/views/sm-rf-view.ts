@@ -35,36 +35,56 @@ export class SmRfView extends LitElement {
   public state: AppStateSnapshot | null = null;
   private groups: readonly RfBandGroup[] = [];
   private loading = true;
+  private wasOffline = false;
+  private loadSeq = 0;
 
   public override connectedCallback(): void {
     super.connectedCallback();
+    this.wasOffline = Boolean(this.state?.offlineMode);
     void this.load();
   }
 
+  protected override updated(): void {
+    const nowOffline = Boolean(this.state?.offlineMode);
+    if (this.wasOffline && !nowOffline) {
+      this.wasOffline = false;
+      void this.load();
+    } else {
+      this.wasOffline = nowOffline;
+    }
+  }
+
+  private buildLocalGroups(s: AppStateSnapshot): readonly RfBandGroup[] {
+    const wirelessCategoryIds = new Set(
+      s.categories.filter((c) => c.specSchemaKey === 'wireless').map((c) => c.id),
+    );
+    return buildRfOverview({
+      models: s.allModels,
+      units: s.units,
+      wirelessCategoryIds,
+      events: s.events,
+      assignments: [],
+    });
+  }
+
   private async load(): Promise<void> {
+    const seq = ++this.loadSeq;
     this.loading = true;
     const s = this.state ?? this.store.getSnapshot();
     if (s.offlineMode) {
-      const wirelessCategoryIds = new Set(
-        s.categories.filter((c) => c.specSchemaKey === 'wireless').map((c) => c.id),
-      );
-      this.groups = buildRfOverview({
-        models: s.models,
-        units: s.units,
-        wirelessCategoryIds,
-        events: s.events,
-        assignments: [],
-      });
+      this.groups = this.buildLocalGroups(s);
       this.loading = false;
       return;
     }
     try {
       const res = await this.store.client.getRfOverview();
+      if (seq !== this.loadSeq) return;
       this.groups = res.groups;
     } catch {
-      this.groups = [];
+      if (seq !== this.loadSeq) return;
+      this.groups = this.buildLocalGroups(s);
     } finally {
-      this.loading = false;
+      if (seq === this.loadSeq) this.loading = false;
     }
   }
 

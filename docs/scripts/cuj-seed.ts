@@ -221,11 +221,11 @@ export async function seedCujDatabase(db: DatabaseAdapter): Promise<void> {
     VALUES
     ('u-ev1', 'mod-ev8', '00001', 'Everse 8 #1', 'EV8-24001', 'SW-2026-8841', '2026-02-14', NULL, NULL, 'loc-shop', 74900, 'sup-sw', '{"schemaVersion":1,"custom":{}}', 'available', '${now}', '${now}'),
     ('u-ev2', 'mod-ev8', '00002', 'Everse 8 #2', 'EV8-24002', NULL, NULL, NULL, NULL, 'loc-shop', 74900, 'sup-sw', '{"schemaVersion":1,"custom":{}}', 'available', '${now}', '${now}'),
-    ('u-bag1', 'mod-ev8-bag', '00003', 'Everse 8 Bag #1', NULL, NULL, NULL, 'u-ev1', 'attached', 'loc-shop', 7900, 'sup-sw', '{"schemaVersion":1,"custom":{}}', 'available', '${now}', '${now}'),
+    ('u-bag1', 'mod-ev8-bag', '00003', 'Everse 8 Bag #1', NULL, NULL, NULL, 'u-ev1', 'attached', NULL, 7900, 'sup-sw', '{"schemaVersion":1,"custom":{}}', 'available', '${now}', '${now}'),
     ('u-sq5', 'mod-sq5', '00005', 'FOH SQ-5', 'SQ5-8821', NULL, NULL, NULL, NULL, 'loc-shop', 379900, 'sup-sw', '{"schemaVersion":1,"custom":{}}', 'available', '${now}', '${now}'),
     ('u-rack', 'mod-rack', '00010', 'RF Rack A', 'GR4-101', NULL, NULL, NULL, NULL, 'loc-shop', 22900, 'sup-sw', '{"schemaVersion":1,"custom":{}}', 'available', '${now}', '${now}'),
-    ('u-rf1', 'mod-ewd', '00011', 'EW-D Ch 1', 'EWD-101', NULL, NULL, 'u-rack', 'mounted', 'loc-shop', 57900, 'sup-sw', '{"schemaVersion":1,"custom":{},"band":"Q1-6","radioFrequencyRange":"470.2–526 MHz"}', 'available', '${now}', '${now}'),
-    ('u-rf2', 'mod-ewd', '00012', 'EW-D Ch 2', 'EWD-102', NULL, NULL, 'u-rack', 'mounted', 'loc-shop', 57900, 'sup-sw', '{"schemaVersion":1,"custom":{},"band":"R1-6","radioFrequencyRange":"520–576 MHz"}', 'needs_repair', '${now}', '${now}'),
+    ('u-rf1', 'mod-ewd', '00011', 'EW-D Ch 1', 'EWD-101', NULL, NULL, 'u-rack', 'mounted', NULL, 57900, 'sup-sw', '{"schemaVersion":1,"custom":{},"band":"Q1-6","radioFrequencyRange":"470.2–526 MHz"}', 'available', '${now}', '${now}'),
+    ('u-rf2', 'mod-ewd', '00012', 'EW-D Ch 2', 'EWD-102', NULL, NULL, 'u-rack', 'mounted', NULL, 57900, 'sup-sw', '{"schemaVersion":1,"custom":{},"band":"R1-6","radioFrequencyRange":"520–576 MHz"}', 'needs_repair', '${now}', '${now}'),
     ('u-sm58', 'mod-sm58', '00020', 'SM58 #1', 'SM-001', NULL, NULL, NULL, NULL, 'loc-shop', 9900, 'sup-sw', '{"schemaVersion":1,"custom":{}}', 'available', '${now}', '${now}'),
     ('u-snake', 'mod-snake', '00030', 'Stage Snake A', 'LB-01', NULL, NULL, NULL, NULL, 'loc-shelf', 18900, 'sup-sw', '{"schemaVersion":1,"custom":{}}', 'available', '${now}', '${now}')`);
 

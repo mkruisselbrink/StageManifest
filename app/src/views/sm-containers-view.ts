@@ -143,7 +143,7 @@ export class SmContainersView extends LitElement {
   private renderNode(node: ContainerTreeNode, isRoot: boolean): TemplateResult {
     const s = this.state;
     const showCosts = this.isAdmin;
-    const modelById = new Map(s.models.map((m) => [m.id, m]));
+    const modelById = new Map(s.allModels.map((m) => [m.id, m]));
     const childCount = Math.max(0, node.rollups.unitCount - 1);
     const hasBulk = node.bulkPools.length > 0;
     const bulkExpanded = this.expandedBulkIds.has(node.unit.id);
@@ -271,7 +271,7 @@ export class SmContainersView extends LitElement {
 
   protected override render() {
     const s = this.state;
-    const modelById = new Map(s.models.map((m) => [m.id, m]));
+    const modelById = new Map(s.allModels.map((m) => [m.id, m]));
     const tree = buildContainerTree(s.units, s.bulkStock, modelById);
     const containerRoots = tree.filter(
       (n) => n.model?.isContainer || n.childUnits.length > 0 || n.bulkPools.length > 0,
@@ -280,7 +280,7 @@ export class SmContainersView extends LitElement {
     const parentCandidates = this.movingUnit
       ? s.units.filter(
           (u) =>
-            u.status !== 'retired' &&
+            (u.status !== 'retired' || u.id === this.moveParentId) &&
             validateParentAssignment(this.movingUnit!.id, u.id, unitsById).ok,
         )
       : [];
@@ -345,7 +345,7 @@ export class SmContainersView extends LitElement {
           <sm-unit-picker
             label="Parent Container / Unit (leave empty for top-level)"
             .units=${parentCandidates}
-            .models=${s.models}
+            .models=${s.allModels}
             containers-first
             .value=${this.moveParentId}
             empty-label="— Top-level (not inside a container) —"

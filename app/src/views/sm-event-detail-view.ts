@@ -54,9 +54,22 @@ export class SmEventDetailView extends LitElement {
   private conflicts: readonly EventConflict[] = [];
   private showEditEvent = false;
   private confirmRemoveItemId: string | null = null;
+  private loadSeq = 0;
+  private wasOffline = false;
 
   protected override updated(changed: Map<string, unknown>): void {
+    const nowOffline = Boolean(this.state?.offlineMode);
+    const reconnected = this.wasOffline && !nowOffline;
+    this.wasOffline = nowOffline;
     if (changed.has('eventId') && this.eventId) {
+      this.detail = null;
+      this.readiness = null;
+      this.conflicts = [];
+      this.loadError = '';
+      this.showEditEvent = false;
+      this.confirmRemoveItemId = null;
+      void this.loadEvent();
+    } else if (reconnected && this.eventId) {
       void this.loadEvent();
     }
   }
@@ -69,9 +82,13 @@ export class SmEventDetailView extends LitElement {
 
   private async loadEvent(): Promise<void> {
     if (!this.eventId) return;
+    const seq = ++this.loadSeq;
     this.loadError = '';
     if (this.state.offlineMode) {
+      this.readiness = null;
+      this.conflicts = [];
       const bundle = await this.store.offline.loadEventBundle(this.eventId);
+      if (seq !== this.loadSeq) return;
       if (bundle) {
         this.detail = {
           event: bundle.event,
@@ -92,11 +109,15 @@ export class SmEventDetailView extends LitElement {
         this.store.client.getEventReadiness(this.eventId),
         this.store.client.getEventConflicts(this.eventId),
       ]);
+      if (seq !== this.loadSeq) return;
       this.detail = detail;
       this.readiness = r.readiness;
       this.conflicts = c.conflicts;
     } catch (err) {
+      if (seq !== this.loadSeq) return;
       this.detail = null;
+      this.readiness = null;
+      this.conflicts = [];
       this.loadError = err instanceof Error ? err.message : 'Failed to load event.';
       this.emitToast(this.loadError, 'error');
     }
@@ -152,16 +173,29 @@ export class SmEventDetailView extends LitElement {
       return this.loadError
         ? html`<div class="card">
             <p style="margin:0 0 0.75rem">${this.loadError}</p>
-            <button
-              type="button"
-              class="btn btn-sm"
-              @click=${() =>
-                this.dispatchEvent(
-                  new CustomEvent('sm-back-events', { bubbles: true, composed: true }),
-                )}
-            >
-              ← All Events
-            </button>
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+              <button
+                type="button"
+                class="btn btn-sm"
+                @click=${() =>
+                  this.dispatchEvent(
+                    new CustomEvent('sm-back-events', { bubbles: true, composed: true }),
+                  )}
+              >
+                ← All Events
+              </button>
+              ${
+                !this.state.offlineMode
+                  ? html`<button
+                      type="button"
+                      class="btn btn-primary btn-sm"
+                      @click=${() => void this.loadEvent()}
+                    >
+                      Retry
+                    </button>`
+                  : ''
+              }
+            </div>
           </div>`
         : html`<div class="card">Loading event…</div>`;
     }
@@ -169,7 +203,7 @@ export class SmEventDetailView extends LitElement {
     const s = this.state;
     const isAdmin = s.user?.role === 'admin' && !s.offlineMode;
     const isClosed = event.status === 'returned' || event.status === 'cancelled';
-    const canEditPlan = isAdmin && !isClosed;
+    const canEditPlan = isAdmin && (event.status === 'planned' || event.status === 'packing');
     const isPinned = s.pinnedEventIds.includes(event.id);
 
     return html`

@@ -68,9 +68,10 @@ export class SmUnitPicker extends SmComboboxBase {
         u.status !== 'available' ? u.status.replace(/_/g, ' ') : '',
         u.serial ?? '',
       ].filter(Boolean);
+      const baseLabel = u.name ? `${u.assetTag} — ${u.name}` : u.assetTag;
       return {
         id: u.id,
-        label: u.name ? `${u.assetTag} — ${u.name}` : u.assetTag,
+        label: u.status === 'retired' ? `${baseLabel} (Retired)` : baseLabel,
         sublabel: subParts.length > 0 ? subParts.join(' · ') : modelLabel || undefined,
       };
     });

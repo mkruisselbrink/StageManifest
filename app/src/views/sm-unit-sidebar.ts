@@ -81,6 +81,7 @@ export class SmUnitSidebar extends LitElement {
   private activity: readonly ActivityLog[] = [];
   private activityLoaded = false;
   private activityLoading = false;
+  private activitySeq = 0;
 
   protected override willUpdate(changed: Map<string, unknown>): void {
     if (changed.has('unitId')) {
@@ -106,20 +107,24 @@ export class SmUnitSidebar extends LitElement {
 
   private async loadActivity(): Promise<void> {
     if (this.state.offlineMode || !this.unitId) return;
+    const seq = ++this.activitySeq;
+    const targetUnitId = this.unitId;
     this.activityLoading = true;
     try {
       const qs = new URLSearchParams({
         entityType: 'unit',
-        entityId: this.unitId,
+        entityId: targetUnitId,
         limit: '25',
       }).toString();
       const res = await this.store.client.listActivity(qs);
+      if (seq !== this.activitySeq || targetUnitId !== this.unitId) return;
       this.activity = res.activity;
       this.activityLoaded = true;
     } catch {
+      if (seq !== this.activitySeq) return;
       this.activity = [];
     } finally {
-      this.activityLoading = false;
+      if (seq === this.activitySeq) this.activityLoading = false;
     }
   }
 
@@ -180,7 +185,7 @@ export class SmUnitSidebar extends LitElement {
   }
 
   protected override render() {
-    const modelNamesById = new Map(this.state.models.map((m) => [m.id, m.name]));
+    const modelNamesById = new Map(this.state.allModels.map((m) => [m.id, m.name]));
     const canReport = !this.state.offlineMode;
 
     return html`

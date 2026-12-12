@@ -69,9 +69,19 @@ export class SmModelSpecsTab extends LitElement {
   private newProvKind = REQUIREMENT_VOCABULARY[0]?.kind ?? 'xlr-cable';
   private newProvCap = 1;
   private saving = false;
+  private loadedModelId = '';
+  private wasEditing = false;
 
   protected override willUpdate(changed: Map<string, unknown>): void {
-    if ((changed.has('model') || changed.has('editing')) && this.model) {
+    const enteringEdit = !this.wasEditing && this.editing;
+    this.wasEditing = this.editing;
+    if (
+      this.model &&
+      (this.model.id !== this.loadedModelId ||
+        enteringEdit ||
+        (!this.editing && changed.has('model')))
+    ) {
+      this.loadedModelId = this.model.id;
       this.draftSpecs = { ...this.model.specs };
       this.draftCustom = { ...(this.model.specs.custom ?? {}) };
       this.draftInterconnect = this.model.specs.interconnect;

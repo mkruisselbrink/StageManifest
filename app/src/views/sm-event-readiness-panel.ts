@@ -75,7 +75,7 @@ export class SmEventReadinessPanel extends LitElement {
   }
 
   private requirementSources(kind: string): string[] {
-    const modelById = new Map(this.state.models.map((m) => [m.id, m]));
+    const modelById = new Map(this.state.allModels.map((m) => [m.id, m]));
     const sources: string[] = [];
     for (const it of this.detail.items) {
       const m = modelById.get(it.modelId);

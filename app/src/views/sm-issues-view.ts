@@ -57,10 +57,22 @@ export class SmIssuesView extends LitElement {
   private draftTitle = '';
   private draftSeverity: IssueSeverity = 'warning';
   private draftDescription = '';
+  private wasOffline = false;
 
   public override connectedCallback(): void {
     super.connectedCallback();
+    this.wasOffline = Boolean(this.state?.offlineMode);
     void this.loadAffectedEvents();
+  }
+
+  protected override updated(): void {
+    const nowOffline = Boolean(this.state?.offlineMode);
+    if (this.wasOffline && !nowOffline) {
+      this.wasOffline = false;
+      void this.loadAffectedEvents();
+    } else {
+      this.wasOffline = nowOffline;
+    }
   }
 
   private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
@@ -104,7 +116,7 @@ export class SmIssuesView extends LitElement {
   protected override render() {
     const s = this.state;
     const unitById = new Map(s.units.map((u) => [u.id, u]));
-    const modelNamesById = new Map(s.models.map((m) => [m.id, m.name]));
+    const modelNamesById = new Map(s.allModels.map((m) => [m.id, m.name]));
 
     const openCount = s.issues.filter((i) => i.status === 'open').length;
     const resolvedCount = s.issues.filter((i) => i.status === 'resolved').length;

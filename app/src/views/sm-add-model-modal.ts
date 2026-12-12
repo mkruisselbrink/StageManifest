@@ -147,6 +147,7 @@ export class SmAddModelModal extends LitElement {
       return;
     }
     this.saving = true;
+    let createdModel: { id: string; name: string } | null = null;
     try {
       const { model } = await this.store.client.createModel({
         name: this.draftName.trim(),
@@ -159,6 +160,7 @@ export class SmAddModelModal extends LitElement {
         weightGrams: this.draftWeightGrams,
         notes: this.draftNotes.trim(),
       });
+      createdModel = model;
 
       if (qty > 0) {
         if (
@@ -203,7 +205,16 @@ export class SmAddModelModal extends LitElement {
         navigateTo(target);
       }
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to create model', 'error');
+      if (createdModel) {
+        await this.store.refreshAll();
+        this.close();
+        this.emitToast(
+          `Created ${createdModel.name}, but adding initial stock failed: ${err instanceof Error ? err.message : 'error'}`,
+          'error',
+        );
+      } else {
+        this.emitToast(err instanceof Error ? err.message : 'Failed to create model', 'error');
+      }
     } finally {
       this.saving = false;
     }
@@ -406,7 +417,7 @@ export class SmAddModelModal extends LitElement {
                         <sm-unit-picker
                           label="Container Unit"
                           .units=${s.units.filter((u) => u.status !== 'retired')}
-                          .models=${s.models}
+                          .models=${s.allModels}
                           containers-first
                           .value=${this.initialContainerId}
                           @sm-change=${(e: CustomEvent<{ value: string | null }>) => {

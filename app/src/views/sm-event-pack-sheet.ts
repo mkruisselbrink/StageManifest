@@ -68,7 +68,7 @@ export class SmEventPackSheet extends LitElement {
     const { event, items, assignments, containerOverrides } = this.detail;
     const s = this.state;
     const isAdmin = s.user?.role === 'admin' && !s.offlineMode;
-    const modelById = new Map(s.models.map((m) => [m.id, m]));
+    const modelById = new Map(s.allModels.map((m) => [m.id, m]));
     const unitById = new Map(s.units.map((u) => [u.id, u]));
     const stockById = new Map(s.bulkStock.map((b) => [b.id, b]));
     const assignByUnitId = new Map(assignments.map((a) => [a.unitId, a]));
@@ -148,7 +148,7 @@ export class SmEventPackSheet extends LitElement {
       if (grams !== null) totalGrams += grams * qty;
       else missingWeightCount += qty;
       if (isAdmin) {
-        const cents = unit?.purchaseCostCents ?? m?.defaultReplacementCostCents ?? null;
+        const cents = m?.defaultReplacementCostCents ?? unit?.purchaseCostCents ?? null;
         if (cents !== null) totalValueCents += cents * qty;
       }
     };
@@ -195,9 +195,15 @@ export class SmEventPackSheet extends LitElement {
           addWeightAndValue(null, it.modelId, it.quantity);
         }
         // Also surface excluded container bulk pools with strikethrough once packing started
+        const matBulkPoolIds = new Set(
+          matBulk.map((it) => it.sourceBulkStockId).filter((id): id is string => Boolean(id)),
+        );
         const excludedPools = s.bulkStock.filter(
           (b: BulkStock) =>
-            b.containerUnitId === u.id && b.quantity > 0 && excludedBulkIds.has(b.id),
+            b.containerUnitId === u.id &&
+            b.quantity > 0 &&
+            excludedBulkIds.has(b.id) &&
+            !matBulkPoolIds.has(b.id),
         );
         for (const pool of excludedPools) {
           const bm = modelById.get(pool.modelId);

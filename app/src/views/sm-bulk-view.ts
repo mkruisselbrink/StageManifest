@@ -67,9 +67,16 @@ export class SmBulkView extends LitElement {
     );
   }
 
-  private async setPoolQty(pool: BulkStock, nextQty: number): Promise<void> {
+  private async setPoolQty(
+    pool: BulkStock,
+    nextQty: number,
+    inputEl?: HTMLInputElement,
+  ): Promise<void> {
     const clean = Math.max(0, Math.trunc(nextQty));
-    if (clean === pool.quantity) return;
+    if (clean === pool.quantity) {
+      if (inputEl) inputEl.value = String(pool.quantity);
+      return;
+    }
     try {
       await this.store.client.upsertBulkStock({
         modelId: pool.modelId,
@@ -79,6 +86,7 @@ export class SmBulkView extends LitElement {
       });
       await this.store.refreshAll();
     } catch (err) {
+      if (inputEl) inputEl.value = String(pool.quantity);
       this.emitToast(err instanceof Error ? err.message : 'Update failed', 'error');
     }
   }
@@ -119,9 +127,9 @@ export class SmBulkView extends LitElement {
 
   protected override render() {
     const s = this.state;
-    const modelById = new Map(s.models.map((m) => [m.id, m]));
+    const modelById = new Map(s.allModels.map((m) => [m.id, m]));
     const unitById = new Map(s.units.map((u) => [u.id, u]));
-    const containerModelIds = new Set(s.models.filter((m) => m.isContainer).map((m) => m.id));
+    const containerModelIds = new Set(s.allModels.filter((m) => m.isContainer).map((m) => m.id));
     const totalsByModel = new Map<string, { qty: number; pools: number }>();
     for (const pool of s.bulkStock) {
       const cur = totalsByModel.get(pool.modelId) ?? { qty: 0, pools: 0 };
@@ -252,7 +260,7 @@ export class SmBulkView extends LitElement {
                                 input.value = String(pool.quantity);
                                 return;
                               }
-                              void this.setPoolQty(pool, val);
+                              void this.setPoolQty(pool, val, input);
                             }}
                           />`
                         : html`<strong>${pool.quantity}</strong>`
@@ -412,7 +420,7 @@ export class SmBulkView extends LitElement {
                   <sm-unit-picker
                     label="Target Container"
                     .units=${targetContainers}
-                    .models=${s.models}
+                    .models=${s.allModels}
                     containers-first
                     .value=${this.transferContainerId}
                     @sm-change=${(e: CustomEvent<{ value: string | null }>) => {

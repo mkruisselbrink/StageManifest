@@ -370,7 +370,7 @@ export class SmTaxonomyView extends LitElement {
                     ${
                       this.tab === 'categories'
                         ? s.categories.map((c) => {
-                            const count = s.models.filter((m) => m.categoryId === c.id).length;
+                            const count = s.allModels.filter((m) => m.categoryId === c.id).length;
                             return html`
                               <tr>
                                 <td><strong>${c.name}</strong></td>
@@ -400,7 +400,7 @@ export class SmTaxonomyView extends LitElement {
                           })
                         : this.tab === 'manufacturers'
                           ? s.manufacturers.map((m) => {
-                              const count = s.models.filter(
+                              const count = s.allModels.filter(
                                 (x) => x.manufacturerId === m.id,
                               ).length;
                               return html`
