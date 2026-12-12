@@ -9,6 +9,7 @@ import {
   formatInterconnectSummary,
   matchCableRunsToInventory,
 } from './matcher.js';
+import { deriveInterconnectCapabilities } from './readiness.js';
 import type { InterconnectSpec } from './types.js';
 
 describe('interconnect registries, mating, and length-aware cable matching', () => {
@@ -172,5 +173,165 @@ describe('interconnect registries, mating, and length-aware cable matching', () 
     expect(byId.get('r1')?.status).toBe('oversized_warning');
     expect(byId.get('r1')?.matchedModelId).toBe('m-xlr-50');
     expect(byId.get('r4')?.status).toBe('too_short');
+  });
+
+  it('derives readiness capabilities from cables, looms, CAT boxes, and power strips without false positives', () => {
+    expect(
+      deriveInterconnectCapabilities({
+        signalTypes: ['audio-analog-mic-line'],
+        lengthFt: 25,
+        lengthM: 7.62,
+        endA: { form: 'flying', connectors: [{ connectorType: 'xlr-3f', count: 1 }] },
+        endB: { form: 'flying', connectors: [{ connectorType: 'xlr-3m', count: 1 }] },
+      }),
+    ).toEqual([{ kind: 'xlr-cable', capacity: 1 }]);
+
+    // Flying 4-ch XLR loom provides 4 XLR lines
+    expect(
+      deriveInterconnectCapabilities({
+        signalTypes: ['audio-analog-mic-line'],
+        lengthFt: 15,
+        lengthM: null,
+        endA: { form: 'flying', connectors: [{ connectorType: 'xlr-3f', count: 4 }] },
+        endB: { form: 'flying', connectors: [{ connectorType: 'xlr-3m', count: 4 }] },
+      }),
+    ).toEqual([{ kind: 'xlr-cable', capacity: 4 }]);
+
+    // Stagebox snake (chassis end) does NOT auto-provide xlr-cable (mics still need cables to the box)
+    expect(
+      deriveInterconnectCapabilities({
+        signalTypes: ['audio-analog-mic-line'],
+        lengthFt: 30,
+        lengthM: null,
+        endA: {
+          form: 'chassis',
+          connectors: [
+            { connectorType: 'xlr-3f', count: 6 },
+            { connectorType: 'xlr-3m', count: 2 },
+          ],
+        },
+        endB: {
+          form: 'flying',
+          connectors: [
+            { connectorType: 'xlr-3m', count: 6 },
+            { connectorType: 'xlr-3f', count: 2 },
+          ],
+        },
+      }),
+    ).toEqual([]);
+
+    // Zero-length passive adapter does NOT provide a full-length cable
+    expect(
+      deriveInterconnectCapabilities({
+        signalTypes: ['audio-analog-mic-line'],
+        lengthFt: 0,
+        lengthM: 0,
+        endA: { form: 'flying', connectors: [{ connectorType: 'xlr-3f', count: 1 }] },
+        endB: { form: 'flying', connectors: [{ connectorType: 'xlr-3m', count: 1 }] },
+      }),
+    ).toEqual([]);
+
+    // DMX-only 3-pin cable does NOT falsely satisfy analog audio xlr-cable
+    expect(
+      deriveInterconnectCapabilities({
+        signalTypes: ['control-dmx'],
+        lengthFt: 25,
+        lengthM: null,
+        endA: { form: 'flying', connectors: [{ connectorType: 'xlr-3f', count: 1 }] },
+        endB: { form: 'flying', connectors: [{ connectorType: 'xlr-3m', count: 1 }] },
+      }),
+    ).toEqual([]);
+
+    // CAT Box send / return & CAT Tails
+    expect(
+      deriveInterconnectCapabilities({
+        signalTypes: ['audio-analog-cat'],
+        lengthFt: 0,
+        lengthM: 0,
+        endA: { form: 'chassis', connectors: [{ connectorType: 'ethercon-f', count: 1 }] },
+        endB: { form: 'chassis', connectors: [{ connectorType: 'xlr-3f', count: 4 }] },
+      }),
+    ).toEqual([{ kind: 'cat-box-send', capacity: 1 }]);
+
+    expect(
+      deriveInterconnectCapabilities({
+        signalTypes: ['audio-analog-cat'],
+        lengthFt: 3,
+        lengthM: null,
+        endA: { form: 'flying', connectors: [{ connectorType: 'ethercon-f', count: 1 }] },
+        endB: { form: 'flying', connectors: [{ connectorType: 'xlr-3m', count: 4 }] },
+      }),
+    ).toEqual([{ kind: 'cat-box-return', capacity: 1 }]);
+
+    // TRS, NL4, ADAT, Shielded Cat6, IEC C13, powerCON, and AC Power Strip
+    expect(
+      deriveInterconnectCapabilities({
+        signalTypes: ['audio-analog-mic-line'],
+        lengthFt: 10,
+        lengthM: null,
+        endA: { form: 'flying', connectors: [{ connectorType: 'trs-6.35-m', count: 1 }] },
+        endB: { form: 'flying', connectors: [{ connectorType: 'trs-6.35-m', count: 1 }] },
+      }),
+    ).toEqual([{ kind: 'trs-cable', capacity: 1 }]);
+
+    expect(
+      deriveInterconnectCapabilities({
+        signalTypes: ['audio-analog-speaker'],
+        lengthFt: 50,
+        lengthM: null,
+        endA: { form: 'flying', connectors: [{ connectorType: 'nl4-m', count: 1 }] },
+        endB: { form: 'flying', connectors: [{ connectorType: 'nl4-m', count: 1 }] },
+      }),
+    ).toEqual([{ kind: 'nl4-speaker-cable', capacity: 1 }]);
+
+    expect(
+      deriveInterconnectCapabilities({
+        signalTypes: ['audio-digital-adat'],
+        lengthFt: 6,
+        lengthM: null,
+        endA: { form: 'flying', connectors: [{ connectorType: 'toslink-m', count: 1 }] },
+        endB: { form: 'flying', connectors: [{ connectorType: 'toslink-m', count: 1 }] },
+      }),
+    ).toEqual([{ kind: 'adat-toslink', capacity: 1 }]);
+
+    expect(
+      deriveInterconnectCapabilities({
+        signalTypes: ['audio-analog-cat', 'audio-digital-slink'],
+        lengthFt: 100,
+        lengthM: null,
+        endA: { form: 'flying', connectors: [{ connectorType: 'ethercon-m', count: 1 }] },
+        endB: { form: 'flying', connectors: [{ connectorType: 'ethercon-m', count: 1 }] },
+      }),
+    ).toEqual([{ kind: 'shielded-cat6', capacity: 1 }]);
+
+    expect(
+      deriveInterconnectCapabilities({
+        signalTypes: ['power-ac'],
+        lengthFt: 10,
+        lengthM: null,
+        endA: { form: 'flying', connectors: [{ connectorType: 'nema-5-15-m', count: 1 }] },
+        endB: { form: 'flying', connectors: [{ connectorType: 'iec-c13-f', count: 1 }] },
+      }),
+    ).toEqual([{ kind: 'iec-c13-power', capacity: 1 }]);
+
+    expect(
+      deriveInterconnectCapabilities({
+        signalTypes: ['power-ac'],
+        lengthFt: 15,
+        lengthM: null,
+        endA: { form: 'flying', connectors: [{ connectorType: 'nema-5-15-m', count: 1 }] },
+        endB: { form: 'flying', connectors: [{ connectorType: 'powercon-blue-m', count: 1 }] },
+      }),
+    ).toEqual([{ kind: 'powercon-power', capacity: 1 }]);
+
+    expect(
+      deriveInterconnectCapabilities({
+        signalTypes: ['power-ac'],
+        lengthFt: 12,
+        lengthM: null,
+        endA: { form: 'flying', connectors: [{ connectorType: 'nema-5-15-m', count: 1 }] },
+        endB: { form: 'chassis', connectors: [{ connectorType: 'nema-5-15-f', count: 6 }] },
+      }),
+    ).toEqual([{ kind: 'power-outlet', capacity: 6 }]);
   });
 });

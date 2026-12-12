@@ -201,8 +201,6 @@ export async function seedCujDatabase(db: DatabaseAdapter): Promise<void> {
       },
     },
   });
-  const xlrProv = JSON.stringify({ schemaVersion: 1, items: [{ kind: 'xlr-cable', capacity: 1 }] });
-
   db.run(`INSERT INTO item_models
     (id, slug, name, model_number, manufacturer_id, category_id, tracking_mode, is_container, default_replacement_cost_cents, weight_grams, specs_json, ports_json, requirements_json, provides_json, created_at, updated_at)
     VALUES
@@ -212,7 +210,7 @@ export async function seedCujDatabase(db: DatabaseAdapter): Promise<void> {
     ('mod-sm58', 'shure-sm58', 'Shure SM58 Vocal Mic', 'SM58-LC', 'mfr-shure', 'cat-mic', 'serialized', 0, 9900, 298, '${micSpecs}', '{"schemaVersion":1,"items":[{"direction":"out","connector":"xlr-3m","signal":"audio-analog-mic-line","count":1}]}', '{"schemaVersion":1,"items":[{"kind":"xlr-cable","quantity":1},{"kind":"mic-stand","quantity":1}]}', '{"schemaVersion":1,"items":[]}', '${now}', '${now}'),
     ('mod-ewd', 'senn-ewd-em', 'Sennheiser EW-D EM Receiver', 'EW-D EM', 'mfr-senn', 'cat-rf', 'serialized', 0, 59900, 1000, '${rfSpecs}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '${now}', '${now}'),
     ('mod-rack', 'gator-4u', 'Gator 4U Wireless Rack', 'GR-4S', 'mfr-gator', 'cat-rack', 'serialized', 1, 24900, 5400, '{"schemaVersion":1,"custom":{}}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '${now}', '${now}'),
-    ('mod-xlr25', 'xlr-25ft', 'XLR Cable 25 ft', 'XLR-25', NULL, 'cat-cab', 'bulk', 0, 2800, 380, '${xlr25Specs}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '${xlrProv}', '${now}', '${now}'),
+    ('mod-xlr25', 'xlr-25ft', 'XLR Cable 25 ft', 'XLR-25', NULL, 'cat-cab', 'bulk', 0, 2800, 380, '${xlr25Specs}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '${now}', '${now}'),
     ('mod-snake', 'little-bro-6x2', 'Little Bro 6x2 30ft Snake', 'LB-6X2-30', NULL, 'cat-cab', 'serialized', 0, 18900, 3200, '${snakeSpecs}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '${now}', '${now}'),
     ('mod-gaff', 'gaffer-tape-2in', 'Black Gaffer Tape 2"', 'GAFF-2-BLK', NULL, 'cat-cons', 'consumable', 0, 1800, 450, '{"schemaVersion":1,"custom":{}}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '${now}', '${now}')`);
 

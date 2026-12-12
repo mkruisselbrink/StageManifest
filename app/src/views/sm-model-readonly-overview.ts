@@ -9,6 +9,7 @@
 
 import {
   CATEGORY_SPEC_SCHEMAS,
+  deriveInterconnectCapabilities,
   formatCents,
   formatWeight,
   getRequirementLabel,
@@ -51,8 +52,16 @@ export class SmModelReadonlyOverview extends LitElement {
     const m = this.model;
     const mfr = s.manufacturers.find((x) => x.id === m.manufacturerId);
     const cat = s.categories.find((c) => c.id === m.categoryId);
+    const isCable = cat?.specSchemaKey === 'cable';
     const schema = cat?.specSchemaKey ? CATEGORY_SPEC_SCHEMAS[cat.specSchemaKey] : null;
     const wssBuiltin = WSS_BUILTIN_SPEAKERS.find((b) => b.id === m.wssBuiltinSpeakerId);
+    const explicitKinds = new Set(m.provides.items.map((p) => p.kind));
+    const effectiveProvides: Array<{ kind: string; capacity: number; auto: boolean }> = [
+      ...m.provides.items.map((p) => ({ kind: p.kind, capacity: p.capacity, auto: false })),
+      ...deriveInterconnectCapabilities(m.specs.interconnect)
+        .filter((cap) => !explicitKinds.has(cap.kind))
+        .map((cap) => ({ kind: cap.kind, capacity: cap.capacity, auto: true })),
+    ];
 
     const specEntries: Array<{ label: string; value: string }> = [];
     if (schema) {
@@ -214,27 +223,39 @@ export class SmModelReadonlyOverview extends LitElement {
 
         <div style="display:flex;flex-direction:column;gap:1rem">
           <section class="card">
-            <h2 style="margin:0 0 0.6rem;font-size:1rem">Readiness &amp; Ports</h2>
+            <h2 style="margin:0 0 0.6rem;font-size:1rem">
+              ${isCable ? 'Event Readiness' : 'Ports & Readiness'}
+            </h2>
             <div style="display:flex;flex-direction:column;gap:0.45rem;font-size:0.85rem">
-              <div>
-                <span class="kv-label">Ports (${m.ports.items.length})</span>
-                <div style="display:flex;flex-wrap:wrap;gap:0.3rem;margin-top:0.2rem">
-                  ${
-                    m.ports.items.length > 0
-                      ? m.ports.items.map((p) => {
-                          const connLabel =
-                            s.connectorTypes.find((c) => c.id === p.connector)?.label ??
-                            p.connector;
-                          const dirLabel =
-                            p.direction === 'in' ? 'In' : p.direction === 'out' ? 'Out' : 'Bidir';
-                          return html`<span class="badge"
-                            >${p.count}× ${connLabel} (${dirLabel})</span
-                          >`;
-                        })
-                      : html`<span style="color:var(--sm-text-muted)">None declared</span>`
-                  }
-                </div>
-              </div>
+              ${
+                isCable
+                  ? ''
+                  : html`
+                      <div>
+                        <span class="kv-label">Ports (${m.ports.items.length})</span>
+                        <div style="display:flex;flex-wrap:wrap;gap:0.3rem;margin-top:0.2rem">
+                          ${
+                            m.ports.items.length > 0
+                              ? m.ports.items.map((p) => {
+                                  const connLabel =
+                                    s.connectorTypes.find((c) => c.id === p.connector)?.label ??
+                                    p.connector;
+                                  const dirLabel =
+                                    p.direction === 'in'
+                                      ? 'In'
+                                      : p.direction === 'out'
+                                        ? 'Out'
+                                        : 'Bidir';
+                                  return html`<span class="badge"
+                                    >${p.count}× ${connLabel} (${dirLabel})</span
+                                  >`;
+                                })
+                              : html`<span style="color:var(--sm-text-muted)">None declared</span>`
+                          }
+                        </div>
+                      </div>
+                    `
+              }
               <div>
                 <span class="kv-label">Needs (${m.requirements.items.length})</span>
                 <div style="display:flex;flex-wrap:wrap;gap:0.3rem;margin-top:0.2rem">
@@ -251,14 +272,15 @@ export class SmModelReadonlyOverview extends LitElement {
                 </div>
               </div>
               <div>
-                <span class="kv-label">Provides (${m.provides.items.length})</span>
+                <span class="kv-label">Provides (${effectiveProvides.length})</span>
                 <div style="display:flex;flex-wrap:wrap;gap:0.3rem;margin-top:0.2rem">
                   ${
-                    m.provides.items.length > 0
-                      ? m.provides.items.map(
+                    effectiveProvides.length > 0
+                      ? effectiveProvides.map(
                           (p) =>
-                            html`<span class="badge"
-                              >${getRequirementLabel(p.kind)} (cap ${p.capacity})</span
+                            html`<span class="badge tabular"
+                              >${getRequirementLabel(p.kind)} (cap
+                              ${p.capacity})${p.auto ? ' · auto' : ''}</span
                             >`,
                         )
                       : html`<span style="color:var(--sm-text-muted)">None</span>`

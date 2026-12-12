@@ -506,4 +506,201 @@ describe('solveEventReadiness (CAT box pairs, wireless mic/IEM, internal rack ca
     expect(pwr?.internallySatisfied).toBe(2);
     expect(pwr?.shortfall).toBe(1);
   });
+
+  it('auto-derives cable supplies and candidate suggestions from specs.interconnect without double-counting explicit provides', () => {
+    const speaker = makeModel('m-spk', 'Powered Speaker', {
+      requirements: {
+        schemaVersion: 1,
+        items: [
+          { kind: 'xlr-cable', quantity: 2 },
+          { kind: 'iec-c13-power', quantity: 1 },
+        ],
+      },
+    });
+    // Cable with ONLY specs.interconnect (no manual provides_json)
+    const xlrAuto = makeModel('m-xlr-auto', 'XLR 25ft (Interconnect Only)', {
+      trackingMode: 'bulk',
+      specs: {
+        ...emptyModelSpecs(),
+        interconnect: {
+          signalTypes: ['audio-analog-mic-line'],
+          lengthFt: 25,
+          lengthM: 7.62,
+          endA: { form: 'flying', connectors: [{ connectorType: 'xlr-3f', count: 1 }] },
+          endB: { form: 'flying', connectors: [{ connectorType: 'xlr-3m', count: 1 }] },
+        },
+      },
+    });
+    // Cable with BOTH specs.interconnect AND explicit provides (must NOT double-count as capacity 2!)
+    const xlrBoth = makeModel('m-xlr-both', 'XLR 50ft (Legacy Explicit + Interconnect)', {
+      trackingMode: 'bulk',
+      specs: {
+        ...emptyModelSpecs(),
+        interconnect: {
+          signalTypes: ['audio-analog-mic-line'],
+          lengthFt: 50,
+          lengthM: 15.24,
+          endA: { form: 'flying', connectors: [{ connectorType: 'xlr-3f', count: 1 }] },
+          endB: { form: 'flying', connectors: [{ connectorType: 'xlr-3m', count: 1 }] },
+        },
+      },
+      provides: { schemaVersion: 1, items: [{ kind: 'xlr-cable', capacity: 1 }] },
+    });
+    // Unpacked IEC cord with ONLY specs.interconnect -> must appear as candidate suggestion!
+    const iecAuto = makeModel('m-iec-auto', 'IEC Power Cord 10ft', {
+      trackingMode: 'bulk',
+      specs: {
+        ...emptyModelSpecs(),
+        interconnect: {
+          signalTypes: ['power-ac'],
+          lengthFt: 10,
+          lengthM: 3.05,
+          endA: { form: 'flying', connectors: [{ connectorType: 'nema-5-15-m', count: 1 }] },
+          endB: { form: 'flying', connectors: [{ connectorType: 'iec-c13-f', count: 1 }] },
+        },
+      },
+    });
+
+    const report = solveEventReadiness({
+      event: BASE_EVENT,
+      eventItems: [
+        {
+          id: 'ei-spk',
+          eventId: 'ev-1',
+          modelId: 'm-spk',
+          quantity: 1,
+          packedQuantity: 0,
+          returnedQuantity: 0,
+          packContainerUnitId: null,
+          source: 'manual',
+          parentEventItemId: null,
+          sourceBulkStockId: null,
+          notes: '',
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+        {
+          id: 'ei-xlr-both',
+          eventId: 'ev-1',
+          modelId: 'm-xlr-both',
+          quantity: 1,
+          packedQuantity: 0,
+          returnedQuantity: 0,
+          packContainerUnitId: null,
+          source: 'manual',
+          parentEventItemId: null,
+          sourceBulkStockId: null,
+          notes: '',
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+      assignments: [],
+      containerOverrides: [],
+      waivers: [],
+      models: [speaker, xlrAuto, xlrBoth, iecAuto],
+      units: [makeUnit('u-spk-1', 'm-spk')],
+      bulkStock: [
+        {
+          id: 'b-xlr-auto',
+          modelId: 'm-xlr-auto',
+          locationId: null,
+          containerUnitId: null,
+          quantity: 4,
+          notes: '',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+        {
+          id: 'b-iec-auto',
+          modelId: 'm-iec-auto',
+          locationId: null,
+          containerUnitId: null,
+          quantity: 3,
+          notes: '',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+    });
+
+    // 1x xlrBoth covers 1 of 2 needed (NOT 2!) -> shortfall 1, and xlrAuto appears in candidates!
+    const xlrItem = report.items.find((i) => i.kind === 'xlr-cable');
+    expect(xlrItem?.covered).toBe(1);
+    expect(xlrItem?.shortfall).toBe(1);
+    expect(xlrItem?.candidateModels.some((c) => c.modelId === 'm-xlr-auto')).toBe(true);
+
+    // iecAuto appears as candidate for iec-c13-power without explicit provides_json!
+    const iecItem = report.items.find((i) => i.kind === 'iec-c13-power');
+    expect(iecItem?.shortfall).toBe(1);
+    expect(iecItem?.candidateModels).toHaveLength(1);
+    expect(iecItem?.candidateModels[0]?.modelId).toBe('m-iec-auto');
+    expect(iecItem?.candidateModels[0]?.availableQuantity).toBe(3);
+
+    // Packing 1x xlrAuto + 1x iecAuto satisfies everything!
+    const readyReport = solveEventReadiness({
+      event: BASE_EVENT,
+      eventItems: [
+        {
+          id: 'ei-spk',
+          eventId: 'ev-1',
+          modelId: 'm-spk',
+          quantity: 1,
+          packedQuantity: 0,
+          returnedQuantity: 0,
+          packContainerUnitId: null,
+          source: 'manual',
+          parentEventItemId: null,
+          sourceBulkStockId: null,
+          notes: '',
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+        {
+          id: 'ei-xlr-both',
+          eventId: 'ev-1',
+          modelId: 'm-xlr-both',
+          quantity: 1,
+          packedQuantity: 0,
+          returnedQuantity: 0,
+          packContainerUnitId: null,
+          source: 'manual',
+          parentEventItemId: null,
+          sourceBulkStockId: null,
+          notes: '',
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+        {
+          id: 'ei-xlr-auto',
+          eventId: 'ev-1',
+          modelId: 'm-xlr-auto',
+          quantity: 1,
+          packedQuantity: 0,
+          returnedQuantity: 0,
+          packContainerUnitId: null,
+          source: 'manual',
+          parentEventItemId: null,
+          sourceBulkStockId: null,
+          notes: '',
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+        {
+          id: 'ei-iec-auto',
+          eventId: 'ev-1',
+          modelId: 'm-iec-auto',
+          quantity: 1,
+          packedQuantity: 0,
+          returnedQuantity: 0,
+          packContainerUnitId: null,
+          source: 'manual',
+          parentEventItemId: null,
+          sourceBulkStockId: null,
+          notes: '',
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+      assignments: [],
+      containerOverrides: [],
+      waivers: [],
+      models: [speaker, xlrAuto, xlrBoth, iecAuto],
+      units: [makeUnit('u-spk-1', 'm-spk')],
+      bulkStock: [],
+    });
+    expect(readyReport.isReady).toBe(true);
+  });
 });

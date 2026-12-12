@@ -126,10 +126,21 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.getByLabel('Filter by category').selectOption('cat-cab');
   await page.getByText('Little Bro 6x2 30ft Snake', { exact: true }).click();
   await page.getByRole('heading', { name: 'Little Bro 6x2 30ft Snake' }).waitFor();
+  await expect(page.getByRole('heading', { name: 'Event Readiness' })).toBeVisible();
+  await expect(page.getByText('Ports (0)')).toHaveCount(0);
   await snap('cuj03-model-readonly');
 
   await page.getByRole('button', { name: 'AV Specs & Readiness' }).click();
   await page.getByRole('button', { name: 'Edit Model' }).click();
+  // Verify cable models hide redundant Physical I/O Ports and use two-step Signal Category -> Sub-Type picker
+  await expect(page.getByRole('heading', { name: 'Physical I/O Ports' })).toHaveCount(0);
+  await expect(page.getByText('Advanced: Manual Pack Readiness Overrides')).toBeVisible();
+  await page.getByRole('button', { name: 'Power', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'AC Mains Power', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /Audio \(Analog\)/ }).click();
+  await expect(
+    page.getByRole('button', { name: 'Analog Mic / Line (Balanced)', exact: true }),
+  ).toBeVisible();
   await page.getByLabel('Coiled cable').check();
   await snap('cuj04-interconnect-editor');
   await page.getByRole('button', { name: 'Save Specs & Rules' }).first().click();

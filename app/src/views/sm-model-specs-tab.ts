@@ -8,9 +8,10 @@
 
 import {
   CATEGORY_SPEC_SCHEMAS,
+  deriveInterconnectCapabilities,
+  deriveInterconnectKindLabel,
   getRequirementLabel,
   JSON_SCHEMA_VERSION,
-  REQUIREMENT_VOCABULARY,
   type Category,
   type InterconnectSpec,
   type ItemModel,
@@ -25,6 +26,7 @@ import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import { formatSpecValue } from '../formatters.js';
 import './sm-model-ports-panel.js';
+import './sm-model-readiness-panel.js';
 import { modelSpecsStyles } from './sm-model-specs-tab.css.js';
 
 /** Category-aware AV specs, interconnect, ports, and readiness tab (`<sm-model-specs-tab>`). */
@@ -44,10 +46,6 @@ export class SmModelSpecsTab extends LitElement {
     draftPorts: { state: true },
     draftReqs: { state: true },
     draftProvides: { state: true },
-    newReqKind: { state: true },
-    newReqQty: { state: true },
-    newProvKind: { state: true },
-    newProvCap: { state: true },
     saving: { state: true },
   };
 
@@ -64,10 +62,6 @@ export class SmModelSpecsTab extends LitElement {
   private draftPorts: ModelPort[] = [];
   private draftReqs: ModelRequirement[] = [];
   private draftProvides: ModelCapability[] = [];
-  private newReqKind = REQUIREMENT_VOCABULARY[0]?.kind ?? 'xlr-cable';
-  private newReqQty = 1;
-  private newProvKind = REQUIREMENT_VOCABULARY[0]?.kind ?? 'xlr-cable';
-  private newProvCap = 1;
   private saving = false;
   private loadedModelId = '';
   private wasEditing = false;
@@ -119,7 +113,11 @@ export class SmModelSpecsTab extends LitElement {
         provides: { schemaVersion: JSON_SCHEMA_VERSION, items: this.draftProvides },
       });
       this.dispatchEvent(new CustomEvent('sm-model-saved', { bubbles: true, composed: true }));
-      this.emitToast('Saved AV specs, ports & readiness rules', 'success');
+      const isCable = this.category?.specSchemaKey === 'cable';
+      this.emitToast(
+        isCable ? 'Saved cable & interconnect settings' : 'Saved AV specs, ports & readiness rules',
+        'success',
+      );
     } catch (err) {
       this.emitToast(err instanceof Error ? err.message : 'Failed to save specs', 'error');
     } finally {
@@ -129,9 +127,22 @@ export class SmModelSpecsTab extends LitElement {
 
   protected override render() {
     const schemaKey = this.category?.specSchemaKey ?? null;
+    const isCable = schemaKey === 'cable';
     const schema = schemaKey ? CATEGORY_SPEC_SCHEMAS[schemaKey] : null;
     const isEditing = this.editing && this.canEdit;
     const s = this.state;
+    const derivedProvides = deriveInterconnectCapabilities(this.draftInterconnect);
+    const interconnectKind = this.draftInterconnect
+      ? deriveInterconnectKindLabel(this.draftInterconnect)
+      : null;
+    const derivedNote =
+      derivedProvides.length > 0
+        ? ''
+        : interconnectKind === 'Snake'
+          ? 'Event readiness: Stagebox snakes do not auto-satisfy mic cables (mics still need cables to reach the box).'
+          : interconnectKind === 'Adapter'
+            ? 'Event readiness: Zero-length adapters do not count as full-length cables.'
+            : '';
 
     return html`
       <div style="display:flex;flex-direction:column;gap:1rem">
@@ -143,7 +154,7 @@ export class SmModelSpecsTab extends LitElement {
                   style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;padding:0.65rem 0.9rem;position:sticky;top:0.5rem;z-index:5;background:var(--sm-surface)"
                 >
                   <span style="font-size:0.88rem;font-weight:600">
-                    Editing AV Specs, Ports &amp; Readiness
+                    ${isCable ? 'Editing Cable & Interconnect' : 'Editing AV Specs, Ports & Readiness'}
                   </span>
                   <div style="display:flex;gap:0.45rem">
                     <button
@@ -170,7 +181,7 @@ export class SmModelSpecsTab extends LitElement {
             : ''
         }
         ${
-          schemaKey === 'cable' || this.draftInterconnect
+          isCable || this.draftInterconnect
             ? html`
                 <section class="card">
                   <div
@@ -189,12 +200,34 @@ export class SmModelSpecsTab extends LitElement {
                       this.markDirty();
                     }}
                   ></sm-interconnect-editor>
+                  ${
+                    derivedProvides.length > 0 || derivedNote
+                      ? html`
+                          <div class="derived-strip">
+                            ${
+                              derivedProvides.length > 0
+                                ? html`
+                                    <span>Auto-derived readiness:</span>
+                                    ${derivedProvides.map(
+                                      (cap) => html`
+                                        <span class="badge tabular">
+                                          ${getRequirementLabel(cap.kind)} (cap ${cap.capacity})
+                                        </span>
+                                      `,
+                                    )}
+                                  `
+                                : html`<span>${derivedNote}</span>`
+                            }
+                          </div>
+                        `
+                      : ''
+                  }
                 </section>
               `
             : ''
         }
         ${
-          schemaKey !== 'cable'
+          !isCable
             ? html` <section class="card">
                 <div
                   style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem"
@@ -332,6 +365,7 @@ export class SmModelSpecsTab extends LitElement {
           .customSpecs=${this.draftCustom}
           .signalTypes=${s.signalTypes}
           .connectorTypes=${s.connectorTypes}
+          ?hidePorts=${isCable}
           ?editing=${isEditing}
           @sm-ports-change=${(e: CustomEvent<{ ports: ModelPort[] }>) => {
             this.draftPorts = e.detail.ports;
@@ -343,171 +377,20 @@ export class SmModelSpecsTab extends LitElement {
           }}
         ></sm-model-ports-panel>
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1rem">
-          <section class="card">
-            <h3 style="margin:0 0 0.65rem;font-size:1rem">Requirements (Needs)</h3>
-            <div class="stack">
-              ${this.draftReqs.map(
-                (r, idx) => html`
-                  <div class="rule-row">
-                    <span>
-                      <strong>${getRequirementLabel(r.kind)}</strong>
-                      <span class="tabular">×${r.quantity}</span>
-                    </span>
-                    ${
-                      isEditing
-                        ? html`<button
-                            type="button"
-                            class="btn btn-sm"
-                            aria-label="Remove requirement ${getRequirementLabel(r.kind)}"
-                            @click=${() => {
-                              this.draftReqs = this.draftReqs.filter((_, i) => i !== idx);
-                              this.markDirty();
-                            }}
-                          >
-                            ✕
-                          </button>`
-                        : ''
-                    }
-                  </div>
-                `,
-              )}
-              ${
-                isEditing
-                  ? html`
-                      <div
-                        style="display:grid;grid-template-columns:1fr 68px auto;gap:0.4rem;margin-top:0.35rem"
-                      >
-                        <select
-                          class="select"
-                          aria-label="Requirement kind"
-                          .value=${this.newReqKind}
-                          @change=${(e: Event) => {
-                            this.newReqKind = (e.target as HTMLSelectElement).value;
-                          }}
-                        >
-                          ${REQUIREMENT_VOCABULARY.map(
-                            (v) =>
-                              html`<option value=${v.kind} ?selected=${v.kind === this.newReqKind}>
-                                ${v.label}
-                              </option>`,
-                          )}
-                        </select>
-                        <input
-                          class="input tabular"
-                          type="number"
-                          min="1"
-                          aria-label="Requirement quantity"
-                          .value=${String(this.newReqQty)}
-                          @input=${(e: Event) => {
-                            this.newReqQty = Math.max(
-                              1,
-                              Number((e.target as HTMLInputElement).value) || 1,
-                            );
-                          }}
-                        />
-                        <button
-                          type="button"
-                          class="btn btn-sm"
-                          @click=${() => {
-                            this.draftReqs = [
-                              ...this.draftReqs,
-                              { kind: this.newReqKind, quantity: this.newReqQty },
-                            ];
-                            this.markDirty();
-                          }}
-                        >
-                          + Add
-                        </button>
-                      </div>
-                    `
-                  : ''
-              }
-            </div>
-          </section>
-
-          <section class="card">
-            <h3 style="margin:0 0 0.65rem;font-size:1rem">Provides (Supplies)</h3>
-            <div class="stack">
-              ${this.draftProvides.map(
-                (p, idx) => html`
-                  <div class="rule-row">
-                    <span>
-                      <strong>${getRequirementLabel(p.kind)}</strong>
-                      <span class="tabular">(cap ${p.capacity})</span>
-                    </span>
-                    ${
-                      isEditing
-                        ? html`<button
-                            type="button"
-                            class="btn btn-sm"
-                            aria-label="Remove provided supply ${getRequirementLabel(p.kind)}"
-                            @click=${() => {
-                              this.draftProvides = this.draftProvides.filter((_, i) => i !== idx);
-                              this.markDirty();
-                            }}
-                          >
-                            ✕
-                          </button>`
-                        : ''
-                    }
-                  </div>
-                `,
-              )}
-              ${
-                isEditing
-                  ? html`
-                      <div
-                        style="display:grid;grid-template-columns:1fr 68px auto;gap:0.4rem;margin-top:0.35rem"
-                      >
-                        <select
-                          class="select"
-                          aria-label="Provided supply kind"
-                          .value=${this.newProvKind}
-                          @change=${(e: Event) => {
-                            this.newProvKind = (e.target as HTMLSelectElement).value;
-                          }}
-                        >
-                          ${REQUIREMENT_VOCABULARY.map(
-                            (v) =>
-                              html`<option value=${v.kind} ?selected=${v.kind === this.newProvKind}>
-                                ${v.label}
-                              </option>`,
-                          )}
-                        </select>
-                        <input
-                          class="input tabular"
-                          type="number"
-                          min="1"
-                          aria-label="Provided supply capacity"
-                          .value=${String(this.newProvCap)}
-                          @input=${(e: Event) => {
-                            this.newProvCap = Math.max(
-                              1,
-                              Number((e.target as HTMLInputElement).value) || 1,
-                            );
-                          }}
-                        />
-                        <button
-                          type="button"
-                          class="btn btn-sm"
-                          @click=${() => {
-                            this.draftProvides = [
-                              ...this.draftProvides,
-                              { kind: this.newProvKind, capacity: this.newProvCap },
-                            ];
-                            this.markDirty();
-                          }}
-                        >
-                          + Add
-                        </button>
-                      </div>
-                    `
-                  : ''
-              }
-            </div>
-          </section>
-        </div>
+        <sm-model-readiness-panel
+          .requirements=${this.draftReqs}
+          .provides=${this.draftProvides}
+          ?isCable=${isCable}
+          ?editing=${isEditing}
+          @sm-reqs-change=${(e: CustomEvent<{ requirements: ModelRequirement[] }>) => {
+            this.draftReqs = e.detail.requirements;
+            this.markDirty();
+          }}
+          @sm-provides-change=${(e: CustomEvent<{ provides: ModelCapability[] }>) => {
+            this.draftProvides = e.detail.provides;
+            this.markDirty();
+          }}
+        ></sm-model-readiness-panel>
       </div>
     `;
   }

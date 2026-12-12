@@ -24,19 +24,15 @@ export const modelSpecsStyles = css`
     color: var(--sm-text-muted);
     margin-bottom: 0.15rem;
   }
-  .rule-row {
+  .derived-strip {
+    margin-top: 0.75rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--sm-border);
     display: flex;
-    justify-content: space-between;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.45rem 0.65rem;
-    border: 1px solid var(--sm-border);
-    border-radius: var(--sm-radius-sm);
-    background: var(--sm-surface-raised);
-  }
-  .stack {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
+    gap: 0.45rem;
+    font-size: 0.84rem;
+    color: var(--sm-text-muted);
   }
 `;

@@ -7,6 +7,7 @@
  */
 
 import { expandPlannedEventContainers } from '../containers/expand-event.js';
+import { deriveInterconnectCapabilities } from '../interconnect/readiness.js';
 import { getEffectiveUnitSpecs } from '../specs/effective-specs.js';
 import type { AssetUnit, BulkStock, ItemModel } from '../types/catalog.js';
 import type {
@@ -253,8 +254,10 @@ export function solveEventReadiness(input: SolveEventReadinessInput): EventReadi
     }
 
     // 2. Explicit model capabilities
+    const explicitSupplyKinds = new Set<string>();
     entry.model.provides.items.forEach((cap, idx) => {
       const satisfiesKinds = [cap.kind, ...(cap.satisfiesKinds ?? [])];
+      for (const k of satisfiesKinds) explicitSupplyKinds.add(k);
       supplies.push({
         id: `${entry.key}:cap:${idx}`,
         capacity: cap.capacity * entry.quantity,
@@ -262,8 +265,18 @@ export function solveEventReadiness(input: SolveEventReadinessInput): EventReadi
       });
     });
 
-    // 3. Derived role- & family-aware wireless mic/IEM pairing
+    // 3. Derived capabilities from structured InterconnectSpec (deduped against explicit provides)
     const specs = getEffectiveUnitSpecs(entry.model, entry.unit);
+    for (const cap of deriveInterconnectCapabilities(specs.interconnect)) {
+      if (explicitSupplyKinds.has(cap.kind)) continue;
+      supplies.push({
+        id: `${entry.key}:interconnect:${cap.kind}`,
+        capacity: cap.capacity * entry.quantity,
+        satisfiesKinds: [cap.kind],
+      });
+    }
+
+    // 4. Derived role- & family-aware wireless mic/IEM pairing
     if (specs.wirelessType === 'mic-tx') {
       const kind = wirelessMicRxKind(specs.systemFamily, specs.band);
       if (kind) addDemand(kind, entry.quantity, false, null);
@@ -341,6 +354,14 @@ export function solveEventReadiness(input: SolveEventReadinessInput): EventReadi
         (c) => c.kind === dn.kind || (c.satisfiesKinds?.includes(dn.kind) ?? false),
       );
       let capacityPerUnit = capEntry?.capacity ?? 0;
+      if (capacityPerUnit === 0) {
+        const derivedCap = deriveInterconnectCapabilities(model.specs.interconnect).find(
+          (c) => c.kind === dn.kind,
+        );
+        if (derivedCap) {
+          capacityPerUnit = derivedCap.capacity;
+        }
+      }
       if (capacityPerUnit === 0) {
         // Also match wireless receivers/IEM transmitters by model specs
         if (

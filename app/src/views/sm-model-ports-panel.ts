@@ -54,6 +54,7 @@ export class SmModelPortsPanel extends LitElement {
     customSpecs: { attribute: false },
     signalTypes: { attribute: false },
     connectorTypes: { attribute: false },
+    hidePorts: { type: Boolean },
     editing: { type: Boolean },
     newDir: { state: true },
     newConn: { state: true },
@@ -67,6 +68,7 @@ export class SmModelPortsPanel extends LitElement {
   public customSpecs: Readonly<Record<string, SpecCustomValue>> = {};
   public signalTypes: readonly SignalTypeRecord[] = [];
   public connectorTypes: readonly ConnectorTypeRecord[] = [];
+  public hidePorts = false;
   public editing = false;
 
   private newDir: 'in' | 'out' | 'bidirectional' = 'in';
@@ -95,119 +97,142 @@ export class SmModelPortsPanel extends LitElement {
 
     return html`
       <div style="display:flex;flex-direction:column;gap:1rem">
-        <section class="card">
-          <h3 style="margin:0 0 0.65rem;font-size:1rem">Physical I/O Ports</h3>
-          <div class="stack">
-            ${this.ports.map(
-              (p, idx) => html`
-                <div class="row">
-                  <span>
-                    <span class="badge">
-                      ${p.direction === 'in' ? 'Input' : p.direction === 'out' ? 'Output' : 'Bidirectional'}
-                    </span>
-                    <strong class="tabular">×${p.count}</strong>
-                    ${connById.get(p.connector) ?? p.connector}
-                    <span style="color:var(--sm-text-muted)">
-                      · ${sigById.get(p.signal) ?? p.signal}
-                    </span>
-                  </span>
-                  ${
-                    this.editing
-                      ? html`<button
-                          type="button"
-                          class="btn btn-sm"
-                          aria-label="Remove ${p.direction} ${connById.get(p.connector) ?? p.connector} port"
-                          @click=${() => this.emitPorts(this.ports.filter((_, i) => i !== idx))}
-                        >
-                          ✕
-                        </button>`
-                      : ''
-                  }
-                </div>
-              `,
-            )}
-            ${
-              this.ports.length === 0
-                ? html`<div style="color:var(--sm-text-muted);font-size:0.85rem">
-                    No physical ports declared yet.
-                  </div>`
-                : ''
-            }
-            ${
-              this.editing
-                ? html`
-                    <div class="add-grid">
-                      <select
-                        class="select"
-                        aria-label="Port direction"
-                        .value=${this.newDir}
-                        @change=${(e: Event) =>
-                          (this.newDir = (e.target as HTMLSelectElement).value as
-                            'in' | 'out' | 'bidirectional')}
-                      >
-                        <option value="in" ?selected=${this.newDir === 'in'}>Input</option>
-                        <option value="out" ?selected=${this.newDir === 'out'}>Output</option>
-                        <option value="bidirectional" ?selected=${this.newDir === 'bidirectional'}>
-                          Bidirectional
-                        </option>
-                      </select>
-                      <sm-connector-picker
-                        accessible-label="Port connector type"
-                        placeholder="Connector type…"
-                        .allowEmpty=${false}
-                        .connectorTypes=${this.connectorTypes}
-                        .value=${this.newConn}
-                        @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
-                          if (e.detail.value) this.newConn = e.detail.value;
-                        }}
-                      ></sm-connector-picker>
-                      <sm-signal-picker
-                        accessible-label="Port signal type"
-                        placeholder="Signal type…"
-                        .allowEmpty=${false}
-                        .signalTypes=${this.signalTypes}
-                        .value=${this.newSig}
-                        @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
-                          if (e.detail.value) this.newSig = e.detail.value;
-                        }}
-                      ></sm-signal-picker>
-                      <input
-                        class="input tabular"
-                        type="number"
-                        min="1"
-                        aria-label="Port count"
-                        .value=${String(this.newCount)}
-                        @input=${(e: Event) =>
-                          (this.newCount = Math.max(
-                            1,
-                            Number((e.target as HTMLInputElement).value) || 1,
-                          ))}
-                      />
-                      <button
-                        type="button"
-                        class="btn btn-sm"
-                        @click=${() =>
-                          this.emitPorts([
-                            ...this.ports,
-                            {
-                              direction: this.newDir,
-                              connector: this.newConn,
-                              signal: this.newSig,
-                              count: this.newCount,
-                            },
-                          ])}
-                      >
-                        + Add
-                      </button>
-                    </div>
-                  `
-                : ''
-            }
-          </div>
-        </section>
+        ${
+          this.hidePorts
+            ? ''
+            : html`
+                <section class="card">
+                  <h2 style="margin:0 0 0.25rem;font-size:1.05rem">Physical I/O Ports</h2>
+                  <p style="margin:0 0 0.65rem;font-size:0.84rem;color:var(--sm-text-muted)">
+                    Hardware jacks on this device for patch lists and cable run verification.
+                  </p>
+                  <div class="stack">
+                    ${this.ports.map(
+                      (p, idx) => html`
+                        <div class="row">
+                          <span>
+                            <span class="badge">
+                              ${
+                                p.direction === 'in'
+                                  ? 'Input'
+                                  : p.direction === 'out'
+                                    ? 'Output'
+                                    : 'Bidirectional'
+                              }
+                            </span>
+                            <strong class="tabular">×${p.count}</strong>
+                            ${connById.get(p.connector) ?? p.connector}
+                            <span style="color:var(--sm-text-muted)">
+                              · ${sigById.get(p.signal) ?? p.signal}
+                            </span>
+                          </span>
+                          ${
+                            this.editing
+                              ? html`<button
+                                  type="button"
+                                  class="btn btn-sm"
+                                  aria-label="Remove ${p.direction} ${
+                                    connById.get(p.connector) ?? p.connector
+                                  } port"
+                                  @click=${() =>
+                                    this.emitPorts(this.ports.filter((_, i) => i !== idx))}
+                                >
+                                  ✕
+                                </button>`
+                              : ''
+                          }
+                        </div>
+                      `,
+                    )}
+                    ${
+                      this.ports.length === 0
+                        ? html`<div style="color:var(--sm-text-muted);font-size:0.85rem">
+                            No physical ports declared yet.
+                          </div>`
+                        : ''
+                    }
+                    ${
+                      this.editing
+                        ? html`
+                            <div class="add-grid">
+                              <select
+                                class="select"
+                                aria-label="Port direction"
+                                .value=${this.newDir}
+                                @change=${(e: Event) =>
+                                  (this.newDir = (e.target as HTMLSelectElement).value as
+                                    'in' | 'out' | 'bidirectional')}
+                              >
+                                <option value="in" ?selected=${this.newDir === 'in'}>Input</option>
+                                <option value="out" ?selected=${this.newDir === 'out'}>
+                                  Output
+                                </option>
+                                <option
+                                  value="bidirectional"
+                                  ?selected=${this.newDir === 'bidirectional'}
+                                >
+                                  Bidirectional
+                                </option>
+                              </select>
+                              <sm-connector-picker
+                                accessible-label="Port connector type"
+                                placeholder="Connector type…"
+                                .allowEmpty=${false}
+                                .connectorTypes=${this.connectorTypes}
+                                .value=${this.newConn}
+                                @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+                                  if (e.detail.value) this.newConn = e.detail.value;
+                                }}
+                              ></sm-connector-picker>
+                              <sm-signal-picker
+                                accessible-label="Port signal type"
+                                placeholder="Signal type…"
+                                .allowEmpty=${false}
+                                .signalTypes=${this.signalTypes}
+                                .value=${this.newSig}
+                                @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+                                  if (e.detail.value) this.newSig = e.detail.value;
+                                }}
+                              ></sm-signal-picker>
+                              <input
+                                class="input tabular"
+                                type="number"
+                                min="1"
+                                aria-label="Port count"
+                                .value=${String(this.newCount)}
+                                @input=${(e: Event) =>
+                                  (this.newCount = Math.max(
+                                    1,
+                                    Number((e.target as HTMLInputElement).value) || 1,
+                                  ))}
+                              />
+                              <button
+                                type="button"
+                                class="btn btn-sm"
+                                @click=${() =>
+                                  this.emitPorts([
+                                    ...this.ports,
+                                    {
+                                      direction: this.newDir,
+                                      connector: this.newConn,
+                                      signal: this.newSig,
+                                      count: this.newCount,
+                                    },
+                                  ])}
+                              >
+                                + Add
+                              </button>
+                            </div>
+                          `
+                        : ''
+                    }
+                  </div>
+                </section>
+              `
+        }
 
         <section class="card">
-          <h3 style="margin:0 0 0.65rem;font-size:1rem">Custom Attributes</h3>
+          <h2 style="margin:0 0 0.65rem;font-size:1.05rem">Custom Attributes</h2>
           <div class="stack">
             ${customEntries.map(
               ([k, v]) => html`

@@ -230,6 +230,7 @@ export type {
   SignalTypeRecord,
 } from './interconnect/types.js';
 export { DEFAULT_CONNECTOR_TYPES, DEFAULT_SIGNAL_TYPES } from './interconnect/defaults.js';
+export { deriveInterconnectCapabilities } from './interconnect/readiness.js';
 export {
   checkConnectorMating,
   deriveInterconnectKindLabel,

@@ -3,7 +3,8 @@
 
 /**
  * Unified Cable / Snake / Adapter / CAT-Box interconnect editor and read-only
- * visualizer (`<sm-interconnect-editor>`).
+ * visualizer (`<sm-interconnect-editor>`) with a compact two-step Signal Category
+ * -> Signal Type selector.
  */
 
 import {
@@ -18,110 +19,10 @@ import {
   type SignalTypeRecord,
   type UnitSystem,
 } from '@stagemanifest/core';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import { baseControlStyles } from './base-styles.css.js';
+import { interconnectCss } from './sm-interconnect-editor.css.js';
 import './sm-pickers.js';
-
-const interconnectCss = css`
-  :host {
-    display: block;
-  }
-  .diagram {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    flex-wrap: wrap;
-    padding: 0.7rem 0.9rem;
-    border: 1px solid var(--sm-border);
-    border-radius: var(--sm-radius-sm);
-    background: var(--sm-surface-raised);
-  }
-  .ends-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 0.85rem;
-    margin-top: 0.75rem;
-  }
-  .end-card {
-    border: 1px solid var(--sm-border);
-    border-radius: var(--sm-radius-sm);
-    padding: 0.7rem;
-    background: var(--sm-surface);
-  }
-  .conn-head {
-    display: grid;
-    grid-template-columns: 1fr 64px 32px;
-    gap: 0.4rem;
-    margin-top: 0.5rem;
-    font-size: 0.72rem;
-    font-weight: 600;
-    color: var(--sm-text-muted);
-  }
-  .conn-row {
-    display: grid;
-    grid-template-columns: 1fr 64px auto;
-    gap: 0.4rem;
-    margin-top: 0.35rem;
-    align-items: center;
-  }
-  .sig-groups {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    margin-top: 0.35rem;
-  }
-  .sig-group-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.35rem;
-  }
-  .sig-group-label {
-    font-size: 0.72rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    color: var(--sm-text-muted);
-    min-width: 118px;
-  }
-  .sig-chip {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.2rem 0.5rem;
-    border-radius: 999px;
-    border: 1px solid var(--sm-control-border);
-    font-size: 0.76rem;
-    cursor: pointer;
-    background: var(--sm-surface);
-    color: inherit;
-    font-family: inherit;
-  }
-  .sig-chip.active {
-    background: var(--sm-accent-fill);
-    color: var(--sm-accent-text);
-    border-color: var(--sm-accent-fill);
-  }
-  .sig-chip:focus-visible {
-    outline: 2px solid var(--sm-accent);
-    outline-offset: 2px;
-  }
-  @media (max-width: 720px) {
-    .sig-chip {
-      min-height: 44px;
-      min-width: 44px;
-      justify-content: center;
-      padding: 0.4rem 0.75rem;
-    }
-  }
-  .field-hint {
-    font-size: 0.75rem;
-    color: var(--sm-text-muted);
-  }
-  .field-label {
-    font-size: 0.82rem;
-    font-weight: 600;
-    color: var(--sm-text-muted);
-  }
-`;
 
 function emptyInterconnect(): InterconnectSpec {
   return {
@@ -143,6 +44,7 @@ export class SmInterconnectEditor extends LitElement {
     connectorTypes: { attribute: false },
     unitSystem: { type: String },
     readonly: { type: Boolean },
+    activeSignalGroup: { state: true },
   };
 
   public value: InterconnectSpec | undefined = undefined;
@@ -151,8 +53,44 @@ export class SmInterconnectEditor extends LitElement {
   public unitSystem: UnitSystem = 'imperial';
   public readonly = false;
 
+  private activeSignalGroup = '';
+  private wasReadonly = true;
+
   private get current(): InterconnectSpec {
     return this.value ?? emptyInterconnect();
+  }
+
+  private groupSignals(): Map<string, SignalTypeRecord[]> {
+    const grouped = new Map<string, SignalTypeRecord[]>();
+    for (const st of this.signalTypes) {
+      const list = grouped.get(st.groupName) ?? [];
+      list.push(st);
+      grouped.set(st.groupName, list);
+    }
+    return grouped;
+  }
+
+  private resolveDefaultGroup(grouped: ReadonlyMap<string, SignalTypeRecord[]>): string {
+    const firstSelected = this.current.signalTypes[0];
+    if (firstSelected) {
+      const match = this.signalTypes.find((s) => s.id === firstSelected);
+      if (match && grouped.has(match.groupName)) return match.groupName;
+    }
+    return grouped.keys().next().value ?? '';
+  }
+
+  protected override willUpdate(changed: Map<string, unknown>): void {
+    const enteringEdit = this.wasReadonly && !this.readonly;
+    this.wasReadonly = this.readonly;
+    const grouped = this.groupSignals();
+    if (
+      enteringEdit ||
+      !this.activeSignalGroup ||
+      !grouped.has(this.activeSignalGroup) ||
+      (changed.has('signalTypes') && !grouped.has(this.activeSignalGroup))
+    ) {
+      this.activeSignalGroup = this.resolveDefaultGroup(grouped);
+    }
   }
 
   private emitChange(next: InterconnectSpec): void {
@@ -299,12 +237,12 @@ export class SmInterconnectEditor extends LitElement {
         ? `≈ ${cur.lengthM} m`
         : '';
 
-    const groupedSignals = new Map<string, SignalTypeRecord[]>();
-    for (const st of this.signalTypes) {
-      const list = groupedSignals.get(st.groupName) ?? [];
-      list.push(st);
-      groupedSignals.set(st.groupName, list);
-    }
+    const groupedSignals = this.groupSignals();
+    const groupEntries = [...groupedSignals.entries()];
+    const activeGroup = groupedSignals.has(this.activeSignalGroup)
+      ? this.activeSignalGroup
+      : this.resolveDefaultGroup(groupedSignals);
+    const activeItems = groupedSignals.get(activeGroup) ?? [];
 
     return html`
       <div>
@@ -313,21 +251,21 @@ export class SmInterconnectEditor extends LitElement {
           <span style="font-size:0.86rem;font-weight:600">${summary}</span>
         </div>
 
-        <div style="display:flex;flex-wrap:wrap;gap:1rem;align-items:end;margin-top:0.75rem">
-          <div class="field" style="flex:0 1 240px">
-            <label for="ic-len">
-              Length (${isMetric ? 'm' : 'ft'})
-              ${
-                secondaryHint
-                  ? html`<span style="font-weight:400;color:var(--sm-text-muted)"
-                      >(${secondaryHint})</span
-                    >`
-                  : ''
-              }
-            </label>
+        <div class="field" style="margin-top:0.75rem">
+          <label for="ic-len">
+            Length (${isMetric ? 'm' : 'ft'})
+            ${
+              secondaryHint
+                ? html`<span style="font-weight:400;color:var(--sm-text-muted)"
+                    >(${secondaryHint})</span
+                  >`
+                : ''
+            }
+          </label>
+          <div class="len-controls">
             <input
               id="ic-len"
-              class="input tabular"
+              class="input tabular len-input"
               type="number"
               min="0"
               step="any"
@@ -355,47 +293,93 @@ export class SmInterconnectEditor extends LitElement {
                 }
               }}
             />
-            <span class="field-hint">Use 0 for adapters or stage boxes without a cable lead.</span>
+            <label class="coiled-toggle">
+              <input
+                type="checkbox"
+                .checked=${Boolean(cur.coiled)}
+                @change=${(e: Event) =>
+                  this.emitChange({
+                    ...cur,
+                    coiled: (e.target as HTMLInputElement).checked || undefined,
+                  })}
+              />
+              Coiled cable
+            </label>
           </div>
-          <label
-            style="display:flex;align-items:center;gap:0.5rem;padding-bottom:0.45rem;font-weight:500"
-          >
-            <input
-              type="checkbox"
-              .checked=${Boolean(cur.coiled)}
-              @change=${(e: Event) =>
-                this.emitChange({
-                  ...cur,
-                  coiled: (e.target as HTMLInputElement).checked || undefined,
-                })}
-            />
-            Coiled cable
-          </label>
+          <span class="field-hint">Use 0 for adapters or stage boxes without a cable lead.</span>
         </div>
 
         <div class="field" style="margin-top:0.75rem">
-          <span id="sig-types-lbl" class="field-label">Signal Types</span>
-          <div class="sig-groups" role="group" aria-labelledby="sig-types-lbl">
-            ${[...groupedSignals.entries()].map(
-              ([grp, items]) => html`
-                <div class="sig-group-row">
-                  <span class="sig-group-label">${grp}</span>
-                  ${items.map((st) => {
-                    const active = cur.signalTypes.includes(st.id);
-                    return html`
-                      <button
-                        type="button"
-                        class="sig-chip ${active ? 'active' : ''}"
-                        aria-pressed=${String(active)}
-                        @click=${() => this.toggleSignal(st.id)}
-                      >
-                        ${st.label}
-                      </button>
-                    `;
-                  })}
-                </div>
-              `,
-            )}
+          <div class="sig-header">
+            <span id="sig-types-lbl" class="field-label">Signal Types</span>
+            ${
+              cur.signalTypes.length > 0
+                ? html`
+                    <div class="selected-pills" aria-label="Selected signal types">
+                      ${cur.signalTypes.map((id) => {
+                        const label = sigById.get(id) ?? id;
+                        return html`
+                          <span class="selected-pill">
+                            <span>${label}</span>
+                            <button
+                              type="button"
+                              class="pill-remove"
+                              aria-label="Remove ${label}"
+                              @click=${() => this.toggleSignal(id)}
+                            >
+                              ×
+                            </button>
+                          </span>
+                        `;
+                      })}
+                    </div>
+                  `
+                : html`<span class="field-hint">
+                    Pick a category, then choose one or more signals.
+                  </span>`
+            }
+          </div>
+          <div class="sig-picker" aria-labelledby="sig-types-lbl">
+            <div class="sig-cats" role="group" aria-label="Signal type category">
+              ${groupEntries.map(([grp, items]) => {
+                const isActive = grp === activeGroup;
+                const selectedInGroup = items.filter((st) =>
+                  cur.signalTypes.includes(st.id),
+                ).length;
+                return html`
+                  <button
+                    type="button"
+                    class="sig-cat-btn ${isActive ? 'active' : ''}"
+                    aria-pressed=${String(isActive)}
+                    @click=${() => {
+                      this.activeSignalGroup = grp;
+                    }}
+                  >
+                    <span>${grp}</span>
+                    ${
+                      selectedInGroup > 0
+                        ? html`<span class="cat-count tabular">${selectedInGroup}</span>`
+                        : ''
+                    }
+                  </button>
+                `;
+              })}
+            </div>
+            <div class="sig-subtypes" role="group" aria-label="${activeGroup} signal types">
+              ${activeItems.map((st) => {
+                const active = cur.signalTypes.includes(st.id);
+                return html`
+                  <button
+                    type="button"
+                    class="sig-chip ${active ? 'active' : ''}"
+                    aria-pressed=${String(active)}
+                    @click=${() => this.toggleSignal(st.id)}
+                  >
+                    ${st.label}
+                  </button>
+                `;
+              })}
+            </div>
           </div>
         </div>
 
