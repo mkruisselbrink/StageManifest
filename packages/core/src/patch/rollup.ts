@@ -26,6 +26,7 @@ import type {
   EventOutputPatch,
   EventPatchDevice,
   EventPatchRollup,
+  ExternalPatchStandItem,
   PatchGearDemandItem,
   PatchStandDemandItem,
 } from './types.js';
@@ -91,9 +92,82 @@ function collectWarehouseAvailByModel(
   return byModel;
 }
 
+type StandBucket = StandType | 'custom';
+
+interface StandOwnerBuckets {
+  readonly sharedKeys: Map<StandBucket, Set<string>>;
+  readonly dedicated: Map<StandBucket, number>;
+  readonly dedicatedBaseSeen: Set<string>;
+  readonly reusablePeak: Map<StandBucket, number>;
+  readonly notes: Map<StandBucket, Set<string>>;
+  readonly breakdown: Map<StandBucket, Array<{ actName: string; qty: number }>>;
+}
+
+function createStandOwnerBuckets(): StandOwnerBuckets {
+  return {
+    sharedKeys: new Map(),
+    dedicated: new Map(),
+    dedicatedBaseSeen: new Set(),
+    reusablePeak: new Map(),
+    notes: new Map(),
+    breakdown: new Map(),
+  };
+}
+
+function recordStandInBuckets(
+  buckets: StandOwnerBuckets,
+  actReusable: Map<StandBucket, number>,
+  actTotal: Map<StandBucket, number>,
+  bucket: StandBucket,
+  standNote: string,
+  changeoverMode: 'reusable' | 'shared_house' | 'dedicated_prewired',
+  sharedStandKey: string,
+  inheritedBaseKey: string | null,
+): void {
+  actTotal.set(bucket, (actTotal.get(bucket) ?? 0) + 1);
+  if (standNote.trim()) {
+    const nSet = buckets.notes.get(bucket) ?? new Set<string>();
+    nSet.add(standNote.trim());
+    buckets.notes.set(bucket, nSet);
+  }
+  if (changeoverMode === 'shared_house') {
+    const sSet = buckets.sharedKeys.get(bucket) ?? new Set<string>();
+    sSet.add(`stand:${sharedStandKey}`);
+    buckets.sharedKeys.set(bucket, sSet);
+  } else if (changeoverMode === 'dedicated_prewired') {
+    if (inheritedBaseKey) {
+      if (!buckets.dedicatedBaseSeen.has(inheritedBaseKey)) {
+        buckets.dedicatedBaseSeen.add(inheritedBaseKey);
+        buckets.dedicated.set(bucket, (buckets.dedicated.get(bucket) ?? 0) + 1);
+      }
+    } else {
+      buckets.dedicated.set(bucket, (buckets.dedicated.get(bucket) ?? 0) + 1);
+    }
+  } else {
+    actReusable.set(bucket, (actReusable.get(bucket) ?? 0) + 1);
+  }
+}
+
+function flushActStands(
+  buckets: StandOwnerBuckets,
+  actName: string,
+  actReusable: Map<StandBucket, number>,
+  actTotal: Map<StandBucket, number>,
+): void {
+  for (const [st, qty] of actReusable) {
+    buckets.reusablePeak.set(st, Math.max(buckets.reusablePeak.get(st) ?? 0, qty));
+  }
+  for (const [st, qty] of actTotal) {
+    const list = buckets.breakdown.get(st) ?? [];
+    list.push({ actName, qty });
+    buckets.breakdown.set(st, list);
+  }
+}
+
 /**
  * Aggregates cross-act peak gear demand (`devices + shared_house + sum(dedicated) + max(reusable)`),
- * event-level stand demand (skipping handheld & `sharedStandWithPatchId` rows), and length-aware
+ * event-level stand demand (ours for pack-list sync plus external venue/artist stand summary for
+ * stage patch sheets, skipping handheld & `sharedStandWithPatchId` rows), and length-aware
  * multi-hop cable & trunk run verification for an event.
  */
 export function computeEventPatchRollup(input: ComputeEventPatchRollupInput): EventPatchRollup {
@@ -128,14 +202,10 @@ export function computeEventPatchRollup(input: ComputeEventPatchRollupInput): Ev
   const reusablePeakByModel = new Map<string, number>();
   const gearBreakdownByModel = new Map<string, Array<{ actName: string; qty: number }>>();
 
-  // --- 2. Peak Stand Demand ---
-  type StandBucket = StandType | 'custom';
-  const sharedStandKeys = new Map<StandBucket, Set<string>>();
-  const dedicatedStand = new Map<StandBucket, number>();
-  const dedicatedBaseStandSeen = new Set<string>();
-  const reusableStandPeak = new Map<StandBucket, number>();
-  const standNotes = new Map<StandBucket, Set<string>>();
-  const standBreakdown = new Map<StandBucket, Array<{ actName: string; qty: number }>>();
+  // --- 2. Peak Stand Demand (ours for pack-list sync + venue/artist summary for patch sheets) ---
+  const ourStands = createStandOwnerBuckets();
+  const venueStands = createStandOwnerBuckets();
+  const artistStands = createStandOwnerBuckets();
 
   for (const actEntry of evaluatedActs) {
     const activeInputs = actEntry.inputs.filter((e) => e.isActive);
@@ -145,8 +215,12 @@ export function computeEventPatchRollup(input: ComputeEventPatchRollupInput): Ev
 
     const actReusableGear = new Map<string, number>();
     const actTotalGear = new Map<string, number>();
-    const actReusableStand = new Map<StandBucket, number>();
-    const actTotalStand = new Map<StandBucket, number>();
+    const actOurReusableStand = new Map<StandBucket, number>();
+    const actOurTotalStand = new Map<StandBucket, number>();
+    const actVenueReusableStand = new Map<StandBucket, number>();
+    const actVenueTotalStand = new Map<StandBucket, number>();
+    const actArtistReusableStand = new Map<StandBucket, number>();
+    const actArtistTotalStand = new Map<StandBucket, number>();
 
     const recordGear = (
       modelId: string,
@@ -181,32 +255,44 @@ export function computeEventPatchRollup(input: ComputeEventPatchRollupInput): Ev
         recordGear(p.gearModelId, p.changeoverMode, `in:${sharedGearKey}`, inheritedBaseKey);
       }
 
-      if (p.standOwner === 'ours' && p.standType !== 'none' && !p.sharedStandWithPatchId) {
+      if (p.standType !== 'none' && !p.sharedStandWithPatchId) {
         const bucket = p.standType as StandBucket;
         const sharedStandKey = eff.basePatch
           ? `base:${eff.basePatch.id}`
           : `slot:${p.channelNumber}:${bucket}`;
-        actTotalStand.set(bucket, (actTotalStand.get(bucket) ?? 0) + 1);
-        if (p.standNote.trim()) {
-          const nSet = standNotes.get(bucket) ?? new Set<string>();
-          nSet.add(p.standNote.trim());
-          standNotes.set(bucket, nSet);
-        }
-        if (p.changeoverMode === 'shared_house') {
-          const sSet = sharedStandKeys.get(bucket) ?? new Set<string>();
-          sSet.add(`stand:${sharedStandKey}`);
-          sharedStandKeys.set(bucket, sSet);
-        } else if (p.changeoverMode === 'dedicated_prewired') {
-          if (inheritedBaseKey) {
-            if (!dedicatedBaseStandSeen.has(inheritedBaseKey)) {
-              dedicatedBaseStandSeen.add(inheritedBaseKey);
-              dedicatedStand.set(bucket, (dedicatedStand.get(bucket) ?? 0) + 1);
-            }
-          } else {
-            dedicatedStand.set(bucket, (dedicatedStand.get(bucket) ?? 0) + 1);
-          }
+        if (p.standOwner === 'ours') {
+          recordStandInBuckets(
+            ourStands,
+            actOurReusableStand,
+            actOurTotalStand,
+            bucket,
+            p.standNote,
+            p.changeoverMode,
+            sharedStandKey,
+            inheritedBaseKey,
+          );
+        } else if (p.standOwner === 'venue') {
+          recordStandInBuckets(
+            venueStands,
+            actVenueReusableStand,
+            actVenueTotalStand,
+            bucket,
+            p.standNote,
+            p.changeoverMode,
+            sharedStandKey,
+            inheritedBaseKey,
+          );
         } else {
-          actReusableStand.set(bucket, (actReusableStand.get(bucket) ?? 0) + 1);
+          recordStandInBuckets(
+            artistStands,
+            actArtistReusableStand,
+            actArtistTotalStand,
+            bucket,
+            p.standNote,
+            p.changeoverMode,
+            sharedStandKey,
+            inheritedBaseKey,
+          );
         }
       }
     }
@@ -231,14 +317,9 @@ export function computeEventPatchRollup(input: ComputeEventPatchRollupInput): Ev
       list.push({ actName: actEntry.act.name, qty });
       gearBreakdownByModel.set(mid, list);
     }
-    for (const [st, qty] of actReusableStand) {
-      reusableStandPeak.set(st, Math.max(reusableStandPeak.get(st) ?? 0, qty));
-    }
-    for (const [st, qty] of actTotalStand) {
-      const list = standBreakdown.get(st) ?? [];
-      list.push({ actName: actEntry.act.name, qty });
-      standBreakdown.set(st, list);
-    }
+    flushActStands(ourStands, actEntry.act.name, actOurReusableStand, actOurTotalStand);
+    flushActStands(venueStands, actEntry.act.name, actVenueReusableStand, actVenueTotalStand);
+    flushActStands(artistStands, actEntry.act.name, actArtistReusableStand, actArtistTotalStand);
   }
 
   // Finalize Gear Demand list
@@ -283,16 +364,16 @@ export function computeEventPatchRollup(input: ComputeEventPatchRollupInput): Ev
   const allStandModels = input.models.filter((m) => standCatIds.has(m.categoryId));
   const activeStandModels = allStandModels.filter((m) => m.archivedAt === null);
   const allStandTypes = new Set<StandBucket>([
-    ...sharedStandKeys.keys(),
-    ...dedicatedStand.keys(),
-    ...reusableStandPeak.keys(),
+    ...ourStands.sharedKeys.keys(),
+    ...ourStands.dedicated.keys(),
+    ...ourStands.reusablePeak.keys(),
   ]);
   const standDemand: PatchStandDemandItem[] = [];
   for (const st of allStandTypes) {
     const peakNeededQty =
-      (sharedStandKeys.get(st)?.size ?? 0) +
-      (dedicatedStand.get(st) ?? 0) +
-      (reusableStandPeak.get(st) ?? 0);
+      (ourStands.sharedKeys.get(st)?.size ?? 0) +
+      (ourStands.dedicated.get(st) ?? 0) +
+      (ourStands.reusablePeak.get(st) ?? 0);
     if (peakNeededQty <= 0) continue;
     const candidates = activeStandModels
       .map((m) => ({
@@ -321,12 +402,43 @@ export function computeEventPatchRollup(input: ComputeEventPatchRollupInput): Ev
       peakNeededQty,
       packedMatchingQty,
       deltaToAdd: st === 'custom' ? 0 : Math.max(0, peakNeededQty - packedMatchingQty),
-      notes: [...(standNotes.get(st) ?? [])],
-      breakdown: standBreakdown.get(st) ?? [],
+      notes: [...(ourStands.notes.get(st) ?? [])],
+      breakdown: ourStands.breakdown.get(st) ?? [],
       candidateStandModels: candidates,
     });
   }
   standDemand.sort((a, b) => b.deltaToAdd - a.deltaToAdd || a.label.localeCompare(b.label));
+
+  // Finalize Venue & Artist Stand Summary (stage reference only; excluded from pack-list sync)
+  const externalStandSummary: ExternalPatchStandItem[] = [];
+  for (const [owner, buckets] of [
+    ['venue', venueStands],
+    ['artist', artistStands],
+  ] as const) {
+    const ownerTypes = new Set<StandBucket>([
+      ...buckets.sharedKeys.keys(),
+      ...buckets.dedicated.keys(),
+      ...buckets.reusablePeak.keys(),
+    ]);
+    const ownerItems: ExternalPatchStandItem[] = [];
+    for (const st of ownerTypes) {
+      const peakNeededQty =
+        (buckets.sharedKeys.get(st)?.size ?? 0) +
+        (buckets.dedicated.get(st) ?? 0) +
+        (buckets.reusablePeak.get(st) ?? 0);
+      if (peakNeededQty <= 0) continue;
+      ownerItems.push({
+        owner,
+        standType: st,
+        label: formatStandTypeLabel(st),
+        peakNeededQty,
+        notes: [...(buckets.notes.get(st) ?? [])],
+        breakdown: buckets.breakdown.get(st) ?? [],
+      });
+    }
+    ownerItems.sort((a, b) => a.label.localeCompare(b.label));
+    externalStandSummary.push(...ownerItems);
+  }
 
   // --- 3. Multi-Hop Cable & Trunk Runs ---
   const { cableRuns, cableDemand, supersededCableRequirementKinds, supersededCableShortfallKinds } =
@@ -347,6 +459,7 @@ export function computeEventPatchRollup(input: ComputeEventPatchRollupInput): Ev
     totalActiveOutputsPeak,
     gearDemand,
     standDemand,
+    externalStandSummary,
     cableRuns,
     cableDemand,
     supersededCableRequirementKinds,

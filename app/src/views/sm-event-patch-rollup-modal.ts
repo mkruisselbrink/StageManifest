@@ -369,6 +369,22 @@ export class SmEventPatchRollupModal extends LitElement {
                             </table>
                           </div>`
                     }
+                    ${
+                      (r.externalStandSummary?.length ?? 0) > 0
+                        ? html`<div
+                            style="margin-top:0.4rem;font-size:0.78rem;color:var(--sm-text-muted)"
+                          >
+                            <strong>Venue / Artist provided (not synced to Pack List):</strong>
+                            ${r.externalStandSummary
+                              .map((s) => {
+                                const who = s.owner === 'venue' ? 'Venue' : 'Artist';
+                                const note = s.notes.length > 0 ? ` — ${s.notes.join(' · ')}` : '';
+                                return `${s.peakNeededQty}× ${s.label} (${who}${note})`;
+                              })
+                              .join(', ')}
+                          </div>`
+                        : ''
+                    }
                   </div>
 
                   <div>

@@ -227,6 +227,16 @@ export interface PatchStandDemandItem {
   }[];
 }
 
+/** Cross-act peak stand count provided externally by the venue or artist (for stage/patch sheets, excluded from pack-list sync). */
+export interface ExternalPatchStandItem {
+  readonly owner: 'artist' | 'venue';
+  readonly standType: StandType | 'custom';
+  readonly label: string;
+  readonly peakNeededQty: number;
+  readonly notes: readonly string[];
+  readonly breakdown: readonly { readonly actName: string; readonly qty: number }[];
+}
+
 /** Length-aware cable or trunk run verdict evaluated for an event patch list. */
 export interface PatchCableRunResult {
   readonly runId: string;
@@ -259,6 +269,8 @@ export interface EventPatchRollup {
   readonly totalActiveOutputsPeak: number;
   readonly gearDemand: readonly PatchGearDemandItem[];
   readonly standDemand: readonly PatchStandDemandItem[];
+  /** Cross-act peak venue- and artist-provided stands for stage/patch sheet summaries (never synced to pack list). */
+  readonly externalStandSummary: readonly ExternalPatchStandItem[];
   readonly cableRuns: readonly PatchCableRunResult[];
   /** Canonical cross-act peak cable/trunk additions (`trunks + dedicated + max_act(reusable)`). */
   readonly cableDemand: readonly PatchCableDemandItem[];

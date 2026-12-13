@@ -692,6 +692,26 @@ describe('Cross-act peak rollup, shared stands, validation & Two-Tier Cable Read
         entryChannel: 3,
         cableLengthFt: 25,
       }),
+      makeInput('a2-4', act2.id, 4, 'Venue WW L', {
+        gearModelId: SM58_MODEL.id,
+        gearOwner: 'venue',
+        standOwner: 'venue',
+        standType: 'custom',
+        standNote: 'Triad Orbit Dual Boom',
+        entryDeviceId: dx.id,
+        entryChannel: 4,
+        cableLengthFt: 25,
+      }),
+      makeInput('a2-5', act2.id, 5, 'Venue WW R', {
+        gearModelId: SM58_MODEL.id,
+        gearOwner: 'venue',
+        standOwner: 'venue',
+        standType: 'custom',
+        sharedStandWithPatchId: 'a2-4',
+        entryDeviceId: dx.id,
+        entryChannel: 5,
+        cableLengthFt: 25,
+      }),
     ];
 
     const eventItems: EventItem[] = [
@@ -733,9 +753,29 @@ describe('Cross-act peak rollup, shared stands, validation & Two-Tier Cable Read
     expect(extraTallDemand.notes).toEqual(['K&M Stereo Bar']);
     expect(extraTallDemand.candidateStandModels[0]?.exactMatch).toBe(true);
 
-    // Tall Boom Stand: max(2 in Act 1, 1 in Act 2; artist stand excluded) = 2
+    // Tall Boom Stand: max(2 in Act 1, 1 in Act 2; artist stand excluded from our standDemand) = 2
     const tallDemand = rollup.standDemand.find((s) => s.standType === 'tall_boom')!;
     expect(tallDemand.peakNeededQty).toBe(2);
+
+    // Artist/Venue stands appear separately in externalStandSummary (stage reference, not pack-list sync)
+    expect(rollup.externalStandSummary).toEqual([
+      {
+        owner: 'venue',
+        standType: 'custom',
+        label: 'Custom',
+        peakNeededQty: 1,
+        notes: ['Triad Orbit Dual Boom'],
+        breakdown: [{ actName: 'Act 2', qty: 1 }],
+      },
+      {
+        owner: 'artist',
+        standType: 'tall_boom',
+        label: 'Tall Boom',
+        peakNeededQty: 1,
+        notes: [],
+        breakdown: [{ actName: 'Act 2', qty: 1 }],
+      },
+    ]);
 
     // Trunk Cat6 run + XLR runs supersede legacy count-based kinds
     expect(rollup.supersededCableRequirementKinds).toContain('xlr-cable');

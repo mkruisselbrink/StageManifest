@@ -190,12 +190,22 @@ export const patchSheetStyles = css`
     font-size: 0.71rem;
     margin-top: 0.08rem;
   }
+  .stand-group-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #333;
+    margin: 0.35rem 0 0.22rem;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
   .stand-grid {
     display: flex;
     flex-wrap: wrap;
     gap: 0.42rem;
     font-size: 0.76rem;
-    margin-bottom: 0.75rem;
+    margin-bottom: 0.5rem;
   }
   .stand-box {
     flex: 0 1 auto;
@@ -206,6 +216,10 @@ export const patchSheetStyles = css`
     background: #fafafa;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
+  }
+  .stand-box-external {
+    border-style: dashed;
+    background: #ffffff;
   }
   .page-break {
     break-before: page;

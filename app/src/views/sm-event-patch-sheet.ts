@@ -354,27 +354,48 @@ export class SmEventPatchSheet extends LitElement {
             `
           : ''
       }
-      ${
-        this.sheet.rollup.standDemand.length > 0
-          ? html`
-              <h2>Event Stand &amp; Rigging Summary (Shared Stands Counted Once)</h2>
-              <div class="stand-grid">
-                ${this.sheet.rollup.standDemand.map(
-                  (s) => html`
-                    <div class="stand-box">
-                      <strong>${s.peakNeededQty}× ${s.label}</strong>
-                      ${
-                        s.notes.length > 0
-                          ? html`<div class="sub">${s.notes.join(' · ')}</div>`
-                          : ''
-                      }
-                    </div>
-                  `,
-                )}
-              </div>
-            `
-          : ''
-      }
+      ${(() => {
+        const ourStands = this.sheet.rollup.standDemand;
+        const externalStands = this.sheet.rollup.externalStandSummary ?? [];
+        const venueStands = externalStands.filter((s) => s.owner === 'venue');
+        const artistStands = externalStands.filter((s) => s.owner === 'artist');
+        if (ourStands.length === 0 && externalStands.length === 0) return '';
+        const hasExternal = externalStands.length > 0;
+        const renderGroup = (
+          label: string | null,
+          items: readonly {
+            readonly peakNeededQty: number;
+            readonly label: string;
+            readonly notes: readonly string[];
+          }[],
+          external: boolean,
+        ) =>
+          items.length === 0
+            ? ''
+            : html`
+                ${label ? html`<div class="stand-group-label">${label}</div>` : ''}
+                <div class="stand-grid">
+                  ${items.map(
+                    (s) => html`
+                      <div class="stand-box ${external ? 'stand-box-external' : ''}">
+                        <strong>${s.peakNeededQty}× ${s.label}</strong>
+                        ${
+                          s.notes.length > 0
+                            ? html`<div class="sub">${s.notes.join(' · ')}</div>`
+                            : ''
+                        }
+                      </div>
+                    `,
+                  )}
+                </div>
+              `;
+        return html`
+          <h2>Event Stand &amp; Rigging Summary (Shared Stands Counted Once)</h2>
+          ${renderGroup(hasExternal ? 'Our Stands' : null, ourStands, false)}
+          ${renderGroup('Venue-Provided Stands', venueStands, true)}
+          ${renderGroup('Artist-Provided Stands', artistStands, true)}
+        `;
+      })()}
       ${
         matrix && (matrix.inputRows.length > 0 || matrix.outputRows.length > 0)
           ? html`

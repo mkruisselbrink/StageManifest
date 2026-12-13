@@ -286,6 +286,7 @@ export type {
   EventPatchDevice,
   EventPatchDeviceRole,
   EventPatchRollup,
+  ExternalPatchStandItem,
   EventPatchSheetPayload,
   FestivalChangeoverMatrix,
   PatchCableDemandItem,

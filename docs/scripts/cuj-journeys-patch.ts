@@ -356,6 +356,7 @@ export async function runPatchListJourneys(
   await pickInlineModel(inputs, 'Channel 5 mic or DI', 'SM58', /Shure SM58 Vocal Mic/);
   await inputs.locator('tbody tr').nth(4).getByRole('button', { name: 'Details' }).click();
   await rowModal.getByLabel('Multi-Act Changeover Mode').selectOption('dedicated_prewired');
+  await rowModal.getByLabel('Stand Owner').selectOption('artist');
   await rowModal.getByRole('button', { name: 'Save Details' }).click();
   await rowModal.waitFor({ state: 'hidden' });
 
@@ -381,6 +382,10 @@ export async function runPatchListJourneys(
   const xlrRow = rollupModal.locator('tr', { hasText: 'XLR Cable 25 ft' });
   await expect(xlrRow).toBeVisible();
   await expect(xlrRow.locator('td').last()).toHaveText('+4');
+  await expect(
+    rollupModal.getByText('Venue / Artist provided (not synced to Pack List):'),
+  ).toBeVisible();
+  await expect(rollupModal.getByText('1× Tall Boom (Artist)')).toBeVisible();
   await snap('cuj13-patch-rollup-sync');
 
   await rollupModal.getByRole('button', { name: /Sync Selected to Event Pack List/ }).click();
@@ -423,6 +428,8 @@ export async function runPatchListJourneys(
   await expect(
     patchSheet.getByRole('heading', { name: 'Event Stand & Rigging Summary' }),
   ).toBeVisible();
+  await expect(patchSheet.getByText('Our Stands')).toBeVisible();
+  await expect(patchSheet.getByText('Artist-Provided Stands')).toBeVisible();
   await expect(
     patchSheet.getByRole('heading', { name: 'Festival Changeover Matrix' }),
   ).toBeVisible();
