@@ -10,7 +10,7 @@ body {
 }
 
 @page {
-  margin: 0.4in;
+  margin: 0.55in 0.45in;
 }
 
 @media print {

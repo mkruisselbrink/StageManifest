@@ -405,9 +405,10 @@ export async function runPatchListJourneys(
   await page.evaluate(() => window.scrollTo(0, 0));
   await snap('cuj13-two-tier-readiness');
 
-  // CUJ-13e: Dedicated @media print Patch Sheet & Changeover Matrix (inputs + outputs)
+  // CUJ-13e: Dedicated @media print Patch Sheet & Changeover Matrix at US Letter Portrait width (730px printable area)
   await readinessPanel.getByRole('button', { name: 'Open Patch List →' }).click();
   await header.getByRole('tab', { name: /Act 2: Headliner/ }).click();
+  await page.setViewportSize({ width: 730, height: 1056 });
   await page.emulateMedia({ media: 'print' });
   const patchSheet = page.locator('sm-event-patch-sheet');
   await expect(
@@ -433,6 +434,7 @@ export async function runPatchListJourneys(
   await page.evaluate(() => window.scrollTo(0, 0));
   await snapFull('cuj13-patch-print');
   await page.emulateMedia({ media: 'screen' });
+  await page.setViewportSize({ width: 1440, height: 900 });
 
   // CUJ-13f: On-Site Admin Edit (while Sync is locked) -> Pin Offline -> Crew Offline Read-Only -> Mobile (390x844) & Dark Theme
   await page.getByRole('tab', { name: 'Pack & Return' }).click();

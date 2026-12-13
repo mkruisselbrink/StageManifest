@@ -10,9 +10,12 @@
 import {
   buildFestivalChangeoverMatrix,
   formatPatchStandDisplay,
+  formatStandTypeLabel,
   resolveEffectiveActPatches,
   type ChangeoverMatrixRow,
+  type EffectiveInputPatch,
   type EventAct,
+  type EventInputPatch,
   type EventPatchSheetPayload,
   type ItemModel,
   type StageEvent,
@@ -41,6 +44,30 @@ export class SmEventPatchSheet extends LitElement {
   public event: StageEvent | null = null;
   public sheet: EventPatchSheetPayload | null = null;
   public selectedActId = '';
+
+  private renderStandCell(
+    p: EventInputPatch,
+    effectiveInputs: readonly EffectiveInputPatch[],
+    isUnused: boolean,
+  ) {
+    const ownerTag =
+      !p.sharedStandWithPatchId && p.standType !== 'none' && p.standOwner !== 'ours'
+        ? ` (${p.standOwner})`
+        : '';
+    if (p.sharedStandWithPatchId) {
+      return html`<span class=${isUnused ? 'unused-text' : ''}
+        >${formatPatchStandDisplay(p, effectiveInputs)}</span
+      >`;
+    }
+    if (p.standType === 'custom') {
+      const text = p.standNote.trim() || 'Custom stand';
+      return html`<span class=${isUnused ? 'unused-text' : ''}>${text}${ownerTag}</span>`;
+    }
+    const primary = p.standType === 'none' ? 'Handheld' : formatStandTypeLabel(p.standType);
+    const note = p.standNote.trim();
+    return html`<div class=${isUnused ? 'unused-text' : ''}>${primary}${ownerTag}</div>
+      ${note ? html`<div class="sub ${isUnused ? 'unused-text' : ''}">${note}</div>` : ''}`;
+  }
 
   private renderMatrixTable(
     heading: string,
@@ -132,9 +159,15 @@ export class SmEventPatchSheet extends LitElement {
         )
       : null;
 
+    const hasInputNotes = Boolean(activeResolved?.inputs.some((i) => i.patch.notes.trim()));
+    const hasOutputNotes = Boolean(activeResolved?.outputs.some((o) => o.patch.notes.trim()));
+    const totalIn = this.sheet.rollup.totalActiveInputsPeak;
+    const totalOut = this.sheet.rollup.totalActiveOutputsPeak;
+    const countPrefix = isMultiAct ? 'Peak' : 'Active';
+
     return html`
       <div class="sheet-header">
-        <div>
+        <div class="sheet-header-main">
           <h1>${this.event.name} — Patch Sheet</h1>
           <div class="sheet-meta">
             ${[
@@ -150,13 +183,11 @@ export class SmEventPatchSheet extends LitElement {
               .filter(Boolean)
               .join(' · ')}
           </div>
-        </div>
-        <div style="text-align:right;font-size:0.78rem">
-          <div>
-            <strong>${this.sheet.rollup.totalActiveInputsPeak}</strong> Peak Inputs ·
-            <strong>${this.sheet.rollup.totalActiveOutputsPeak}</strong> Peak Outputs
-          </div>
           ${this.event.crewNotes ? html`<div class="sub">${this.event.crewNotes}</div>` : ''}
+        </div>
+        <div class="sheet-header-stats">
+          <strong>${totalIn}</strong> ${countPrefix}
+          Inputs${totalOut > 0 ? html` · <strong>${totalOut}</strong> ${countPrefix} Outputs` : ''}
         </div>
       </div>
 
@@ -195,11 +226,11 @@ export class SmEventPatchSheet extends LitElement {
                       <thead>
                         <tr>
                           <th class="col-num">Ch</th>
-                          <th>Source</th>
-                          <th>Mic / DI</th>
+                          <th style="width:${hasInputNotes ? '15.5%' : '16.5%'}">Source</th>
+                          <th style="width:${hasInputNotes ? '16.5%' : '18.5%'}">Mic / DI</th>
                           <th class="col-48v">48V</th>
-                          <th>Stand / Mount</th>
-                          <th>Signal Chain</th>
+                          <th style="width:${hasInputNotes ? '17.5%' : '18.5%'}">Stand / Mount</th>
+                          <th style="width:${hasInputNotes ? '21%' : '23%'}">Signal Chain</th>
                           <th class="col-len">Cable</th>
                           <th>Notes</th>
                         </tr>
@@ -233,14 +264,12 @@ export class SmEventPatchSheet extends LitElement {
                                 ${mod ? `${mod.name}${ownerTag}` : ownerTag.trim() || '—'}
                               </td>
                               <td class="col-48v">${p.phantom48v ? '48V' : '—'}</td>
-                              <td class=${isUnused ? 'unused-text' : ''}>
-                                ${formatPatchStandDisplay(p, activeResolved.inputs)}
-                              </td>
+                              <td>${this.renderStandCell(p, activeResolved.inputs, isUnused)}</td>
                               <td class=${isUnused ? 'unused-text' : ''}>${eff.chain.summary}</td>
                               <td class="col-len">
                                 ${p.cableLengthFt != null ? `${p.cableLengthFt} ft` : '—'}
                               </td>
-                              <td>${p.notes || '—'}</td>
+                              <td>${p.notes}</td>
                             </tr>
                           `;
                         })}
@@ -258,10 +287,10 @@ export class SmEventPatchSheet extends LitElement {
                         <thead>
                           <tr>
                             <th class="col-num">Out</th>
-                            <th>Bus / Mix</th>
-                            <th>Console Output</th>
-                            <th>Return Chain</th>
-                            <th>Destination</th>
+                            <th style="width:${hasOutputNotes ? '14%' : '15%'}">Bus / Mix</th>
+                            <th style="width:13%">Console Out</th>
+                            <th style="width:${hasOutputNotes ? '23%' : '26%'}">Return Chain</th>
+                            <th style="width:${hasOutputNotes ? '21%' : '23%'}">Destination</th>
                             <th class="col-len">Cable</th>
                             <th>Notes</th>
                           </tr>
@@ -313,7 +342,7 @@ export class SmEventPatchSheet extends LitElement {
                                 <td class="col-len">
                                   ${p.cableLengthFt != null ? `${p.cableLengthFt} ft` : '—'}
                                 </td>
-                                <td>${p.notes || '—'}</td>
+                                <td>${p.notes}</td>
                               </tr>
                             `;
                           })}

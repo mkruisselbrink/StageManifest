@@ -5,14 +5,17 @@
 
 import { css } from 'lit';
 
-/** Printable Event Patch Sheet & Festival Changeover Matrix stylesheet. */
+/** Printable Event Patch Sheet & Festival Changeover Matrix stylesheet (Portrait & Landscape safe). */
 export const patchSheetStyles = css`
   :host {
     display: none;
+    box-sizing: border-box;
   }
   @media print {
     :host([active]) {
       display: block !important;
+      width: 100%;
+      box-sizing: border-box;
       color: #000000;
       background: #ffffff;
       print-color-adjust: exact;
@@ -23,29 +26,40 @@ export const patchSheetStyles = css`
     display: flex;
     justify-content: space-between;
     align-items: flex-end;
-    gap: 1rem;
+    gap: 0.75rem;
     border-bottom: 2px solid #000;
-    padding-bottom: 0.5rem;
-    margin-bottom: 0.75rem;
+    padding-bottom: 0.42rem;
+    margin-bottom: 0.7rem;
+  }
+  .sheet-header-main {
+    min-width: 0;
+  }
+  .sheet-header-stats {
+    text-align: right;
+    font-size: 0.76rem;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .sheet-header h1 {
     margin: 0;
-    font-size: 1.35rem;
+    font-size: 1.25rem;
+    line-height: 1.2;
   }
   .sheet-meta {
-    font-size: 0.82rem;
+    font-size: 0.78rem;
     color: #333;
-    margin-top: 0.2rem;
+    margin-top: 0.18rem;
+    line-height: 1.3;
   }
   .topo-strip {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
-    margin-bottom: 0.85rem;
-    font-size: 0.78rem;
+    gap: 0.38rem;
+    margin-bottom: 0.75rem;
+    font-size: 0.75rem;
   }
   .topo-item {
-    padding: 0.25rem 0.5rem;
+    padding: 0.22rem 0.48rem;
     border: 1px solid #999;
     border-radius: 3px;
     background: #f8f8f8;
@@ -53,46 +67,67 @@ export const patchSheetStyles = css`
     -webkit-print-color-adjust: exact;
   }
   h2 {
-    margin: 0.85rem 0 0.35rem;
-    font-size: 0.96rem;
+    margin: 0.8rem 0 0.32rem;
+    font-size: 0.88rem;
     text-transform: uppercase;
     letter-spacing: 0.03em;
     border-bottom: 1px solid #999;
-    padding-bottom: 0.15rem;
+    padding-bottom: 0.14rem;
     break-after: avoid;
     page-break-after: avoid;
   }
   h3 {
-    margin: 0.55rem 0 0.25rem;
-    font-size: 0.84rem;
+    margin: 0.5rem 0 0.22rem;
+    font-size: 0.8rem;
     text-transform: uppercase;
     letter-spacing: 0.03em;
     color: #333;
     break-after: avoid;
     page-break-after: avoid;
   }
+
+  /* Box-safe separated borders prevent Chrome print from clipping outer right/left edges */
   table {
     width: 100%;
-    border-collapse: collapse;
-    font-size: 0.8rem;
-    margin-bottom: 0.8rem;
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0;
+    box-sizing: border-box;
+    border: 1px solid #999;
+    border-radius: 3px;
+    font-size: 0.73rem;
+    line-height: 1.32;
+    margin-bottom: 0.75rem;
   }
   thead {
     display: table-header-group;
   }
   th,
   td {
-    border: 1px solid #bbb;
-    padding: 0.28rem 0.38rem;
+    box-sizing: border-box;
+    border-right: 1px solid #c5c5c5;
+    border-bottom: 1px solid #c5c5c5;
+    padding: 0.24rem 0.32rem;
     text-align: left;
     vertical-align: top;
     overflow-wrap: break-word;
+    word-break: break-word;
+  }
+  th:last-child,
+  td:last-child {
+    border-right: none;
+  }
+  tbody tr:last-child td {
+    border-bottom: none;
   }
   th {
-    background: #f0f0f0;
-    font-size: 0.72rem;
+    background: #f0f2f5;
+    border-bottom: 1.5px solid #777;
+    font-size: 0.68rem;
     text-transform: uppercase;
+    letter-spacing: 0.02em;
     font-weight: 700;
+    white-space: nowrap;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
@@ -101,20 +136,27 @@ export const patchSheetStyles = css`
     page-break-inside: avoid;
   }
   .col-num {
-    width: 36px;
+    width: 34px;
     text-align: center;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
+    padding-left: 0.2rem;
+    padding-right: 0.2rem;
   }
   .col-48v {
-    width: 38px;
+    width: 34px;
     text-align: center;
     font-weight: 700;
+    padding-left: 0.18rem;
+    padding-right: 0.18rem;
   }
   .col-len {
-    width: 48px;
-    text-align: right;
+    width: 44px;
+    text-align: center;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    padding-left: 0.2rem;
+    padding-right: 0.2rem;
   }
   .row-unused {
     color: #666;
@@ -140,24 +182,30 @@ export const patchSheetStyles = css`
   }
   .route-line {
     color: #1d4ed8;
-    font-size: 0.72rem;
+    font-size: 0.7rem;
     margin-top: 0.1rem;
   }
   .sub {
     color: #444;
-    font-size: 0.74rem;
+    font-size: 0.71rem;
+    margin-top: 0.08rem;
   }
   .stand-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    gap: 0.45rem;
-    font-size: 0.8rem;
-    margin-bottom: 0.8rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.42rem;
+    font-size: 0.76rem;
+    margin-bottom: 0.75rem;
   }
   .stand-box {
+    flex: 0 1 auto;
+    min-width: 155px;
     border: 1px solid #bbb;
-    padding: 0.35rem 0.5rem;
+    padding: 0.28rem 0.52rem;
     border-radius: 3px;
+    background: #fafafa;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
   .page-break {
     break-before: page;
@@ -167,9 +215,9 @@ export const patchSheetStyles = css`
     display: flex;
     justify-content: space-between;
     border-top: 1.5px solid #000;
-    padding-top: 0.35rem;
-    margin-top: 0.6rem;
-    font-size: 0.76rem;
+    padding-top: 0.32rem;
+    margin-top: 0.55rem;
+    font-size: 0.74rem;
     color: #333;
   }
 `;
