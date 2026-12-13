@@ -22,10 +22,11 @@ import type {
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import { eventPatchStyles } from './sm-event-patch-tab.css.js';
+import { eventPatchTableStyles } from './sm-event-patch-table.css.js';
 
 /** Secondary properties & multi-hop override modal for a single input or output patch row. */
 export class SmEventPatchRowModal extends LitElement {
-  public static override styles = [baseControlStyles, eventPatchStyles];
+  public static override styles = [baseControlStyles, eventPatchStyles, eventPatchTableStyles];
 
   public static override properties = {
     open: { type: Boolean },

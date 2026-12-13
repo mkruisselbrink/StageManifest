@@ -25,16 +25,18 @@ import {
   buildInputModelUpdateBody,
   renderInputPatchBadges,
   renderModelOptions,
+  renderRowIssuePill,
   renderStandTypeOptions,
   sortModelsForPatch,
 } from './sm-event-patch-helpers.js';
 import { eventPatchStyles } from './sm-event-patch-tab.css.js';
+import { eventPatchTableStyles } from './sm-event-patch-table.css.js';
 
 const INPUT_PREFERRED_SCHEMAS: ReadonlySet<SpecSchemaKey> = new Set(['microphone', 'wireless']);
 
 /** Event Input Patch inline table (`<sm-event-patch-inputs>`). */
 export class SmEventPatchInputs extends LitElement {
-  public static override styles = [baseControlStyles, eventPatchStyles];
+  public static override styles = [baseControlStyles, eventPatchStyles, eventPatchTableStyles];
 
   public static override properties = {
     act: { attribute: false },
@@ -82,16 +84,18 @@ export class SmEventPatchInputs extends LitElement {
     const routeDevId = p.entryDeviceId ?? p.mixerDeviceId ?? '';
     const routeCh = p.entryDeviceId ? (p.entryChannel ?? '') : (p.mixerChannel ?? '');
     const standDisplay = formatPatchStandDisplay(p, this.effectiveInputs);
-    const issueTitle = rowIssues.map((i) => i.message).join(' | ');
     const isUnused = eff.origin === 'unused_base';
     const selectedModelName = p.gearModelId ? (modelsById.get(p.gearModelId)?.name ?? '') : '';
     const selectedDevName = routeDevId
       ? (this.devices.find((d) => d.id === routeDevId)?.label ?? '')
       : '';
+    const showChainPill =
+      eff.chain.hops.length > 0 &&
+      (!editable || eff.chain.hops.length > 1 || p.routingHops.items.length > 0);
 
     return html`
       <tr
-        class="${eff.origin === 'inherited_base' ? 'row-inherited' : ''} ${isUnused ? 'row-unused' : ''} ${hasError ? 'row-has-error' : ''}"
+        class="${eff.origin === 'inherited_base' ? 'row-inherited' : ''} ${isUnused ? 'row-unused' : ''} ${hasError ? 'row-has-error' : hasWarn ? 'row-has-warning' : ''}"
       >
         <th scope="row" class="col-ch">
           ${
@@ -99,6 +103,7 @@ export class SmEventPatchInputs extends LitElement {
               ? html`<input
                   type="number"
                   min="1"
+                  inputmode="numeric"
                   class="cell-input cell-input-num cell-ch-num"
                   aria-label="Channel ${p.channelNumber} number"
                   .value=${String(p.channelNumber)}
@@ -112,23 +117,6 @@ export class SmEventPatchInputs extends LitElement {
                   }}
                 />`
               : html`${p.channelNumber}`
-          }
-          ${
-            hasError
-              ? html`<span
-                  class="issue-dot error"
-                  role="img"
-                  aria-label=${issueTitle}
-                  title=${issueTitle}
-                ></span>`
-              : hasWarn
-                ? html`<span
-                    class="issue-dot warning"
-                    role="img"
-                    aria-label=${issueTitle}
-                    title=${issueTitle}
-                  ></span>`
-                : ''
           }
         </th>
 
@@ -152,7 +140,7 @@ export class SmEventPatchInputs extends LitElement {
                   >${p.sourceName || `Ch ${p.channelNumber}`}</strong
                 >`
           }
-          <div class="cell-sub">${renderInputPatchBadges(eff)}</div>
+          <div class="cell-sub">${renderInputPatchBadges(eff)}${renderRowIssuePill(rowIssues)}</div>
         </td>
 
         <td>
@@ -203,8 +191,8 @@ export class SmEventPatchInputs extends LitElement {
         <td>
           ${
             p.sharedStandWithPatchId
-              ? html`<div class="shared-stand-pill">
-                  <span>${standDisplay}</span>
+              ? html`<div class="shared-stand-pill" title=${standDisplay}>
+                  <span class="shared-stand-text">${standDisplay}</span>
                   ${
                     editable
                       ? html`<button
@@ -270,6 +258,7 @@ export class SmEventPatchInputs extends LitElement {
                     routeDevId
                       ? html`<input
                           type="number"
+                          inputmode="numeric"
                           min="1"
                           class="cell-input cell-input-num"
                           aria-label="Channel ${p.channelNumber} device input number"
@@ -288,21 +277,22 @@ export class SmEventPatchInputs extends LitElement {
               : ''
           }
           ${
-            eff.chain.hops.length > 0
+            showChainPill
               ? html`<div class="cell-sub">
                   <span class="chain-pill">${eff.chain.summary}</span>
                 </div>`
-              : !editable
+              : !editable && eff.chain.hops.length === 0
                 ? html`<span style="color:var(--sm-text-muted)">—</span>`
                 : ''
           }
         </td>
 
-        <td>
+        <td style="text-align:center">
           ${
             editable
               ? html`<input
                   type="number"
+                  inputmode="numeric"
                   min="0"
                   step="5"
                   class="cell-input cell-input-num"
@@ -470,18 +460,20 @@ export class SmEventPatchInputs extends LitElement {
                 aria-label="Input Patch Table"
                 class="table-wrap"
               >
-                <table class="patch-table">
+                <table
+                  class="patch-table patch-table-fixed ${this.canEdit ? '' : 'patch-table-readonly'}"
+                >
                   <thead>
                     <tr>
                       <th class="col-ch" scope="col">Ch</th>
-                      <th scope="col" style="min-width:132px">Source</th>
-                      <th scope="col" style="min-width:168px">Mic / DI</th>
-                      <th scope="col" style="width:48px;text-align:center">48V</th>
-                      <th scope="col" style="min-width:148px">Stand / Mount</th>
-                      <th scope="col" style="min-width:196px">Stage / Signal Chain</th>
-                      <th scope="col" style="width:62px">Len (ft)</th>
-                      <th scope="col" style="min-width:100px">Notes</th>
-                      ${this.canEdit ? html`<th scope="col" style="width:112px;text-align:right">Actions</th>` : ''}
+                      <th scope="col" style="width:13%">Source</th>
+                      <th scope="col" style="width:18%">Mic / DI</th>
+                      <th scope="col" style="width:54px;text-align:center">48V</th>
+                      <th scope="col" style="width:17%">Stand / Mount</th>
+                      <th scope="col" style="width:18%">Stage / Signal Chain</th>
+                      <th scope="col" style="width:68px;text-align:center">Len (ft)</th>
+                      <th scope="col">Notes</th>
+                      ${this.canEdit ? html`<th scope="col" style="width:114px;text-align:right">Actions</th>` : ''}
                     </tr>
                   </thead>
                   <tbody>

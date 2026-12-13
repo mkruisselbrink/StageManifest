@@ -19,10 +19,16 @@ import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import { eventPatchMatrixStyles } from './sm-event-patch-matrix.css.js';
 import { eventPatchStyles } from './sm-event-patch-tab.css.js';
+import { eventPatchTableStyles } from './sm-event-patch-table.css.js';
 
 /** Side-by-side multi-act Festival Changeover Matrix (`<sm-event-patch-matrix>`). */
 export class SmEventPatchMatrix extends LitElement {
-  public static override styles = [baseControlStyles, eventPatchStyles, eventPatchMatrixStyles];
+  public static override styles = [
+    baseControlStyles,
+    eventPatchStyles,
+    eventPatchTableStyles,
+    eventPatchMatrixStyles,
+  ];
 
   public static override properties = {
     acts: { attribute: false },

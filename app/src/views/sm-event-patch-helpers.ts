@@ -19,6 +19,8 @@ import {
   type EventPatchSheetPayload,
   type ItemModel,
   type PatchStandType,
+  type PatchValidationCode,
+  type PatchValidationIssue,
   type SpecSchemaKey,
 } from '@stagemanifest/core';
 import type {
@@ -192,6 +194,46 @@ export function renderInputPatchBadges(eff: EffectiveInputPatch): TemplateResult
     ${p.changeoverMode === 'dedicated_prewired' ? html`<span class="badge badge-accent">Dedicated</span>` : ''}
     ${p.routingHops.items.length > 0 ? html`<span class="badge badge-accent">Custom Hops</span>` : ''}
   `;
+}
+
+const SHORT_ISSUE_LABELS: Readonly<Record<PatchValidationCode, string>> = {
+  duplicate_mixer_channel: 'Ch collision',
+  duplicate_channel_number: 'Duplicate slot',
+  duplicate_hop_channel: 'Hop collision',
+  device_upstream_cycle: 'Routing cycle',
+  mixer_input_overflow: 'Mixer input full',
+  mixer_output_overflow: 'Mixer output full',
+  hop_channel_overflow: 'Device ch full',
+  hop_direction_mismatch: 'Send-only',
+  ribbon_phantom_48v: '48V on ribbon!',
+  missing_phantom_48v: '48V off',
+  unnecessary_phantom_48v: '48V unused',
+  connector_mismatch: 'Connector mismatch',
+  connector_warning: 'Check connector',
+  invalid_shared_stand: 'Bad shared stand',
+  cable_too_short: 'Cable too short',
+  cable_missing: 'Cable not packed',
+  cable_oversized: 'Oversized cable',
+  pack_list_shortfall: 'Not on pack list',
+};
+
+/** Renders a concise, non-color-reliant inline diagnostic pill for a patch row's errors or warnings. */
+export function renderRowIssuePill(
+  rowIssues: readonly PatchValidationIssue[],
+): TemplateResult | '' {
+  const actionable = rowIssues.filter((i) => i.severity === 'error' || i.severity === 'warning');
+  if (actionable.length === 0) return '';
+  const primary = actionable.find((i) => i.severity === 'error') ?? actionable[0]!;
+  const isError = primary.severity === 'error';
+  const shortText = SHORT_ISSUE_LABELS[primary.code] ?? primary.code;
+  const extra = actionable.length > 1 ? ` +${actionable.length - 1}` : '';
+  const fullTitle = actionable.map((i) => i.message).join(' | ');
+  return html`<span
+    class="row-issue-pill ${isError ? 'error' : 'warning'}"
+    title=${fullTitle}
+    aria-label=${fullTitle}
+    ><span aria-hidden="true">${isError ? '✕' : '⚠'}</span> ${shortText}${extra}</span
+  >`;
 }
 
 /** Computes the PATCH body for an inline stage/mixer device routing change on an input row. */

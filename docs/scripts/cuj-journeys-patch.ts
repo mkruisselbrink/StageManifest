@@ -271,8 +271,8 @@ export async function runPatchListJourneys(
   await expect(header.getByText(/requires 48V phantom power/)).toBeVisible();
   await expect(header.getByText(/needs 50 ft/)).toBeVisible();
   await expect(header.locator('.val-list .val-item').first()).toContainText('ERROR');
-  await expect(inputs.locator('.issue-dot.error')).toHaveCount(1);
-  await expect(inputs.locator('.issue-dot.warning')).toHaveCount(2);
+  await expect(inputs.locator('.row-issue-pill.error')).toHaveCount(1);
+  await expect(inputs.locator('.row-issue-pill.warning')).toHaveCount(2);
   await dismissToast();
   await page.evaluate(() => window.scrollTo(0, 0));
   await snapFull('cuj13-patch-validation');

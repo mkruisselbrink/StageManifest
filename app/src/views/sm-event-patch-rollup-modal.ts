@@ -12,6 +12,7 @@ import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
 import { formatEventStatus } from '../formatters.js';
 import { eventPatchStyles } from './sm-event-patch-tab.css.js';
+import { eventPatchTableStyles } from './sm-event-patch-table.css.js';
 
 const rollupModalStyles = css`
   sm-modal {
@@ -21,7 +22,12 @@ const rollupModalStyles = css`
 
 /** Cross-act peak gear, stand, and cable rollup preview + pack-list sync modal. */
 export class SmEventPatchRollupModal extends LitElement {
-  public static override styles = [baseControlStyles, eventPatchStyles, rollupModalStyles];
+  public static override styles = [
+    baseControlStyles,
+    eventPatchStyles,
+    eventPatchTableStyles,
+    rollupModalStyles,
+  ];
 
   public static override properties = {
     open: { type: Boolean },

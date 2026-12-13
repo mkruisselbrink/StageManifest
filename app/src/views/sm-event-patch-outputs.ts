@@ -20,14 +20,19 @@ import {
 } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
-import { renderModelOptions, sortModelsForPatch } from './sm-event-patch-helpers.js';
+import {
+  renderModelOptions,
+  renderRowIssuePill,
+  sortModelsForPatch,
+} from './sm-event-patch-helpers.js';
 import { eventPatchStyles } from './sm-event-patch-tab.css.js';
+import { eventPatchTableStyles } from './sm-event-patch-table.css.js';
 
 const OUTPUT_PREFERRED_SCHEMAS: ReadonlySet<SpecSchemaKey> = new Set(['speaker', 'wireless']);
 
 /** Event Output / Mix Patch inline table (`<sm-event-patch-outputs>`). */
 export class SmEventPatchOutputs extends LitElement {
-  public static override styles = [baseControlStyles, eventPatchStyles];
+  public static override styles = [baseControlStyles, eventPatchStyles, eventPatchTableStyles];
 
   public static override properties = {
     act: { attribute: false },
@@ -75,7 +80,6 @@ export class SmEventPatchOutputs extends LitElement {
     const hasWarn = rowIssues.some((i) => i.severity === 'warning');
     const editable =
       this.canEdit && eff.origin !== 'inherited_base' && eff.origin !== 'unused_base';
-    const issueTitle = rowIssues.map((i) => i.message).join(' | ');
     const isUnused = eff.origin === 'unused_base';
     const selectedMixerName = p.mixerDeviceId
       ? (mixers.find((m) => m.id === p.mixerDeviceId)?.label ?? '')
@@ -83,10 +87,13 @@ export class SmEventPatchOutputs extends LitElement {
     const selectedDestName = p.destinationModelId
       ? (modelsById.get(p.destinationModelId)?.name ?? '')
       : '';
+    const showChainPill =
+      eff.chain.hops.length > 0 &&
+      (!editable || eff.chain.hops.length > 1 || p.routingHops.items.length > 0);
 
     return html`
       <tr
-        class="${eff.origin === 'inherited_base' ? 'row-inherited' : ''} ${isUnused ? 'row-unused' : ''} ${hasError ? 'row-has-error' : ''}"
+        class="${eff.origin === 'inherited_base' ? 'row-inherited' : ''} ${isUnused ? 'row-unused' : ''} ${hasError ? 'row-has-error' : hasWarn ? 'row-has-warning' : ''}"
       >
         <th scope="row" class="col-ch">
           ${
@@ -94,6 +101,7 @@ export class SmEventPatchOutputs extends LitElement {
               ? html`<input
                   type="number"
                   min="1"
+                  inputmode="numeric"
                   class="cell-input cell-input-num cell-ch-num"
                   aria-label="Output ${p.outputNumber} number"
                   .value=${String(p.outputNumber)}
@@ -107,23 +115,6 @@ export class SmEventPatchOutputs extends LitElement {
                   }}
                 />`
               : html`${p.outputNumber}`
-          }
-          ${
-            hasError
-              ? html`<span
-                  class="issue-dot error"
-                  role="img"
-                  aria-label=${issueTitle}
-                  title=${issueTitle}
-                ></span>`
-              : hasWarn
-                ? html`<span
-                    class="issue-dot warning"
-                    role="img"
-                    aria-label=${issueTitle}
-                    title=${issueTitle}
-                  ></span>`
-                : ''
           }
         </th>
 
@@ -152,6 +143,7 @@ export class SmEventPatchOutputs extends LitElement {
             ${eff.origin === 'overridden_base' ? html`<span class="badge badge-warn">Override</span>` : ''}
             ${eff.origin === 'unused_base' ? html`<span class="badge">Unused</span>` : ''}
             ${p.destinationOwner !== 'ours' ? html`<span class="badge">${p.destinationOwner === 'artist' ? 'Artist' : 'Venue'}</span>` : ''}
+            ${renderRowIssuePill(rowIssues)}
           </div>
         </td>
 
@@ -230,6 +222,7 @@ export class SmEventPatchOutputs extends LitElement {
                     p.returnDeviceId
                       ? html`<input
                           type="number"
+                          inputmode="numeric"
                           min="1"
                           class="cell-input cell-input-num"
                           aria-label="Output ${p.outputNumber} return channel"
@@ -248,11 +241,11 @@ export class SmEventPatchOutputs extends LitElement {
               : ''
           }
           ${
-            eff.chain.hops.length > 0
+            showChainPill
               ? html`<div class="cell-sub">
                   <span class="chain-pill">${eff.chain.summary}</span>
                 </div>`
-              : !editable
+              : !editable && eff.chain.hops.length === 0
                 ? html`<span style="color:var(--sm-text-muted)">—</span>`
                 : ''
           }
@@ -305,11 +298,12 @@ export class SmEventPatchOutputs extends LitElement {
           }
         </td>
 
-        <td>
+        <td style="text-align:center">
           ${
             editable
               ? html`<input
                   type="number"
+                  inputmode="numeric"
                   min="0"
                   step="5"
                   class="cell-input cell-input-num"
@@ -492,17 +486,19 @@ export class SmEventPatchOutputs extends LitElement {
                 aria-label="Output Patch Table"
                 class="table-wrap"
               >
-                <table class="patch-table">
+                <table
+                  class="patch-table patch-table-fixed ${this.canEdit ? '' : 'patch-table-readonly'}"
+                >
                   <thead>
                     <tr>
                       <th class="col-ch" scope="col">Out</th>
-                      <th scope="col" style="min-width:140px">Bus / Mix</th>
-                      <th scope="col" style="min-width:180px">Console Output</th>
-                      <th scope="col" style="min-width:210px">Return Chain</th>
-                      <th scope="col" style="min-width:190px">Destination Gear</th>
-                      <th scope="col" style="width:68px">Len (ft)</th>
-                      <th scope="col" style="min-width:120px">Notes</th>
-                      ${this.canEdit ? html`<th scope="col" style="width:122px;text-align:right">Actions</th>` : ''}
+                      <th scope="col" style="width:14%">Bus / Mix</th>
+                      <th scope="col" style="width:17%">Console Output</th>
+                      <th scope="col" style="width:19%">Return Chain</th>
+                      <th scope="col" style="width:19%">Destination Gear</th>
+                      <th scope="col" style="width:68px;text-align:center">Len (ft)</th>
+                      <th scope="col">Notes</th>
+                      ${this.canEdit ? html`<th scope="col" style="width:114px;text-align:right">Actions</th>` : ''}
                     </tr>
                   </thead>
                   <tbody>
