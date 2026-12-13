@@ -21,9 +21,9 @@ import {
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import {
-  renderModelOptions,
   renderRowIssuePill,
   sortModelsForPatch,
+  type PatchModelPickerData,
 } from './sm-event-patch-helpers.js';
 import { eventPatchStyles } from './sm-event-patch-tab.css.js';
 import { eventPatchTableStyles } from './sm-event-patch-table.css.js';
@@ -71,8 +71,7 @@ export class SmEventPatchOutputs extends LitElement {
     modelsById: ReadonlyMap<string, ItemModel>,
     mixers: readonly EventPatchDevice[],
     returnBoxes: readonly EventPatchDevice[],
-    suggested: readonly ItemModel[],
-    others: readonly ItemModel[],
+    pickerData: PatchModelPickerData,
     rowIssues: readonly PatchValidationIssue[],
   ) {
     const p = eff.patch;
@@ -83,9 +82,6 @@ export class SmEventPatchOutputs extends LitElement {
     const isUnused = eff.origin === 'unused_base';
     const selectedMixerName = p.mixerDeviceId
       ? (mixers.find((m) => m.id === p.mixerDeviceId)?.label ?? '')
-      : '';
-    const selectedDestName = p.destinationModelId
-      ? (modelsById.get(p.destinationModelId)?.name ?? '')
       : '';
     const showChainPill =
       eff.chain.hops.length > 0 &&
@@ -267,25 +263,23 @@ export class SmEventPatchOutputs extends LitElement {
                         body: { destinationLabel: (e.target as HTMLInputElement).value },
                       })}
                   />
-                  <select
-                    class="cell-select"
-                    aria-label="Output ${p.outputNumber} destination model"
-                    title=${selectedDestName}
+                  <sm-model-picker
+                    compact
+                    accessible-label="Output ${p.outputNumber} destination model"
+                    .models=${pickerData.models}
+                    .preferredIds=${pickerData.preferredIds}
+                    .categoryNamesById=${pickerData.categoryNamesById}
+                    preferred-label="Speakers, IEM & Event Gear"
+                    other-label="Other Catalog Models"
                     .value=${p.destinationModelId ?? ''}
-                    @change=${(e: Event) =>
+                    placeholder="Search speaker / IEM…"
+                    empty-label="— Speaker / IEM Model —"
+                    @sm-change=${(e: CustomEvent<{ value: string | null }>) =>
                       this.emit('sm-update-output', {
                         patchId: p.id,
-                        body: { destinationModelId: (e.target as HTMLSelectElement).value || null },
+                        body: { destinationModelId: e.detail.value || null },
                       })}
-                  >
-                    ${renderModelOptions(
-                      suggested,
-                      others,
-                      p.destinationModelId,
-                      'Speakers, IEM & Event Gear',
-                      '— Speaker / IEM Model —',
-                    )}
-                  </select>
+                  ></sm-model-picker>
                 </div>`
               : html`${
                   [
@@ -411,11 +405,17 @@ export class SmEventPatchOutputs extends LitElement {
 
   protected override render() {
     const modelsById = new Map(this.models.map((m) => [m.id, m]));
-    const { suggested, others } = sortModelsForPatch(
+    const selectedIds = new Set(
+      this.effectiveOutputs
+        .map((e) => e.patch.destinationModelId)
+        .filter((id): id is string => Boolean(id)),
+    );
+    const pickerData = sortModelsForPatch(
       this.models,
       this.categories,
       this.eventModelIds,
       OUTPUT_PREFERRED_SCHEMAS,
+      selectedIds,
     );
     const mixers = this.devices.filter((d) => d.role === 'mixer');
     const returnBoxes = this.devices.filter((d) => d.role !== 'mixer');
@@ -508,8 +508,7 @@ export class SmEventPatchOutputs extends LitElement {
                         modelsById,
                         mixers,
                         returnBoxes,
-                        suggested,
-                        others,
+                        pickerData,
                         issuesByPatch.get(eff.patch.id) ?? [],
                       ),
                     )}

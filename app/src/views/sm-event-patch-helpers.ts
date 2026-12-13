@@ -3,7 +3,7 @@
 
 /**
  * Shared client-side helpers for Event Patch List views: suggested model sorting,
- * optgroup select rendering, quick-import device discovery, and offline sheet synthesis.
+ * quick-import device discovery, inline diagnostics, and offline sheet synthesis.
  */
 
 import {
@@ -30,18 +30,27 @@ import type {
 } from '@stagemanifest/state';
 import { html, type TemplateResult } from 'lit';
 
-/** Partitions active catalog models into preferred/event-listed vs. other catalog models. */
+/** Prepared catalog list, preferred-group IDs, and category map for `<sm-model-picker>`. */
+export interface PatchModelPickerData {
+  readonly models: readonly ItemModel[];
+  readonly preferredIds: ReadonlySet<string>;
+  readonly categoryNamesById: ReadonlyMap<string, string>;
+}
+
+/** Partitions active catalog models into preferred/event-listed vs. other catalog models for `<sm-model-picker>`. */
 export function sortModelsForPatch(
   models: readonly ItemModel[],
   categories: readonly Category[],
   eventModelIds: ReadonlySet<string>,
   preferredSchemas: ReadonlySet<SpecSchemaKey>,
-): { readonly suggested: readonly ItemModel[]; readonly others: readonly ItemModel[] } {
+  selectedModelIds?: ReadonlySet<string>,
+): PatchModelPickerData {
   const catSchemaById = new Map(categories.map((c) => [c.id, c.specSchemaKey]));
+  const categoryNamesById = new Map(categories.map((c) => [c.id, c.name]));
   const suggested: ItemModel[] = [];
   const others: ItemModel[] = [];
   for (const m of models) {
-    if (m.archivedAt !== null) continue;
+    if (m.archivedAt !== null && !selectedModelIds?.has(m.id)) continue;
     const schema = catSchemaById.get(m.categoryId);
     if ((schema && preferredSchemas.has(schema)) || eventModelIds.has(m.id)) {
       suggested.push(m);
@@ -51,40 +60,11 @@ export function sortModelsForPatch(
   }
   suggested.sort((a, b) => a.name.localeCompare(b.name));
   others.sort((a, b) => a.name.localeCompare(b.name));
-  return { suggested, others };
-}
-
-/** Renders grouped `<option>` elements for a model `<select>` control. */
-export function renderModelOptions(
-  suggested: readonly ItemModel[],
-  others: readonly ItemModel[],
-  selectedId: string | null,
-  suggestedLabel: string,
-  placeholder: string,
-): TemplateResult {
-  return html`
-    <option value="">${placeholder}</option>
-    ${
-      suggested.length > 0
-        ? html`<optgroup label=${suggestedLabel}>
-            ${suggested.map(
-              (m) =>
-                html`<option value=${m.id} ?selected=${selectedId === m.id}>${m.name}</option>`,
-            )}
-          </optgroup>`
-        : ''
-    }
-    ${
-      others.length > 0
-        ? html`<optgroup label="Other Catalog Models">
-            ${others.map(
-              (m) =>
-                html`<option value=${m.id} ?selected=${selectedId === m.id}>${m.name}</option>`,
-            )}
-          </optgroup>`
-        : ''
-    }
-  `;
+  return {
+    models: [...suggested, ...others],
+    preferredIds: new Set(suggested.map((m) => m.id)),
+    categoryNamesById,
+  };
 }
 
 /** Finds mixers, stageboxes, and multi-channel snakes/CAT-boxes on the Event Gear List not yet added as patch devices. */

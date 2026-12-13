@@ -200,6 +200,16 @@ export async function runPatchListJourneys(
   await stereoModal.waitFor({ state: 'hidden' });
 
   const inputs = page.locator('sm-event-patch-inputs');
+  const pickInlineModel = async (
+    scope: ReturnType<typeof page.locator>,
+    label: string,
+    query: string,
+    optionRe: RegExp,
+  ) => {
+    const combo = scope.getByRole('combobox', { name: label });
+    await combo.fill(query);
+    await scope.getByRole('option', { name: optionRe }).click();
+  };
   await expect(inputs.getByText('↳ Shared w/ Ch 1 (Orchestra Main L)')).toBeVisible();
   await expect(
     inputs.getByText(
@@ -207,11 +217,11 @@ export async function runPatchListJourneys(
     ),
   ).toBeVisible();
 
-  // Add Ch 3 Kick & Ch 4 Lead Vox inline
+  // Add Ch 3 Kick & Ch 4 Lead Vox inline (via searchable inline <sm-model-picker>)
   await inputs.getByRole('button', { name: '+ Add Channel' }).click();
   await inputs.getByLabel('Channel 3 source').fill('Kick');
   await inputs.getByLabel('Channel 3 source').blur();
-  await inputs.getByLabel('Channel 3 mic or DI').selectOption({ label: 'Shure Beta 52A Kick Mic' });
+  await pickInlineModel(inputs, 'Channel 3 mic or DI', 'Beta 52A', /Shure Beta 52A Kick Mic/);
   await inputs.getByLabel('Channel 3 stand type').selectOption('low_kick');
   await inputs
     .getByLabel('Channel 3 stage or mixer device')
@@ -222,7 +232,7 @@ export async function runPatchListJourneys(
   await inputs.getByRole('button', { name: '+ Add Channel' }).click();
   await inputs.getByLabel('Channel 4 source').fill('Lead Vox');
   await inputs.getByLabel('Channel 4 source').blur();
-  await inputs.getByLabel('Channel 4 mic or DI').selectOption({ label: 'Shure SM58 Vocal Mic' });
+  await pickInlineModel(inputs, 'Channel 4 mic or DI', 'SM58', /Shure SM58 Vocal Mic/);
   await inputs
     .getByLabel('Channel 4 stage or mixer device')
     .selectOption({ label: 'DX168 Stagebox' });
@@ -232,12 +242,18 @@ export async function runPatchListJourneys(
   // Add Stereo Output Main PA L/R + Wedge 1
   const outputs = page.locator('sm-event-patch-outputs');
   await outputs.getByRole('button', { name: '+ Stereo Out' }).click();
-  await outputs
-    .getByLabel('Output 1 destination model')
-    .selectOption({ label: 'EV Everse 8 Powered Speaker' });
-  await outputs
-    .getByLabel('Output 2 destination model')
-    .selectOption({ label: 'EV Everse 8 Powered Speaker' });
+  await pickInlineModel(
+    outputs,
+    'Output 1 destination model',
+    'Everse 8',
+    /EV Everse 8 Powered Speaker/,
+  );
+  await pickInlineModel(
+    outputs,
+    'Output 2 destination model',
+    'Everse 8',
+    /EV Everse 8 Powered Speaker/,
+  );
   await outputs.getByRole('button', { name: '+ Add Output' }).click();
   await outputs.getByLabel('Output 3 bus name').fill('Wedge 1 (Vox)');
   await outputs.getByLabel('Output 3 bus name').blur();
@@ -325,9 +341,7 @@ export async function runPatchListJourneys(
     .locator('tbody tr', { hasText: 'Lead Vox' })
     .getByRole('button', { name: 'Override' })
     .click();
-  await inputs
-    .getByLabel('Channel 4 mic or DI')
-    .selectOption({ label: 'Neumann KM 184 Condenser' });
+  await pickInlineModel(inputs, 'Channel 4 mic or DI', 'KM 184', /Neumann KM 184 Condenser/);
 
   // Clone Act 1 -> Act 2: Headliner, revert Ch 3 Kick, add Dedicated Pre-Wired Ch 5 Headliner Sax
   await header.getByRole('button', { name: 'Clone Act' }).click();
@@ -339,7 +353,7 @@ export async function runPatchListJourneys(
   await inputs.getByRole('button', { name: '+ Add Channel' }).click();
   await inputs.getByLabel('Channel 5 source').fill('Headliner Sax');
   await inputs.getByLabel('Channel 5 source').blur();
-  await inputs.getByLabel('Channel 5 mic or DI').selectOption({ label: 'Shure SM58 Vocal Mic' });
+  await pickInlineModel(inputs, 'Channel 5 mic or DI', 'SM58', /Shure SM58 Vocal Mic/);
   await inputs.locator('tbody tr').nth(4).getByRole('button', { name: 'Details' }).click();
   await rowModal.getByLabel('Multi-Act Changeover Mode').selectOption('dedicated_prewired');
   await rowModal.getByRole('button', { name: 'Save Details' }).click();

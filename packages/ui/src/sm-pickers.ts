@@ -19,19 +19,44 @@ import type {
 } from '@stagemanifest/core';
 import { SmComboboxBase, type ComboboxOption } from './sm-combobox.js';
 
-/** First-class searchable ItemModel picker (`<sm-model-picker>`). */
+/** First-class searchable ItemModel picker (`<sm-model-picker>`), with optional preferred-group partitioning. */
 export class SmModelPicker extends SmComboboxBase {
   public static override properties = {
     ...SmComboboxBase.properties,
     models: { attribute: false },
+    preferredIds: { attribute: false },
+    preferredLabel: { type: String, attribute: 'preferred-label' },
+    otherLabel: { type: String, attribute: 'other-label' },
+    categoryNamesById: { attribute: false },
   };
   public models: readonly ItemModel[] = [];
+  public preferredIds?: ReadonlySet<string>;
+  public preferredLabel = 'Suggested';
+  public otherLabel = 'Other Catalog Models';
+  public categoryNamesById?: ReadonlyMap<string, string>;
+
+  private toOption(m: ItemModel, group?: string): ComboboxOption {
+    const catName = this.categoryNamesById?.get(m.categoryId);
+    const sublabel = m.modelNumber || catName || undefined;
+    const searchText = [m.modelNumber, catName].filter(Boolean).join(' ') || undefined;
+    return { id: m.id, label: m.name, sublabel, group, searchText };
+  }
+
   protected override getOptions(): readonly ComboboxOption[] {
-    return this.models.map((m) => ({
-      id: m.id,
-      label: m.name,
-      sublabel: m.modelNumber ?? undefined,
-    }));
+    if (!this.preferredIds || this.preferredIds.size === 0) {
+      return this.models.map((m) => this.toOption(m));
+    }
+    const preferred: ItemModel[] = [];
+    const others: ItemModel[] = [];
+    for (const m of this.models) {
+      if (this.preferredIds.has(m.id)) preferred.push(m);
+      else others.push(m);
+    }
+    const useGroups = preferred.length > 0 && others.length > 0;
+    return [
+      ...preferred.map((m) => this.toOption(m, useGroups ? this.preferredLabel : undefined)),
+      ...others.map((m) => this.toOption(m, useGroups ? this.otherLabel : undefined)),
+    ];
   }
 }
 

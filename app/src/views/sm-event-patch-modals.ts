@@ -9,15 +9,20 @@
 import {
   formatStandTypeLabel,
   MIC_STAND_TYPES,
+  type Category,
   type EventAct,
   type EventPatchDevice,
   type ItemModel,
   type PatchChangeoverMode,
   type PatchStandType,
+  type SpecSchemaKey,
 } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
+import { sortModelsForPatch } from './sm-event-patch-helpers.js';
 import { eventPatchStyles } from './sm-event-patch-tab.css.js';
+
+const STEREO_PREFERRED_SCHEMAS: ReadonlySet<SpecSchemaKey> = new Set(['microphone', 'wireless']);
 
 /** Active dialog mode for `<sm-event-patch-modals>`. */
 export type PatchModalMode = 'none' | 'stereo-input' | 'act';
@@ -33,6 +38,7 @@ export class SmEventPatchModals extends LitElement {
     nextChannel: { type: Number },
     devices: { attribute: false },
     models: { attribute: false },
+    categories: { attribute: false },
     stName: { state: true },
     stChannel: { state: true },
     stModelId: { state: true },
@@ -54,6 +60,7 @@ export class SmEventPatchModals extends LitElement {
   public nextChannel = 1;
   public devices: readonly EventPatchDevice[] = [];
   public models: readonly ItemModel[] = [];
+  public categories: readonly Category[] = [];
 
   private stName = '';
   private stChannel = '1';
@@ -112,7 +119,13 @@ export class SmEventPatchModals extends LitElement {
   }
 
   protected override render() {
-    const activeModels = this.models.filter((m) => m.archivedAt === null);
+    const pickerData = sortModelsForPatch(
+      this.models,
+      this.categories,
+      new Set(),
+      STEREO_PREFERRED_SCHEMAS,
+    );
+    const activeModels = pickerData.models;
     const actTitle = this.editingAct
       ? 'Rename / Edit Act'
       : this.cloningAct
@@ -181,12 +194,17 @@ export class SmEventPatchModals extends LitElement {
             <span class="field-label">Mic / DI Model (applied to both L and R)</span>
             <sm-model-picker
               accessible-label="Stereo Mic or DI Model"
-              .models=${activeModels}
+              .models=${pickerData.models}
+              .preferredIds=${pickerData.preferredIds}
+              .categoryNamesById=${pickerData.categoryNamesById}
+              preferred-label="Mics & Wireless"
+              other-label="Other Catalog Models"
               .value=${this.stModelId}
               placeholder="Search mic or stereo DI…"
-              @sm-change=${(e: CustomEvent<{ value: string }>) => {
-                this.stModelId = e.detail.value;
-                const mod = activeModels.find((m) => m.id === e.detail.value);
+              @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+                const nextId = e.detail.value ?? '';
+                this.stModelId = nextId;
+                const mod = activeModels.find((m) => m.id === nextId);
                 const needs48 =
                   mod?.specs.phantomPowerRequired === true ||
                   mod?.ports.items.some((pt) => pt.phantomPowerRequired === true);

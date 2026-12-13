@@ -24,10 +24,10 @@ import {
   buildInputDeviceRouteBody,
   buildInputModelUpdateBody,
   renderInputPatchBadges,
-  renderModelOptions,
   renderRowIssuePill,
   renderStandTypeOptions,
   sortModelsForPatch,
+  type PatchModelPickerData,
 } from './sm-event-patch-helpers.js';
 import { eventPatchStyles } from './sm-event-patch-tab.css.js';
 import { eventPatchTableStyles } from './sm-event-patch-table.css.js';
@@ -72,8 +72,7 @@ export class SmEventPatchInputs extends LitElement {
   private renderRow(
     eff: EffectiveInputPatch,
     modelsById: ReadonlyMap<string, ItemModel>,
-    suggested: readonly ItemModel[],
-    others: readonly ItemModel[],
+    pickerData: PatchModelPickerData,
     rowIssues: readonly PatchValidationIssue[],
   ) {
     const p = eff.patch;
@@ -146,28 +145,23 @@ export class SmEventPatchInputs extends LitElement {
         <td>
           ${
             editable
-              ? html`<select
-                  class="cell-select"
-                  aria-label="Channel ${p.channelNumber} mic or DI"
-                  title=${selectedModelName}
+              ? html`<sm-model-picker
+                  compact
+                  accessible-label="Channel ${p.channelNumber} mic or DI"
+                  .models=${pickerData.models}
+                  .preferredIds=${pickerData.preferredIds}
+                  .categoryNamesById=${pickerData.categoryNamesById}
+                  preferred-label="Mics, Wireless & Event Gear"
+                  other-label="Other Catalog Models"
                   .value=${p.gearModelId ?? ''}
-                  @change=${(e: Event) =>
+                  placeholder="Search mic / DI…"
+                  empty-label="— No Mic / DI —"
+                  @sm-change=${(e: CustomEvent<{ value: string | null }>) =>
                     this.emit('sm-update-input', {
                       patchId: p.id,
-                      body: buildInputModelUpdateBody(
-                        modelsById,
-                        (e.target as HTMLSelectElement).value || null,
-                      ),
+                      body: buildInputModelUpdateBody(modelsById, e.detail.value || null),
                     })}
-                >
-                  ${renderModelOptions(
-                    suggested,
-                    others,
-                    p.gearModelId,
-                    'Mics, Wireless & Event Gear',
-                    '— Select Mic / DI —',
-                  )}
-                </select>`
+                ></sm-model-picker>`
               : html`<span class=${isUnused ? 'unused-text' : ''}
                   >${selectedModelName || '—'}</span
                 >`
@@ -400,11 +394,17 @@ export class SmEventPatchInputs extends LitElement {
 
   protected override render() {
     const modelsById = new Map(this.models.map((m) => [m.id, m]));
-    const { suggested, others } = sortModelsForPatch(
+    const selectedIds = new Set(
+      this.effectiveInputs
+        .map((e) => e.patch.gearModelId)
+        .filter((id): id is string => Boolean(id)),
+    );
+    const pickerData = sortModelsForPatch(
       this.models,
       this.categories,
       this.eventModelIds,
       INPUT_PREFERRED_SCHEMAS,
+      selectedIds,
     );
     const issuesByPatch = new Map<string, PatchValidationIssue[]>();
     for (const iss of this.issues) {
@@ -481,8 +481,7 @@ export class SmEventPatchInputs extends LitElement {
                       this.renderRow(
                         eff,
                         modelsById,
-                        suggested,
-                        others,
+                        pickerData,
                         issuesByPatch.get(eff.patch.id) ?? [],
                       ),
                     )}

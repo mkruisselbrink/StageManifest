@@ -9,21 +9,72 @@ import { css } from 'lit';
 export const comboboxStyles = css`
   :host {
     display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .field {
+    width: 100%;
     min-width: 0;
   }
   .combo-control {
     position: relative;
     display: flex;
     align-items: center;
+    width: 100%;
+    min-width: 0;
   }
   .combo-input {
     width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     padding-right: 2.3rem;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .combo-input.has-clear {
     padding-right: 3.75rem;
+  }
+  :host([compact]) .field {
+    gap: 0;
+  }
+  :host([compact]) .combo-input {
+    min-height: 30px;
+    padding: 0.28rem 1.55rem 0.28rem 0.44rem;
+    font-size: 0.83rem;
+    border-radius: 5px;
+    border-color: color-mix(in srgb, var(--sm-control-border) 68%, transparent);
+    transition: border-color 120ms ease;
+  }
+  :host([compact]) .combo-input:hover {
+    border-color: var(--sm-control-border);
+  }
+  :host([compact]) .combo-input:focus-visible {
+    outline: 2px solid var(--sm-accent);
+    outline-offset: 1px;
+    border-color: var(--sm-accent);
+  }
+  :host([compact]) .combo-input.has-clear {
+    padding-right: 1.55rem;
+  }
+  :host([compact]) .combo-actions {
+    right: 0.22rem;
+    gap: 0;
+  }
+  :host([compact]) .combo-icon-btn {
+    width: 20px;
+    height: 20px;
+    font-size: 0.72rem;
+  }
+  :host([compact]) .combo-clear-btn {
+    display: none;
+  }
+  :host([compact]) .combo-control:hover .combo-clear-btn,
+  :host([compact]) .combo-control:focus-within .combo-clear-btn {
+    display: inline-flex;
+  }
+  :host([compact]) .combo-control:hover .combo-input.has-clear,
+  :host([compact]) .combo-control:focus-within .combo-input.has-clear {
+    padding-right: 2.75rem;
   }
   .combo-actions {
     position: absolute;
@@ -70,6 +121,20 @@ export const comboboxStyles = css`
   .combo-listbox:not(:popover-open):not(.open) {
     display: none;
   }
+  .combo-group {
+    padding: 0.34rem 0.55rem 0.18rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--sm-text-muted);
+    user-select: none;
+  }
+  .combo-group:not(:first-child) {
+    margin-top: 0.22rem;
+    padding-top: 0.42rem;
+    border-top: 1px solid var(--sm-border);
+  }
   .combo-option {
     display: flex;
     justify-content: space-between;
@@ -103,19 +168,36 @@ export const comboboxStyles = css`
     font-size: 0.84rem;
     color: var(--sm-text-muted);
   }
+  @media (hover: none) {
+    :host([compact]) .combo-clear-btn {
+      display: inline-flex;
+    }
+    :host([compact]) .combo-input.has-clear {
+      padding-right: 2.75rem;
+    }
+  }
   @media (max-width: 720px) {
-    .combo-input {
+    .combo-input,
+    :host([compact]) .combo-input {
       min-height: 44px;
       padding-right: 3rem;
     }
-    .combo-input.has-clear {
+    .combo-input.has-clear,
+    :host([compact]) .combo-input.has-clear,
+    :host([compact]) .combo-control:hover .combo-input.has-clear,
+    :host([compact]) .combo-control:focus-within .combo-input.has-clear {
       padding-right: 5.75rem;
     }
-    .combo-actions {
+    :host([compact]) .combo-clear-btn {
+      display: inline-flex;
+    }
+    .combo-actions,
+    :host([compact]) .combo-actions {
       right: 0;
       gap: 0;
     }
-    .combo-icon-btn {
+    .combo-icon-btn,
+    :host([compact]) .combo-icon-btn {
       width: 44px;
       height: 44px;
       min-width: 44px;

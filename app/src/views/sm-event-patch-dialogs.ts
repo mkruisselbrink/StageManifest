@@ -95,6 +95,7 @@ export function renderPatchTabDialogs(p: PatchDialogsProps): TemplateResult {
       .nextChannel=${p.nextChannel}
       .devices=${p.sheet.devices}
       .models=${p.models}
+      .categories=${p.categories}
       @sm-close=${p.onCloseModal}
       @sm-save-stereo-input=${(e: CustomEvent<Record<string, unknown>>) =>
         p.onSaveStereoInput(e.detail)}
