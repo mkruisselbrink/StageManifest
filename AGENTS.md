@@ -9,6 +9,7 @@ Operational rules and invariants for coding agents working in `StageManifest`. R
 - **Check / apply Prettier formatting:** `npm run format:check` / `npm run format`
 - **Run all unit & integration tests:** `npm test`
 - **Run a single workspace project's tests:** `npx vitest run --project <name>` (`@stagemanifest/core`, `@stagemanifest/snipeit-import`, etc.)
+- **Verify all CUJs & regenerate Retina screenshots:** `npm run docs:cujs`
 - **Verify lossless Snipe-IT backup import:** `npm run verify:snipeit -- <path-to-backup.zip>`
 
 ## Strict Package Dependency DAG
@@ -40,4 +41,5 @@ Imports flow strictly top-down with **zero circular dependencies**:
   ```
   with a top-of-file summary comment and concise JSDoc on exported symbols and classes.
 - **Light + Dark Theme & Shadow DOM:** Use `light-dark()` tokens, `font-variant-numeric: tabular-nums` on numeric/cost/RF columns, `font: inherit; color: inherit` on native controls in Shadow DOM, and never `:host-context()`.
+- **CUJ Visual Review Discipline:** Whenever capturing, updating, or reviewing CUJ screenshots or briefing fresh-context visual review subagents, follow the workspace skill in [.agents/skills/cuj-visual-review/SKILL.md](.agents/skills/cuj-visual-review/SKILL.md) (pixels-first/code-blind pass, 1:1 zoomed slices for dense pages, non-leading briefs, and realistic mixed-state fixtures).
 - **Deployment-Agnostic Repo:** Keep host-specific domains, ports, firewall rules, and CDN settings out of this repository; configure runtime behavior via standard environment variables.
