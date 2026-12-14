@@ -35,6 +35,9 @@ export const eventStagePlots = sqliteTable(
     widthFt: real('width_ft').notNull().default(32),
     depthFt: real('depth_ft').notNull().default(20),
     fohDepthFt: real('foh_depth_ft').notNull().default(16),
+    leftWingFt: real('left_wing_ft').notNull().default(0),
+    rightWingFt: real('right_wing_ft').notNull().default(0),
+    backstageDepthFt: real('backstage_depth_ft').notNull().default(0),
     displayUnit: text('display_unit').$type<StagePlotDisplayUnit>().notNull().default('ft'),
     gridSizeFt: real('grid_size_ft').notNull().default(2),
     underlayAttachmentId: text('underlay_attachment_id').references(() => attachments.id, {

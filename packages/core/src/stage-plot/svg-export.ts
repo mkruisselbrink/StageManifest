@@ -84,11 +84,15 @@ export function renderStagePlotSvg(
 
   const scale = 24; // 24 px per foot
   const pad = 36;
-  const totalDepthFt = effective.plot.depthFt + effective.plot.fohDepthFt;
-  const wPx = Math.round(effective.plot.widthFt * scale + pad * 2);
+  const leftW = effective.plot.leftWingFt ?? 0;
+  const rightW = effective.plot.rightWingFt ?? 0;
+  const backD = effective.plot.backstageDepthFt ?? 0;
+  const totalWidthFt = leftW + effective.plot.widthFt + rightW;
+  const totalDepthFt = backD + effective.plot.depthFt + effective.plot.fohDepthFt;
+  const wPx = Math.round(totalWidthFt * scale + pad * 2);
   const hPx = Math.round(totalDepthFt * scale + pad * 2);
-  const sx = (xFt: number) => Math.round((pad + xFt * scale) * 10) / 10;
-  const sy = (yFt: number) => Math.round((pad + yFt * scale) * 10) / 10;
+  const sx = (xFt: number) => Math.round((pad + (xFt + leftW) * scale) * 10) / 10;
+  const sy = (yFt: number) => Math.round((pad + (yFt + backD) * scale) * 10) / 10;
 
   const nodesById = new Map(effective.nodes.map((n) => [n.id, n]));
   const dropsById = new Map(effective.powerDrops.map((d) => [d.id, d]));
@@ -106,46 +110,69 @@ export function renderStagePlotSvg(
   );
   lines.push(`<rect x="0" y="0" width="${wPx}" height="${hPx}" fill="#ffffff" />`);
 
-  // Stage rectangle + FOH zone
+  // Outer off-stage perimeter (backstage, wings, FOH) + actual stage rectangle
   const stageW = effective.plot.widthFt * scale;
   const stageH = effective.plot.depthFt * scale;
   const fohH = effective.plot.fohDepthFt * scale;
+  if (leftW > 0 || rightW > 0 || backD > 0 || fohH > 0) {
+    lines.push(
+      `<rect x="${pad}" y="${pad}" width="${totalWidthFt * scale}" height="${totalDepthFt * scale}" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="6 4" rx="4" />`,
+    );
+  }
   lines.push(
-    `<rect x="${pad}" y="${pad}" width="${stageW}" height="${stageH}" fill="#f8fafc" stroke="#0f172a" stroke-width="2" rx="4" />`,
+    `<rect x="${sx(0)}" y="${sy(0)}" width="${stageW}" height="${stageH}" fill="#ffffff" stroke="#0f172a" stroke-width="2" rx="4" />`,
   );
+  if (backD > 0) {
+    lines.push(
+      `<text x="${sx(effective.plot.widthFt / 2)}" y="${pad + 14}" text-anchor="middle" font-size="10" fill="#64748b" font-weight="600">BACKSTAGE (${esc(formatStageDistance(backD, effective.plot.displayUnit))})</text>`,
+    );
+  }
+  if (leftW > 0) {
+    lines.push(
+      `<text x="${pad + (leftW * scale) / 2}" y="${sy(effective.plot.depthFt / 2)}" text-anchor="middle" font-size="10" fill="#64748b" font-weight="600">WING L</text>`,
+    );
+  }
+  if (rightW > 0) {
+    lines.push(
+      `<text x="${sx(effective.plot.widthFt) + (rightW * scale) / 2}" y="${sy(effective.plot.depthFt / 2)}" text-anchor="middle" font-size="10" fill="#64748b" font-weight="600">WING R</text>`,
+    );
+  }
   if (fohH > 0) {
     lines.push(
-      `<rect x="${pad}" y="${pad + stageH}" width="${stageW}" height="${fohH}" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="6 4" />`,
-    );
-    lines.push(
-      `<text x="${pad + stageW / 2}" y="${pad + stageH + 16}" text-anchor="middle" font-size="11" fill="#64748b" font-weight="600">AUDIENCE / FOH (${esc(formatStageDistance(effective.plot.fohDepthFt, effective.plot.displayUnit))})</text>`,
+      `<text x="${sx(effective.plot.widthFt / 2)}" y="${sy(effective.plot.depthFt) + 16}" text-anchor="middle" font-size="11" fill="#64748b" font-weight="600">AUDIENCE / FOH (${esc(formatStageDistance(effective.plot.fohDepthFt, effective.plot.displayUnit))})</text>`,
     );
   }
 
-  // Grid lines
+  // Grid lines aligned to stage origin (0, 0)
   if (showGrid && effective.plot.gridSizeFt > 0) {
     const step = effective.plot.gridSizeFt;
-    for (let x = step; x < effective.plot.widthFt; x += step) {
+    const minX = -leftW;
+    const maxX = effective.plot.widthFt + rightW;
+    const minY = -backD;
+    const maxY = effective.plot.depthFt + effective.plot.fohDepthFt;
+    for (let x = Math.ceil(minX / step) * step; x < maxX; x += step) {
+      if (x <= minX) continue;
       lines.push(
-        `<line x1="${sx(x)}" y1="${pad}" x2="${sx(x)}" y2="${pad + stageH + fohH}" stroke="#e2e8f0" stroke-width="1" />`,
+        `<line x1="${sx(x)}" y1="${pad}" x2="${sx(x)}" y2="${pad + totalDepthFt * scale}" stroke="#e2e8f0" stroke-width="1" />`,
       );
     }
-    for (let y = step; y < totalDepthFt; y += step) {
+    for (let y = Math.ceil(minY / step) * step; y < maxY; y += step) {
+      if (y <= minY) continue;
       lines.push(
-        `<line x1="${pad}" y1="${sy(y)}" x2="${pad + stageW}" y2="${sy(y)}" stroke="#e2e8f0" stroke-width="1" />`,
+        `<line x1="${pad}" y1="${sy(y)}" x2="${pad + totalWidthFt * scale}" y2="${sy(y)}" stroke="#e2e8f0" stroke-width="1" />`,
       );
     }
   }
 
   // Stage orientation labels
   lines.push(
-    `<text x="${pad + stageW / 2}" y="${pad - 12}" text-anchor="middle" font-size="11" fill="#334155" font-weight="700">UPSTAGE — ${esc(formatStageDistance(effective.plot.widthFt, effective.plot.displayUnit))} × ${esc(formatStageDistance(effective.plot.depthFt, effective.plot.displayUnit))}</text>`,
+    `<text x="${sx(effective.plot.widthFt / 2)}" y="${sy(0) - 8}" text-anchor="middle" font-size="11" fill="#334155" font-weight="700">UPSTAGE — ${esc(formatStageDistance(effective.plot.widthFt, effective.plot.displayUnit))} × ${esc(formatStageDistance(effective.plot.depthFt, effective.plot.displayUnit))}</text>`,
   );
   lines.push(
-    `<text x="${pad + 34}" y="${pad + stageH + 16}" font-size="10" fill="#64748b" font-weight="600" stroke="#f8fafc" stroke-width="3" paint-order="stroke">STAGE LEFT</text>`,
+    `<text x="${sx(0) + 34}" y="${sy(effective.plot.depthFt) + 16}" font-size="10" fill="#64748b" font-weight="600" stroke="#f8fafc" stroke-width="3" paint-order="stroke">STAGE LEFT</text>`,
   );
   lines.push(
-    `<text x="${pad + stageW - 8}" y="${pad + stageH + 16}" text-anchor="end" font-size="10" fill="#64748b" font-weight="600">STAGE RIGHT</text>`,
+    `<text x="${sx(effective.plot.widthFt) - 8}" y="${sy(effective.plot.depthFt) + 16}" text-anchor="end" font-size="10" fill="#64748b" font-weight="600">STAGE RIGHT</text>`,
   );
 
   // Seed occupied bounding boxes with stage nodes & venue power drops so cable labels avoid them

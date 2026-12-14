@@ -9,6 +9,7 @@
  */
 
 import {
+  findNearestSegmentIndex,
   type EffectiveStagePlot,
   type PowerCircuitSummary,
   type StageCableRunStartEndpoint,
@@ -108,30 +109,31 @@ export class SmStagePlotCanvas extends LitElement {
 
   private clientToStageFt(clientX: number, clientY: number): StagePointFt | null {
     const svgEl = this.renderRoot.querySelector('svg');
-    if (!svgEl) return null;
+    if (!svgEl || !this.effective) return null;
     const rect = svgEl.getBoundingClientRect();
-    const eff = this.effective;
-    if (!eff) return null;
-    const totalW = eff.plot.widthFt * this.scale + this.pad * 2;
-    const totalH = (eff.plot.depthFt + eff.plot.fohDepthFt) * this.scale + this.pad * 2;
-    const pxX = ((clientX - rect.left) / rect.width) * totalW;
-    const pxY = ((clientY - rect.top) / rect.height) * totalH;
+    const p = this.effective.plot;
+    const leftW = p.leftWingFt ?? 0;
+    const backD = p.backstageDepthFt ?? 0;
+    const totalW = (leftW + p.widthFt + (p.rightWingFt ?? 0)) * this.scale + this.pad * 2;
+    const totalH = (backD + p.depthFt + p.fohDepthFt) * this.scale + this.pad * 2;
     return {
-      xFt: (pxX - this.pad) / this.scale,
-      yFt: (pxY - this.pad) / this.scale,
+      xFt: (((clientX - rect.left) / rect.width) * totalW - this.pad) / this.scale - leftW,
+      yFt: (((clientY - rect.top) / rect.height) * totalH - this.pad) / this.scale - backD,
     };
   }
 
   private clampAndSnap(xFt: number, yFt: number): StagePointFt {
-    const eff = this.effective!;
-    const grid = this.snapToGrid && eff.plot.gridSizeFt > 0 ? eff.plot.gridSizeFt / 2 : 0.1;
+    const p = this.effective!.plot;
+    const grid = this.snapToGrid && p.gridSizeFt > 0 ? p.gridSizeFt / 2 : 0.1;
     const sx = Math.round(xFt / grid) * grid;
     const sy = Math.round(yFt / grid) * grid;
+    const minX = -(p.leftWingFt ?? 0) + 0.5;
+    const maxX = p.widthFt + (p.rightWingFt ?? 0) - 0.5;
+    const minY = -(p.backstageDepthFt ?? 0) + 0.5;
+    const maxY = p.depthFt + p.fohDepthFt - 0.5;
     return {
-      xFt: Math.round(Math.max(0.5, Math.min(eff.plot.widthFt - 0.5, sx)) * 10) / 10,
-      yFt:
-        Math.round(Math.max(0.5, Math.min(eff.plot.depthFt + eff.plot.fohDepthFt - 0.5, sy)) * 10) /
-        10,
+      xFt: Math.round(Math.max(minX, Math.min(maxX, sx)) * 10) / 10,
+      yFt: Math.round(Math.max(minY, Math.min(maxY, sy)) * 10) / 10,
     };
   }
 
@@ -277,11 +279,15 @@ export class SmStagePlotCanvas extends LitElement {
     const eff = this.effective;
     if (!eff) return html``;
 
-    const totalDepthFt = eff.plot.depthFt + eff.plot.fohDepthFt;
-    const wPx = Math.round(eff.plot.widthFt * this.scale + this.pad * 2);
+    const leftW = eff.plot.leftWingFt ?? 0;
+    const rightW = eff.plot.rightWingFt ?? 0;
+    const backD = eff.plot.backstageDepthFt ?? 0;
+    const totalWidthFt = leftW + eff.plot.widthFt + rightW;
+    const totalDepthFt = backD + eff.plot.depthFt + eff.plot.fohDepthFt;
+    const wPx = Math.round(totalWidthFt * this.scale + this.pad * 2);
     const hPx = Math.round(totalDepthFt * this.scale + this.pad * 2);
-    const sx = (xFt: number) => this.pad + xFt * this.scale;
-    const sy = (yFt: number) => this.pad + yFt * this.scale;
+    const sx = (xFt: number) => this.pad + (xFt + leftW) * this.scale;
+    const sy = (yFt: number) => this.pad + (yFt + backD) * this.scale;
 
     const visibleNodes = eff.nodes.filter((n) => this.showBase || n.origin !== 'inherited_base');
     const visibleDrops = eff.powerDrops.filter(
@@ -331,14 +337,20 @@ export class SmStagePlotCanvas extends LitElement {
           }),
         );
       },
-      onInsertWaypoint: (runId: string, pt: StagePointFt) =>
+      onInsertWaypoint: (runId: string, e: MouseEvent, polyPts: readonly StagePointFt[]) => {
+        const raw = this.clientToStageFt(e.clientX, e.clientY);
+        if (!raw) return;
+        const pt = this.clampAndSnap(raw.xFt, raw.yFt);
+        const index = findNearestSegmentIndex(polyPts, pt);
+        this.emitSelect({ kind: 'run', id: runId });
         this.dispatchEvent(
           new CustomEvent('sm-insert-waypoint', {
-            detail: { runId, pt },
+            detail: { runId, pt, index },
             bubbles: true,
             composed: true,
           }),
-        ),
+        );
+      },
       onPointerDownWaypoint: (e: PointerEvent, runId: string, index: number) => {
         this.draggingWaypoint = { runId, index };
         (e.currentTarget as Element).setPointerCapture(e.pointerId);
@@ -357,10 +369,11 @@ export class SmStagePlotCanvas extends LitElement {
         ? `width:100%;max-width:${wPx}px;height:auto;max-height:660px`
         : `width:${Math.round(wPx * this.zoom)}px;height:${Math.round(hPx * this.zoom)}px`;
     const gridLines = buildStageGridSvg({
-      widthFt: eff.plot.widthFt,
-      totalDepthFt,
+      minXFt: -leftW,
+      maxXFt: eff.plot.widthFt + rightW,
+      minYFt: -backD,
+      maxYFt: eff.plot.depthFt + eff.plot.fohDepthFt,
       gridSizeFt: eff.plot.gridSizeFt,
-      pad: this.pad,
       sx,
       sy,
     });
@@ -449,11 +462,10 @@ export class SmStagePlotCanvas extends LitElement {
               widthFt: eff.plot.widthFt,
               depthFt: eff.plot.depthFt,
               displayUnit: eff.plot.displayUnit,
-              pad: this.pad,
               sx,
               sy,
             })}
-            ${renderCanvasCableRunStrokes(runProps)}
+            ${renderCanvasCableRunStrokes({ ...runProps, filterMode: 'unselected' })}
             ${renderStageNodesAndDropsSvg({
               showPower: this.showPower,
               showStage: this.showStage,
@@ -473,6 +485,7 @@ export class SmStagePlotCanvas extends LitElement {
               onKeydown: (e, kind, id, xFt, yFt) => this.handleItemKeydown(e, kind, id, xFt, yFt),
             })}
             ${renderCanvasCableRunLabels(runProps)}
+            ${renderCanvasCableRunStrokes({ ...runProps, filterMode: 'selected' })}
             ${renderRouteAndCalibOverlay({
               effective: eff,
               routeMode: this.routeMode,

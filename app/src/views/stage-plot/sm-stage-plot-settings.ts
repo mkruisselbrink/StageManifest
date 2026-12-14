@@ -80,6 +80,25 @@ export function renderStageSettingsPanel(props: {
         </div>
         <div class="field-row">
           <div class="field-sm">
+            <label for="sp-s-back">Backstage (ft)</label>
+            <input
+              id="sp-s-back"
+              type="number"
+              min="0"
+              max="150"
+              step="1"
+              class="tabular"
+              ?disabled=${dis}
+              .value=${String(plot.backstageDepthFt ?? 0)}
+              @change=${(e: Event) => {
+                const v = Number((e.target as HTMLInputElement).value);
+                if (Number.isFinite(v) && v >= 0 && v <= 150) {
+                  props.onPatchPlot({ backstageDepthFt: v });
+                }
+              }}
+            />
+          </div>
+          <div class="field-sm">
             <label for="sp-s-foh">FOH Depth (ft)</label>
             <input
               id="sp-s-foh"
@@ -96,6 +115,46 @@ export function renderStageSettingsPanel(props: {
               }}
             />
           </div>
+        </div>
+        <div class="field-row">
+          <div class="field-sm">
+            <label for="sp-s-lw">Left Wing (ft)</label>
+            <input
+              id="sp-s-lw"
+              type="number"
+              min="0"
+              max="150"
+              step="1"
+              class="tabular"
+              ?disabled=${dis}
+              .value=${String(plot.leftWingFt ?? 0)}
+              @change=${(e: Event) => {
+                const v = Number((e.target as HTMLInputElement).value);
+                if (Number.isFinite(v) && v >= 0 && v <= 150) props.onPatchPlot({ leftWingFt: v });
+              }}
+            />
+          </div>
+          <div class="field-sm">
+            <label for="sp-s-rw">Right Wing (ft)</label>
+            <input
+              id="sp-s-rw"
+              type="number"
+              min="0"
+              max="150"
+              step="1"
+              class="tabular"
+              ?disabled=${dis}
+              .value=${String(plot.rightWingFt ?? 0)}
+              @change=${(e: Event) => {
+                const v = Number((e.target as HTMLInputElement).value);
+                if (Number.isFinite(v) && v >= 0 && v <= 150) {
+                  props.onPatchPlot({ rightWingFt: v });
+                }
+              }}
+            />
+          </div>
+        </div>
+        <div class="field-row">
           <div class="field-sm">
             <label for="sp-s-grid">Grid (ft)</label>
             <input

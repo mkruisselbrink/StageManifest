@@ -126,6 +126,12 @@ export interface EventStagePlot {
   readonly widthFt: number;
   readonly depthFt: number;
   readonly fohDepthFt: number;
+  /** Optional off-stage wing width to the left of Stage Left (negative X space, default `0`). */
+  readonly leftWingFt: number;
+  /** Optional off-stage wing width to the right of Stage Right (X > widthFt, default `0`). */
+  readonly rightWingFt: number;
+  /** Optional backstage / upstage clearance behind Upstage (negative Y space, default `0`). */
+  readonly backstageDepthFt: number;
   readonly displayUnit: StagePlotDisplayUnit;
   readonly gridSizeFt: number;
   readonly underlayAttachmentId: string | null;

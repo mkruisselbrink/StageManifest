@@ -352,6 +352,7 @@ export {
   computePolylineHorizontalFt,
   computeTwoPointUnderlaySize,
   extractWssSpeakerPositions,
+  findNearestSegmentIndex,
   formatStageDistance,
   ftToM,
   interpolatePolylineAtDistance,

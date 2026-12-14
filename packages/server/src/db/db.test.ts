@@ -27,7 +27,7 @@ describe('SQLite schema, Drizzle ORM driver, migrations, Snipe-IT persistence & 
     const db = openDatabase(':memory:');
     try {
       const applied = runMigrations(db);
-      expect(applied).toHaveLength(7);
+      expect(applied).toHaveLength(8);
       expect(runMigrations(db)).toEqual([]); // idempotent
 
       // Built-in signal_types & connector_types are seeded idempotently
@@ -184,7 +184,7 @@ describe('SQLite schema, Drizzle ORM driver, migrations, Snipe-IT persistence & 
 
       // runMigrations detects schema_migrations v4, stamps __drizzle_migrations baseline,
       // applies subsequent forward migrations (0001..0005), preserves rows, and backfills mic default ports
-      expect(runMigrations(db)).toHaveLength(6);
+      expect(runMigrations(db)).toHaveLength(7);
       const legacyCat = db.orm
         .select()
         .from(categories)
@@ -211,7 +211,7 @@ describe('SQLite schema, Drizzle ORM driver, migrations, Snipe-IT persistence & 
       expect(db.orm.select().from(signalTypes).all().length).toBeGreaterThanOrEqual(20);
       expect(
         db.get<{ cnt: number }>('SELECT COUNT(*) AS cnt FROM "__drizzle_migrations"')?.cnt,
-      ).toBe(7);
+      ).toBe(8);
     } finally {
       db.close();
     }

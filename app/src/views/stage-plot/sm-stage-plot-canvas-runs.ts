@@ -31,10 +31,15 @@ export interface CanvasCableRunsProps {
   readonly sy: (yFt: number) => number;
   readonly onSelectRun: (runId: string) => void;
   readonly onStartTapRoute: (runId: string, tapIndex: number, label: string) => void;
-  readonly onInsertWaypoint?: (runId: string, pt: StagePointFt) => void;
+  readonly onInsertWaypoint?: (
+    runId: string,
+    e: MouseEvent,
+    polyPts: readonly StagePointFt[],
+  ) => void;
   readonly onPointerDownWaypoint?: (e: PointerEvent, runId: string, index: number) => void;
   readonly onRemoveWaypoint?: (runId: string, index: number) => void;
   readonly occupiedBoxes?: readonly SvgLabelBox[];
+  readonly filterMode?: 'unselected' | 'selected' | 'all';
 }
 
 function runStrokeColor(
@@ -68,15 +73,19 @@ export function renderCanvasCableRunStrokes(
 
   const elements: (SVGTemplateResult | string)[] = [];
 
+  const mode = props.filterMode ?? 'all';
   for (const run of runs) {
     if (run.kind === 'signal' && !showSignal) continue;
     if (run.kind === 'power' && !showPower) continue;
+    const isSelected = selection?.kind === 'run' && selection.id === run.id;
+    if (mode === 'unselected' && isSelected) continue;
+    if (mode === 'selected' && !isSelected) continue;
     const start = resolveEndpointPosition(run.fromEndpoint, nodesById, dropsById, tapPosByKey);
     const end = resolveEndpointPosition(run.toEndpoint, nodesById, dropsById, tapPosByKey);
     if (!start || !end) continue;
-    const pts = [start, ...run.waypoints, end].map((p) => `${sx(p.xFt)},${sy(p.yFt)}`).join(' ');
+    const polyPts: StagePointFt[] = [start, ...run.waypoints, end];
+    const pts = polyPts.map((p) => `${sx(p.xFt)},${sy(p.yFt)}`).join(' ');
     const ver = verByRunId.get(run.id);
-    const isSelected = selection?.kind === 'run' && selection.id === run.id;
     const stroke = runStrokeColor(run, ver);
     const lenTag = ver ? ` (${ver.length.roundedUpFt} ft)` : '';
     const kindText = run.kind === 'power' ? 'AC power run' : 'Signal run';
@@ -95,12 +104,7 @@ export function renderCanvasCableRunStrokes(
         @dblclick=${(e: MouseEvent) => {
           if (!props.canEdit || !props.onInsertWaypoint) return;
           e.stopPropagation();
-          const midX = (start.xFt + end.xFt) / 2;
-          const midY = (start.yFt + end.yFt) / 2;
-          props.onInsertWaypoint(run.id, {
-            xFt: Math.round(midX * 10) / 10,
-            yFt: Math.round(midY * 10) / 10,
-          });
+          props.onInsertWaypoint(run.id, e, polyPts);
         }}
         @keydown=${(e: KeyboardEvent) => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -260,12 +264,7 @@ export function renderCanvasCableRunLabels(
         @dblclick=${(e: MouseEvent) => {
           if (!props.canEdit || !props.onInsertWaypoint) return;
           e.stopPropagation();
-          const midX = (start.xFt + end.xFt) / 2;
-          const midY = (start.yFt + end.yFt) / 2;
-          props.onInsertWaypoint(run.id, {
-            xFt: Math.round(midX * 10) / 10,
-            yFt: Math.round(midY * 10) / 10,
-          });
+          props.onInsertWaypoint(run.id, e, polyPts);
         }}
       >
         <rect

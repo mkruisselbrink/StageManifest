@@ -12,6 +12,7 @@ import {
   computeCableRunLengthBreakdown,
   computeTwoPointUnderlaySize,
   extractWssSpeakerPositions,
+  findNearestSegmentIndex,
   interpolatePolylineAtDistance,
   suggestNodeElevationFt,
 } from './geometry.js';
@@ -438,5 +439,38 @@ describe('stage-plot Festival Base inheritance & AC power verification', () => {
     expect(svg).toContain('<svg ');
     expect(svg).toContain('SL 20A');
     expect(svg).toContain('Guitar Rig');
+  });
+
+  it('finds nearest polyline segment for bend insertion and renders off-stage margins in SVG', () => {
+    const poly = [
+      { xFt: 0, yFt: 0 },
+      { xFt: 10, yFt: 0 },
+      { xFt: 10, yFt: 10 },
+    ];
+    expect(findNearestSegmentIndex(poly, { xFt: 5, yFt: 1 })).toBe(0);
+    expect(findNearestSegmentIndex(poly, { xFt: 9, yFt: 6 })).toBe(1);
+
+    const act: EventAct = {
+      id: 'act-wings',
+      eventId: 'ev-1',
+      name: 'Main Set',
+      actKind: 'act',
+      sortOrder: 0,
+      setStartAt: null,
+      setEndAt: null,
+      notes: '',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    const plot: EventStagePlot = {
+      ...createEmptyStagePlot('ev-1', act.id),
+      leftWingFt: 8,
+      rightWingFt: 6,
+      backstageDepthFt: 10,
+    };
+    const eff = resolveEffectiveStagePlot(act, plot, null);
+    const svg = renderStagePlotSvg(eff);
+    expect(svg).toContain('BACKSTAGE (10 ft)');
+    expect(svg).toContain('WING L');
+    expect(svg).toContain('WING R');
   });
 });

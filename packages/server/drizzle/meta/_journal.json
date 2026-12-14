@@ -50,6 +50,13 @@
       "when": 1797205000000,
       "tag": "0006_instance_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797280000000,
+      "tag": "0007_stage_plot_margins",
+      "breakpoints": true
     }
   ]
 }

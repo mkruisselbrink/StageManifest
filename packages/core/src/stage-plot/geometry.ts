@@ -71,6 +71,38 @@ export function computePolylineHorizontalFt(points: readonly StagePointFt[]): nu
 }
 
 /**
+ * Returns the 0-based segment index in `points` (`[start, ...waypoints, end]`)
+ * closest to `target`, which equals the insertion index into `waypoints`.
+ */
+export function findNearestSegmentIndex(
+  points: readonly StagePointFt[],
+  target: StagePointFt,
+): number {
+  if (points.length < 2) return 0;
+  let bestIdx = 0;
+  let bestDistSq = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const a = points[i]!;
+    const b = points[i + 1]!;
+    const dx = b.xFt - a.xFt;
+    const dy = b.yFt - a.yFt;
+    const lenSq = dx * dx + dy * dy;
+    const t =
+      lenSq <= 1e-9
+        ? 0
+        : Math.max(0, Math.min(1, ((target.xFt - a.xFt) * dx + (target.yFt - a.yFt) * dy) / lenSq));
+    const px = a.xFt + t * dx;
+    const py = a.yFt + t * dy;
+    const dSq = (target.xFt - px) ** 2 + (target.yFt - py) ** 2;
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      bestIdx = i;
+    }
+  }
+  return bestIdx;
+}
+
+/**
  * Interpolates the `(xFt, yFt)` point at `distanceFt` along a polyline.
  * Clamps to the start/end point if `distanceFt` is out of bounds.
  */

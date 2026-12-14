@@ -83,8 +83,13 @@ export function createWorkspaceHandlers(h: StagePlotWorkspaceHost) {
         (p) => movePlotItem(p, h.getEffective(), d.kind, d.id, d.xFt, d.yFt),
         `move:${d.kind}:${d.id}`,
       ),
-    onInsertWaypoint: (d: { runId: string; pt: StagePointFt }) =>
-      h.updateDraft((p) => mutateRunWaypoints(p, h.getEffective(), d.runId, (w) => [...w, d.pt])),
+    onInsertWaypoint: (d: { runId: string; pt: StagePointFt; index?: number }) =>
+      h.updateDraft((p) =>
+        mutateRunWaypoints(p, h.getEffective(), d.runId, (w) => {
+          const idx = d.index !== undefined ? Math.max(0, Math.min(w.length, d.index)) : w.length;
+          return [...w.slice(0, idx), d.pt, ...w.slice(idx)];
+        }),
+      ),
     onMoveWaypoint: (d: { runId: string; index: number; pt: StagePointFt }) =>
       h.updateDraft(
         (p) =>
@@ -225,7 +230,7 @@ export interface StagePlotWorkspaceProps {
     xFt: number;
     yFt: number;
   }) => void;
-  readonly onInsertWaypoint: (d: { runId: string; pt: StagePointFt }) => void;
+  readonly onInsertWaypoint: (d: { runId: string; pt: StagePointFt; index?: number }) => void;
   readonly onMoveWaypoint: (d: { runId: string; index: number; pt: StagePointFt }) => void;
   readonly onRemoveWaypoint: (d: { runId: string; index: number }) => void;
   readonly onCompleteRoute: (d: {
