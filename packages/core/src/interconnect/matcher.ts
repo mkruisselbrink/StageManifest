@@ -29,10 +29,10 @@ export function checkConnectorMating(
   return 'incompatible';
 }
 
-/** Derives a purely presentational label (`Adapter`, `Box`, `Snake`, `Cable`) from physical properties. */
+/** Derives a purely presentational label (`Adapter`, `Box`, `Stringer`, `Snake`, `Cable`) from physical properties. */
 export function deriveInterconnectKindLabel(
   spec: InterconnectSpec,
-): 'Adapter' | 'Box' | 'Snake' | 'Cable' {
+): 'Adapter' | 'Box' | 'Stringer' | 'Snake' | 'Cable' {
   const countA = spec.endA.connectors.reduce((s, c) => s + c.count, 0);
   const countB = spec.endB.connectors.reduce((s, c) => s + c.count, 0);
   const hasChassis = spec.endA.form === 'chassis' || spec.endB.form === 'chassis';
@@ -40,6 +40,7 @@ export function deriveInterconnectKindLabel(
 
   if (length === 0 && hasChassis) return 'Box';
   if (length === 0) return 'Adapter';
+  if (spec.signalTypes.includes('power-ac') && (spec.midTaps?.length ?? 0) > 0) return 'Stringer';
   if (Math.max(countA, countB) > 2 || hasChassis) return 'Snake';
   return 'Cable';
 }

@@ -67,11 +67,18 @@ export function renderMidTapsEditor(props: {
         midTaps.length > 0
           ? html`
               <div style="display:flex;flex-direction:column;gap:0.4rem;margin-top:0.45rem">
+                <div
+                  style="display:flex;gap:0.4rem;align-items:center;font-size:0.75rem;font-weight:600;color:var(--sm-text-muted)"
+                >
+                  <span style="width:72px">Offset (ft)</span>
+                  <span style="width:58px">Qty</span>
+                  <span style="flex:1;min-width:170px">Connector</span>
+                  <span style="width:28px"></span>
+                </div>
                 ${midTaps.map((tap, idx) => {
                   const conn = tap.connectors[0] ?? { connectorType: 'nema-5-15-f', count: 1 };
                   return html`
                     <div style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap">
-                      <label style="font-size:0.8rem;color:var(--sm-text-muted)">@ ft</label>
                       <input
                         class="input tabular"
                         type="number"
@@ -113,7 +120,7 @@ export function renderMidTapsEditor(props: {
                         }}
                       />
                       <select
-                        class="input"
+                        class="select"
                         style="min-width:170px;flex:1"
                         aria-label="Tap connector type"
                         .value=${conn.connectorType}

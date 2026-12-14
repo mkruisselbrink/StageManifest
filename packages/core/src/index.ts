@@ -356,8 +356,10 @@ export {
   ftToM,
   interpolatePolylineAtDistance,
   mToFt,
+  placeNonOverlappingCableLabel,
   resolveEndpointPosition,
   suggestNodeElevationFt,
+  type SvgLabelBox,
   type WssStageSpeakerPosition,
 } from './stage-plot/geometry.js';
 export { createEmptyStagePlot, resolveEffectiveStagePlot } from './stage-plot/inheritance.js';

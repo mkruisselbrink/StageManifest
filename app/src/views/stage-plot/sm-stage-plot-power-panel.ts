@@ -73,56 +73,69 @@ export function renderStagePlotPowerPanel(props: {
               track circuit load (80% amber / 100% red breaker alerts) and AC cord verification.
             </p>`
           : html`
-              <table class="power-table">
-                <thead>
-                  <tr>
-                    <th>Venue Drop</th>
-                    <th>Breaker</th>
-                    <th>Outlets</th>
-                    <th>Load</th>
-                    <th>Continuous Draw</th>
-                    <th>Downstream Gear</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${actCircuits.map((c) => {
-                    const pct = Math.min(100, Math.max(0, c.loadPercent));
-                    return html`
-                      <tr>
-                        <td>
-                          <strong>${c.label}</strong>
-                          ${
-                            c.circuitLabel
-                              ? html`<div style="font-size:0.76rem;color:var(--sm-text-muted)">
-                                  ${c.circuitLabel}
-                                </div>`
-                              : ''
-                          }
-                        </td>
-                        <td class="tabular">${c.breakerAmps}A / ${c.voltage}V</td>
-                        <td class="tabular">
-                          ${c.directUsedOutlets} / ${c.outletCount}
-                          <span style="font-size:0.75rem;color:var(--sm-text-muted)">
-                            (${connLabelById.get(c.connectorType) ?? c.connectorType})
-                          </span>
-                        </td>
-                        <td class="tabular">
-                          <span class="load-bar" aria-hidden="true">
-                            <span class="load-fill ${c.status}" style="width:${pct}%"></span>
-                          </span>
-                          <strong>${c.loadPercent.toFixed(0)}%</strong>
-                        </td>
-                        <td class="tabular">
-                          ${c.totalAmps.toFixed(1)}A · ${Math.round(c.totalWatts)}W
-                        </td>
-                        <td style="font-size:0.8rem;color:var(--sm-text-muted)">
-                          ${c.downstreamLabels.length > 0 ? c.downstreamLabels.join(', ') : '—'}
-                        </td>
-                      </tr>
-                    `;
-                  })}
-                </tbody>
-              </table>
+              <div style="overflow-x:auto">
+                <table class="power-table">
+                  <thead>
+                    <tr>
+                      <th>Venue Drop</th>
+                      <th>Breaker</th>
+                      <th>Outlets</th>
+                      <th>Load</th>
+                      <th>Continuous Draw</th>
+                      <th>Downstream Gear</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${actCircuits.map((c) => {
+                      const pct = Math.min(100, Math.max(0, c.loadPercent));
+                      return html`
+                        <tr>
+                          <td data-label="Venue Drop">
+                            <div>
+                              <strong>${c.label}</strong>
+                              ${
+                                c.circuitLabel
+                                  ? html`<div style="font-size:0.76rem;color:var(--sm-text-muted)">
+                                      ${c.circuitLabel}
+                                    </div>`
+                                  : ''
+                              }
+                            </div>
+                          </td>
+                          <td data-label="Breaker" class="tabular">
+                            ${c.breakerAmps}A / ${c.voltage}V
+                          </td>
+                          <td data-label="Outlets" class="tabular">
+                            <span>
+                              ${c.directUsedOutlets} / ${c.outletCount}
+                              <span style="font-size:0.75rem;color:var(--sm-text-muted)">
+                                (${connLabelById.get(c.connectorType) ?? c.connectorType})
+                              </span>
+                            </span>
+                          </td>
+                          <td data-label="Load" class="tabular">
+                            <span>
+                              <span class="load-bar" aria-hidden="true">
+                                <span class="load-fill ${c.status}" style="width:${pct}%"></span>
+                              </span>
+                              <strong>${c.loadPercent.toFixed(0)}%</strong>
+                            </span>
+                          </td>
+                          <td data-label="Continuous Draw" class="tabular">
+                            ${c.totalAmps.toFixed(1)}A · ${Math.round(c.totalWatts)}W
+                          </td>
+                          <td
+                            data-label="Downstream Gear"
+                            style="font-size:0.8rem;color:var(--sm-text-muted)"
+                          >
+                            ${c.downstreamLabels.length > 0 ? c.downstreamLabels.join(', ') : '—'}
+                          </td>
+                        </tr>
+                      `;
+                    })}
+                  </tbody>
+                </table>
+              </div>
             `
       }
       ${

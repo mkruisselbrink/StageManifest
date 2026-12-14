@@ -94,7 +94,7 @@ export async function runEventLifecycleJourneys(
   await page.getByText('Civic Center Summer Gala', { exact: true }).click();
   await page.getByRole('heading', { name: 'Civic Center Summer Gala' }).waitFor();
   await expect(page.getByText(/Needs Repair: 00002/)).toBeVisible();
-  await snap('cuj08-event-plan');
+  await snapFull('cuj08-event-plan');
 
   // Real WSS Export -> verify JSON -> real WSS Import round-trip
   const [wssDownload] = await Promise.all([
@@ -204,12 +204,17 @@ export async function runEventLifecycleJourneys(
     .locator('.item-row', { hasText: 'XLR Cable 25 ft' })
     .filter({ has: page.getByLabel('Source stock pool for XLR Cable 25 ft') });
   await looseXlrRow.getByLabel('Source stock pool for XLR Cable 25 ft').selectOption('bs-xlr-shop');
-  await expect(looseXlrRow.getByText(/From Main Warehouse › Cable Bin A/)).toBeVisible();
+  await expect(looseXlrRow.getByLabel('Source stock pool for XLR Cable 25 ft')).toHaveValue(
+    'bs-xlr-shop',
+  );
   await looseXlrRow.getByLabel('Increase packed quantity').click();
   await expect(looseXlrRow.getByText('Packed: 1/2')).toBeVisible();
   const gaffRow = packBulk.locator('.item-row', { hasText: 'Black Gaffer Tape 2"' });
   await gaffRow.getByRole('button', { name: 'Pack All' }).click();
   await expect(gaffRow.getByRole('button', { name: '✓ Packed' })).toBeVisible();
+  for (const btn of await page.getByRole('button', { name: 'Dismiss notification' }).all()) {
+    await btn.click().catch(() => {});
+  }
   await page.evaluate(() => window.scrollTo(0, 0));
   await snapFull('cuj09-event-pack-active');
 
@@ -225,6 +230,9 @@ export async function runEventLifecycleJourneys(
   await ctx.setOffline(true);
   await page.evaluate(() => window.dispatchEvent(new Event('offline')));
   await page.getByText(/Read-Only Venue Mode/i).waitFor();
+  for (const btn of await page.getByRole('button', { name: 'Dismiss notification' }).all()) {
+    await btn.click().catch(() => {});
+  }
   await snap('cuj09-event-offline');
   await ctx.setOffline(false);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));

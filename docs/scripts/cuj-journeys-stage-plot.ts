@@ -339,8 +339,8 @@ function seedStagePlotFixtures(db: DatabaseAdapter): void {
         fromEndpoint: { kind: 'node', id: 'sp-dx168' },
         toEndpoint: { kind: 'node', id: 'sp-foh' },
         waypoints: [
-          { xFt: 1.2, yFt: 7 },
-          { xFt: 1.2, yFt: 28 },
+          { xFt: 0.9, yFt: 7 },
+          { xFt: 0.9, yFt: 28 },
         ],
         verticalExtraFt: 0,
         slackPercent: 10,
@@ -461,7 +461,7 @@ function seedStagePlotFixtures(db: DatabaseAdapter): void {
 
 /** Executes CUJ-14 Stage Plot, AC Power Schedule, Advancing Packet Print & Dark Mode checks. */
 export async function runStagePlotJourneys(c: CujRunnerContext): Promise<void> {
-  const { page, baseUrl, db, snapFull } = c;
+  const { page, baseUrl, db, snap, snapFull } = c;
   seedStagePlotFixtures(db);
 
   // Sign back in as Admin and reset persisted Theme to Light Mode (CUJ-13 ends in Crew + Dark Mode)
@@ -498,9 +498,54 @@ export async function runStagePlotJourneys(c: CujRunnerContext): Promise<void> {
   await expect(spTab.locator('sm-stage-plot-inspector').getByText(/Too short/)).toBeVisible();
   await snapFull('cuj14-stage-plot-run-inspector');
 
-  // Open Advancing Packet print modal and capture US Letter Portrait @media print preview
+  // Click a Venue Power Drop to verify the Power Drop inspector (voltage, breaker, NEMA receptacles)
+  await spTab
+    .locator('sm-stage-plot-canvas')
+    .getByText(/SR 20A/)
+    .click();
+  await expect(
+    spTab.locator('sm-stage-plot-inspector').getByText('Venue Power Drop'),
+  ).toBeVisible();
+  await expect(spTab.locator('sm-stage-plot-inspector').getByLabel('Breaker (A)')).toHaveValue(
+    '20',
+  );
+  await snapFull('cuj14-stage-plot-drop-inspector');
+
+  // Verify Festival Base inheritance on a non-base Act + interactive Place from Patch List + Save Stage Plot
+  const actSelect = spTab.locator('#sp-act');
+  const actOptions = await actSelect
+    .locator('option')
+    .evaluateAll((opts) =>
+      opts.map((o) => ({ value: (o as HTMLOptionElement).value, text: o.textContent ?? '' })),
+    );
+  const nonBaseAct = actOptions.find((o) => !o.text.includes('★'));
+  const baseActOpt = actOptions.find((o) => o.text.includes('★'));
+  if (nonBaseAct && baseActOpt) {
+    await actSelect.selectOption(nonBaseAct.value);
+    await expect(
+      spTab.locator('sm-stage-plot-canvas').getByText('Main L', { exact: true }),
+    ).toBeVisible();
+    await spTab
+      .locator('sm-stage-plot-inspector')
+      .getByRole('button', { name: 'Back to palette' })
+      .click()
+      .catch(() => {});
+    const placeBtn = spTab
+      .locator('sm-stage-plot-inspector')
+      .getByRole('button', { name: 'Place' })
+      .first();
+    if (await placeBtn.isVisible()) {
+      await placeBtn.click();
+      await spTab.getByRole('button', { name: 'Save Stage Plot' }).click();
+      await expect(page.getByText('Stage plot saved')).toBeVisible();
+    }
+    await actSelect.selectOption(baseActOpt.value);
+  }
+
+  // Open Advancing Packet print modal, capture modal, then capture US Letter Portrait @media print preview
   await page.getByRole('button', { name: 'Advancing Packet', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Print Advancing Packet' })).toBeVisible();
+  await snap('cuj14-advancing-modal');
   await page.evaluate(() => {
     window.print = () => {};
   });
@@ -512,6 +557,16 @@ export async function runStagePlotJourneys(c: CujRunnerContext): Promise<void> {
   await page.emulateMedia({ media: 'screen' });
   await page.setViewportSize({ width: 1440, height: 900 });
 
+  // Verify responsive Mobile (390×844) Stage Plot & horizontally scrollable AC Power table
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(spTab.getByText('AC Power Schedule & Cable Verification')).toBeVisible();
+  const hasHorizontalOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth + 2,
+  );
+  expect(hasHorizontalOverflow).toBe(false);
+  await snapFull('cuj14-stage-plot-mobile');
+  await page.setViewportSize({ width: 1440, height: 900 });
+
   // Verify Dark Mode contrast on Stage Plot canvas
   await page.getByLabel('Primary navigation').getByRole('button', { name: 'Settings' }).click();
   await page.getByLabel('Theme').selectOption('dark');
@@ -521,4 +576,13 @@ export async function runStagePlotJourneys(c: CujRunnerContext): Promise<void> {
   await snapFull('cuj14-stage-plot-dark');
   await page.getByLabel('Primary navigation').getByRole('button', { name: 'Settings' }).click();
   await page.getByLabel('Theme').selectOption('light');
+
+  // Verify Multi-Tap Stringer interconnect editor & gated AC Electrical Ratings card on an AC power model
+  await page.goto(`${baseUrl}/models/mod-stringer-50?tab=specs&edit=1`);
+  await page.getByRole('heading', { name: '50ft 5-Tap Stage Stringer' }).waitFor();
+  await expect(page.getByText('AC Power Outlet (cap 5)')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'AC Electrical Ratings' })).toBeVisible();
+  await expect(page.getByText('5 AC outlets (from ports/ends)')).toBeVisible();
+  await expect(page.getByLabel('Max Pass-Through / Strip (A)')).toHaveValue('15');
+  await snapFull('cuj14-stringer-ac-editor');
 }

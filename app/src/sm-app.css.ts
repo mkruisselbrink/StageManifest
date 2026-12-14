@@ -16,6 +16,10 @@ export const appShellStyles = css`
     grid-template-columns: 235px 1fr;
   }
   .sidebar {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    overflow-y: auto;
     background: var(--sm-surface);
     border-right: 1px solid var(--sm-border);
     padding: 0.9rem 0.7rem;

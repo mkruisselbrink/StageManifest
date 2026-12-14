@@ -297,6 +297,9 @@ export class SmEventStagePlotTab extends LitElement {
     const actRunsVer = (this.stagePlotsData?.verification.runs ?? []).filter(
       (r) => r.actId === activeAct.id,
     );
+    const actCircuits = (this.stagePlotsData?.verification.circuits ?? []).filter(
+      (c) => c.actId === activeAct.id,
+    );
 
     return html`
       ${renderStagePlotToolbar({
@@ -345,6 +348,7 @@ export class SmEventStagePlotTab extends LitElement {
         <sm-stage-plot-canvas
           .effective=${eff}
           .runVerifications=${actRunsVer}
+          .circuits=${actCircuits}
           .selection=${this.selection}
           .routeMode=${this.routeMode}
           ?canEdit=${this.canEdit}

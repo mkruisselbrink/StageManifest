@@ -110,7 +110,7 @@ export class SmModelReadonlyOverview extends LitElement {
                 this.canEdit
                   ? html`
                       <div>
-                        <div class="kv-label">Default Replacement Cost</div>
+                        <div class="kv-label">Replacement Cost</div>
                         <div class="kv-val tabular">
                           ${
                             m.defaultReplacementCostCents !== null

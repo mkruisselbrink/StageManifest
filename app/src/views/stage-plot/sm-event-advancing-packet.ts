@@ -65,12 +65,15 @@ export class SmEventAdvancingPacket extends LitElement {
       }
       .packet-header h1 {
         margin: 0;
-        font-size: 1.2rem;
+        font-size: 1.05rem;
+        line-height: 1.25;
       }
       .packet-meta {
-        font-size: 0.8rem;
+        font-size: 0.78rem;
         color: #475569;
         text-align: right;
+        white-space: nowrap;
+        flex-shrink: 0;
       }
       .svg-frame {
         border: 1px solid #cbd5e1;
@@ -172,12 +175,14 @@ export class SmEventAdvancingPacket extends LitElement {
                     ${this.event.name} — Stage Plot${targetPlot ? ` (${targetPlot.actName})` : ''}
                   </h1>
                   <div class="packet-meta">
-                    ${formatDateRange(
-                      this.event.startAt,
-                      this.event.endAt,
-                      this.state?.instanceTimezone ?? 'UTC',
-                    )}
-                    ${this.event.venue ? ` · ${this.event.venue}` : ''}
+                    <div>
+                      ${formatDateRange(
+                        this.event.startAt,
+                        this.event.endAt,
+                        this.state?.instanceTimezone ?? 'UTC',
+                      )}
+                    </div>
+                    ${this.event.venue ? html`<div>${this.event.venue}</div>` : ''}
                   </div>
                 </div>
 
@@ -185,7 +190,9 @@ export class SmEventAdvancingPacket extends LitElement {
                   this.includeStagePlot && targetPlot
                     ? html`
                         <div class="svg-frame">
-                          ${unsafeHTML(renderStagePlotSvg(targetPlot, { runVerifications: runs }))}
+                          ${unsafeHTML(
+                            renderStagePlotSvg(targetPlot, { runVerifications: runs, circuits }),
+                          )}
                         </div>
                       `
                     : ''

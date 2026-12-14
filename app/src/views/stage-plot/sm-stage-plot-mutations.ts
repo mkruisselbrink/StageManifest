@@ -221,6 +221,18 @@ export function movePlotItem(
       },
     };
   }
+  const dropExists = plot.powerDrops.items.some((d) => d.id === id);
+  if (!dropExists) {
+    const base = effective?.powerDrops.find((d) => d.id === id);
+    if (!base) return plot;
+    return {
+      ...plot,
+      powerDrops: {
+        schemaVersion: JSON_SCHEMA_VERSION,
+        items: [...plot.powerDrops.items, { ...base, xFt, yFt }],
+      },
+    };
+  }
   return {
     ...plot,
     powerDrops: {

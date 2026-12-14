@@ -68,7 +68,7 @@ export const stagePlotStyles = css`
     justify-content: space-between;
     gap: 0.4rem;
     padding: 0.45rem 0.7rem;
-    border-bottom: 1px solid var(--sm-border);
+    border-top: 1px solid var(--sm-border);
     background: var(--sm-surface-2);
     font-size: 0.82rem;
   }
@@ -93,7 +93,8 @@ export const stagePlotStyles = css`
   .stage-node.dragging {
     cursor: grabbing;
   }
-  .stage-node:focus-visible {
+  .stage-node:focus-visible,
+  .stage-interactive:focus-visible {
     outline: 2px solid var(--sm-accent);
   }
   .inspector {
@@ -211,6 +212,58 @@ export const stagePlotStyles = css`
     text-transform: uppercase;
     letter-spacing: 0.03em;
     color: var(--sm-text-muted);
+  }
+  .field-sm select {
+    appearance: none;
+    padding-right: 1.85rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='none' stroke='%2364748b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.55rem center;
+    background-size: 12px 12px;
+  }
+  @media (max-width: 640px) {
+    .power-table thead {
+      display: none;
+    }
+    .power-table,
+    .power-table tbody,
+    .power-table tr,
+    .power-table td {
+      display: block;
+      width: 100%;
+    }
+    .power-table tr {
+      border: 1px solid var(--sm-border);
+      border-radius: 6px;
+      padding: 0.45rem 0.6rem;
+      margin-bottom: 0.55rem;
+      background: var(--sm-surface-2);
+    }
+    .power-table tr:last-child {
+      margin-bottom: 0;
+    }
+    .power-table tbody tr td {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.6rem;
+      padding: 0.22rem 0;
+      border-bottom: 1px solid color-mix(in srgb, var(--sm-border) 55%, transparent);
+      text-align: right;
+    }
+    .power-table tbody tr td:last-child {
+      border-bottom: none;
+    }
+    .power-table td::before {
+      content: attr(data-label);
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--sm-text-muted);
+      text-align: left;
+      flex-shrink: 0;
+    }
   }
   .load-bar {
     width: 96px;

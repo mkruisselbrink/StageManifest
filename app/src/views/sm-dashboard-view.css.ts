@@ -16,6 +16,7 @@ export const dashboardViewStyles = css`
   .kpi-card {
     display: flex;
     flex-direction: column;
+    justify-content: space-between;
     gap: 0.25rem;
     cursor: pointer;
     text-align: left;

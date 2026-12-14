@@ -36,7 +36,7 @@ import { loadCatalogGraph } from '../http/mappers.js';
 import { HttpError, type AppHono } from '../http/router.js';
 import { ImportWssStagePlotSchema, UpsertStagePlotSchema } from '../http/schemas-stage-plot.js';
 import { readValidatedJsonBody } from '../http/validation.js';
-import { assertEventPlanMutable } from './event-assignment-guards.js';
+import { assertEventPatchMutable } from './event-assignment-guards.js';
 import { loadEventStagePlotsWithVerification } from './event-stage-plot-loader.js';
 
 /** Registers `/api/events/:id/stage-plots` and per-act Stage Plot endpoints. */
@@ -68,7 +68,7 @@ export function registerEventStagePlotRoutes(app: AppHono): void {
     const actId = c.req.param('actId');
     const event = db.orm.select().from(events).where(eq(events.id, eventId)).get();
     if (!event) throw new HttpError(404, 'not_found', 'Event not found.');
-    assertEventPlanMutable(event);
+    assertEventPatchMutable(event);
 
     const act = db.orm
       .select()
@@ -228,7 +228,7 @@ export function registerEventStagePlotRoutes(app: AppHono): void {
     const actId = c.req.param('actId');
     const event = db.orm.select().from(events).where(eq(events.id, eventId)).get();
     if (!event) throw new HttpError(404, 'not_found', 'Event not found.');
-    assertEventPlanMutable(event);
+    assertEventPatchMutable(event);
 
     db.orm
       .delete(eventStagePlots)
@@ -244,7 +244,7 @@ export function registerEventStagePlotRoutes(app: AppHono): void {
     const actId = c.req.param('actId');
     const event = db.orm.select().from(events).where(eq(events.id, eventId)).get();
     if (!event) throw new HttpError(404, 'not_found', 'Event not found.');
-    assertEventPlanMutable(event);
+    assertEventPatchMutable(event);
 
     const act = db.orm
       .select()

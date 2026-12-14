@@ -7,13 +7,14 @@
  */
 
 import {
-  computePolylineHorizontalFt,
   formatStageDistance,
-  interpolatePolylineAtDistance,
+  placeNonOverlappingCableLabel,
   resolveEndpointPosition,
+  type SvgLabelBox,
 } from './geometry.js';
 import type {
   EffectiveStagePlot,
+  PowerCircuitSummary,
   StagePlotCableRunVerification,
   StagePlotNodeKind,
   StagePointFt,
@@ -36,9 +37,9 @@ function nodeFill(kind: StagePlotNodeKind): string {
     case 'speaker':
       return '#f5f3ff';
     case 'device':
-      return '#fef3c7';
+      return '#f0fdfa';
     case 'power_distro':
-      return '#fef2f2';
+      return '#ecfdf5';
     default:
       return '#f1f5f9';
   }
@@ -53,9 +54,9 @@ function nodeStroke(kind: StagePlotNodeKind): string {
     case 'speaker':
       return '#7c3aed';
     case 'device':
-      return '#d97706';
+      return '#0f766e';
     case 'power_distro':
-      return '#dc2626';
+      return '#047857';
     default:
       return '#64748b';
   }
@@ -68,6 +69,7 @@ export interface RenderStagePlotSvgOptions {
   readonly showPowerRuns?: boolean;
   readonly showGrid?: boolean;
   readonly runVerifications?: readonly StagePlotCableRunVerification[];
+  readonly circuits?: readonly PowerCircuitSummary[];
 }
 
 /** Renders an `EffectiveStagePlot` into a standalone, print-safe SVG string. */
@@ -140,13 +142,38 @@ export function renderStagePlotSvg(
     `<text x="${pad + stageW / 2}" y="${pad - 12}" text-anchor="middle" font-size="11" fill="#334155" font-weight="700">UPSTAGE — ${esc(formatStageDistance(effective.plot.widthFt, effective.plot.displayUnit))} × ${esc(formatStageDistance(effective.plot.depthFt, effective.plot.displayUnit))}</text>`,
   );
   lines.push(
-    `<text x="${pad + 8}" y="${pad + stageH - 8}" font-size="10" fill="#64748b" font-weight="600">STAGE LEFT</text>`,
+    `<text x="${pad + 34}" y="${pad + stageH + 16}" font-size="10" fill="#64748b" font-weight="600" stroke="#f8fafc" stroke-width="3" paint-order="stroke">STAGE LEFT</text>`,
   );
   lines.push(
-    `<text x="${pad + stageW - 8}" y="${pad + stageH - 8}" text-anchor="end" font-size="10" fill="#64748b" font-weight="600">STAGE RIGHT</text>`,
+    `<text x="${pad + stageW - 8}" y="${pad + stageH + 16}" text-anchor="end" font-size="10" fill="#64748b" font-weight="600">STAGE RIGHT</text>`,
   );
 
-  // Cable runs (strokes first, labels collected for top layer)
+  // Seed occupied bounding boxes with stage nodes & venue power drops so cable labels avoid them
+  const occupied: SvgLabelBox[] = [];
+  if (showStage) {
+    for (const node of effective.nodes) {
+      const cx = sx(node.xFt);
+      const cy = sy(node.yFt);
+      const nw = Math.max(30, node.widthFt * scale, node.label.length * 6.5 + 18);
+      const nh = Math.max(22, node.depthFt * scale);
+      occupied.push({
+        x: cx - nw / 2,
+        y: cy - nh / 2,
+        w: nw,
+        h: nh + (node.elevationFt > 0 ? 12 : 0),
+      });
+    }
+  }
+  if (showPower) {
+    for (const drop of effective.powerDrops) {
+      const cx = sx(drop.xFt);
+      const cy = sy(drop.yFt);
+      occupied.push({ x: cx - 24, y: cy - 14, w: 48, h: 42 });
+    }
+  }
+  const circuitByDropId = new Map((options.circuits ?? []).map((c) => [c.powerDropId, c]));
+
+  // Cable runs (strokes first, non-overlapping labels collected for top layer)
   const runLabelSvg: string[] = [];
   for (const run of effective.cableRuns) {
     if (run.kind === 'signal' && !showSignal) continue;
@@ -169,16 +196,22 @@ export function renderStagePlotSvg(
     lines.push(
       `<polyline points="${pts}" fill="none" stroke="${stroke}" stroke-width="2.2"${dash} stroke-linecap="round" stroke-linejoin="round" />`,
     );
-    const midPt = interpolatePolylineAtDistance(polyPts, computePolylineHorizontalFt(polyPts) / 2);
-    const midX = sx(midPt.xFt);
-    const midY = sy(midPt.yFt) - 6;
     const lenLabel = ver ? `${ver.length.roundedUpFt}ft` : '';
     const text = [run.label, lenLabel].filter(Boolean).join(' · ');
     if (text) {
       const pillW = Math.round(text.length * 5.6 + 12);
       const pillH = 15;
+      const placed = placeNonOverlappingCableLabel({
+        polylineFt: polyPts,
+        pillWidthPx: pillW,
+        pillHeightPx: pillH,
+        sx,
+        sy,
+        occupied,
+      });
+      occupied.push(placed.box);
       runLabelSvg.push(
-        `<g><rect x="${(midX - pillW / 2).toFixed(1)}" y="${(midY - pillH + 3).toFixed(1)}" width="${pillW}" height="${pillH}" rx="4" fill="#ffffff" stroke="${stroke}" stroke-width="0.9" /><text x="${midX}" y="${midY - 1}" text-anchor="middle" font-size="8.8" font-weight="700" fill="${stroke}">${esc(text)}</text></g>`,
+        `<g><rect x="${placed.box.x.toFixed(1)}" y="${placed.box.y.toFixed(1)}" width="${pillW}" height="${pillH}" rx="4" fill="#ffffff" stroke="${stroke}" stroke-width="0.9" /><text x="${placed.cx}" y="${placed.cy - 1}" text-anchor="middle" font-size="8.8" font-weight="700" fill="${stroke}">${esc(text)}</text></g>`,
       );
     }
     if (ver) {
@@ -190,22 +223,45 @@ export function renderStagePlotSvg(
     }
   }
 
-  // Venue Power Drops
+  // Venue Power Drops (colored by live circuit status)
   if (showPower) {
     for (const drop of effective.powerDrops) {
       const cx = sx(drop.xFt);
       const cy = sy(drop.yFt);
-      const dropText = drop.label.includes(`${drop.breakerAmps}A`)
+      const baseLabel = drop.label.includes(`${drop.breakerAmps}A`)
         ? drop.label
         : `${drop.label} (${drop.breakerAmps}A)`;
+      const cStatus = circuitByDropId.get(drop.id)?.status ?? 'ok';
+      const dropText =
+        cStatus === 'overload_100pct'
+          ? `${baseLabel} ✕`
+          : cStatus === 'warning_80pct'
+            ? `${baseLabel} ⚠`
+            : baseLabel;
+      const dStroke =
+        cStatus === 'overload_100pct'
+          ? '#dc2626'
+          : cStatus === 'warning_80pct'
+            ? '#d97706'
+            : '#047857';
+      const dFill =
+        cStatus === 'overload_100pct'
+          ? '#fef2f2'
+          : cStatus === 'warning_80pct'
+            ? '#fffbeb'
+            : '#ecfdf5';
+      const pillW = Math.round(dropText.length * 5.8 + 10);
       lines.push(
-        `<polygon points="${cx},${cy - 11} ${cx + 11},${cy} ${cx},${cy + 11} ${cx - 11},${cy}" fill="#fff7ed" stroke="#dc2626" stroke-width="2" />`,
+        `<polygon points="${cx},${cy - 11} ${cx + 11},${cy} ${cx},${cy + 11} ${cx - 11},${cy}" fill="${dFill}" stroke="${dStroke}" stroke-width="2" />`,
       );
       lines.push(
-        `<text x="${cx}" y="${cy + 3.5}" text-anchor="middle" font-size="10" font-weight="700" fill="#dc2626">⚡</text>`,
+        `<text x="${cx}" y="${cy + 3.5}" text-anchor="middle" font-size="10" font-weight="700" fill="${dStroke}">⚡</text>`,
       );
       lines.push(
-        `<text x="${cx}" y="${cy + 23}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#991b1b" stroke="#ffffff" stroke-width="3" paint-order="stroke">${esc(dropText)}</text>`,
+        `<rect x="${(cx - pillW / 2).toFixed(1)}" y="${(cy + 14).toFixed(1)}" width="${pillW}" height="14" rx="3" fill="#ffffff" stroke="${dStroke}" stroke-width="0.75" />`,
+      );
+      lines.push(
+        `<text x="${cx}" y="${cy + 24}" text-anchor="middle" font-size="9" font-weight="700" fill="${dStroke}">${esc(dropText)}</text>`,
       );
     }
   }

@@ -11,6 +11,7 @@
 import {
   formatStageDistance,
   type EffectiveStagePlot,
+  type PowerCircuitSummary,
   type StageCableRunStartEndpoint,
   type StagePlotCableRunVerification,
   type StagePointFt,
@@ -18,8 +19,11 @@ import {
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement, svg } from 'lit';
 import {
+  buildOccupiedLabelBoxes,
+  formatPowerDropCanvasLabel,
   humanNodeKind,
   nodeColors,
+  powerDropColors,
   renderCanvasBanners,
   renderCanvasLegend,
   renderStageOrientationLabels,
@@ -49,6 +53,7 @@ export class SmStagePlotCanvas extends LitElement {
   public static override properties = {
     effective: { attribute: false },
     runVerifications: { attribute: false },
+    circuits: { attribute: false },
     selection: { attribute: false },
     routeMode: { attribute: false },
     canEdit: { type: Boolean },
@@ -67,6 +72,7 @@ export class SmStagePlotCanvas extends LitElement {
 
   public effective: EffectiveStagePlot | null = null;
   public runVerifications: readonly StagePlotCableRunVerification[] = [];
+  public circuits: readonly PowerCircuitSummary[] = [];
   public selection: StagePlotSelection = null;
   public routeMode: StagePlotRouteMode | null = null;
   public canEdit = false;
@@ -263,6 +269,15 @@ export class SmStagePlotCanvas extends LitElement {
       }
     }
 
+    const occupiedBoxes = buildOccupiedLabelBoxes(visibleNodes, visibleDrops, {
+      showStage: this.showStage,
+      showPower: this.showPower,
+      scale: this.scale,
+      sx,
+      sy,
+    });
+    const circuitByDropId = new Map(this.circuits.map((c) => [c.powerDropId, c]));
+
     const runProps = {
       runs: visibleRuns,
       nodesById,
@@ -275,6 +290,7 @@ export class SmStagePlotCanvas extends LitElement {
       canEdit: this.canEdit,
       sx,
       sy,
+      occupiedBoxes,
       onSelectRun: (runId: string) => this.emitSelect({ kind: 'run', id: runId }),
       onStartTapRoute: (runId: string, tapIndex: number, label: string) => {
         this.dispatchEvent(
@@ -415,9 +431,9 @@ export class SmStagePlotCanvas extends LitElement {
                     const cy = sy(drop.yFt);
                     const isSel =
                       this.selection?.kind === 'power_drop' && this.selection.id === drop.id;
-                    const dropText = drop.label.includes(`${drop.breakerAmps}A`)
-                      ? drop.label
-                      : `${drop.label} (${drop.breakerAmps}A)`;
+                    const cStatus = circuitByDropId.get(drop.id)?.status ?? 'ok';
+                    const { label: dropText, pillW } = formatPowerDropCanvasLabel(drop, cStatus);
+                    const { fill: dFill, stroke: dStroke } = powerDropColors(cStatus);
                     return svg`
                     <g
                       class="stage-node ${this.draggingId === drop.id ? 'dragging' : ''}"
@@ -433,26 +449,10 @@ export class SmStagePlotCanvas extends LitElement {
                         this.handleItemKeydown(e, 'power_drop', drop.id, drop.xFt, drop.yFt)}
                       @click=${(e: MouseEvent) => e.stopPropagation()}
                     >
-                      <polygon
-                        points="${cx},${cy - 12} ${cx + 12},${cy} ${cx},${cy + 12} ${cx - 12},${cy}"
-                        fill="light-dark(#fff7ed, #431407)"
-                        stroke=${isSel ? '#2563eb' : '#dc2626'}
-                        stroke-width=${isSel ? 3 : 2}
-                      />
-                      <text x=${cx} y=${cy + 4} text-anchor="middle" font-size="11" font-weight="700" fill="#dc2626">⚡</text>
-                      <text
-                        x=${cx}
-                        y=${cy + 24}
-                        text-anchor="middle"
-                        font-size="9.5"
-                        font-weight="700"
-                        fill="light-dark(#991b1b, #fca5a5)"
-                        stroke="light-dark(#ffffff, #0b1220)"
-                        stroke-width="3"
-                        paint-order="stroke"
-                      >
-                        ${dropText}
-                      </text>
+                      <polygon points="${cx},${cy - 12} ${cx + 12},${cy} ${cx},${cy + 12} ${cx - 12},${cy}" fill=${dFill} stroke=${isSel ? 'light-dark(#2563eb, #60a5fa)' : dStroke} stroke-width=${isSel ? 3 : 2} />
+                      <text x=${cx} y=${cy + 4} text-anchor="middle" font-size="11" font-weight="700" fill=${dStroke}>⚡</text>
+                      <rect x=${cx - pillW / 2} y=${cy + 14} width=${pillW} height="15" rx="3.5" fill="light-dark(#ffffff, #0b1220)" stroke=${dStroke} stroke-width="0.8" />
+                      <text x=${cx} y=${cy + 24.5} text-anchor="middle" font-size="9" font-weight="700" fill=${dStroke}>${dropText}</text>
                     </g>
                   `;
                   })

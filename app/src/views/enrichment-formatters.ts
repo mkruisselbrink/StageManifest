@@ -45,7 +45,7 @@ export function humanFieldPath(path: string): string {
     .replace(/^specs\./, '')
     .replace(/([A-Z])/g, ' $1')
     .replace(/[_.-]+/g, ' ')
-    .replace(/^\w/, (c) => c.toUpperCase());
+    .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 /** Formats a versioned list (or array) of `ModelPort` items into one readable line per port bank. */

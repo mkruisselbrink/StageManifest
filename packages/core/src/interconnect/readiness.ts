@@ -88,9 +88,12 @@ export function deriveInterconnectCapabilities(
     }
   }
 
-  // 2. Power strips / quad boxes (flying mains plug -> chassis NEMA 5-15R outlets)
+  // 2. Power strips / quad boxes / multi-tap stringers (flying mains plug -> chassis/tap NEMA 5-15R outlets)
   if (allowsAnySignal(spec, ['power-ac'])) {
     let outlets = 0;
+    const hasFlyingPlug =
+      (spec.endA.form === 'flying' && countMatching(spec.endA, AC_PLUG) > 0) ||
+      (spec.endB.form === 'flying' && countMatching(spec.endB, AC_PLUG) > 0);
     if (
       spec.endA.form === 'flying' &&
       spec.endB.form === 'chassis' &&
@@ -103,6 +106,13 @@ export function deriveInterconnectCapabilities(
       countMatching(spec.endB, AC_PLUG) > 0
     ) {
       outlets = countMatching(spec.endA, AC_OUTLET);
+    }
+    if (hasFlyingPlug && spec.midTaps && spec.midTaps.length > 0) {
+      for (const tap of spec.midTaps) {
+        for (const c of tap.connectors) {
+          if (c.count > 0 && AC_OUTLET.has(c.connectorType)) outlets += c.count;
+        }
+      }
     }
     add('power-outlet', outlets);
   }

@@ -25,6 +25,7 @@ import {
 } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
+import { formatEventStatus } from '../formatters.js';
 import './sm-event-pack-bulk.js';
 import './sm-event-pack-modals.js';
 import type { PendingPackOverride } from './sm-event-pack-modals.js';
@@ -102,7 +103,7 @@ export class SmEventPackTab extends LitElement {
       this.confirmCancelEvent = false;
       await this.store.refreshAll();
       this.emitRefresh();
-      this.emitToast(`Event moved to ${targetStatus.replace('_', ' ')}`, 'success');
+      this.emitToast(`Event moved to ${formatEventStatus(targetStatus)}`, 'success');
     } catch (err) {
       if (err instanceof ApiError && err.status === 409 && err.code === 'confirmation_required') {
         const details = err.details as { incompleteItems?: IncompleteCheckoffItem[] } | undefined;
@@ -356,7 +357,7 @@ export class SmEventPackTab extends LitElement {
                             <sm-tag-scanner-input
                               placeholder=${
                                 canPack
-                                  ? 'Scan barcode or enter asset tag to pack…'
+                                  ? 'Scan barcode or tag to pack…'
                                   : 'Scan barcode or enter asset tag to return…'
                               }
                               button-label=${canPack ? 'Pack Tag' : 'Return Tag'}

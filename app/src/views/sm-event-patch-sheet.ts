@@ -117,11 +117,14 @@ export class SmEventPatchSheet extends LitElement {
                         ? html`<div class="route-line">${cell.route}</div>`
                         : ''
                     }
-                    ${
-                      cell.changes.length > 0
-                        ? html`<div class="sub">[${cell.changes.join(', ')}]</div>`
-                        : ''
-                    }
+                    ${(() => {
+                      const visibleChanges = cell.changes.filter(
+                        (ch) => !(isUnused && ch.toLowerCase() === 'unused'),
+                      );
+                      return visibleChanges.length > 0
+                        ? html`<div class="sub">[${visibleChanges.join(', ')}]</div>`
+                        : '';
+                    })()}
                   </td>`;
                 })}
               </tr>

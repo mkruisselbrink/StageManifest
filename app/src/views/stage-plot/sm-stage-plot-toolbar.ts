@@ -40,17 +40,20 @@ export function renderStagePlotToolbar(p: {
         </label>
         <select
           id="sp-act"
-          class="input"
-          style="width:auto;min-width:150px;padding:0.28rem 1.65rem 0.28rem 0.5rem;font-size:0.82rem;height:30px"
+          class="select"
+          style="width:auto;min-width:150px;padding:0.28rem 1.85rem 0.28rem 0.5rem;font-size:0.82rem;height:30px"
           .value=${p.activeAct.id}
           @change=${(e: Event) => p.onSelectAct((e.target as HTMLSelectElement).value)}
         >
-          ${p.acts.map(
-            (a) =>
-              html`<option value=${a.id} ?selected=${a.id === p.activeAct.id}>
-                ${a.actKind === 'festival_base' ? `★ ${a.name} (Base)` : a.name}
-              </option>`,
-          )}
+          ${p.acts.map((a) => {
+            const label =
+              a.actKind === 'festival_base'
+                ? `★ ${a.name}${/\bbase\b/i.test(a.name) ? '' : ' (Base)'}`
+                : a.name;
+            return html`<option value=${a.id} ?selected=${a.id === p.activeAct.id}>
+              ${label}
+            </option>`;
+          })}
         </select>
 
         <button type="button" class="btn btn-sm" @click=${p.onToggleUnit}>

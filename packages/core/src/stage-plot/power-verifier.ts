@@ -76,6 +76,12 @@ export function extractModelPowerProfile(model: ItemModel): ModelPowerProfile {
     }
     if (ic.midTaps && ic.midTaps.length > 0) {
       midTaps = ic.midTaps;
+      for (const tap of ic.midTaps) {
+        for (const c of tap.connectors) {
+          if (!outletConnectors.includes(c.connectorType)) outletConnectors.push(c.connectorType);
+          outletCount += Math.max(1, c.count);
+        }
+      }
     }
   }
 

@@ -195,6 +195,17 @@ function formatMatchStatus(ver: StagePlotCableRunVerification): string {
   }
 }
 
+function formatCordOwnerLabel(owner: StageCableCordOwner): string {
+  switch (owner) {
+    case 'built_in':
+      return 'built-in';
+    case 'ours':
+      return 'our';
+    default:
+      return owner;
+  }
+}
+
 /** Renders the Signal / AC Power Cable Run inspector section. */
 export function renderRunEditorForm(props: {
   readonly run: StageCableRun;
@@ -226,10 +237,10 @@ export function renderRunEditorForm(props: {
               <div class="breakdown-box">
                 <div>
                   <strong>Total: ${ver.length.roundedUpFt} ft</strong>
-                  <span style="white-space:nowrap">
-                    (${ver.length.horizontalFt.toFixed(1)}h +
-                    ${(ver.length.verticalEndpointFt + ver.length.verticalExtraFt).toFixed(1)}v +
-                    ${ver.length.slackFt.toFixed(1)}s)
+                  <span>
+                    (${ver.length.horizontalFt.toFixed(1)} horiz +
+                    ${(ver.length.verticalEndpointFt + ver.length.verticalExtraFt).toFixed(1)}
+                    elev/vert + ${ver.length.slackFt.toFixed(1)} slack)
                   </span>
                 </div>
                 ${
@@ -250,7 +261,9 @@ export function renderRunEditorForm(props: {
                             ${formatMatchStatus(ver)}
                           </strong>
                         </div>`
-                      : html`<div>Excluded from inventory (${run.cordOwner} cord)</div>`
+                      : html`<div>
+                          Excluded from inventory (${formatCordOwnerLabel(run.cordOwner)} cord)
+                        </div>`
                 }
               </div>
             `

@@ -4,14 +4,14 @@
 /** Pure SVG render helpers for routed signal/power polylines, top-layer pill labels, and sibling keyboard-accessible stringer taps. */
 
 import {
-  computePolylineHorizontalFt,
-  interpolatePolylineAtDistance,
+  placeNonOverlappingCableLabel,
   resolveEndpointPosition,
   type StageCableRun,
   type StagePlotCableRunVerification,
   type StagePlotNode,
   type StagePointFt,
   type StagePowerDrop,
+  type SvgLabelBox,
 } from '@stagemanifest/core';
 import { svg, type SVGTemplateResult } from 'lit';
 import type { StagePlotSelection } from './sm-stage-plot-canvas.js';
@@ -31,6 +31,7 @@ export interface CanvasCableRunsProps {
   readonly sy: (yFt: number) => number;
   readonly onSelectRun: (runId: string) => void;
   readonly onStartTapRoute: (runId: string, tapIndex: number, label: string) => void;
+  readonly occupiedBoxes?: readonly SvgLabelBox[];
 }
 
 function runStrokeColor(
@@ -79,6 +80,7 @@ export function renderCanvasCableRunStrokes(
 
     elements.push(svg`
       <g
+        class="stage-interactive"
         style="cursor:pointer"
         tabindex="0"
         role="button"
@@ -116,6 +118,7 @@ export function renderCanvasCableRunStrokes(
     for (const tap of ver?.taps ?? []) {
       elements.push(svg`
         <circle
+          class="stage-interactive"
           cx=${sx(tap.xFt)}
           cy=${sy(tap.yFt)}
           r="5"
@@ -171,14 +174,20 @@ export function renderCanvasCableRunLabels(
     onSelectRun,
   } = props;
 
-  return runs.map((run) => {
+  const occupied: SvgLabelBox[] = [...(props.occupiedBoxes ?? [])];
+  const orderedRuns = [...runs].sort((a, b) => {
+    const aSel = selection?.kind === 'run' && selection.id === a.id ? 1 : 0;
+    const bSel = selection?.kind === 'run' && selection.id === b.id ? 1 : 0;
+    return aSel - bSel; // paint selected run pill last so it always appears on top
+  });
+
+  return orderedRuns.map((run) => {
     if (run.kind === 'signal' && !showSignal) return '';
     if (run.kind === 'power' && !showPower) return '';
     const start = resolveEndpointPosition(run.fromEndpoint, nodesById, dropsById, tapPosByKey);
     const end = resolveEndpointPosition(run.toEndpoint, nodesById, dropsById, tapPosByKey);
     if (!start || !end) return '';
     const polyPts: StagePointFt[] = [start, ...run.waypoints, end];
-    const mid = interpolatePolylineAtDistance(polyPts, computePolylineHorizontalFt(polyPts) / 2);
     const ver = verByRunId.get(run.id);
     const isSelected = selection?.kind === 'run' && selection.id === run.id;
     const stroke = runStrokeColor(run, ver);
@@ -186,10 +195,17 @@ export function renderCanvasCableRunLabels(
     const label = [run.label, lenTag].filter(Boolean).join(' · ');
     if (!label) return '';
 
-    const cx = sx(mid.xFt);
-    const cy = sy(mid.yFt) - 6;
     const pillW = Math.round(label.length * 5.6 + 12);
     const pillH = 15;
+    const placed = placeNonOverlappingCableLabel({
+      polylineFt: polyPts,
+      pillWidthPx: pillW,
+      pillHeightPx: pillH,
+      sx,
+      sy,
+      occupied,
+    });
+    occupied.push(placed.box);
 
     return svg`
       <g
@@ -200,8 +216,8 @@ export function renderCanvasCableRunLabels(
         }}
       >
         <rect
-          x=${cx - pillW / 2}
-          y=${cy - pillH + 3}
+          x=${placed.box.x}
+          y=${placed.box.y}
           width=${pillW}
           height=${pillH}
           rx="4"
@@ -210,8 +226,8 @@ export function renderCanvasCableRunLabels(
           stroke-width=${isSelected ? 1.8 : 0.9}
         />
         <text
-          x=${cx}
-          y=${cy - 1}
+          x=${placed.cx}
+          y=${placed.cy - 1}
           text-anchor="middle"
           font-size="8.8"
           font-weight="700"

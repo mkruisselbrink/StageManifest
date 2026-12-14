@@ -129,9 +129,14 @@ export class SmEventPackBulk extends LitElement {
                     ${m?.name ?? it.modelId}
                   </button>
                   <span class="badge">${isConsumable ? 'Consumable' : 'Bulk'}</span>
-                  <span class="badge ${isContainerChild || containerUnit ? 'badge-info' : ''}"
-                    >${sourceBadge}</span
-                  >
+                  ${
+                    !(!isContainerChild && pools.length > 1 && this.canPack)
+                      ? html`<span
+                          class="badge ${isContainerChild || containerUnit ? 'badge-info' : ''}"
+                          >${sourceBadge}</span
+                        >`
+                      : ''
+                  }
                   ${overStock ? html`<span class="badge badge-warn">Exceeds pool (${maxAvail})</span>` : ''}
                   <span class="tabular" style="font-size:0.85rem">
                     Packed: <strong>${it.packedQuantity}/${it.quantity}</strong>
@@ -212,6 +217,7 @@ export class SmEventPackBulk extends LitElement {
                         <button
                           type="button"
                           class="btn btn-sm ${it.packedQuantity >= it.quantity ? 'btn-success' : ''}"
+                          style="min-width:86px;justify-content:center"
                           @click=${() =>
                             void this.updateBulkItem(it.id, { packedQuantity: it.quantity })}
                         >
@@ -253,6 +259,7 @@ export class SmEventPackBulk extends LitElement {
                         <button
                           type="button"
                           class="btn btn-sm ${it.returnedQuantity >= it.packedQuantity && it.packedQuantity > 0 ? 'btn-success' : ''}"
+                          style="min-width:96px;justify-content:center"
                           ?disabled=${it.packedQuantity <= 0}
                           @click=${() =>
                             void this.updateBulkItem(it.id, {

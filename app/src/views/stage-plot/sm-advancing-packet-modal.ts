@@ -58,35 +58,36 @@ export class SmAdvancingPacketModal extends LitElement {
             />
             Input / Output Patch Sheet &amp; Stand Summary
           </label>
-          <div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-top:0.5rem">
-            <button
-              type="button"
-              class="btn btn-sm"
-              @click=${() =>
-                this.dispatchEvent(new CustomEvent('sm-close', { bubbles: true, composed: true }))}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              class="btn btn-primary btn-sm"
-              @click=${() =>
-                this.dispatchEvent(
-                  new CustomEvent('sm-print-advancing', {
-                    detail: {
-                      includePlot: this.includePlot,
-                      includePower: this.includePower,
-                      includePatch: this.includePatch,
-                    },
-                    bubbles: true,
-                    composed: true,
-                  }),
-                )}
-            >
-              Print Packet
-            </button>
-          </div>
         </div>
+        <button
+          slot="footer"
+          type="button"
+          class="btn btn-sm"
+          @click=${() =>
+            this.dispatchEvent(new CustomEvent('sm-close', { bubbles: true, composed: true }))}
+        >
+          Cancel
+        </button>
+        <button
+          slot="footer"
+          type="button"
+          class="btn btn-primary btn-sm"
+          ?disabled=${!this.includePlot && !this.includePower && !this.includePatch}
+          @click=${() =>
+            this.dispatchEvent(
+              new CustomEvent('sm-print-advancing', {
+                detail: {
+                  includePlot: this.includePlot,
+                  includePower: this.includePower,
+                  includePatch: this.includePatch,
+                },
+                bubbles: true,
+                composed: true,
+              }),
+            )}
+        >
+          Print Packet
+        </button>
       </sm-modal>
     `;
   }

@@ -98,6 +98,60 @@ export function interpolatePolylineAtDistance(
   return points[points.length - 1]!;
 }
 
+/** Axis-aligned 2D bounding box in SVG pixel coordinates used for label collision avoidance. */
+export interface SvgLabelBox {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+function boxesOverlap(a: SvgLabelBox, b: SvgLabelBox, pad = 3): boolean {
+  return (
+    a.x - pad < b.x + b.w && a.x + a.w + pad > b.x && a.y - pad < b.y + b.h && a.y + a.h + pad > b.y
+  );
+}
+
+/**
+ * Picks a deterministic non-overlapping center `(cx, cy)` in SVG pixel space for a cable-run
+ * label pill by sampling fractions along the polyline (`0.5, 0.35, 0.65, 0.25, 0.75`) and
+ * vertical offsets (`0, -18, +18, -32, +32`) against previously placed boxes & stage nodes.
+ */
+export function placeNonOverlappingCableLabel(input: {
+  readonly polylineFt: readonly StagePointFt[];
+  readonly pillWidthPx: number;
+  readonly pillHeightPx: number;
+  readonly sx: (xFt: number) => number;
+  readonly sy: (yFt: number) => number;
+  readonly occupied: readonly SvgLabelBox[];
+}): { readonly cx: number; readonly cy: number; readonly box: SvgLabelBox } {
+  const totalLen = computePolylineHorizontalFt(input.polylineFt);
+  const fracs = [0.5, 0.35, 0.65, 0.25, 0.75];
+  const yOffsets = [0, -18, 18, -32, 32];
+
+  let fallback: { cx: number; cy: number; box: SvgLabelBox } | null = null;
+  for (const frac of fracs) {
+    const pt = interpolatePolylineAtDistance(input.polylineFt, totalLen * frac);
+    const baseX = input.sx(pt.xFt);
+    const baseY = input.sy(pt.yFt) - 6;
+    for (const dy of yOffsets) {
+      const cx = Math.round(baseX * 10) / 10;
+      const cy = Math.round((baseY + dy) * 10) / 10;
+      const box: SvgLabelBox = {
+        x: cx - input.pillWidthPx / 2,
+        y: cy - input.pillHeightPx + 3,
+        w: input.pillWidthPx,
+        h: input.pillHeightPx,
+      };
+      if (!fallback) fallback = { cx, cy, box };
+      if (!input.occupied.some((occ) => boxesOverlap(box, occ))) {
+        return { cx, cy, box };
+      }
+    }
+  }
+  return fallback!;
+}
+
 /**
  * Computes full 3D-aware cable run length breakdown:
  * - Horizontal polyline distance (`start -> waypoints -> end`)

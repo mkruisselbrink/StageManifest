@@ -81,7 +81,7 @@ Open any event (`/events/:id`) to view the full event date/time window (in the c
 
 ![Insurance and Valuation Dashboard](images/valuation.png)
 
-## 9. Interactive 2D Stage Plots, AC Power Budgeting & Advancing Packets
+## 7. Interactive 2D Stage Plots, AC Power Budgeting & Advancing Packets
 
 Open any event and switch to the **Stage Plot** tab (`/events/:id` → `Stage Plot`) to lay out stage positions, route signal and AC power cables, and verify electrical loads:
 

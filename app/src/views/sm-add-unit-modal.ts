@@ -281,7 +281,7 @@ export class SmAddUnitModal extends LitElement {
               .models=${s.allModels}
               containers-first
               .value=${this.draftParentId}
-              placeholder="Search rack, case, or parent unit…"
+              placeholder="Search rack, case, or unit…"
               @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
                 this.draftParentId = e.detail.value ?? '';
               }}

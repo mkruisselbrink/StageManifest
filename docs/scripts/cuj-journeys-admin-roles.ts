@@ -164,6 +164,9 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
   await expect(page.getByText('Staging Shelf', { exact: true })).toHaveCount(0);
 
   await page.getByRole('button', { name: /Connector Types/ }).click();
+  for (const btn of await page.getByRole('button', { name: 'Dismiss notification' }).all()) {
+    await btn.click().catch(() => {});
+  }
   await snap('cuj11-taxonomy-connectors');
   await page
     .locator('tr', { has: page.getByRole('cell', { name: 'trs-6.35-m', exact: true }) })
