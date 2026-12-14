@@ -1,0 +1,260 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * Cross-act Stage Plot verifier combining 3D routed geometry, AC power tree
+ * verification, inventory cable length & connector matching, and Two-Tier
+ * Cable Readiness overrides for `solveEventReadiness`.
+ */
+
+import { DEFAULT_CONNECTOR_TYPES } from '../interconnect/defaults.js';
+import {
+  matchCableRunsToInventory,
+  type CableRunDemand,
+  type InventoryCableSupply,
+} from '../interconnect/matcher.js';
+import type { ConnectorTypeRecord } from '../interconnect/types.js';
+import type { EventAct } from '../patch/types.js';
+import type { ItemModel } from '../types/catalog.js';
+import { computeCableRunLengthBreakdown, resolveEndpointPosition } from './geometry.js';
+import { resolveEffectiveStagePlot } from './inheritance.js';
+import { extractModelPowerProfile, verifyStagePlotPower } from './power-verifier.js';
+import type {
+  EffectiveStagePlot,
+  EventStagePlot,
+  EventStagePlotVerification,
+  PowerCircuitSummary,
+  StageCableRun,
+  StagePlotCableRunVerification,
+  StagePlotNode,
+  StagePlotValidationIssue,
+  StagePointFt,
+  StagePowerDrop,
+} from './types.js';
+
+/** Inputs required by `verifyEventStagePlots`. */
+export interface VerifyEventStagePlotsInput {
+  readonly eventId: string;
+  readonly acts: readonly EventAct[];
+  readonly plots: readonly EventStagePlot[];
+  readonly models: readonly ItemModel[];
+  /** Packed or available cable inventory supply for length/connector matching. */
+  readonly cableSupply: readonly InventoryCableSupply[];
+  readonly connectors?: readonly ConnectorTypeRecord[];
+}
+
+function defaultConnectorsForSignal(
+  kind: StageCableRun['kind'],
+  signalType: string,
+): { readonly src: string; readonly dst: string } {
+  if (kind === 'power' || signalType === 'power-ac') {
+    return { src: 'nema-5-15-f', dst: 'nema-5-15-m' };
+  }
+  if (signalType === 'audio-speaker') return { src: 'speakon-nl4-f', dst: 'speakon-nl4-f' };
+  if (signalType.startsWith('network-')) return { src: 'rj45-f', dst: 'rj45-f' };
+  return { src: 'xlr-3m', dst: 'xlr-3f' };
+}
+
+function inferRunEndpointConnectors(
+  run: StageCableRun,
+  nodesById: ReadonlyMap<string, StagePlotNode>,
+  dropsById: ReadonlyMap<string, StagePowerDrop>,
+  modelsById: ReadonlyMap<string, ItemModel>,
+): { readonly src: string; readonly dst: string } {
+  const fallback = defaultConnectorsForSignal(run.kind, run.signalType);
+  let src = fallback.src;
+  let dst = fallback.dst;
+
+  if (run.fromEndpoint.kind === 'power_drop') {
+    const drop = dropsById.get(run.fromEndpoint.id);
+    if (drop?.connectorType) src = drop.connectorType;
+  } else if (run.fromEndpoint.kind === 'node') {
+    const node = nodesById.get(run.fromEndpoint.id);
+    const model = node?.modelId ? modelsById.get(node.modelId) : undefined;
+    if (model && run.kind === 'power') {
+      const prof = extractModelPowerProfile(model);
+      if (prof.outletConnectors[0]) src = prof.outletConnectors[0];
+    }
+  }
+
+  const toNode = nodesById.get(run.toEndpoint.id);
+  const toModel = toNode?.modelId ? modelsById.get(toNode.modelId) : undefined;
+  if (toModel && run.kind === 'power') {
+    const prof = extractModelPowerProfile(toModel);
+    if (prof.inletConnectors[0]) dst = prof.inletConnectors[0];
+  }
+
+  return { src, dst };
+}
+
+/**
+ * Verifies all effective Stage Plots across an event's acts:
+ * - Resolves `festival_base` inheritance per act
+ * - Runs AC power tree verification (`verifyStagePlotPower`)
+ * - Computes 3D cable length breakdowns and matches `cordOwner === 'ours'` runs
+ *   (excluding corded power strips using their built-in cord) against `cableSupply`
+ * - Reports Two-Tier Readiness overrides (`power-ac` when AC runs exist)
+ */
+export function verifyEventStagePlots(
+  input: VerifyEventStagePlotsInput,
+): EventStagePlotVerification {
+  const connectors = input.connectors ?? DEFAULT_CONNECTOR_TYPES;
+  const modelsById = new Map(input.models.map((m) => [m.id, m]));
+  const plotByActId = new Map(input.plots.map((p) => [p.actId, p]));
+  const baseAct = input.acts.find((a) => a.actKind === 'festival_base') ?? null;
+  const basePlot = baseAct ? (plotByActId.get(baseAct.id) ?? null) : null;
+
+  const targetActs =
+    input.acts.filter((a) => a.actKind === 'act').length > 0
+      ? input.acts.filter((a) => a.actKind === 'act')
+      : input.acts;
+
+  const circuits: PowerCircuitSummary[] = [];
+  const issues: StagePlotValidationIssue[] = [];
+  const runs: StagePlotCableRunVerification[] = [];
+  const supersededKinds = new Set<string>();
+  const supersededShortfalls = new Set<string>();
+
+  for (const act of targetActs) {
+    const ownPlot = plotByActId.get(act.id) ?? null;
+    if (!ownPlot && !basePlot) continue;
+    const effective: EffectiveStagePlot = resolveEffectiveStagePlot(act, ownPlot, basePlot);
+    const powerRes = verifyStagePlotPower(effective, modelsById, connectors);
+    circuits.push(...powerRes.circuits);
+    issues.push(...powerRes.issues);
+
+    const nodesById = new Map(effective.nodes.map((n) => [n.id, n]));
+    const dropsById = new Map(effective.powerDrops.map((d) => [d.id, d]));
+    const tapPosByKey = new Map<string, StagePointFt>();
+    for (const taps of powerRes.tapsByRunId.values()) {
+      for (const tap of taps) {
+        tapPosByKey.set(`${tap.runId}:${tap.tapIndex}`, { xFt: tap.xFt, yFt: tap.yFt });
+      }
+    }
+
+    const demands: CableRunDemand[] = [];
+    const breakdownsByRunId = new Map<string, ReturnType<typeof computeCableRunLengthBreakdown>>();
+
+    for (const run of effective.cableRuns) {
+      const startPos = resolveEndpointPosition(run.fromEndpoint, nodesById, dropsById, tapPosByKey);
+      const endPos = resolveEndpointPosition(run.toEndpoint, nodesById, dropsById, tapPosByKey);
+      const breakdown =
+        startPos && endPos
+          ? computeCableRunLengthBreakdown({
+              startPoint: startPos,
+              endPoint: endPos,
+              waypoints: run.waypoints,
+              startElevationFt: startPos.elevationFt,
+              endElevationFt: endPos.elevationFt,
+              verticalExtraFt: run.verticalExtraFt,
+              slackPercent: run.slackPercent,
+              slackFt: run.slackFt,
+            })
+          : {
+              horizontalFt: 0,
+              verticalEndpointFt: 0,
+              verticalExtraFt: 0,
+              slackFt: 0,
+              totalFt: 0,
+              roundedUpFt: 1,
+            };
+      breakdownsByRunId.set(run.id, breakdown);
+
+      if (run.kind === 'power') supersededKinds.add('power-ac');
+
+      const hasBuiltInCord = powerRes.builtInCordLengthByRunId.has(run.id);
+      if (run.cordOwner === 'ours' && !hasBuiltInCord) {
+        const ep = inferRunEndpointConnectors(run, nodesById, dropsById, modelsById);
+        demands.push({
+          id: run.id,
+          label: run.label || `${run.kind} run`,
+          signalType:
+            run.signalType || (run.kind === 'power' ? 'power-ac' : 'audio-analog-mic-line'),
+          requiredLengthFt: breakdown.roundedUpFt,
+          sourceConnectorType: ep.src,
+          destinationConnectorType: ep.dst,
+          preferredModelId: run.cableModelId,
+        });
+      }
+    }
+
+    const matches = matchCableRunsToInventory(demands, input.cableSupply, connectors);
+    const matchByRunId = new Map(matches.map((m) => [m.runId, m]));
+
+    for (const run of effective.cableRuns) {
+      const breakdown = breakdownsByRunId.get(run.id)!;
+      const match = matchByRunId.get(run.id) ?? null;
+      const builtInLen = powerRes.builtInCordLengthByRunId.get(run.id) ?? null;
+      const connIssue = powerRes.connectorIssueByRunId.get(run.id) ?? null;
+      const taps = powerRes.tapsByRunId.get(run.id) ?? [];
+
+      let status: StagePlotCableRunVerification['status'] = 'ok';
+      if (builtInLen != null && breakdown.roundedUpFt > builtInLen) {
+        status = 'error';
+        if (run.kind === 'power') supersededShortfalls.add('power-ac');
+      } else if (match) {
+        if (match.status === 'missing') {
+          status = 'error';
+          if (run.kind === 'power') supersededShortfalls.add('power-ac');
+          issues.push({
+            code: 'cable_missing',
+            severity: 'error',
+            actId: act.id,
+            actName: act.name,
+            runId: run.id,
+            message: `${run.label || 'Cable run'} needs ${breakdown.roundedUpFt} ft (${run.signalType}) — no matching cable in event pack.`,
+          });
+        } else if (match.status === 'too_short') {
+          status = 'error';
+          if (run.kind === 'power') supersededShortfalls.add('power-ac');
+          issues.push({
+            code: 'cable_too_short',
+            severity: 'error',
+            actId: act.id,
+            actName: act.name,
+            runId: run.id,
+            message: `${run.label || 'Cable run'} needs ${breakdown.roundedUpFt} ft, longest available is ${match.longestAvailableFt ?? 0} ft.`,
+          });
+        } else if (match.status === 'oversized_warning' || match.connectorWarning) {
+          status = 'warning';
+          if (match.status === 'oversized_warning') {
+            issues.push({
+              code: 'cable_oversized',
+              severity: 'warning',
+              actId: act.id,
+              actName: act.name,
+              runId: run.id,
+              message: `${run.label || 'Cable run'} (${breakdown.roundedUpFt} ft) matched to oversized ${match.allocatedLengthFt} ft cable.`,
+            });
+          }
+        }
+      }
+      if (connIssue && status === 'ok') status = 'warning';
+
+      runs.push({
+        actId: act.id,
+        actName: act.name,
+        runId: run.id,
+        kind: run.kind,
+        label: run.label,
+        signalType: run.signalType,
+        cordOwner: run.cordOwner,
+        length: breakdown,
+        builtInCordLengthFt: builtInLen,
+        status,
+        matchResult: match,
+        connectorIssue: connIssue,
+        taps,
+      });
+    }
+  }
+
+  return {
+    eventId: input.eventId,
+    circuits,
+    runs,
+    issues,
+    supersededRequirementKinds: [...supersededKinds],
+    supersededShortfalls: [...supersededShortfalls],
+  };
+}

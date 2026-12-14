@@ -1,0 +1,234 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * Pure zero-dependency deterministic SVG renderer for Stage Plots.
+ * Used for standalone SVG downloads and crisp `@media print` Advancing Packets.
+ */
+
+import { formatStageDistance, resolveEndpointPosition } from './geometry.js';
+import type {
+  EffectiveStagePlot,
+  StagePlotCableRunVerification,
+  StagePlotNodeKind,
+  StagePointFt,
+} from './types.js';
+
+function esc(text: string): string {
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
+function nodeFill(kind: StagePlotNodeKind): string {
+  switch (kind) {
+    case 'station':
+      return '#eef2ff';
+    case 'input':
+      return '#ecfeff';
+    case 'speaker':
+      return '#f5f3ff';
+    case 'device':
+      return '#fef3c7';
+    case 'power_distro':
+      return '#fef2f2';
+    default:
+      return '#f1f5f9';
+  }
+}
+
+function nodeStroke(kind: StagePlotNodeKind): string {
+  switch (kind) {
+    case 'station':
+      return '#4f46e5';
+    case 'input':
+      return '#0891b2';
+    case 'speaker':
+      return '#7c3aed';
+    case 'device':
+      return '#d97706';
+    case 'power_distro':
+      return '#dc2626';
+    default:
+      return '#64748b';
+  }
+}
+
+/** Options controlling which layers appear in `renderStagePlotSvg`. */
+export interface RenderStagePlotSvgOptions {
+  readonly showStageNodes?: boolean;
+  readonly showSignalRuns?: boolean;
+  readonly showPowerRuns?: boolean;
+  readonly showGrid?: boolean;
+  readonly runVerifications?: readonly StagePlotCableRunVerification[];
+}
+
+/** Renders an `EffectiveStagePlot` into a standalone, print-safe SVG string. */
+export function renderStagePlotSvg(
+  effective: EffectiveStagePlot,
+  options: RenderStagePlotSvgOptions = {},
+): string {
+  const showStage = options.showStageNodes ?? true;
+  const showSignal = options.showSignalRuns ?? true;
+  const showPower = options.showPowerRuns ?? true;
+  const showGrid = options.showGrid ?? true;
+
+  const scale = 24; // 24 px per foot
+  const pad = 36;
+  const totalDepthFt = effective.plot.depthFt + effective.plot.fohDepthFt;
+  const wPx = Math.round(effective.plot.widthFt * scale + pad * 2);
+  const hPx = Math.round(totalDepthFt * scale + pad * 2);
+  const sx = (xFt: number) => Math.round((pad + xFt * scale) * 10) / 10;
+  const sy = (yFt: number) => Math.round((pad + yFt * scale) * 10) / 10;
+
+  const nodesById = new Map(effective.nodes.map((n) => [n.id, n]));
+  const dropsById = new Map(effective.powerDrops.map((d) => [d.id, d]));
+  const runVerById = new Map((options.runVerifications ?? []).map((r) => [r.runId, r]));
+  const tapPosByKey = new Map<string, StagePointFt>();
+  for (const r of options.runVerifications ?? []) {
+    for (const tap of r.taps) {
+      tapPosByKey.set(`${tap.runId}:${tap.tapIndex}`, { xFt: tap.xFt, yFt: tap.yFt });
+    }
+  }
+
+  const lines: string[] = [];
+  lines.push(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${wPx} ${hPx}" width="${wPx}" height="${hPx}" font-family="system-ui, -apple-system, sans-serif">`,
+  );
+  lines.push(`<rect x="0" y="0" width="${wPx}" height="${hPx}" fill="#ffffff" />`);
+
+  // Stage rectangle + FOH zone
+  const stageW = effective.plot.widthFt * scale;
+  const stageH = effective.plot.depthFt * scale;
+  const fohH = effective.plot.fohDepthFt * scale;
+  lines.push(
+    `<rect x="${pad}" y="${pad}" width="${stageW}" height="${stageH}" fill="#f8fafc" stroke="#0f172a" stroke-width="2" rx="4" />`,
+  );
+  if (fohH > 0) {
+    lines.push(
+      `<rect x="${pad}" y="${pad + stageH}" width="${stageW}" height="${fohH}" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="6 4" />`,
+    );
+    lines.push(
+      `<text x="${pad + stageW / 2}" y="${pad + stageH + 16}" text-anchor="middle" font-size="11" fill="#64748b" font-weight="600">AUDIENCE / FOH (${esc(formatStageDistance(effective.plot.fohDepthFt, effective.plot.displayUnit))})</text>`,
+    );
+  }
+
+  // Grid lines
+  if (showGrid && effective.plot.gridSizeFt > 0) {
+    const step = effective.plot.gridSizeFt;
+    for (let x = step; x < effective.plot.widthFt; x += step) {
+      lines.push(
+        `<line x1="${sx(x)}" y1="${pad}" x2="${sx(x)}" y2="${pad + stageH + fohH}" stroke="#e2e8f0" stroke-width="1" />`,
+      );
+    }
+    for (let y = step; y < totalDepthFt; y += step) {
+      lines.push(
+        `<line x1="${pad}" y1="${sy(y)}" x2="${pad + stageW}" y2="${sy(y)}" stroke="#e2e8f0" stroke-width="1" />`,
+      );
+    }
+  }
+
+  // Stage orientation labels
+  lines.push(
+    `<text x="${pad + stageW / 2}" y="${pad - 12}" text-anchor="middle" font-size="11" fill="#334155" font-weight="700">UPSTAGE — ${esc(formatStageDistance(effective.plot.widthFt, effective.plot.displayUnit))} × ${esc(formatStageDistance(effective.plot.depthFt, effective.plot.displayUnit))}</text>`,
+  );
+  lines.push(
+    `<text x="${pad + 8}" y="${pad + stageH - 8}" font-size="10" fill="#64748b" font-weight="600">STAGE LEFT</text>`,
+  );
+  lines.push(
+    `<text x="${pad + stageW - 8}" y="${pad + stageH - 8}" text-anchor="end" font-size="10" fill="#64748b" font-weight="600">STAGE RIGHT</text>`,
+  );
+
+  // Cable runs
+  for (const run of effective.cableRuns) {
+    if (run.kind === 'signal' && !showSignal) continue;
+    if (run.kind === 'power' && !showPower) continue;
+    const start = resolveEndpointPosition(run.fromEndpoint, nodesById, dropsById, tapPosByKey);
+    const end = resolveEndpointPosition(run.toEndpoint, nodesById, dropsById, tapPosByKey);
+    if (!start || !end) continue;
+    const pts = [start, ...run.waypoints, end].map((p) => `${sx(p.xFt)},${sy(p.yFt)}`).join(' ');
+    const ver = runVerById.get(run.id);
+    const stroke =
+      ver?.status === 'error'
+        ? '#dc2626'
+        : ver?.status === 'warning'
+          ? '#d97706'
+          : run.kind === 'power'
+            ? '#ea580c'
+            : '#2563eb';
+    const dash = run.kind === 'power' ? ' stroke-dasharray="7 3"' : '';
+    lines.push(
+      `<polyline points="${pts}" fill="none" stroke="${stroke}" stroke-width="2.2"${dash} stroke-linecap="round" stroke-linejoin="round" />`,
+    );
+    const midX = sx((start.xFt + end.xFt) / 2);
+    const midY = sy((start.yFt + end.yFt) / 2) - 4;
+    const lenLabel = ver ? `${ver.length.roundedUpFt}ft` : '';
+    const text = [run.label, lenLabel].filter(Boolean).join(' · ');
+    if (text) {
+      lines.push(
+        `<text x="${midX}" y="${midY}" text-anchor="middle" font-size="9" font-weight="600" fill="${stroke}">${esc(text)}</text>`,
+      );
+    }
+    if (ver) {
+      for (const tap of ver.taps) {
+        lines.push(
+          `<circle cx="${sx(tap.xFt)}" cy="${sy(tap.yFt)}" r="4" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5" />`,
+        );
+      }
+    }
+  }
+
+  // Venue Power Drops
+  if (showPower) {
+    for (const drop of effective.powerDrops) {
+      const cx = sx(drop.xFt);
+      const cy = sy(drop.yFt);
+      lines.push(
+        `<polygon points="${cx},${cy - 11} ${cx + 11},${cy} ${cx},${cy + 11} ${cx - 11},${cy}" fill="#fff7ed" stroke="#dc2626" stroke-width="2" />`,
+      );
+      lines.push(
+        `<text x="${cx}" y="${cy + 3.5}" text-anchor="middle" font-size="10" font-weight="700" fill="#dc2626">⚡</text>`,
+      );
+      lines.push(
+        `<text x="${cx}" y="${cy + 23}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#991b1b">${esc(drop.label)} (${drop.breakerAmps}A)</text>`,
+      );
+    }
+  }
+
+  // Stage Nodes
+  if (showStage) {
+    for (const node of effective.nodes) {
+      const cx = sx(node.xFt);
+      const cy = sy(node.yFt);
+      const nw = Math.max(24, node.widthFt * scale);
+      const nh = Math.max(20, node.depthFt * scale);
+      const fill = node.color || nodeFill(node.kind);
+      const stroke = nodeStroke(node.kind);
+      const dash = node.origin === 'inherited_base' ? ' stroke-dasharray="4 2"' : '';
+      lines.push(`<g transform="translate(${cx},${cy}) rotate(${node.rotationDeg})">`);
+      if (node.kind === 'input') {
+        lines.push(
+          `<circle cx="0" cy="0" r="${Math.round(Math.min(nw, nh) / 2)}" fill="${fill}" stroke="${stroke}" stroke-width="2"${dash} />`,
+        );
+      } else {
+        lines.push(
+          `<rect x="${-nw / 2}" y="${-nh / 2}" width="${nw}" height="${nh}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="2"${dash} />`,
+        );
+      }
+      lines.push(
+        `<text x="0" y="3.5" text-anchor="middle" font-size="10" font-weight="700" fill="#0f172a">${esc(node.label)}</text>`,
+      );
+      if (node.elevationFt > 0) {
+        lines.push(
+          `<text x="0" y="${nh / 2 + 11}" text-anchor="middle" font-size="8.5" fill="#475569">↑${node.elevationFt}ft</text>`,
+        );
+      }
+      lines.push(`</g>`);
+    }
+  }
+
+  lines.push(`</svg>`);
+  return lines.join('\n');
+}

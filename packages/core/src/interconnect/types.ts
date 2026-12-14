@@ -27,6 +27,12 @@ export interface CableEnd {
   readonly connectors: readonly CableEndConnector[];
 }
 
+/** One intermediate outlet/tap placed along a multi-tap cable (e.g. a 50 ft stage stringer with taps every 10 ft). */
+export interface CableMidTap {
+  readonly offsetFt: number;
+  readonly connectors: readonly CableEndConnector[];
+}
+
 /** Unified interconnect specification stored in `ModelSpecs.interconnect`. */
 export interface InterconnectSpec {
   readonly signalTypes: readonly string[];
@@ -35,6 +41,8 @@ export interface InterconnectSpec {
   readonly coiled?: boolean;
   readonly endA: CableEnd;
   readonly endB: CableEnd;
+  /** Optional intermediate taps spaced along the cable between `endA` (`0 ft`) and `endB` (`lengthFt`). */
+  readonly midTaps?: readonly CableMidTap[];
 }
 
 /** User-extensible signal type definition stored in SQLite (`signal_types`). */

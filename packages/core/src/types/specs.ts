@@ -112,6 +112,11 @@ export interface ModelSpecs {
   // Stands
   readonly standType?: string;
   readonly height?: string;
+
+  // Universal AC Electrical Ratings (used for Stage Plot power budgeting; outlets derive from `ports` / `interconnect`)
+  readonly acPowerWatts?: number;
+  readonly acPowerAmps?: number;
+  readonly acMaxAmps?: number;
 }
 
 /** Partial per-unit spec overrides stored in `asset_units.spec_overrides_json`. */

@@ -1,0 +1,270 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * Pure geometry, 3D verticality length math, multi-tap stringer polyline interpolation,
+ * 2-point underlay scale calibration, and `.wss-project.json` speaker position extraction.
+ */
+
+import type { PatchStandType } from '../patch/types.js';
+import type { WssProjectBundle } from '../wss/wss-types.js';
+import type {
+  CableRunLengthBreakdown,
+  StageCableRun,
+  StagePlotDisplayUnit,
+  StagePlotNode,
+  StagePointFt,
+  StagePowerDrop,
+} from './types.js';
+
+const FT_PER_METER = 3.280839895013123;
+
+/** Converts feet to meters (rounded to 2 decimal places). */
+export function ftToM(ft: number): number {
+  return Math.round((ft / FT_PER_METER) * 100) / 100;
+}
+
+/** Converts meters to feet (rounded to 2 decimal places). */
+export function mToFt(m: number): number {
+  return Math.round(m * FT_PER_METER * 100) / 100;
+}
+
+/** Formats a canonical feet distance into the active display unit (`ft` or `m`). */
+export function formatStageDistance(ft: number, unit: StagePlotDisplayUnit): string {
+  if (unit === 'm') return `${ftToM(ft).toFixed(1)} m`;
+  return `${Math.round(ft * 10) / 10} ft`;
+}
+
+/** Suggests a sensible default elevation (in feet) when placing a Patch List input on a Stage Plot. */
+export function suggestNodeElevationFt(standType: PatchStandType | null | undefined): number {
+  switch (standType) {
+    case 'extra_tall':
+      return 10;
+    case 'speaker':
+      return 6;
+    case 'tall_boom':
+    case 'straight':
+    case 'stereo_bar':
+      return 5;
+    case 'short_boom':
+    case 'desktop':
+    case 'laptop':
+      return 3;
+    case 'clip_clamp':
+      return 2.5;
+    case 'low_kick':
+      return 1;
+    default:
+      return 0;
+  }
+}
+
+/** Computes the total 2D Euclidean length of a polyline in feet. */
+export function computePolylineHorizontalFt(points: readonly StagePointFt[]): number {
+  let total = 0;
+  for (let i = 1; i < points.length; i += 1) {
+    const dx = points[i]!.xFt - points[i - 1]!.xFt;
+    const dy = points[i]!.yFt - points[i - 1]!.yFt;
+    total += Math.hypot(dx, dy);
+  }
+  return Math.round(total * 100) / 100;
+}
+
+/**
+ * Interpolates the `(xFt, yFt)` point at `distanceFt` along a polyline.
+ * Clamps to the start/end point if `distanceFt` is out of bounds.
+ */
+export function interpolatePolylineAtDistance(
+  points: readonly StagePointFt[],
+  distanceFt: number,
+): StagePointFt {
+  if (points.length === 0) return { xFt: 0, yFt: 0 };
+  if (points.length === 1 || distanceFt <= 0) return points[0]!;
+  let remaining = distanceFt;
+  for (let i = 1; i < points.length; i += 1) {
+    const a = points[i - 1]!;
+    const b = points[i]!;
+    const segLen = Math.hypot(b.xFt - a.xFt, b.yFt - a.yFt);
+    if (segLen <= 1e-6) continue;
+    if (remaining <= segLen) {
+      const t = remaining / segLen;
+      return {
+        xFt: Math.round((a.xFt + (b.xFt - a.xFt) * t) * 100) / 100,
+        yFt: Math.round((a.yFt + (b.yFt - a.yFt) * t) * 100) / 100,
+      };
+    }
+    remaining -= segLen;
+  }
+  return points[points.length - 1]!;
+}
+
+/**
+ * Computes full 3D-aware cable run length breakdown:
+ * - Horizontal polyline distance (`start -> waypoints -> end`)
+ * - Vertical endpoint rise/drop: `|zA - zB|` when stacked/co-located (`horizontalFt <= 2`),
+ *   otherwise `zA + zB` (down one stand/mount to the stage floor, across, and up the other)
+ * - Optional mid-run `verticalExtraFt` (e.g. doorway/truss arch)
+ * - Configurable slack (`slackPercent` of raw length + fixed `slackFt`)
+ */
+export function computeCableRunLengthBreakdown(input: {
+  readonly startPoint: StagePointFt;
+  readonly endPoint: StagePointFt;
+  readonly waypoints: readonly StagePointFt[];
+  readonly startElevationFt: number;
+  readonly endElevationFt: number;
+  readonly verticalExtraFt: number;
+  readonly slackPercent: number;
+  readonly slackFt: number;
+}): CableRunLengthBreakdown {
+  const polyline: StagePointFt[] = [input.startPoint, ...input.waypoints, input.endPoint];
+  const horizontalFt = computePolylineHorizontalFt(polyline);
+  const zA = Math.max(0, input.startElevationFt);
+  const zB = Math.max(0, input.endElevationFt);
+  const verticalEndpointFt = horizontalFt <= 2 ? Math.abs(zA - zB) : zA + zB;
+  const verticalExtraFt = Math.max(0, input.verticalExtraFt);
+  const rawFt = horizontalFt + verticalEndpointFt + verticalExtraFt;
+  const pctSlack = rawFt * (Math.max(0, input.slackPercent) / 100);
+  const slackFt = Math.round((pctSlack + Math.max(0, input.slackFt)) * 100) / 100;
+  const totalFt = Math.round((rawFt + slackFt) * 100) / 100;
+  const roundedUpFt = Math.max(1, Math.ceil(totalFt));
+  return {
+    horizontalFt,
+    verticalEndpointFt: Math.round(verticalEndpointFt * 100) / 100,
+    verticalExtraFt: Math.round(verticalExtraFt * 100) / 100,
+    slackFt,
+    totalFt,
+    roundedUpFt,
+  };
+}
+
+/**
+ * Resolves the `(xFt, yFt, elevationFt)` of a cable run's start or end endpoint
+ * (supporting nodes, venue power drops, and already-resolved tap positions).
+ */
+export function resolveEndpointPosition(
+  endpoint: StageCableRun['fromEndpoint'],
+  nodesById: ReadonlyMap<string, StagePlotNode>,
+  dropsById: ReadonlyMap<string, StagePowerDrop>,
+  tapPosByKey?: ReadonlyMap<string, StagePointFt>,
+): { xFt: number; yFt: number; elevationFt: number } | null {
+  if (endpoint.kind === 'node') {
+    const node = nodesById.get(endpoint.id);
+    if (!node) return null;
+    return { xFt: node.xFt, yFt: node.yFt, elevationFt: node.elevationFt };
+  }
+  if (endpoint.kind === 'power_drop') {
+    const drop = dropsById.get(endpoint.id);
+    if (!drop) return null;
+    return { xFt: drop.xFt, yFt: drop.yFt, elevationFt: 0 };
+  }
+  const tap = tapPosByKey?.get(`${endpoint.runId}:${endpoint.tapIndex}`);
+  if (!tap) return null;
+  return { xFt: tap.xFt, yFt: tap.yFt, elevationFt: 0 };
+}
+
+/**
+ * Computes underlay width & height in stage feet from two normalized `(0..1)` image points
+ * and the real-world distance between them in feet.
+ */
+export function computeTwoPointUnderlaySize(input: {
+  readonly imageWidthPx: number;
+  readonly imageHeightPx: number;
+  readonly p1Norm: { readonly x: number; readonly y: number };
+  readonly p2Norm: { readonly x: number; readonly y: number };
+  readonly realDistanceFt: number;
+}): { readonly widthFt: number; readonly heightFt: number } | null {
+  if (input.imageWidthPx <= 0 || input.imageHeightPx <= 0 || input.realDistanceFt <= 0) {
+    return null;
+  }
+  const dxPx = (input.p2Norm.x - input.p1Norm.x) * input.imageWidthPx;
+  const dyPx = (input.p2Norm.y - input.p1Norm.y) * input.imageHeightPx;
+  const distPx = Math.hypot(dxPx, dyPx);
+  if (distPx < 1) return null;
+  const ftPerPx = input.realDistanceFt / distPx;
+  return {
+    widthFt: Math.round(input.imageWidthPx * ftPerPx * 100) / 100,
+    heightFt: Math.round(input.imageHeightPx * ftPerPx * 100) / 100,
+  };
+}
+
+/** Extracted 2D stage position for one speaker or sub cabinet from a `.wss-project.json` bundle. */
+export interface WssStageSpeakerPosition {
+  readonly wssId: string;
+  readonly name: string;
+  readonly speakerId: string;
+  readonly xFt: number;
+  readonly yFt: number;
+  readonly elevationFt: number;
+  readonly rotationDeg: number;
+  readonly isSub: boolean;
+}
+
+/**
+ * Extracts active (non-muted) speaker & sub-array cabinet positions from a `.wss-project.json`
+ * bundle and maps them into StageManifest canonical stage coordinates:
+ * - WSS `x` (meters, left/right of center) -> Stage `xFt = stageWidthFt / 2 + mToFt(x)`
+ * - WSS `y` (meters, depth forward from stage front) -> Stage `yFt = stageDepthFt + mToFt(y)`
+ *   (clamped gracefully into the canvas bounds).
+ */
+export function extractWssSpeakerPositions(
+  bundle: WssProjectBundle,
+  stageWidthFt: number,
+  stageDepthFt: number,
+): readonly WssStageSpeakerPosition[] {
+  const out: WssStageSpeakerPosition[] = [];
+  const halfW = stageWidthFt / 2;
+
+  for (const ps of bundle.scene.pointSources) {
+    if (ps.muted) continue;
+    const baseX = halfW + mToFt(ps.position.x);
+    const baseY = stageDepthFt + mToFt(ps.position.y);
+    const elev = Math.max(0, Math.round(mToFt(ps.position.z) * 10) / 10);
+    out.push({
+      wssId: ps.id,
+      name: ps.mirrorLeftRight ? `${ps.name} (R)` : ps.name,
+      speakerId: ps.speakerId,
+      xFt: Math.round(baseX * 10) / 10,
+      yFt: Math.round(baseY * 10) / 10,
+      elevationFt: elev,
+      rotationDeg: ps.orientation.azimuthDeg,
+      isSub: false,
+    });
+    if (ps.mirrorLeftRight && Math.abs(ps.position.x) > 0.01) {
+      out.push({
+        wssId: `${ps.id}-mirror`,
+        name: `${ps.name} (L)`,
+        speakerId: ps.speakerId,
+        xFt: Math.round((halfW - mToFt(ps.position.x)) * 10) / 10,
+        yFt: Math.round(baseY * 10) / 10,
+        elevationFt: elev,
+        rotationDeg: -ps.orientation.azimuthDeg,
+        isSub: false,
+      });
+    }
+  }
+
+  for (const sub of bundle.scene.subArrays) {
+    if (sub.muted || sub.boxCount <= 0) continue;
+    const totalSpanM = (sub.boxCount - 1) * sub.spacingM;
+    const rad = (sub.azimuthDeg * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    for (let i = 0; i < sub.boxCount; i += 1) {
+      const offsetM = i * sub.spacingM - totalSpanM / 2;
+      const xM = sub.origin.x + offsetM * cos;
+      const yM = sub.origin.y + offsetM * sin;
+      out.push({
+        wssId: `${sub.id}-box-${i + 1}`,
+        name: sub.boxCount > 1 ? `${sub.name} #${i + 1}` : sub.name,
+        speakerId: sub.speakerId,
+        xFt: Math.round((halfW + mToFt(xM)) * 10) / 10,
+        yFt: Math.round((stageDepthFt + mToFt(yM)) * 10) / 10,
+        elevationFt: Math.max(0, Math.round(mToFt(sub.origin.z) * 10) / 10),
+        rotationDeg: sub.azimuthDeg,
+        isSub: true,
+      });
+    }
+  }
+
+  return out;
+}

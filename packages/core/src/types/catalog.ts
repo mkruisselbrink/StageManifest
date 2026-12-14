@@ -42,6 +42,7 @@ export type AttachmentKind =
   | 'datasheet_pdf'
   | 'wss_speaker'
   | 'wss_project'
+  | 'stage_underlay'
   | 'receipt'
   | 'import_dump'
   | 'other';

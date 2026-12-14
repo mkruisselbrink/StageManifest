@@ -234,6 +234,7 @@ export type {
   CableEnd,
   CableEndConnector,
   CableEndForm,
+  CableMidTap,
   ConnectorGender,
   ConnectorMateStatus,
   ConnectorTypeRecord,
@@ -321,3 +322,52 @@ export {
 export { buildFestivalChangeoverMatrix } from './patch/changeover-matrix.js';
 export { computeEventPatchRollup, type ComputeEventPatchRollupInput } from './patch/rollup.js';
 export { validateEventPatches, type ValidateEventPatchesInput } from './patch/validation.js';
+
+export type {
+  CableRunLengthBreakdown,
+  ComputedStringerTap,
+  EffectiveStageItemOrigin,
+  EffectiveStagePlot,
+  EventStagePlot,
+  EventStagePlotVerification,
+  PowerCircuitSummary,
+  StageCableCordOwner,
+  StageCableRun,
+  StageCableRunEndEndpoint,
+  StageCableRunKind,
+  StageCableRunStartEndpoint,
+  StagePlotCableRunVerification,
+  StagePlotDisplayUnit,
+  StagePlotIssueCode,
+  StagePlotIssueSeverity,
+  StagePlotNode,
+  StagePlotNodeKind,
+  StagePlotValidationIssue,
+  StagePointFt,
+  StagePowerDrop,
+  StageUnderlayConfig,
+} from './stage-plot/types.js';
+export {
+  computeCableRunLengthBreakdown,
+  computePolylineHorizontalFt,
+  computeTwoPointUnderlaySize,
+  extractWssSpeakerPositions,
+  formatStageDistance,
+  ftToM,
+  interpolatePolylineAtDistance,
+  mToFt,
+  resolveEndpointPosition,
+  suggestNodeElevationFt,
+  type WssStageSpeakerPosition,
+} from './stage-plot/geometry.js';
+export { createEmptyStagePlot, resolveEffectiveStagePlot } from './stage-plot/inheritance.js';
+export {
+  computeStringerTapsForRun,
+  extractModelPowerProfile,
+  resolveNodePowerWatts,
+  verifyStagePlotPower,
+  type ModelPowerProfile,
+  type StagePlotPowerVerificationResult,
+} from './stage-plot/power-verifier.js';
+export { verifyEventStagePlots, type VerifyEventStagePlotsInput } from './stage-plot/verifier.js';
+export { renderStagePlotSvg, type RenderStagePlotSvgOptions } from './stage-plot/svg-export.js';

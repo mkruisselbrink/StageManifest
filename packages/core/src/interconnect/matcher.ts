@@ -66,7 +66,11 @@ export function formatInterconnectSummary(
   const len =
     spec.lengthFt != null ? `${spec.lengthFt} ft` : spec.lengthM != null ? `${spec.lengthM} m` : '';
   const lenText = len && spec.coiled ? `${len} coiled` : len;
-  return lenText ? `${a} ── ${lenText} ── ${b}` : `${a} ── ${b}`;
+  const tapSuffix =
+    spec.midTaps && spec.midTaps.length > 0
+      ? ` (+${spec.midTaps.length} mid-tap${spec.midTaps.length === 1 ? '' : 's'})`
+      : '';
+  return lenText ? `${a} ── ${lenText}${tapSuffix} ── ${b}` : `${a} ── ${b}`;
 }
 
 /** A single required cable run to verify against packed/available cable inventory. */
