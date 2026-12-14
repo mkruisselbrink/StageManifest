@@ -16,22 +16,12 @@ import {
   parseDatetimeInputInTimezone,
   todayDateInTimeZone,
 } from '../formatters.js';
+import {
+  ALL_TOKEN_SCOPES,
+  renderOrganizationBrandingCard,
+  SCOPE_LABELS,
+} from './sm-settings-branding.js';
 import { settingsStyles } from './sm-settings-view.css.js';
-
-const ALL_TOKEN_SCOPES: readonly { readonly scope: TokenScope; readonly label: string }[] = [
-  { scope: 'catalog:read', label: 'Catalog Read' },
-  { scope: 'catalog:write', label: 'Catalog Write' },
-  { scope: 'catalog:enrich', label: 'Enrichment Propose' },
-  { scope: 'attachments:write', label: 'Attachments Write' },
-  { scope: 'events:read', label: 'Events Read' },
-  { scope: 'events:write', label: 'Events Write' },
-  { scope: 'admin', label: 'Full Admin' },
-];
-
-const SCOPE_LABELS: ReadonlyMap<string, string> = new Map([
-  ...ALL_TOKEN_SCOPES.map(({ scope, label }): readonly [string, string] => [scope, label]),
-  ['*', 'Full Admin'],
-]);
 
 /** Application preferences, password update, and admin API token management (`<sm-settings-view>`). */
 export class SmSettingsView extends LitElement {
@@ -51,6 +41,8 @@ export class SmSettingsView extends LitElement {
     newPassword: { state: true },
     confirmPassword: { state: true },
     changingPassword: { state: true },
+    companyNameDraft: { state: true },
+    savingCompanyName: { state: true },
   };
 
   public store!: AppStateStore;
@@ -71,11 +63,18 @@ export class SmSettingsView extends LitElement {
   private newPassword = '';
   private confirmPassword = '';
   private changingPassword = false;
+  private companyNameDraft = '';
+  private savingCompanyName = false;
+  private companyLoaded = false;
   private wasOffline = false;
 
   public override connectedCallback(): void {
     super.connectedCallback();
     this.wasOffline = Boolean(this.state?.offlineMode);
+    if (!this.companyLoaded) {
+      this.companyNameDraft = this.state?.companyName ?? '';
+      this.companyLoaded = true;
+    }
     if (this.state?.user?.role === 'admin' && !this.wasOffline) {
       void this.loadTokens();
     }
@@ -188,6 +187,23 @@ export class SmSettingsView extends LitElement {
     }
   }
 
+  private async handleSaveCompanyName(e: Event): Promise<void> {
+    e.preventDefault();
+    this.savingCompanyName = true;
+    try {
+      const saved = await this.store.updateCompanyName(this.companyNameDraft.trim() || null);
+      this.companyNameDraft = saved ?? '';
+      this.emitToast(
+        saved ? `Saved company name "${saved}"` : 'Reset print branding to StageManifest',
+        'success',
+      );
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Failed to save settings', 'error');
+    } finally {
+      this.savingCompanyName = false;
+    }
+  }
+
   protected override render() {
     const s = this.state;
     const isAdmin = s.user?.role === 'admin' && !s.offlineMode;
@@ -247,6 +263,18 @@ export class SmSettingsView extends LitElement {
             </div>
           </section>
 
+          ${
+            isAdmin
+              ? renderOrganizationBrandingCard({
+                  companyNameDraft: this.companyNameDraft,
+                  saving: this.savingCompanyName,
+                  onInput: (val) => {
+                    this.companyNameDraft = val;
+                  },
+                  onSubmit: (e) => void this.handleSaveCompanyName(e),
+                })
+              : ''
+          }
           ${
             !s.offlineMode
               ? html`

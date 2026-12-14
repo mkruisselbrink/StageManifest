@@ -50,6 +50,7 @@ export interface AuthMeResponse {
   readonly user?: UserSummary;
   readonly instanceCurrency: string;
   readonly instanceTimezone: string;
+  readonly companyName?: string | null;
 }
 
 /** Cost-free read-only venue event bundle returned by `GET /api/offline/event-bundle/:eventId`. */

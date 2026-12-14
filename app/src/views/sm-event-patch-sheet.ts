@@ -36,6 +36,7 @@ export class SmEventPatchSheet extends LitElement {
     event: { attribute: false },
     sheet: { attribute: false },
     selectedActId: { type: String },
+    footerLabel: { type: String },
   };
 
   public active = false;
@@ -44,6 +45,7 @@ export class SmEventPatchSheet extends LitElement {
   public event: StageEvent | null = null;
   public sheet: EventPatchSheetPayload | null = null;
   public selectedActId = '';
+  public footerLabel = 'Event Patch Sheet';
 
   private renderStandCell(
     p: EventInputPatch,
@@ -425,7 +427,7 @@ export class SmEventPatchSheet extends LitElement {
       }
 
       <div class="footer-bar">
-        <span>StageManifest · Event Patch Sheet</span>
+        <span>${this.state.companyName?.trim() || 'StageManifest'} · ${this.footerLabel}</span>
         <span>${this.event.name}</span>
       </div>
     `;

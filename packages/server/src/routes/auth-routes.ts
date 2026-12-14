@@ -7,6 +7,7 @@
 
 import { createId, normalizeInstant } from '@stagemanifest/core';
 import { and, count, desc, eq, isNull, sql } from 'drizzle-orm';
+import { z } from 'zod';
 import { generateOpaqueToken, hashPassword, hashToken, verifyPassword } from '../auth/password.js';
 import {
   buildClearSessionCookie,
@@ -17,13 +18,17 @@ import {
   SESSION_TTL_MS,
   validateCsrfForCookieMutation,
 } from '../auth/security.js';
-import { apiTokens, sessions, users } from '../db/schema.js';
+import { apiTokens, instanceSettings, sessions, users } from '../db/schema.js';
 import { requireAuth } from '../http/auth-context.js';
 import { HttpError, type AppHono } from '../http/router.js';
 import { ChangePasswordSchema, CreateTokenSchema, LoginSchema } from '../http/schemas-catalog.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 
-/** Registers `/healthz`, `/api/auth/*`, and `/api/tokens*` routes on `app`. */
+const UpdateSettingsSchema = z.object({
+  companyName: z.string().trim().max(120).nullable().optional(),
+});
+
+/** Registers `/healthz`, `/api/auth/*`, `/api/settings`, and `/api/tokens*` routes on `app`. */
 export function registerAuthRoutes(app: AppHono, rateLimiter: LoginRateLimiter): void {
   app.get('/healthz', (c) => {
     const probe = c.get('db').orm.get<{ ok: number }>(sql`SELECT 1 AS ok`);
@@ -120,6 +125,12 @@ export function registerAuthRoutes(app: AppHono, rateLimiter: LoginRateLimiter):
     const config = c.get('config');
     const principal = c.get('principal');
     const hasUsers = (db.orm.select({ cnt: count() }).from(users).get()?.cnt ?? 0) > 0;
+    const companyRow = db.orm
+      .select({ value: instanceSettings.value })
+      .from(instanceSettings)
+      .where(eq(instanceSettings.key, 'company_name'))
+      .get();
+    const companyName = companyRow?.value.trim() || null;
     if (!principal) {
       return c.json(
         {
@@ -127,6 +138,7 @@ export function registerAuthRoutes(app: AppHono, rateLimiter: LoginRateLimiter):
           hasUsers,
           instanceCurrency: config.instanceCurrency,
           instanceTimezone: config.instanceTimezone,
+          companyName,
         },
         200,
       );
@@ -143,9 +155,43 @@ export function registerAuthRoutes(app: AppHono, rateLimiter: LoginRateLimiter):
         },
         instanceCurrency: config.instanceCurrency,
         instanceTimezone: config.instanceTimezone,
+        companyName,
       },
       200,
     );
+  });
+
+  app.patch('/api/settings', async (c) => {
+    requireAuth(c, 'tokens:manage');
+    const body = await readValidatedJsonBody(c, UpdateSettingsSchema);
+    const db = c.get('db');
+    const nowIso = new Date().toISOString();
+    let companyName: string | null;
+    if (body.companyName !== undefined) {
+      const cleaned = body.companyName?.trim() || '';
+      if (cleaned) {
+        db.orm
+          .insert(instanceSettings)
+          .values({ key: 'company_name', value: cleaned, updatedAt: nowIso })
+          .onConflictDoUpdate({
+            target: instanceSettings.key,
+            set: { value: cleaned, updatedAt: nowIso },
+          })
+          .run();
+        companyName = cleaned;
+      } else {
+        db.orm.delete(instanceSettings).where(eq(instanceSettings.key, 'company_name')).run();
+        companyName = null;
+      }
+    } else {
+      const existing = db.orm
+        .select({ value: instanceSettings.value })
+        .from(instanceSettings)
+        .where(eq(instanceSettings.key, 'company_name'))
+        .get();
+      companyName = existing?.value.trim() || null;
+    }
+    return c.json({ companyName }, 200);
   });
 
   app.post('/api/auth/password', async (c) => {

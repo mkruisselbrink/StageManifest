@@ -39,6 +39,7 @@ export interface AppStateSnapshot {
   readonly user: UserSummary | null;
   readonly instanceCurrency: string;
   readonly instanceTimezone: string;
+  readonly companyName: string | null;
   readonly offlineMode: boolean;
   readonly pinnedEventIds: readonly string[];
   readonly categories: readonly Category[];
@@ -92,6 +93,7 @@ export class AppStateStore {
       user: null,
       instanceCurrency: 'USD',
       instanceTimezone: 'UTC',
+      companyName: null,
       offlineMode: false,
       pinnedEventIds: [],
       categories: [],
@@ -161,6 +163,13 @@ export class AppStateStore {
     this.setState({ theme });
   }
 
+  /** Persists admin instance settings (such as Company / Organization Name) and updates local state. */
+  public async updateCompanyName(companyName: string | null): Promise<string | null> {
+    const res = await this.client.updateSettings({ companyName });
+    this.setState({ companyName: res.companyName });
+    return res.companyName;
+  }
+
   /**
    * Handles a `401` unauthorized response: marks the user unauthenticated so the
    * login screen is shown, while preserving offline pinned bundles.
@@ -187,6 +196,7 @@ export class AppStateStore {
         user: me.user ?? null,
         instanceCurrency: me.instanceCurrency,
         instanceTimezone: me.instanceTimezone,
+        companyName: me.companyName ?? null,
         offlineMode: false,
       });
       if (me.authenticated) {

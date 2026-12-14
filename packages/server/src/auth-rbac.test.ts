@@ -174,4 +174,38 @@ describe('Auth, RBAC, cost redaction & activity filtering', () => {
     expect(enrichSummaries.some((s) => s.includes('secret-receipt.pdf'))).toBe(false);
     expect(enrichSummaries.some((s) => s.includes('snipe-dump.zip'))).toBe(false);
   });
+
+  it('persists admin companyName in instance settings and rejects crew updates with 403', async () => {
+    const { handle, adminHeaders, crewHeaders } = await setupServer();
+
+    const initialMe = (
+      await dispatch(handle, 'GET', '/api/auth/me', { headers: adminHeaders })
+    ).json<{ companyName: string | null }>();
+    expect(initialMe.companyName).toBeNull();
+
+    const crewAttempt = await dispatch(handle, 'PATCH', '/api/settings', {
+      headers: crewHeaders,
+      json: { companyName: 'Unauthorized Co' },
+    });
+    expect(crewAttempt.status).toBe(403);
+
+    const saved = await dispatch(handle, 'PATCH', '/api/settings', {
+      headers: adminHeaders,
+      json: { companyName: '  Pacific Sound & Stage  ' },
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.json<{ companyName: string | null }>().companyName).toBe('Pacific Sound & Stage');
+
+    const updatedMe = (
+      await dispatch(handle, 'GET', '/api/auth/me', { headers: crewHeaders })
+    ).json<{ companyName: string | null }>();
+    expect(updatedMe.companyName).toBe('Pacific Sound & Stage');
+
+    const cleared = await dispatch(handle, 'PATCH', '/api/settings', {
+      headers: adminHeaders,
+      json: { companyName: '' },
+    });
+    expect(cleared.status).toBe(200);
+    expect(cleared.json<{ companyName: string | null }>().companyName).toBeNull();
+  });
 });

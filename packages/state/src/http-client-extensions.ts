@@ -94,4 +94,9 @@ export class ApiExtensionsBase extends ApiTransportBase {
     const q = eventId ? `?eventId=${encodeURIComponent(eventId)}` : '';
     return this.request('GET', `/api/valuation${q}`);
   }
+  public updateSettings(input: {
+    readonly companyName?: string | null;
+  }): Promise<{ readonly companyName: string | null }> {
+    return this.request('PATCH', '/api/settings', input);
+  }
 }

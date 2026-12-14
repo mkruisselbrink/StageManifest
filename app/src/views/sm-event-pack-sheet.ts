@@ -486,7 +486,8 @@ export class SmEventPackSheet extends LitElement {
             : ''
         }
         <span class="sub">
-          Printed ${formatDateTime(new Date().toISOString(), s.instanceTimezone)}
+          ${s.companyName?.trim() || 'StageManifest'} · Event Pack Sheet · Printed
+          ${formatDateTime(new Date().toISOString(), s.instanceTimezone)}
         </span>
       </div>
     `;

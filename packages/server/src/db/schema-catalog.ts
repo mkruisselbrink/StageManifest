@@ -373,3 +373,10 @@ export const bulkStock = sqliteTable(
       .where(sql`location_id IS NULL AND container_unit_id IS NULL`),
   ],
 );
+
+/** Key-value instance-wide settings (e.g. `company_name` for print footers). */
+export const instanceSettings = sqliteTable('instance_settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});

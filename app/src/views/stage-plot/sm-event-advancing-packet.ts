@@ -121,6 +121,15 @@ export class SmEventAdvancingPacket extends LitElement {
         text-transform: uppercase;
         letter-spacing: 0.04em;
       }
+      .footer-bar {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 0.85rem;
+        padding-top: 0.45rem;
+        border-top: 1px solid #94a3b8;
+        font-size: 0.75rem;
+        color: #475569;
+      }
     }
   `;
 
@@ -259,6 +268,19 @@ export class SmEventAdvancingPacket extends LitElement {
                       `
                     : ''
                 }
+                ${
+                  !(this.includePatchSheet && this.patchSheet)
+                    ? html`
+                        <div class="footer-bar">
+                          <span
+                            >${this.state.companyName?.trim() || 'StageManifest'} · Advancing
+                            Packet</span
+                          >
+                          <span>${this.event.name}</span>
+                        </div>
+                      `
+                    : ''
+                }
               </section>
             `
           : ''
@@ -269,6 +291,7 @@ export class SmEventAdvancingPacket extends LitElement {
               <section class="packet-page">
                 <sm-event-patch-sheet
                   active
+                  footerLabel="Advancing Packet"
                   .state=${this.state}
                   .models=${this.models}
                   .event=${this.event}

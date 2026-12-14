@@ -43,6 +43,13 @@
       "when": 1797195000000,
       "tag": "0005_event_stage_plots",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797205000000,
+      "tag": "0006_instance_settings",
+      "breakpoints": true
     }
   ]
 }
