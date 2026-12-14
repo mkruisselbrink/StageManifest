@@ -21,6 +21,7 @@ import {
   collectContainerDescendants,
   renderGearContainerChildren,
   renderGearPinBar,
+  resolvePreviewContainerIds,
 } from './sm-event-gear-children.js';
 import { gearListStyles } from './sm-event-gear-list.css.js';
 
@@ -306,16 +307,7 @@ export class SmEventGearList extends LitElement {
           const lineAssignments = assignments.filter((a) => a.eventItemId === it.id);
           const pinnedUnitIds = lineAssignments.map((a) => a.unitId);
 
-          // For single-unit container models not yet pinned, preview its contents too
-          const modelUnits = s.units.filter(
-            (u) => u.modelId === it.modelId && u.status !== 'retired',
-          );
-          const effectiveContainerIds =
-            pinnedUnitIds.length > 0
-              ? pinnedUnitIds
-              : m?.isContainer && modelUnits.length === 1
-                ? [modelUnits[0]!.id]
-                : [];
+          const effectiveContainerIds = resolvePreviewContainerIds(m, pinnedUnitIds, s.units);
           const { childUnits: inlineChildren, childBulk: inlineChildBulk } =
             collectContainerDescendants(effectiveContainerIds, s.units, s.bulkStock);
 
@@ -359,6 +351,15 @@ export class SmEventGearList extends LitElement {
                             type="button"
                             class="btn btn-sm"
                             aria-label="Decrease quantity of ${m?.name ?? it.modelId}"
+                            title=${
+                              it.quantity <= Math.max(1, lineAssignments.length, it.packedQuantity)
+                                ? it.packedQuantity >= it.quantity
+                                  ? `Cannot reduce below ${it.packedQuantity} already packed`
+                                  : lineAssignments.length >= it.quantity
+                                    ? `Unpin units first (${lineAssignments.length} pinned)`
+                                    : 'Minimum quantity is 1 (use ✕ to remove)'
+                                : 'Decrease quantity'
+                            }
                             ?disabled=${it.quantity <= Math.max(1, lineAssignments.length, it.packedQuantity)}
                             @click=${() =>
                               void this.updateQty(

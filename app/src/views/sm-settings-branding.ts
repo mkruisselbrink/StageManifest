@@ -6,8 +6,57 @@
  * inside `<sm-settings-view>`.
  */
 
-import type { TokenScope } from '@stagemanifest/core';
+import type { TokenScope, UnitSystem } from '@stagemanifest/core';
+import type { ThemeMode } from '@stagemanifest/state';
 import { html, type TemplateResult } from 'lit';
+import { formatUserRole } from '../formatters.js';
+
+/** Renders the Display Preferences card (Theme + Measurement Units + Signed-in summary). */
+export function renderDisplayPreferencesCard(p: {
+  readonly theme: ThemeMode;
+  readonly unitSystem: UnitSystem;
+  readonly userName: string | undefined;
+  readonly userEmail: string | undefined;
+  readonly userRole: string | undefined;
+  readonly onThemeChange: (next: ThemeMode) => void;
+  readonly onUnitSystemChange: (next: UnitSystem) => void;
+}): TemplateResult {
+  return html`
+    <section class="card" style="display:flex;flex-direction:column;gap:0.85rem">
+      <h2 style="margin:0;font-size:1.05rem">Display Preferences</h2>
+      <div class="field">
+        <label for="pref-theme">Theme</label>
+        <select
+          id="pref-theme"
+          class="select"
+          .value=${p.theme}
+          @change=${(e: Event) => p.onThemeChange((e.target as HTMLSelectElement).value as ThemeMode)}
+        >
+          <option value="system">System default</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="pref-units">Measurement Units</label>
+        <select
+          id="pref-units"
+          class="select"
+          .value=${p.unitSystem}
+          @change=${(e: Event) =>
+            p.onUnitSystemChange((e.target as HTMLSelectElement).value as UnitSystem)}
+        >
+          <option value="imperial">Imperial (lb, ft)</option>
+          <option value="metric">Metric (kg, m)</option>
+        </select>
+      </div>
+      <div style="font-size:0.85rem;color:var(--sm-text-muted)">
+        Signed in as <strong>${p.userName}</strong> (${p.userEmail}) · Role:
+        <span class="badge"> ${p.userRole ? formatUserRole(p.userRole) : 'Offline'} </span>
+      </div>
+    </section>
+  `;
+}
 
 /** Supported API token scopes for the admin token minting form. */
 export const ALL_TOKEN_SCOPES: readonly { readonly scope: TokenScope; readonly label: string }[] = [
@@ -60,6 +109,34 @@ export function renderOrganizationBrandingCard(props: {
           ${props.saving ? 'Saving…' : 'Save'}
         </button>
       </form>
+    </section>
+  `;
+}
+
+/** Renders the Offline & Sync status summary card for all roles. */
+export function renderOfflineSyncCard(props: {
+  readonly offlineMode: boolean;
+  readonly lastSyncedLabel: string;
+  readonly pinnedCount: number;
+  readonly onManageEvents: () => void;
+}): TemplateResult {
+  return html`
+    <section class="card" style="display:flex;flex-direction:column;gap:0.55rem">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem">
+        <h2 style="margin:0;font-size:1.05rem">Offline &amp; Sync</h2>
+        <span class="badge ${props.offlineMode ? 'badge-warn' : 'badge-ok'}">
+          ${props.offlineMode ? 'Offline (Read-Only)' : 'Online'}
+        </span>
+      </div>
+      <div style="font-size:0.86rem;color:var(--sm-text-muted)">
+        Last synced: <strong class="tabular">${props.lastSyncedLabel || 'Not yet synced'}</strong> ·
+        Pinned offline events: <strong class="tabular">${props.pinnedCount}</strong>
+      </div>
+      <div>
+        <button type="button" class="btn btn-sm" @click=${props.onManageEvents}>
+          Manage Pinned Events →
+        </button>
+      </div>
     </section>
   `;
 }

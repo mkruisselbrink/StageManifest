@@ -9,7 +9,6 @@
  */
 
 import {
-  ALLOWED_EVENT_TRANSITIONS,
   canWritePackedCheckoffs,
   canWriteReturnCheckoffs,
   type EventStatus,
@@ -27,21 +26,27 @@ import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import { formatEventStatus } from '../formatters.js';
 import './sm-event-pack-bulk.js';
+import {
+  playScanFeedback,
+  renderPackTransitionHeader,
+  renderQuickIssueModal,
+  resolvePackScanDecision,
+} from './sm-event-pack-feedback.js';
 import './sm-event-pack-modals.js';
 import type { PendingPackOverride } from './sm-event-pack-modals.js';
 import { renderPlannedPackPreview } from './sm-event-pack-planned.js';
+import {
+  executeReturnBatch,
+  packBatchBulkItems,
+  parsePackOverrideError,
+  renderPackActiveChecklist,
+  renderPackModalsOverlay,
+  resolveSnipeitHardwareTag,
+  sendPackAssignment,
+  submitQuickPackIssue,
+} from './sm-event-pack-sections.js';
 import { eventPackTabStyles } from './sm-event-pack-tab.css.js';
 import './sm-event-pack-units.js';
-
-function transitionLabel(from: EventStatus, to: EventStatus): string {
-  if (to === 'planned') return 'Back to Planned';
-  if (to === 'packing') return from === 'planned' ? 'Start Packing' : 'Reopen Packing';
-  if (to === 'packed') return 'Mark Packed';
-  if (to === 'on_site') return 'Load Out (On Site)';
-  if (to === 'returned') return 'Mark Returned';
-  if (to === 'cancelled') return 'Cancel Event';
-  return to;
-}
 
 /** Pack & Return checklist tab for an active event (`<sm-event-pack-tab>`). */
 export class SmEventPackTab extends LitElement {
@@ -58,6 +63,10 @@ export class SmEventPackTab extends LitElement {
     confirmRevertPlanned: { state: true },
     confirmCancelEvent: { state: true },
     transitioning: { state: true },
+    remainingOnly: { state: true },
+    earlyReturnUnlocked: { state: true },
+    lastScanBanner: { state: true },
+    issueDraft: { state: true },
   };
 
   public store!: AppStateStore;
@@ -71,6 +80,21 @@ export class SmEventPackTab extends LitElement {
   private confirmRevertPlanned = false;
   private confirmCancelEvent = false;
   private transitioning = false;
+  private remainingOnly = false;
+  private earlyReturnUnlocked = false;
+  private lastScanBanner: { readonly text: string; readonly kind: 'ok' | 'warn' | 'error' } | null =
+    null;
+  private pendingBatchQueue: EventUnitAssignment[] = [];
+  private pendingBatchBulkIds: string[] = [];
+  private pendingBatchPackedCount = 0;
+  private issueDraft: {
+    readonly unitId: string;
+    readonly label: string;
+    readonly title: string;
+    readonly severity: 'warning' | 'blocking';
+    readonly desc: string;
+    readonly saving: boolean;
+  } | null = null;
 
   private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
     this.dispatchEvent(
@@ -78,8 +102,21 @@ export class SmEventPackTab extends LitElement {
     );
   }
 
-  private emitRefresh(): void {
-    this.dispatchEvent(new CustomEvent('sm-event-refresh', { bubbles: true, composed: true }));
+  private emitRefresh(packOnly = false): void {
+    this.dispatchEvent(
+      new CustomEvent('sm-event-refresh', { detail: { packOnly }, bubbles: true, composed: true }),
+    );
+  }
+
+  private refocusScanner(): void {
+    (
+      this.renderRoot.querySelector('sm-tag-scanner-input') as { focusInput?: () => void } | null
+    )?.focusInput?.();
+  }
+
+  private setScanStatus(text: string, kind: 'ok' | 'warn' | 'error'): void {
+    this.lastScanBanner = { text, kind };
+    playScanFeedback(kind);
   }
 
   private async handleTransition(
@@ -126,83 +163,94 @@ export class SmEventPackTab extends LitElement {
     readonly overrideBlockingIssue?: boolean;
     readonly overrideConflict?: boolean;
     readonly allowAutoGrow?: boolean;
+    readonly deferRefresh?: boolean;
+    readonly silentToast?: boolean;
   }): Promise<boolean> {
     const eventId = this.detail.event.id;
     const unit = this.state.units.find((u) => u.id === opts.unitId);
     try {
-      if (opts.assignmentId) {
-        await this.store.client.updateEventAssignment(eventId, opts.assignmentId, {
-          packed: opts.packed,
-          overrideBlockingIssue: opts.overrideBlockingIssue,
-          overrideConflict: opts.overrideConflict,
-        });
-      } else {
-        await this.store.client.addEventAssignment(eventId, {
-          unitId: opts.unitId,
-          eventItemId: opts.eventItemId,
-          packed: opts.packed,
-          overrideBlockingIssue: opts.overrideBlockingIssue,
-          overrideConflict: opts.overrideConflict,
-          allowAutoGrow: opts.allowAutoGrow,
-        });
-      }
+      await sendPackAssignment(this.store, eventId, opts);
       this.pendingOverride = null;
-      this.emitRefresh();
-      if (opts.packed && unit) {
+      if (!opts.deferRefresh) this.emitRefresh(true);
+      if (opts.packed && unit && !opts.silentToast) {
+        const model = this.state.allModels.find((m) => m.id === unit.modelId);
+        this.setScanStatus(`✓ Packed ${unit.assetTag}${model ? ` · ${model.name}` : ''}`, 'ok');
         this.emitToast(`Packed ${unit.assetTag}`, 'success');
       }
       return true;
     } catch (err) {
-      if (
-        err instanceof ApiError &&
-        err.status === 409 &&
-        (err.code === 'blocking_issue_override_required' ||
-          err.code === 'conflict_override_required' ||
-          err.code === 'unplanned_unit_scan')
-      ) {
-        this.pendingOverride = {
-          code: err.code,
-          message: err.message,
-          unitId: opts.unitId,
-          assignmentId: opts.assignmentId,
-          eventItemId: opts.eventItemId,
-          overrideBlockingIssue:
-            opts.overrideBlockingIssue || err.code === 'blocking_issue_override_required',
-          overrideConflict: opts.overrideConflict || err.code === 'conflict_override_required',
-          allowAutoGrow: opts.allowAutoGrow || err.code === 'unplanned_unit_scan',
-        };
+      const ov = parsePackOverrideError(err, opts);
+      if (ov) {
+        this.pendingOverride = ov;
+        playScanFeedback('warn');
         return false;
       }
+      this.setScanStatus(err instanceof Error ? err.message : 'Pack check-off failed', 'error');
       this.emitToast(err instanceof Error ? err.message : 'Pack check-off failed', 'error');
       return false;
     }
   }
 
-  private async handlePackBatch(assignments: readonly EventUnitAssignment[]): Promise<void> {
-    let count = 0;
-    for (const a of assignments) {
-      const ok = await this.runPackAction({ unitId: a.unitId, assignmentId: a.id, packed: true });
-      if (!ok) break;
-      count += 1;
+  private async drainPackBatchQueue(): Promise<void> {
+    while (this.pendingBatchQueue.length > 0) {
+      const next = this.pendingBatchQueue.shift()!;
+      const ok = await this.runPackAction({
+        unitId: next.unitId,
+        assignmentId: next.id,
+        packed: true,
+        deferRefresh: true,
+        silentToast: true,
+      });
+      if (!ok) return;
+      this.pendingBatchPackedCount += 1;
     }
-    if (count > 1) this.emitToast(`Packed ${count} items (container + contents)`, 'success');
+    const bulkIds = this.pendingBatchBulkIds.splice(0);
+    const bulkPacked = await packBatchBulkItems({
+      store: this.store,
+      eventId: this.detail.event.id,
+      items: this.detail.items,
+      bulkItemIds: bulkIds,
+    });
+    const total = this.pendingBatchPackedCount + bulkPacked;
+    this.pendingBatchPackedCount = 0;
+    if (total > 0) {
+      this.emitRefresh(true);
+      this.setScanStatus(`✓ Packed ${total} items (container + contents)`, 'ok');
+      this.emitToast(`Packed ${total} items (container + contents)`, 'success');
+    }
   }
 
-  private async handleReturnBatch(assignments: readonly EventUnitAssignment[]): Promise<void> {
-    let count = 0;
-    for (const a of assignments) {
-      try {
-        await this.store.client.updateEventAssignment(this.detail.event.id, a.id, {
-          returned: true,
-        });
-        count += 1;
-      } catch (err) {
-        this.emitToast(err instanceof Error ? err.message : 'Return check-off failed', 'error');
-        break;
-      }
-    }
+  private async handlePackBatch(
+    assignments: readonly EventUnitAssignment[],
+    containerUnitId?: string,
+  ): Promise<void> {
+    this.pendingBatchQueue = [...assignments];
+    this.pendingBatchBulkIds = containerUnitId
+      ? this.detail.items
+          .filter(
+            (it) => it.packContainerUnitId === containerUnitId && it.packedQuantity < it.quantity,
+          )
+          .map((it) => it.id)
+      : [];
+    this.pendingBatchPackedCount = 0;
+    await this.drainPackBatchQueue();
+  }
+
+  private async handleReturnBatch(
+    assignments: readonly EventUnitAssignment[],
+    containerUnitId?: string,
+  ): Promise<void> {
+    const count = await executeReturnBatch({
+      store: this.store,
+      eventId: this.detail.event.id,
+      items: this.detail.items,
+      assignments,
+      containerUnitId,
+      onError: (msg) => this.emitToast(msg, 'error'),
+    });
     if (count > 0) {
-      this.emitRefresh();
+      this.emitRefresh(true);
+      this.setScanStatus(`✓ Returned ${count} items (container + contents)`, 'ok');
       this.emitToast(`Returned ${count} items (container + contents)`, 'success');
     }
   }
@@ -210,47 +258,81 @@ export class SmEventPackTab extends LitElement {
   private async handleUnassign(assignmentId: string): Promise<void> {
     try {
       await this.store.client.deleteEventAssignment(this.detail.event.id, assignmentId);
-      this.emitRefresh();
+      this.emitRefresh(true);
       this.emitToast('Unassigned unit', 'info');
     } catch (err) {
       this.emitToast(err instanceof Error ? err.message : 'Failed to unassign unit', 'error');
     }
   }
 
+  private async handleQuickIssueSubmit(e: Event): Promise<void> {
+    e.preventDefault();
+    const d = this.issueDraft;
+    if (!d || !d.title.trim()) return;
+    this.issueDraft = { ...d, saving: true };
+    try {
+      await submitQuickPackIssue({
+        store: this.store,
+        unitId: d.unitId,
+        title: d.title,
+        severity: d.severity,
+        description: d.desc,
+      });
+      this.emitToast(`Reported issue on ${d.label}`, 'success');
+      this.issueDraft = null;
+    } catch (err) {
+      this.issueDraft = { ...d, saving: false };
+      this.emitToast(err instanceof Error ? err.message : 'Failed to report issue', 'error');
+    }
+  }
+
   private async handleScan(e: CustomEvent<ParsedScannedCode>): Promise<void> {
-    if (e.detail.kind === 'snipeit_hardware_id') {
-      this.emitToast(
-        'Legacy Snipe-IT QR scanned — scan the asset tag barcode or look up the unit in the top bar.',
-        'info',
-      );
+    const decision = resolvePackScanDecision({
+      code: e.detail,
+      units: this.state.units,
+      assignments: this.detail.assignments,
+      status: this.detail.event.status,
+      earlyReturnUnlocked: this.earlyReturnUnlocked,
+    });
+    if (decision.kind === 'ignore') return;
+    if (decision.kind === 'error') {
+      this.setScanStatus(decision.message, 'error');
+      this.emitToast(decision.message, 'error');
       return;
     }
-    if (e.detail.kind !== 'asset_tag') return;
-    const tag = e.detail.assetTag;
-    const unit = this.state.units.find((u) => u.assetTag.toLowerCase() === tag.toLowerCase());
-    if (!unit) {
-      this.emitToast(`Unknown asset tag "${tag}"`, 'error');
+    if (decision.kind === 'warn') {
+      this.setScanStatus(`⚠ ${decision.message}`, 'warn');
+      this.emitToast(decision.message, 'info');
       return;
     }
-    const existing = this.detail.assignments.find((a) => a.unitId === unit.id);
-    const status = this.detail.event.status;
-    if (canWritePackedCheckoffs(status)) {
-      await this.runPackAction({ unitId: unit.id, assignmentId: existing?.id, packed: true });
-      return;
-    }
-    if (canWriteReturnCheckoffs(status)) {
-      if (!existing) {
-        this.emitToast(`Unit ${unit.assetTag} is not assigned to this event`, 'error');
+    if (decision.kind === 'snipeit_lookup') {
+      const tag = await resolveSnipeitHardwareTag(decision.snipeitId);
+      if (tag) {
+        await this.handleScan(
+          new CustomEvent('sm-scan', { detail: { kind: 'asset_tag', assetTag: tag, raw: tag } }),
+        );
         return;
       }
-      if (!existing.packedAt) {
-        this.emitToast(`Unit ${unit.assetTag} was never packed for this event`, 'error');
-        return;
-      }
-      await this.handleReturnToggle(existing.id, true, unit.assetTag);
+      const msg = `Could not resolve Snipe-IT hardware #${decision.snipeitId}`;
+      this.setScanStatus(msg, 'error');
+      this.emitToast(msg, 'error');
       return;
     }
-    this.emitToast(`Cannot check off in "${status}" status`, 'error');
+    if (decision.kind === 'pack_batch') {
+      await this.handlePackBatch(decision.assignments, decision.containerUnitId);
+      return;
+    }
+    if (decision.kind === 'pack') {
+      await this.runPackAction({
+        unitId: decision.unitId,
+        assignmentId: decision.assignmentId,
+        packed: true,
+      });
+      return;
+    }
+    if (decision.kind === 'return') {
+      await this.handleReturnToggle(decision.assignmentId, true, decision.assetTag);
+    }
   }
 
   private async handleReturnToggle(
@@ -262,9 +344,13 @@ export class SmEventPackTab extends LitElement {
       await this.store.client.updateEventAssignment(this.detail.event.id, assignmentId, {
         returned,
       });
-      if (toastTag && returned) this.emitToast(`Returned ${toastTag}`, 'success');
-      this.emitRefresh();
+      if (toastTag && returned) {
+        this.setScanStatus(`✓ Returned ${toastTag}`, 'ok');
+        this.emitToast(`Returned ${toastTag}`, 'success');
+      }
+      this.emitRefresh(true);
     } catch (err) {
+      this.setScanStatus(err instanceof Error ? err.message : 'Return check-off failed', 'error');
       this.emitToast(err instanceof Error ? err.message : 'Return check-off failed', 'error');
     }
   }
@@ -275,19 +361,12 @@ export class SmEventPackTab extends LitElement {
     const isAdmin = s.user?.role === 'admin' && !s.offlineMode;
     const modelById = new Map(s.allModels.map((m) => [m.id, m]));
     const canPack = !s.offlineMode && canWritePackedCheckoffs(event.status);
-    const canReturn = !s.offlineMode && canWriteReturnCheckoffs(event.status);
+    const canReturn =
+      !s.offlineMode &&
+      canWriteReturnCheckoffs(event.status) &&
+      (event.status !== 'packed' || this.earlyReturnUnlocked);
     const isReturnPhase =
       event.status === 'packed' || event.status === 'on_site' || event.status === 'returned';
-
-    const nextTransitions = ALLOWED_EVENT_TRANSITIONS[event.status].filter(
-      (t) => (t !== 'cancelled' && t !== 'planned') || isAdmin,
-    );
-    const isDestructiveOrRevert = (next: EventStatus) =>
-      next === 'cancelled' ||
-      next === 'planned' ||
-      (next === 'packing' && event.status !== 'planned');
-    const primaryTransitions = nextTransitions.filter((t) => !isDestructiveOrRevert(t));
-    const secondaryTransitions = nextTransitions.filter((t) => isDestructiveOrRevert(t));
 
     const bulkItems = items.filter((it) => {
       const m = modelById.get(it.modelId);
@@ -301,102 +380,53 @@ export class SmEventPackTab extends LitElement {
     return html`
       <div style="display:flex;flex-direction:column;gap:1rem">
         <div class="card">
-          <div class="no-print transition-bar">
-            ${
-              !s.offlineMode
-                ? html`
-                    <div class="transition-group">
-                      ${primaryTransitions.map(
-                        (next) => html`
-                          <button
-                            type="button"
-                            class="btn btn-primary btn-sm"
-                            ?disabled=${this.transitioning}
-                            @click=${() => void this.handleTransition(next, false)}
-                          >
-                            ${transitionLabel(event.status, next)}
-                          </button>
-                        `,
-                      )}
-                    </div>
-                    ${
-                      secondaryTransitions.length > 0
-                        ? html`<div class="transition-group">
-                            ${secondaryTransitions.map(
-                              (next) => html`
-                                <button
-                                  type="button"
-                                  class="btn ${next === 'cancelled' ? 'btn-danger' : ''} btn-sm"
-                                  ?disabled=${this.transitioning}
-                                  @click=${() => {
-                                    if (next === 'planned') this.confirmRevertPlanned = true;
-                                    else if (next === 'cancelled') this.confirmCancelEvent = true;
-                                    else void this.handleTransition(next, false);
-                                  }}
-                                >
-                                  ${transitionLabel(event.status, next)}
-                                </button>
-                              `,
-                            )}
-                          </div>`
-                        : ''
-                    }
-                  `
-                : ''
-            }
-          </div>
-
+          ${renderPackTransitionHeader({
+            status: event.status,
+            offlineMode: s.offlineMode,
+            isAdmin,
+            transitioning: this.transitioning,
+            earlyReturnUnlocked: this.earlyReturnUnlocked,
+            onTransition: (next) => void this.handleTransition(next, false),
+            onRequestRevert: () => (this.confirmRevertPlanned = true),
+            onRequestCancel: () => (this.confirmCancelEvent = true),
+            onToggleEarlyReturn: () => (this.earlyReturnUnlocked = !this.earlyReturnUnlocked),
+          })}
           ${
             event.status === 'planned'
               ? renderPlannedPackPreview(s, this.detail, modelById)
-              : html`
-                  ${
-                    canPack || canReturn
-                      ? html`
-                          <div class="no-print" style="margin-bottom:0.85rem">
-                            <sm-tag-scanner-input
-                              placeholder=${
-                                canPack
-                                  ? 'Scan barcode or tag to pack…'
-                                  : 'Scan barcode or enter asset tag to return…'
-                              }
-                              button-label=${canPack ? 'Pack Tag' : 'Return Tag'}
-                              @sm-scan=${this.handleScan}
-                            ></sm-tag-scanner-input>
-                          </div>
-                        `
-                      : ''
-                  }
-                  <sm-event-pack-units
-                    .state=${s}
-                    .serializedItems=${serializedItems}
-                    .assignments=${assignments}
-                    ?canPack=${canPack}
-                    ?canReturn=${canReturn}
-                    ?isPackingPhase=${event.status === 'packing'}
-                    ?isReturnPhase=${isReturnPhase}
-                    @sm-pack-assign=${(e: CustomEvent<{ unitId: string; eventItemId: string }>) =>
-                      void this.runPackAction({
-                        unitId: e.detail.unitId,
-                        eventItemId: e.detail.eventItemId,
-                        packed: true,
-                      })}
-                    @sm-pack-toggle=${(
-                      e: CustomEvent<{ unitId: string; assignmentId: string; packed: boolean }>,
-                    ) => void this.runPackAction(e.detail)}
-                    @sm-return-toggle=${(
-                      e: CustomEvent<{ assignmentId: string; returned: boolean }>,
-                    ) => void this.handleReturnToggle(e.detail.assignmentId, e.detail.returned)}
-                    @sm-pack-batch=${(
-                      e: CustomEvent<{ assignments: readonly EventUnitAssignment[] }>,
-                    ) => void this.handlePackBatch(e.detail.assignments)}
-                    @sm-return-batch=${(
-                      e: CustomEvent<{ assignments: readonly EventUnitAssignment[] }>,
-                    ) => void this.handleReturnBatch(e.detail.assignments)}
-                    @sm-unassign=${(e: CustomEvent<{ assignmentId: string }>) =>
-                      void this.handleUnassign(e.detail.assignmentId)}
-                  ></sm-event-pack-units>
-                `
+              : renderPackActiveChecklist({
+                  state: s,
+                  eventStatus: event.status,
+                  serializedItems,
+                  bulkItems,
+                  assignments,
+                  canPack,
+                  canReturn,
+                  isReturnPhase,
+                  remainingOnly: this.remainingOnly,
+                  lastScanBanner: this.lastScanBanner,
+                  onScan: (e) => void this.handleScan(e),
+                  onToggleRemaining: (checked) => (this.remainingOnly = checked),
+                  onJumpBulk: () =>
+                    this.renderRoot
+                      .querySelector('sm-event-pack-bulk')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+                  onPackAssign: (unitId, eventItemId) =>
+                    void this.runPackAction({ unitId, eventItemId, packed: true }),
+                  onPackToggle: (opts) => void this.runPackAction(opts),
+                  onReturnToggle: (id, returned) => void this.handleReturnToggle(id, returned),
+                  onPackBatch: (list, cid) => void this.handlePackBatch(list, cid),
+                  onReturnBatch: (list, cid) => void this.handleReturnBatch(list, cid),
+                  onUnassign: (id) => void this.handleUnassign(id),
+                  onReportIssue: (target) =>
+                    (this.issueDraft = {
+                      ...target,
+                      title: '',
+                      desc: '',
+                      severity: 'warning',
+                      saving: false,
+                    }),
+                })
           }
         </div>
 
@@ -412,71 +442,89 @@ export class SmEventPackTab extends LitElement {
                   ?canReturn=${canReturn}
                   ?isReturnPhase=${isReturnPhase}
                   ?isClosed=${event.status === 'returned' || event.status === 'cancelled'}
+                  ?remainingOnly=${this.remainingOnly}
                 ></sm-event-pack-bulk>
               `
             : ''
         }
       </div>
 
-      <sm-event-pack-modals
-        .state=${s}
-        .detail=${this.detail}
-        .pendingTransition=${this.pendingTransition}
-        .incompleteItems=${this.incompleteItems}
-        .confirmReason=${this.confirmReason}
-        .pendingOverride=${this.pendingOverride}
-        ?confirmRevertPlanned=${this.confirmRevertPlanned}
-        ?confirmCancelEvent=${this.confirmCancelEvent}
-        ?busy=${this.transitioning}
-        @sm-close-transition=${() => {
+      ${renderPackModalsOverlay({
+        state: s,
+        detail: this.detail,
+        store: this.store,
+        pendingTransition: this.pendingTransition,
+        incompleteItems: this.incompleteItems,
+        confirmReason: this.confirmReason,
+        pendingOverride: this.pendingOverride,
+        confirmRevertPlanned: this.confirmRevertPlanned,
+        confirmCancelEvent: this.confirmCancelEvent,
+        busy: this.transitioning,
+        onCloseTransition: () => {
           this.pendingTransition = null;
           this.incompleteItems = [];
-        }}
-        @sm-confirm-transition=${(
-          e: CustomEvent<{
-            targetStatus: EventStatus;
-            markUnreturnedMissing: boolean;
-            deductUnreturnedBulk: boolean;
-          }>,
-        ) => {
-          if (e.detail.targetStatus) {
+        },
+        onConfirmTransition: (d) => {
+          if (d.targetStatus) {
             void this.handleTransition(
-              e.detail.targetStatus,
+              d.targetStatus,
               true,
-              e.detail.markUnreturnedMissing,
-              e.detail.deductUnreturnedBulk,
+              d.markUnreturnedMissing,
+              d.deductUnreturnedBulk,
             );
           }
-        }}
-        @sm-close-override=${() => {
+        },
+        onCloseOverride: () => {
           this.pendingOverride = null;
-        }}
-        @sm-confirm-override=${(e: CustomEvent<PendingPackOverride>) => {
-          const ov = e.detail;
+          if (this.pendingBatchQueue.length > 0 || this.pendingBatchBulkIds.length > 0) {
+            void this.drainPackBatchQueue();
+          }
+          this.refocusScanner();
+        },
+        onConfirmOverride: (ov) => {
           if (!ov) return;
-          void this.runPackAction({
-            unitId: ov.unitId,
-            assignmentId: ov.assignmentId,
-            eventItemId: ov.eventItemId,
-            packed: true,
-            overrideBlockingIssue: ov.overrideBlockingIssue,
-            overrideConflict: ov.overrideConflict,
-            allowAutoGrow: ov.allowAutoGrow,
-          });
-        }}
-        @sm-close-revert=${() => {
-          this.confirmRevertPlanned = false;
-        }}
-        @sm-confirm-revert=${() => {
-          void this.handleTransition('planned', true);
-        }}
-        @sm-close-cancel-event=${() => {
-          this.confirmCancelEvent = false;
-        }}
-        @sm-confirm-cancel-event=${() => {
-          void this.handleTransition('cancelled', true);
-        }}
-      ></sm-event-pack-modals>
+          void (async () => {
+            const hadQueue =
+              this.pendingBatchQueue.length > 0 || this.pendingBatchBulkIds.length > 0;
+            const ok = await this.runPackAction({
+              unitId: ov.unitId,
+              assignmentId: ov.assignmentId,
+              eventItemId: ov.eventItemId,
+              packed: true,
+              overrideBlockingIssue: ov.overrideBlockingIssue,
+              overrideConflict: ov.overrideConflict,
+              allowAutoGrow: ov.allowAutoGrow,
+              deferRefresh: hadQueue,
+              silentToast: hadQueue,
+            });
+            if (ok && hadQueue) {
+              this.pendingBatchPackedCount += 1;
+              await this.drainPackBatchQueue();
+            }
+            this.refocusScanner();
+          })();
+        },
+        onCloseRevert: () => (this.confirmRevertPlanned = false),
+        onConfirmRevert: () => void this.handleTransition('planned', true),
+        onCloseCancel: () => (this.confirmCancelEvent = false),
+        onConfirmCancel: () => void this.handleTransition('cancelled', true),
+      })}
+      ${renderQuickIssueModal({
+        open: this.issueDraft !== null,
+        unitLabel: this.issueDraft?.label ?? '',
+        title: this.issueDraft?.title ?? '',
+        severity: this.issueDraft?.severity ?? 'warning',
+        description: this.issueDraft?.desc ?? '',
+        saving: Boolean(this.issueDraft?.saving),
+        onTitle: (v) =>
+          (this.issueDraft = this.issueDraft ? { ...this.issueDraft, title: v } : null),
+        onSeverity: (v) =>
+          (this.issueDraft = this.issueDraft ? { ...this.issueDraft, severity: v } : null),
+        onDescription: (v) =>
+          (this.issueDraft = this.issueDraft ? { ...this.issueDraft, desc: v } : null),
+        onClose: () => (this.issueDraft = null),
+        onSubmit: (e) => void this.handleQuickIssueSubmit(e),
+      })}
     `;
   }
 }

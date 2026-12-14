@@ -24,7 +24,13 @@ import type {
 } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
-import { renderEventDetailHeader, renderEventPrintOverlays } from './sm-event-detail-helpers.js';
+import {
+  renderEventDetailDialogs,
+  renderEventDetailHeader,
+  renderEventLoadFallback,
+  renderEventPrintOverlays,
+  renderEventTabPanel,
+} from './sm-event-detail-helpers.js';
 import { eventDetailStyles } from './sm-event-detail-view.css.js';
 import './sm-event-edit-modal.js';
 import './sm-event-gear-list.js';
@@ -45,7 +51,9 @@ export class SmEventDetailView extends LitElement {
     store: { attribute: false },
     state: { attribute: false },
     eventId: { type: String },
+    initialTab: { type: String },
     tab: { state: true },
+    pendingTabSwitch: { state: true },
     detail: { state: true },
     loadError: { state: true },
     readiness: { state: true },
@@ -67,8 +75,11 @@ export class SmEventDetailView extends LitElement {
   public store!: AppStateStore;
   public state!: AppStateSnapshot;
   public eventId = '';
+  public initialTab: '' | 'plan' | 'patch' | 'stage-plot' | 'pack' = '';
 
   private tab: 'plan' | 'patch' | 'stage-plot' | 'pack' = 'plan';
+  private pendingTabSwitch: 'plan' | 'patch' | 'stage-plot' | 'pack' | null = null;
+  private tabInitialized = false;
   private detail: EventDetailResponse | null = null;
   private loadError = '';
   private readiness: EventReadinessReport | null = null;
@@ -104,6 +115,18 @@ export class SmEventDetailView extends LitElement {
       this.loadError = '';
       this.showEditEvent = false;
       this.confirmRemoveItemId = null;
+      this.pendingTabSwitch = null;
+      this.tabInitialized = false;
+      if (this.initialTab) {
+        this.tab = this.initialTab;
+        this.printTarget =
+          this.initialTab === 'patch'
+            ? 'patch'
+            : this.initialTab === 'stage-plot'
+              ? 'stage-plot'
+              : 'pack';
+        this.tabInitialized = true;
+      }
       void this.loadEvent();
     } else if (offlineToggled && this.eventId) {
       void this.loadEvent();
@@ -135,6 +158,7 @@ export class SmEventDetailView extends LitElement {
           containerOverrides: bundle.containerOverrides,
           waivers: bundle.waivers,
         };
+        this.applyDefaultTabIfNeeded(bundle.event.status);
       } else {
         this.detail = null;
         this.loadError = 'This event is not pinned for offline access. Reconnect to load it.';
@@ -151,6 +175,7 @@ export class SmEventDetailView extends LitElement {
       if (seq !== this.loadSeq) return;
       this.offlineBundle = null;
       this.detail = detail;
+      this.applyDefaultTabIfNeeded(detail.event.status);
       this.readiness = r.readiness;
       this.patchSummary = r.patchSummary ?? null;
       this.conflicts = c.conflicts;
@@ -200,6 +225,65 @@ export class SmEventDetailView extends LitElement {
     }
   }
 
+  private applyDefaultTabIfNeeded(status: string): void {
+    if (this.tabInitialized) return;
+    this.tabInitialized = true;
+    const preferPack =
+      status === 'packing' ||
+      status === 'packed' ||
+      status === 'on_site' ||
+      this.state.user?.role === 'crew';
+    this.tab = preferPack ? 'pack' : 'plan';
+    this.printTarget = 'pack';
+  }
+
+  private async refreshPackOnly(): Promise<void> {
+    if (!this.eventId || this.state.offlineMode) return;
+    try {
+      const detail = await this.store.client.getEvent(this.eventId);
+      this.detail = detail;
+    } catch {
+      void this.loadEvent();
+    }
+  }
+
+  private commitTabSwitch(nextTab: 'plan' | 'patch' | 'stage-plot' | 'pack'): void {
+    this.tab = nextTab;
+    this.printTarget =
+      nextTab === 'patch' ? 'patch' : nextTab === 'stage-plot' ? 'stage-plot' : 'pack';
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/events/')) {
+      const url = `/events/${encodeURIComponent(this.eventId)}?tab=${nextTab}`;
+      if (window.location.pathname + window.location.search !== url) {
+        window.history.replaceState({}, '', url);
+      }
+    }
+    const effectiveOffline = Boolean(this.state?.offlineMode) || this.offlineBundle !== null;
+    if (nextTab === 'stage-plot' && !this.patchSheet && !effectiveOffline) {
+      void this.store.client
+        .getEventPatchSheet(this.eventId)
+        .then((sh) => {
+          this.patchSheet = sh;
+          if (!this.patchSelectedActId && sh.acts[0]) {
+            this.patchSelectedActId = sh.acts[0].id;
+          }
+        })
+        .catch(() => {});
+    }
+  }
+
+  private requestTabSwitch(nextTab: 'plan' | 'patch' | 'stage-plot' | 'pack'): void {
+    if (nextTab === this.tab) return;
+    if (this.tab === 'stage-plot') {
+      const sp = this.renderRoot.querySelector('sm-event-stage-plot-tab') as
+        (HTMLElement & { hasUnsavedChanges?: () => boolean }) | null;
+      if (sp?.hasUnsavedChanges?.()) {
+        this.pendingTabSwitch = nextTab;
+        return;
+      }
+    }
+    this.commitTabSwitch(nextTab);
+  }
+
   private handleWorkspaceTabKeydown(e: KeyboardEvent, idx: number): void {
     const order = ['plan', 'patch', 'stage-plot', 'pack'] as const;
     let next = -1;
@@ -209,10 +293,7 @@ export class SmEventDetailView extends LitElement {
     else if (e.key === 'End') next = order.length - 1;
     if (next < 0) return;
     e.preventDefault();
-    const target = order[next]!;
-    this.tab = target;
-    this.printTarget =
-      target === 'patch' ? 'patch' : target === 'stage-plot' ? 'stage-plot' : 'pack';
+    this.requestTabSwitch(order[next]!);
     void this.updateComplete.then(() => {
       const tabs = this.renderRoot.querySelectorAll<HTMLButtonElement>('.tabs [role="tab"]');
       tabs[next]?.focus();
@@ -291,34 +372,13 @@ export class SmEventDetailView extends LitElement {
 
   protected override render() {
     if (!this.detail) {
-      return this.loadError
-        ? html`<div class="card">
-            <p style="margin:0 0 0.75rem">${this.loadError}</p>
-            <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
-              <button
-                type="button"
-                class="btn btn-sm"
-                @click=${() =>
-                  this.dispatchEvent(
-                    new CustomEvent('sm-back-events', { bubbles: true, composed: true }),
-                  )}
-              >
-                ← All Events
-              </button>
-              ${
-                !this.state.offlineMode
-                  ? html`<button
-                      type="button"
-                      class="btn btn-primary btn-sm"
-                      @click=${() => void this.loadEvent()}
-                    >
-                      Retry
-                    </button>`
-                  : ''
-              }
-            </div>
-          </div>`
-        : html`<div class="card">Loading event…</div>`;
+      return renderEventLoadFallback({
+        loadError: this.loadError,
+        offlineMode: this.state.offlineMode,
+        onBack: () =>
+          this.dispatchEvent(new CustomEvent('sm-back-events', { bubbles: true, composed: true })),
+        onRetry: () => void this.loadEvent(),
+      });
     }
     const { event } = this.detail;
     const s = this.state;
@@ -359,112 +419,46 @@ export class SmEventDetailView extends LitElement {
           onOpenAdvancing: () => {
             this.showAdvancingModal = true;
           },
-          onSelectTab: (nextTab) => {
-            this.tab = nextTab;
-            this.printTarget =
-              nextTab === 'patch' ? 'patch' : nextTab === 'stage-plot' ? 'stage-plot' : 'pack';
-            if (nextTab === 'stage-plot' && !this.patchSheet && !effectiveOffline) {
-              void this.store.client
-                .getEventPatchSheet(this.eventId)
-                .then((sh) => {
-                  this.patchSheet = sh;
-                  if (!this.patchSelectedActId && sh.acts[0]) {
-                    this.patchSelectedActId = sh.acts[0].id;
-                  }
-                })
-                .catch(() => {});
-            }
-          },
+          onSelectTab: (nextTab) => this.requestTabSwitch(nextTab),
           onTabKeydown: (e, idx) => this.handleWorkspaceTabKeydown(e, idx),
         })}
 
         <div id="ev-tabpanel" role="tabpanel" aria-labelledby="ev-tab-${this.tab}">
-          ${
-            this.tab === 'plan'
-              ? html`
-                  <div class="split">
-                    <sm-event-gear-list
-                      .store=${this.store}
-                      .state=${s}
-                      .detail=${this.detail}
-                      ?isAdmin=${canEditPlan}
-                      @sm-event-refresh=${() => void this.loadEvent()}
-                      @sm-request-remove-item=${(e: CustomEvent<{ itemId: string }>) => {
-                        this.confirmRemoveItemId = e.detail.itemId;
-                      }}
-                    ></sm-event-gear-list>
-
-                    <sm-event-readiness-panel
-                      .store=${this.store}
-                      .state=${s}
-                      .detail=${this.detail}
-                      .readiness=${this.readiness}
-                      .patchSummary=${this.patchSummary}
-                      .conflicts=${this.conflicts}
-                      ?isAdmin=${canEditPlan}
-                      @sm-event-refresh=${() => void this.loadEvent()}
-                      @sm-open-patch-tab=${() => {
-                        this.tab = 'patch';
-                        this.printTarget = 'patch';
-                      }}
-                    ></sm-event-readiness-panel>
-                  </div>
-                `
-              : this.tab === 'patch'
-                ? html`
-                    <sm-event-patch-tab
-                      .store=${this.store}
-                      .state=${s}
-                      .detail=${this.detail}
-                      .offlineBundle=${this.offlineBundle}
-                      @sm-event-refresh=${() => void this.loadEvent()}
-                      @sm-patch-sheet-loaded=${(
-                        e: CustomEvent<{ sheet: EventPatchSheetPayload; selectedActId: string }>,
-                      ) => {
-                        this.patchSheet = e.detail.sheet;
-                        this.patchSelectedActId = e.detail.selectedActId;
-                      }}
-                    ></sm-event-patch-tab>
-                  `
-                : this.tab === 'stage-plot'
-                  ? html`
-                      <sm-event-stage-plot-tab
-                        .store=${this.store}
-                        .state=${s}
-                        .eventId=${this.eventId}
-                        ?canEdit=${isAdmin && !isClosed}
-                        .eventItems=${this.detail.items}
-                        .patchSheet=${this.patchSheet}
-                        .stagePlotsData=${this.stagePlotsData}
-                        .selectedActId=${this.patchSelectedActId}
-                        @sm-select-act=${(e: CustomEvent<{ actId: string }>) => {
-                          this.patchSelectedActId = e.detail.actId;
-                        }}
-                        @sm-stage-plot-saved=${(e: CustomEvent<EventStagePlotsResponse>) => {
-                          this.stagePlotsData = e.detail;
-                          void this.loadEvent();
-                          if (!effectiveOffline) {
-                            void this.store.client
-                              .getEventPatchSheet(this.eventId)
-                              .then((ps) => (this.patchSheet = ps))
-                              .catch(() => {});
-                          }
-                        }}
-                        @sm-stage-plot-reload=${() => void this.loadEvent()}
-                        @sm-open-advancing-print=${() => {
-                          this.showAdvancingModal = true;
-                        }}
-                      ></sm-event-stage-plot-tab>
-                    `
-                  : html`
-                      <sm-event-pack-tab
-                        .store=${this.store}
-                        .state=${s}
-                        .detail=${this.detail}
-                        @sm-event-refresh=${() => void this.loadEvent()}
-                      ></sm-event-pack-tab>
-                    `
-          }
+          ${renderEventTabPanel({
+            tab: this.tab,
+            store: this.store,
+            state: s,
+            detail: this.detail,
+            eventId: this.eventId,
+            canEditPlan,
+            canEditPlot: isAdmin && !isClosed,
+            readiness: this.readiness,
+            patchSummary: this.patchSummary,
+            conflicts: this.conflicts,
+            offlineBundle: this.offlineBundle,
+            patchSheet: this.patchSheet,
+            stagePlotsData: this.stagePlotsData,
+            selectedActId: this.patchSelectedActId,
+            onRefresh: (packOnly) => void (packOnly ? this.refreshPackOnly() : this.loadEvent()),
+            onRemoveItem: (id) => (this.confirmRemoveItemId = id),
+            onOpenPatchTab: () => this.requestTabSwitch('patch'),
+            onPatchSheetLoaded: (sheet, selectedActId) => {
+              this.patchSheet = sheet;
+              this.patchSelectedActId = selectedActId;
+            },
+            onSelectAct: (actId) => (this.patchSelectedActId = actId),
+            onStagePlotSaved: (data) => {
+              this.stagePlotsData = data;
+              void this.loadEvent();
+              if (!effectiveOffline) {
+                void this.store.client
+                  .getEventPatchSheet(this.eventId)
+                  .then((ps) => (this.patchSheet = ps))
+                  .catch(() => {});
+              }
+            },
+            onOpenAdvancing: () => (this.showAdvancingModal = true),
+          })}
         </div>
       </div>
 
@@ -481,49 +475,46 @@ export class SmEventDetailView extends LitElement {
         advIncludePower: this.advIncludePower,
         advIncludePatch: this.advIncludePatch,
       })}
-
-      <sm-advancing-packet-modal
-        ?open=${this.showAdvancingModal}
-        ?includePlot=${this.advIncludePlot}
-        ?includePower=${this.advIncludePower}
-        ?includePatch=${this.advIncludePatch}
-        .acts=${this.stagePlotsData?.acts ?? this.patchSheet?.acts ?? []}
-        .selectedActId=${this.patchSelectedActId}
-        @sm-close=${() => (this.showAdvancingModal = false)}
-        @sm-print-advancing=${(e: CustomEvent) => void this.handlePrintAdvancing(e.detail)}
-      ></sm-advancing-packet-modal>
-
-      <sm-event-edit-modal
-        .store=${this.store}
-        .event=${event}
-        ?open=${this.showEditEvent}
-        @sm-close=${() => (this.showEditEvent = false)}
-        @sm-event-updated=${async () => {
-          await this.store.refreshAll();
-          await this.loadEvent();
-        }}
-      ></sm-event-edit-modal>
-
-      <sm-confirm-dialog
-        heading="Remove Item from Event?"
-        message="Remove this gear line and any linked assignments from the event?"
-        confirm-label="Remove"
-        danger
-        ?open=${this.confirmRemoveItemId !== null}
-        @sm-cancel=${() => (this.confirmRemoveItemId = null)}
-        @sm-confirm=${async () => {
+      ${renderEventDetailDialogs({
+        store: this.store,
+        event,
+        showAdvancingModal: this.showAdvancingModal,
+        advIncludePlot: this.advIncludePlot,
+        advIncludePower: this.advIncludePower,
+        advIncludePatch: this.advIncludePatch,
+        acts: this.stagePlotsData?.acts ?? this.patchSheet?.acts ?? [],
+        selectedActId: this.patchSelectedActId,
+        showEditEvent: this.showEditEvent,
+        pendingTabSwitchOpen: this.pendingTabSwitch !== null,
+        confirmRemoveOpen: this.confirmRemoveItemId !== null,
+        onCloseAdvancing: () => (this.showAdvancingModal = false),
+        onPrintAdvancing: (d) => void this.handlePrintAdvancing(d),
+        onCloseEdit: () => (this.showEditEvent = false),
+        onEventUpdated: () => {
+          void this.store.refreshAll().then(() => this.loadEvent());
+        },
+        onCancelTabSwitch: () => (this.pendingTabSwitch = null),
+        onConfirmTabSwitch: () => {
+          const next = this.pendingTabSwitch;
+          this.pendingTabSwitch = null;
+          if (next) this.commitTabSwitch(next);
+        },
+        onCancelRemove: () => (this.confirmRemoveItemId = null),
+        onConfirmRemove: () => {
           const id = this.confirmRemoveItemId;
           this.confirmRemoveItemId = null;
           if (!id) return;
-          try {
-            await this.store.client.deleteEventItem(this.eventId, id);
-            await this.loadEvent();
-            this.emitToast('Removed item from event', 'info');
-          } catch (err) {
-            this.emitToast(err instanceof Error ? err.message : 'Failed to remove item', 'error');
-          }
-        }}
-      ></sm-confirm-dialog>
+          void this.store.client
+            .deleteEventItem(this.eventId, id)
+            .then(() => {
+              void this.loadEvent();
+              this.emitToast('Removed item from event', 'info');
+            })
+            .catch((err) => {
+              this.emitToast(err instanceof Error ? err.message : 'Failed to remove item', 'error');
+            });
+        },
+      })}
     `;
   }
 }

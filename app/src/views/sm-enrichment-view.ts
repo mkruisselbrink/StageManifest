@@ -15,7 +15,7 @@ import type {
 } from '@stagemanifest/core';
 import { ApiError, type AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
-import { html, LitElement } from 'lit';
+import { css, html, LitElement } from 'lit';
 import { formatAttachmentKind } from '../formatters.js';
 import { navigateTo } from '../router.js';
 import {
@@ -59,9 +59,28 @@ function renderDiffCell(
   return emphasize ? html`<strong>${text}</strong>` : text;
 }
 
+const enrichCss = css`
+  @media (max-width: 640px) {
+    .diff-table thead {
+      display: none;
+    }
+    .diff-table tr {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      padding: 0.6rem;
+      border-bottom: 1px solid var(--sm-border);
+    }
+    .diff-table td {
+      border: none;
+      padding: 0.1rem 0;
+    }
+  }
+`;
+
 /** AI enrichment proposal review queue (`<sm-enrichment-view>`). */
 export class SmEnrichmentView extends LitElement {
-  public static override styles = [baseControlStyles];
+  public static override styles = [baseControlStyles, enrichCss];
 
   public static override properties = {
     store: { attribute: false },
@@ -70,6 +89,7 @@ export class SmEnrichmentView extends LitElement {
     selectedFieldsById: { state: true },
     selectedAttachmentsById: { state: true },
     confirmRejectItem: { state: true },
+    confirmStaleApprove: { state: true },
   };
 
   public store!: AppStateStore;
@@ -78,6 +98,11 @@ export class SmEnrichmentView extends LitElement {
   private selectedFieldsById: Record<string, Set<string>> = {};
   private selectedAttachmentsById: Record<string, Set<string>> = {};
   private confirmRejectItem: ProposalRowItem | null = null;
+  private confirmStaleApprove: {
+    readonly item: ProposalRowItem;
+    readonly fields: ReadonlySet<string>;
+    readonly attachments: ReadonlySet<string>;
+  } | null = null;
 
   public override connectedCallback(): void {
     super.connectedCallback();
@@ -142,12 +167,17 @@ export class SmEnrichmentView extends LitElement {
     item: ProposalRowItem,
     selectedFields: ReadonlySet<string>,
     selectedAttachments: ReadonlySet<string>,
+    confirmedStale = false,
   ): Promise<void> {
+    if (item.diff?.isStale && selectedFields.size > 0 && !confirmedStale) {
+      this.confirmStaleApprove = { item, fields: selectedFields, attachments: selectedAttachments };
+      return;
+    }
     try {
       await this.store.client.approveEnrichmentProposal(
         item.proposal.id,
         [...selectedFields],
-        Boolean(item.diff?.isStale),
+        Boolean(item.diff?.isStale && confirmedStale),
         [...selectedAttachments],
       );
       await this.store.refreshAll();
@@ -360,7 +390,7 @@ export class SmEnrichmentView extends LitElement {
                           item.diff && item.diff.changes.length > 0
                             ? html`
                                 <div class="table-wrap" tabindex="0">
-                                  <table>
+                                  <table class="diff-table">
                                     <thead>
                                       <tr>
                                         <th scope="col" style="width:42px">
@@ -441,6 +471,25 @@ export class SmEnrichmentView extends LitElement {
                 </div>
               `
       }
+      <sm-confirm-dialog
+        heading="Overwrite Newer Manual Edits?"
+        message=${
+          this.confirmStaleApprove
+            ? `"${this.confirmStaleApprove.item.modelName ?? this.confirmStaleApprove.item.proposal.modelId}" was edited after this AI proposal was generated. Force-apply the selected fields anyway?`
+            : ''
+        }
+        confirm-label="Force Approve"
+        danger
+        ?open=${this.confirmStaleApprove !== null}
+        @sm-cancel=${() => (this.confirmStaleApprove = null)}
+        @sm-confirm=${() => {
+          const pending = this.confirmStaleApprove;
+          this.confirmStaleApprove = null;
+          if (pending) {
+            void this.handleApprove(pending.item, pending.fields, pending.attachments, true);
+          }
+        }}
+      ></sm-confirm-dialog>
       <sm-confirm-dialog
         heading="Reject Enrichment Proposal?"
         message=${

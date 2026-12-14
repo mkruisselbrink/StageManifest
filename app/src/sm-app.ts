@@ -138,7 +138,18 @@ export class SmApp extends LitElement {
       return;
     }
     if (parsed.kind === 'asset_tag') {
-      const unit = s.units.find((u) => u.assetTag.toLowerCase() === parsed.assetTag.toLowerCase());
+      const q = parsed.assetTag.toLowerCase();
+      const unit =
+        s.units.find((u) => u.assetTag.toLowerCase() === q) ??
+        s.units.find(
+          (u) =>
+            (u.serial && u.serial.toLowerCase() === q) || (u.name && u.name.toLowerCase() === q),
+        ) ??
+        s.units.find(
+          (u) =>
+            (u.serial && u.serial.toLowerCase().includes(q)) ||
+            (u.name && u.name.toLowerCase().includes(q)),
+        );
       if (unit) {
         navigateTo(`/u/${encodeURIComponent(unit.assetTag)}`);
         return;
@@ -277,6 +288,7 @@ export class SmApp extends LitElement {
           .store=${this.store}
           .state=${s}
           .eventId=${r.eventId}
+          .initialTab=${r.tab ?? ''}
           @sm-back-events=${() => navigateTo('/events')}
         ></sm-event-detail-view>`;
       case 'rf':
@@ -345,9 +357,26 @@ export class SmApp extends LitElement {
               ${this.renderNavGroups(s, isAdmin)}
             </nav>
             <div class="sidebar-footer">
-              <button type="button" class="btn btn-sm" @click=${() => void this.handleLogout()}>
-                Sign out
-              </button>
+              <div style="display:flex;gap:0.4rem">
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  style="flex:1"
+                  title="Switch Light / Dark theme"
+                  @click=${() => {
+                    const isDark =
+                      s.theme === 'dark' ||
+                      (s.theme === 'system' &&
+                        window.matchMedia('(prefers-color-scheme: dark)').matches);
+                    this.applyTheme(isDark ? 'light' : 'dark');
+                  }}
+                >
+                  ${s.theme === 'dark' ? '☀ Light' : '☾ Dark'}
+                </button>
+                <button type="button" class="btn btn-sm" @click=${() => void this.handleLogout()}>
+                  Sign out
+                </button>
+              </div>
             </div>
           </aside>
 
@@ -391,7 +420,7 @@ export class SmApp extends LitElement {
               </button>
               <div class="topbar-search ${this.mobileSearchOpen ? 'mobile-open' : ''}">
                 <sm-tag-scanner-input
-                  placeholder="Scan tag or search catalog…"
+                  placeholder="Jump to tag, nickname, or model…"
                   button-label="Go / Scan"
                   @sm-scan=${this.handleGlobalScan}
                 ></sm-tag-scanner-input>
@@ -441,16 +470,32 @@ export class SmApp extends LitElement {
                 <span>${s.user?.name ?? 'Offline session'}</span>
                 <span class="badge">${s.user ? formatUserRole(s.user.role) : 'Offline'}</span>
               </div>
-              <button
-                type="button"
-                class="btn btn-sm"
-                @click=${() => {
-                  this.closeMobileNav();
-                  void this.handleLogout();
-                }}
-              >
-                Sign out
-              </button>
+              <div style="display:flex;gap:0.4rem">
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  style="flex:1"
+                  @click=${() => {
+                    const isDark =
+                      s.theme === 'dark' ||
+                      (s.theme === 'system' &&
+                        window.matchMedia('(prefers-color-scheme: dark)').matches);
+                    this.applyTheme(isDark ? 'light' : 'dark');
+                  }}
+                >
+                  ${s.theme === 'dark' ? '☀ Light' : '☾ Dark'}
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  @click=${() => {
+                    this.closeMobileNav();
+                    void this.handleLogout();
+                  }}
+                >
+                  Sign out
+                </button>
+              </div>
             </div>
           </nav>
         </dialog>

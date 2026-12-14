@@ -6,18 +6,21 @@
  * password change form (all roles), and scoped/expiring admin API token management.
  */
 
-import type { ApiTokenSummary, TokenScope, UnitSystem } from '@stagemanifest/core';
-import type { AppStateSnapshot, AppStateStore, ThemeMode } from '@stagemanifest/state';
+import type { ApiTokenSummary, TokenScope } from '@stagemanifest/core';
+import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import {
+  formatDateTime,
   formatShortDate,
-  formatUserRole,
   parseDatetimeInputInTimezone,
   todayDateInTimeZone,
 } from '../formatters.js';
+import { navigateTo } from '../router.js';
 import {
   ALL_TOKEN_SCOPES,
+  renderDisplayPreferencesCard,
+  renderOfflineSyncCard,
   renderOrganizationBrandingCard,
   SCOPE_LABELS,
 } from './sm-settings-branding.js';
@@ -216,53 +219,35 @@ export class SmSettingsView extends LitElement {
 
       <div class="settings-grid ${isAdmin ? '' : 'single-col'}">
         <div style="display:flex;flex-direction:column;gap:1rem">
-          <section class="card" style="display:flex;flex-direction:column;gap:0.85rem">
-            <h2 style="margin:0;font-size:1.05rem">Display Preferences</h2>
-            <div class="field">
-              <label for="pref-theme">Theme</label>
-              <select
-                id="pref-theme"
-                class="select"
-                .value=${s.theme}
-                @change=${(e: Event) => {
-                  const next = (e.target as HTMLSelectElement).value as ThemeMode;
-                  this.store.setTheme(next);
-                  this.dispatchEvent(
-                    new CustomEvent('sm-theme-change', {
-                      detail: { theme: next },
-                      bubbles: true,
-                      composed: true,
-                    }),
-                  );
-                }}
-              >
-                <option value="system">System default</option>
-                <option value="light">Light</option>
-                <option value="dark">Dark</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="pref-units">Measurement Units</label>
-              <select
-                id="pref-units"
-                class="select"
-                .value=${s.unitSystem}
-                @change=${(e: Event) => {
-                  const next = (e.target as HTMLSelectElement).value as UnitSystem;
-                  localStorage.setItem('sm-unit-system', next);
-                  this.store.setUnitSystem(next);
-                }}
-              >
-                <option value="imperial">Imperial (lb, ft)</option>
-                <option value="metric">Metric (kg, m)</option>
-              </select>
-            </div>
-            <div style="font-size:0.85rem;color:var(--sm-text-muted)">
-              Signed in as <strong>${s.user?.name}</strong> (${s.user?.email}) · Role:
-              <span class="badge"> ${s.user ? formatUserRole(s.user.role) : 'Offline'} </span>
-            </div>
-          </section>
-
+          ${renderDisplayPreferencesCard({
+            theme: s.theme,
+            unitSystem: s.unitSystem,
+            userName: s.user?.name,
+            userEmail: s.user?.email,
+            userRole: s.user?.role,
+            onThemeChange: (next) => {
+              this.store.setTheme(next);
+              this.dispatchEvent(
+                new CustomEvent('sm-theme-change', {
+                  detail: { theme: next },
+                  bubbles: true,
+                  composed: true,
+                }),
+              );
+            },
+            onUnitSystemChange: (next) => {
+              localStorage.setItem('sm-unit-system', next);
+              this.store.setUnitSystem(next);
+            },
+          })}
+          ${renderOfflineSyncCard({
+            offlineMode: s.offlineMode,
+            lastSyncedLabel: s.lastSyncedAt
+              ? formatDateTime(s.lastSyncedAt, s.instanceTimezone)
+              : '',
+            pinnedCount: s.pinnedEventIds.length,
+            onManageEvents: () => navigateTo('/events'),
+          })}
           ${
             isAdmin
               ? renderOrganizationBrandingCard({

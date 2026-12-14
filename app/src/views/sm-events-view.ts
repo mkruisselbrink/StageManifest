@@ -9,6 +9,7 @@
  */
 
 import type { StageEvent } from '@stagemanifest/core';
+import { cacheManualUrls, requestPersistentStorage } from '@stagemanifest/pwa/client';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
@@ -35,6 +36,9 @@ const eventsCss = css`
   .event-card:hover {
     border-color: var(--sm-accent);
   }
+  .event-card.offline-unavailable {
+    opacity: 0.58;
+  }
   .section-heading {
     margin: 1.25rem 0 0.65rem;
     font-size: 0.95rem;
@@ -59,6 +63,8 @@ export class SmEventsView extends LitElement {
     store: { attribute: false },
     state: { attribute: false },
     kindFilter: { state: true },
+    searchQuery: { state: true },
+    pinningAll: { state: true },
     showCreate: { state: true },
   };
 
@@ -66,6 +72,8 @@ export class SmEventsView extends LitElement {
   public state!: AppStateSnapshot;
 
   private kindFilter = '';
+  private searchQuery = '';
+  private pinningAll = false;
   private showCreate = false;
 
   private get isAdmin(): boolean {
@@ -98,6 +106,53 @@ export class SmEventsView extends LitElement {
     }
   }
 
+  private async handleTogglePin(e: Event, ev: StageEvent, isPinned: boolean): Promise<void> {
+    e.stopPropagation();
+    try {
+      if (isPinned) {
+        await this.store.unpinEventOffline(ev.id);
+      } else {
+        await requestPersistentStorage();
+        await this.store.pinEventOffline(ev.id, async (urls) => {
+          await cacheManualUrls(urls);
+        });
+      }
+    } catch {
+      // Best-effort offline pin toggle
+    }
+  }
+
+  private async handlePinAllUpcoming(upcoming: readonly StageEvent[]): Promise<void> {
+    if (this.pinningAll || upcoming.length === 0) return;
+    this.pinningAll = true;
+    try {
+      await requestPersistentStorage();
+      let count = 0;
+      for (const ev of upcoming) {
+        if (this.state.pinnedEventIds.includes(ev.id)) continue;
+        await this.store.pinEventOffline(ev.id, async (urls) => {
+          await cacheManualUrls(urls);
+        });
+        count += 1;
+      }
+      this.dispatchEvent(
+        new CustomEvent('sm-toast', {
+          detail: {
+            message:
+              count > 0
+                ? `Pinned ${count} upcoming event${count === 1 ? '' : 's'} offline`
+                : 'All upcoming events are already pinned offline',
+            variant: 'success',
+          },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    } finally {
+      this.pinningAll = false;
+    }
+  }
+
   private renderCard(
     ev: StageEvent,
     pinnedSet: ReadonlySet<string>,
@@ -105,8 +160,13 @@ export class SmEventsView extends LitElement {
   ) {
     const overlaps = overlapsById.get(ev.id) ?? [];
     const tz = this.state.instanceTimezone;
+    const isPinned = pinnedSet.has(ev.id);
+    const unavailableOffline = this.state.offlineMode && !isPinned;
     return html`
-      <article class="card event-card" @click=${() => this.openEvent(ev.id)}>
+      <article
+        class="card event-card ${unavailableOffline ? 'offline-unavailable' : ''}"
+        @click=${() => this.openEvent(ev.id)}
+      >
         <div style="display:flex;justify-content:space-between;align-items:start;gap:0.5rem">
           <button
             type="button"
@@ -144,22 +204,38 @@ export class SmEventsView extends LitElement {
           <div style="display:flex;gap:0.4rem;flex-wrap:wrap">
             <span class="badge">${formatEventKind(ev.eventKind)}</span>
             ${
-              pinnedSet.has(ev.id)
+              isPinned
                 ? html`<span class="badge badge-success">Pinned Offline</span>`
+                : unavailableOffline
+                  ? html`<span class="badge">Not cached offline</span>`
+                  : ''
+            }
+          </div>
+          <div style="display:flex;gap:0.35rem">
+            ${
+              !this.state.offlineMode
+                ? html`<button
+                    type="button"
+                    class="btn btn-sm"
+                    title=${isPinned ? 'Unpin from offline storage' : 'Pin for offline venue access'}
+                    @click=${(e: Event) => void this.handleTogglePin(e, ev, isPinned)}
+                  >
+                    ${isPinned ? 'Unpin' : 'Pin'}
+                  </button>`
+                : ''
+            }
+            ${
+              this.isAdmin
+                ? html`<button
+                    type="button"
+                    class="btn btn-sm"
+                    @click=${(e: Event) => void this.handleDuplicate(e, ev)}
+                  >
+                    Duplicate
+                  </button>`
                 : ''
             }
           </div>
-          ${
-            this.isAdmin
-              ? html`<button
-                  type="button"
-                  class="btn btn-sm"
-                  @click=${(e: Event) => void this.handleDuplicate(e, ev)}
-                >
-                  Duplicate
-                </button>`
-              : ''
-          }
         </div>
       </article>
     `;
@@ -168,9 +244,15 @@ export class SmEventsView extends LitElement {
   protected override render() {
     const s = this.state;
     const pinnedSet = new Set(s.pinnedEventIds);
-    const filtered = this.kindFilter
-      ? s.events.filter((e) => e.eventKind === this.kindFilter)
-      : s.events;
+    const q = this.searchQuery.trim().toLowerCase();
+    const filtered = s.events.filter((e) => {
+      if (this.kindFilter && e.eventKind !== this.kindFilter) return false;
+      if (q) {
+        const hay = `${e.name} ${e.venue ?? ''} ${e.client ?? ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
 
     // Detect overlapping windows among active events
     const activeAll = s.events.filter((e) => isActiveStatus(e.status));
@@ -199,6 +281,17 @@ export class SmEventsView extends LitElement {
       >
         <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap">
           <h1 style="margin:0;font-size:1.35rem">Events &amp; Pack Lists</h1>
+          <input
+            type="search"
+            class="input"
+            style="max-width:220px"
+            aria-label="Search events"
+            placeholder="Search event, venue, client…"
+            .value=${this.searchQuery}
+            @input=${(e: Event) => {
+              this.searchQuery = (e.target as HTMLInputElement).value;
+            }}
+          />
           <select
             class="select"
             style="width:auto"
@@ -214,17 +307,31 @@ export class SmEventsView extends LitElement {
             <option value="repair">Repairs</option>
           </select>
         </div>
-        ${
-          this.isAdmin
-            ? html`<button
-                type="button"
-                class="btn btn-primary"
-                @click=${() => (this.showCreate = true)}
-              >
-                + New Event
-              </button>`
-            : ''
-        }
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap">
+          ${
+            !s.offlineMode && upcoming.length > 0
+              ? html`<button
+                  type="button"
+                  class="btn btn-sm"
+                  ?disabled=${this.pinningAll}
+                  @click=${() => void this.handlePinAllUpcoming(upcoming)}
+                >
+                  ${this.pinningAll ? 'Pinning…' : 'Pin All Upcoming'}
+                </button>`
+              : ''
+          }
+          ${
+            this.isAdmin
+              ? html`<button
+                  type="button"
+                  class="btn btn-primary"
+                  @click=${() => (this.showCreate = true)}
+                >
+                  + New Event
+                </button>`
+              : ''
+          }
+        </div>
       </div>
 
       ${

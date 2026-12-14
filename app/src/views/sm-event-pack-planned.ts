@@ -10,7 +10,11 @@ import type { ItemModel } from '@stagemanifest/core';
 import type { AppStateSnapshot, EventDetailResponse } from '@stagemanifest/state';
 import { html, type TemplateResult } from 'lit';
 import { formatTrackingMode } from '../formatters.js';
-import { collectContainerDescendants, isAncestorExcluded } from './sm-event-gear-children.js';
+import {
+  collectContainerDescendants,
+  isAncestorExcluded,
+  resolvePreviewContainerIds,
+} from './sm-event-gear-children.js';
 
 /** Renders the Planned Gear Preview block with nested pinned container children. */
 export function renderPlannedPackPreview(
@@ -39,8 +43,9 @@ export function renderPlannedPackPreview(
     ${items.map((it) => {
       const m = modelById.get(it.modelId);
       const pinnedUnits = assignments.filter((a) => a.eventItemId === it.id).map((a) => a.unitId);
+      const effectiveContainerIds = resolvePreviewContainerIds(m, pinnedUnits, s.units);
       const { childUnits, childBulk } = collectContainerDescendants(
-        pinnedUnits,
+        effectiveContainerIds,
         s.units,
         s.bulkStock,
       );

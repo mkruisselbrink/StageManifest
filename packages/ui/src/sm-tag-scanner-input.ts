@@ -24,7 +24,56 @@ const scannerCss = css`
     white-space: nowrap;
     flex-shrink: 0;
   }
+  dialog.camera-dialog {
+    padding: 0;
+    border: 1px solid var(--sm-border);
+    border-radius: 12px;
+    background: var(--sm-surface);
+    color: var(--sm-text);
+    max-width: min(440px, 94vw);
+    width: 100%;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+  }
+  dialog.camera-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.55);
+  }
+  .cam-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.65rem 0.85rem;
+    border-bottom: 1px solid var(--sm-border);
+  }
+  .cam-body {
+    padding: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .cam-video {
+    width: 100%;
+    border-radius: 8px;
+    background: #000;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+  }
 `;
+
+interface NativeBarcodeDetector {
+  detect(source: CanvasImageSource): Promise<Array<{ rawValue?: string }>>;
+}
+
+interface BarcodeDetectorCtor {
+  new (options?: { formats?: string[] }): NativeBarcodeDetector;
+}
+
+function getBarcodeDetectorCtor(): BarcodeDetectorCtor | null {
+  if (typeof window === 'undefined') return null;
+  const ctor = (window as unknown as { BarcodeDetector?: BarcodeDetectorCtor }).BarcodeDetector;
+  if (typeof ctor !== 'function') return null;
+  if (!navigator.mediaDevices?.getUserMedia) return null;
+  return ctor;
+}
 
 /** Asset tag & barcode scanner input emitting `sm-scan` with `ParsedScannedCode`. */
 export class SmTagScannerInput extends LitElement {
@@ -34,22 +83,37 @@ export class SmTagScannerInput extends LitElement {
     placeholder: { type: String },
     buttonLabel: { type: String, attribute: 'button-label' },
     disabled: { type: Boolean },
+    retainFocus: { type: Boolean, attribute: 'retain-focus' },
+    cameraOpen: { state: true },
+    cameraError: { state: true },
   };
 
   public placeholder = 'Scan barcode or type asset tag (e.g. 00042) and press Enter…';
   public buttonLabel = 'Scan';
   public disabled = false;
+  public retainFocus = false;
 
   private rawValue = '';
+  private cameraOpen = false;
+  private cameraError = '';
+  private cameraStream: MediaStream | null = null;
+  private scanRafId = 0;
 
-  private handleSubmit(e: Event): void {
-    e.preventDefault();
-    const trimmed = this.rawValue.trim();
+  /** Focuses the scanner text input (e.g., after dismissing a modal). */
+  public focusInput(): void {
+    const input = this.renderRoot.querySelector<HTMLInputElement>('input');
+    input?.focus();
+  }
+
+  public override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.stopCamera();
+  }
+
+  private emitParsed(raw: string): void {
+    const trimmed = raw.trim();
     if (!trimmed) return;
     const parsed = parseScannedCode(trimmed);
-    this.rawValue = '';
-    const input = this.renderRoot.querySelector('input');
-    if (input) input.value = '';
     this.dispatchEvent(
       new CustomEvent('sm-scan', {
         detail: parsed,
@@ -59,7 +123,81 @@ export class SmTagScannerInput extends LitElement {
     );
   }
 
+  private handleSubmit(e: Event): void {
+    e.preventDefault();
+    const trimmed = this.rawValue.trim();
+    if (!trimmed) return;
+    this.rawValue = '';
+    const input = this.renderRoot.querySelector('input');
+    if (input) input.value = '';
+    this.emitParsed(trimmed);
+    if (this.retainFocus) {
+      requestAnimationFrame(() => this.focusInput());
+    }
+  }
+
+  private async openCamera(): Promise<void> {
+    const Ctor = getBarcodeDetectorCtor();
+    if (!Ctor) return;
+    this.cameraError = '';
+    this.cameraOpen = true;
+    await this.updateComplete;
+    const dlg = this.renderRoot.querySelector<HTMLDialogElement>('dialog.camera-dialog');
+    if (dlg && !dlg.open) dlg.showModal();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+        audio: false,
+      });
+      this.cameraStream = stream;
+      const video = this.renderRoot.querySelector<HTMLVideoElement>('video.cam-video');
+      if (video) {
+        video.srcObject = stream;
+        await video.play();
+      }
+      const detector = new Ctor({
+        formats: ['qr_code', 'code_128', 'code_39', 'ean_13', 'ean_8', 'upc_a'],
+      });
+      const tick = async () => {
+        if (!this.cameraOpen || !video) return;
+        if (video.readyState >= 2) {
+          try {
+            const codes = await detector.detect(video);
+            const first = codes.find((c) => c.rawValue)?.rawValue;
+            if (first) {
+              this.stopCamera();
+              this.emitParsed(first);
+              return;
+            }
+          } catch {
+            // Ignore transient frame decode errors
+          }
+        }
+        this.scanRafId = requestAnimationFrame(() => void tick());
+      };
+      this.scanRafId = requestAnimationFrame(() => void tick());
+    } catch (err) {
+      this.cameraError =
+        err instanceof Error ? err.message : 'Unable to access rear camera for barcode scanning.';
+    }
+  }
+
+  private stopCamera(): void {
+    if (this.scanRafId) {
+      cancelAnimationFrame(this.scanRafId);
+      this.scanRafId = 0;
+    }
+    if (this.cameraStream) {
+      for (const track of this.cameraStream.getTracks()) track.stop();
+      this.cameraStream = null;
+    }
+    const dlg = this.renderRoot.querySelector<HTMLDialogElement>('dialog.camera-dialog');
+    if (dlg?.open) dlg.close();
+    this.cameraOpen = false;
+  }
+
   protected override render() {
+    const hasNativeCamera = getBarcodeDetectorCtor() !== null;
     return html`
       <form class="scan-form" @submit=${this.handleSubmit}>
         <input
@@ -72,10 +210,59 @@ export class SmTagScannerInput extends LitElement {
             this.rawValue = (e.target as HTMLInputElement).value;
           }}
         />
+        ${
+          hasNativeCamera
+            ? html`<button
+                type="button"
+                class="btn"
+                aria-label="Scan barcode with camera"
+                title="Scan barcode with camera"
+                ?disabled=${this.disabled}
+                @click=${() => void this.openCamera()}
+              >
+                📷
+              </button>`
+            : ''
+        }
         <button type="submit" class="btn btn-primary" ?disabled=${this.disabled}>
           ${this.buttonLabel}
         </button>
       </form>
+      ${
+        hasNativeCamera
+          ? html`
+              <dialog
+                class="camera-dialog"
+                aria-label="Camera barcode scanner"
+                @close=${() => this.stopCamera()}
+              >
+                <div class="cam-head">
+                  <strong>Camera Barcode Scanner</strong>
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    aria-label="Close camera scanner"
+                    @click=${() => this.stopCamera()}
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div class="cam-body">
+                  ${
+                    this.cameraError
+                      ? html`<p style="margin:0;color:var(--sm-danger);font-size:0.86rem">
+                          ${this.cameraError}
+                        </p>`
+                      : html`<video class="cam-video" autoplay playsinline muted></video>
+                          <p style="margin:0;color:var(--sm-text-muted);font-size:0.82rem">
+                            Point the camera at a StageManifest QR or barcode label.
+                          </p>`
+                  }
+                </div>
+              </dialog>
+            `
+          : ''
+      }
     `;
   }
 }

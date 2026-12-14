@@ -18,6 +18,21 @@ import { html, type TemplateResult } from 'lit';
 import { formatUnitStatus, unitStatusBadgeClass } from '../formatters.js';
 import { navigateTo } from '../router.js';
 
+/**
+ * Resolves container unit IDs to preview for a gear line: uses explicitly pinned units,
+ * or falls back to the sole active unit of a single-unit container model.
+ */
+export function resolvePreviewContainerIds(
+  model: ItemModel | undefined,
+  pinnedUnitIds: readonly string[],
+  units: readonly AssetUnit[],
+): readonly string[] {
+  if (pinnedUnitIds.length > 0) return pinnedUnitIds;
+  if (!model?.isContainer) return [];
+  const activeUnits = units.filter((u) => u.modelId === model.id && u.status !== 'retired');
+  return activeUnits.length === 1 ? [activeUnits[0]!.id] : [];
+}
+
 /** Recursively collects all descendant units and nested bulk pools inside `rootContainerIds`. */
 export function collectContainerDescendants(
   rootContainerIds: readonly string[],

@@ -48,6 +48,7 @@ export class SmEventPackBulk extends LitElement {
     canReturn: { type: Boolean },
     isReturnPhase: { type: Boolean },
     isClosed: { type: Boolean },
+    remainingOnly: { type: Boolean },
   };
 
   public store!: AppStateStore;
@@ -58,6 +59,7 @@ export class SmEventPackBulk extends LitElement {
   public canReturn = false;
   public isReturnPhase = false;
   public isClosed = false;
+  public remainingOnly = false;
 
   private async updateBulkItem(
     itemId: string,
@@ -69,7 +71,13 @@ export class SmEventPackBulk extends LitElement {
   ): Promise<void> {
     try {
       await this.store.client.updateEventItem(this.eventId, itemId, patch);
-      this.dispatchEvent(new CustomEvent('sm-event-refresh', { bubbles: true, composed: true }));
+      this.dispatchEvent(
+        new CustomEvent('sm-event-refresh', {
+          detail: { packOnly: true },
+          bubbles: true,
+          composed: true,
+        }),
+      );
     } catch (err) {
       this.dispatchEvent(
         new CustomEvent('sm-toast', {
@@ -91,12 +99,27 @@ export class SmEventPackBulk extends LitElement {
     const unitById = new Map(s.units.map((u) => [u.id, u]));
     const stockById = new Map(s.bulkStock.map((b) => [b.id, b]));
 
+    const visibleBulkItems = this.remainingOnly
+      ? this.bulkItems.filter((it) => {
+          if (this.isReturnPhase)
+            return it.packedQuantity > 0 && it.returnedQuantity < it.packedQuantity;
+          return it.packedQuantity < it.quantity;
+        })
+      : this.bulkItems;
+
     return html`
       <div class="card">
         <h2 style="margin:0 0 0.6rem;font-size:1.05rem">
           Bulk &amp; Consumable Items (${this.bulkItems.length})
         </h2>
-        ${this.bulkItems.map((it) => {
+        ${
+          visibleBulkItems.length === 0 && this.remainingOnly
+            ? html`<p style="margin:0;color:var(--sm-success);font-size:0.88rem">
+                All bulk &amp; consumable items in this phase are checked off.
+              </p>`
+            : ''
+        }
+        ${visibleBulkItems.map((it) => {
           const m = modelById.get(it.modelId);
           const isConsumable = m?.trackingMode === 'consumable';
           const pools = s.bulkStock.filter((b) => b.modelId === it.modelId && b.quantity > 0);

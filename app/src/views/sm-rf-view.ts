@@ -10,7 +10,7 @@
 import { buildRfOverview, type RfBandGroup } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
-import { html, LitElement } from 'lit';
+import { css, html, LitElement } from 'lit';
 import { formatSpecValue, formatUnitStatus, unitStatusBadgeClass } from '../formatters.js';
 import { navigateTo } from '../router.js';
 
@@ -20,21 +20,42 @@ function formatFamilyName(group: RfBandGroup): string {
   return group.systemFamily.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+const rfCss = css`
+  @media (max-width: 640px) {
+    .rf-table thead {
+      display: none;
+    }
+    .rf-table tr {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      padding: 0.6rem;
+      border-bottom: 1px solid var(--sm-border);
+    }
+    .rf-table td {
+      border: none;
+      padding: 0.1rem 0;
+    }
+  }
+`;
+
 /** Wireless RF band & frequency overview view (`<sm-rf-view>`). */
 export class SmRfView extends LitElement {
-  public static override styles = [baseControlStyles];
+  public static override styles = [baseControlStyles, rfCss];
 
   public static override properties = {
     store: { attribute: false },
     state: { attribute: false },
     groups: { state: true },
     loading: { state: true },
+    eventFilter: { state: true },
   };
 
   public store!: AppStateStore;
   public state: AppStateSnapshot | null = null;
   private groups: readonly RfBandGroup[] = [];
   private loading = true;
+  private eventFilter = '';
   private wasOffline = false;
   private loadSeq = 0;
 
@@ -95,8 +116,45 @@ export class SmRfView extends LitElement {
         .map((i) => i.unitId),
     );
 
+    const eventOptions = new Map<string, string>();
+    for (const g of this.groups) {
+      for (const u of g.units) {
+        for (const ev of u.assignedEvents) eventOptions.set(ev.id, ev.name);
+      }
+    }
+    const visibleGroups = this.eventFilter
+      ? this.groups
+          .map((g) => ({
+            ...g,
+            units: g.units.filter((u) => u.assignedEvents.some((e) => e.id === this.eventFilter)),
+          }))
+          .filter((g) => g.units.length > 0)
+      : this.groups;
+
     return html`
-      <h1 style="margin:0 0 1rem;font-size:1.35rem">RF &amp; Wireless Overview</h1>
+      <div
+        style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:1rem"
+      >
+        <h1 style="margin:0;font-size:1.35rem">RF &amp; Wireless Overview</h1>
+        ${
+          eventOptions.size > 0
+            ? html`<select
+                class="select"
+                style="width:auto"
+                aria-label="Filter RF units by event"
+                .value=${this.eventFilter}
+                @change=${(e: Event) => {
+                  this.eventFilter = (e.target as HTMLSelectElement).value;
+                }}
+              >
+                <option value="">All events</option>
+                ${[...eventOptions.entries()].map(
+                  ([id, name]) => html`<option value=${id}>${name}</option>`,
+                )}
+              </select>`
+            : ''
+        }
+      </div>
       ${
         this.state?.offlineMode
           ? html`<p style="margin:-0.5rem 0 0.85rem;font-size:0.84rem;color:var(--sm-text-muted)">
@@ -108,13 +166,17 @@ export class SmRfView extends LitElement {
       ${
         this.loading
           ? html`<div class="card">Loading RF inventory…</div>`
-          : this.groups.length === 0
+          : visibleGroups.length === 0
             ? html`<div class="card" style="color:var(--sm-text-muted)">
-                No wireless equipment registered yet.
+                ${
+                  this.eventFilter
+                    ? 'No wireless units assigned to this event.'
+                    : 'No wireless equipment registered yet.'
+                }
               </div>`
             : html`
                 <div style="display:flex;flex-direction:column;gap:0.9rem">
-                  ${this.groups.map((g) => {
+                  ${visibleGroups.map((g) => {
                     const unmatchedMic =
                       (g.micRxChannels > 0 && g.micTxCount === 0) ||
                       (g.micTxCount > 0 && g.micRxChannels === 0);
@@ -152,7 +214,7 @@ export class SmRfView extends LitElement {
                           </div>
                         </div>
                         <div class="table-wrap" tabindex="0">
-                          <table>
+                          <table class="rf-table">
                             <thead>
                               <tr>
                                 <th scope="col">Tag</th>

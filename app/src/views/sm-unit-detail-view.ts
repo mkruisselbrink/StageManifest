@@ -207,9 +207,20 @@ export class SmUnitDetailView extends LitElement {
         <button
           type="button"
           class="btn btn-sm"
+          @click=${() =>
+            this.guardDiscard(() => {
+              if (window.history.length > 1) window.history.back();
+              else navigateTo('/assets');
+            })}
+        >
+          ← Back
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm"
           @click=${() => this.guardDiscard(() => navigateTo('/assets'))}
         >
-          ← All Assets
+          All Assets
         </button>
         ${
           model
@@ -251,6 +262,16 @@ export class SmUnitDetailView extends LitElement {
             <div>${unsafeHTML(barcodeSvg)}</div>
             <span class="mono" style="font-size:0.72rem;font-weight:700">${unit.assetTag}</span>
           </div>
+          <button
+            type="button"
+            class="btn btn-sm"
+            @click=${() =>
+              this.guardDiscard(() =>
+                navigateTo(`/containers?labels=1&units=${encodeURIComponent(unit.id)}`),
+              )}
+          >
+            Print Label
+          </button>
           ${
             this.isAdmin
               ? html`

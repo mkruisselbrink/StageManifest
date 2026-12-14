@@ -72,7 +72,8 @@ export class SmEventPackUnits extends LitElement {
     canReturn: { type: Boolean },
     isPackingPhase: { type: Boolean },
     isReturnPhase: { type: Boolean },
-    remainingOnly: { state: true },
+    remainingOnly: { type: Boolean },
+    canReportIssue: { type: Boolean },
   };
 
   public state!: AppStateSnapshot;
@@ -82,8 +83,8 @@ export class SmEventPackUnits extends LitElement {
   public canReturn = false;
   public isPackingPhase = false;
   public isReturnPhase = false;
-
-  private remainingOnly = false;
+  public remainingOnly = false;
+  public canReportIssue = false;
 
   private emit(name: string, detail?: unknown): void {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
@@ -161,23 +162,6 @@ export class SmEventPackUnits extends LitElement {
     return html`
       <div class="section-head">
         <h2 style="margin:0;font-size:1.05rem">Serialized Units (${unitsSummary})</h2>
-        ${
-          this.assignments.length > 0
-            ? html`<label
-                class="no-print"
-                style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.84rem;cursor:pointer"
-              >
-                <input
-                  type="checkbox"
-                  .checked=${this.remainingOnly}
-                  @change=${(e: Event) => {
-                    this.remainingOnly = (e.target as HTMLInputElement).checked;
-                  }}
-                />
-                Remaining only
-              </label>`
-            : ''
-        }
       </div>
 
       ${this.serializedItems.map((it) => {
@@ -292,6 +276,7 @@ export class SmEventPackUnits extends LitElement {
                               class="btn btn-sm"
                               @click=${() =>
                                 this.emit('sm-return-batch', {
+                                  containerUnitId: a.unitId,
                                   assignments: [
                                     ...(a.packedAt && !a.returnedAt ? [a] : []),
                                     ...remainingToReturn,
@@ -327,6 +312,7 @@ export class SmEventPackUnits extends LitElement {
                               class="btn btn-sm"
                               @click=${() =>
                                 this.emit('sm-pack-batch', {
+                                  containerUnitId: a.unitId,
                                   assignments: [...(!a.packedAt ? [a] : []), ...remainingToPack],
                                 })}
                             >
@@ -364,6 +350,22 @@ export class SmEventPackUnits extends LitElement {
                           : ''
                       }
                     `
+              }
+              ${
+                this.canReportIssue && u
+                  ? html`<button
+                      type="button"
+                      class="btn btn-sm"
+                      title="Report damage or issue on ${u.assetTag}"
+                      @click=${() =>
+                        this.emit('sm-report-unit-issue', {
+                          unitId: u.id,
+                          label: `${u.assetTag}${m ? ` · ${m.name}` : ''}`,
+                        })}
+                    >
+                      Issue
+                    </button>`
+                  : ''
               }
             </div>
           </div>

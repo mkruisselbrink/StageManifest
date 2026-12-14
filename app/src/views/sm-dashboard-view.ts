@@ -84,9 +84,9 @@ export class SmDashboardView extends LitElement {
     const showCosts = isAdmin;
     const totalBulkQty = s.bulkStock.reduce((acc, b) => acc + b.quantity, 0);
     const openIssues = s.issues.filter((i) => i.status === 'open').length;
-    const activeEvents = s.events.filter(
-      (e) => e.status !== 'returned' && e.status !== 'cancelled',
-    );
+    const activeEvents = s.events
+      .filter((e) => e.status !== 'returned' && e.status !== 'cancelled')
+      .sort((a, b) => a.startAt.localeCompare(b.startAt));
 
     const modelById = new Map(s.allModels.map((m) => [m.id, m]));
     const catStats = s.categories.map((cat) => {

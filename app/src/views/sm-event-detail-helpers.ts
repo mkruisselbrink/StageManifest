@@ -43,9 +43,78 @@ export interface EventDetailHeaderProps {
   readonly onTabKeydown: (e: KeyboardEvent, idx: number) => void;
 }
 
+const LIFECYCLE_STEPS: ReadonlyArray<{
+  readonly key: StageEvent['status'];
+  readonly label: string;
+}> = [
+  { key: 'planned', label: 'Planned' },
+  { key: 'packing', label: 'Packing' },
+  { key: 'packed', label: 'Packed' },
+  { key: 'on_site', label: 'On Site' },
+  { key: 'returned', label: 'Returned' },
+];
+
+function renderLifecycleStepper(status: StageEvent['status']): TemplateResult {
+  if (status === 'cancelled') {
+    return html`<div class="lifecycle-stepper" aria-label="Event lifecycle">
+      <span class="badge badge-danger">Cancelled</span>
+    </div>`;
+  }
+  const activeIdx = LIFECYCLE_STEPS.findIndex((s) => s.key === status);
+  return html`
+    <div class="lifecycle-stepper" role="list" aria-label="Event lifecycle progress">
+      ${LIFECYCLE_STEPS.map(
+        (step, idx) => html`
+          ${idx > 0 ? html`<span class="lc-arrow" aria-hidden="true">→</span>` : ''}
+          <span
+            role="listitem"
+            class="lc-step ${idx < activeIdx ? 'done' : idx === activeIdx ? 'active' : ''}"
+            aria-current=${idx === activeIdx ? 'step' : 'false'}
+          >
+            ${idx < activeIdx ? '✓ ' : ''}${step.label}
+          </span>
+        `,
+      )}
+    </div>
+  `;
+}
+
 /** Renders the event header metadata, actions, and WAI-ARIA workspace tablist. */
 export function renderEventDetailHeader(p: EventDetailHeaderProps): TemplateResult {
   const { event } = p;
+  const secondaryActions = html`
+    ${
+      p.isAdmin && event.eventKind === 'gig'
+        ? html`
+            ${
+              p.canEditPlan
+                ? html`<label class="btn btn-sm file-trigger">
+                    Import WSS
+                    <input type="file" accept=".json" class="sr-only" @change=${p.onImportWss} />
+                  </label>`
+                : ''
+            }
+            <button type="button" class="btn btn-sm" @click=${p.onExportWss}>Export WSS</button>
+          `
+        : ''
+    }
+    ${
+      !p.offlineMode
+        ? html`<button type="button" class="btn btn-sm" @click=${p.onTogglePin}>
+              ${p.isPinned ? '✓ Pinned Offline' : 'Pin Offline'}
+            </button>
+            ${
+              p.isPinned
+                ? html`<button type="button" class="btn btn-sm" @click=${p.onRefreshPin}>
+                    Refresh Offline
+                  </button>`
+                : ''
+            }`
+        : ''
+    }
+    <button type="button" class="btn btn-sm" @click=${p.onOpenAdvancing}>Advancing Packet</button>
+  `;
+
   return html`
     <div class="header-row">
       <div>
@@ -64,7 +133,8 @@ export function renderEventDetailHeader(p: EventDetailHeaderProps): TemplateResu
             ${formatDateRange(event.startAt, event.endAt, p.instanceTimezone)}
           </span>
         </div>
-        <div style="font-size:0.86rem;color:var(--sm-text-muted);margin-top:0.2rem">
+        ${renderLifecycleStepper(event.status)}
+        <div style="font-size:0.86rem;color:var(--sm-text-muted);margin-top:0.25rem">
           ${[
             event.venue,
             event.address,
@@ -85,50 +155,14 @@ export function renderEventDetailHeader(p: EventDetailHeaderProps): TemplateResu
         }
       </div>
 
-      <div style="display:flex;gap:0.45rem;flex-wrap:wrap">
+      <div class="header-actions">
         ${
           p.isAdmin
             ? html`
                 <button type="button" class="btn btn-primary btn-sm" @click=${p.onEdit}>
                   ${p.isClosed ? 'Edit Notes' : 'Edit Event'}
                 </button>
-                ${
-                  event.eventKind === 'gig'
-                    ? html`
-                        ${
-                          p.canEditPlan
-                            ? html`<label class="btn btn-sm file-trigger">
-                                Import WSS
-                                <input
-                                  type="file"
-                                  accept=".json"
-                                  class="sr-only"
-                                  @change=${p.onImportWss}
-                                />
-                              </label>`
-                            : ''
-                        }
-                        <button type="button" class="btn btn-sm" @click=${p.onExportWss}>
-                          Export WSS
-                        </button>
-                      `
-                    : ''
-                }
               `
-            : ''
-        }
-        ${
-          !p.offlineMode
-            ? html`<button type="button" class="btn btn-sm" @click=${p.onTogglePin}>
-                  ${p.isPinned ? '✓ Pinned Offline' : 'Pin Offline'}
-                </button>
-                ${
-                  p.isPinned
-                    ? html`<button type="button" class="btn btn-sm" @click=${p.onRefreshPin}>
-                        Refresh Offline
-                      </button>`
-                    : ''
-                }`
             : ''
         }
         <button
@@ -145,9 +179,11 @@ export function renderEventDetailHeader(p: EventDetailHeaderProps): TemplateResu
                 : 'Print Pack Sheet'
           }
         </button>
-        <button type="button" class="btn btn-sm" @click=${p.onOpenAdvancing}>
-          Advancing Packet
-        </button>
+        <div class="header-actions desktop-secondary">${secondaryActions}</div>
+        <details class="mobile-more">
+          <summary class="btn btn-sm">More ▾</summary>
+          <div class="mobile-more-menu">${secondaryActions}</div>
+        </details>
       </div>
     </div>
 
@@ -221,4 +257,190 @@ export function renderEventPrintOverlays(p: {
       ?includePatchSheet=${p.printTarget === 'stage-plot' ? false : p.advIncludePatch}
     ></sm-event-advancing-packet>
   `;
+}
+
+/** Renders the Advancing Packet modal, Edit Event modal, and tab/remove confirm dialogs. */
+export function renderEventDetailDialogs(p: {
+  readonly store: unknown;
+  readonly event: StageEvent;
+  readonly showAdvancingModal: boolean;
+  readonly advIncludePlot: boolean;
+  readonly advIncludePower: boolean;
+  readonly advIncludePatch: boolean;
+  readonly acts: readonly { readonly id: string; readonly name: string }[];
+  readonly selectedActId: string;
+  readonly showEditEvent: boolean;
+  readonly pendingTabSwitchOpen: boolean;
+  readonly confirmRemoveOpen: boolean;
+  readonly onCloseAdvancing: () => void;
+  readonly onPrintAdvancing: (d: {
+    includePlot: boolean;
+    includePower: boolean;
+    includePatch: boolean;
+    actId?: string;
+  }) => void;
+  readonly onCloseEdit: () => void;
+  readonly onEventUpdated: () => void;
+  readonly onCancelTabSwitch: () => void;
+  readonly onConfirmTabSwitch: () => void;
+  readonly onCancelRemove: () => void;
+  readonly onConfirmRemove: () => void;
+}): TemplateResult {
+  return html`
+    <sm-advancing-packet-modal
+      ?open=${p.showAdvancingModal}
+      ?includePlot=${p.advIncludePlot}
+      ?includePower=${p.advIncludePower}
+      ?includePatch=${p.advIncludePatch}
+      .acts=${p.acts}
+      .selectedActId=${p.selectedActId}
+      @sm-close=${p.onCloseAdvancing}
+      @sm-print-advancing=${(e: CustomEvent) => p.onPrintAdvancing(e.detail)}
+    ></sm-advancing-packet-modal>
+
+    <sm-event-edit-modal
+      .store=${p.store}
+      .event=${p.event}
+      ?open=${p.showEditEvent}
+      @sm-close=${p.onCloseEdit}
+      @sm-event-updated=${p.onEventUpdated}
+    ></sm-event-edit-modal>
+
+    <sm-confirm-dialog
+      heading="Discard Unsaved Stage Plot Changes?"
+      message="You have unsaved edits on the Stage Plot. Discard them and switch tabs?"
+      confirm-label="Discard & Switch"
+      danger
+      ?open=${p.pendingTabSwitchOpen}
+      @sm-cancel=${p.onCancelTabSwitch}
+      @sm-confirm=${p.onConfirmTabSwitch}
+    ></sm-confirm-dialog>
+
+    <sm-confirm-dialog
+      heading="Remove Item from Event?"
+      message="Remove this gear line and any linked assignments from the event?"
+      confirm-label="Remove"
+      danger
+      ?open=${p.confirmRemoveOpen}
+      @sm-cancel=${p.onCancelRemove}
+      @sm-confirm=${p.onConfirmRemove}
+    ></sm-confirm-dialog>
+  `;
+}
+
+/** Renders the active Event Detail tab panel (Plan, Patch, Stage Plot, or Pack). */
+export function renderEventTabPanel(p: {
+  readonly tab: 'plan' | 'patch' | 'stage-plot' | 'pack';
+  readonly store: unknown;
+  readonly state: AppStateSnapshot;
+  readonly detail: EventDetailResponse;
+  readonly eventId: string;
+  readonly canEditPlan: boolean;
+  readonly canEditPlot: boolean;
+  readonly readiness: unknown;
+  readonly patchSummary: unknown;
+  readonly conflicts: readonly unknown[];
+  readonly offlineBundle: unknown;
+  readonly patchSheet: EventPatchSheetPayload | null;
+  readonly stagePlotsData: EventStagePlotsResponse | null;
+  readonly selectedActId: string;
+  readonly onRefresh: (packOnly?: boolean) => void;
+  readonly onRemoveItem: (itemId: string) => void;
+  readonly onOpenPatchTab: () => void;
+  readonly onPatchSheetLoaded: (sheet: EventPatchSheetPayload, selectedActId: string) => void;
+  readonly onSelectAct: (actId: string) => void;
+  readonly onStagePlotSaved: (data: EventStagePlotsResponse) => void;
+  readonly onOpenAdvancing: () => void;
+}): TemplateResult {
+  if (p.tab === 'plan') {
+    return html`
+      <div class="split">
+        <sm-event-gear-list
+          .store=${p.store}
+          .state=${p.state}
+          .detail=${p.detail}
+          ?isAdmin=${p.canEditPlan}
+          @sm-event-refresh=${() => p.onRefresh()}
+          @sm-request-remove-item=${(e: CustomEvent<{ itemId: string }>) =>
+            p.onRemoveItem(e.detail.itemId)}
+        ></sm-event-gear-list>
+        <sm-event-readiness-panel
+          .store=${p.store}
+          .state=${p.state}
+          .detail=${p.detail}
+          .readiness=${p.readiness}
+          .patchSummary=${p.patchSummary}
+          .conflicts=${p.conflicts}
+          ?isAdmin=${p.canEditPlan}
+          @sm-event-refresh=${() => p.onRefresh()}
+          @sm-open-patch-tab=${p.onOpenPatchTab}
+        ></sm-event-readiness-panel>
+      </div>
+    `;
+  }
+  if (p.tab === 'patch') {
+    return html`
+      <sm-event-patch-tab
+        .store=${p.store}
+        .state=${p.state}
+        .detail=${p.detail}
+        .offlineBundle=${p.offlineBundle}
+        @sm-event-refresh=${() => p.onRefresh()}
+        @sm-patch-sheet-loaded=${(
+          e: CustomEvent<{ sheet: EventPatchSheetPayload; selectedActId: string }>,
+        ) => p.onPatchSheetLoaded(e.detail.sheet, e.detail.selectedActId)}
+      ></sm-event-patch-tab>
+    `;
+  }
+  if (p.tab === 'stage-plot') {
+    return html`
+      <sm-event-stage-plot-tab
+        .store=${p.store}
+        .state=${p.state}
+        .eventId=${p.eventId}
+        ?canEdit=${p.canEditPlot}
+        .eventItems=${p.detail.items}
+        .patchSheet=${p.patchSheet}
+        .stagePlotsData=${p.stagePlotsData}
+        .selectedActId=${p.selectedActId}
+        @sm-select-act=${(e: CustomEvent<{ actId: string }>) => p.onSelectAct(e.detail.actId)}
+        @sm-stage-plot-saved=${(e: CustomEvent<EventStagePlotsResponse>) =>
+          p.onStagePlotSaved(e.detail)}
+        @sm-stage-plot-reload=${() => p.onRefresh()}
+        @sm-open-advancing-print=${p.onOpenAdvancing}
+      ></sm-event-stage-plot-tab>
+    `;
+  }
+  return html`
+    <sm-event-pack-tab
+      .store=${p.store}
+      .state=${p.state}
+      .detail=${p.detail}
+      @sm-event-refresh=${(e: CustomEvent<{ packOnly?: boolean }>) =>
+        p.onRefresh(Boolean(e.detail?.packOnly))}
+    ></sm-event-pack-tab>
+  `;
+}
+
+/** Renders the event loading/error fallback card when `detail` is not yet available. */
+export function renderEventLoadFallback(p: {
+  readonly loadError: string;
+  readonly offlineMode: boolean;
+  readonly onBack: () => void;
+  readonly onRetry: () => void;
+}): TemplateResult {
+  if (!p.loadError) return html`<div class="card">Loading event…</div>`;
+  return html`<div class="card">
+    <p style="margin:0 0 0.75rem">${p.loadError}</p>
+    <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+      <button type="button" class="btn btn-sm" @click=${p.onBack}>← All Events</button>
+      ${
+        !p.offlineMode
+          ? html`<button type="button" class="btn btn-primary btn-sm" @click=${p.onRetry}>
+              Retry
+            </button>`
+          : ''
+      }
+    </div>
+  </div>`;
 }

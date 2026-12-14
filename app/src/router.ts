@@ -37,7 +37,11 @@ export type AppRoute =
     }
   | { readonly name: 'kits' }
   | { readonly name: 'events' }
-  | { readonly name: 'event-detail'; readonly eventId: string }
+  | {
+      readonly name: 'event-detail';
+      readonly eventId: string;
+      readonly tab?: 'plan' | 'patch' | 'stage-plot' | 'pack';
+    }
   | { readonly name: 'rf' }
   | { readonly name: 'issues' }
   | { readonly name: 'taxonomy'; readonly tab?: string }
@@ -105,7 +109,14 @@ export function parseAppRoute(pathname: string, search = ''): AppRoute {
   if (clean === '/kits') return { name: 'kits' };
   if (clean === '/events') return { name: 'events' };
   const eventMatch = /^\/events\/([^/]+)$/.exec(clean);
-  if (eventMatch) return { name: 'event-detail', eventId: decodeURIComponent(eventMatch[1]) };
+  if (eventMatch) {
+    const rawTab = params.get('tab');
+    const tab =
+      rawTab === 'plan' || rawTab === 'patch' || rawTab === 'stage-plot' || rawTab === 'pack'
+        ? rawTab
+        : undefined;
+    return { name: 'event-detail', eventId: decodeURIComponent(eventMatch[1]), tab };
+  }
 
   if (clean === '/rf') return { name: 'rf' };
   if (clean === '/issues') return { name: 'issues' };
