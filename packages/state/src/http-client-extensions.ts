@@ -1,0 +1,97 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * Typed Stage Plot, AI Enrichment, Wireless RF, and Valuation HTTP client methods
+ * inherited by `StageManifestClient`.
+ */
+
+import type {
+  Attachment,
+  EnrichmentDiffResult,
+  EnrichmentProposal,
+  InventoryValuationReport,
+  ItemModel,
+  RfBandGroup,
+  StagedProposalAttachment,
+} from '@stagemanifest/core';
+import type { EventStagePlotsResponse } from './api-types.js';
+import { ApiTransportBase } from './http-client-base.js';
+
+/** Extension base class providing Stage Plot, Enrichment, RF, and Valuation endpoints. */
+export class ApiExtensionsBase extends ApiTransportBase {
+  // Event Stage Plots
+  public getEventStagePlots(eventId: string): Promise<EventStagePlotsResponse> {
+    return this.request('GET', `/api/events/${encodeURIComponent(eventId)}/stage-plots`);
+  }
+  public saveEventStagePlot(
+    eventId: string,
+    actId: string,
+    body: Record<string, unknown>,
+  ): Promise<EventStagePlotsResponse> {
+    return this.request(
+      'PUT',
+      `/api/events/${encodeURIComponent(eventId)}/acts/${encodeURIComponent(actId)}/stage-plot`,
+      body,
+    );
+  }
+  public deleteEventStagePlot(eventId: string, actId: string): Promise<void> {
+    return this.request(
+      'DELETE',
+      `/api/events/${encodeURIComponent(eventId)}/acts/${encodeURIComponent(actId)}/stage-plot`,
+    );
+  }
+  public importWssToStagePlot(
+    eventId: string,
+    actId: string,
+    projectJson?: string,
+  ): Promise<EventStagePlotsResponse & { readonly importedCount: number }> {
+    return this.request(
+      'POST',
+      `/api/events/${encodeURIComponent(eventId)}/acts/${encodeURIComponent(actId)}/stage-plot/import-wss`,
+      projectJson ? { projectJson } : {},
+    );
+  }
+
+  // Enrichment, RF, Valuation
+  public listEnrichmentProposals(status = 'pending'): Promise<{
+    readonly proposals: readonly {
+      readonly proposal: EnrichmentProposal;
+      readonly modelName: string | null;
+      readonly diff: EnrichmentDiffResult | null;
+      readonly stagedAttachments: readonly StagedProposalAttachment[];
+    }[];
+  }> {
+    return this.request('GET', `/api/enrichment/proposals?status=${encodeURIComponent(status)}`);
+  }
+  public approveEnrichmentProposal(
+    id: string,
+    approvedFields: readonly string[],
+    forceStale = false,
+    approvedAttachmentIds?: readonly string[],
+  ): Promise<{ readonly model: ItemModel; readonly attachments: readonly Attachment[] }> {
+    return this.request('POST', `/api/enrichment/proposals/${encodeURIComponent(id)}/approve`, {
+      approvedFields,
+      ...(approvedAttachmentIds !== undefined ? { approvedAttachmentIds } : {}),
+      forceStale,
+    });
+  }
+  public rejectEnrichmentProposal(id: string): Promise<void> {
+    return this.request('POST', `/api/enrichment/proposals/${encodeURIComponent(id)}/reject`);
+  }
+  public getRfOverview(): Promise<{ readonly groups: readonly RfBandGroup[] }> {
+    return this.request('GET', '/api/rf/overview');
+  }
+  public getValuation(eventId?: string): Promise<{
+    readonly currency: string;
+    readonly valuation: InventoryValuationReport;
+    readonly eventValuation: {
+      readonly totalPurchaseCostCents: number;
+      readonly totalReplacementValueCents: number;
+      readonly missingCostCount: number;
+    } | null;
+  }> {
+    const q = eventId ? `?eventId=${encodeURIComponent(eventId)}` : '';
+    return this.request('GET', `/api/valuation${q}`);
+  }
+}

@@ -10,6 +10,8 @@ export {
   type ClientOptions,
   type EventDetailResponse,
   type EventReadinessPatchSummary,
+  type EventReadinessStagePlotSummary,
+  type EventStagePlotsResponse,
   type ModelDetailResponse,
   type OfflineEventBundle,
   type UnitDetailResponse,

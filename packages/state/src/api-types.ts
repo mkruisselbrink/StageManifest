@@ -11,6 +11,7 @@ import type {
   BulkStock,
   Category,
   DerivedUnitLocation,
+  EffectiveStagePlot,
   EventAct,
   EventContainerOverride,
   EventInputPatch,
@@ -18,6 +19,8 @@ import type {
   EventOutputPatch,
   EventPatchDevice,
   EventRequirementOverride,
+  EventStagePlot,
+  EventStagePlotVerification,
   EventUnitAssignment,
   ItemModel,
   Location,
@@ -69,6 +72,24 @@ export interface OfflineEventBundle {
   readonly patchDevices?: readonly EventPatchDevice[];
   readonly inputPatches?: readonly EventInputPatch[];
   readonly outputPatches?: readonly EventOutputPatch[];
+  readonly stagePlots?: readonly EventStagePlot[];
+}
+
+/** Summary of Stage Plot verification returned alongside `GET /api/events/:id/readiness`. */
+export interface EventReadinessStagePlotSummary {
+  readonly plotCount: number;
+  readonly circuitCount: number;
+  readonly runCount: number;
+  readonly errorCount: number;
+  readonly warningCount: number;
+}
+
+/** Full Stage Plots response returned by `GET /api/events/:id/stage-plots`. */
+export interface EventStagePlotsResponse {
+  readonly acts: readonly EventAct[];
+  readonly plots: readonly EventStagePlot[];
+  readonly effectivePlots: readonly EffectiveStagePlot[];
+  readonly verification: EventStagePlotVerification;
 }
 
 /** Summary of Patch List readiness handoff returned alongside `GET /api/events/:id/readiness`. */
