@@ -49,6 +49,7 @@ export class SmModelSpecsTab extends LitElement {
     draftReqs: { state: true },
     draftProvides: { state: true },
     saving: { state: true },
+    showAcRatings: { state: true },
   };
 
   public store!: AppStateStore;
@@ -65,6 +66,7 @@ export class SmModelSpecsTab extends LitElement {
   private draftReqs: ModelRequirement[] = [];
   private draftProvides: ModelCapability[] = [];
   private saving = false;
+  private showAcRatings = false;
   private loadedModelId = '';
   private wasEditing = false;
 
@@ -180,7 +182,20 @@ export class SmModelSpecsTab extends LitElement {
                   </div>
                 </div>
               `
-            : ''
+            : this.canEdit
+              ? html`<div style="display:flex;justify-content:flex-end">
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    @click=${() =>
+                      this.dispatchEvent(
+                        new CustomEvent('sm-start-edit', { bubbles: true, composed: true }),
+                      )}
+                  >
+                    ${isCable ? 'Edit Interconnect' : 'Edit Specs & Ports'}
+                  </button>
+                </div>`
+              : ''
         }
         ${
           isCable || this.draftInterconnect
@@ -390,7 +405,17 @@ export class SmModelSpecsTab extends LitElement {
             this.draftSpecs.acPowerWatts != null ||
             this.draftSpecs.acPowerAmps != null ||
             this.draftSpecs.acMaxAmps != null;
-          if (!hasAcPort && !hasAcInterconnect && !hasAcRatings) return '';
+          if (!hasAcPort && !hasAcInterconnect && !hasAcRatings && !this.showAcRatings) {
+            return isEditing
+              ? html`<button
+                  type="button"
+                  class="btn btn-sm"
+                  @click=${() => (this.showAcRatings = true)}
+                >
+                  + Add AC Electrical Ratings
+                </button>`
+              : '';
+          }
           const prof = extractModelPowerProfile({
             ...this.model,
             specs: {

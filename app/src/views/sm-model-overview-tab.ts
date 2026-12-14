@@ -184,11 +184,30 @@ export class SmModelOverviewTab extends LitElement {
           </div>
           <sm-manufacturer-picker
             label="Manufacturer"
+            creatable
+            create-prefix="Create manufacturer"
             .manufacturers=${s.manufacturers}
             .value=${this.draftManufacturerId}
             placeholder="Search manufacturer…"
             @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
               this.draftManufacturerId = e.detail.value ?? '';
+            }}
+            @sm-create=${async (e: CustomEvent<{ name: string }>) => {
+              try {
+                const res = await this.store.client.createManufacturer({ name: e.detail.name });
+                await this.store.refreshAll();
+                this.draftManufacturerId = res.manufacturer.id;
+                this.emit('sm-dirty');
+                this.emit('sm-toast', {
+                  message: `Created manufacturer "${res.manufacturer.name}"`,
+                  variant: 'success',
+                });
+              } catch (err) {
+                this.emit('sm-toast', {
+                  message: err instanceof Error ? err.message : 'Failed to create manufacturer',
+                  variant: 'error',
+                });
+              }
             }}
           ></sm-manufacturer-picker>
           <div class="field">

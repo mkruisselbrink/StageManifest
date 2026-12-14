@@ -14,6 +14,7 @@ import { css, html, LitElement } from 'lit';
 import { formatLocationPath } from '../location-helpers.js';
 import { navigateTo } from '../router.js';
 import './sm-bulk-pool-modal.js';
+import { filterAndSortBulkPools, renderBulkFilterBar } from './sm-inventory-helpers.js';
 
 const bulkCss = css`
   .qty-cell {
@@ -37,6 +38,12 @@ export class SmBulkView extends LitElement {
   public static override properties = {
     store: { attribute: false },
     state: { attribute: false },
+    searchQuery: { state: true },
+    typeFilter: { state: true },
+    holderFilter: { state: true },
+    hideZero: { state: true },
+    sortKey: { state: true },
+    sortDir: { state: true },
     showAdd: { state: true },
     transferSource: { state: true },
     transferMode: { state: true },
@@ -49,6 +56,12 @@ export class SmBulkView extends LitElement {
   public store!: AppStateStore;
   public state!: AppStateSnapshot;
 
+  private searchQuery = '';
+  private typeFilter = '';
+  private holderFilter = '';
+  private hideZero = false;
+  private sortKey: 'model' | 'holder' | 'qty' = 'model';
+  private sortDir: 'asc' | 'desc' = 'asc';
   private showAdd = false;
   private transferSource: BulkStock | null = null;
   private transferMode: 'location' | 'container' = 'location';
@@ -56,6 +69,14 @@ export class SmBulkView extends LitElement {
   private transferContainerId = '';
   private transferQty = 1;
   private transferring = false;
+
+  private toggleSort(key: 'model' | 'holder' | 'qty'): void {
+    if (this.sortKey === key) this.sortDir = this.sortDir === 'asc' ? 'desc' : 'asc';
+    else {
+      this.sortKey = key;
+      this.sortDir = key === 'qty' ? 'desc' : 'asc';
+    }
+  }
 
   private get isAdmin(): boolean {
     return this.state.user?.role === 'admin' && !this.state.offlineMode;
@@ -137,11 +158,25 @@ export class SmBulkView extends LitElement {
       cur.pools += 1;
       totalsByModel.set(pool.modelId, cur);
     }
-    const sortedPools = [...s.bulkStock].sort((a, b) =>
-      (modelById.get(a.modelId)?.name ?? a.modelId).localeCompare(
-        modelById.get(b.modelId)?.name ?? b.modelId,
-      ),
-    );
+    const holderText = (pool: BulkStock): string =>
+      pool.locationId
+        ? formatLocationPath(pool.locationId, s.locations)
+        : pool.containerUnitId
+          ? `Container: ${unitById.get(pool.containerUnitId)?.name ?? unitById.get(pool.containerUnitId)?.assetTag ?? pool.containerUnitId}`
+          : 'Unassigned';
+    const sortedPools = filterAndSortBulkPools({
+      pools: s.bulkStock,
+      modelById,
+      holderText,
+      searchQuery: this.searchQuery,
+      typeFilter: this.typeFilter,
+      holderFilter: this.holderFilter,
+      hideZero: this.hideZero,
+      sortKey: this.sortKey,
+      sortDir: this.sortDir,
+    });
+    const arrow = (k: 'model' | 'holder' | 'qty') =>
+      this.sortKey === k ? (this.sortDir === 'asc' ? ' ▲' : ' ▼') : '';
     const transferDestValid =
       this.transferSource !== null &&
       this.transferQty >= 1 &&
@@ -187,14 +222,39 @@ export class SmBulkView extends LitElement {
         }
       </div>
 
+      ${renderBulkFilterBar({
+        state: s,
+        containerModelIds,
+        searchQuery: this.searchQuery,
+        typeFilter: this.typeFilter,
+        holderFilter: this.holderFilter,
+        hideZero: this.hideZero,
+        onSearch: (v) => (this.searchQuery = v),
+        onType: (v) => (this.typeFilter = v),
+        onHolder: (v) => (this.holderFilter = v),
+        onHideZero: (v) => (this.hideZero = v),
+      })}
+
       <div class="table-wrap" tabindex="0">
         <table>
           <thead>
             <tr>
-              <th scope="col">Model</th>
+              <th scope="col">
+                <button type="button" class="link-btn" @click=${() => this.toggleSort('model')}>
+                  Model${arrow('model')}
+                </button>
+              </th>
               <th scope="col">Type</th>
-              <th scope="col">Location / Container</th>
-              <th scope="col" class="qty-cell">Quantity</th>
+              <th scope="col">
+                <button type="button" class="link-btn" @click=${() => this.toggleSort('holder')}>
+                  Location / Container${arrow('holder')}
+                </button>
+              </th>
+              <th scope="col" class="qty-cell">
+                <button type="button" class="link-btn" @click=${() => this.toggleSort('qty')}>
+                  Quantity${arrow('qty')}
+                </button>
+              </th>
               ${this.isAdmin ? html`<th scope="col">Actions</th>` : ''}
             </tr>
           </thead>

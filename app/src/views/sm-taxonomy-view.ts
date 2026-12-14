@@ -18,6 +18,7 @@ import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
 import { formatTrackingMode } from '../formatters.js';
 import { sortLocationsHierarchically } from '../location-helpers.js';
+import { renderTaxonomyFilterBar } from './sm-inventory-helpers.js';
 import './sm-taxonomy-interconnect.js';
 import './sm-taxonomy-modals.js';
 import type { TaxonomyEditTarget } from './sm-taxonomy-modals.js';
@@ -52,6 +53,7 @@ export class SmTaxonomyView extends LitElement {
     state: { attribute: false },
     initialTab: { type: String },
     tab: { state: true },
+    searchQuery: { state: true },
     draftName: { state: true },
     draftSchemaKey: { state: true },
     draftTracking: { state: true },
@@ -68,6 +70,7 @@ export class SmTaxonomyView extends LitElement {
   public initialTab = '';
 
   private tab: TaxTab = 'categories';
+  private searchQuery = '';
   private draftName = '';
   private draftSchemaKey: SpecSchemaKey | '' = '';
   private draftTracking: TrackingMode = 'serialized';
@@ -79,16 +82,17 @@ export class SmTaxonomyView extends LitElement {
   private confirmDeleteEntry: { readonly id: string; readonly name: string } | null = null;
 
   protected override willUpdate(changed: Map<string, unknown>): void {
+    const t = this.initialTab;
     if (
       changed.has('initialTab') &&
-      (this.initialTab === 'categories' ||
-        this.initialTab === 'manufacturers' ||
-        this.initialTab === 'suppliers' ||
-        this.initialTab === 'locations' ||
-        this.initialTab === 'signal_types' ||
-        this.initialTab === 'connector_types')
+      (t === 'categories' ||
+        t === 'manufacturers' ||
+        t === 'suppliers' ||
+        t === 'locations' ||
+        t === 'signal_types' ||
+        t === 'connector_types')
     ) {
-      this.tab = this.initialTab;
+      this.tab = t;
     }
   }
 
@@ -128,10 +132,7 @@ export class SmTaxonomyView extends LitElement {
           notes: this.draftNotes.trim(),
         });
       }
-      this.draftName = '';
-      this.draftUrl = '';
-      this.draftNotes = '';
-      this.draftParentLocationId = '';
+      this.draftName = this.draftUrl = this.draftNotes = this.draftParentLocationId = '';
       await this.store.refreshAll();
       this.emitToast(`Added ${name}`, 'success');
     } catch (err) {
@@ -141,10 +142,11 @@ export class SmTaxonomyView extends LitElement {
 
   private async handleDelete(id: string): Promise<void> {
     try {
-      if (this.tab === 'categories') await this.store.client.deleteCategory(id);
-      else if (this.tab === 'manufacturers') await this.store.client.deleteManufacturer(id);
-      else if (this.tab === 'suppliers') await this.store.client.deleteSupplier(id);
-      else await this.store.client.deleteLocation(id);
+      const c = this.store.client;
+      if (this.tab === 'categories') await c.deleteCategory(id);
+      else if (this.tab === 'manufacturers') await c.deleteManufacturer(id);
+      else if (this.tab === 'suppliers') await c.deleteSupplier(id);
+      else await c.deleteLocation(id);
       await this.store.refreshAll();
       this.emitToast('Deleted entry', 'info');
     } catch (err) {
@@ -167,6 +169,7 @@ export class SmTaxonomyView extends LitElement {
           type="button"
           class="btn btn-danger btn-sm"
           ?disabled=${deleteDisabled}
+          title=${deleteDisabled ? 'Cannot delete while referenced by existing models or stock' : deleteLabel}
           @click=${onDelete}
         >
           ${deleteLabel}
@@ -198,7 +201,10 @@ export class SmTaxonomyView extends LitElement {
             <button
               type="button"
               class="btn btn-sm ${this.tab === id ? 'btn-primary' : ''}"
-              @click=${() => (this.tab = id)}
+              @click=${() => {
+                this.tab = id;
+                this.searchQuery = '';
+              }}
             >
               ${label}
             </button>
@@ -222,19 +228,10 @@ export class SmTaxonomyView extends LitElement {
                   ? html`
                       <form class="card inline-form" @submit=${this.handleCreate}>
                         <div class="field" style="flex:1 1 200px">
-                          <label for="tax-name"
-                            >New
-                            ${
-                              this.tab === 'categories'
-                                ? 'category'
-                                : this.tab === 'manufacturers'
-                                  ? 'manufacturer'
-                                  : this.tab === 'suppliers'
-                                    ? 'supplier'
-                                    : 'location'
-                            }
-                            name</label
-                          >
+                          <label for="tax-name">
+                            New ${this.tab === 'categories' ? 'category' : this.tab.slice(0, -1)}
+                            name
+                          </label>
                           <input
                             id="tax-name"
                             class="input"
@@ -326,6 +323,11 @@ export class SmTaxonomyView extends LitElement {
                     `
                   : ''
               }
+              ${renderTaxonomyFilterBar({
+                isCategories: this.tab === 'categories',
+                searchQuery: this.searchQuery,
+                onSearch: (v) => (this.searchQuery = v),
+              })}
 
               <div class="table-wrap" tabindex="0">
                 <table>
@@ -340,43 +342,47 @@ export class SmTaxonomyView extends LitElement {
                   <tbody>
                     ${
                       this.tab === 'categories'
-                        ? s.categories.map((c) => {
-                            const count = s.allModels.filter((m) => m.categoryId === c.id).length;
-                            return html`
-                              <tr>
-                                <td><strong>${c.name}</strong></td>
-                                <td>
-                                  ${
-                                    c.specSchemaKey
-                                      ? html`<span class="badge">
-                                          ${CATEGORY_SPEC_SCHEMAS[c.specSchemaKey].label}
-                                        </span> `
-                                      : ''
-                                  }
-                                  <span class="badge">
-                                    ${formatTrackingMode(c.defaultTrackingMode)}
-                                  </span>
-                                  ${
-                                    c.defaultPorts.items.length > 0
-                                      ? html` <span class="badge">
-                                          ${c.defaultPorts.items.length} default
-                                          ${c.defaultPorts.items.length === 1 ? 'port' : 'ports'}
-                                        </span>`
-                                      : ''
-                                  }
-                                </td>
-                                <td class="tabular">
-                                  ${count} ${count === 1 ? 'model' : 'models'}
-                                </td>
-                                ${this.renderRowActions(
-                                  isAdmin,
-                                  () => (this.editTarget = { kind: 'category', item: c }),
-                                  () => (this.confirmDeleteEntry = { id: c.id, name: c.name }),
-                                  count > 0,
-                                )}
-                              </tr>
-                            `;
-                          })
+                        ? s.categories
+                            .filter((c) =>
+                              c.name.toLowerCase().includes(this.searchQuery.trim().toLowerCase()),
+                            )
+                            .map((c) => {
+                              const count = s.allModels.filter((m) => m.categoryId === c.id).length;
+                              return html`
+                                <tr>
+                                  <td><strong>${c.name}</strong></td>
+                                  <td>
+                                    ${
+                                      c.specSchemaKey
+                                        ? html`<span class="badge">
+                                            ${CATEGORY_SPEC_SCHEMAS[c.specSchemaKey].label}
+                                          </span> `
+                                        : ''
+                                    }
+                                    <span class="badge">
+                                      ${formatTrackingMode(c.defaultTrackingMode)}
+                                    </span>
+                                    ${
+                                      c.defaultPorts.items.length > 0
+                                        ? html` <span class="badge">
+                                            ${c.defaultPorts.items.length} default
+                                            ${c.defaultPorts.items.length === 1 ? 'port' : 'ports'}
+                                          </span>`
+                                        : ''
+                                    }
+                                  </td>
+                                  <td class="tabular">
+                                    ${count} ${count === 1 ? 'model' : 'models'}
+                                  </td>
+                                  ${this.renderRowActions(
+                                    isAdmin,
+                                    () => (this.editTarget = { kind: 'category', item: c }),
+                                    () => (this.confirmDeleteEntry = { id: c.id, name: c.name }),
+                                    count > 0,
+                                  )}
+                                </tr>
+                              `;
+                            })
                         : this.tab === 'manufacturers'
                           ? s.manufacturers.map((m) => {
                               const count = s.allModels.filter(

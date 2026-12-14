@@ -34,6 +34,8 @@ export abstract class SmComboboxBase extends LitElement {
     emptyLabel: { type: String, attribute: 'empty-label' },
     disabled: { type: Boolean },
     compact: { type: Boolean, reflect: true },
+    creatable: { type: Boolean },
+    createPrefix: { type: String, attribute: 'create-prefix' },
     open: { state: true },
     query: { state: true },
     activeIndex: { state: true },
@@ -48,6 +50,8 @@ export abstract class SmComboboxBase extends LitElement {
   public emptyLabel = '— None —';
   public disabled = false;
   public compact = false;
+  public creatable = false;
+  public createPrefix = 'Create';
 
   protected open = false;
   protected query = '';
@@ -180,10 +184,32 @@ export abstract class SmComboboxBase extends LitElement {
     return this.allowEmpty && !(this.editingText && this.query.trim().length > 0);
   }
 
+  private shouldShowCreateOption(all: readonly ComboboxOption[]): string | null {
+    if (!this.creatable || !this.editingText) return null;
+    const trimmed = this.query.trim();
+    if (!trimmed) return null;
+    const lower = trimmed.toLowerCase();
+    const exactMatch = all.some((o) => o.label.toLowerCase() === lower);
+    return exactMatch ? null : trimmed;
+  }
+
+  private emitCreate(name: string): void {
+    this.closeDropdown();
+    this.dispatchEvent(
+      new CustomEvent('sm-create', {
+        detail: { name },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
   private handleKeyDown(e: KeyboardEvent): void {
+    const all = this.getOptions();
     const filtered = this.getFilteredOptions();
     const showEmpty = this.shouldShowEmptyOption();
-    const total = filtered.length + (showEmpty ? 1 : 0);
+    const createQuery = this.shouldShowCreateOption(all);
+    const total = filtered.length + (showEmpty ? 1 : 0) + (createQuery ? 1 : 0);
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (!this.open) this.openDropdown();
@@ -200,8 +226,11 @@ export abstract class SmComboboxBase extends LitElement {
       }
     } else if (e.key === 'Enter' && this.open) {
       e.preventDefault();
+      const createIdx = filtered.length + (showEmpty ? 1 : 0);
       if (showEmpty && this.activeIndex === 0) {
         this.selectValue('');
+      } else if (createQuery && this.activeIndex === createIdx) {
+        this.emitCreate(createQuery);
       } else {
         const opt = filtered[showEmpty ? this.activeIndex - 1 : this.activeIndex];
         if (opt) this.selectValue(opt.id);
@@ -224,7 +253,9 @@ export abstract class SmComboboxBase extends LitElement {
     const listId = 'combo-listbox';
     const hasClear = Boolean(this.allowEmpty && this.value && !this.disabled);
     const showEmpty = this.shouldShowEmptyOption();
-    const totalOpts = filtered.length + (showEmpty ? 1 : 0);
+    const createQuery = this.shouldShowCreateOption(all);
+    const createIdx = filtered.length + (showEmpty ? 1 : 0);
+    const totalOpts = createIdx + (createQuery ? 1 : 0);
     const activeDescendant =
       this.open && totalOpts > 0 && this.activeIndex >= 0 && this.activeIndex < totalOpts
         ? `combo-opt-${this.activeIndex}`
@@ -378,7 +409,25 @@ export abstract class SmComboboxBase extends LitElement {
                     `;
                   })}
                   ${
-                    filtered.length === 0
+                    createQuery
+                      ? html`<div
+                          id="combo-opt-${createIdx}"
+                          role="option"
+                          class="combo-option ${this.activeIndex === createIdx ? 'active' : ''}"
+                          aria-selected="false"
+                          style="color:var(--sm-accent);font-weight:600;border-top:1px solid var(--sm-border)"
+                          @mousedown=${(e: MouseEvent) => {
+                            if (e.button !== 0) return;
+                            e.preventDefault();
+                            this.emitCreate(createQuery);
+                          }}
+                        >
+                          <span>+ ${this.createPrefix} "${createQuery}"</span>
+                        </div>`
+                      : ''
+                  }
+                  ${
+                    filtered.length === 0 && !createQuery
                       ? html`<div class="combo-empty" role="option" aria-disabled="true">
                           No matching options
                         </div>`

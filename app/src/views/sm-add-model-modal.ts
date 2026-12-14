@@ -52,6 +52,7 @@ export class SmAddModelModal extends LitElement {
     initialHolderMode: { state: true },
     initialLocationId: { state: true },
     initialContainerId: { state: true },
+    confirmDiscard: { state: true },
   };
 
   public store!: AppStateStore;
@@ -76,6 +77,7 @@ export class SmAddModelModal extends LitElement {
   private initialHolderMode: 'location' | 'container' = 'location';
   private initialLocationId = '';
   private initialContainerId = '';
+  private confirmDiscard = false;
 
   protected override willUpdate(changed: Map<string, unknown>): void {
     const justOpened = changed.has('open') && this.open && !changed.get('open');
@@ -98,6 +100,7 @@ export class SmAddModelModal extends LitElement {
       this.initialHolderMode = 'location';
       this.initialLocationId = getDefaultHomeLocationId(this.state.locations);
       this.initialContainerId = '';
+      this.confirmDiscard = false;
       for (const det of this.renderRoot.querySelectorAll('details')) {
         det.open = false;
       }
@@ -110,8 +113,39 @@ export class SmAddModelModal extends LitElement {
     );
   }
 
+  private isDirty(): boolean {
+    return Boolean(
+      this.draftName.trim() ||
+      this.draftModelNumber.trim() ||
+      this.draftNotes.trim() ||
+      this.draftInterconnect ||
+      this.initialQty > 0,
+    );
+  }
+
+  private requestClose(): void {
+    if (this.isDirty()) this.confirmDiscard = true;
+    else this.close();
+  }
+
   private close(): void {
+    this.confirmDiscard = false;
     this.dispatchEvent(new CustomEvent('sm-modals-close', { bubbles: true, composed: true }));
+  }
+
+  private async handleCreateInline(kind: 'manufacturer' | 'location', name: string): Promise<void> {
+    try {
+      const created =
+        kind === 'manufacturer'
+          ? (await this.store.client.createManufacturer({ name })).manufacturer
+          : (await this.store.client.createLocation({ name })).location;
+      await this.store.refreshAll();
+      if (kind === 'manufacturer') this.draftManufacturerId = created.id;
+      else this.initialLocationId = created.id;
+      this.emitToast(`Created ${kind} "${created.name}"`, 'success');
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : `Failed to create ${kind}`, 'error');
+    }
   }
 
   private getSelectedCategory() {
@@ -135,7 +169,13 @@ export class SmAddModelModal extends LitElement {
     return '';
   }
 
-  private async submitModel(openAfterSave: boolean): Promise<void> {
+  private submitValidated(mode: 'open' | 'close' | 'another'): void {
+    const form = this.renderRoot.querySelector<HTMLFormElement>('#add-model-form');
+    if (form && !form.reportValidity()) return;
+    void this.submitModel(mode);
+  }
+
+  private async submitModel(mode: 'open' | 'close' | 'another'): Promise<void> {
     const cat = this.getSelectedCategory();
     const catId = cat?.id;
     const isCable = cat?.specSchemaKey === 'cable';
@@ -214,14 +254,29 @@ export class SmAddModelModal extends LitElement {
       }
 
       await this.store.refreshAll();
-      this.close();
       this.emitToast(
         qty > 0
           ? `Created ${model.name} with ${qty} initial ${this.draftTrackingMode === 'serialized' ? (qty === 1 ? 'unit' : 'units') : 'qty'}`
           : `Created ${model.name}`,
         'success',
       );
-      if (openAfterSave) {
+      if (mode === 'another') {
+        this.draftName = '';
+        this.draftModelNumber = '';
+        this.draftNotes = '';
+        this.initialQty = 0;
+        this.initialSerial = '';
+        if (this.draftInterconnect) {
+          this.draftInterconnect = {
+            ...this.draftInterconnect,
+            lengthFt: null,
+            lengthM: null,
+          };
+        }
+        return;
+      }
+      this.close();
+      if (mode === 'open') {
         const target =
           cat?.specSchemaKey && !(isCable && this.draftInterconnect)
             ? `/models/${encodeURIComponent(model.id)}?tab=specs&edit=1`
@@ -264,13 +319,13 @@ export class SmAddModelModal extends LitElement {
         heading="Add Equipment Model"
         style=${isCable ? '--sm-modal-max-width:780px' : ''}
         ?open=${this.open}
-        @sm-close=${this.close}
+        @sm-close=${this.requestClose}
       >
         <form
           id="add-model-form"
           @submit=${(e: Event) => {
             e.preventDefault();
-            void this.submitModel(true);
+            void this.submitModel('open');
           }}
         >
           <div class="form-grid">
@@ -321,12 +376,16 @@ export class SmAddModelModal extends LitElement {
             </div>
             <sm-manufacturer-picker
               label="Manufacturer"
+              creatable
+              create-prefix="Create manufacturer"
               .manufacturers=${s.manufacturers}
               .value=${this.draftManufacturerId}
               placeholder="Search manufacturer…"
               @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
                 this.draftManufacturerId = e.detail.value ?? '';
               }}
+              @sm-create=${(e: CustomEvent<{ name: string }>) =>
+                void this.handleCreateInline('manufacturer', e.detail.name)}
             ></sm-manufacturer-picker>
             <div class="field">
               <label for="m-num">Model / Part Number</label>
@@ -415,20 +474,25 @@ export class SmAddModelModal extends LitElement {
             onSerialChange: (v) => (this.initialSerial = v),
             onHolderModeChange: (v) => (this.initialHolderMode = v),
             onLocationChange: (v) => (this.initialLocationId = v),
+            onCreateLocation: (name) => void this.handleCreateInline('location', name),
             onContainerChange: (v) => (this.initialContainerId = v),
           })}
         </form>
         <div slot="footer">
-          <button type="button" class="btn" @click=${this.close}>Cancel</button>
+          <button type="button" class="btn" @click=${this.requestClose}>Cancel</button>
           <button
             type="button"
             class="btn"
             ?disabled=${this.saving}
-            @click=${() => {
-              const form = this.renderRoot.querySelector<HTMLFormElement>('#add-model-form');
-              if (form && !form.reportValidity()) return;
-              void this.submitModel(false);
-            }}
+            @click=${() => this.submitValidated('another')}
+          >
+            Save &amp; Add Another
+          </button>
+          <button
+            type="button"
+            class="btn"
+            ?disabled=${this.saving}
+            @click=${() => this.submitValidated('close')}
           >
             Save &amp; Stay
           </button>
@@ -448,6 +512,15 @@ export class SmAddModelModal extends LitElement {
           </button>
         </div>
       </sm-modal>
+      <sm-confirm-dialog
+        heading="Discard New Model?"
+        message="You have unsaved model details in this dialog. Discard them?"
+        confirm-label="Discard"
+        danger
+        ?open=${this.confirmDiscard}
+        @sm-cancel=${() => (this.confirmDiscard = false)}
+        @sm-confirm=${this.close}
+      ></sm-confirm-dialog>
     `;
   }
 }

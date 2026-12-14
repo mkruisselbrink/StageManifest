@@ -59,6 +59,7 @@ export class SmAddUnitModal extends LitElement {
     draftTag: { state: true },
     draftName: { state: true },
     draftSerial: { state: true },
+    draftBatchSerials: { state: true },
     draftParentId: { state: true },
     draftMountKind: { state: true },
     draftLocationId: { state: true },
@@ -79,6 +80,7 @@ export class SmAddUnitModal extends LitElement {
   private draftTag = '';
   private draftName = '';
   private draftSerial = '';
+  private draftBatchSerials = '';
   private draftParentId = '';
   private draftMountKind: MountKind = 'stored';
   private draftLocationId = '';
@@ -98,6 +100,7 @@ export class SmAddUnitModal extends LitElement {
       this.draftTag = '';
       this.draftName = '';
       this.draftSerial = '';
+      this.draftBatchSerials = '';
       this.draftParentId = '';
       this.draftMountKind = 'stored';
       this.draftLocationId = getDefaultHomeLocationId(this.state.locations);
@@ -129,6 +132,28 @@ export class SmAddUnitModal extends LitElement {
     this.dispatchEvent(new CustomEvent('sm-modals-close', { bubbles: true, composed: true }));
   }
 
+  private async handleCreateLocation(name: string): Promise<void> {
+    try {
+      const res = await this.store.client.createLocation({ name });
+      await this.store.refreshAll();
+      this.draftLocationId = res.location.id;
+      this.emitToast(`Created location "${res.location.name}"`, 'success');
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Failed to create location', 'error');
+    }
+  }
+
+  private async handleCreateSupplier(name: string): Promise<void> {
+    try {
+      const res = await this.store.client.createSupplier({ name });
+      await this.store.refreshAll();
+      this.draftSupplierId = res.supplier.id;
+      this.emitToast(`Created supplier "${res.supplier.name}"`, 'success');
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Failed to create supplier', 'error');
+    }
+  }
+
   private async handleCreateUnit(e: Event): Promise<void> {
     e.preventDefault();
     const modelId =
@@ -139,13 +164,19 @@ export class SmAddUnitModal extends LitElement {
     try {
       const count = Math.max(1, Math.min(50, Math.trunc(this.draftQuantity)));
       const baseName = this.draftName.trim();
+      const batchSerialLines = this.draftBatchSerials
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
       for (let i = 0; i < count; i += 1) {
         const unitName = baseName ? (count > 1 ? `${baseName} #${i + 1}` : baseName) : null;
+        const unitSerial =
+          count === 1 ? this.draftSerial.trim() || null : batchSerialLines[i] || null;
         const res = await this.store.client.createUnit({
           modelId,
           assetTag: count === 1 && this.draftTag.trim() ? this.draftTag.trim() : undefined,
           name: unitName,
-          serial: count === 1 && this.draftSerial.trim() ? this.draftSerial.trim() : null,
+          serial: unitSerial,
           parentUnitId: this.draftParentId || null,
           mountKind: this.draftParentId ? this.draftMountKind : null,
           homeLocationId: this.draftParentId ? null : this.draftLocationId || null,
@@ -273,7 +304,23 @@ export class SmAddUnitModal extends LitElement {
                       />
                     </div>
                   `
-                : ''
+                : html`
+                    <div class="field" style="grid-column:1 / -1">
+                      <label for="u-batch-serials"
+                        >Serial Numbers (optional, one per line for up to ${this.draftQuantity}
+                        units)</label
+                      >
+                      <textarea
+                        id="u-batch-serials"
+                        class="textarea mono"
+                        rows="3"
+                        placeholder="Paste or scan one serial number per line…"
+                        .value=${this.draftBatchSerials}
+                        @input=${(e: Event) =>
+                          (this.draftBatchSerials = (e.target as HTMLTextAreaElement).value)}
+                      ></textarea>
+                    </div>
+                  `
             }
             <sm-unit-picker
               label="Parent Container (optional)"
@@ -305,11 +352,29 @@ export class SmAddUnitModal extends LitElement {
                       </select>
                     </div>
                   `
-                : ''
+                : html`
+                    <div class="field" style="grid-column:1 / -1">
+                      <label for="u-batch-serials"
+                        >Serial Numbers (optional, one per line for up to ${this.draftQuantity}
+                        units)</label
+                      >
+                      <textarea
+                        id="u-batch-serials"
+                        class="textarea mono"
+                        rows="3"
+                        placeholder="Paste or scan one serial number per line…"
+                        .value=${this.draftBatchSerials}
+                        @input=${(e: Event) =>
+                          (this.draftBatchSerials = (e.target as HTMLTextAreaElement).value)}
+                      ></textarea>
+                    </div>
+                  `
             }
             <div>
               <sm-location-picker
                 label="Home Location"
+                creatable
+                create-prefix="Create location"
                 .locations=${s.locations}
                 .value=${isNested ? resolveInheritedLocationId(this.draftParentId, unitById) : this.draftLocationId}
                 ?disabled=${isNested}
@@ -318,13 +383,31 @@ export class SmAddUnitModal extends LitElement {
                 @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
                   this.draftLocationId = e.detail.value ?? '';
                 }}
+                @sm-create=${(e: CustomEvent<{ name: string }>) =>
+                  void this.handleCreateLocation(e.detail.name)}
               ></sm-location-picker>
               ${
                 isNested
                   ? html`<div class="hint">
                       Home location is inherited from the parent container.
                     </div>`
-                  : ''
+                  : html`
+                      <div class="field" style="grid-column:1 / -1">
+                        <label for="u-batch-serials"
+                          >Serial Numbers (optional, one per line for up to ${this.draftQuantity}
+                          units)</label
+                        >
+                        <textarea
+                          id="u-batch-serials"
+                          class="textarea mono"
+                          rows="3"
+                          placeholder="Paste or scan one serial number per line…"
+                          .value=${this.draftBatchSerials}
+                          @input=${(e: Event) =>
+                            (this.draftBatchSerials = (e.target as HTMLTextAreaElement).value)}
+                        ></textarea>
+                      </div>
+                    `
               }
             </div>
           </div>
@@ -334,12 +417,16 @@ export class SmAddUnitModal extends LitElement {
             <div class="form-grid" style="margin-top:0.65rem">
               <sm-supplier-picker
                 label="Supplier"
+                creatable
+                create-prefix="Create supplier"
                 .suppliers=${s.suppliers}
                 .value=${this.draftSupplierId}
                 placeholder="Search supplier…"
                 @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
                   this.draftSupplierId = e.detail.value ?? '';
                 }}
+                @sm-create=${(e: CustomEvent<{ name: string }>) =>
+                  void this.handleCreateSupplier(e.detail.name)}
               ></sm-supplier-picker>
               <div>
                 <sm-money-input

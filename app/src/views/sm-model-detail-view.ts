@@ -24,6 +24,7 @@ import { html, LitElement } from 'lit';
 import { formatTrackingMode } from '../formatters.js';
 import { navigateTo } from '../router.js';
 import './sm-catalog-modals.js';
+import { duplicateCatalogModel, renderModelDetailDialogs } from './sm-inventory-helpers.js';
 import './sm-model-overview-tab.js';
 import './sm-model-specs-tab.js';
 import './sm-model-units-tab.js';
@@ -88,11 +89,8 @@ export class SmModelDetailView extends LitElement {
   }
 
   private guardDiscard(action: () => void): void {
-    if (this.editing && this.isDirty) {
-      this.pendingDiscardAction = action;
-    } else {
-      action();
-    }
+    if (this.editing && this.isDirty) this.pendingDiscardAction = action;
+    else action();
   }
 
   private get isAdmin(): boolean {
@@ -189,6 +187,17 @@ export class SmModelDetailView extends LitElement {
     }
   }
 
+  private async handleDuplicateModel(): Promise<void> {
+    if (!this.detail) return;
+    try {
+      const model = await duplicateCatalogModel(this.store, this.detail.model);
+      this.emitToast(`Duplicated model as "${model.name}"`, 'success');
+      navigateTo(`/models/${encodeURIComponent(model.id)}`);
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Failed to duplicate model', 'error');
+    }
+  }
+
   private async handleDeleteModel(): Promise<void> {
     if (!this.detail) return;
     try {
@@ -261,23 +270,13 @@ export class SmModelDetailView extends LitElement {
           this.isAdmin
             ? html`
                 <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
-                  ${
-                    !this.editing
-                      ? html`<button
-                          type="button"
-                          class="btn btn-primary btn-sm"
-                          @click=${() => {
-                            if (this.tab === 'units' || this.tab === 'files') {
-                              this.tab = 'overview';
-                            }
-                            this.editing = true;
-                            this.isDirty = false;
-                          }}
-                        >
-                          Edit Model
-                        </button>`
-                      : ''
-                  }
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    @click=${() => void this.handleDuplicateModel()}
+                  >
+                    Duplicate Model
+                  </button>
                   ${
                     !model.archivedAt && model.trackingMode === 'serialized'
                       ? html`<button
@@ -294,7 +293,13 @@ export class SmModelDetailView extends LitElement {
                     class="btn btn-danger btn-sm"
                     @click=${() => (this.confirmDelete = true)}
                   >
-                    Archive / Delete
+                    ${
+                      units.length > 0 ||
+                      bulkPools.length > 0 ||
+                      s.kitItems.some((k) => k.modelId === model.id)
+                        ? 'Archive Model'
+                        : 'Delete Model'
+                    }
                   </button>
                 </div>
               `
@@ -365,6 +370,10 @@ export class SmModelDetailView extends LitElement {
                 .attachments=${attachments}
                 ?canEdit=${this.isAdmin}
                 ?editing=${this.editing}
+                @sm-start-edit=${() => {
+                  this.editing = true;
+                  this.isDirty = false;
+                }}
                 @sm-dirty=${() => (this.isDirty = true)}
                 @sm-cancel-edit=${() =>
                   this.guardDiscard(() => {
@@ -394,6 +403,7 @@ export class SmModelDetailView extends LitElement {
                   .model=${model}
                   .units=${units}
                   ?isAdmin=${this.isAdmin}
+                  @sm-request-add-unit=${() => (this.showAddUnit = true)}
                 ></sm-model-units-tab>
               `
             : this.tab === 'specs'
@@ -405,6 +415,10 @@ export class SmModelDetailView extends LitElement {
                     .category=${cat}
                     ?canEdit=${this.isAdmin}
                     ?editing=${this.editing}
+                    @sm-start-edit=${() => {
+                      this.editing = true;
+                      this.isDirty = false;
+                    }}
                     @sm-dirty=${() => (this.isDirty = true)}
                     @sm-cancel-edit=${() =>
                       this.guardDiscard(() => {
@@ -485,34 +499,28 @@ export class SmModelDetailView extends LitElement {
         @sm-unit-created=${() => void this.loadModel()}
       ></sm-catalog-modals>
 
-      <sm-confirm-dialog
-        heading="Discard unsaved changes?"
-        message="You have unsaved edits on this model. Leaving edit mode will discard them."
-        confirm-label="Discard"
-        danger
-        ?open=${this.pendingDiscardAction !== null}
-        @sm-cancel=${() => (this.pendingDiscardAction = null)}
-        @sm-confirm=${() => {
+      ${renderModelDetailDialogs({
+        modelName: model.name,
+        isReferenced:
+          units.length > 0 ||
+          bulkPools.length > 0 ||
+          s.kitItems.some((k) => k.modelId === model.id),
+        discardOpen: this.pendingDiscardAction !== null,
+        deleteOpen: this.confirmDelete,
+        onCancelDiscard: () => (this.pendingDiscardAction = null),
+        onConfirmDiscard: () => {
           const fn = this.pendingDiscardAction;
           this.pendingDiscardAction = null;
           this.editing = false;
           this.isDirty = false;
           fn?.();
-        }}
-      ></sm-confirm-dialog>
-
-      <sm-confirm-dialog
-        heading="Archive or Delete Model?"
-        message="Referenced models are safely archived; unreferenced models are permanently deleted."
-        confirm-label="Archive / Delete"
-        danger
-        ?open=${this.confirmDelete}
-        @sm-cancel=${() => (this.confirmDelete = false)}
-        @sm-confirm=${() => {
+        },
+        onCancelDelete: () => (this.confirmDelete = false),
+        onConfirmDelete: () => {
           this.confirmDelete = false;
           void this.handleDeleteModel();
-        }}
-      ></sm-confirm-dialog>
+        },
+      })}
     `;
   }
 }

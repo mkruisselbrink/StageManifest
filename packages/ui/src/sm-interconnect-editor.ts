@@ -493,16 +493,21 @@ export class SmInterconnectEditor extends LitElement {
             </div>
           </div>
         </div>
-        ${renderMidTapsEditor({
-          midTaps: cur.midTaps ?? [],
-          connectorTypes: this.connectorTypes,
-          readonly: false,
-          onChange: (nextTaps) =>
-            this.emitChange({
-              ...cur,
-              midTaps: nextTaps.length > 0 ? nextTaps : undefined,
-            }),
-        })}
+        ${
+          cur.signalTypes.includes('power-ac') || (cur.midTaps?.length ?? 0) > 0
+            ? renderMidTapsEditor({
+                midTaps: cur.midTaps ?? [],
+                connectorTypes: this.connectorTypes,
+                unitSystem: this.unitSystem,
+                readonly: false,
+                onChange: (nextTaps) =>
+                  this.emitChange({
+                    ...cur,
+                    midTaps: nextTaps.length > 0 ? nextTaps : undefined,
+                  }),
+              })
+            : ''
+        }
       </div>
     `;
   }

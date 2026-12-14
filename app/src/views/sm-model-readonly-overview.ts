@@ -82,7 +82,25 @@ export class SmModelReadonlyOverview extends LitElement {
       <div class="ro-layout">
         <div style="display:flex;flex-direction:column;gap:1rem">
           <section class="card">
-            <h2 style="margin:0 0 0.75rem;font-size:1.02rem">Model Summary</h2>
+            <div
+              style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.75rem"
+            >
+              <h2 style="margin:0;font-size:1.02rem">Model Summary</h2>
+              ${
+                this.canEdit
+                  ? html`<button
+                      type="button"
+                      class="btn btn-primary btn-sm"
+                      @click=${() =>
+                        this.dispatchEvent(
+                          new CustomEvent('sm-start-edit', { bubbles: true, composed: true }),
+                        )}
+                    >
+                      Edit Overview
+                    </button>`
+                  : ''
+              }
+            </div>
             <div class="kv-grid">
               <div>
                 <div class="kv-label">Manufacturer</div>

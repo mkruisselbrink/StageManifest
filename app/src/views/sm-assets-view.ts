@@ -21,6 +21,7 @@ import { formatLocationPath, resolveInheritedLocationId } from '../location-help
 import { navigateTo } from '../router.js';
 import { assetsStyles } from './sm-assets-view.css.js';
 import './sm-catalog-modals.js';
+import { renderAssetsBatchBar, renderAssetsBatchMoveModal } from './sm-inventory-helpers.js';
 
 type AssetSortKey = 'tag' | 'model' | 'status' | 'location' | 'cost';
 
@@ -43,6 +44,9 @@ export class SmAssetsView extends LitElement {
     sortDir: { state: true },
     selectedIds: { state: true },
     batchStatus: { state: true },
+    batchMoveOpen: { state: true },
+    batchMoveMode: { state: true },
+    batchMoveTargetId: { state: true },
     showAddUnit: { state: true },
   };
 
@@ -61,6 +65,9 @@ export class SmAssetsView extends LitElement {
   private sortDir: 'asc' | 'desc' = 'asc';
   private selectedIds = new Set<string>();
   private batchStatus: UnitStatus = 'available';
+  private batchMoveOpen = false;
+  private batchMoveMode: 'location' | 'container' = 'location';
+  private batchMoveTargetId = '';
   private showAddUnit = false;
 
   protected override willUpdate(changed: Map<string, unknown>): void {
@@ -99,6 +106,31 @@ export class SmAssetsView extends LitElement {
     if (next.has(id)) next.delete(id);
     else next.add(id);
     this.selectedIds = next;
+  }
+
+  private async handleBatchMove(e: Event): Promise<void> {
+    e.preventDefault();
+    if (this.selectedIds.size === 0 || !this.batchMoveTargetId) return;
+    let updated = 0;
+    try {
+      for (const id of this.selectedIds) {
+        if (this.batchMoveMode === 'container' && id === this.batchMoveTargetId) continue;
+        await this.store.client.updateUnit(
+          id,
+          this.batchMoveMode === 'location'
+            ? { parentUnitId: null, mountKind: null, homeLocationId: this.batchMoveTargetId }
+            : { parentUnitId: this.batchMoveTargetId, mountKind: 'stored', homeLocationId: null },
+        );
+        updated += 1;
+      }
+      this.batchMoveOpen = false;
+      this.selectedIds = new Set();
+      this.emitToast(`Moved ${updated} unit(s)`, 'success');
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Batch move failed', 'error');
+    } finally {
+      if (updated > 0) await this.store.refreshAll();
+    }
   }
 
   private async handleBatchStatus(): Promise<void> {
@@ -274,53 +306,47 @@ export class SmAssetsView extends LitElement {
           <option value="top">Top-level only</option>
           <option value="nested">Mounted / Attached only</option>
         </select>
+        ${
+          this.searchQuery ||
+          this.categoryFilter ||
+          this.statusFilter ||
+          this.locationFilter ||
+          this.nestingFilter !== 'all'
+            ? html`<button
+                type="button"
+                class="btn btn-sm"
+                @click=${() => {
+                  this.searchQuery = '';
+                  this.categoryFilter = '';
+                  this.statusFilter = '';
+                  this.locationFilter = '';
+                  this.nestingFilter = 'all';
+                }}
+              >
+                Reset filters
+              </button>`
+            : ''
+        }
       </div>
 
       ${
         this.isAdmin && this.selectedIds.size > 0
-          ? html`
-              <div class="batch-bar">
-                <strong class="tabular">${this.selectedIds.size} selected</strong>
-                <select
-                  class="select"
-                  style="width:auto"
-                  aria-label="Batch status"
-                  .value=${this.batchStatus}
-                  @change=${(e: Event) => {
-                    this.batchStatus = (e.target as HTMLSelectElement).value as UnitStatus;
-                  }}
-                >
-                  <option value="available">Set Available</option>
-                  <option value="needs_repair">Set Needs Repair</option>
-                  <option value="missing">Set Missing</option>
-                  <option value="retired">Set Retired</option>
-                </select>
-                <button
-                  type="button"
-                  class="btn btn-primary btn-sm"
-                  @click=${() => void this.handleBatchStatus()}
-                >
-                  Apply Status
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-sm"
-                  @click=${() =>
-                    navigateTo(
-                      `/containers?labels=1&units=${encodeURIComponent([...this.selectedIds].join(','))}`,
-                    )}
-                >
-                  Print Labels
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-sm"
-                  @click=${() => (this.selectedIds = new Set())}
-                >
-                  Clear
-                </button>
-              </div>
-            `
+          ? renderAssetsBatchBar({
+              count: this.selectedIds.size,
+              batchStatus: this.batchStatus,
+              onBatchStatusChange: (v) => (this.batchStatus = v),
+              onApplyStatus: () => void this.handleBatchStatus(),
+              onOpenMove: () => {
+                this.batchMoveMode = 'location';
+                this.batchMoveTargetId = '';
+                this.batchMoveOpen = true;
+              },
+              onPrintLabels: () =>
+                navigateTo(
+                  `/containers?labels=1&units=${encodeURIComponent([...this.selectedIds].join(','))}`,
+                ),
+              onClear: () => (this.selectedIds = new Set()),
+            })
           : ''
       }
 
@@ -481,6 +507,21 @@ export class SmAssetsView extends LitElement {
         ?openUnit=${this.showAddUnit}
         @sm-modals-close=${() => (this.showAddUnit = false)}
       ></sm-catalog-modals>
+
+      ${renderAssetsBatchMoveModal({
+        state: s,
+        open: this.batchMoveOpen,
+        selectedCount: this.selectedIds.size,
+        mode: this.batchMoveMode,
+        targetId: this.batchMoveTargetId,
+        onModeChange: (mode) => {
+          this.batchMoveMode = mode;
+          this.batchMoveTargetId = '';
+        },
+        onTargetChange: (id) => (this.batchMoveTargetId = id),
+        onClose: () => (this.batchMoveOpen = false),
+        onSubmit: (e) => void this.handleBatchMove(e),
+      })}
     `;
   }
 }

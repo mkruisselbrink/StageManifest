@@ -38,6 +38,11 @@ export class SmModelUnitsTab extends LitElement {
     units: { attribute: false },
     isAdmin: { type: Boolean },
     showAddPool: { state: true },
+    transferPool: { state: true },
+    transferToMode: { state: true },
+    transferToId: { state: true },
+    transferQty: { state: true },
+    transferring: { state: true },
   };
 
   public store!: AppStateStore;
@@ -47,11 +52,38 @@ export class SmModelUnitsTab extends LitElement {
   public isAdmin = false;
 
   private showAddPool = false;
+  private transferPool: BulkStock | null = null;
+  private transferToMode: 'location' | 'container' = 'location';
+  private transferToId = '';
+  private transferQty = 1;
+  private transferring = false;
 
   private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
     this.dispatchEvent(
       new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
     );
+  }
+
+  private async handleTransferSubmit(e: Event): Promise<void> {
+    e.preventDefault();
+    const src = this.transferPool;
+    if (!src || !this.transferToId || this.transferring) return;
+    this.transferring = true;
+    try {
+      await this.store.client.transferBulkStock({
+        sourceBulkStockId: src.id,
+        targetLocationId: this.transferToMode === 'location' ? this.transferToId : null,
+        targetContainerUnitId: this.transferToMode === 'container' ? this.transferToId : null,
+        quantity: Math.max(1, Math.min(src.quantity, Math.trunc(this.transferQty))),
+      });
+      await this.store.refreshAll();
+      this.transferPool = null;
+      this.emitToast('Transferred bulk stock', 'success');
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Transfer failed', 'error');
+    } finally {
+      this.transferring = false;
+    }
   }
 
   private async setPoolQty(
@@ -162,6 +194,22 @@ export class SmModelUnitsTab extends LitElement {
                           >
                             +1
                           </button>
+                          ${
+                            b.quantity > 0
+                              ? html`<button
+                                  type="button"
+                                  class="btn btn-sm"
+                                  @click=${() => {
+                                    this.transferPool = b;
+                                    this.transferToMode = 'location';
+                                    this.transferToId = '';
+                                    this.transferQty = b.quantity;
+                                  }}
+                                >
+                                  Transfer
+                                </button>`
+                              : ''
+                          }
                         `
                       : html`<strong class="tabular">${b.quantity} qty</strong>`
                   }
@@ -185,6 +233,93 @@ export class SmModelUnitsTab extends LitElement {
           ?open=${this.showAddPool}
           @sm-close=${() => (this.showAddPool = false)}
         ></sm-bulk-pool-modal>
+
+        <sm-modal
+          heading="Transfer Bulk Stock"
+          ?open=${this.transferPool !== null}
+          @sm-close=${() => (this.transferPool = null)}
+        >
+          <form
+            id="model-transfer-form"
+            style="display:flex;flex-direction:column;gap:0.75rem"
+            @submit=${this.handleTransferSubmit}
+          >
+            <div style="display:flex;gap:1rem;font-size:0.88rem">
+              <label>
+                <input
+                  type="radio"
+                  name="tr-dest"
+                  .checked=${this.transferToMode === 'location'}
+                  @change=${() => {
+                    this.transferToMode = 'location';
+                    this.transferToId = '';
+                  }}
+                />
+                Storage Location
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="tr-dest"
+                  .checked=${this.transferToMode === 'container'}
+                  @change=${() => {
+                    this.transferToMode = 'container';
+                    this.transferToId = '';
+                  }}
+                />
+                Container Unit
+              </label>
+            </div>
+            ${
+              this.transferToMode === 'location'
+                ? html`<sm-location-picker
+                    label="Destination Location"
+                    .locations=${s.locations}
+                    .value=${this.transferToId}
+                    @sm-change=${(e: CustomEvent<{ value: string | null }>) =>
+                      (this.transferToId = e.detail.value ?? '')}
+                  ></sm-location-picker>`
+                : html`<sm-unit-picker
+                    label="Destination Container"
+                    .units=${s.units.filter((u) => u.status !== 'retired')}
+                    .models=${s.allModels}
+                    containers-first
+                    .value=${this.transferToId}
+                    @sm-change=${(e: CustomEvent<{ value: string | null }>) =>
+                      (this.transferToId = e.detail.value ?? '')}
+                  ></sm-unit-picker>`
+            }
+            <div class="field">
+              <label for="mt-qty">Quantity (max ${this.transferPool?.quantity ?? 1})</label>
+              <input
+                id="mt-qty"
+                class="input tabular"
+                type="number"
+                min="1"
+                max=${String(this.transferPool?.quantity ?? 1)}
+                .value=${String(this.transferQty)}
+                @input=${(e: Event) =>
+                  (this.transferQty = Math.max(
+                    1,
+                    Number((e.target as HTMLInputElement).value) || 1,
+                  ))}
+              />
+            </div>
+          </form>
+          <div slot="footer">
+            <button type="button" class="btn" @click=${() => (this.transferPool = null)}>
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="model-transfer-form"
+              class="btn btn-primary"
+              ?disabled=${this.transferring || !this.transferToId}
+            >
+              ${this.transferring ? 'Transferring…' : 'Transfer'}
+            </button>
+          </div>
+        </sm-modal>
       `;
     }
 
@@ -267,6 +402,25 @@ export class SmModelUnitsTab extends LitElement {
                         style="text-align:center;color:var(--sm-text-muted)"
                       >
                         No serialized units for this model yet.
+                        ${
+                          this.isAdmin && !this.model.archivedAt
+                            ? html`<div style="margin-top:0.5rem">
+                                <button
+                                  type="button"
+                                  class="btn btn-primary btn-sm"
+                                  @click=${() =>
+                                    this.dispatchEvent(
+                                      new CustomEvent('sm-request-add-unit', {
+                                        bubbles: true,
+                                        composed: true,
+                                      }),
+                                    )}
+                                >
+                                  + Add Unit
+                                </button>
+                              </div>`
+                            : ''
+                        }
                       </td>
                     </tr>`
                   : ''

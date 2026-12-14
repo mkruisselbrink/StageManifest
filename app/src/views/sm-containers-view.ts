@@ -22,6 +22,7 @@ import { css, html, LitElement, type TemplateResult } from 'lit';
 import { formatMountKind, formatUnitStatus, unitStatusBadgeClass } from '../formatters.js';
 import { formatLocationPath } from '../location-helpers.js';
 import { navigateTo } from '../router.js';
+import { renderContainerAddGearModal } from './sm-inventory-helpers.js';
 import './sm-label-sheet-panel.js';
 
 const viewCss = css`
@@ -69,11 +70,15 @@ export class SmContainersView extends LitElement {
     initialLabelUnitIds: { attribute: false },
     showLabelSheet: { state: true },
     expandedBulkIds: { state: true },
+    searchQuery: { state: true },
     movingUnit: { state: true },
     moveParentId: { state: true },
     moveMountKind: { state: true },
     moveLocationId: { state: true },
     savingMove: { state: true },
+    addGearTarget: { state: true },
+    addGearUnitId: { state: true },
+    addGearMountKind: { state: true },
   };
 
   public store!: AppStateStore;
@@ -83,11 +88,15 @@ export class SmContainersView extends LitElement {
 
   private showLabelSheet = false;
   private expandedBulkIds = new Set<string>();
+  private searchQuery = '';
   private movingUnit: AssetUnit | null = null;
   private moveParentId = '';
   private moveMountKind: MountKind = 'stored';
   private moveLocationId = '';
   private savingMove = false;
+  private addGearTarget: AssetUnit | null = null;
+  private addGearUnitId = '';
+  private addGearMountKind: MountKind = 'stored';
 
   protected override willUpdate(changed: Map<string, unknown>): void {
     if (changed.has('initialLabels')) {
@@ -117,6 +126,27 @@ export class SmContainersView extends LitElement {
     this.moveParentId = unit.parentUnitId ?? '';
     this.moveMountKind = unit.mountKind ?? 'stored';
     this.moveLocationId = unit.homeLocationId ?? '';
+  }
+
+  private async handleAddGearToContainer(e: Event): Promise<void> {
+    e.preventDefault();
+    if (!this.addGearTarget || !this.addGearUnitId) return;
+    this.savingMove = true;
+    try {
+      await this.store.client.updateUnit(this.addGearUnitId, {
+        parentUnitId: this.addGearTarget.id,
+        mountKind: this.addGearMountKind,
+        homeLocationId: null,
+      });
+      this.addGearTarget = null;
+      this.addGearUnitId = '';
+      await this.store.refreshAll();
+      this.emitToast('Added unit to container', 'success');
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Failed to add gear', 'error');
+    } finally {
+      this.savingMove = false;
+    }
   }
 
   private async handleSaveMove(e: Event): Promise<void> {
@@ -225,6 +255,21 @@ export class SmContainersView extends LitElement {
                 : ''
             }
             ${
+              this.isAdmin && node.model?.isContainer
+                ? html`<button
+                    type="button"
+                    class="btn btn-sm no-print"
+                    @click=${() => {
+                      this.addGearTarget = node.unit;
+                      this.addGearUnitId = '';
+                      this.addGearMountKind = 'stored';
+                    }}
+                  >
+                    + Add Gear
+                  </button>`
+                : ''
+            }
+            ${
               this.isAdmin
                 ? html`<button
                     type="button"
@@ -285,6 +330,35 @@ export class SmContainersView extends LitElement {
         )
       : [];
 
+    const q = this.searchQuery.trim().toLowerCase();
+    const matchesTree = (n: ContainerTreeNode): boolean => {
+      const hay = `${n.unit.assetTag} ${n.unit.name ?? ''} ${n.model?.name ?? ''}`.toLowerCase();
+      if (hay.includes(q)) return true;
+      if (
+        n.bulkPools.some((b) => (modelById.get(b.modelId)?.name ?? '').toLowerCase().includes(q))
+      ) {
+        return true;
+      }
+      return n.childUnits.some(matchesTree);
+    };
+    const visibleRoots = q ? containerRoots.filter(matchesTree) : containerRoots;
+    const allBulkUnitIds: string[] = [];
+    const collectBulkIds = (n: ContainerTreeNode) => {
+      if (n.bulkPools.length > 0) allBulkUnitIds.push(n.unit.id);
+      for (const c of n.childUnits) collectBulkIds(c);
+    };
+    for (const r of containerRoots) collectBulkIds(r);
+    const allExpanded =
+      allBulkUnitIds.length > 0 && allBulkUnitIds.every((id) => this.expandedBulkIds.has(id));
+    const addGearCandidates = this.addGearTarget
+      ? s.units.filter(
+          (u) =>
+            u.status !== 'retired' &&
+            u.parentUnitId !== this.addGearTarget!.id &&
+            validateParentAssignment(u.id, this.addGearTarget!.id, unitsById).ok,
+        )
+      : [];
+
     return html`
       <div
         class="no-print"
@@ -293,10 +367,40 @@ export class SmContainersView extends LitElement {
         <div>
           <h1 style="margin:0;font-size:1.35rem">Containers, Racks &amp; Labels</h1>
           <span style="color:var(--sm-text-muted);font-size:0.86rem" class="tabular">
-            ${containerRoots.length} top-level containers / assemblies
+            ${visibleRoots.length} of ${containerRoots.length} top-level containers / assemblies
           </span>
         </div>
-        <div style="display:flex;gap:0.5rem">
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center">
+          ${
+            !this.showLabelSheet
+              ? html`
+                  <input
+                    type="search"
+                    class="input"
+                    style="max-width:220px"
+                    aria-label="Search containers and contents"
+                    placeholder="Search rack, case, or gear…"
+                    .value=${this.searchQuery}
+                    @input=${(e: Event) => (this.searchQuery = (e.target as HTMLInputElement).value)}
+                  />
+                  ${
+                    allBulkUnitIds.length > 0
+                      ? html`<button
+                          type="button"
+                          class="btn btn-sm"
+                          @click=${() => {
+                            this.expandedBulkIds = allExpanded
+                              ? new Set()
+                              : new Set(allBulkUnitIds);
+                          }}
+                        >
+                          ${allExpanded ? 'Collapse Bulk' : 'Expand All Bulk'}
+                        </button>`
+                      : ''
+                  }
+                `
+              : ''
+          }
           <button
             type="button"
             class="btn"
@@ -319,14 +423,26 @@ export class SmContainersView extends LitElement {
             `
           : html`
               ${
-                containerRoots.length === 0
+                visibleRoots.length === 0
                   ? html`<div class="card" style="color:var(--sm-text-muted)">
-                      No containers or mounted assemblies yet.
+                      ${q ? 'No containers match your search.' : 'No containers or mounted assemblies yet.'}
                     </div>`
-                  : containerRoots.map((n) => this.renderNode(n, true))
+                  : visibleRoots.map((n) => this.renderNode(n, true))
               }
             `
       }
+      ${renderContainerAddGearModal({
+        target: this.addGearTarget,
+        candidates: addGearCandidates,
+        models: s.allModels,
+        unitId: this.addGearUnitId,
+        mountKind: this.addGearMountKind,
+        saving: this.savingMove,
+        onUnitChange: (id) => (this.addGearUnitId = id),
+        onMountKindChange: (kind) => (this.addGearMountKind = kind),
+        onClose: () => (this.addGearTarget = null),
+        onSubmit: (e) => void this.handleAddGearToContainer(e),
+      })}
 
       <sm-modal
         heading=${

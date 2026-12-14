@@ -36,6 +36,7 @@ export interface AddModelInventoryProps {
   readonly onSerialChange: (v: string) => void;
   readonly onHolderModeChange: (v: 'location' | 'container') => void;
   readonly onLocationChange: (v: string) => void;
+  readonly onCreateLocation?: (name: string) => void;
   readonly onContainerChange: (v: string) => void;
 }
 
@@ -143,12 +144,12 @@ export function renderAddModelInventorySection(p: AddModelInventoryProps): Templ
               class="input tabular"
               type="number"
               min="0"
-              max="100"
+              max=${isSerialized ? '100' : '999999'}
               .value=${String(p.qty)}
-              @input=${(e: Event) =>
-                p.onQtyChange(
-                  Math.max(0, Math.min(100, Number((e.target as HTMLInputElement).value) || 0)),
-                )}
+              @input=${(e: Event) => {
+                const raw = Number((e.target as HTMLInputElement).value) || 0;
+                p.onQtyChange(Math.max(0, isSerialized ? Math.min(100, raw) : Math.trunc(raw)));
+              }}
             />
           </div>
           ${
@@ -156,10 +157,14 @@ export function renderAddModelInventorySection(p: AddModelInventoryProps): Templ
               ? html`
                   <sm-location-picker
                     label="Home Location"
+                    creatable
+                    create-prefix="Create location"
                     .locations=${s.locations}
                     .value=${p.locationId}
                     @sm-change=${(e: CustomEvent<{ value: string | null }>) =>
                       p.onLocationChange(e.detail.value ?? '')}
+                    @sm-create=${(e: CustomEvent<{ name: string }>) =>
+                      p.onCreateLocation?.(e.detail.name)}
                   ></sm-location-picker>
                 `
               : html`

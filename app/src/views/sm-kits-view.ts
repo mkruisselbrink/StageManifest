@@ -6,11 +6,12 @@
  * kit templates with clickable model links and delete confirmations.
  */
 
-import type { Kit } from '@stagemanifest/core';
+import { formatWeight, type Kit } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
 import { navigateTo } from '../router.js';
+import { renderKitsConfirmDialogs } from './sm-inventory-helpers.js';
 
 const kitsCss = css`
   .kit-grid {
@@ -47,6 +48,7 @@ export class SmKitsView extends LitElement {
     pickModelId: { state: true },
     pickQty: { state: true },
     confirmDeleteKit: { state: true },
+    confirmDiscard: { state: true },
     saving: { state: true },
   };
 
@@ -66,6 +68,8 @@ export class SmKitsView extends LitElement {
   private pickModelId = '';
   private pickQty = 1;
   private confirmDeleteKit: Kit | null = null;
+  private confirmDiscard = false;
+  private modalDirty = false;
   private saving = false;
 
   private get isAdmin(): boolean {
@@ -85,6 +89,7 @@ export class SmKitsView extends LitElement {
     this.draftItems = [];
     this.pickModelId = '';
     this.pickQty = 1;
+    this.modalDirty = false;
     this.showModal = true;
   }
 
@@ -101,7 +106,55 @@ export class SmKitsView extends LitElement {
     }));
     this.pickModelId = '';
     this.pickQty = 1;
+    this.modalDirty = false;
     this.showModal = true;
+  }
+
+  private async handleDuplicate(kit: Kit): Promise<void> {
+    const items = this.state.kitItems
+      .filter((ki) => ki.kitId === kit.id)
+      .map((ki) => ({
+        modelId: ki.modelId,
+        quantity: ki.quantity,
+        pinnedUnitId: ki.pinnedUnitId ?? null,
+        notes: ki.notes ?? '',
+      }));
+    try {
+      await this.store.client.createKit({
+        name: `${kit.name} (Copy)`,
+        description: kit.description,
+        items,
+      });
+      await this.store.refreshAll();
+      this.emitToast(`Duplicated "${kit.name}"`, 'success');
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Failed to duplicate kit', 'error');
+    }
+  }
+
+  private requestCloseModal(): void {
+    if (this.modalDirty) {
+      this.confirmDiscard = true;
+      return;
+    }
+    this.showModal = false;
+  }
+
+  private addDraftItem(): void {
+    if (!this.pickModelId) return;
+    this.modalDirty = true;
+    const idx = this.draftItems.findIndex((r) => r.modelId === this.pickModelId && !r.pinnedUnitId);
+    this.draftItems =
+      idx >= 0
+        ? this.draftItems.map((r, i) =>
+            i === idx ? { ...r, quantity: r.quantity + this.pickQty } : r,
+          )
+        : [
+            ...this.draftItems,
+            { modelId: this.pickModelId, quantity: this.pickQty, pinnedUnitId: null, notes: '' },
+          ];
+    this.pickModelId = '';
+    this.pickQty = 1;
   }
 
   private async handleSave(e: Event): Promise<void> {
@@ -166,11 +219,22 @@ export class SmKitsView extends LitElement {
       <div class="kit-grid">
         ${s.kits.map((kit) => {
           const items = s.kitItems.filter((ki) => ki.kitId === kit.id);
+          const totalWeightGrams = items.reduce(
+            (sum, ki) => sum + (modelById.get(ki.modelId)?.weightGrams ?? 0) * ki.quantity,
+            0,
+          );
           return html`
             <div class="card">
               <div style="display:flex;justify-content:space-between;align-items:start;gap:0.5rem">
                 <div>
                   <strong>${kit.name}</strong>
+                  ${
+                    totalWeightGrams > 0
+                      ? html` <span class="badge tabular" style="margin-left:0.3rem"
+                          >${formatWeight(totalWeightGrams, s.unitSystem)}</span
+                        >`
+                      : ''
+                  }
                   ${
                     kit.description
                       ? html`<p
@@ -186,6 +250,13 @@ export class SmKitsView extends LitElement {
                     ? html`<div style="display:flex;gap:0.35rem">
                         <button type="button" class="btn btn-sm" @click=${() => this.openEdit(kit)}>
                           Edit
+                        </button>
+                        <button
+                          type="button"
+                          class="btn btn-sm"
+                          @click=${() => void this.handleDuplicate(kit)}
+                        >
+                          Duplicate
                         </button>
                         <button
                           type="button"
@@ -260,11 +331,12 @@ export class SmKitsView extends LitElement {
       <sm-modal
         heading=${this.editingKitId ? 'Edit Gear Kit' : 'Create Gear Kit'}
         ?open=${this.showModal}
-        @sm-close=${() => (this.showModal = false)}
+        @sm-close=${() => this.requestCloseModal()}
       >
         <form
           id="kit-form"
           style="display:flex;flex-direction:column;gap:0.75rem"
+          @input=${() => (this.modalDirty = true)}
           @submit=${this.handleSave}
         >
           <div class="field">
@@ -312,26 +384,7 @@ export class SmKitsView extends LitElement {
                 }}
               />
             </div>
-            <button
-              type="button"
-              class="btn"
-              @click=${() => {
-                if (!this.pickModelId) return;
-                this.draftItems = [
-                  ...this.draftItems,
-                  {
-                    modelId: this.pickModelId,
-                    quantity: this.pickQty,
-                    pinnedUnitId: null,
-                    notes: '',
-                  },
-                ];
-                this.pickModelId = '';
-                this.pickQty = 1;
-              }}
-            >
-              Add
-            </button>
+            <button type="button" class="btn" @click=${() => this.addDraftItem()}>Add</button>
           </div>
           <div>
             ${this.draftItems.map((di, idx) => {
@@ -351,6 +404,17 @@ export class SmKitsView extends LitElement {
                   >
                     <strong>${m?.name ?? di.modelId}</strong>
                     <div style="display:flex;gap:0.35rem;align-items:center">
+                      <span
+                        class="tabular"
+                        style="font-size:0.76rem;color:var(--sm-text-muted)"
+                        title="Owned inventory"
+                      >
+                        (${
+                          m?.trackingMode === 'serialized'
+                            ? `${modelUnits.length} owned`
+                            : `${s.bulkStock.filter((b) => b.modelId === di.modelId).reduce((a, b) => a + b.quantity, 0)} owned`
+                        })
+                      </span>
                       <input
                         type="number"
                         min="1"
@@ -428,30 +492,30 @@ export class SmKitsView extends LitElement {
           </div>
         </form>
         <div slot="footer">
-          <button type="button" class="btn" @click=${() => (this.showModal = false)}>Cancel</button>
+          <button type="button" class="btn" @click=${() => this.requestCloseModal()}>Cancel</button>
           <button type="submit" form="kit-form" class="btn btn-primary" ?disabled=${this.saving}>
             ${this.saving ? 'Saving…' : this.editingKitId ? 'Save Changes' : 'Create Kit'}
           </button>
         </div>
       </sm-modal>
 
-      <sm-confirm-dialog
-        heading="Delete Gear Kit?"
-        message=${
-          this.confirmDeleteKit
-            ? `Delete "${this.confirmDeleteKit.name}"? Existing events using gear from this kit are not affected.`
-            : ''
-        }
-        confirm-label="Delete Kit"
-        danger
-        ?open=${this.confirmDeleteKit !== null}
-        @sm-cancel=${() => (this.confirmDeleteKit = null)}
-        @sm-confirm=${() => {
+      ${renderKitsConfirmDialogs({
+        discardOpen: this.confirmDiscard,
+        deleteName: this.confirmDeleteKit?.name ?? '',
+        deleteOpen: this.confirmDeleteKit !== null,
+        onCancelDiscard: () => (this.confirmDiscard = false),
+        onConfirmDiscard: () => {
+          this.confirmDiscard = false;
+          this.modalDirty = false;
+          this.showModal = false;
+        },
+        onCancelDelete: () => (this.confirmDeleteKit = null),
+        onConfirmDelete: () => {
           const id = this.confirmDeleteKit?.id;
           this.confirmDeleteKit = null;
           if (id) void this.handleDelete(id);
-        }}
-      ></sm-confirm-dialog>
+        },
+      })}
     `;
   }
 }

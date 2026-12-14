@@ -159,7 +159,7 @@ export class SmPortListEditor extends LitElement {
     this.emitPorts(next);
   }
 
-  private handleCommitPort(): void {
+  private handleCommitPort(keepAdding = false): void {
     if (!this.draftConn || this.draftSignals.length === 0) return;
     const trimmedLabel = this.draftLabel.trim();
     const count = Math.max(1, Math.trunc(this.draftCount));
@@ -176,10 +176,17 @@ export class SmPortListEditor extends LitElement {
     if (this.editorMode.kind === 'edit') {
       const idx = this.editorMode.index;
       this.emitPorts(this.ports.map((item, i) => (i === idx ? port : item)));
+      this.editorMode = { kind: 'closed' };
     } else {
       this.emitPorts([...this.ports, port]);
+      if (keepAdding) {
+        this.draftLabel = '';
+        this.draftCount = 1;
+        this.draftStartNumber = 1;
+      } else {
+        this.editorMode = { kind: 'closed' };
+      }
     }
-    this.editorMode = { kind: 'closed' };
   }
 
   private renderInlineEditor() {
@@ -212,6 +219,15 @@ export class SmPortListEditor extends LitElement {
           if (e.key === 'Escape') {
             e.stopPropagation();
             this.closeEditor();
+          } else if (
+            e.key === 'Enter' &&
+            (e.target as HTMLElement | null)?.tagName === 'INPUT' &&
+            this.draftConn &&
+            this.draftSignals.length > 0
+          ) {
+            e.preventDefault();
+            e.stopPropagation();
+            this.handleCommitPort(false);
           }
         }}
       >
@@ -322,11 +338,23 @@ export class SmPortListEditor extends LitElement {
             <button type="button" class="btn btn-sm" @click=${() => this.closeEditor()}>
               Cancel
             </button>
+            ${
+              !isEdit
+                ? html`<button
+                    type="button"
+                    class="btn btn-sm"
+                    ?disabled=${!this.draftConn || this.draftSignals.length === 0}
+                    @click=${() => this.handleCommitPort(true)}
+                  >
+                    Add &amp; Next
+                  </button>`
+                : ''
+            }
             <button
               type="button"
               class="btn btn-primary btn-sm"
               ?disabled=${!this.draftConn || this.draftSignals.length === 0}
-              @click=${() => this.handleCommitPort()}
+              @click=${() => this.handleCommitPort(false)}
             >
               ${isEdit ? 'Save Port' : 'Add Port'}
             </button>

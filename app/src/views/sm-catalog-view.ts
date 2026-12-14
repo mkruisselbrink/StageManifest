@@ -7,7 +7,7 @@
  * quick-filter pills, and deep linking to `/models/:id`.
  */
 
-import { formatCents, formatWeight, type AssetUnit, type ItemModel } from '@stagemanifest/core';
+import { formatCents, formatWeight, type ItemModel } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
@@ -23,6 +23,7 @@ import {
 import { renderCatalogCardGrid } from './sm-catalog-grid.js';
 import './sm-catalog-modals.js';
 import { catalogStyles } from './sm-catalog-view.css.js';
+import { indexInventoryByModel, renderCatalogEmptyActions } from './sm-inventory-helpers.js';
 
 /** Equipment Catalog (Models) view (`<sm-catalog-view>`). */
 export class SmCatalogView extends LitElement {
@@ -55,7 +56,27 @@ export class SmCatalogView extends LitElement {
   public initialQuery = '';
   public initialMissingCost = false;
 
-  private viewMode: 'table' | 'grid' = 'table';
+  private viewMode: 'table' | 'grid' =
+    typeof localStorage !== 'undefined' && localStorage.getItem('sm-catalog-view') === 'grid'
+      ? 'grid'
+      : 'table';
+  private readonly handleSlashKey = (e: KeyboardEvent) => {
+    if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+    const tag = (e.composedPath()[0] as HTMLElement | undefined)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    e.preventDefault();
+    this.renderRoot.querySelector<HTMLInputElement>('.filters input[type="search"]')?.focus();
+  };
+
+  public override connectedCallback(): void {
+    super.connectedCallback();
+    window.addEventListener('keydown', this.handleSlashKey);
+  }
+
+  public override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    window.removeEventListener('keydown', this.handleSlashKey);
+  }
   private searchQuery = '';
   private categoryFilter = '';
   private manufacturerFilter = '';
@@ -74,12 +95,19 @@ export class SmCatalogView extends LitElement {
       this.categoryFilter = this.initialCategoryId;
       this.specFacets = {};
     }
-    if (changed.has('initialQuery')) {
-      this.searchQuery = this.initialQuery;
-    }
-    if (changed.has('initialMissingCost')) {
-      this.missingCostOnly = this.initialMissingCost;
-    }
+    if (changed.has('initialQuery')) this.searchQuery = this.initialQuery;
+    if (changed.has('initialMissingCost')) this.missingCostOnly = this.initialMissingCost;
+  }
+
+  private setViewMode(mode: 'table' | 'grid'): void {
+    this.viewMode = mode;
+    localStorage.setItem('sm-catalog-view', mode);
+  }
+
+  private resetFilters(): void {
+    this.searchQuery = this.categoryFilter = this.manufacturerFilter = this.trackingFilter = '';
+    this.missingWeightOnly = this.missingCostOnly = this.containersOnly = false;
+    this.specFacets = {};
   }
 
   private get isAdmin(): boolean {
@@ -87,12 +115,15 @@ export class SmCatalogView extends LitElement {
   }
 
   private toggleSort(key: CatalogSortKey): void {
-    if (this.sortKey === key) {
-      this.sortDir = this.sortDir === 'asc' ? 'desc' : 'asc';
-    } else {
-      this.sortKey = key;
-      this.sortDir = key === 'name' || key === 'category' ? 'asc' : 'desc';
-    }
+    this.sortDir =
+      this.sortKey === key
+        ? this.sortDir === 'asc'
+          ? 'desc'
+          : 'asc'
+        : key === 'name' || key === 'category'
+          ? 'asc'
+          : 'desc';
+    this.sortKey = key;
   }
 
   private renderSortTh(key: CatalogSortKey, label: string, rightAlign = false) {
@@ -112,16 +143,7 @@ export class SmCatalogView extends LitElement {
     const s = this.state;
     const catById = new Map(s.categories.map((c) => [c.id, c]));
     const mfrById = new Map(s.manufacturers.map((m) => [m.id, m]));
-    const unitsByModel = new Map<string, AssetUnit[]>();
-    for (const u of s.units) {
-      const list = unitsByModel.get(u.modelId) ?? [];
-      list.push(u);
-      unitsByModel.set(u.modelId, list);
-    }
-    const bulkByModel = new Map<string, number>();
-    for (const b of s.bulkStock) {
-      bulkByModel.set(b.modelId, (bulkByModel.get(b.modelId) ?? 0) + b.quantity);
-    }
+    const { unitsByModel, bulkByModel } = indexInventoryByModel(s.units, s.bulkStock);
 
     const stockOf = (m: ItemModel) =>
       m.trackingMode === 'serialized'
@@ -162,6 +184,7 @@ export class SmCatalogView extends LitElement {
       (sum, m) => sum + (unitsByModel.get(m.id)?.length ?? 0),
       0,
     );
+    const filteredBulkCount = filtered.reduce((sum, m) => sum + (bulkByModel.get(m.id) ?? 0), 0);
 
     return html`
       <div class="toolbar">
@@ -169,7 +192,9 @@ export class SmCatalogView extends LitElement {
           <h1 style="margin:0;font-size:1.35rem">Equipment Catalog</h1>
           <span style="color:var(--sm-text-muted);font-size:0.86rem" class="tabular">
             ${filtered.length} of ${s.models.length} models · ${filteredUnitCount} serialized
-            ${filteredUnitCount === 1 ? 'unit' : 'units'}
+            ${filteredUnitCount === 1 ? 'unit' : 'units'}${
+              filteredBulkCount > 0 ? ` · ${filteredBulkCount} bulk qty` : ''
+            }
           </span>
         </div>
         <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center">
@@ -178,7 +203,7 @@ export class SmCatalogView extends LitElement {
               type="button"
               class="btn btn-sm seg-btn ${this.viewMode === 'table' ? 'active' : ''}"
               aria-pressed=${String(this.viewMode === 'table')}
-              @click=${() => (this.viewMode = 'table')}
+              @click=${() => this.setViewMode('table')}
             >
               Table
             </button>
@@ -186,7 +211,7 @@ export class SmCatalogView extends LitElement {
               type="button"
               class="btn btn-sm seg-btn ${this.viewMode === 'grid' ? 'active' : ''}"
               aria-pressed=${String(this.viewMode === 'grid')}
-              @click=${() => (this.viewMode = 'grid')}
+              @click=${() => this.setViewMode('grid')}
             >
               Grid
             </button>
@@ -463,7 +488,11 @@ export class SmCatalogView extends LitElement {
                               }
                               style="text-align:center;color:var(--sm-text-muted)"
                             >
-                              No matching equipment models.
+                              ${renderCatalogEmptyActions({
+                                isAdmin: this.isAdmin,
+                                onReset: () => this.resetFilters(),
+                                onAddModel: () => (this.showAddModel = true),
+                              })}
                             </td>
                           </tr>`
                         : ''
