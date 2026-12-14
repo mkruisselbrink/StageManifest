@@ -1,0 +1,171 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+/** Pure Lit render helper for the Stage Plot workspace toolbar (act switcher, units, zoom, layers, actions). */
+
+import type { EventAct, StagePlotDisplayUnit } from '@stagemanifest/core';
+import { html, type TemplateResult } from 'lit';
+
+/** Renders the top toolbar of `<sm-event-stage-plot-tab>`. */
+export function renderStagePlotToolbar(p: {
+  readonly acts: readonly EventAct[];
+  readonly activeAct: EventAct;
+  readonly displayUnit: StagePlotDisplayUnit;
+  readonly zoom: number;
+  readonly showStage: boolean;
+  readonly showSignal: boolean;
+  readonly showPower: boolean;
+  readonly showBase: boolean;
+  readonly hasBasePlot: boolean;
+  readonly canEdit: boolean;
+  readonly hasUnderlay: boolean;
+  readonly calibrating: boolean;
+  readonly dirty: boolean;
+  readonly saving: boolean;
+  readonly onSelectAct: (actId: string) => void;
+  readonly onToggleUnit: () => void;
+  readonly onZoomChange: (zoom: number) => void;
+  readonly onToggleLayer: (layer: 'stage' | 'signal' | 'power' | 'base', checked: boolean) => void;
+  readonly onUploadUnderlay: (e: Event) => void;
+  readonly onToggleCalibrate: () => void;
+  readonly onImportWss: () => void;
+  readonly onSave: () => void;
+  readonly onExportSvg: () => void;
+  readonly onPrintAdvancing: () => void;
+}): TemplateResult {
+  return html`
+    <div class="toolbar">
+      <div class="toolbar-group">
+        <label style="font-size:0.8rem;font-weight:600;color:var(--sm-text-muted)" for="sp-act">
+          Act:
+        </label>
+        <select
+          id="sp-act"
+          class="input"
+          style="width:auto;min-width:150px"
+          .value=${p.activeAct.id}
+          @change=${(e: Event) => p.onSelectAct((e.target as HTMLSelectElement).value)}
+        >
+          ${p.acts.map(
+            (a) =>
+              html`<option value=${a.id} ?selected=${a.id === p.activeAct.id}>
+                ${a.actKind === 'festival_base' ? `★ ${a.name} (Base)` : a.name}
+              </option>`,
+          )}
+        </select>
+
+        <button type="button" class="btn btn-sm" @click=${p.onToggleUnit}>
+          Units: ${p.displayUnit}
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-sm"
+          @click=${() => p.onZoomChange(Math.max(0.6, Math.round((p.zoom - 0.15) * 100) / 100))}
+          aria-label="Zoom out"
+        >
+          −
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm"
+          @click=${() => p.onZoomChange(1)}
+          aria-label="Reset zoom"
+        >
+          ${Math.round(p.zoom * 100)}%
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm"
+          @click=${() => p.onZoomChange(Math.min(2, Math.round((p.zoom + 0.15) * 100) / 100))}
+          aria-label="Zoom in"
+        >
+          +
+        </button>
+      </div>
+
+      <div class="toolbar-group">
+        <label class="layer-pill">
+          <input
+            type="checkbox"
+            .checked=${p.showStage}
+            @change=${(e: Event) =>
+              p.onToggleLayer('stage', (e.target as HTMLInputElement).checked)}
+          />
+          Stage
+        </label>
+        <label class="layer-pill">
+          <input
+            type="checkbox"
+            .checked=${p.showSignal}
+            @change=${(e: Event) =>
+              p.onToggleLayer('signal', (e.target as HTMLInputElement).checked)}
+          />
+          Signal
+        </label>
+        <label class="layer-pill">
+          <input
+            type="checkbox"
+            .checked=${p.showPower}
+            @change=${(e: Event) =>
+              p.onToggleLayer('power', (e.target as HTMLInputElement).checked)}
+          />
+          AC Power
+        </label>
+        ${
+          p.hasBasePlot
+            ? html`<label class="layer-pill">
+                <input
+                  type="checkbox"
+                  .checked=${p.showBase}
+                  @change=${(e: Event) =>
+                    p.onToggleLayer('base', (e.target as HTMLInputElement).checked)}
+                />
+                Festival Base
+              </label>`
+            : ''
+        }
+      </div>
+
+      <div class="toolbar-group">
+        ${
+          p.canEdit
+            ? html`
+                <label class="btn btn-sm file-trigger">
+                  Upload Floorplan
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                    class="sr-only"
+                    @change=${p.onUploadUnderlay}
+                  />
+                </label>
+                ${
+                  p.hasUnderlay
+                    ? html`<button type="button" class="btn btn-sm" @click=${p.onToggleCalibrate}>
+                        ${p.calibrating ? 'Calibrating…' : 'Calibrate Scale'}
+                      </button>`
+                    : ''
+                }
+                <button type="button" class="btn btn-sm" @click=${p.onImportWss}>
+                  Sync WSS Speakers
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-primary"
+                  ?disabled=${p.saving || !p.dirty}
+                  @click=${p.onSave}
+                >
+                  ${p.saving ? 'Saving…' : p.dirty ? 'Save Stage Plot' : 'Saved'}
+                </button>
+              `
+            : ''
+        }
+        <button type="button" class="btn btn-sm" @click=${p.onExportSvg}>Export SVG</button>
+        <button type="button" class="btn btn-sm" @click=${p.onPrintAdvancing}>
+          Print Advancing Packet
+        </button>
+      </div>
+    </div>
+  `;
+}

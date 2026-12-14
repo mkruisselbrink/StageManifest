@@ -19,6 +19,7 @@ import type {
   AppStateStore,
   EventDetailResponse,
   EventReadinessPatchSummary,
+  EventStagePlotsResponse,
   OfflineEventBundle,
 } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
@@ -32,6 +33,9 @@ import './sm-event-pack-tab.js';
 import './sm-event-patch-sheet.js';
 import './sm-event-patch-tab.js';
 import './sm-event-readiness-panel.js';
+import './stage-plot/sm-advancing-packet-modal.js';
+import './stage-plot/sm-event-advancing-packet.js';
+import './stage-plot/sm-event-stage-plot-tab.js';
 
 /** Event Plan & Pack/Return detail workspace (`<sm-event-detail-view>`). */
 export class SmEventDetailView extends LitElement {
@@ -49,8 +53,13 @@ export class SmEventDetailView extends LitElement {
     conflicts: { state: true },
     offlineBundle: { state: true },
     patchSheet: { state: true },
+    stagePlotsData: { state: true },
     patchSelectedActId: { state: true },
     printTarget: { state: true },
+    showAdvancingModal: { state: true },
+    advIncludePlot: { state: true },
+    advIncludePower: { state: true },
+    advIncludePatch: { state: true },
     showEditEvent: { state: true },
     confirmRemoveItemId: { state: true },
   };
@@ -59,7 +68,7 @@ export class SmEventDetailView extends LitElement {
   public state!: AppStateSnapshot;
   public eventId = '';
 
-  private tab: 'plan' | 'patch' | 'pack' = 'plan';
+  private tab: 'plan' | 'patch' | 'stage-plot' | 'pack' = 'plan';
   private detail: EventDetailResponse | null = null;
   private loadError = '';
   private readiness: EventReadinessReport | null = null;
@@ -67,8 +76,13 @@ export class SmEventDetailView extends LitElement {
   private conflicts: readonly EventConflict[] = [];
   private offlineBundle: OfflineEventBundle | null = null;
   private patchSheet: EventPatchSheetPayload | null = null;
+  private stagePlotsData: EventStagePlotsResponse | null = null;
   private patchSelectedActId = '';
-  private printTarget: 'pack' | 'patch' = 'pack';
+  private printTarget: 'pack' | 'patch' | 'stage-plot' | 'advancing' = 'pack';
+  private showAdvancingModal = false;
+  private advIncludePlot = true;
+  private advIncludePower = true;
+  private advIncludePatch = true;
   private showEditEvent = false;
   private confirmRemoveItemId: string | null = null;
   private loadSeq = 0;
@@ -85,6 +99,7 @@ export class SmEventDetailView extends LitElement {
       this.conflicts = [];
       this.offlineBundle = null;
       this.patchSheet = null;
+      this.stagePlotsData = null;
       this.patchSelectedActId = '';
       this.loadError = '';
       this.showEditEvent = false;
@@ -127,10 +142,11 @@ export class SmEventDetailView extends LitElement {
       return;
     }
     try {
-      const [detail, r, c] = await Promise.all([
+      const [detail, r, c, sp] = await Promise.all([
         this.store.client.getEvent(this.eventId),
         this.store.client.getEventReadiness(this.eventId),
         this.store.client.getEventConflicts(this.eventId),
+        this.store.client.getEventStagePlots(this.eventId).catch(() => null),
       ]);
       if (seq !== this.loadSeq) return;
       this.offlineBundle = null;
@@ -138,6 +154,7 @@ export class SmEventDetailView extends LitElement {
       this.readiness = r.readiness;
       this.patchSummary = r.patchSummary ?? null;
       this.conflicts = c.conflicts;
+      this.stagePlotsData = sp;
       if (this.state.pinnedEventIds.includes(this.eventId)) {
         void this.store.refreshPinnedEvent(this.eventId, async (urls) => {
           await cacheManualUrls(urls);
@@ -184,7 +201,7 @@ export class SmEventDetailView extends LitElement {
   }
 
   private handleWorkspaceTabKeydown(e: KeyboardEvent, idx: number): void {
-    const order = ['plan', 'patch', 'pack'] as const;
+    const order = ['plan', 'patch', 'stage-plot', 'pack'] as const;
     let next = -1;
     if (e.key === 'ArrowRight') next = (idx + 1) % order.length;
     else if (e.key === 'ArrowLeft') next = (idx - 1 + order.length) % order.length;
@@ -194,7 +211,8 @@ export class SmEventDetailView extends LitElement {
     e.preventDefault();
     const target = order[next]!;
     this.tab = target;
-    this.printTarget = target === 'patch' ? 'patch' : 'pack';
+    this.printTarget =
+      target === 'patch' ? 'patch' : target === 'stage-plot' ? 'stage-plot' : 'pack';
     void this.updateComplete.then(() => {
       const tabs = this.renderRoot.querySelectorAll<HTMLButtonElement>('.tabs [role="tab"]');
       tabs[next]?.focus();
@@ -308,13 +326,29 @@ export class SmEventDetailView extends LitElement {
           onTogglePin: () => void this.handleTogglePin(),
           onRefreshPin: () => void this.handleRefreshPin(),
           onPrint: async () => {
-            this.printTarget = this.tab === 'patch' ? 'patch' : 'pack';
+            this.printTarget =
+              this.tab === 'patch' ? 'patch' : this.tab === 'stage-plot' ? 'stage-plot' : 'pack';
             await this.updateComplete;
             window.print();
           },
+          onOpenAdvancing: () => {
+            this.showAdvancingModal = true;
+          },
           onSelectTab: (nextTab) => {
             this.tab = nextTab;
-            this.printTarget = nextTab === 'patch' ? 'patch' : 'pack';
+            this.printTarget =
+              nextTab === 'patch' ? 'patch' : nextTab === 'stage-plot' ? 'stage-plot' : 'pack';
+            if (nextTab === 'stage-plot' && !this.patchSheet && !effectiveOffline) {
+              void this.store.client
+                .getEventPatchSheet(this.eventId)
+                .then((sh) => {
+                  this.patchSheet = sh;
+                  if (!this.patchSelectedActId && sh.acts[0]) {
+                    this.patchSelectedActId = sh.acts[0].id;
+                  }
+                })
+                .catch(() => {});
+            }
           },
           onTabKeydown: (e, idx) => this.handleWorkspaceTabKeydown(e, idx),
         })}
@@ -367,20 +401,43 @@ export class SmEventDetailView extends LitElement {
                       }}
                     ></sm-event-patch-tab>
                   `
-                : html`
-                    <sm-event-pack-tab
-                      .store=${this.store}
-                      .state=${s}
-                      .detail=${this.detail}
-                      @sm-event-refresh=${() => void this.loadEvent()}
-                    ></sm-event-pack-tab>
-                  `
+                : this.tab === 'stage-plot'
+                  ? html`
+                      <sm-event-stage-plot-tab
+                        .store=${this.store}
+                        .state=${s}
+                        .eventId=${this.eventId}
+                        ?canEdit=${isAdmin && !isClosed}
+                        .patchSheet=${this.patchSheet}
+                        .stagePlotsData=${this.stagePlotsData}
+                        .selectedActId=${this.patchSelectedActId}
+                        @sm-select-act=${(e: CustomEvent<{ actId: string }>) => {
+                          this.patchSelectedActId = e.detail.actId;
+                        }}
+                        @sm-stage-plot-saved=${(e: CustomEvent<EventStagePlotsResponse>) => {
+                          this.stagePlotsData = e.detail;
+                          void this.loadEvent();
+                        }}
+                        @sm-stage-plot-reload=${() => void this.loadEvent()}
+                        @sm-open-advancing-print=${() => {
+                          this.showAdvancingModal = true;
+                        }}
+                      ></sm-event-stage-plot-tab>
+                    `
+                  : html`
+                      <sm-event-pack-tab
+                        .store=${this.store}
+                        .state=${s}
+                        .detail=${this.detail}
+                        @sm-event-refresh=${() => void this.loadEvent()}
+                      ></sm-event-pack-tab>
+                    `
           }
         </div>
       </div>
 
       <sm-event-pack-sheet
-        ?hidden=${this.printTarget === 'patch'}
+        ?hidden=${this.printTarget !== 'pack'}
         .state=${s}
         .detail=${this.detail}
       ></sm-event-pack-sheet>
@@ -392,6 +449,44 @@ export class SmEventDetailView extends LitElement {
         .sheet=${this.patchSheet}
         .selectedActId=${this.patchSelectedActId}
       ></sm-event-patch-sheet>
+      <sm-event-advancing-packet
+        ?active=${this.printTarget === 'stage-plot' || this.printTarget === 'advancing'}
+        .state=${s}
+        .event=${event}
+        .models=${this.offlineBundle?.models ?? s.allModels}
+        .stagePlotsData=${this.stagePlotsData}
+        .patchSheet=${this.patchSheet}
+        .selectedActId=${this.patchSelectedActId}
+        ?includeStagePlot=${this.printTarget === 'stage-plot' ? true : this.advIncludePlot}
+        ?includePowerSchedule=${this.printTarget === 'stage-plot' ? true : this.advIncludePower}
+        ?includePatchSheet=${this.printTarget === 'stage-plot' ? false : this.advIncludePatch}
+      ></sm-event-advancing-packet>
+
+      <sm-advancing-packet-modal
+        ?open=${this.showAdvancingModal}
+        ?includePlot=${this.advIncludePlot}
+        ?includePower=${this.advIncludePower}
+        ?includePatch=${this.advIncludePatch}
+        @sm-close=${() => (this.showAdvancingModal = false)}
+        @sm-print-advancing=${async (
+          e: CustomEvent<{ includePlot: boolean; includePower: boolean; includePatch: boolean }>,
+        ) => {
+          this.showAdvancingModal = false;
+          this.advIncludePlot = e.detail.includePlot;
+          this.advIncludePower = e.detail.includePower;
+          this.advIncludePatch = e.detail.includePatch;
+          if (this.advIncludePatch && !this.patchSheet && !effectiveOffline) {
+            try {
+              this.patchSheet = await this.store.client.getEventPatchSheet(this.eventId);
+            } catch {
+              // ignore if no patch sheet yet
+            }
+          }
+          this.printTarget = 'advancing';
+          await this.updateComplete;
+          window.print();
+        }}
+      ></sm-advancing-packet-modal>
 
       <sm-event-edit-modal
         .store=${this.store}

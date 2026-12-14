@@ -10,6 +10,7 @@ import {
   CATEGORY_SPEC_SCHEMAS,
   deriveInterconnectCapabilities,
   deriveInterconnectKindLabel,
+  extractModelPowerProfile,
   getRequirementLabel,
   JSON_SCHEMA_VERSION,
   type Category,
@@ -361,6 +362,111 @@ export class SmModelSpecsTab extends LitElement {
               </section>`
             : ''
         }
+
+        <section class="card" style="padding:0.9rem 1rem">
+          <div
+            style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.5rem"
+          >
+            <h3 style="margin:0;font-size:0.95rem">AC Electrical Ratings</h3>
+            ${(() => {
+              const prof = extractModelPowerProfile({
+                ...this.model,
+                specs: {
+                  ...(this.draftSpecs as unknown as ModelSpecs),
+                  ...(this.draftInterconnect ? { interconnect: this.draftInterconnect } : {}),
+                  schemaVersion: JSON_SCHEMA_VERSION,
+                  custom: this.draftCustom,
+                },
+                ports: { schemaVersion: JSON_SCHEMA_VERSION, items: this.draftPorts },
+              });
+              return prof.outletCount > 0
+                ? html`<span class="badge">${prof.outletCount} AC outlets (from ports/ends)</span>`
+                : '';
+            })()}
+          </div>
+          ${
+            !isEditing
+              ? html`<div style="display:flex;gap:1.25rem;flex-wrap:wrap;font-size:0.88rem">
+                  <span
+                    ><strong>Draw (W):</strong>
+                    <span class="tabular">${this.model.specs.acPowerWatts ?? '—'}</span></span
+                  >
+                  <span
+                    ><strong>Draw (A):</strong>
+                    <span class="tabular">${this.model.specs.acPowerAmps ?? '—'}</span></span
+                  >
+                  <span
+                    ><strong>Max Pass-Through (A):</strong>
+                    <span class="tabular">${this.model.specs.acMaxAmps ?? '—'}</span></span
+                  >
+                </div>`
+              : html`<div
+                  class="grid"
+                  style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.75rem"
+                >
+                  <div class="field">
+                    <label for="spec-ac-watts">AC Power Draw (W)</label>
+                    <input
+                      id="spec-ac-watts"
+                      class="input tabular"
+                      type="number"
+                      min="0"
+                      step="any"
+                      placeholder="e.g. 400"
+                      .value=${this.draftSpecs.acPowerWatts == null ? '' : String(this.draftSpecs.acPowerWatts)}
+                      @input=${(e: Event) => {
+                        const raw = (e.target as HTMLInputElement).value;
+                        this.draftSpecs = {
+                          ...this.draftSpecs,
+                          acPowerWatts: raw === '' ? undefined : Math.max(0, Number(raw)),
+                        };
+                        this.markDirty();
+                      }}
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="spec-ac-amps">AC Current Draw (A)</label>
+                    <input
+                      id="spec-ac-amps"
+                      class="input tabular"
+                      type="number"
+                      min="0"
+                      step="any"
+                      placeholder="e.g. 3.3"
+                      .value=${this.draftSpecs.acPowerAmps == null ? '' : String(this.draftSpecs.acPowerAmps)}
+                      @input=${(e: Event) => {
+                        const raw = (e.target as HTMLInputElement).value;
+                        this.draftSpecs = {
+                          ...this.draftSpecs,
+                          acPowerAmps: raw === '' ? undefined : Math.max(0, Number(raw)),
+                        };
+                        this.markDirty();
+                      }}
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="spec-ac-max-amps">Max Pass-Through / Strip (A)</label>
+                    <input
+                      id="spec-ac-max-amps"
+                      class="input tabular"
+                      type="number"
+                      min="0"
+                      step="any"
+                      placeholder="e.g. 15 or 20"
+                      .value=${this.draftSpecs.acMaxAmps == null ? '' : String(this.draftSpecs.acMaxAmps)}
+                      @input=${(e: Event) => {
+                        const raw = (e.target as HTMLInputElement).value;
+                        this.draftSpecs = {
+                          ...this.draftSpecs,
+                          acMaxAmps: raw === '' ? undefined : Math.max(0, Number(raw)),
+                        };
+                        this.markDirty();
+                      }}
+                    />
+                  </div>
+                </div>`
+          }
+        </section>
 
         <sm-model-ports-panel
           .ports=${this.draftPorts}

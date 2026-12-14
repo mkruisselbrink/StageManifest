@@ -19,7 +19,7 @@ import {
 export interface EventDetailHeaderProps {
   readonly event: StageEvent;
   readonly instanceTimezone: string;
-  readonly tab: 'plan' | 'patch' | 'pack';
+  readonly tab: 'plan' | 'patch' | 'stage-plot' | 'pack';
   readonly isAdmin: boolean;
   readonly isClosed: boolean;
   readonly canEditPlan: boolean;
@@ -33,7 +33,8 @@ export interface EventDetailHeaderProps {
   readonly onTogglePin: () => void;
   readonly onRefreshPin: () => void;
   readonly onPrint: () => void;
-  readonly onSelectTab: (tab: 'plan' | 'patch' | 'pack') => void;
+  readonly onOpenAdvancing: () => void;
+  readonly onSelectTab: (tab: 'plan' | 'patch' | 'stage-plot' | 'pack') => void;
   readonly onTabKeydown: (e: KeyboardEvent, idx: number) => void;
 }
 
@@ -131,7 +132,16 @@ export function renderEventDetailHeader(p: EventDetailHeaderProps): TemplateResu
           ?disabled=${Boolean(p.printDisabled)}
           @click=${p.onPrint}
         >
-          ${p.tab === 'patch' ? 'Print Patch Sheet' : 'Print Pack Sheet'}
+          ${
+            p.tab === 'patch'
+              ? 'Print Patch Sheet'
+              : p.tab === 'stage-plot'
+                ? 'Print Stage Plot'
+                : 'Print Pack Sheet'
+          }
+        </button>
+        <button type="button" class="btn btn-sm" @click=${p.onOpenAdvancing}>
+          Advancing Packet
         </button>
       </div>
     </div>
@@ -141,6 +151,7 @@ export function renderEventDetailHeader(p: EventDetailHeaderProps): TemplateResu
         [
           ['plan', 'Plan & Readiness'],
           ['patch', 'Patch List'],
+          ['stage-plot', 'Stage Plot'],
           ['pack', 'Pack & Return'],
         ] as const
       ).map(

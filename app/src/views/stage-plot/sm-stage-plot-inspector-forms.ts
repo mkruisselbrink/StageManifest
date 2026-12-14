@@ -1,0 +1,364 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+/** Pure Lit render helpers for Venue Power Drop and Cable Run inspector forms. */
+
+import type {
+  ConnectorTypeRecord,
+  EventInputPatch,
+  ItemModel,
+  StageCableCordOwner,
+  StageCableRun,
+  StagePlotCableRunVerification,
+  StagePowerDrop,
+} from '@stagemanifest/core';
+import { html, type TemplateResult } from 'lit';
+
+/** Renders the Venue Power Drop inspector section. */
+export function renderDropEditorForm(props: {
+  readonly drop: StagePowerDrop & { readonly origin: string };
+  readonly connectorTypes: readonly ConnectorTypeRecord[];
+  readonly canEdit: boolean;
+  readonly emit: (name: string, detail?: unknown) => void;
+}): TemplateResult {
+  const { drop, connectorTypes, canEdit, emit } = props;
+  const dis = !canEdit;
+  const acConns = connectorTypes.filter((c) => c.family === 'Power AC');
+  const connOpts = acConns.length > 0 ? acConns : connectorTypes;
+  return html`
+    <div class="inspector-section">
+      <h3>Venue Power Drop</h3>
+      <div class="field-sm">
+        <label for="sp-d-label">Drop Label</label>
+        <input
+          id="sp-d-label"
+          ?disabled=${dis}
+          .value=${drop.label}
+          @input=${(e: Event) =>
+            emit('sm-update-drop', {
+              id: drop.id,
+              patch: { label: (e.target as HTMLInputElement).value },
+            })}
+        />
+      </div>
+      <div class="field-row">
+        <div class="field-sm">
+          <label for="sp-d-amps">Breaker (A)</label>
+          <input
+            id="sp-d-amps"
+            type="number"
+            min="1"
+            class="tabular"
+            ?disabled=${dis}
+            .value=${String(drop.breakerAmps)}
+            @input=${(e: Event) =>
+              emit('sm-update-drop', {
+                id: drop.id,
+                patch: {
+                  breakerAmps: Math.max(1, Number((e.target as HTMLInputElement).value) || 20),
+                },
+              })}
+          />
+        </div>
+        <div class="field-sm">
+          <label for="sp-d-volts">Voltage (V)</label>
+          <input
+            id="sp-d-volts"
+            type="number"
+            min="12"
+            class="tabular"
+            ?disabled=${dis}
+            .value=${String(drop.voltage)}
+            @input=${(e: Event) =>
+              emit('sm-update-drop', {
+                id: drop.id,
+                patch: {
+                  voltage: Math.max(12, Number((e.target as HTMLInputElement).value) || 120),
+                },
+              })}
+          />
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field-sm">
+          <label for="sp-d-outlets">Outlets</label>
+          <input
+            id="sp-d-outlets"
+            type="number"
+            min="1"
+            class="tabular"
+            ?disabled=${dis}
+            .value=${String(drop.outletCount)}
+            @input=${(e: Event) =>
+              emit('sm-update-drop', {
+                id: drop.id,
+                patch: {
+                  outletCount: Math.max(
+                    1,
+                    Math.trunc(Number((e.target as HTMLInputElement).value) || 2),
+                  ),
+                },
+              })}
+          />
+        </div>
+        <div class="field-sm">
+          <label for="sp-d-circuit">Circuit / Panel</label>
+          <input
+            id="sp-d-circuit"
+            placeholder="e.g. Panel B #4"
+            ?disabled=${dis}
+            .value=${drop.circuitLabel}
+            @input=${(e: Event) =>
+              emit('sm-update-drop', {
+                id: drop.id,
+                patch: { circuitLabel: (e.target as HTMLInputElement).value },
+              })}
+          />
+        </div>
+      </div>
+      <div class="field-sm">
+        <label for="sp-d-conn">Receptacle Connector</label>
+        <select
+          id="sp-d-conn"
+          ?disabled=${dis}
+          .value=${drop.connectorType}
+          @change=${(e: Event) =>
+            emit('sm-update-drop', {
+              id: drop.id,
+              patch: { connectorType: (e.target as HTMLSelectElement).value },
+            })}
+        >
+          ${connOpts.map(
+            (c) =>
+              html`<option value=${c.id} ?selected=${c.id === drop.connectorType}>
+                ${c.label}
+              </option>`,
+          )}
+        </select>
+      </div>
+      ${
+        canEdit
+          ? html`
+              <div style="display:flex;gap:0.4rem;margin-top:0.2rem">
+                <button
+                  type="button"
+                  class="btn btn-sm btn-primary"
+                  @click=${() =>
+                    emit('sm-start-route', {
+                      kind: 'power',
+                      from: { kind: 'power_drop', id: drop.id },
+                      label: drop.label,
+                    })}
+                >
+                  ⚡ Route Power From Drop
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  @click=${() => emit('sm-delete-item', { kind: 'power_drop', id: drop.id })}
+                >
+                  Delete
+                </button>
+              </div>
+            `
+          : ''
+      }
+    </div>
+  `;
+}
+
+/** Renders the Signal / AC Power Cable Run inspector section. */
+export function renderRunEditorForm(props: {
+  readonly run: StageCableRun;
+  readonly verification: StagePlotCableRunVerification | undefined;
+  readonly models: readonly ItemModel[];
+  readonly inputPatches: readonly EventInputPatch[];
+  readonly canEdit: boolean;
+  readonly emit: (name: string, detail?: unknown) => void;
+}): TemplateResult {
+  const { run, verification: ver, models, inputPatches, canEdit, emit } = props;
+  const dis = !canEdit;
+  const cables = models.filter((m) => Boolean(m.specs.interconnect));
+  return html`
+    <div class="inspector-section">
+      <h3>${run.kind === 'power' ? 'AC Power Cable Run' : 'Signal Cable Run'}</h3>
+      ${
+        ver
+          ? html`
+              <div class="breakdown-box">
+                <div>
+                  <strong>Total: ${ver.length.roundedUpFt} ft</strong>
+                  (${ver.length.horizontalFt} horiz +
+                  ${ver.length.verticalEndpointFt + ver.length.verticalExtraFt} vert +
+                  ${ver.length.slackFt} slack)
+                </div>
+                ${
+                  ver.builtInCordLengthFt != null
+                    ? html`<div>Built-in strip cord: ${ver.builtInCordLengthFt} ft</div>`
+                    : ver.matchResult
+                      ? html`<div>
+                          Match:
+                          <strong
+                            >${ver.matchResult.matchedModelName ?? ver.matchResult.status}</strong
+                          >
+                        </div>`
+                      : html`<div>Excluded from inventory (${run.cordOwner} cord)</div>`
+                }
+              </div>
+            `
+          : ''
+      }
+      <div class="field-sm">
+        <label for="sp-r-label">Run Label</label>
+        <input
+          id="sp-r-label"
+          ?disabled=${dis}
+          .value=${run.label}
+          @input=${(e: Event) =>
+            emit('sm-update-run', {
+              id: run.id,
+              patch: { label: (e.target as HTMLInputElement).value },
+            })}
+        />
+      </div>
+      <div class="field-row">
+        <div class="field-sm">
+          <label for="sp-r-vextra">Vertical Detour (ft)</label>
+          <input
+            id="sp-r-vextra"
+            type="number"
+            min="0"
+            step="1"
+            class="tabular"
+            title="Extra vertical distance (e.g. up and over a doorway or truss)"
+            ?disabled=${dis}
+            .value=${String(run.verticalExtraFt)}
+            @input=${(e: Event) =>
+              emit('sm-update-run', {
+                id: run.id,
+                patch: {
+                  verticalExtraFt: Math.max(0, Number((e.target as HTMLInputElement).value) || 0),
+                },
+              })}
+          />
+        </div>
+        <div class="field-sm">
+          <label for="sp-r-slack-pct">Slack (%)</label>
+          <input
+            id="sp-r-slack-pct"
+            type="number"
+            min="0"
+            max="100"
+            class="tabular"
+            ?disabled=${dis}
+            .value=${String(run.slackPercent)}
+            @input=${(e: Event) =>
+              emit('sm-update-run', {
+                id: run.id,
+                patch: {
+                  slackPercent: Math.max(0, Number((e.target as HTMLInputElement).value) || 0),
+                },
+              })}
+          />
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field-sm">
+          <label for="sp-r-slack-ft">Extra Slack (ft)</label>
+          <input
+            id="sp-r-slack-ft"
+            type="number"
+            min="0"
+            class="tabular"
+            ?disabled=${dis}
+            .value=${String(run.slackFt)}
+            @input=${(e: Event) =>
+              emit('sm-update-run', {
+                id: run.id,
+                patch: { slackFt: Math.max(0, Number((e.target as HTMLInputElement).value) || 0) },
+              })}
+          />
+        </div>
+        <div class="field-sm">
+          <label for="sp-r-owner">Cord Ownership</label>
+          <select
+            id="sp-r-owner"
+            ?disabled=${dis}
+            .value=${run.cordOwner}
+            @change=${(e: Event) =>
+              emit('sm-update-run', {
+                id: run.id,
+                patch: { cordOwner: (e.target as HTMLSelectElement).value as StageCableCordOwner },
+              })}
+          >
+            <option value="ours">Ours (verify stock)</option>
+            <option value="built_in">Built-in cord</option>
+            <option value="venue">Venue provided</option>
+            <option value="artist">Artist provided</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-sm">
+        <label for="sp-r-cable">Preferred Cable / Stringer Model</label>
+        <select
+          id="sp-r-cable"
+          ?disabled=${dis}
+          .value=${run.cableModelId ?? ''}
+          @change=${(e: Event) =>
+            emit('sm-update-run', {
+              id: run.id,
+              patch: { cableModelId: (e.target as HTMLSelectElement).value || null },
+            })}
+        >
+          <option value="">Auto-match shortest sufficient</option>
+          ${cables.map(
+            (c) =>
+              html`<option value=${c.id} ?selected=${c.id === run.cableModelId}>${c.name}</option>`,
+          )}
+        </select>
+      </div>
+      ${
+        run.kind === 'signal'
+          ? html`
+              <div class="field-sm">
+                <label for="sp-r-patch">Sync Length to Patch Row</label>
+                <select
+                  id="sp-r-patch"
+                  ?disabled=${dis}
+                  .value=${run.linkedInputPatchId ?? ''}
+                  @change=${(e: Event) =>
+                    emit('sm-update-run', {
+                      id: run.id,
+                      patch: { linkedInputPatchId: (e.target as HTMLSelectElement).value || null },
+                    })}
+                >
+                  <option value="">— Not linked —</option>
+                  ${inputPatches.map(
+                    (p) =>
+                      html`<option value=${p.id} ?selected=${p.id === run.linkedInputPatchId}>
+                        Ch ${p.channelNumber}: ${p.sourceName}
+                      </option>`,
+                  )}
+                </select>
+              </div>
+            `
+          : ''
+      }
+      ${
+        canEdit
+          ? html`
+              <div style="display:flex;gap:0.4rem;margin-top:0.2rem">
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  @click=${() => emit('sm-delete-item', { kind: 'run', id: run.id })}
+                >
+                  Delete Run
+                </button>
+              </div>
+            `
+          : ''
+      }
+    </div>
+  `;
+}

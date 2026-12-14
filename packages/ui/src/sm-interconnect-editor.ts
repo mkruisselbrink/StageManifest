@@ -27,6 +27,7 @@ import {
 import { html, LitElement } from 'lit';
 import { baseControlStyles } from './base-styles.css.js';
 import { interconnectCss } from './sm-interconnect-editor.css.js';
+import { renderMidTapsEditor } from './sm-interconnect-midtaps.js';
 import './sm-pickers.js';
 import './sm-signal-multi-picker.js';
 
@@ -492,6 +493,16 @@ export class SmInterconnectEditor extends LitElement {
             </div>
           </div>
         </div>
+        ${renderMidTapsEditor({
+          midTaps: cur.midTaps ?? [],
+          connectorTypes: this.connectorTypes,
+          readonly: false,
+          onChange: (nextTaps) =>
+            this.emitChange({
+              ...cur,
+              midTaps: nextTaps.length > 0 ? nextTaps : undefined,
+            }),
+        })}
       </div>
     `;
   }

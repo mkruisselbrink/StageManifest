@@ -1,0 +1,286 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+/** Pure immutable draft mutation helpers for `<sm-event-stage-plot-tab>`. */
+
+import {
+  createId,
+  JSON_SCHEMA_VERSION,
+  suggestNodeElevationFt,
+  type EffectiveStagePlot,
+  type EventInputPatch,
+  type EventPatchDevice,
+  type EventStagePlot,
+  type StageCableRun,
+  type StagePlotNode,
+  type StagePlotNodeKind,
+  type StagePowerDrop,
+} from '@stagemanifest/core';
+import type { StagePlotRouteMode } from './sm-stage-plot-canvas.js';
+
+/** Appends a generic stage node to a draft plot and returns `{ plot, id }`. */
+export function addGenericStageNode(
+  plot: EventStagePlot,
+  kind: StagePlotNodeKind,
+  label: string,
+): { readonly plot: EventStagePlot; readonly id: string } {
+  const id = createId();
+  const node: StagePlotNode = {
+    id,
+    kind,
+    label,
+    xFt: Math.round(plot.widthFt / 2),
+    yFt: Math.round(plot.depthFt / 2),
+    elevationFt: kind === 'speaker' ? 6 : 0,
+    rotationDeg: 0,
+    widthFt: kind === 'station' ? 4 : 2.5,
+    depthFt: kind === 'station' ? 3 : 2,
+    modelId: null,
+    assignedUnitId: null,
+    patchDeviceId: null,
+    inputPatchIds: [],
+    outputPatchIds: [],
+    manualPowerWatts: null,
+    owner: 'ours',
+    notes: '',
+  };
+  return {
+    id,
+    plot: {
+      ...plot,
+      nodes: { schemaVersion: JSON_SCHEMA_VERSION, items: [...plot.nodes.items, node] },
+    },
+  };
+}
+
+/** Appends a labeled Venue Power Drop to a draft plot. */
+export function addVenuePowerDrop(plot: EventStagePlot): {
+  readonly plot: EventStagePlot;
+  readonly id: string;
+} {
+  const id = createId();
+  const drop: StagePowerDrop = {
+    id,
+    label: `Stage Drop ${plot.powerDrops.items.length + 1}`,
+    xFt: 2,
+    yFt: 10,
+    voltage: 120,
+    breakerAmps: 20,
+    connectorType: 'nema-5-15-f',
+    outletCount: 2,
+    circuitLabel: '',
+    notes: '',
+  };
+  return {
+    id,
+    plot: {
+      ...plot,
+      powerDrops: { schemaVersion: JSON_SCHEMA_VERSION, items: [...plot.powerDrops.items, drop] },
+    },
+  };
+}
+
+/** Places a Patch Device (`mixer`/`stagebox`/`subsnake`) onto the Stage Plot. */
+export function placePatchDeviceNode(
+  plot: EventStagePlot,
+  dev: EventPatchDevice,
+): { readonly plot: EventStagePlot; readonly id: string } {
+  const id = createId();
+  const isMixer = dev.role === 'mixer';
+  const node: StagePlotNode = {
+    id,
+    kind: 'device',
+    label: dev.label,
+    xFt: Math.round(plot.widthFt / 2),
+    yFt: isMixer ? plot.depthFt + 10 : 8,
+    elevationFt: isMixer ? 3 : 0,
+    rotationDeg: 0,
+    widthFt: isMixer ? 4 : 2.5,
+    depthFt: 2,
+    modelId: dev.modelId,
+    assignedUnitId: dev.assignedUnitId,
+    patchDeviceId: dev.id,
+    inputPatchIds: [],
+    outputPatchIds: [],
+    manualPowerWatts: null,
+    owner: 'ours',
+    notes: '',
+  };
+  return {
+    id,
+    plot: {
+      ...plot,
+      nodes: { schemaVersion: JSON_SCHEMA_VERSION, items: [...plot.nodes.items, node] },
+    },
+  };
+}
+
+/** Places a Patch Input channel onto the Stage Plot with stand-suggested elevation. */
+export function placePatchInputNode(
+  plot: EventStagePlot,
+  inp: EventInputPatch,
+): { readonly plot: EventStagePlot; readonly id: string } {
+  const id = createId();
+  const node: StagePlotNode = {
+    id,
+    kind: 'input',
+    label: inp.sourceName || `Ch ${inp.channelNumber}`,
+    xFt: Math.min(plot.widthFt - 2, 4 + ((inp.channelNumber * 3) % 24)),
+    yFt: 10,
+    elevationFt: suggestNodeElevationFt(inp.standType),
+    rotationDeg: 0,
+    widthFt: 2,
+    depthFt: 2,
+    modelId: inp.gearModelId,
+    assignedUnitId: null,
+    patchDeviceId: null,
+    inputPatchIds: [inp.id],
+    outputPatchIds: [],
+    manualPowerWatts: null,
+    owner: inp.gearOwner,
+    notes: '',
+  };
+  return {
+    id,
+    plot: {
+      ...plot,
+      nodes: { schemaVersion: JSON_SCHEMA_VERSION, items: [...plot.nodes.items, node] },
+    },
+  };
+}
+
+/** Creates a routed cable run from `routeMode` to `toNodeId`. */
+export function createRoutedCableRun(
+  plot: EventStagePlot,
+  effective: EffectiveStagePlot | null,
+  routeMode: StagePlotRouteMode,
+  toNodeId: string,
+): { readonly plot: EventStagePlot; readonly id: string } | null {
+  const from = routeMode.from;
+  if (from.kind === 'node' && from.id === toNodeId) return null;
+  const fromNode = from.kind === 'node' ? effective?.nodes.find((n) => n.id === from.id) : null;
+  const linkedInputPatchId =
+    routeMode.kind === 'signal' && fromNode?.inputPatchIds.length === 1
+      ? fromNode.inputPatchIds[0]!
+      : null;
+  const id = createId();
+  const run: StageCableRun = {
+    id,
+    kind: routeMode.kind,
+    label: routeMode.label,
+    fromEndpoint: from,
+    toEndpoint: { kind: 'node', id: toNodeId },
+    waypoints: [],
+    verticalExtraFt: 0,
+    slackPercent: 10,
+    slackFt: 2,
+    signalType: routeMode.kind === 'power' ? 'power-ac' : 'audio-analog-mic-line',
+    cableModelId: null,
+    linkedInputPatchId,
+    linkedOutputPatchId: null,
+    linkedDeviceId: null,
+    cordOwner: 'ours',
+    notes: '',
+  };
+  return {
+    id,
+    plot: {
+      ...plot,
+      cableRuns: { schemaVersion: JSON_SCHEMA_VERSION, items: [...plot.cableRuns.items, run] },
+    },
+  };
+}
+
+/** Moves a node or power drop (materializing a base-layer override when dragging an inherited item). */
+export function movePlotItem(
+  plot: EventStagePlot,
+  effective: EffectiveStagePlot | null,
+  kind: 'node' | 'power_drop',
+  id: string,
+  xFt: number,
+  yFt: number,
+): EventStagePlot {
+  if (kind === 'node') {
+    const exists = plot.nodes.items.some((n) => n.id === id);
+    if (!exists) {
+      const base = effective?.nodes.find((n) => n.id === id);
+      if (!base) return plot;
+      return {
+        ...plot,
+        nodes: {
+          schemaVersion: JSON_SCHEMA_VERSION,
+          items: [...plot.nodes.items, { ...base, xFt, yFt }],
+        },
+      };
+    }
+    return {
+      ...plot,
+      nodes: {
+        schemaVersion: JSON_SCHEMA_VERSION,
+        items: plot.nodes.items.map((n) => (n.id === id ? { ...n, xFt, yFt } : n)),
+      },
+    };
+  }
+  return {
+    ...plot,
+    powerDrops: {
+      schemaVersion: JSON_SCHEMA_VERSION,
+      items: plot.powerDrops.items.map((d) => (d.id === id ? { ...d, xFt, yFt } : d)),
+    },
+  };
+}
+
+/** Deletes an own-act item or adds a `festival_base` item ID to `suppressedBaseIds`. */
+export function deletePlotItem(
+  plot: EventStagePlot,
+  kind: 'node' | 'power_drop' | 'run',
+  id: string,
+): EventStagePlot {
+  const inOwn =
+    kind === 'node'
+      ? plot.nodes.items.some((n) => n.id === id)
+      : kind === 'power_drop'
+        ? plot.powerDrops.items.some((d) => d.id === id)
+        : plot.cableRuns.items.some((r) => r.id === id);
+  if (!inOwn) {
+    return { ...plot, suppressedBaseIds: [...new Set([...plot.suppressedBaseIds, id])] };
+  }
+  if (kind === 'node') {
+    return {
+      ...plot,
+      nodes: {
+        schemaVersion: JSON_SCHEMA_VERSION,
+        items: plot.nodes.items.filter((n) => n.id !== id),
+      },
+      cableRuns: {
+        schemaVersion: JSON_SCHEMA_VERSION,
+        items: plot.cableRuns.items.filter(
+          (r) =>
+            r.toEndpoint.id !== id && !(r.fromEndpoint.kind === 'node' && r.fromEndpoint.id === id),
+        ),
+      },
+    };
+  }
+  if (kind === 'power_drop') {
+    return {
+      ...plot,
+      powerDrops: {
+        schemaVersion: JSON_SCHEMA_VERSION,
+        items: plot.powerDrops.items.filter((d) => d.id !== id),
+      },
+      cableRuns: {
+        schemaVersion: JSON_SCHEMA_VERSION,
+        items: plot.cableRuns.items.filter(
+          (r) => !(r.fromEndpoint.kind === 'power_drop' && r.fromEndpoint.id === id),
+        ),
+      },
+    };
+  }
+  return {
+    ...plot,
+    cableRuns: {
+      schemaVersion: JSON_SCHEMA_VERSION,
+      items: plot.cableRuns.items.filter((r) => r.id !== id),
+    },
+  };
+}
