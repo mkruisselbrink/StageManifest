@@ -7,7 +7,7 @@
  * Cable Readiness overrides for `solveEventReadiness`.
  */
 
-import { DEFAULT_CONNECTOR_TYPES } from '../interconnect/defaults.js';
+import { DEFAULT_CONNECTOR_TYPES, DEFAULT_SIGNAL_TYPES } from '../interconnect/defaults.js';
 import {
   matchCableRunsToInventory,
   type CableRunDemand,
@@ -104,20 +104,15 @@ export function verifyEventStagePlots(
   const baseAct = input.acts.find((a) => a.actKind === 'festival_base') ?? null;
   const basePlot = baseAct ? (plotByActId.get(baseAct.id) ?? null) : null;
 
-  const targetActs =
-    input.acts.filter((a) => a.actKind === 'act').length > 0
-      ? input.acts.filter((a) => a.actKind === 'act')
-      : input.acts;
-
   const circuits: PowerCircuitSummary[] = [];
   const issues: StagePlotValidationIssue[] = [];
   const runs: StagePlotCableRunVerification[] = [];
   const supersededKinds = new Set<string>();
   const supersededShortfalls = new Set<string>();
 
-  for (const act of targetActs) {
+  for (const act of input.acts) {
     const ownPlot = plotByActId.get(act.id) ?? null;
-    if (!ownPlot && !basePlot) continue;
+    if (!ownPlot && (act.actKind === 'festival_base' || !basePlot)) continue;
     const effective: EffectiveStagePlot = resolveEffectiveStagePlot(act, ownPlot, basePlot);
     const powerRes = verifyStagePlotPower(effective, modelsById, connectors);
     circuits.push(...powerRes.circuits);
@@ -196,13 +191,15 @@ export function verifyEventStagePlots(
         if (match.status === 'missing') {
           status = 'error';
           if (run.kind === 'power') supersededShortfalls.add('power-ac');
+          const sigLabel =
+            DEFAULT_SIGNAL_TYPES.find((s) => s.id === run.signalType)?.label ?? run.signalType;
           issues.push({
             code: 'cable_missing',
             severity: 'error',
             actId: act.id,
             actName: act.name,
             runId: run.id,
-            message: `${run.label || 'Cable run'} needs ${breakdown.roundedUpFt} ft (${run.signalType}) — no matching cable in event pack.`,
+            message: `${run.label || 'Cable run'} needs ${breakdown.roundedUpFt} ft (${sigLabel}) — no matching cable in event pack.`,
           });
         } else if (match.status === 'too_short') {
           status = 'error';

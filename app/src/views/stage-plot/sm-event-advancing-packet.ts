@@ -8,6 +8,7 @@
  */
 
 import {
+  DEFAULT_CONNECTOR_TYPES,
   renderStagePlotSvg,
   type EventPatchSheetPayload,
   type ItemModel,
@@ -39,9 +40,20 @@ export class SmEventAdvancingPacket extends LitElement {
         page-break-after: always;
         break-after: page;
       }
+      .packet-page + .packet-page {
+        margin-top: 1.5rem;
+      }
       .packet-page:last-child {
         page-break-after: auto;
         break-after: auto;
+      }
+      .load-warn {
+        background: #fef3c7;
+        font-weight: 700;
+      }
+      .load-overload {
+        background: #fee2e2;
+        font-weight: 700;
       }
       .packet-header {
         display: flex;
@@ -58,6 +70,7 @@ export class SmEventAdvancingPacket extends LitElement {
       .packet-meta {
         font-size: 0.8rem;
         color: #475569;
+        text-align: right;
       }
       .svg-frame {
         border: 1px solid #cbd5e1;
@@ -142,6 +155,12 @@ export class SmEventAdvancingPacket extends LitElement {
     const runs = (this.stagePlotsData?.verification.runs ?? []).filter(
       (r) => !targetPlot || r.actId === targetPlot.actId,
     );
+    const connLabelById = new Map(
+      (this.state?.connectorTypes?.length
+        ? this.state.connectorTypes
+        : DEFAULT_CONNECTOR_TYPES
+      ).map((c) => [c.id, c.label.replace(/\s*\((Male|Female)\)$/i, '')]),
+    );
 
     return html`
       ${
@@ -190,12 +209,39 @@ export class SmEventAdvancingPacket extends LitElement {
                             ${circuits.map(
                               (c) => html`
                                 <tr>
-                                  <td><strong>${c.label}</strong></td>
+                                  <td>
+                                    <strong>${c.label}</strong>
+                                    ${
+                                      c.circuitLabel
+                                        ? html`<div style="font-size:0.7rem;color:#475569">
+                                            ${c.circuitLabel}
+                                          </div>`
+                                        : ''
+                                    }
+                                  </td>
                                   <td>${c.breakerAmps}A / ${c.voltage}V</td>
                                   <td>
-                                    ${c.directUsedOutlets}/${c.outletCount} (${c.connectorType})
+                                    ${c.directUsedOutlets} / ${c.outletCount}
+                                    (${connLabelById.get(c.connectorType) ?? c.connectorType})
                                   </td>
-                                  <td>${c.loadPercent.toFixed(0)}%</td>
+                                  <td
+                                    style="white-space:nowrap"
+                                    class=${
+                                      c.status === 'overload_100pct'
+                                        ? 'load-overload'
+                                        : c.status === 'warning_80pct'
+                                          ? 'load-warn'
+                                          : ''
+                                    }
+                                  >
+                                    ${c.loadPercent.toFixed(0)}%${
+                                      c.status === 'overload_100pct'
+                                        ? ' ✕ >100%'
+                                        : c.status === 'warning_80pct'
+                                          ? ' ⚠ >80%'
+                                          : ''
+                                    }
+                                  </td>
                                   <td>${c.totalAmps.toFixed(1)}A · ${Math.round(c.totalWatts)}W</td>
                                   <td>${c.downstreamLabels.join(', ') || '—'}</td>
                                 </tr>

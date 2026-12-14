@@ -412,16 +412,19 @@ describe('stage-plot Festival Base inheritance & AC power verification', () => {
       ],
     });
 
-    // Total watts on drop-sl: spk1 (1000W) + spk2 (1000W) + pedals via stringer tap (1000W) = 3000W = 25A on 20A breaker -> overload!
-    expect(verification.circuits).toHaveLength(1);
-    expect(verification.circuits[0]!.totalWatts).toBe(3000);
-    expect(verification.circuits[0]!.status).toBe('overload_100pct');
+    // Total watts on drop-sl for Headliner: spk1 (1000W) + spk2 (1000W) + pedals via stringer tap (1000W) = 3000W = 25A on 20A breaker -> overload!
+    const headlinerCircuits = verification.circuits.filter((c) => c.actId === headliner.id);
+    expect(headlinerCircuits).toHaveLength(1);
+    expect(headlinerCircuits[0]!.totalWatts).toBe(3000);
+    expect(headlinerCircuits[0]!.status).toBe('overload_100pct');
     expect(verification.issues.some((i) => i.code === 'circuit_overload_100pct')).toBe(true);
     expect(verification.issues.some((i) => i.code === 'distro_overload')).toBe(true);
     expect(verification.supersededRequirementKinds).toContain('power-ac');
 
-    // Stringer run computed 5 taps (4 midTaps + 1 endB tap)
-    const stringerRunVer = verification.runs.find((r) => r.runId === 'r-stringer');
+    // Stringer run computed 5 taps (4 midTaps + 1 endB tap) for Headliner
+    const stringerRunVer = verification.runs.find(
+      (r) => r.actId === headliner.id && r.runId === 'r-stringer',
+    );
     expect(stringerRunVer?.taps).toHaveLength(5);
     expect(stringerRunVer?.taps[0]?.usedOutlets).toBe(1);
 

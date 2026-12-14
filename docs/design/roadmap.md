@@ -71,43 +71,23 @@ Unified physical `InterconnectSpec` covering single cables, adapters/breakouts, 
 
 ---
 
-## Milestone 3 — Interactive 2D Stage Plot Canvas, Power Budgeting & Cable Run Verifier
+## Milestone 3 — Interactive 2D Stage Plot Canvas, Power Budgeting & Cable Run Verifier ✅ Completed
 
 **Goal:** Let you create, import/annotate, and verify one or more real-world stage plots per event—with routed signal **and** power wiring, live AC circuit load budgeting, and cable run verification synced with the Patch List and Pack List.
 
 ### 3.1 Data Model & Storage (`event_stage_plots`)
 
-- New SQLite migration storing **one or more stage plots per event** (linked optionally to an `event_act_id` or marked as a shared Festival Base plot with per-act overlays): `dimensions_ft`, optional `underlay_attachment_id`, `scale_calibration` two-point reference, `nodes[]`, `power_drops[]` (`label`, `voltage`, `breaker_amps`), `cable_runs[]` (signal and power polylines with waypoints, `slack_percent` / `slack_ft`).
-- Extend model specs/ports with optional electrical draw metadata (`powerWatts` / `powerAmps`, `outletCount` & `maxAmps` for strips/quad boxes/PDUs) so power budgeting pulls directly from catalog models.
-- REST endpoints: `GET/POST/PUT/DELETE /api/events/:id/stage-plots` + `GET /api/events/:id/stage-plots/verify` (per-plot and cross-act aggregated signal + power verification).
+- SQLite migration (`0005_event_stage_plots.sql`) storing **1:1 stage plots per `event_acts`** (including automatic `festival_base` inheritance with per-act overrides and suppressions): `width_ft`, `depth_ft`, `foh_depth_ft`, `display_unit` (`ft` / `m`), `grid_size_ft`, optional `underlay_attachment_id` + 2-point `underlay_config_json`, `nodes_json` (with 3D `elevationFt` and optional `manualPowerWatts`), `power_drops_json` (`label`, `voltage`, `breakerAmps`, `connectorType`, `outletCount`, `circuitLabel`), and `cable_runs_json` (signal & AC power polylines with waypoints, `verticalExtraFt`, `slackPercent`/`slackFt`, `cordOwner`, and `{ kind: 'run_tap' }` multi-tap stringer branches).
+- Extended `ModelSpecs` with universal optional AC ratings (`acPowerWatts`, `acPowerAmps`, `acMaxAmps`) and `InterconnectSpec` with optional `midTaps` for multi-tap stage stringers — deriving AC outlet counts and connectors directly from `ItemModel.ports` and `InterconnectSpec` with zero redundant schema.
+- REST endpoints: `GET /api/events/:id/stage-plots`, `GET /api/events/:id/stage-plots/verify`, `PUT/DELETE /api/events/:id/acts/:actId/stage-plot` (with transactional bi-directional Patch List cable/trunk length auto-sync), and `POST /api/events/:id/acts/:actId/stage-plot/import-wss` (`.wss-project.json` speaker-position import), wired into Event Readiness and Offline Event Bundles.
 
 ### 3.2 Interactive SVG Stage Plot UI (`/events/:id` → `Stage Plot` tab)
 
-- **Zero-Dep Interactive SVG Canvas:** Pan/zoom, snap-to-grid, toggleable layers (`Stage / Performers`, `Audio & Signal`, `AC Power & Circuits`, `Festival Base`), and crisp vector export (SVG / print PDF).
-- **Multi-Act & Festival Base Plots:** Create a separate stage plot per act/changeover—or author a shared **Festival Base Plot** (fixed PA, FOH, venue power drops, house stageboxes/backline) that each act plot inherits and overlays its own performers, mics, wedges, and cable/power drops onto.
-- **Create or Import & Annotate:**
-  - Start from a dimensioned stage rectangle (`width × depth` + FOH position), **or**
-  - Upload an existing venue floorplan or band advancing stage plot (PNG/JPG/PDF) as a background underlay and calibrate a 2-point scale bar (e.g. _"this span = 24 ft"_) to annotate directly on top of it.
-- **Stage Nodes:** Drag-and-drop performers/risers/instruments, mics/DIs, wedges/mains/subs, **venue power drops**, **power strips / quad boxes / rack PDUs**, subsnakes, racks/stageboxes, and FOH console — linked to Event gear items and Patch List rows.
-- **Routed Signal Cable Runs (Polylines):**
-  - Draw cable runs with optional waypoints (e.g. around stage edges) from any source → subsnake/stagebox → FOH, or FOH/amp → speaker.
-  - Automatically calculates routed distance + configurable slack margin (e.g. `+5 ft` or `+15%`).
-  - **Live Signal Run Verification Badges:**
-    - **Length Check:** Verifies packed (or available) inventory has a cable of matching type long enough for the run (`matchCableRunsToInventory`, aggregating peak cable lengths needed across acts).
-    - **Connector & Signal Check:** Validates `endA`/`endB` connectors and `signalType` between endpoints (or flags needed adapters/turnarounds/DIs).
-    - **Subsnake Capacity Check:** Verifies channel count and send/return direction on every subsnake/CAT-box.
-- **First-Class Power Budgeting & Power Wiring:**
-  - Place labeled **Venue Power Drops / Circuits** on the canvas (e.g. `SL 20A / 120V`, `SR 20A / 120V`, `FOH 15A / 120V`, or `16A / 230V`).
-  - Route AC power trees from venue drops → heavy-gauge extension cords → quad boxes / power strips / rack PDUs → powered speakers, mixers, racks, pedalboards, and `powerCON` blue→grey link-thru daisy-chains.
-  - **Live Electrical Load & Power Cable Verification:**
-    - Sums watts and amps per circuit (and per strip/extension cord) with **80% continuous load amber warnings** (e.g. `> 16A` on a `20A` circuit) and **100% breaker overload red alerts**.
-    - Verifies **outlet counts** on every quad box / power strip / PDU.
-    - Verifies exact **power cord & extension cord lengths + connectors** (`IEC C13`, `powerCON Blue/Grey/TRUE1`, `NEMA 5-15`) against event stock.
-- **Bi-Directional Sync, Two-Tier Readiness & Export:**
-  - Updating a cable run on the canvas updates the corresponding Patch List row (and vice versa).
-  - **Two-Tier Cable Readiness:** Simple events without a patch list or stage plot keep using lightweight count-based readiness (`solveEventReadiness`); once routed signal or power runs exist on an event, exact run-level verification supersedes raw cable counts for those categories so cables are never double-counted.
-  - **Advancing Packet (`@media print`):** Multi-page advancing packet with Stage Plot(s) + Power Circuit Schedule + Input/Output Patch List(s).
-  - Optional speaker-position sync with `.wss-project.json` (`WebSpeakerSim`).
+- **Zero-Dep Interactive SVG Canvas:** Zoom, snap-to-grid, pointer-capture drag & keyboard arrow-key nudging, toggleable layers (`Stage`, `Signal`, `AC Power`, `Festival Base`), inline legend, `ft`/`m` display toggle, and crisp deterministic SVG export.
+- **Create or Import & Annotate:** Dimensioned stage + Audience/FOH layout, or raster/vector floorplan underlay (`PNG`/`JPG`/`WebP`/`SVG`) with 2-point scale calibration, plus **Place from Patch List** tray and one-click **Sync WSS Speakers**.
+- **3D Verticality & Live Cable Verification:** Accounts for endpoint elevations (`elevationFt`, auto-suggested from stand type) and mid-run vertical detours (`verticalExtraFt`) + slack, matching `ours` runs against event cable inventory with selection halo and `Horiz + Vert + Slack = Total` inspector breakdown.
+- **First-Class AC Power Budgeting:** Labeled venue power drops, power strips/PDUs, `powerCON` link-thru, and multi-tap stage stringers with 80% continuous amber warnings, 100% breaker/strip overloads, outlet & connector checks, and Two-Tier Cable Readiness (`power-ac`) integration.
+- **Unified Advancing Packet (`@media print`):** Configurable print modal combining Stage Plot vector SVG + AC Power Circuit Schedule + Input/Output Patch Sheet & Festival Changeover Matrix, verified end-to-end by **CUJ-14**.
 
 ---
 

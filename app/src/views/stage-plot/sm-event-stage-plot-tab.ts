@@ -11,7 +11,6 @@
 import {
   computeTwoPointUnderlaySize,
   createEmptyStagePlot,
-  JSON_SCHEMA_VERSION,
   renderStagePlotSvg,
   resolveEffectiveStagePlot,
   type EventInputPatch,
@@ -42,6 +41,9 @@ import {
   movePlotItem,
   placePatchDeviceNode,
   placePatchInputNode,
+  updatePlotDrop,
+  updatePlotNode,
+  updatePlotRun,
 } from './sm-stage-plot-mutations.js';
 import { renderStagePlotPowerPanel } from './sm-stage-plot-power-panel.js';
 import { renderStagePlotToolbar } from './sm-stage-plot-toolbar.js';
@@ -316,8 +318,15 @@ export class SmEventStagePlotTab extends LitElement {
           this.dispatchEvent(
             new CustomEvent('sm-select-act', { detail: { actId }, bubbles: true, composed: true }),
           ),
-        onToggleUnit: () =>
-          this.updateDraft((p) => ({ ...p, displayUnit: p.displayUnit === 'ft' ? 'm' : 'ft' })),
+        onToggleUnit: () => {
+          if (!this.draftPlot) return;
+          const nextUnit = this.draftPlot.displayUnit === 'ft' ? 'm' : 'ft';
+          if (this.canEdit) {
+            this.updateDraft((p) => ({ ...p, displayUnit: nextUnit }));
+          } else {
+            this.draftPlot = { ...this.draftPlot, displayUnit: nextUnit };
+          }
+        },
         onZoomChange: (z) => (this.zoom = z),
         onToggleLayer: (layer, checked) => {
           if (layer === 'stage') this.showStage = checked;
@@ -330,10 +339,6 @@ export class SmEventStagePlotTab extends LitElement {
         onImportWss: () => void this.handleImportWss(),
         onSave: () => void this.handleSave(),
         onExportSvg: () => this.handleExportSvg(),
-        onPrintAdvancing: () =>
-          this.dispatchEvent(
-            new CustomEvent('sm-open-advancing-print', { bubbles: true, composed: true }),
-          ),
       })}
 
       <div class="workspace">
@@ -446,6 +451,7 @@ export class SmEventStagePlotTab extends LitElement {
             (p) => p.actId === activeAct.id,
           )}
           ?canEdit=${this.canEdit}
+          @sm-select=${(e: CustomEvent<StagePlotSelection>) => (this.selection = e.detail)}
           @sm-add-node=${(e: CustomEvent<{ kind: StagePlotNodeKind; label: string }>) => {
             if (!this.draftPlot) return;
             const res = addGenericStageNode(this.draftPlot, e.detail.kind, e.detail.label);
@@ -484,35 +490,17 @@ export class SmEventStagePlotTab extends LitElement {
             this.routeMode = e.detail;
           }}
           @sm-update-node=${(e: CustomEvent<{ id: string; patch: Partial<StagePlotNode> }>) =>
-            this.updateDraft((p) => ({
-              ...p,
-              nodes: {
-                schemaVersion: JSON_SCHEMA_VERSION,
-                items: p.nodes.items.map((n) =>
-                  n.id === e.detail.id ? { ...n, ...e.detail.patch } : n,
-                ),
-              },
-            }))}
+            this.updateDraft((p) =>
+              updatePlotNode(p, this.getEffectivePlot(), e.detail.id, e.detail.patch),
+            )}
           @sm-update-drop=${(e: CustomEvent<{ id: string; patch: Partial<StagePowerDrop> }>) =>
-            this.updateDraft((p) => ({
-              ...p,
-              powerDrops: {
-                schemaVersion: JSON_SCHEMA_VERSION,
-                items: p.powerDrops.items.map((d) =>
-                  d.id === e.detail.id ? { ...d, ...e.detail.patch } : d,
-                ),
-              },
-            }))}
+            this.updateDraft((p) =>
+              updatePlotDrop(p, this.getEffectivePlot(), e.detail.id, e.detail.patch),
+            )}
           @sm-update-run=${(e: CustomEvent<{ id: string; patch: Partial<StageCableRun> }>) =>
-            this.updateDraft((p) => ({
-              ...p,
-              cableRuns: {
-                schemaVersion: JSON_SCHEMA_VERSION,
-                items: p.cableRuns.items.map((r) =>
-                  r.id === e.detail.id ? { ...r, ...e.detail.patch } : r,
-                ),
-              },
-            }))}
+            this.updateDraft((p) =>
+              updatePlotRun(p, this.getEffectivePlot(), e.detail.id, e.detail.patch),
+            )}
           @sm-delete-item=${(
             e: CustomEvent<{ kind: 'node' | 'power_drop' | 'run'; id: string }>,
           ) => {
@@ -526,6 +514,7 @@ export class SmEventStagePlotTab extends LitElement {
         actId: activeAct.id,
         circuits: this.stagePlotsData?.verification.circuits ?? [],
         issues: this.stagePlotsData?.verification.issues ?? [],
+        connectorTypes: this.state.connectorTypes,
       })}
     `;
   }

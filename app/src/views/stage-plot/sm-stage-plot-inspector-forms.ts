@@ -27,7 +27,17 @@ export function renderDropEditorForm(props: {
   const connOpts = acConns.length > 0 ? acConns : connectorTypes;
   return html`
     <div class="inspector-section">
-      <h3>Venue Power Drop</h3>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem">
+        <h3>Venue Power Drop</h3>
+        <button
+          type="button"
+          class="btn btn-sm"
+          aria-label="Back to palette"
+          @click=${() => emit('sm-select', null)}
+        >
+          ✕
+        </button>
+      </div>
       <div class="field-sm">
         <label for="sp-d-label">Drop Label</label>
         <input
@@ -154,7 +164,7 @@ export function renderDropEditorForm(props: {
                 </button>
                 <button
                   type="button"
-                  class="btn btn-sm"
+                  class="btn btn-sm btn-danger-outline"
                   @click=${() => emit('sm-delete-item', { kind: 'power_drop', id: drop.id })}
                 >
                   Delete
@@ -165,6 +175,24 @@ export function renderDropEditorForm(props: {
       }
     </div>
   `;
+}
+
+function formatMatchStatus(ver: StagePlotCableRunVerification): string {
+  const m = ver.matchResult;
+  if (!m) return '';
+  if (m.matchedModelName) return m.matchedModelName;
+  switch (m.status) {
+    case 'too_short':
+      return m.longestAvailableFt != null
+        ? `Too short (max ${m.longestAvailableFt} ft)`
+        : 'Too short';
+    case 'missing':
+      return 'No matching cable';
+    case 'oversized_warning':
+      return 'Oversized cable';
+    default:
+      return 'Matched';
+  }
 }
 
 /** Renders the Signal / AC Power Cable Run inspector section. */
@@ -181,16 +209,28 @@ export function renderRunEditorForm(props: {
   const cables = models.filter((m) => Boolean(m.specs.interconnect));
   return html`
     <div class="inspector-section">
-      <h3>${run.kind === 'power' ? 'AC Power Cable Run' : 'Signal Cable Run'}</h3>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem">
+        <h3>${run.kind === 'power' ? 'AC Power Cable Run' : 'Signal Cable Run'}</h3>
+        <button
+          type="button"
+          class="btn btn-sm"
+          aria-label="Back to palette"
+          @click=${() => emit('sm-select', null)}
+        >
+          ✕
+        </button>
+      </div>
       ${
         ver
           ? html`
               <div class="breakdown-box">
                 <div>
                   <strong>Total: ${ver.length.roundedUpFt} ft</strong>
-                  (${ver.length.horizontalFt} horiz +
-                  ${ver.length.verticalEndpointFt + ver.length.verticalExtraFt} vert +
-                  ${ver.length.slackFt} slack)
+                  <span style="white-space:nowrap">
+                    (${ver.length.horizontalFt.toFixed(1)}h +
+                    ${(ver.length.verticalEndpointFt + ver.length.verticalExtraFt).toFixed(1)}v +
+                    ${ver.length.slackFt.toFixed(1)}s)
+                  </span>
                 </div>
                 ${
                   ver.builtInCordLengthFt != null
@@ -199,8 +239,16 @@ export function renderRunEditorForm(props: {
                       ? html`<div>
                           Match:
                           <strong
-                            >${ver.matchResult.matchedModelName ?? ver.matchResult.status}</strong
+                            style="color:${
+                              ver.status === 'error'
+                                ? 'light-dark(#b91c1c, #fca5a5)'
+                                : ver.status === 'warning'
+                                  ? 'light-dark(#b45309, #fcd34d)'
+                                  : 'light-dark(#15803d, #86efac)'
+                            }"
                           >
+                            ${formatMatchStatus(ver)}
+                          </strong>
                         </div>`
                       : html`<div>Excluded from inventory (${run.cordOwner} cord)</div>`
                 }
@@ -291,10 +339,10 @@ export function renderRunEditorForm(props: {
                 patch: { cordOwner: (e.target as HTMLSelectElement).value as StageCableCordOwner },
               })}
           >
-            <option value="ours">Ours (verify stock)</option>
-            <option value="built_in">Built-in cord</option>
-            <option value="venue">Venue provided</option>
-            <option value="artist">Artist provided</option>
+            <option value="ours">Ours</option>
+            <option value="built_in">Built-in</option>
+            <option value="venue">Venue</option>
+            <option value="artist">Artist</option>
           </select>
         </div>
       </div>
@@ -350,7 +398,7 @@ export function renderRunEditorForm(props: {
               <div style="display:flex;gap:0.4rem;margin-top:0.2rem">
                 <button
                   type="button"
-                  class="btn btn-sm"
+                  class="btn btn-sm btn-danger-outline"
                   @click=${() => emit('sm-delete-item', { kind: 'run', id: run.id })}
                 >
                   Delete Run

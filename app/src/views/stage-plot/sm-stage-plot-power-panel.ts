@@ -6,7 +6,12 @@
  * electrical/cable validation alerts panel.
  */
 
-import type { PowerCircuitSummary, StagePlotValidationIssue } from '@stagemanifest/core';
+import {
+  DEFAULT_CONNECTOR_TYPES,
+  type ConnectorTypeRecord,
+  type PowerCircuitSummary,
+  type StagePlotValidationIssue,
+} from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
 
 /** Renders the Power Circuit Schedule table and live validation issues for the active act. */
@@ -14,18 +19,27 @@ export function renderStagePlotPowerPanel(props: {
   readonly actId: string;
   readonly circuits: readonly PowerCircuitSummary[];
   readonly issues: readonly StagePlotValidationIssue[];
+  readonly connectorTypes?: readonly ConnectorTypeRecord[];
 }): TemplateResult {
   const actCircuits = props.circuits.filter((c) => c.actId === props.actId);
-  const actIssues = props.issues.filter((i) => i.actId === props.actId);
+  const actIssues = props.issues
+    .filter((i) => i.actId === props.actId)
+    .sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'error' ? -1 : 1));
   const errorCount = actIssues.filter((i) => i.severity === 'error').length;
   const warnCount = actIssues.filter((i) => i.severity === 'warning').length;
+  const connLabelById = new Map(
+    (props.connectorTypes?.length ? props.connectorTypes : DEFAULT_CONNECTOR_TYPES).map((c) => [
+      c.id,
+      c.label.replace(/\s*\((Male|Female)\)$/i, ''),
+    ]),
+  );
 
   return html`
     <section class="power-panel" aria-label="Power Circuit Schedule and Verification">
       <div
         style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap"
       >
-        <h3 style="margin:0;font-size:0.95rem">AC Power Circuit Schedule &amp; Verification</h3>
+        <h3 style="margin:0;font-size:0.95rem">AC Power Schedule &amp; Cable Verification</h3>
         <div style="display:flex;gap:0.4rem;flex-wrap:wrap">
           <span class="badge tabular"
             >${actCircuits.length} circuit${actCircuits.length === 1 ? '' : 's'}</span
@@ -89,7 +103,7 @@ export function renderStagePlotPowerPanel(props: {
                         <td class="tabular">
                           ${c.directUsedOutlets} / ${c.outletCount}
                           <span style="font-size:0.75rem;color:var(--sm-text-muted)">
-                            (${c.connectorType})
+                            (${connLabelById.get(c.connectorType) ?? c.connectorType})
                           </span>
                         </td>
                         <td class="tabular">

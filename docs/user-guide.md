@@ -80,3 +80,14 @@ Open any event (`/events/:id`) to view the full event date/time window (in the c
 - **Settings (`/settings`):** Persisted Light/Dark/System theme and unified **Measurement Units** (`Imperial (lb, ft)` / `Metric (kg, m)`), **Change Password** (both `admin` and `crew`), and scoped/expiring admin Bearer API tokens with humanized scope pills, **Full Admin** caution banner, `Expired` status badges, one-click **Copy** / **Dismiss**, and confirmed **Revoke**.
 
 ![Insurance and Valuation Dashboard](images/valuation.png)
+
+## 9. Interactive 2D Stage Plots, AC Power Budgeting & Advancing Packets
+
+Open any event and switch to the **Stage Plot** tab (`/events/:id` → `Stage Plot`) to lay out stage positions, route signal and AC power cables, and verify electrical loads:
+
+1. **Multi-Act & Festival Base Plots:** Each act (including `Festival Base`) has its own 2D stage plot. Act plots automatically inherit the `Festival Base` house PA, FOH, venue power drops, and cable runs, which you can toggle on/off or override per act.
+2. **Stage Nodes & "Place from Patch List":** Place individual mics/DIs, speakers, mixers/stageboxes, power strips/PDUs, or grouped stage stations/risers (e.g., `Drums Riser`, `Mains Tree (Ch 1–2)`). Drag nodes with snap-to-grid or nudge them with keyboard arrow keys (`Shift + Arrow` for larger steps).
+3. **3D Verticality & Live Patch List Sync:** Every node supports an **Elevation (ft)** (auto-suggested from stand type when placed from the Patch List), and every cable run supports a **Vertical Detour (ft)** (e.g., going up and over a doorway or truss) plus `%` and fixed-foot slack. Saving a Stage Plot automatically syncs rounded-up 3D lengths back to linked Patch List rows and patch device trunks.
+4. **Venue Power Drops, Strips & Multi-Tap Stringers:** Place labeled Venue Power Drops (`voltage`, `breakerAmps`, `connectorType`, `outletCount`) and route AC power trees through power strips/PDUs (`ports` or `interconnect.endB`), `powerCON` link-thru outputs, or multi-tap stage stringers (`midTaps` in the cable editor). The **AC Power Schedule & Cable Verification** panel flags 80% continuous amber warnings, 100% breaker/strip overloads, wall/strip outlet overflows, connector mismatches, and cable length shortfalls (respecting built-in/venue/artist cords).
+5. **Floorplan Underlays & `.wss-project.json` Sync:** Upload a venue floorplan (`PNG`, `JPG`, `WebP`, `SVG`) and click **Calibrate Scale** to set a 2-point real-world span, or click **Sync WSS Speakers** to import speaker `(x, y)` coordinates and elevations from an attached `.wss-project.json`.
+6. **Export SVG & Print Advancing Packet:** Click **Export SVG** for a standalone vector diagram, **Print Stage Plot** for a quick plot + power sheet, or **Advancing Packet** in the event header to combine Stage Plot + AC Power Circuit Schedule + Input/Output Patch Sheet & Festival Changeover Matrix into one printable document.

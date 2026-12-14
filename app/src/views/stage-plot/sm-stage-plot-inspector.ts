@@ -63,7 +63,17 @@ export class SmStagePlotInspector extends LitElement {
       <div class="inspector-section">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem">
           <h3>Stage Node</h3>
-          ${isInherited ? html`<span class="badge">Base layer</span>` : ''}
+          <div style="display:flex;align-items:center;gap:0.3rem">
+            ${isInherited ? html`<span class="badge">Base layer</span>` : ''}
+            <button
+              type="button"
+              class="btn btn-sm"
+              aria-label="Back to palette"
+              @click=${() => this.emit('sm-select', null)}
+            >
+              ✕
+            </button>
+          </div>
         </div>
         <div class="field-sm">
           <label for="sp-n-label">Label</label>
@@ -241,7 +251,7 @@ export class SmStagePlotInspector extends LitElement {
                   </button>
                   <button
                     type="button"
-                    class="btn btn-sm"
+                    class="btn btn-sm btn-danger-outline"
                     @click=${() => this.emit('sm-delete-item', { kind: 'node', id: node.id })}
                   >
                     ${isInherited ? 'Hide on Act' : 'Delete'}
@@ -305,12 +315,24 @@ export class SmStagePlotInspector extends LitElement {
         unplacedDevs.length > 0 || unplacedInputs.length > 0
           ? html`
               <div class="inspector-section">
-                <h3>Place from Patch List</h3>
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <h3>Place from Patch List</h3>
+                  <span class="badge tabular">${unplacedDevs.length + unplacedInputs.length}</span>
+                </div>
                 <div class="tray-list">
-                  ${unplacedDevs.map(
-                    (d) => html`
+                  ${unplacedDevs.map((d) => {
+                    const roleLabel =
+                      d.role === 'mixer'
+                        ? 'Mixer'
+                        : d.role === 'stagebox'
+                          ? 'Stagebox'
+                          : 'Subsnake';
+                    const showRole = !d.label.toLowerCase().includes(roleLabel.toLowerCase());
+                    return html`
                       <div class="tray-item">
-                        <span><strong>${d.label}</strong> (${d.role})</span>
+                        <span>
+                          <strong>${d.label}</strong>${showRole ? ` · ${roleLabel}` : ''}
+                        </span>
                         <button
                           type="button"
                           class="btn btn-sm"
@@ -320,8 +342,8 @@ export class SmStagePlotInspector extends LitElement {
                           Place
                         </button>
                       </div>
-                    `,
-                  )}
+                    `;
+                  })}
                   ${unplacedInputs.map(
                     (p) => html`
                       <div class="tray-item">

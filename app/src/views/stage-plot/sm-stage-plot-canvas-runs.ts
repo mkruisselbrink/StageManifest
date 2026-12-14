@@ -1,9 +1,11 @@
 // Copyright (C) 2026 StageManifest Contributors
 // SPDX-License-Identifier: MIT
 
-/** Pure SVG render helper for routed signal/power polylines and stringer tap markers. */
+/** Pure SVG render helpers for routed signal/power polylines, top-layer pill labels, and sibling keyboard-accessible stringer taps. */
 
 import {
+  computePolylineHorizontalFt,
+  interpolatePolylineAtDistance,
   resolveEndpointPosition,
   type StageCableRun,
   type StagePlotCableRunVerification,
@@ -14,8 +16,8 @@ import {
 import { svg, type SVGTemplateResult } from 'lit';
 import type { StagePlotSelection } from './sm-stage-plot-canvas.js';
 
-/** Renders routed signal & AC power polylines + clickable multi-tap stringer markers. */
-export function renderCanvasCableRuns(props: {
+/** Props shared by cable run stroke & label renderers. */
+export interface CanvasCableRunsProps {
   readonly runs: readonly StageCableRun[];
   readonly nodesById: ReadonlyMap<string, StagePlotNode>;
   readonly dropsById: ReadonlyMap<string, StagePowerDrop>;
@@ -29,7 +31,21 @@ export function renderCanvasCableRuns(props: {
   readonly sy: (yFt: number) => number;
   readonly onSelectRun: (runId: string) => void;
   readonly onStartTapRoute: (runId: string, tapIndex: number, label: string) => void;
-}): readonly (SVGTemplateResult | string)[] {
+}
+
+function runStrokeColor(
+  run: StageCableRun,
+  ver: StagePlotCableRunVerification | undefined,
+): string {
+  if (ver?.status === 'error') return 'light-dark(#dc2626, #f87171)';
+  if (ver?.status === 'warning') return 'light-dark(#d97706, #fbbf24)';
+  return run.kind === 'power' ? 'light-dark(#ea580c, #fb923c)' : 'light-dark(#2563eb, #60a5fa)';
+}
+
+/** Renders routed signal & AC power polyline strokes + sibling keyboard-accessible stringer tap dots. */
+export function renderCanvasCableRunStrokes(
+  props: CanvasCableRunsProps,
+): readonly (SVGTemplateResult | string)[] {
   const {
     runs,
     nodesById,
@@ -46,26 +62,135 @@ export function renderCanvasCableRuns(props: {
     onStartTapRoute,
   } = props;
 
+  const elements: (SVGTemplateResult | string)[] = [];
+
+  for (const run of runs) {
+    if (run.kind === 'signal' && !showSignal) continue;
+    if (run.kind === 'power' && !showPower) continue;
+    const start = resolveEndpointPosition(run.fromEndpoint, nodesById, dropsById, tapPosByKey);
+    const end = resolveEndpointPosition(run.toEndpoint, nodesById, dropsById, tapPosByKey);
+    if (!start || !end) continue;
+    const pts = [start, ...run.waypoints, end].map((p) => `${sx(p.xFt)},${sy(p.yFt)}`).join(' ');
+    const ver = verByRunId.get(run.id);
+    const isSelected = selection?.kind === 'run' && selection.id === run.id;
+    const stroke = runStrokeColor(run, ver);
+    const lenTag = ver ? ` (${ver.length.roundedUpFt} ft)` : '';
+    const kindText = run.kind === 'power' ? 'AC power run' : 'Signal run';
+
+    elements.push(svg`
+      <g
+        style="cursor:pointer"
+        tabindex="0"
+        role="button"
+        aria-label="${run.label || kindText}${lenTag}"
+        @click=${(e: MouseEvent) => {
+          e.stopPropagation();
+          onSelectRun(run.id);
+        }}
+        @keydown=${(e: KeyboardEvent) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onSelectRun(run.id);
+          }
+        }}
+      >
+        <polyline points=${pts} fill="none" stroke="transparent" stroke-width="14" />
+        ${
+          isSelected
+            ? svg`<polyline points=${pts} fill="none" stroke="light-dark(#2563eb, #60a5fa)" stroke-width="8" stroke-opacity="0.32" stroke-linecap="round" stroke-linejoin="round" />`
+            : ''
+        }
+        <polyline
+          points=${pts}
+          fill="none"
+          stroke=${stroke}
+          stroke-width=${isSelected ? 3.2 : 2.2}
+          stroke-dasharray=${run.kind === 'power' ? '7 3' : ''}
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </g>
+    `);
+
+    // Render stringer tap buttons as siblings (never nested inside the run button)
+    for (const tap of ver?.taps ?? []) {
+      elements.push(svg`
+        <circle
+          cx=${sx(tap.xFt)}
+          cy=${sy(tap.yFt)}
+          r="5"
+          tabindex="0"
+          role="button"
+          aria-label="${run.label || 'Stringer'} tap at ${tap.offsetFt} ft (${tap.usedOutlets} of ${tap.outletCount} outlets used)"
+          fill="light-dark(#fff7ed, #431407)"
+          stroke="light-dark(#ea580c, #fb923c)"
+          stroke-width="1.8"
+          style="cursor:crosshair"
+          @click=${(e: MouseEvent) => {
+            e.stopPropagation();
+            if (!canEdit) return;
+            onStartTapRoute(run.id, tap.tapIndex, `${run.label || 'Stringer'} @ ${tap.offsetFt}ft`);
+          }}
+          @keydown=${(e: KeyboardEvent) => {
+            if (!canEdit) return;
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              e.stopPropagation();
+              onStartTapRoute(
+                run.id,
+                tap.tapIndex,
+                `${run.label || 'Stringer'} @ ${tap.offsetFt}ft`,
+              );
+            }
+          }}
+        >
+          <title>Tap @ ${tap.offsetFt}ft (${tap.usedOutlets}/${tap.outletCount} outlets) — click to route power</title>
+        </circle>
+      `);
+    }
+  }
+
+  return elements;
+}
+
+/** Renders cable run labels inside crisp rounded pills in a dedicated top SVG layer at the true polyline midpoint. */
+export function renderCanvasCableRunLabels(
+  props: CanvasCableRunsProps,
+): readonly (SVGTemplateResult | string)[] {
+  const {
+    runs,
+    nodesById,
+    dropsById,
+    tapPosByKey,
+    verByRunId,
+    selection,
+    showSignal,
+    showPower,
+    sx,
+    sy,
+    onSelectRun,
+  } = props;
+
   return runs.map((run) => {
     if (run.kind === 'signal' && !showSignal) return '';
     if (run.kind === 'power' && !showPower) return '';
     const start = resolveEndpointPosition(run.fromEndpoint, nodesById, dropsById, tapPosByKey);
     const end = resolveEndpointPosition(run.toEndpoint, nodesById, dropsById, tapPosByKey);
     if (!start || !end) return '';
-    const pts = [start, ...run.waypoints, end].map((p) => `${sx(p.xFt)},${sy(p.yFt)}`).join(' ');
+    const polyPts: StagePointFt[] = [start, ...run.waypoints, end];
+    const mid = interpolatePolylineAtDistance(polyPts, computePolylineHorizontalFt(polyPts) / 2);
     const ver = verByRunId.get(run.id);
     const isSelected = selection?.kind === 'run' && selection.id === run.id;
-    const stroke =
-      ver?.status === 'error'
-        ? '#dc2626'
-        : ver?.status === 'warning'
-          ? '#d97706'
-          : run.kind === 'power'
-            ? '#ea580c'
-            : '#2563eb';
-    const midX = sx((start.xFt + end.xFt) / 2);
-    const midY = sy((start.yFt + end.yFt) / 2) - 5;
+    const stroke = runStrokeColor(run, ver);
     const lenTag = ver ? `${ver.length.roundedUpFt}ft` : '';
+    const label = [run.label, lenTag].filter(Boolean).join(' · ');
+    if (!label) return '';
+
+    const cx = sx(mid.xFt);
+    const cy = sy(mid.yFt) - 6;
+    const pillW = Math.round(label.length * 5.6 + 12);
+    const pillH = 15;
+
     return svg`
       <g
         style="cursor:pointer"
@@ -74,49 +199,26 @@ export function renderCanvasCableRuns(props: {
           onSelectRun(run.id);
         }}
       >
-        <polyline points=${pts} fill="none" stroke="transparent" stroke-width="12" />
-        <polyline
-          points=${pts}
-          fill="none"
-          stroke=${stroke}
-          stroke-width=${isSelected ? 3.5 : 2.2}
-          stroke-dasharray=${run.kind === 'power' ? '7 3' : ''}
-          stroke-linecap="round"
-          stroke-linejoin="round"
+        <rect
+          x=${cx - pillW / 2}
+          y=${cy - pillH + 3}
+          width=${pillW}
+          height=${pillH}
+          rx="4"
+          fill="light-dark(#ffffff, #0f172a)"
+          stroke=${isSelected ? 'light-dark(#2563eb, #60a5fa)' : stroke}
+          stroke-width=${isSelected ? 1.8 : 0.9}
         />
-        ${
-          run.label || lenTag
-            ? svg`
-                <text x=${midX} y=${midY} text-anchor="middle" font-size="9.5" font-weight="700" fill=${stroke}>
-                  ${[run.label, lenTag].filter(Boolean).join(' · ')}
-                </text>
-              `
-            : ''
-        }
-        ${(ver?.taps ?? []).map(
-          (tap) => svg`
-            <circle
-              cx=${sx(tap.xFt)}
-              cy=${sy(tap.yFt)}
-              r="5"
-              fill="light-dark(#fff7ed, #431407)"
-              stroke="#ea580c"
-              stroke-width="1.8"
-              style="cursor:crosshair"
-              @click=${(e: MouseEvent) => {
-                e.stopPropagation();
-                if (!canEdit) return;
-                onStartTapRoute(
-                  run.id,
-                  tap.tapIndex,
-                  `${run.label || 'Stringer'} @ ${tap.offsetFt}ft`,
-                );
-              }}
-            >
-              <title>Tap @ ${tap.offsetFt}ft (${tap.usedOutlets}/${tap.outletCount} outlets) — click to route power</title>
-            </circle>
-          `,
-        )}
+        <text
+          x=${cx}
+          y=${cy - 1}
+          text-anchor="middle"
+          font-size="8.8"
+          font-weight="700"
+          fill=${stroke}
+        >
+          ${label}
+        </text>
       </g>
     `;
   });

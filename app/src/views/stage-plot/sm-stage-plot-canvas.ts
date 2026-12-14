@@ -13,12 +13,21 @@ import {
   type EffectiveStagePlot,
   type StageCableRunStartEndpoint,
   type StagePlotCableRunVerification,
-  type StagePlotNodeKind,
   type StagePointFt,
 } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement, svg } from 'lit';
-import { renderCanvasCableRuns } from './sm-stage-plot-canvas-runs.js';
+import {
+  humanNodeKind,
+  nodeColors,
+  renderCanvasBanners,
+  renderCanvasLegend,
+  renderStageOrientationLabels,
+} from './sm-stage-plot-canvas-nodes.js';
+import {
+  renderCanvasCableRunLabels,
+  renderCanvasCableRunStrokes,
+} from './sm-stage-plot-canvas-runs.js';
 import { stagePlotStyles } from './sm-stage-plot.css.js';
 
 export type StagePlotSelection =
@@ -31,23 +40,6 @@ export interface StagePlotRouteMode {
   readonly kind: 'signal' | 'power';
   readonly from: StageCableRunStartEndpoint;
   readonly label: string;
-}
-
-function nodeColors(kind: StagePlotNodeKind): { fill: string; stroke: string } {
-  switch (kind) {
-    case 'station':
-      return { fill: 'light-dark(#eef2ff, #1e1b4b)', stroke: 'light-dark(#4f46e5, #818cf8)' };
-    case 'input':
-      return { fill: 'light-dark(#ecfeff, #083344)', stroke: 'light-dark(#0891b2, #22d3ee)' };
-    case 'speaker':
-      return { fill: 'light-dark(#f5f3ff, #2e1065)', stroke: 'light-dark(#7c3aed, #a78bfa)' };
-    case 'device':
-      return { fill: 'light-dark(#fef3c7, #451a03)', stroke: 'light-dark(#d97706, #fbbf24)' };
-    case 'power_distro':
-      return { fill: 'light-dark(#fef2f2, #450a0a)', stroke: 'light-dark(#dc2626, #f87171)' };
-    default:
-      return { fill: 'light-dark(#f1f5f9, #1e293b)', stroke: 'light-dark(#64748b, #94a3b8)' };
-  }
 }
 
 /** Interactive SVG stage canvas (`<sm-stage-plot-canvas>`). */
@@ -197,6 +189,15 @@ export class SmStagePlotCanvas extends LitElement {
     xFt: number,
     yFt: number,
   ): void {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (this.routeMode && kind === 'node') {
+        this.emitCompleteRoute(id);
+      } else {
+        this.emitSelect({ kind, id });
+      }
+      return;
+    }
     if (!this.canEdit) return;
     const step = e.shiftKey ? 2 : 0.5;
     let dx = 0;
@@ -262,6 +263,33 @@ export class SmStagePlotCanvas extends LitElement {
       }
     }
 
+    const runProps = {
+      runs: visibleRuns,
+      nodesById,
+      dropsById,
+      tapPosByKey,
+      verByRunId,
+      selection: this.selection,
+      showSignal: this.showSignal,
+      showPower: this.showPower,
+      canEdit: this.canEdit,
+      sx,
+      sy,
+      onSelectRun: (runId: string) => this.emitSelect({ kind: 'run', id: runId }),
+      onStartTapRoute: (runId: string, tapIndex: number, label: string) => {
+        this.dispatchEvent(
+          new CustomEvent('sm-start-tap-route', {
+            detail: { runId, tapIndex, label },
+            bubbles: true,
+            composed: true,
+          }),
+        );
+      },
+    };
+    const svgStyle =
+      this.zoom === 1
+        ? `width:100%;max-width:${wPx}px;height:auto;max-height:660px`
+        : `width:${Math.round(wPx * this.zoom)}px;height:${Math.round(hPx * this.zoom)}px`;
     const gridLines: unknown[] = [];
     if (eff.plot.gridSizeFt > 0) {
       for (let x = eff.plot.gridSizeFt; x < eff.plot.widthFt; x += eff.plot.gridSizeFt) {
@@ -278,64 +306,44 @@ export class SmStagePlotCanvas extends LitElement {
 
     return html`
       <div class="canvas-shell">
-        ${
-          this.routeMode
-            ? html`
-                <div class="mode-banner">
-                  <span>
-                    Routing
-                    <strong>${this.routeMode.kind === 'power' ? 'AC Power' : 'Signal'}</strong> from
-                    <strong>${this.routeMode.label}</strong> — click a destination stage node.
-                  </span>
-                  <button
-                    type="button"
-                    class="btn btn-sm"
-                    @click=${() =>
-                      this.dispatchEvent(
-                        new CustomEvent('sm-cancel-route', { bubbles: true, composed: true }),
-                      )}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              `
-            : ''
-        }
-        ${
-          this.calibrating
-            ? html`
-                <div class="mode-banner">
-                  <span>
-                    2-Point Scale Calibration:
-                    ${
-                      this.calibP1
-                        ? 'Click the second reference point on the floorplan.'
-                        : 'Click the first reference point on the floorplan.'
-                    }
-                  </span>
-                  <button
-                    type="button"
-                    class="btn btn-sm"
-                    @click=${() => {
-                      this.calibP1 = null;
-                      this.dispatchEvent(
-                        new CustomEvent('sm-cancel-calibrate', { bubbles: true, composed: true }),
-                      );
-                    }}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              `
-            : ''
-        }
+        ${renderCanvasBanners({
+          routeMode: this.routeMode,
+          calibrating: this.calibrating,
+          hasCalibP1: Boolean(this.calibP1),
+          onCancelRoute: () =>
+            this.dispatchEvent(
+              new CustomEvent('sm-cancel-route', { bubbles: true, composed: true }),
+            ),
+          onCancelCalibrate: () => {
+            this.calibP1 = null;
+            this.dispatchEvent(
+              new CustomEvent('sm-cancel-calibrate', { bubbles: true, composed: true }),
+            );
+          },
+        })}
 
-        <div class="svg-viewport">
+        <div
+          class="svg-viewport"
+          @keydown=${(e: KeyboardEvent) => {
+            if (e.key !== 'Escape') return;
+            this.emitSelect(null);
+            if (this.routeMode) {
+              this.dispatchEvent(
+                new CustomEvent('sm-cancel-route', { bubbles: true, composed: true }),
+              );
+            }
+            if (this.calibrating) {
+              this.calibP1 = null;
+              this.dispatchEvent(
+                new CustomEvent('sm-cancel-calibrate', { bubbles: true, composed: true }),
+              );
+            }
+          }}
+        >
           <svg
             viewBox="0 0 ${wPx} ${hPx}"
-            width=${Math.round(wPx * this.zoom)}
-            height=${Math.round(hPx * this.zoom)}
-            role="img"
+            style=${svgStyle}
+            role="group"
             aria-label="Interactive 2D Stage Plot Canvas"
             @click=${(e: MouseEvent) => this.handleSvgClick(e)}
           >
@@ -391,61 +399,15 @@ export class SmStagePlotCanvas extends LitElement {
                 : ''
             }
             ${gridLines}
-
-            <text
-              x=${sx(eff.plot.widthFt / 2)}
-              y=${this.pad - 12}
-              text-anchor="middle"
-              font-size="11"
-              font-weight="700"
-              fill="light-dark(#334155, #cbd5e1)"
-            >
-              UPSTAGE — ${formatStageDistance(eff.plot.widthFt, eff.plot.displayUnit)} ×
-              ${formatStageDistance(eff.plot.depthFt, eff.plot.displayUnit)}
-            </text>
-            <text
-              x=${this.pad + 8}
-              y=${sy(eff.plot.depthFt) - 8}
-              font-size="10"
-              font-weight="600"
-              fill="light-dark(#64748b, #94a3b8)"
-            >
-              STAGE LEFT
-            </text>
-            <text
-              x=${sx(eff.plot.widthFt) - 8}
-              y=${sy(eff.plot.depthFt) - 8}
-              text-anchor="end"
-              font-size="10"
-              font-weight="600"
-              fill="light-dark(#64748b, #94a3b8)"
-            >
-              STAGE RIGHT
-            </text>
-
-            ${renderCanvasCableRuns({
-              runs: visibleRuns,
-              nodesById,
-              dropsById,
-              tapPosByKey,
-              verByRunId,
-              selection: this.selection,
-              showSignal: this.showSignal,
-              showPower: this.showPower,
-              canEdit: this.canEdit,
+            ${renderStageOrientationLabels({
+              widthFt: eff.plot.widthFt,
+              depthFt: eff.plot.depthFt,
+              displayUnit: eff.plot.displayUnit,
+              pad: this.pad,
               sx,
               sy,
-              onSelectRun: (runId) => this.emitSelect({ kind: 'run', id: runId }),
-              onStartTapRoute: (runId, tapIndex, label) => {
-                this.dispatchEvent(
-                  new CustomEvent('sm-start-tap-route', {
-                    detail: { runId, tapIndex, label },
-                    bubbles: true,
-                    composed: true,
-                  }),
-                );
-              },
             })}
+            ${renderCanvasCableRunStrokes(runProps)}
             ${
               this.showPower
                 ? visibleDrops.map((drop) => {
@@ -453,12 +415,15 @@ export class SmStagePlotCanvas extends LitElement {
                     const cy = sy(drop.yFt);
                     const isSel =
                       this.selection?.kind === 'power_drop' && this.selection.id === drop.id;
+                    const dropText = drop.label.includes(`${drop.breakerAmps}A`)
+                      ? drop.label
+                      : `${drop.label} (${drop.breakerAmps}A)`;
                     return svg`
                     <g
                       class="stage-node ${this.draggingId === drop.id ? 'dragging' : ''}"
                       tabindex="0"
                       role="button"
-                      aria-label="${drop.label} venue power drop (${drop.breakerAmps}A)"
+                      aria-label="${dropText} venue power drop${this.canEdit ? ' — press Enter to select or arrow keys to move' : ''}"
                       @pointerdown=${(e: PointerEvent) =>
                         this.handlePointerDownItem(e, 'power_drop', drop.id, drop.xFt, drop.yFt)}
                       @pointermove=${(e: PointerEvent) => this.handlePointerMoveItem(e)}
@@ -475,8 +440,18 @@ export class SmStagePlotCanvas extends LitElement {
                         stroke-width=${isSel ? 3 : 2}
                       />
                       <text x=${cx} y=${cy + 4} text-anchor="middle" font-size="11" font-weight="700" fill="#dc2626">⚡</text>
-                      <text x=${cx} y=${cy + 24} text-anchor="middle" font-size="9.5" font-weight="700" fill="light-dark(#991b1b, #fca5a5)">
-                        ${drop.label} (${drop.breakerAmps}A)
+                      <text
+                        x=${cx}
+                        y=${cy + 24}
+                        text-anchor="middle"
+                        font-size="9.5"
+                        font-weight="700"
+                        fill="light-dark(#991b1b, #fca5a5)"
+                        stroke="light-dark(#ffffff, #0b1220)"
+                        stroke-width="3"
+                        paint-order="stroke"
+                      >
+                        ${dropText}
                       </text>
                     </g>
                   `;
@@ -488,7 +463,11 @@ export class SmStagePlotCanvas extends LitElement {
                 ? visibleNodes.map((node) => {
                     const cx = sx(node.xFt);
                     const cy = sy(node.yFt);
-                    const nw = Math.max(30, node.widthFt * this.scale);
+                    const nw = Math.max(
+                      30,
+                      node.widthFt * this.scale,
+                      node.label.length * 6.6 + 18,
+                    );
                     const nh = Math.max(22, node.depthFt * this.scale);
                     const col = nodeColors(node.kind);
                     const isSel = this.selection?.kind === 'node' && this.selection.id === node.id;
@@ -499,7 +478,7 @@ export class SmStagePlotCanvas extends LitElement {
                       transform="translate(${cx},${cy}) rotate(${node.rotationDeg})"
                       tabindex="0"
                       role="button"
-                      aria-label="${node.label} (${node.kind}) — use arrow keys to nudge"
+                      aria-label="${node.label} (${humanNodeKind(node.kind)})${this.canEdit ? ' — press Enter to select or arrow keys to nudge' : ''}"
                       @pointerdown=${(e: PointerEvent) =>
                         this.handlePointerDownItem(e, 'node', node.id, node.xFt, node.yFt)}
                       @pointermove=${(e: PointerEvent) => this.handlePointerMoveItem(e)}
@@ -519,7 +498,7 @@ export class SmStagePlotCanvas extends LitElement {
                       </text>
                       ${
                         node.elevationFt > 0
-                          ? svg`<text x="0" y=${nh / 2 + 11} text-anchor="middle" font-size="8.5" fill="light-dark(#475569, #94a3b8)">↑${node.elevationFt}ft</text>`
+                          ? svg`<text x="0" y=${nh / 2 + 11} text-anchor="middle" font-size="9" fill="light-dark(#475569, #cbd5e1)" stroke="light-dark(#ffffff, #0b1220)" stroke-width="3" paint-order="stroke">↑${node.elevationFt}ft</text>`
                           : ''
                       }
                     </g>
@@ -527,8 +506,10 @@ export class SmStagePlotCanvas extends LitElement {
                   })
                 : ''
             }
+            ${renderCanvasCableRunLabels(runProps)}
           </svg>
         </div>
+        ${renderCanvasLegend()}
       </div>
     `;
   }

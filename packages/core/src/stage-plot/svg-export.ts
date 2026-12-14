@@ -6,7 +6,12 @@
  * Used for standalone SVG downloads and crisp `@media print` Advancing Packets.
  */
 
-import { formatStageDistance, resolveEndpointPosition } from './geometry.js';
+import {
+  computePolylineHorizontalFt,
+  formatStageDistance,
+  interpolatePolylineAtDistance,
+  resolveEndpointPosition,
+} from './geometry.js';
 import type {
   EffectiveStagePlot,
   StagePlotCableRunVerification,
@@ -141,14 +146,16 @@ export function renderStagePlotSvg(
     `<text x="${pad + stageW - 8}" y="${pad + stageH - 8}" text-anchor="end" font-size="10" fill="#64748b" font-weight="600">STAGE RIGHT</text>`,
   );
 
-  // Cable runs
+  // Cable runs (strokes first, labels collected for top layer)
+  const runLabelSvg: string[] = [];
   for (const run of effective.cableRuns) {
     if (run.kind === 'signal' && !showSignal) continue;
     if (run.kind === 'power' && !showPower) continue;
     const start = resolveEndpointPosition(run.fromEndpoint, nodesById, dropsById, tapPosByKey);
     const end = resolveEndpointPosition(run.toEndpoint, nodesById, dropsById, tapPosByKey);
     if (!start || !end) continue;
-    const pts = [start, ...run.waypoints, end].map((p) => `${sx(p.xFt)},${sy(p.yFt)}`).join(' ');
+    const polyPts: StagePointFt[] = [start, ...run.waypoints, end];
+    const pts = polyPts.map((p) => `${sx(p.xFt)},${sy(p.yFt)}`).join(' ');
     const ver = runVerById.get(run.id);
     const stroke =
       ver?.status === 'error'
@@ -162,13 +169,16 @@ export function renderStagePlotSvg(
     lines.push(
       `<polyline points="${pts}" fill="none" stroke="${stroke}" stroke-width="2.2"${dash} stroke-linecap="round" stroke-linejoin="round" />`,
     );
-    const midX = sx((start.xFt + end.xFt) / 2);
-    const midY = sy((start.yFt + end.yFt) / 2) - 4;
+    const midPt = interpolatePolylineAtDistance(polyPts, computePolylineHorizontalFt(polyPts) / 2);
+    const midX = sx(midPt.xFt);
+    const midY = sy(midPt.yFt) - 6;
     const lenLabel = ver ? `${ver.length.roundedUpFt}ft` : '';
     const text = [run.label, lenLabel].filter(Boolean).join(' · ');
     if (text) {
-      lines.push(
-        `<text x="${midX}" y="${midY}" text-anchor="middle" font-size="9" font-weight="600" fill="${stroke}">${esc(text)}</text>`,
+      const pillW = Math.round(text.length * 5.6 + 12);
+      const pillH = 15;
+      runLabelSvg.push(
+        `<g><rect x="${(midX - pillW / 2).toFixed(1)}" y="${(midY - pillH + 3).toFixed(1)}" width="${pillW}" height="${pillH}" rx="4" fill="#ffffff" stroke="${stroke}" stroke-width="0.9" /><text x="${midX}" y="${midY - 1}" text-anchor="middle" font-size="8.8" font-weight="700" fill="${stroke}">${esc(text)}</text></g>`,
       );
     }
     if (ver) {
@@ -185,6 +195,9 @@ export function renderStagePlotSvg(
     for (const drop of effective.powerDrops) {
       const cx = sx(drop.xFt);
       const cy = sy(drop.yFt);
+      const dropText = drop.label.includes(`${drop.breakerAmps}A`)
+        ? drop.label
+        : `${drop.label} (${drop.breakerAmps}A)`;
       lines.push(
         `<polygon points="${cx},${cy - 11} ${cx + 11},${cy} ${cx},${cy + 11} ${cx - 11},${cy}" fill="#fff7ed" stroke="#dc2626" stroke-width="2" />`,
       );
@@ -192,7 +205,7 @@ export function renderStagePlotSvg(
         `<text x="${cx}" y="${cy + 3.5}" text-anchor="middle" font-size="10" font-weight="700" fill="#dc2626">⚡</text>`,
       );
       lines.push(
-        `<text x="${cx}" y="${cy + 23}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#991b1b">${esc(drop.label)} (${drop.breakerAmps}A)</text>`,
+        `<text x="${cx}" y="${cy + 23}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#991b1b" stroke="#ffffff" stroke-width="3" paint-order="stroke">${esc(dropText)}</text>`,
       );
     }
   }
@@ -202,8 +215,8 @@ export function renderStagePlotSvg(
     for (const node of effective.nodes) {
       const cx = sx(node.xFt);
       const cy = sy(node.yFt);
-      const nw = Math.max(24, node.widthFt * scale);
-      const nh = Math.max(20, node.depthFt * scale);
+      const nw = Math.max(30, node.widthFt * scale, node.label.length * 6.5 + 18);
+      const nh = Math.max(22, node.depthFt * scale);
       const fill = node.color || nodeFill(node.kind);
       const stroke = nodeStroke(node.kind);
       const dash = node.origin === 'inherited_base' ? ' stroke-dasharray="4 2"' : '';
@@ -222,12 +235,15 @@ export function renderStagePlotSvg(
       );
       if (node.elevationFt > 0) {
         lines.push(
-          `<text x="0" y="${nh / 2 + 11}" text-anchor="middle" font-size="8.5" fill="#475569">↑${node.elevationFt}ft</text>`,
+          `<text x="0" y="${nh / 2 + 11}" text-anchor="middle" font-size="8.5" fill="#475569" stroke="#ffffff" stroke-width="3" paint-order="stroke">↑${node.elevationFt}ft</text>`,
         );
       }
       lines.push(`</g>`);
     }
   }
+
+  // Top layer: cable run labels with crisp halos so they are never covered by boxes
+  lines.push(...runLabelSvg);
 
   lines.push(`</svg>`);
   return lines.join('\n');

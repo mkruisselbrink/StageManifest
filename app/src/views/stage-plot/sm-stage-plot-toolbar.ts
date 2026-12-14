@@ -31,7 +31,6 @@ export function renderStagePlotToolbar(p: {
   readonly onImportWss: () => void;
   readonly onSave: () => void;
   readonly onExportSvg: () => void;
-  readonly onPrintAdvancing: () => void;
 }): TemplateResult {
   return html`
     <div class="toolbar">
@@ -42,7 +41,7 @@ export function renderStagePlotToolbar(p: {
         <select
           id="sp-act"
           class="input"
-          style="width:auto;min-width:150px"
+          style="width:auto;min-width:150px;padding:0.28rem 1.65rem 0.28rem 0.5rem;font-size:0.82rem;height:30px"
           .value=${p.activeAct.id}
           @change=${(e: Event) => p.onSelectAct((e.target as HTMLSelectElement).value)}
         >
@@ -150,21 +149,24 @@ export function renderStagePlotToolbar(p: {
                 <button type="button" class="btn btn-sm" @click=${p.onImportWss}>
                   Sync WSS Speakers
                 </button>
-                <button
-                  type="button"
-                  class="btn btn-sm btn-primary"
-                  ?disabled=${p.saving || !p.dirty}
-                  @click=${p.onSave}
-                >
-                  ${p.saving ? 'Saving…' : p.dirty ? 'Save Stage Plot' : 'Saved'}
-                </button>
               `
             : ''
         }
         <button type="button" class="btn btn-sm" @click=${p.onExportSvg}>Export SVG</button>
-        <button type="button" class="btn btn-sm" @click=${p.onPrintAdvancing}>
-          Print Advancing Packet
-        </button>
+        ${
+          p.canEdit
+            ? p.dirty
+              ? html`<button
+                  type="button"
+                  class="btn btn-sm btn-primary"
+                  ?disabled=${p.saving}
+                  @click=${p.onSave}
+                >
+                  ${p.saving ? 'Saving…' : 'Save Stage Plot'}
+                </button>`
+              : html`<span class="badge">✓ Saved</span>`
+            : ''
+        }
       </div>
     </div>
   `;

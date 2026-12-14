@@ -74,10 +74,11 @@ export const stagePlotStyles = css`
   }
   .svg-viewport {
     width: 100%;
-    height: 540px;
+    height: auto;
+    max-height: 680px;
     overflow: auto;
     background: light-dark(#f1f5f9, #0f172a);
-    touch-action: none;
+    touch-action: pan-x pan-y;
     user-select: none;
     -webkit-user-select: none;
   }
@@ -87,6 +88,7 @@ export const stagePlotStyles = css`
   }
   .stage-node {
     cursor: grab;
+    touch-action: none;
   }
   .stage-node.dragging {
     cursor: grabbing;
@@ -146,6 +148,17 @@ export const stagePlotStyles = css`
     border: 1px solid var(--sm-border);
     background: var(--sm-surface);
     min-width: 0;
+  }
+  .field-sm select {
+    padding-right: 1.65rem;
+    text-overflow: ellipsis;
+  }
+  .btn-danger-outline {
+    color: light-dark(#b91c1c, #fca5a5);
+    border-color: light-dark(#fca5a5, #7f1d1d);
+  }
+  .btn-danger-outline:hover {
+    background: light-dark(#fef2f2, #3b1219);
   }
   .tray-list {
     display: flex;
@@ -211,6 +224,7 @@ export const stagePlotStyles = css`
     margin-right: 0.4rem;
   }
   .load-fill {
+    display: block;
     height: 100%;
     border-radius: 999px;
   }

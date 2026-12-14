@@ -284,3 +284,87 @@ export function deletePlotItem(
     },
   };
 }
+
+/** Updates a node (materializing an inherited `festival_base` node into the act draft if needed). */
+export function updatePlotNode(
+  plot: EventStagePlot,
+  effective: EffectiveStagePlot | null,
+  id: string,
+  patch: Partial<StagePlotNode>,
+): EventStagePlot {
+  const exists = plot.nodes.items.some((n) => n.id === id);
+  if (!exists) {
+    const base = effective?.nodes.find((n) => n.id === id);
+    if (!base) return plot;
+    return {
+      ...plot,
+      nodes: {
+        schemaVersion: JSON_SCHEMA_VERSION,
+        items: [...plot.nodes.items, { ...base, ...patch }],
+      },
+    };
+  }
+  return {
+    ...plot,
+    nodes: {
+      schemaVersion: JSON_SCHEMA_VERSION,
+      items: plot.nodes.items.map((n) => (n.id === id ? { ...n, ...patch } : n)),
+    },
+  };
+}
+
+/** Updates a venue power drop (materializing an inherited `festival_base` drop into the act draft if needed). */
+export function updatePlotDrop(
+  plot: EventStagePlot,
+  effective: EffectiveStagePlot | null,
+  id: string,
+  patch: Partial<StagePowerDrop>,
+): EventStagePlot {
+  const exists = plot.powerDrops.items.some((d) => d.id === id);
+  if (!exists) {
+    const base = effective?.powerDrops.find((d) => d.id === id);
+    if (!base) return plot;
+    return {
+      ...plot,
+      powerDrops: {
+        schemaVersion: JSON_SCHEMA_VERSION,
+        items: [...plot.powerDrops.items, { ...base, ...patch }],
+      },
+    };
+  }
+  return {
+    ...plot,
+    powerDrops: {
+      schemaVersion: JSON_SCHEMA_VERSION,
+      items: plot.powerDrops.items.map((d) => (d.id === id ? { ...d, ...patch } : d)),
+    },
+  };
+}
+
+/** Updates a cable run (materializing an inherited `festival_base` run into the act draft if needed). */
+export function updatePlotRun(
+  plot: EventStagePlot,
+  effective: EffectiveStagePlot | null,
+  id: string,
+  patch: Partial<StageCableRun>,
+): EventStagePlot {
+  const exists = plot.cableRuns.items.some((r) => r.id === id);
+  if (!exists) {
+    const base = effective?.cableRuns.find((r) => r.id === id);
+    if (!base) return plot;
+    return {
+      ...plot,
+      cableRuns: {
+        schemaVersion: JSON_SCHEMA_VERSION,
+        items: [...plot.cableRuns.items, { ...base, ...patch }],
+      },
+    };
+  }
+  return {
+    ...plot,
+    cableRuns: {
+      schemaVersion: JSON_SCHEMA_VERSION,
+      items: plot.cableRuns.items.map((r) => (r.id === id ? { ...r, ...patch } : r)),
+    },
+  };
+}
