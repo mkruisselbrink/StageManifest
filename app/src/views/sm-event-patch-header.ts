@@ -17,6 +17,12 @@ import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import { eventPatchStyles } from './sm-event-patch-tab.css.js';
 
+function formatPatchDeviceRole(role: EventPatchDeviceRole): string {
+  if (role === 'mixer') return 'Mixer';
+  if (role === 'stagebox') return 'Stagebox';
+  return 'Subsnake';
+}
+
 /** Act switcher, Named Patch Devices strip, and Validation banner (`<sm-event-patch-header>`). */
 export class SmEventPatchHeader extends LitElement {
   public static override styles = [baseControlStyles, eventPatchStyles];
@@ -334,7 +340,7 @@ export class SmEventPatchHeader extends LitElement {
                         <div class="device-chip">
                           <div class="device-chip-head">
                             <strong>${dev.label}</strong>
-                            <span class="badge">${dev.role}</span>
+                            <span class="badge">${formatPatchDeviceRole(dev.role)}</span>
                           </div>
                           ${showModelSub ? html`<div class="device-chip-meta">${mod.name}</div>` : ''}
                           ${
@@ -384,7 +390,7 @@ export class SmEventPatchHeader extends LitElement {
                         @click=${() =>
                           this.emit('sm-quick-import-device', { model, role: suggestedRole })}
                       >
-                        + ${model.name} (${suggestedRole})
+                        + ${model.name} (${formatPatchDeviceRole(suggestedRole)})
                       </button>
                     `,
                   )}

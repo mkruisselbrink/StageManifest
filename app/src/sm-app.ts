@@ -144,11 +144,6 @@ export class SmApp extends LitElement {
         s.units.find(
           (u) =>
             (u.serial && u.serial.toLowerCase() === q) || (u.name && u.name.toLowerCase() === q),
-        ) ??
-        s.units.find(
-          (u) =>
-            (u.serial && u.serial.toLowerCase().includes(q)) ||
-            (u.name && u.name.toLowerCase().includes(q)),
         );
       if (unit) {
         navigateTo(`/u/${encodeURIComponent(unit.assetTag)}`);
@@ -371,7 +366,13 @@ export class SmApp extends LitElement {
                     this.applyTheme(isDark ? 'light' : 'dark');
                   }}
                 >
-                  ${s.theme === 'dark' ? '☀ Light' : '☾ Dark'}
+                  ${
+                    s.theme === 'dark' ||
+                    (s.theme === 'system' &&
+                      window.matchMedia('(prefers-color-scheme: dark)').matches)
+                      ? '☀ Light'
+                      : '☾ Dark'
+                  }
                 </button>
                 <button type="button" class="btn btn-sm" @click=${() => void this.handleLogout()}>
                   Sign out
@@ -483,7 +484,13 @@ export class SmApp extends LitElement {
                     this.applyTheme(isDark ? 'light' : 'dark');
                   }}
                 >
-                  ${s.theme === 'dark' ? '☀ Light' : '☾ Dark'}
+                  ${
+                    s.theme === 'dark' ||
+                    (s.theme === 'system' &&
+                      window.matchMedia('(prefers-color-scheme: dark)').matches)
+                      ? '☀ Light'
+                      : '☾ Dark'
+                  }
                 </button>
                 <button
                   type="button"

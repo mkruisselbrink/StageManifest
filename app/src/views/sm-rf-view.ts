@@ -21,6 +21,30 @@ function formatFamilyName(group: RfBandGroup): string {
 }
 
 const rfCss = css`
+  @media (min-width: 641px) {
+    .rf-table {
+      table-layout: fixed;
+      width: 100%;
+    }
+    .rf-table th:nth-child(1) {
+      width: 10%;
+    }
+    .rf-table th:nth-child(2) {
+      width: 24%;
+    }
+    .rf-table th:nth-child(3) {
+      width: 14%;
+    }
+    .rf-table th:nth-child(4) {
+      width: 22%;
+    }
+    .rf-table th:nth-child(5) {
+      width: 14%;
+    }
+    .rf-table th:nth-child(6) {
+      width: 16%;
+    }
+  }
   @media (max-width: 640px) {
     .rf-table thead {
       display: none;

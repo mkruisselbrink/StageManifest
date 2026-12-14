@@ -285,6 +285,10 @@ export function restoreSuppressedBaseItem(plot: EventStagePlot, id: string): Eve
   };
 }
 
+function sameWaypoints(a: readonly StagePointFt[], b: readonly StagePointFt[]): boolean {
+  return a.length === b.length && a.every((pt, i) => pt.xFt === b[i]!.xFt && pt.yFt === b[i]!.yFt);
+}
+
 /** Updates, inserts, or removes a waypoint on a cable run (materializing an act override if needed). */
 export function mutateRunWaypoints(
   plot: EventStagePlot,
@@ -292,25 +296,27 @@ export function mutateRunWaypoints(
   runId: string,
   updater: (waypoints: readonly StagePointFt[]) => readonly StagePointFt[],
 ): EventStagePlot {
-  const exists = plot.cableRuns.items.some((r) => r.id === runId);
-  if (!exists) {
+  const existing = plot.cableRuns.items.find((r) => r.id === runId);
+  if (!existing) {
     const base = effective?.cableRuns.find((r) => r.id === runId);
     if (!base) return plot;
+    const nextWp = updater(base.waypoints);
+    if (sameWaypoints(base.waypoints, nextWp)) return plot;
     return {
       ...plot,
       cableRuns: {
         schemaVersion: JSON_SCHEMA_VERSION,
-        items: [...plot.cableRuns.items, { ...base, waypoints: updater(base.waypoints) }],
+        items: [...plot.cableRuns.items, { ...base, waypoints: nextWp }],
       },
     };
   }
+  const nextWp = updater(existing.waypoints);
+  if (sameWaypoints(existing.waypoints, nextWp)) return plot;
   return {
     ...plot,
     cableRuns: {
       schemaVersion: JSON_SCHEMA_VERSION,
-      items: plot.cableRuns.items.map((r) =>
-        r.id === runId ? { ...r, waypoints: updater(r.waypoints) } : r,
-      ),
+      items: plot.cableRuns.items.map((r) => (r.id === runId ? { ...r, waypoints: nextWp } : r)),
     },
   };
 }

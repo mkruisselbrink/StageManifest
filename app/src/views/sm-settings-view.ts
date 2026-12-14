@@ -139,7 +139,6 @@ export class SmSettingsView extends LitElement {
       this.newTokenName = '';
       this.newTokenExpiresDate = '';
       await this.loadTokens();
-      this.emitToast('API token minted — copy it now.', 'success');
     } catch (err) {
       this.emitToast(err instanceof Error ? err.message : 'Failed to mint token', 'error');
     } finally {

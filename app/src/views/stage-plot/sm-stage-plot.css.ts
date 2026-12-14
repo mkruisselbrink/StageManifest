@@ -165,7 +165,7 @@ export const stagePlotStyles = css`
     display: flex;
     flex-direction: column;
     gap: 0.3rem;
-    max-height: 170px;
+    max-height: 260px;
     overflow-y: auto;
   }
   .tray-item {

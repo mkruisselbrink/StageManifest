@@ -30,9 +30,9 @@ export const settingsStyles = css`
     color: var(--sm-text-muted);
   }
   .scope-grid {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem 0.85rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 0.4rem 0.75rem;
     font-size: 0.84rem;
   }
   .scope-grid label {

@@ -56,7 +56,10 @@ export interface StagePlotWorkspaceHost {
   readonly patchDevices: readonly EventPatchDevice[];
   readonly effInputs: readonly EventInputPatch[];
   readonly effOutputs: readonly EventOutputPatch[];
-  readonly updateDraft: (mutator: (p: EventStagePlot) => EventStagePlot) => void;
+  readonly updateDraft: (
+    mutator: (p: EventStagePlot) => EventStagePlot,
+    coalesceKey?: string,
+  ) => void;
   readonly setSelection: (sel: StagePlotSelection) => void;
   readonly setRouteMode: (mode: StagePlotRouteMode | null) => void;
   readonly setZoom: (z: number) => void;
@@ -76,14 +79,19 @@ export function createWorkspaceHandlers(h: StagePlotWorkspaceHost) {
     onZoomChange: h.setZoom,
     onSelect: h.setSelection,
     onMoveItem: (d: { kind: 'node' | 'power_drop'; id: string; xFt: number; yFt: number }) =>
-      h.updateDraft((p) => movePlotItem(p, h.getEffective(), d.kind, d.id, d.xFt, d.yFt)),
+      h.updateDraft(
+        (p) => movePlotItem(p, h.getEffective(), d.kind, d.id, d.xFt, d.yFt),
+        `move:${d.kind}:${d.id}`,
+      ),
     onInsertWaypoint: (d: { runId: string; pt: StagePointFt }) =>
       h.updateDraft((p) => mutateRunWaypoints(p, h.getEffective(), d.runId, (w) => [...w, d.pt])),
     onMoveWaypoint: (d: { runId: string; index: number; pt: StagePointFt }) =>
-      h.updateDraft((p) =>
-        mutateRunWaypoints(p, h.getEffective(), d.runId, (w) =>
-          w.map((pt, i) => (i === d.index ? d.pt : pt)),
-        ),
+      h.updateDraft(
+        (p) =>
+          mutateRunWaypoints(p, h.getEffective(), d.runId, (w) =>
+            w.map((pt, i) => (i === d.index ? d.pt : pt)),
+          ),
+        `wp:${d.runId}:${d.index}`,
       ),
     onRemoveWaypoint: (d: { runId: string; index: number }) =>
       h.updateDraft((p) =>
@@ -133,11 +141,11 @@ export function createWorkspaceHandlers(h: StagePlotWorkspaceHost) {
       h.setSelection({ kind: 'power_drop', id: res.id });
     },
     onPlacePatchDevice: (d: EventPatchDevice) =>
-      h.getDraft() && h.updateDraft((p) => placePatchDeviceNode(p, d).plot),
+      h.getDraft() && h.updateDraft((p) => placePatchDeviceNode(p, d, p.nodes.items.length).plot),
     onPlacePatchInput: (d: EventInputPatch) =>
       h.getDraft() && h.updateDraft((p) => placePatchInputNode(p, d).plot),
     onPlacePatchOutput: (d: EventOutputPatch) =>
-      h.getDraft() && h.updateDraft((p) => placePatchOutputNode(p, d).plot),
+      h.getDraft() && h.updateDraft((p) => placePatchOutputNode(p, d, p.nodes.items.length).plot),
     onPlaceAllPatch: () => {
       const draft = h.getDraft();
       const eff = h.getEffective();

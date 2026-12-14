@@ -112,6 +112,8 @@ export class SmEventStagePlotTab extends LitElement {
   private undoStack: EventStagePlot[] = [];
   private redoStack: EventStagePlot[] = [];
   private loadedActKey = '';
+  private lastCoalesceKey = '';
+  private lastCoalesceAt = 0;
 
   private readonly onBeforeUnload = (e: BeforeUnloadEvent): void => {
     if (!this.dirty) return;
@@ -121,6 +123,11 @@ export class SmEventStagePlotTab extends LitElement {
 
   private readonly onWindowKeydown = (e: KeyboardEvent): void => {
     if (!this.canEdit || !this.draftPlot) return;
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      if (this.dirty && !this.saving) void this.handleSave();
+      return;
+    }
     const tag = (e.composedPath()[0] as HTMLElement | undefined)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
@@ -160,7 +167,9 @@ export class SmEventStagePlotTab extends LitElement {
 
   protected override willUpdate(changed: Map<string, unknown>): void {
     const acts = this.stagePlotsData?.acts ?? this.patchSheet?.acts ?? [];
-    const activeActId = this.selectedActId || acts[0]?.id || '';
+    const activeActId = acts.some((a) => a.id === this.selectedActId)
+      ? this.selectedActId
+      : (acts[0]?.id ?? '');
     const key = `${this.eventId}:${activeActId}:${this.stagePlotsData?.plots.length ?? 0}`;
     if (
       activeActId &&
@@ -209,12 +218,21 @@ export class SmEventStagePlotTab extends LitElement {
     return resolveEffectiveStagePlot(act, this.draftPlot, this.getBasePlot());
   }
 
-  private updateDraft(mutator: (p: EventStagePlot) => EventStagePlot): void {
+  private updateDraft(mutator: (p: EventStagePlot) => EventStagePlot, coalesceKey?: string): void {
     if (!this.draftPlot) return;
     const prev = this.draftPlot;
     const next = mutator(prev);
     if (next === prev) return;
-    this.undoStack = [...this.undoStack.slice(-(MAX_UNDO - 1)), prev];
+    const now = Date.now();
+    const shouldCoalesce =
+      Boolean(coalesceKey) &&
+      coalesceKey === this.lastCoalesceKey &&
+      now - this.lastCoalesceAt < 800;
+    if (!shouldCoalesce) {
+      this.undoStack = [...this.undoStack.slice(-(MAX_UNDO - 1)), prev];
+    }
+    this.lastCoalesceKey = coalesceKey ?? '';
+    this.lastCoalesceAt = now;
     this.redoStack = [];
     this.draftPlot = next;
     this.dirty = true;
@@ -225,6 +243,7 @@ export class SmEventStagePlotTab extends LitElement {
     const prev = this.undoStack[this.undoStack.length - 1]!;
     this.undoStack = this.undoStack.slice(0, -1);
     this.redoStack = [...this.redoStack, this.draftPlot];
+    this.lastCoalesceKey = '';
     this.draftPlot = prev;
     this.dirty = true;
   }
@@ -234,6 +253,7 @@ export class SmEventStagePlotTab extends LitElement {
     const next = this.redoStack[this.redoStack.length - 1]!;
     this.redoStack = this.redoStack.slice(0, -1);
     this.undoStack = [...this.undoStack, this.draftPlot];
+    this.lastCoalesceKey = '';
     this.draftPlot = next;
     this.dirty = true;
   }
@@ -401,6 +421,16 @@ export class SmEventStagePlotTab extends LitElement {
           }),
       })}
       ${
+        activeAct.actKind === 'festival_base'
+          ? html`<div
+              style="margin-bottom:0.55rem;padding:0.5rem 0.75rem;border-radius:var(--sm-radius-sm);font-size:0.84rem;background:color-mix(in srgb,var(--sm-ok) 10%,var(--sm-surface));border:1px solid color-mix(in srgb,var(--sm-ok) 45%,var(--sm-border))"
+            >
+              <strong>★ ${this.canEdit ? 'Editing' : 'Viewing'} Festival House Base</strong> —
+              placements, drops, and runs here are inherited by all non-base acts.
+            </div>`
+          : ''
+      }
+      ${
         this.pendingCalib
           ? renderCalibrationDistanceBar({
               displayUnit: this.draftPlot.displayUnit,
@@ -441,7 +471,7 @@ export class SmEventStagePlotTab extends LitElement {
           patchDevices: this.patchSheet?.devices ?? [],
           effInputs,
           effOutputs,
-          updateDraft: (fn) => this.updateDraft(fn),
+          updateDraft: (fn, key) => this.updateDraft(fn, key),
           setSelection: (sel) => (this.selection = sel),
           setRouteMode: (rm) => (this.routeMode = rm),
           setZoom: (z) => (this.zoom = z),
@@ -485,7 +515,7 @@ export class SmEventStagePlotTab extends LitElement {
         heading="Unsaved Stage Plot Changes"
         message="You have unsaved Stage Plot edits. Discard them and switch acts?"
         confirm-label="Discard & Switch"
-        variant="danger"
+        danger
         @sm-cancel=${() => (this.pendingActId = null)}
         @sm-confirm=${() => {
           const next = this.pendingActId;

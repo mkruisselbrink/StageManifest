@@ -148,7 +148,7 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await snap('cuj03-model-ports-editor');
   await portPanel.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.getByRole('button', { name: 'Save Specs & Rules' }).first().click();
-  await page.getByRole('button', { name: 'Edit Model' }).waitFor();
+  await page.getByRole('button', { name: 'Edit Specs & Ports' }).waitFor();
 
   // Onboard first serialized unit via Add Unit modal (verifying default Main Warehouse & next tag)
   await page.getByRole('button', { name: '+ Add Unit' }).first().click();
@@ -167,9 +167,9 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.getByRole('heading', { name: 'Add Serialized Unit' }).waitFor({ state: 'hidden' });
   await expect(page.getByRole('button', { name: 'Units (1)' })).toBeVisible();
 
-  // Verify destructive Archive / Delete Model confirmation dialog
-  await page.getByRole('button', { name: 'Archive / Delete' }).click();
-  await page.getByRole('heading', { name: /Archive or Delete Model/i }).waitFor();
+  // Verify destructive Archive Model confirmation dialog (model has 1 unit -> Archive)
+  await page.getByRole('button', { name: 'Archive Model' }).click();
+  await page.getByRole('heading', { name: /Archive Model/i }).waitFor();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
 
   // CUJ-3b & CUJ-4a: Add Cable smart defaults + auto-name, then Cable Read-Only -> Interconnect Editor -> Post-Save
@@ -203,6 +203,7 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   ).toHaveCount(0);
   await cableModalSignals.press('Escape');
   await addModal.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await addModal.getByRole('button', { name: 'Discard', exact: true }).click();
 
   await page.getByText('Little Bro 6x2 30ft Snake', { exact: true }).click();
   await page.getByRole('heading', { name: 'Little Bro 6x2 30ft Snake' }).waitFor();
@@ -211,7 +212,7 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await snap('cuj03-model-readonly');
 
   await page.getByRole('button', { name: 'AV Specs & Readiness' }).click();
-  await page.getByRole('button', { name: 'Edit Model' }).click();
+  await page.getByRole('button', { name: 'Edit Interconnect' }).click();
   // Verify cable models hide redundant Physical I/O Ports and use compact connector-filtered Signal Types token combobox
   await expect(page.getByRole('heading', { name: 'Physical I/O Ports' })).toHaveCount(0);
   await expect(page.getByText('Advanced: Manual Pack Readiness Overrides')).toBeVisible();
@@ -229,7 +230,7 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.getByLabel('Coiled cable').check();
   await snap('cuj04-interconnect-editor');
   await page.getByRole('button', { name: 'Save Specs & Rules' }).first().click();
-  await page.getByRole('button', { name: 'Edit Model' }).waitFor();
+  await page.getByRole('button', { name: 'Edit Interconnect' }).waitFor();
   await page.getByRole('button', { name: 'Overview', exact: true }).click();
   await expect(page.getByText(/30 ft coiled/)).toBeVisible();
   await snap('cuj04-interconnect-saved');
@@ -240,12 +241,12 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
     .click();
   await page.getByText('EV Everse 8 Powered Speaker', { exact: true }).click();
   await page.getByRole('heading', { name: 'EV Everse 8 Powered Speaker' }).waitFor();
-  await page.getByRole('button', { name: 'Edit Model' }).click();
+  await page.getByRole('button', { name: 'Edit Overview' }).click();
   await expect(page.locator('#md-track')).toBeDisabled();
   await page.locator('#md-notes').fill('Battery-powered portable PA speaker with Bluetooth.');
   await snap('cuj03-model-edit-overview');
   await page.getByRole('button', { name: 'Save Changes' }).click();
-  await page.getByRole('button', { name: 'Edit Model' }).waitFor();
+  await page.getByRole('button', { name: 'Edit Overview' }).waitFor();
   await expect(page.getByText('Battery-powered portable PA speaker with Bluetooth.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Units (2)' }).click();

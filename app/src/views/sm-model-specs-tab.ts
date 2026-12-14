@@ -82,6 +82,7 @@ export class SmModelSpecsTab extends LitElement {
         (!this.editing && changed.has('model')))
     ) {
       this.loadedModelId = this.model.id;
+      this.showAcRatings = false;
       this.draftSpecs = { ...this.model.specs };
       this.draftCustom = { ...(this.model.specs.custom ?? {}) };
       this.draftInterconnect = this.model.specs.interconnect;

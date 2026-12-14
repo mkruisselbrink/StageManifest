@@ -28,6 +28,9 @@ export class SmAdvancingPacketModal extends LitElement {
   public selectedActId = '';
 
   protected override render() {
+    const resolvedActId = this.acts.some((a) => a.id === this.selectedActId)
+      ? this.selectedActId
+      : (this.acts[0]?.id ?? '');
     return html`
       <sm-modal
         heading="Print Advancing Packet"
@@ -44,7 +47,7 @@ export class SmAdvancingPacketModal extends LitElement {
                     <select
                       id="adv-act-select"
                       class="select"
-                      .value=${this.selectedActId || this.acts[0]?.id || ''}
+                      .value=${resolvedActId}
                       @change=${(e: Event) =>
                         (this.selectedActId = (e.target as HTMLSelectElement).value)}
                     >
@@ -53,10 +56,7 @@ export class SmAdvancingPacketModal extends LitElement {
                           a.actKind === 'festival_base'
                             ? `★ ${a.name}${/\bbase\b/i.test(a.name) ? '' : ' (Base)'}`
                             : a.name;
-                        return html`<option
-                          value=${a.id}
-                          ?selected=${a.id === (this.selectedActId || this.acts[0]?.id)}
-                        >
+                        return html`<option value=${a.id} ?selected=${a.id === resolvedActId}>
                           ${label}
                         </option>`;
                       })}
@@ -114,7 +114,7 @@ export class SmAdvancingPacketModal extends LitElement {
                   includePlot: this.includePlot,
                   includePower: this.includePower,
                   includePatch: this.includePatch,
-                  actId: this.selectedActId || this.acts[0]?.id || '',
+                  actId: resolvedActId,
                 },
                 bubbles: true,
                 composed: true,

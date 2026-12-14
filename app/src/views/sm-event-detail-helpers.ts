@@ -9,16 +9,12 @@
 import type { EventPatchSheetPayload, ItemModel, StageEvent } from '@stagemanifest/core';
 import type {
   AppStateSnapshot,
+  AppStateStore,
   EventDetailResponse,
   EventStagePlotsResponse,
 } from '@stagemanifest/state';
 import { html, type TemplateResult } from 'lit';
-import {
-  eventStatusBadgeClass,
-  formatDateRange,
-  formatEventKind,
-  formatEventStatus,
-} from '../formatters.js';
+import { formatDateRange, formatEventKind } from '../formatters.js';
 
 /** Props and callbacks required to render the Event Detail header and workspace tablist. */
 export interface EventDetailHeaderProps {
@@ -30,6 +26,7 @@ export interface EventDetailHeaderProps {
   readonly canEditPlan: boolean;
   readonly offlineMode: boolean;
   readonly isPinned: boolean;
+  readonly isCompactMobile?: boolean;
   readonly printDisabled?: boolean;
   readonly onBack: () => void;
   readonly onEdit: () => void;
@@ -125,9 +122,6 @@ export function renderEventDetailHeader(p: EventDetailHeaderProps): TemplateResu
         <div
           style="display:flex;gap:0.5rem;align-items:center;margin-top:0.3rem;flex-wrap:wrap;font-size:0.88rem"
         >
-          <span class="badge ${eventStatusBadgeClass(event.status)}"
-            >${formatEventStatus(event.status)}</span
-          >
           <span class="badge">${formatEventKind(event.eventKind)}</span>
           <span class="tabular" style="color:var(--sm-text-muted)">
             ${formatDateRange(event.startAt, event.endAt, p.instanceTimezone)}
@@ -159,7 +153,7 @@ export function renderEventDetailHeader(p: EventDetailHeaderProps): TemplateResu
         ${
           p.isAdmin
             ? html`
-                <button type="button" class="btn btn-primary btn-sm" @click=${p.onEdit}>
+                <button type="button" class="btn btn-sm" @click=${p.onEdit}>
                   ${p.isClosed ? 'Edit Notes' : 'Edit Event'}
                 </button>
               `
@@ -179,11 +173,22 @@ export function renderEventDetailHeader(p: EventDetailHeaderProps): TemplateResu
                 : 'Print Pack Sheet'
           }
         </button>
-        <div class="header-actions desktop-secondary">${secondaryActions}</div>
-        <details class="mobile-more">
-          <summary class="btn btn-sm">More ▾</summary>
-          <div class="mobile-more-menu">${secondaryActions}</div>
-        </details>
+        ${
+          p.isCompactMobile
+            ? html`<details class="mobile-more">
+                <summary class="btn btn-sm">More ▾</summary>
+                <div
+                  class="mobile-more-menu"
+                  @click=${(e: Event) => {
+                    const details = (e.currentTarget as HTMLElement).closest('details');
+                    if (details) details.open = false;
+                  }}
+                >
+                  ${secondaryActions}
+                </div>
+              </details>`
+            : html`<div class="header-actions">${secondaryActions}</div>`
+        }
       </div>
     </div>
 
@@ -204,7 +209,7 @@ export function renderEventDetailHeader(p: EventDetailHeaderProps): TemplateResu
             tabindex=${p.tab === key ? '0' : '-1'}
             aria-selected=${String(p.tab === key)}
             aria-controls="ev-tabpanel"
-            class="btn btn-sm ${p.tab === key ? 'btn-primary' : ''}"
+            class="btn btn-sm"
             @click=${() => p.onSelectTab(key)}
             @keydown=${(e: KeyboardEvent) => p.onTabKeydown(e, idx)}
           >
@@ -226,6 +231,7 @@ export function renderEventPrintOverlays(p: {
   readonly patchSheet: EventPatchSheetPayload | null;
   readonly stagePlotsData: EventStagePlotsResponse | null;
   readonly selectedActId: string;
+  readonly patchPrintView?: string;
   readonly advIncludePlot: boolean;
   readonly advIncludePower: boolean;
   readonly advIncludePatch: boolean;
@@ -242,7 +248,7 @@ export function renderEventPrintOverlays(p: {
       .models=${p.models}
       .event=${p.event}
       .sheet=${p.patchSheet}
-      .selectedActId=${p.selectedActId}
+      .selectedActId=${p.patchPrintView || p.selectedActId}
     ></sm-event-patch-sheet>
     <sm-event-advancing-packet
       ?active=${p.printTarget === 'stage-plot' || p.printTarget === 'advancing'}
@@ -271,6 +277,7 @@ export function renderEventDetailDialogs(p: {
   readonly selectedActId: string;
   readonly showEditEvent: boolean;
   readonly pendingTabSwitchOpen: boolean;
+  readonly pendingLeave?: boolean;
   readonly confirmRemoveOpen: boolean;
   readonly onCloseAdvancing: () => void;
   readonly onPrintAdvancing: (d: {
@@ -308,8 +315,12 @@ export function renderEventDetailDialogs(p: {
 
     <sm-confirm-dialog
       heading="Discard Unsaved Stage Plot Changes?"
-      message="You have unsaved edits on the Stage Plot. Discard them and switch tabs?"
-      confirm-label="Discard & Switch"
+      message=${
+        p.pendingLeave
+          ? 'You have unsaved edits on the Stage Plot. Discard them and leave this event?'
+          : 'You have unsaved edits on the Stage Plot. Discard them and switch tabs?'
+      }
+      confirm-label=${p.pendingLeave ? 'Discard & Leave' : 'Discard & Switch'}
       danger
       ?open=${p.pendingTabSwitchOpen}
       @sm-cancel=${p.onCancelTabSwitch}
@@ -443,4 +454,34 @@ export function renderEventLoadFallback(p: {
       }
     </div>
   </div>`;
+}
+
+/** Downloads an event's `.wss-project.json` speaker projection file. */
+export async function exportEventWssFile(
+  store: AppStateStore,
+  eventId: string,
+  eventName: string,
+): Promise<void> {
+  const res = await store.client.exportWssProject(eventId);
+  const blob = new Blob([res.json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${eventName.replace(/\s+/g, '-') || 'event'}.wss-project.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/** Imports speakers from a `.wss-project.json` file input into an event. */
+export async function importEventWssFile(
+  store: AppStateStore,
+  eventId: string,
+  e: Event,
+): Promise<string | null> {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return null;
+  await store.client.importWssProject(eventId, await file.text());
+  return file.name;
 }

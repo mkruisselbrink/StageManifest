@@ -29,6 +29,12 @@ const issuesCss = css`
     flex-wrap: wrap;
     align-items: center;
   }
+  .filter-bar .select,
+  .filter-bar .input {
+    min-height: 30px;
+    padding-top: 0.2rem;
+    padding-bottom: 0.2rem;
+  }
   @media (max-width: 640px) {
     .issues-table thead {
       display: none;
@@ -167,6 +173,9 @@ export class SmIssuesView extends LitElement {
                 class="btn btn-primary"
                 @click=${() => {
                   this.draftUnitId = '';
+                  this.draftTitle = '';
+                  this.draftSeverity = 'warning';
+                  this.draftDescription = '';
                   this.showCreate = true;
                 }}
               >
@@ -215,7 +224,7 @@ export class SmIssuesView extends LitElement {
         <input
           type="search"
           class="input"
-          style="max-width:240px"
+          style="min-width:240px;max-width:280px"
           aria-label="Search issues"
           placeholder="Search tag, model, or issue…"
           .value=${this.searchQuery}

@@ -352,23 +352,7 @@ export class SmAddUnitModal extends LitElement {
                       </select>
                     </div>
                   `
-                : html`
-                    <div class="field" style="grid-column:1 / -1">
-                      <label for="u-batch-serials"
-                        >Serial Numbers (optional, one per line for up to ${this.draftQuantity}
-                        units)</label
-                      >
-                      <textarea
-                        id="u-batch-serials"
-                        class="textarea mono"
-                        rows="3"
-                        placeholder="Paste or scan one serial number per line…"
-                        .value=${this.draftBatchSerials}
-                        @input=${(e: Event) =>
-                          (this.draftBatchSerials = (e.target as HTMLTextAreaElement).value)}
-                      ></textarea>
-                    </div>
-                  `
+                : ''
             }
             <div>
               <sm-location-picker
@@ -391,23 +375,7 @@ export class SmAddUnitModal extends LitElement {
                   ? html`<div class="hint">
                       Home location is inherited from the parent container.
                     </div>`
-                  : html`
-                      <div class="field" style="grid-column:1 / -1">
-                        <label for="u-batch-serials"
-                          >Serial Numbers (optional, one per line for up to ${this.draftQuantity}
-                          units)</label
-                        >
-                        <textarea
-                          id="u-batch-serials"
-                          class="textarea mono"
-                          rows="3"
-                          placeholder="Paste or scan one serial number per line…"
-                          .value=${this.draftBatchSerials}
-                          @input=${(e: Event) =>
-                            (this.draftBatchSerials = (e.target as HTMLTextAreaElement).value)}
-                        ></textarea>
-                      </div>
-                    `
+                  : ''
               }
             </div>
           </div>

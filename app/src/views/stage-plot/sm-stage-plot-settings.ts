@@ -300,6 +300,15 @@ export function renderCalibrationDistanceBar(props: {
         aria-label="Calibration distance"
         .value=${props.value}
         @input=${(e: Event) => props.onInput((e.target as HTMLInputElement).value)}
+        @keydown=${(e: KeyboardEvent) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            props.onApply();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            props.onCancel();
+          }
+        }}
       />
       <button type="button" class="btn btn-primary btn-sm" @click=${props.onApply}>
         Apply Scale

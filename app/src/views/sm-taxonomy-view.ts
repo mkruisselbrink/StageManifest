@@ -44,6 +44,15 @@ const taxCss = css`
   }
 `;
 
+const TAX_TABS = new Set<TaxTab>([
+  'categories',
+  'manufacturers',
+  'suppliers',
+  'locations',
+  'signal_types',
+  'connector_types',
+]);
+
 /** Admin CRUD workspace for Categories, Manufacturers, Suppliers, Locations & Interconnects. */
 export class SmTaxonomyView extends LitElement {
   public static override styles = [baseControlStyles, taxCss];
@@ -82,17 +91,8 @@ export class SmTaxonomyView extends LitElement {
   private confirmDeleteEntry: { readonly id: string; readonly name: string } | null = null;
 
   protected override willUpdate(changed: Map<string, unknown>): void {
-    const t = this.initialTab;
-    if (
-      changed.has('initialTab') &&
-      (t === 'categories' ||
-        t === 'manufacturers' ||
-        t === 'suppliers' ||
-        t === 'locations' ||
-        t === 'signal_types' ||
-        t === 'connector_types')
-    ) {
-      this.tab = t;
+    if (changed.has('initialTab') && TAX_TABS.has(this.initialTab as TaxTab)) {
+      this.tab = this.initialTab as TaxTab;
     }
   }
 
@@ -384,83 +384,92 @@ export class SmTaxonomyView extends LitElement {
                               `;
                             })
                         : this.tab === 'manufacturers'
-                          ? s.manufacturers.map((m) => {
-                              const count = s.allModels.filter(
-                                (x) => x.manufacturerId === m.id,
-                              ).length;
-                              return html`
-                                <tr>
-                                  <td><strong>${m.name}</strong></td>
-                                  <td>${m.url ?? '—'}</td>
-                                  <td class="tabular">
-                                    ${count} ${count === 1 ? 'model' : 'models'}
-                                  </td>
-                                  ${this.renderRowActions(
-                                    isAdmin,
-                                    () => (this.editTarget = { kind: 'manufacturer', item: m }),
-                                    () => (this.confirmDeleteEntry = { id: m.id, name: m.name }),
-                                    count > 0,
-                                  )}
-                                </tr>
-                              `;
-                            })
-                          : this.tab === 'suppliers'
-                            ? s.suppliers.map((sup) => {
-                                const count = s.units.filter((u) => u.supplierId === sup.id).length;
+                          ? s.manufacturers
+                              .filter((m) =>
+                                m.name
+                                  .toLowerCase()
+                                  .includes(this.searchQuery.trim().toLowerCase()),
+                              )
+                              .map((m) => {
+                                const count = s.allModels.filter(
+                                  (x) => x.manufacturerId === m.id,
+                                ).length;
                                 return html`
                                   <tr>
-                                    <td><strong>${sup.name}</strong></td>
-                                    <td>${sup.url ?? (sup.contactInfo || '—')}</td>
+                                    <td><strong>${m.name}</strong></td>
+                                    <td>${m.url ?? '—'}</td>
                                     <td class="tabular">
-                                      ${count} ${count === 1 ? 'unit' : 'units'}
+                                      ${count} ${count === 1 ? 'model' : 'models'}
                                     </td>
                                     ${this.renderRowActions(
                                       isAdmin,
-                                      () => (this.editTarget = { kind: 'supplier', item: sup }),
-                                      () =>
-                                        (this.confirmDeleteEntry = { id: sup.id, name: sup.name }),
+                                      () => (this.editTarget = { kind: 'manufacturer', item: m }),
+                                      () => (this.confirmDeleteEntry = { id: m.id, name: m.name }),
                                       count > 0,
                                     )}
                                   </tr>
                                 `;
                               })
-                            : sortLocationsHierarchically(s.locations).map(
-                                ({ location: loc, depth }) => {
-                                  const uCount = s.units.filter(
+                          : this.tab === 'suppliers'
+                            ? s.suppliers
+                                .filter((sup) =>
+                                  sup.name
+                                    .toLowerCase()
+                                    .includes(this.searchQuery.trim().toLowerCase()),
+                                )
+                                .map((sup) => {
+                                  const count = s.units.filter(
+                                    (u) => u.supplierId === sup.id,
+                                  ).length;
+                                  return html`
+                                    <tr>
+                                      <td><strong>${sup.name}</strong></td>
+                                      <td>${sup.url ?? (sup.contactInfo || '—')}</td>
+                                      <td class="tabular">
+                                        ${count} ${count === 1 ? 'unit' : 'units'}
+                                      </td>
+                                      ${this.renderRowActions(
+                                        isAdmin,
+                                        () => (this.editTarget = { kind: 'supplier', item: sup }),
+                                        () =>
+                                          (this.confirmDeleteEntry = {
+                                            id: sup.id,
+                                            name: sup.name,
+                                          }),
+                                        count > 0,
+                                      )}
+                                    </tr>
+                                  `;
+                                })
+                            : sortLocationsHierarchically(s.locations)
+                                .filter(({ location: loc }) =>
+                                  loc.name
+                                    .toLowerCase()
+                                    .includes(this.searchQuery.trim().toLowerCase()),
+                                )
+                                .map(({ location: loc, depth }) => {
+                                  const uC = s.units.filter(
                                     (u) => u.homeLocationId === loc.id,
                                   ).length;
-                                  const bCount = s.bulkStock.filter(
+                                  const bC = s.bulkStock.filter(
                                     (b) => b.locationId === loc.id,
                                   ).length;
-                                  const childCount = s.locations.filter(
+                                  const cC = s.locations.filter(
                                     (c) => c.parentLocationId === loc.id,
                                   ).length;
-                                  const inUse = uCount > 0 || bCount > 0 || childCount > 0;
+                                  const inUse = uC > 0 || bC > 0 || cC > 0;
                                   return html`
                                     <tr>
                                       <td
-                                        style=${
-                                          depth > 0 ? `padding-left:${0.75 + depth * 1.1}rem` : ''
-                                        }
+                                        style=${depth > 0 ? `padding-left:${0.75 + depth * 1.1}rem` : ''}
                                       >
-                                        ${
-                                          depth > 0
-                                            ? html`<span style="color:var(--sm-text-muted)"
-                                                >↳
-                                              </span>`
-                                            : ''
-                                        }
+                                        ${depth > 0 ? html`<span style="color:var(--sm-text-muted)">↳ </span>` : ''}
                                         <strong>${loc.name}</strong>
                                       </td>
                                       <td>${loc.notes || '—'}</td>
                                       <td class="tabular">
-                                        ${uCount} ${uCount === 1 ? 'unit' : 'units'} · ${bCount}
-                                        bulk
-                                        ${bCount === 1 ? 'pool' : 'pools'}${
-                                          childCount > 0
-                                            ? ` · ${childCount} ${childCount === 1 ? 'sub-location' : 'sub-locations'}`
-                                            : ''
-                                        }
+                                        ${uC} ${uC === 1 ? 'unit' : 'units'} · ${bC} bulk
+                                        ${bC === 1 ? 'pool' : 'pools'}${cC > 0 ? ` · ${cC} ${cC === 1 ? 'sub-location' : 'sub-locations'}` : ''}
                                       </td>
                                       ${this.renderRowActions(
                                         isAdmin,
@@ -478,8 +487,7 @@ export class SmTaxonomyView extends LitElement {
                                       )}
                                     </tr>
                                   `;
-                                },
-                              )
+                                })
                     }
                   </tbody>
                 </table>

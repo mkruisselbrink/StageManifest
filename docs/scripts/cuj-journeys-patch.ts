@@ -452,8 +452,8 @@ export async function runPatchListJourneys(
     .locator('sm-event-pack-modals')
     .getByRole('button', { name: 'Confirm & Mark Packed' })
     .click();
-  await page.getByRole('button', { name: 'Load Out (On Site)' }).waitFor();
-  await page.getByRole('button', { name: 'Load Out (On Site)' }).click();
+  await page.getByRole('button', { name: 'Depart / On Site' }).waitFor();
+  await page.getByRole('button', { name: 'Depart / On Site' }).click();
   await page.getByRole('button', { name: 'Mark Returned' }).waitFor();
 
   // Verify admin can still edit Patch List while On Site (and Pack List Sync shows locked notice)

@@ -305,7 +305,7 @@ export function renderAssetsBatchBar(p: {
       <strong class="tabular">${p.count} selected</strong>
       <select
         class="select"
-        style="width:auto"
+        style="width:auto;min-height:30px;padding:0.2rem 1.8rem 0.2rem 0.5rem"
         aria-label="Batch status"
         .value=${p.batchStatus}
         @change=${(e: Event) =>
@@ -342,6 +342,7 @@ export async function duplicateCatalogModel(
     isContainer: m.isContainer,
     defaultReplacementCostCents: m.defaultReplacementCostCents,
     weightGrams: m.weightGrams,
+    wssBuiltinSpeakerId: m.wssBuiltinSpeakerId,
     specs: m.specs,
     ports: m.ports,
     requirements: m.requirements,

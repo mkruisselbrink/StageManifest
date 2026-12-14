@@ -185,7 +185,10 @@ export function renderPackFilterBar(p: {
       style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;flex-wrap:wrap;margin-bottom:0.75rem;padding:0.45rem 0.65rem;border:1px solid var(--sm-border);border-radius:8px;background:var(--sm-surface-raised)"
     >
       <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;font-size:0.84rem">
-        <span class="badge ${p.unitsDone >= p.unitsTotal && p.unitsTotal > 0 ? 'badge-ok' : ''}">
+        <span
+          class="badge ${p.unitsDone >= p.unitsTotal && p.unitsTotal > 0 ? 'badge-ok' : ''}"
+          style="min-height:28px;display:inline-flex;align-items:center"
+        >
           Units: ${p.unitsDone}/${p.unitsTotal} ${p.phaseLabel}
         </span>
         ${
@@ -288,6 +291,11 @@ export type PackScanDecision =
       readonly containerUnitId: string;
       readonly assignments: readonly EventUnitAssignment[];
     }
+  | {
+      readonly kind: 'return_batch';
+      readonly containerUnitId: string;
+      readonly assignments: readonly EventUnitAssignment[];
+    }
   | { readonly kind: 'return'; readonly assignmentId: string; readonly assetTag: string };
 
 /** Resolves a scanned barcode/QR into the exact Pack/Return action to perform. */
@@ -310,12 +318,24 @@ export function resolvePackScanDecision(p: {
   }
 
   const existing = p.assignments.find((a) => a.unitId === unit.id);
+  const collectDescendantIds = (rootId: string): Set<string> => {
+    const out = new Set<string>();
+    const q = [rootId];
+    while (q.length > 0) {
+      const cur = q.shift()!;
+      for (const u of p.units) {
+        if (u.parentUnitId === cur && !out.has(u.id)) {
+          out.add(u.id);
+          q.push(u.id);
+        }
+      }
+    }
+    return out;
+  };
   if (canWritePackedCheckoffs(p.status)) {
     if (existing?.packedAt) return { kind: 'warn', message: `${unit.assetTag} already packed` };
-    const children = p.assignments.filter((a) => {
-      const cu = p.units.find((u) => u.id === a.unitId);
-      return cu?.parentUnitId === unit.id && !a.packedAt;
-    });
+    const descIds = collectDescendantIds(unit.id);
+    const children = p.assignments.filter((a) => descIds.has(a.unitId) && !a.packedAt);
     if (existing && children.length > 0) {
       return { kind: 'pack_batch', containerUnitId: unit.id, assignments: [existing, ...children] };
     }
@@ -331,6 +351,17 @@ export function resolvePackScanDecision(p: {
       return { kind: 'error', message: `Unit ${unit.assetTag} was never packed for this event` };
     }
     if (existing.returnedAt) return { kind: 'warn', message: `${unit.assetTag} already returned` };
+    const descIds = collectDescendantIds(unit.id);
+    const childrenToReturn = p.assignments.filter(
+      (a) => descIds.has(a.unitId) && a.packedAt !== null && !a.returnedAt,
+    );
+    if (childrenToReturn.length > 0) {
+      return {
+        kind: 'return_batch',
+        containerUnitId: unit.id,
+        assignments: [existing, ...childrenToReturn],
+      };
+    }
     return { kind: 'return', assignmentId: existing.id, assetTag: unit.assetTag };
   }
   return {
@@ -340,4 +371,14 @@ export function resolvePackScanDecision(p: {
         ? 'Event is Packed & Ready — click "Depart / On Site" or "Start Early Return" to scan returns'
         : `Cannot check off in "${p.status}" status`,
   };
+}
+
+/** Draft state for the inline quick-issue modal in `<sm-event-pack-tab>`. */
+export interface QuickPackIssueDraft {
+  readonly unitId: string;
+  readonly label: string;
+  readonly title: string;
+  readonly severity: 'warning' | 'blocking';
+  readonly desc: string;
+  readonly saving: boolean;
 }

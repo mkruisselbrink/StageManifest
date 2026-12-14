@@ -25,6 +25,8 @@ import type {
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import {
+  exportEventWssFile,
+  importEventWssFile,
   renderEventDetailDialogs,
   renderEventDetailHeader,
   renderEventLoadFallback,
@@ -63,6 +65,7 @@ export class SmEventDetailView extends LitElement {
     patchSheet: { state: true },
     stagePlotsData: { state: true },
     patchSelectedActId: { state: true },
+    patchSelectedView: { state: true },
     printTarget: { state: true },
     showAdvancingModal: { state: true },
     advIncludePlot: { state: true },
@@ -70,6 +73,7 @@ export class SmEventDetailView extends LitElement {
     advIncludePatch: { state: true },
     showEditEvent: { state: true },
     confirmRemoveItemId: { state: true },
+    isCompactMobile: { state: true },
   };
 
   public store!: AppStateStore;
@@ -78,7 +82,7 @@ export class SmEventDetailView extends LitElement {
   public initialTab: '' | 'plan' | 'patch' | 'stage-plot' | 'pack' = '';
 
   private tab: 'plan' | 'patch' | 'stage-plot' | 'pack' = 'plan';
-  private pendingTabSwitch: 'plan' | 'patch' | 'stage-plot' | 'pack' | null = null;
+  private pendingTabSwitch: 'plan' | 'patch' | 'stage-plot' | 'pack' | '__back__' | null = null;
   private tabInitialized = false;
   private detail: EventDetailResponse | null = null;
   private loadError = '';
@@ -89,6 +93,7 @@ export class SmEventDetailView extends LitElement {
   private patchSheet: EventPatchSheetPayload | null = null;
   private stagePlotsData: EventStagePlotsResponse | null = null;
   private patchSelectedActId = '';
+  private patchSelectedView = '';
   private printTarget: 'pack' | 'patch' | 'stage-plot' | 'advancing' = 'pack';
   private showAdvancingModal = false;
   private advIncludePlot = true;
@@ -96,8 +101,28 @@ export class SmEventDetailView extends LitElement {
   private advIncludePatch = true;
   private showEditEvent = false;
   private confirmRemoveItemId: string | null = null;
+  private isCompactMobile =
+    typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches;
+  private mediaQueryList: MediaQueryList | null = null;
+  private readonly handleMediaChange = (e: MediaQueryListEvent) => {
+    this.isCompactMobile = e.matches;
+  };
   private loadSeq = 0;
   private wasOffline = false;
+
+  public override connectedCallback(): void {
+    super.connectedCallback();
+    if (typeof window !== 'undefined') {
+      this.mediaQueryList = window.matchMedia('(max-width: 640px)');
+      this.isCompactMobile = this.mediaQueryList.matches;
+      this.mediaQueryList.addEventListener('change', this.handleMediaChange);
+    }
+  }
+
+  public override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.mediaQueryList?.removeEventListener('change', this.handleMediaChange);
+  }
 
   protected override updated(changed: Map<string, unknown>): void {
     const nowOffline = Boolean(this.state?.offlineMode);
@@ -105,13 +130,12 @@ export class SmEventDetailView extends LitElement {
     this.wasOffline = nowOffline;
     if (changed.has('eventId') && this.eventId) {
       this.detail = null;
-      this.readiness = null;
-      this.patchSummary = null;
-      this.conflicts = [];
+      this.clearReadiness();
       this.offlineBundle = null;
       this.patchSheet = null;
       this.stagePlotsData = null;
       this.patchSelectedActId = '';
+      this.patchSelectedView = '';
       this.loadError = '';
       this.showEditEvent = false;
       this.confirmRemoveItemId = null;
@@ -119,18 +143,23 @@ export class SmEventDetailView extends LitElement {
       this.tabInitialized = false;
       if (this.initialTab) {
         this.tab = this.initialTab;
-        this.printTarget =
-          this.initialTab === 'patch'
-            ? 'patch'
-            : this.initialTab === 'stage-plot'
-              ? 'stage-plot'
-              : 'pack';
+        this.printTarget = this.printTargetForTab(this.initialTab);
         this.tabInitialized = true;
       }
       void this.loadEvent();
     } else if (offlineToggled && this.eventId) {
       void this.loadEvent();
     }
+    if (changed.has('tab') || changed.has('detail') || changed.has('isCompactMobile')) {
+      const activeTab = this.renderRoot.querySelector<HTMLElement>(
+        '.tabs [role="tab"][aria-selected="true"]',
+      );
+      activeTab?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    }
+  }
+
+  private emitBack(): void {
+    this.dispatchEvent(new CustomEvent('sm-back-events', { bubbles: true, composed: true }));
   }
 
   private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
@@ -139,28 +168,42 @@ export class SmEventDetailView extends LitElement {
     );
   }
 
+  private printTargetForTab(t: 'plan' | 'patch' | 'stage-plot' | 'pack') {
+    return t === 'patch' ? 'patch' : t === 'stage-plot' ? 'stage-plot' : 'pack';
+  }
+
+  private clearReadiness(): void {
+    this.readiness = null;
+    this.patchSummary = null;
+    this.conflicts = [];
+  }
+
+  private applyOfflineBundle(bundle: OfflineEventBundle): void {
+    this.offlineBundle = bundle;
+    this.detail = {
+      event: bundle.event,
+      items: bundle.items,
+      assignments: bundle.assignments,
+      containerOverrides: bundle.containerOverrides,
+      waivers: bundle.waivers,
+    };
+    this.applyDefaultTabIfNeeded(bundle.event.status);
+    this.clearReadiness();
+  }
+
   private async loadEvent(): Promise<void> {
     if (!this.eventId) return;
     const seq = ++this.loadSeq;
     this.loadError = '';
     if (this.state.offlineMode) {
-      this.readiness = null;
-      this.patchSummary = null;
-      this.conflicts = [];
       const bundle = await this.store.offline.loadEventBundle(this.eventId);
       if (seq !== this.loadSeq) return;
-      this.offlineBundle = bundle;
       if (bundle) {
-        this.detail = {
-          event: bundle.event,
-          items: bundle.items,
-          assignments: bundle.assignments,
-          containerOverrides: bundle.containerOverrides,
-          waivers: bundle.waivers,
-        };
-        this.applyDefaultTabIfNeeded(bundle.event.status);
+        this.applyOfflineBundle(bundle);
       } else {
+        this.offlineBundle = null;
         this.detail = null;
+        this.clearReadiness();
         this.loadError = 'This event is not pinned for offline access. Reconnect to load it.';
       }
       return;
@@ -181,9 +224,7 @@ export class SmEventDetailView extends LitElement {
       this.conflicts = c.conflicts;
       this.stagePlotsData = sp;
       if (this.state.pinnedEventIds.includes(this.eventId)) {
-        void this.store.refreshPinnedEvent(this.eventId, async (urls) => {
-          await cacheManualUrls(urls);
-        });
+        void this.store.refreshPinnedEvent(this.eventId, this.cacheManuals);
       }
     } catch (err) {
       if (seq !== this.loadSeq) return;
@@ -192,35 +233,22 @@ export class SmEventDetailView extends LitElement {
         const cached = await this.store.offline.loadEventBundle(this.eventId);
         if (seq !== this.loadSeq) return;
         if (cached) {
-          this.offlineBundle = cached;
-          this.detail = {
-            event: cached.event,
-            items: cached.items,
-            assignments: cached.assignments,
-            containerOverrides: cached.containerOverrides,
-            waivers: cached.waivers,
-          };
-          this.readiness = null;
-          this.patchSummary = null;
-          this.conflicts = [];
+          this.applyOfflineBundle(cached);
           this.emitToast('Server unreachable — displaying pinned offline venue bundle', 'info');
           return;
         }
       }
       this.detail = null;
-      this.readiness = null;
-      this.patchSummary = null;
-      this.conflicts = [];
+      this.clearReadiness();
       this.loadError = err instanceof Error ? err.message : 'Failed to load event.';
       this.emitToast(this.loadError, 'error');
     }
   }
 
+  private readonly cacheManuals = async (u: readonly string[]) => void (await cacheManualUrls(u));
+
   private async handleRefreshPin(): Promise<void> {
-    const bundle = await this.store.pinEventOffline(this.eventId, async (urls) => {
-      await cacheManualUrls(urls);
-    });
-    if (bundle) {
+    if (await this.store.pinEventOffline(this.eventId, this.cacheManuals)) {
       this.emitToast('Refreshed offline venue bundle', 'success');
     }
   }
@@ -229,10 +257,7 @@ export class SmEventDetailView extends LitElement {
     if (this.tabInitialized) return;
     this.tabInitialized = true;
     const preferPack =
-      status === 'packing' ||
-      status === 'packed' ||
-      status === 'on_site' ||
-      this.state.user?.role === 'crew';
+      ['packing', 'packed', 'on_site'].includes(status) || this.state.user?.role === 'crew';
     this.tab = preferPack ? 'pack' : 'plan';
     this.printTarget = 'pack';
   }
@@ -249,8 +274,7 @@ export class SmEventDetailView extends LitElement {
 
   private commitTabSwitch(nextTab: 'plan' | 'patch' | 'stage-plot' | 'pack'): void {
     this.tab = nextTab;
-    this.printTarget =
-      nextTab === 'patch' ? 'patch' : nextTab === 'stage-plot' ? 'stage-plot' : 'pack';
+    this.printTarget = this.printTargetForTab(nextTab);
     if (typeof window !== 'undefined' && window.location.pathname.startsWith('/events/')) {
       const url = `/events/${encodeURIComponent(this.eventId)}?tab=${nextTab}`;
       if (window.location.pathname + window.location.search !== url) {
@@ -263,67 +287,59 @@ export class SmEventDetailView extends LitElement {
         .getEventPatchSheet(this.eventId)
         .then((sh) => {
           this.patchSheet = sh;
-          if (!this.patchSelectedActId && sh.acts[0]) {
-            this.patchSelectedActId = sh.acts[0].id;
-          }
+          if (!this.patchSelectedActId && sh.acts[0]) this.patchSelectedActId = sh.acts[0].id;
         })
         .catch(() => {});
     }
   }
 
+  private getStagePlotTab() {
+    return this.renderRoot.querySelector('sm-event-stage-plot-tab') as
+      | (HTMLElement & { hasUnsavedChanges?: () => boolean; saveNow?: () => Promise<boolean> })
+      | null;
+  }
+
   private requestTabSwitch(nextTab: 'plan' | 'patch' | 'stage-plot' | 'pack'): void {
     if (nextTab === this.tab) return;
-    if (this.tab === 'stage-plot') {
-      const sp = this.renderRoot.querySelector('sm-event-stage-plot-tab') as
-        (HTMLElement & { hasUnsavedChanges?: () => boolean }) | null;
-      if (sp?.hasUnsavedChanges?.()) {
-        this.pendingTabSwitch = nextTab;
-        return;
-      }
+    if (this.tab === 'stage-plot' && this.getStagePlotTab()?.hasUnsavedChanges?.()) {
+      this.pendingTabSwitch = nextTab;
+      return;
     }
     this.commitTabSwitch(nextTab);
   }
 
   private handleWorkspaceTabKeydown(e: KeyboardEvent, idx: number): void {
     const order = ['plan', 'patch', 'stage-plot', 'pack'] as const;
-    let next = -1;
-    if (e.key === 'ArrowRight') next = (idx + 1) % order.length;
-    else if (e.key === 'ArrowLeft') next = (idx - 1 + order.length) % order.length;
-    else if (e.key === 'Home') next = 0;
-    else if (e.key === 'End') next = order.length - 1;
-    if (next < 0) return;
+    const map: Record<string, number> = {
+      ArrowRight: (idx + 1) % order.length,
+      ArrowLeft: (idx - 1 + order.length) % order.length,
+      Home: 0,
+      End: order.length - 1,
+    };
+    const next = map[e.key];
+    if (next === undefined) return;
     e.preventDefault();
     this.requestTabSwitch(order[next]!);
+    if (this.pendingTabSwitch !== null) return;
     void this.updateComplete.then(() => {
-      const tabs = this.renderRoot.querySelectorAll<HTMLButtonElement>('.tabs [role="tab"]');
-      tabs[next]?.focus();
+      this.renderRoot.querySelectorAll<HTMLButtonElement>('.tabs [role="tab"]')[next]?.focus();
     });
   }
 
   private async handleTogglePin(): Promise<void> {
-    const isPinned = this.state.pinnedEventIds.includes(this.eventId);
-    if (isPinned) {
+    if (this.state.pinnedEventIds.includes(this.eventId)) {
       await this.store.unpinEventOffline(this.eventId);
       this.emitToast('Unpinned event from offline storage', 'info');
     } else {
       await requestPersistentStorage();
-      await this.store.pinEventOffline(this.eventId, async (urls) => {
-        await cacheManualUrls(urls);
-      });
+      await this.store.pinEventOffline(this.eventId, this.cacheManuals);
       this.emitToast('Pinned read-only venue bundle offline', 'success');
     }
   }
 
   private async handleExportWss(): Promise<void> {
     try {
-      const res = await this.store.client.exportWssProject(this.eventId);
-      const blob = new Blob([res.json], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${this.detail?.event.name.replace(/\s+/g, '-') ?? 'event'}.wss-project.json`;
-      a.click();
-      URL.revokeObjectURL(url);
+      await exportEventWssFile(this.store, this.eventId, this.detail?.event.name ?? 'event');
       this.emitToast('Exported WebSpeakerSim project', 'success');
     } catch (err) {
       this.emitToast(err instanceof Error ? err.message : 'WSS export failed', 'error');
@@ -331,15 +347,11 @@ export class SmEventDetailView extends LitElement {
   }
 
   private async handleImportWss(e: Event): Promise<void> {
-    const input = e.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
     try {
-      const text = await file.text();
-      await this.store.client.importWssProject(this.eventId, text);
+      const name = await importEventWssFile(this.store, this.eventId, e);
+      if (!name) return;
       await this.loadEvent();
-      this.emitToast(`Imported speakers from ${file.name}`, 'success');
+      this.emitToast(`Imported speakers from ${name}`, 'success');
     } catch (err) {
       this.emitToast(err instanceof Error ? err.message : 'WSS import failed', 'error');
     }
@@ -356,10 +368,8 @@ export class SmEventDetailView extends LitElement {
     this.advIncludePower = d.includePower;
     this.advIncludePatch = d.includePatch;
     if (d.actId) this.patchSelectedActId = d.actId;
-    const sp = this.renderRoot.querySelector('sm-event-stage-plot-tab') as
-      | (HTMLElement & { hasUnsavedChanges?: () => boolean; saveNow?: () => Promise<boolean> })
-      | null;
-    if (sp?.hasUnsavedChanges?.() && sp.saveNow) await sp.saveNow();
+    const sp = this.getStagePlotTab();
+    if (sp?.hasUnsavedChanges?.() && sp.saveNow && !(await sp.saveNow())) return;
     if (this.advIncludePatch && !this.state.offlineMode && !this.offlineBundle) {
       this.patchSheet = await this.store.client
         .getEventPatchSheet(this.eventId)
@@ -375,8 +385,7 @@ export class SmEventDetailView extends LitElement {
       return renderEventLoadFallback({
         loadError: this.loadError,
         offlineMode: this.state.offlineMode,
-        onBack: () =>
-          this.dispatchEvent(new CustomEvent('sm-back-events', { bubbles: true, composed: true })),
+        onBack: () => this.emitBack(),
         onRetry: () => void this.loadEvent(),
       });
     }
@@ -400,19 +409,24 @@ export class SmEventDetailView extends LitElement {
           canEditPlan,
           offlineMode: effectiveOffline,
           isPinned,
+          isCompactMobile: this.isCompactMobile,
           printDisabled,
-          onBack: () =>
-            this.dispatchEvent(
-              new CustomEvent('sm-back-events', { bubbles: true, composed: true }),
-            ),
+          onBack: () => {
+            if (this.tab === 'stage-plot' && this.getStagePlotTab()?.hasUnsavedChanges?.()) {
+              this.pendingTabSwitch = '__back__';
+              return;
+            }
+            this.emitBack();
+          },
           onEdit: () => (this.showEditEvent = true),
           onImportWss: (e: Event) => void this.handleImportWss(e),
           onExportWss: () => void this.handleExportWss(),
           onTogglePin: () => void this.handleTogglePin(),
           onRefreshPin: () => void this.handleRefreshPin(),
           onPrint: async () => {
-            this.printTarget =
-              this.tab === 'patch' ? 'patch' : this.tab === 'stage-plot' ? 'stage-plot' : 'pack';
+            const sp = this.tab === 'stage-plot' ? this.getStagePlotTab() : null;
+            if (sp?.hasUnsavedChanges?.() && sp.saveNow && !(await sp.saveNow())) return;
+            this.printTarget = this.printTargetForTab(this.tab);
             await this.updateComplete;
             window.print();
           },
@@ -442,9 +456,10 @@ export class SmEventDetailView extends LitElement {
             onRefresh: (packOnly) => void (packOnly ? this.refreshPackOnly() : this.loadEvent()),
             onRemoveItem: (id) => (this.confirmRemoveItemId = id),
             onOpenPatchTab: () => this.requestTabSwitch('patch'),
-            onPatchSheetLoaded: (sheet, selectedActId) => {
+            onPatchSheetLoaded: (sheet, actId) => {
               this.patchSheet = sheet;
-              this.patchSelectedActId = selectedActId;
+              this.patchSelectedView = actId || '';
+              if (actId && actId !== '__matrix__') this.patchSelectedActId = actId;
             },
             onSelectAct: (actId) => (this.patchSelectedActId = actId),
             onStagePlotSaved: (data) => {
@@ -471,6 +486,7 @@ export class SmEventDetailView extends LitElement {
         patchSheet: this.patchSheet,
         stagePlotsData: this.stagePlotsData,
         selectedActId: this.patchSelectedActId,
+        patchPrintView: this.patchSelectedView,
         advIncludePlot: this.advIncludePlot,
         advIncludePower: this.advIncludePower,
         advIncludePatch: this.advIncludePatch,
@@ -486,6 +502,7 @@ export class SmEventDetailView extends LitElement {
         selectedActId: this.patchSelectedActId,
         showEditEvent: this.showEditEvent,
         pendingTabSwitchOpen: this.pendingTabSwitch !== null,
+        pendingLeave: this.pendingTabSwitch === '__back__',
         confirmRemoveOpen: this.confirmRemoveItemId !== null,
         onCloseAdvancing: () => (this.showAdvancingModal = false),
         onPrintAdvancing: (d) => void this.handlePrintAdvancing(d),
@@ -497,7 +514,8 @@ export class SmEventDetailView extends LitElement {
         onConfirmTabSwitch: () => {
           const next = this.pendingTabSwitch;
           this.pendingTabSwitch = null;
-          if (next) this.commitTabSwitch(next);
+          if (next === '__back__') this.emitBack();
+          else if (next) this.commitTabSwitch(next);
         },
         onCancelRemove: () => (this.confirmRemoveItemId = null),
         onConfirmRemove: () => {

@@ -51,7 +51,12 @@ export function renderDisplayPreferencesCard(p: {
         </select>
       </div>
       <div style="font-size:0.85rem;color:var(--sm-text-muted)">
-        Signed in as <strong>${p.userName}</strong> (${p.userEmail}) · Role:
+        ${
+          p.userName
+            ? html`Signed in as
+                <strong>${p.userName}</strong>${p.userEmail ? ` (${p.userEmail})` : ''} · `
+            : ''
+        }Role:
         <span class="badge"> ${p.userRole ? formatUserRole(p.userRole) : 'Offline'} </span>
       </div>
     </section>

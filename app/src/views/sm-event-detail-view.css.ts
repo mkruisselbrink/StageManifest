@@ -22,7 +22,7 @@ export const eventDetailStyles = css`
     align-items: center;
   }
   .mobile-more {
-    display: none;
+    display: inline-block;
     position: relative;
   }
   .mobile-more summary {
@@ -34,7 +34,7 @@ export const eventDetailStyles = css`
   }
   .mobile-more-menu {
     position: absolute;
-    right: 0;
+    left: 0;
     top: calc(100% + 0.3rem);
     z-index: 30;
     min-width: 11.5rem;
@@ -89,14 +89,31 @@ export const eventDetailStyles = css`
   }
   .tabs {
     display: flex;
-    gap: 0.5rem;
+    gap: 0.35rem;
     margin-bottom: 1rem;
     border-bottom: 1px solid var(--sm-border);
-    padding-bottom: 0.5rem;
+    padding-bottom: 0;
   }
   .tabs [role='tab'] {
     flex-shrink: 0;
     white-space: nowrap;
+    border-radius: 6px 6px 0 0;
+    border: 1px solid transparent;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--sm-text-muted);
+    font-weight: 500;
+    margin-bottom: -1px;
+  }
+  .tabs [role='tab']:hover {
+    color: var(--sm-text);
+    background: var(--sm-surface-raised);
+  }
+  .tabs [role='tab'][aria-selected='true'] {
+    color: var(--sm-accent);
+    border-bottom-color: var(--sm-accent);
+    background: light-dark(#eff6ff, #172554);
+    font-weight: 700;
   }
   .split {
     display: grid;
@@ -108,18 +125,34 @@ export const eventDetailStyles = css`
       gap: 0.45rem;
       margin-bottom: 0.6rem;
     }
-    .desktop-secondary {
-      display: none !important;
+    .lifecycle-stepper {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      gap: 0.16rem;
+      font-size: 0.68rem;
     }
-    .mobile-more {
-      display: inline-block;
+    .lifecycle-stepper::-webkit-scrollbar {
+      display: none;
+    }
+    .lc-step {
+      flex-shrink: 0;
+      white-space: nowrap;
+      padding: 0.1rem 0.36rem;
+    }
+    .lc-arrow {
+      font-size: 0.64rem;
     }
     .tabs {
       margin-bottom: 0.65rem;
-      padding-bottom: 0.4rem;
       overflow-x: auto;
       flex-wrap: nowrap;
       scrollbar-width: none;
+      gap: 0.1rem;
+    }
+    .tabs [role='tab'] {
+      padding: 0.45rem 0.5rem;
+      font-size: 0.78rem;
     }
     .tabs::-webkit-scrollbar {
       display: none;

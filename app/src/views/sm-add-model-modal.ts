@@ -79,31 +79,36 @@ export class SmAddModelModal extends LitElement {
   private initialContainerId = '';
   private confirmDiscard = false;
 
-  protected override willUpdate(changed: Map<string, unknown>): void {
-    const justOpened = changed.has('open') && this.open && !changed.get('open');
-    if (justOpened) {
+  private resetDraftFields(keepCategory: boolean): void {
+    this.draftName = '';
+    this.draftModelNumber = '';
+    this.draftCostCents = null;
+    this.draftWeightGrams = null;
+    this.draftIsContainer = false;
+    this.draftNotes = '';
+    this.initialQty = 0;
+    this.initialSerial = '';
+    if (!keepCategory) {
       const catId = this.defaultCategoryId || this.state.categories[0]?.id || '';
       const cat = this.state.categories.find((c) => c.id === catId);
-      this.draftName = '';
-      this.draftModelNumber = '';
       this.draftManufacturerId = '';
       this.draftCategoryId = catId;
       this.draftTrackingMode = cat?.defaultTrackingMode ?? 'serialized';
       this.trackingOverridden = false;
       this.draftInterconnect = undefined;
-      this.draftIsContainer = false;
-      this.draftCostCents = null;
-      this.draftWeightGrams = null;
-      this.draftNotes = '';
-      this.initialQty = 0;
-      this.initialSerial = '';
       this.initialHolderMode = 'location';
       this.initialLocationId = getDefaultHomeLocationId(this.state.locations);
       this.initialContainerId = '';
       this.confirmDiscard = false;
-      for (const det of this.renderRoot.querySelectorAll('details')) {
-        det.open = false;
-      }
+    } else if (this.draftInterconnect) {
+      this.draftInterconnect = { ...this.draftInterconnect, lengthFt: null, lengthM: null };
+    }
+  }
+
+  protected override willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has('open') && this.open && !changed.get('open')) {
+      this.resetDraftFields(false);
+      for (const det of this.renderRoot.querySelectorAll('details')) det.open = false;
     }
   }
 
@@ -117,6 +122,10 @@ export class SmAddModelModal extends LitElement {
     return Boolean(
       this.draftName.trim() ||
       this.draftModelNumber.trim() ||
+      this.draftManufacturerId ||
+      this.draftCostCents !== null ||
+      this.draftWeightGrams !== null ||
+      this.draftIsContainer ||
       this.draftNotes.trim() ||
       this.draftInterconnect ||
       this.initialQty > 0,
@@ -261,18 +270,7 @@ export class SmAddModelModal extends LitElement {
         'success',
       );
       if (mode === 'another') {
-        this.draftName = '';
-        this.draftModelNumber = '';
-        this.draftNotes = '';
-        this.initialQty = 0;
-        this.initialSerial = '';
-        if (this.draftInterconnect) {
-          this.draftInterconnect = {
-            ...this.draftInterconnect,
-            lengthFt: null,
-            lengthM: null,
-          };
-        }
+        this.resetDraftFields(true);
         return;
       }
       this.close();

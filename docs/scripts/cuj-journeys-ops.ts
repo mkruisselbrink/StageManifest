@@ -105,11 +105,14 @@ export async function runEventLifecycleJourneys(
   expect(wssPath).toBeTruthy();
   const wssJson = fs.readFileSync(wssPath!, 'utf-8');
   expect(wssJson).toContain('ev-everse-8');
-  await page.locator('input[type="file"][accept=".json"]').setInputFiles({
-    name: 'gala-layout.wss-project.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(wssJson, 'utf-8'),
-  });
+  await page
+    .locator('input[type="file"][accept=".json"]')
+    .first()
+    .setInputFiles({
+      name: 'gala-layout.wss-project.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(wssJson, 'utf-8'),
+    });
   await page
     .getByRole('region', { name: 'Notifications' })
     .getByText(/Imported speakers from gala-layout\.wss-project\.json/)
@@ -251,9 +254,9 @@ export async function runEventLifecycleJourneys(
   await expect(packModalList.getByText(/00011.*Not packed/s)).toBeVisible();
   await snap('cuj09-event-pack-confirm409');
   await packModals.getByRole('button', { name: 'Confirm & Mark Packed' }).click();
-  await page.getByRole('button', { name: 'Load Out (On Site)' }).waitFor();
+  await page.getByRole('button', { name: 'Depart / On Site' }).waitFor();
 
-  await page.getByRole('button', { name: 'Load Out (On Site)' }).click();
+  await page.getByRole('button', { name: 'Depart / On Site' }).click();
   await page.getByRole('button', { name: 'Mark Returned' }).waitFor();
 
   // Verify never-packed 00011 shows 'Not packed' and has no active Return button
@@ -272,6 +275,9 @@ export async function runEventLifecycleJourneys(
       .first()
       .getByRole('button', { name: '✓ Returned' }),
   ).toBeVisible();
+  for (const btn of await page.getByRole('button', { name: 'Dismiss notification' }).all()) {
+    await btn.click().catch(() => {});
+  }
   await snap('cuj09-event-return-active');
 
   // Trigger 409 Unreturned Items -> verify only packed unreturned items are listed + bulk write-off option

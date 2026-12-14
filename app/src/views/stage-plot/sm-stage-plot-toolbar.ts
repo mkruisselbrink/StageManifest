@@ -47,7 +47,12 @@ export function renderStagePlotToolbar(p: {
           class="select"
           style="width:auto;min-width:150px;padding:0.28rem 1.85rem 0.28rem 0.5rem;font-size:0.82rem;height:30px"
           .value=${p.activeAct.id}
-          @change=${(e: Event) => p.onSelectAct((e.target as HTMLSelectElement).value)}
+          @change=${(e: Event) => {
+            const el = e.target as HTMLSelectElement;
+            const nextId = el.value;
+            if (p.dirty) el.value = p.activeAct.id;
+            p.onSelectAct(nextId);
+          }}
         >
           ${p.acts.map((a) => {
             const label =
@@ -171,7 +176,20 @@ export function renderStagePlotToolbar(p: {
                   ?disabled=${!p.canUndo}
                   @click=${() => p.onUndo?.()}
                 >
-                  ↶
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M9 14 4 9l5-5" />
+                    <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+                  </svg>
                 </button>
                 <button
                   type="button"
@@ -181,7 +199,20 @@ export function renderStagePlotToolbar(p: {
                   ?disabled=${!p.canRedo}
                   @click=${() => p.onRedo?.()}
                 >
-                  ↷
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="m15 14 5-5-5-5" />
+                    <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
+                  </svg>
                 </button>
               `
             : ''

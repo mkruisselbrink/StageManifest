@@ -11,9 +11,11 @@ import type { BulkStock } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
+import { ariaSortValue } from '../formatters.js';
 import { formatLocationPath } from '../location-helpers.js';
 import { navigateTo } from '../router.js';
 import './sm-bulk-pool-modal.js';
+import { renderBulkTransferModal } from './sm-bulk-transfer-modal.js';
 import { filterAndSortBulkPools, renderBulkFilterBar } from './sm-inventory-helpers.js';
 
 const bulkCss = css`
@@ -23,7 +25,8 @@ const bulkCss = css`
   .qty-inline {
     width: 72px;
     text-align: right;
-    padding: 0.25rem 0.45rem;
+    padding: 0.2rem 0.45rem;
+    min-height: 30px;
   }
   .inline-error {
     color: var(--sm-danger);
@@ -205,8 +208,8 @@ export class SmBulkView extends LitElement {
         <div>
           <h1 style="margin:0;font-size:1.35rem">Bulk &amp; Consumable Stock</h1>
           <span style="color:var(--sm-text-muted);font-size:0.86rem" class="tabular">
-            ${s.bulkStock.length} stock pools · ${s.bulkStock.reduce((a, b) => a + b.quantity, 0)}
-            total items
+            ${sortedPools.length} of ${s.bulkStock.length} stock pools ·
+            ${sortedPools.reduce((a, b) => a + b.quantity, 0)} items shown
           </span>
         </div>
         ${
@@ -239,19 +242,23 @@ export class SmBulkView extends LitElement {
         <table>
           <thead>
             <tr>
-              <th scope="col">
-                <button type="button" class="link-btn" @click=${() => this.toggleSort('model')}>
+              <th scope="col" aria-sort=${ariaSortValue(this.sortKey, 'model', this.sortDir)}>
+                <button type="button" class="sort-btn" @click=${() => this.toggleSort('model')}>
                   Model${arrow('model')}
                 </button>
               </th>
               <th scope="col">Type</th>
-              <th scope="col">
-                <button type="button" class="link-btn" @click=${() => this.toggleSort('holder')}>
+              <th scope="col" aria-sort=${ariaSortValue(this.sortKey, 'holder', this.sortDir)}>
+                <button type="button" class="sort-btn" @click=${() => this.toggleSort('holder')}>
                   Location / Container${arrow('holder')}
                 </button>
               </th>
-              <th scope="col" class="qty-cell">
-                <button type="button" class="link-btn" @click=${() => this.toggleSort('qty')}>
+              <th
+                scope="col"
+                class="qty-cell"
+                aria-sort=${ariaSortValue(this.sortKey, 'qty', this.sortDir)}
+              >
+                <button type="button" class="sort-btn" @click=${() => this.toggleSort('qty')}>
                   Quantity${arrow('qty')}
                 </button>
               </th>
@@ -369,13 +376,30 @@ export class SmBulkView extends LitElement {
               `;
             })}
             ${
-              s.bulkStock.length === 0
+              sortedPools.length === 0
                 ? html`<tr>
                     <td
                       colspan=${this.isAdmin ? 5 : 4}
                       style="text-align:center;color:var(--sm-text-muted)"
                     >
-                      No bulk or consumable stock pools yet.
+                      ${
+                        s.bulkStock.length === 0
+                          ? 'No bulk or consumable stock pools yet.'
+                          : html`No stock pools match the current filters.
+                              <button
+                                type="button"
+                                class="btn btn-sm"
+                                style="margin-left:0.5rem"
+                                @click=${() => {
+                                  this.searchQuery = '';
+                                  this.typeFilter = '';
+                                  this.holderFilter = '';
+                                  this.hideZero = false;
+                                }}
+                              >
+                                Reset filters
+                              </button>`
+                      }
                     </td>
                   </tr>`
                 : ''
@@ -391,127 +415,26 @@ export class SmBulkView extends LitElement {
         @sm-close=${() => (this.showAdd = false)}
       ></sm-bulk-pool-modal>
 
-      <sm-modal
-        heading="Transfer Stock"
-        ?open=${this.transferSource !== null}
-        @sm-close=${() => (this.transferSource = null)}
-      >
-        ${
-          this.transferSource
-            ? html`<div
-                style="padding:0.55rem 0.75rem;margin-bottom:0.75rem;border-radius:var(--sm-radius-sm);background:var(--sm-surface-raised);border:1px solid var(--sm-border);font-size:0.86rem"
-              >
-                <strong
-                  >${modelById.get(this.transferSource.modelId)?.name ?? this.transferSource.modelId}</strong
-                >
-                · From:
-                <strong>
-                  ${
-                    this.transferSource.locationId
-                      ? formatLocationPath(this.transferSource.locationId, s.locations)
-                      : this.transferSource.containerUnitId
-                        ? `Container: ${unitById.get(this.transferSource.containerUnitId)?.name ?? unitById.get(this.transferSource.containerUnitId)?.assetTag ?? 'Container'}`
-                        : 'Unassigned'
-                  }
-                </strong>
-                (${this.transferSource.quantity} available)
-              </div>`
-            : ''
-        }
-        <form
-          id="bulk-tx-form"
-          style="display:flex;flex-direction:column;gap:0.75rem"
-          @submit=${this.handleTransfer}
-        >
-          <div class="field">
-            <label for="tx-qty"
-              >Quantity to transfer (max ${this.transferSource?.quantity ?? 0})</label
-            >
-            <input
-              id="tx-qty"
-              class="input tabular"
-              type="number"
-              min="1"
-              max=${this.transferSource?.quantity ?? 1}
-              required
-              .value=${String(this.transferQty)}
-              @input=${(e: Event) => {
-                this.transferQty = Math.max(
-                  1,
-                  Math.trunc(Number((e.target as HTMLInputElement).value) || 1),
-                );
-              }}
-            />
-          </div>
-          <div style="display:flex;gap:1rem;font-size:0.88rem">
-            <label style="display:inline-flex;align-items:center;gap:0.35rem;cursor:pointer">
-              <input
-                type="radio"
-                name="tx-dest-mode"
-                .checked=${this.transferMode === 'location'}
-                @change=${() => (this.transferMode = 'location')}
-              />
-              Storage Location
-            </label>
-            <label style="display:inline-flex;align-items:center;gap:0.35rem;cursor:pointer">
-              <input
-                type="radio"
-                name="tx-dest-mode"
-                .checked=${this.transferMode === 'container'}
-                @change=${() => (this.transferMode = 'container')}
-              />
-              Inside Container
-            </label>
-          </div>
-          ${
-            this.transferMode === 'location'
-              ? html`
-                  <sm-location-picker
-                    label="Target Location"
-                    .locations=${s.locations}
-                    .excludeIds=${this.transferSource?.locationId ? [this.transferSource.locationId] : []}
-                    .value=${this.transferLocId}
-                    @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
-                      this.transferLocId = e.detail.value ?? '';
-                    }}
-                  ></sm-location-picker>
-                `
-              : html`
-                  <sm-unit-picker
-                    label="Target Container"
-                    .units=${targetContainers}
-                    .models=${s.allModels}
-                    containers-first
-                    .value=${this.transferContainerId}
-                    @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
-                      this.transferContainerId = e.detail.value ?? '';
-                    }}
-                  ></sm-unit-picker>
-                `
-          }
-          ${
-            !transferDestValid
-              ? html`<div class="inline-error">
-                  Select a target ${this.transferMode === 'location' ? 'location' : 'container'} and
-                  valid quantity to transfer.
-                </div>`
-              : ''
-          }
-        </form>
-        <div slot="footer">
-          <button type="button" class="btn" @click=${() => (this.transferSource = null)}>
-            Cancel
-          </button>
-          <button
-            type="submit"
-            form="bulk-tx-form"
-            class="btn btn-primary"
-            ?disabled=${!transferDestValid || this.transferring}
-          >
-            ${this.transferring ? 'Transferring…' : 'Transfer'}
-          </button>
-        </div>
-      </sm-modal>
+      ${renderBulkTransferModal({
+        source: this.transferSource,
+        modelById,
+        unitById,
+        locations: s.locations,
+        models: s.allModels,
+        targetContainers,
+        mode: this.transferMode,
+        targetLocId: this.transferLocId,
+        targetContainerId: this.transferContainerId,
+        qty: this.transferQty,
+        destValid: transferDestValid,
+        busy: this.transferring,
+        onClose: () => (this.transferSource = null),
+        onSubmit: (e) => void this.handleTransfer(e),
+        onQty: (q) => (this.transferQty = q),
+        onMode: (m) => (this.transferMode = m),
+        onLocation: (id) => (this.transferLocId = id),
+        onContainer: (id) => (this.transferContainerId = id),
+      })}
     `;
   }
 }

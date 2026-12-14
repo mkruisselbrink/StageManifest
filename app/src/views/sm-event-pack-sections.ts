@@ -70,11 +70,7 @@ export function renderPackActiveChecklist(p: {
             <div class="no-print" style="margin-bottom:0.65rem">
               <sm-tag-scanner-input
                 retain-focus
-                placeholder=${
-                  p.canPack
-                    ? 'Scan barcode or tag to pack…'
-                    : 'Scan barcode or enter asset tag to return…'
-                }
+                placeholder=${p.canPack ? 'Scan tag…' : 'Scan return tag…'}
                 button-label=${p.canPack ? 'Pack Tag' : 'Return Tag'}
                 @sm-scan=${p.onScan}
               ></sm-tag-scanner-input>
@@ -246,6 +242,7 @@ export async function submitQuickPackIssue(opts: {
     title: opts.title.trim(),
     severity: opts.severity,
     description: opts.description.trim(),
+    markNeedsRepair: opts.severity === 'blocking',
   });
   await opts.store.refreshAll();
 }

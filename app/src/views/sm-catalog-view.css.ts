@@ -57,6 +57,7 @@ export const catalogStyles = css`
   }
   .pill {
     padding: 0.25rem 0.65rem;
+    min-height: 30px;
     border-radius: 999px;
     border: 1px solid var(--sm-border);
     background: var(--sm-surface);

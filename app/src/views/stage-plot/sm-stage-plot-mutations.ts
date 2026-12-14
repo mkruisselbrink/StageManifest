@@ -26,12 +26,13 @@ export function addGenericStageNode(
   label: string,
 ): { readonly plot: EventStagePlot; readonly id: string } {
   const id = createId();
+  const stagger = (plot.nodes.items.length % 5) * 2;
   const node: StagePlotNode = {
     id,
     kind,
     label,
-    xFt: Math.round(plot.widthFt / 2),
-    yFt: Math.round(plot.depthFt / 2),
+    xFt: Math.min(plot.widthFt - 2, Math.round(plot.widthFt / 2) - 4 + stagger),
+    yFt: Math.min(plot.depthFt - 2, Math.round(plot.depthFt / 2) + (stagger % 4)),
     elevationFt: kind === 'speaker' ? 6 : 0,
     rotationDeg: 0,
     widthFt: kind === 'station' ? 4 : 2.5,
@@ -60,11 +61,12 @@ export function addVenuePowerDrop(plot: EventStagePlot): {
   readonly id: string;
 } {
   const id = createId();
+  const dropIdx = plot.powerDrops.items.length;
   const drop: StagePowerDrop = {
     id,
-    label: `Stage Drop ${plot.powerDrops.items.length + 1}`,
-    xFt: 2,
-    yFt: 10,
+    label: `Stage Drop ${dropIdx + 1}`,
+    xFt: Math.min(plot.widthFt - 2, 2 + (dropIdx % 4) * 4),
+    yFt: Math.min(plot.depthFt - 2, 10 + Math.floor(dropIdx / 4) * 3),
     voltage: 120,
     breakerAmps: 20,
     connectorType: 'nema-5-15-f',
@@ -85,14 +87,18 @@ export function addVenuePowerDrop(plot: EventStagePlot): {
 export function placePatchDeviceNode(
   plot: EventStagePlot,
   dev: EventPatchDevice,
+  index = 0,
 ): { readonly plot: EventStagePlot; readonly id: string } {
   const id = createId();
   const isMixer = dev.role === 'mixer';
+  const offset = (index % 5) * 3;
   const node: StagePlotNode = {
     id,
     kind: 'device',
     label: dev.label,
-    xFt: Math.round(plot.widthFt / 2),
+    xFt: isMixer
+      ? Math.round(plot.widthFt / 2)
+      : Math.min(plot.widthFt - 3, Math.round(plot.widthFt / 2) - 6 + offset),
     yFt: isMixer ? plot.depthFt + 10 : 8,
     elevationFt: isMixer ? 3 : 0,
     rotationDeg: 0,
@@ -218,10 +224,10 @@ export function movePlotItem(
   yFt: number,
 ): EventStagePlot {
   if (kind === 'node') {
-    const exists = plot.nodes.items.some((n) => n.id === id);
-    if (!exists) {
+    const existing = plot.nodes.items.find((n) => n.id === id);
+    if (!existing) {
       const base = effective?.nodes.find((n) => n.id === id);
-      if (!base) return plot;
+      if (!base || (base.xFt === xFt && base.yFt === yFt)) return plot;
       return {
         ...plot,
         nodes: {
@@ -230,6 +236,7 @@ export function movePlotItem(
         },
       };
     }
+    if (existing.xFt === xFt && existing.yFt === yFt) return plot;
     return {
       ...plot,
       nodes: {
@@ -238,10 +245,10 @@ export function movePlotItem(
       },
     };
   }
-  const dropExists = plot.powerDrops.items.some((d) => d.id === id);
-  if (!dropExists) {
+  const existingDrop = plot.powerDrops.items.find((d) => d.id === id);
+  if (!existingDrop) {
     const base = effective?.powerDrops.find((d) => d.id === id);
-    if (!base) return plot;
+    if (!base || (base.xFt === xFt && base.yFt === yFt)) return plot;
     return {
       ...plot,
       powerDrops: {
@@ -250,6 +257,7 @@ export function movePlotItem(
       },
     };
   }
+  if (existingDrop.xFt === xFt && existingDrop.yFt === yFt) return plot;
   return {
     ...plot,
     powerDrops: {

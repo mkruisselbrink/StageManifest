@@ -16,7 +16,7 @@ import { renderKitsConfirmDialogs } from './sm-inventory-helpers.js';
 const kitsCss = css`
   .kit-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr));
     gap: 0.85rem;
   }
   .item-row {
@@ -82,28 +82,22 @@ export class SmKitsView extends LitElement {
     );
   }
 
-  private openCreate(): void {
-    this.editingKitId = null;
-    this.draftName = '';
-    this.draftDescription = '';
-    this.draftItems = [];
-    this.pickModelId = '';
-    this.pickQty = 1;
-    this.modalDirty = false;
-    this.showModal = true;
+  private mapKitItems(kitId: string) {
+    return this.state.kitItems
+      .filter((ki) => ki.kitId === kitId)
+      .map((ki) => ({
+        modelId: ki.modelId,
+        quantity: ki.quantity,
+        pinnedUnitId: ki.pinnedUnitId ?? null,
+        notes: ki.notes ?? '',
+      }));
   }
 
-  private openEdit(kit: Kit): void {
-    const items = this.state.kitItems.filter((ki) => ki.kitId === kit.id);
-    this.editingKitId = kit.id;
-    this.draftName = kit.name;
-    this.draftDescription = kit.description;
-    this.draftItems = items.map((ki) => ({
-      modelId: ki.modelId,
-      quantity: ki.quantity,
-      pinnedUnitId: ki.pinnedUnitId ?? null,
-      notes: ki.notes ?? '',
-    }));
+  private openEditor(kit: Kit | null): void {
+    this.editingKitId = kit?.id ?? null;
+    this.draftName = kit?.name ?? '';
+    this.draftDescription = kit?.description ?? '';
+    this.draftItems = kit ? this.mapKitItems(kit.id) : [];
     this.pickModelId = '';
     this.pickQty = 1;
     this.modalDirty = false;
@@ -111,19 +105,11 @@ export class SmKitsView extends LitElement {
   }
 
   private async handleDuplicate(kit: Kit): Promise<void> {
-    const items = this.state.kitItems
-      .filter((ki) => ki.kitId === kit.id)
-      .map((ki) => ({
-        modelId: ki.modelId,
-        quantity: ki.quantity,
-        pinnedUnitId: ki.pinnedUnitId ?? null,
-        notes: ki.notes ?? '',
-      }));
     try {
       await this.store.client.createKit({
         name: `${kit.name} (Copy)`,
         description: kit.description,
-        items,
+        items: this.mapKitItems(kit.id),
       });
       await this.store.refreshAll();
       this.emitToast(`Duplicated "${kit.name}"`, 'success');
@@ -133,11 +119,8 @@ export class SmKitsView extends LitElement {
   }
 
   private requestCloseModal(): void {
-    if (this.modalDirty) {
-      this.confirmDiscard = true;
-      return;
-    }
-    this.showModal = false;
+    if (this.modalDirty) this.confirmDiscard = true;
+    else this.showModal = false;
   }
 
   private addDraftItem(): void {
@@ -159,6 +142,7 @@ export class SmKitsView extends LitElement {
 
   private async handleSave(e: Event): Promise<void> {
     e.preventDefault();
+    if (this.pickModelId) this.addDraftItem();
     if (!this.draftName.trim()) return;
     this.saving = true;
     try {
@@ -209,7 +193,11 @@ export class SmKitsView extends LitElement {
         <h1 style="margin:0;font-size:1.35rem">Reusable Gear Kits</h1>
         ${
           this.isAdmin
-            ? html`<button type="button" class="btn btn-primary" @click=${() => this.openCreate()}>
+            ? html`<button
+                type="button"
+                class="btn btn-primary"
+                @click=${() => this.openEditor(null)}
+              >
                 + New Kit
               </button>`
             : ''
@@ -225,30 +213,25 @@ export class SmKitsView extends LitElement {
           );
           return html`
             <div class="card">
-              <div style="display:flex;justify-content:space-between;align-items:start;gap:0.5rem">
-                <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem">
+                <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;min-width:0">
                   <strong>${kit.name}</strong>
                   ${
                     totalWeightGrams > 0
-                      ? html` <span class="badge tabular" style="margin-left:0.3rem"
+                      ? html`<span class="badge tabular"
                           >${formatWeight(totalWeightGrams, s.unitSystem)}</span
                         >`
-                      : ''
-                  }
-                  ${
-                    kit.description
-                      ? html`<p
-                          style="margin:0.25rem 0 0;color:var(--sm-text-muted);font-size:0.85rem"
-                        >
-                          ${kit.description}
-                        </p>`
                       : ''
                   }
                 </div>
                 ${
                   this.isAdmin
-                    ? html`<div style="display:flex;gap:0.35rem">
-                        <button type="button" class="btn btn-sm" @click=${() => this.openEdit(kit)}>
+                    ? html`<div style="display:flex;gap:0.35rem;flex-shrink:0">
+                        <button
+                          type="button"
+                          class="btn btn-sm"
+                          @click=${() => this.openEditor(kit)}
+                        >
                           Edit
                         </button>
                         <button
@@ -269,6 +252,13 @@ export class SmKitsView extends LitElement {
                     : ''
                 }
               </div>
+              ${
+                kit.description
+                  ? html`<p style="margin:0.35rem 0 0;color:var(--sm-text-muted);font-size:0.85rem">
+                      ${kit.description}
+                    </p>`
+                  : ''
+              }
               <div style="margin-top:0.75rem">
                 ${items.map((ki) => {
                   const pinnedUnit = ki.pinnedUnitId ? unitById.get(ki.pinnedUnitId) : null;
@@ -379,6 +369,12 @@ export class SmKitsView extends LitElement {
                 type="number"
                 min="1"
                 .value=${String(this.pickQty)}
+                @keydown=${(e: KeyboardEvent) => {
+                  if (e.key === 'Enter' && this.pickModelId) {
+                    e.preventDefault();
+                    this.addDraftItem();
+                  }
+                }}
                 @input=${(e: Event) => {
                   this.pickQty = Math.max(1, Number((e.target as HTMLInputElement).value) || 1);
                 }}
@@ -437,6 +433,7 @@ export class SmKitsView extends LitElement {
                         type="button"
                         class="btn btn-sm"
                         @click=${() => {
+                          this.modalDirty = true;
                           this.draftItems = this.draftItems.filter((_, i) => i !== idx);
                         }}
                       >
@@ -456,6 +453,7 @@ export class SmKitsView extends LitElement {
                                 empty-label="Any unit (unpinned)"
                                 placeholder="Any unit (unpinned)"
                                 @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+                                  this.modalDirty = true;
                                   const uid = e.detail.value || null;
                                   this.draftItems = this.draftItems.map((row, i) =>
                                     i === idx

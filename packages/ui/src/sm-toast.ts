@@ -17,8 +17,9 @@ const toastStyles = css`
     position: fixed;
     inset: auto;
     bottom: 1.25rem;
-    left: 50%;
-    transform: translateX(-50%);
+    right: 1.25rem;
+    left: auto;
+    transform: none;
     margin: 0;
     padding: 0;
     border: none;

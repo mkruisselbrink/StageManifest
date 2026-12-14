@@ -193,7 +193,7 @@ export class SmEventPackUnits extends LitElement {
                   </span>`
                 : candidates.length > 0
                   ? html`
-                      <div style="min-width:230px;flex:0 1 280px">
+                      <div style="flex:1 1 230px;max-width:340px">
                         <sm-unit-picker
                           .units=${candidates}
                           .models=${s.allModels}
@@ -292,6 +292,7 @@ export class SmEventPackUnits extends LitElement {
                           ? html`<button
                               type="button"
                               class="btn btn-sm ${a.returnedAt ? 'btn-success' : ''}"
+                              style="min-width:104px;justify-content:center"
                               ?disabled=${!this.canReturn}
                               @click=${() =>
                                 this.emit('sm-return-toggle', {
@@ -323,6 +324,7 @@ export class SmEventPackUnits extends LitElement {
                       <button
                         type="button"
                         class="btn btn-sm ${a.packedAt ? 'btn-success' : ''}"
+                        style="min-width:82px;justify-content:center"
                         ?disabled=${!this.canPack}
                         @click=${() =>
                           this.emit('sm-pack-toggle', {

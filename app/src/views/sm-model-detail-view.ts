@@ -117,7 +117,7 @@ export class SmModelDetailView extends LitElement {
     this.detail = {
       model: m,
       units: this.state.units.filter((u) => u.modelId === m.id),
-      attachments: Array.from(attMap.values()),
+      attachments: [...attMap.values()],
     };
     return true;
   }
@@ -126,8 +126,7 @@ export class SmModelDetailView extends LitElement {
     const seq = ++this.loadSeq;
     this.loadError = '';
     if (this.state.offlineMode) {
-      const ok = await this.buildOfflineDetail(seq);
-      if (seq === this.loadSeq && !ok) {
+      if (!(await this.buildOfflineDetail(seq)) && seq === this.loadSeq) {
         this.detail = null;
         this.loadError = 'Model not found in offline cache.';
       }
@@ -192,18 +191,18 @@ export class SmModelDetailView extends LitElement {
     try {
       const model = await duplicateCatalogModel(this.store, this.detail.model);
       this.emitToast(`Duplicated model as "${model.name}"`, 'success');
-      navigateTo(`/models/${encodeURIComponent(model.id)}`);
+      navigateTo(`/models/${encodeURIComponent(model.id)}?edit=1`);
     } catch (err) {
       this.emitToast(err instanceof Error ? err.message : 'Failed to duplicate model', 'error');
     }
   }
 
-  private async handleDeleteModel(): Promise<void> {
+  private async handleDeleteModel(isReferenced: boolean): Promise<void> {
     if (!this.detail) return;
     try {
       await this.store.client.deleteModel(this.detail.model.id);
       await this.store.refreshAll();
-      this.emitToast('Model archived/deleted', 'info');
+      this.emitToast(isReferenced ? 'Model archived' : 'Model permanently deleted', 'info');
       navigateTo('/catalog');
     } catch (err) {
       this.emitToast(err instanceof Error ? err.message : 'Delete failed', 'error');
@@ -288,19 +287,23 @@ export class SmModelDetailView extends LitElement {
                         </button>`
                       : ''
                   }
-                  <button
-                    type="button"
-                    class="btn btn-danger btn-sm"
-                    @click=${() => (this.confirmDelete = true)}
-                  >
-                    ${
-                      units.length > 0 ||
-                      bulkPools.length > 0 ||
-                      s.kitItems.some((k) => k.modelId === model.id)
-                        ? 'Archive Model'
-                        : 'Delete Model'
-                    }
-                  </button>
+                  ${
+                    !model.archivedAt
+                      ? html`<button
+                          type="button"
+                          class="btn btn-danger btn-sm"
+                          @click=${() => (this.confirmDelete = true)}
+                        >
+                          ${
+                            units.length > 0 ||
+                            bulkPools.length > 0 ||
+                            s.kitItems.some((k) => k.modelId === model.id)
+                              ? 'Archive Model'
+                              : 'Delete Model'
+                          }
+                        </button>`
+                      : ''
+                  }
                 </div>
               `
             : ''
@@ -314,6 +317,7 @@ export class SmModelDetailView extends LitElement {
           @click=${() =>
             this.guardDiscard(() => {
               this.tab = 'overview';
+              this.editing = false;
               this.isDirty = false;
             })}
         >
@@ -341,6 +345,7 @@ export class SmModelDetailView extends LitElement {
           @click=${() =>
             this.guardDiscard(() => {
               this.tab = 'specs';
+              this.editing = false;
               this.isDirty = false;
             })}
         >
@@ -441,16 +446,8 @@ export class SmModelDetailView extends LitElement {
                         ?can-upload=${this.isAdmin}
                         ?can-delete=${this.isAdmin}
                         ?uploading=${this.uploading}
-                        @sm-upload=${(
-                          e: CustomEvent<{
-                            kind: AttachmentKind;
-                            filename: string;
-                            contentType: string;
-                            data: Uint8Array;
-                          }>,
-                        ) => void this.handleUpload(e)}
-                        @sm-delete=${(e: CustomEvent<{ attachmentId: string }>) =>
-                          void this.handleDeleteAttachment(e)}
+                        @sm-upload=${this.handleUpload}
+                        @sm-delete=${this.handleDeleteAttachment}
                       ></sm-attachment-manager>
                     </div>
                     ${
@@ -474,12 +471,8 @@ export class SmModelDetailView extends LitElement {
                                   await this.loadModel();
                                   this.emitToast('Applied acoustic specs to model', 'success');
                                 } catch (err) {
-                                  this.emitToast(
-                                    err instanceof Error
-                                      ? err.message
-                                      : 'Failed to apply acoustic specs',
-                                    'error',
-                                  );
+                                  const msg = err instanceof Error ? err.message : 'Apply failed';
+                                  this.emitToast(msg, 'error');
                                 }
                               }}
                             ></sm-speaker-acoustics-card>
@@ -499,28 +492,31 @@ export class SmModelDetailView extends LitElement {
         @sm-unit-created=${() => void this.loadModel()}
       ></sm-catalog-modals>
 
-      ${renderModelDetailDialogs({
-        modelName: model.name,
-        isReferenced:
+      ${(() => {
+        const isReferenced =
           units.length > 0 ||
           bulkPools.length > 0 ||
-          s.kitItems.some((k) => k.modelId === model.id),
-        discardOpen: this.pendingDiscardAction !== null,
-        deleteOpen: this.confirmDelete,
-        onCancelDiscard: () => (this.pendingDiscardAction = null),
-        onConfirmDiscard: () => {
-          const fn = this.pendingDiscardAction;
-          this.pendingDiscardAction = null;
-          this.editing = false;
-          this.isDirty = false;
-          fn?.();
-        },
-        onCancelDelete: () => (this.confirmDelete = false),
-        onConfirmDelete: () => {
-          this.confirmDelete = false;
-          void this.handleDeleteModel();
-        },
-      })}
+          s.kitItems.some((k) => k.modelId === model.id);
+        return renderModelDetailDialogs({
+          modelName: model.name,
+          isReferenced,
+          discardOpen: this.pendingDiscardAction !== null,
+          deleteOpen: this.confirmDelete,
+          onCancelDiscard: () => (this.pendingDiscardAction = null),
+          onConfirmDiscard: () => {
+            const fn = this.pendingDiscardAction;
+            this.pendingDiscardAction = null;
+            this.editing = false;
+            this.isDirty = false;
+            fn?.();
+          },
+          onCancelDelete: () => (this.confirmDelete = false),
+          onConfirmDelete: () => {
+            this.confirmDelete = false;
+            void this.handleDeleteModel(isReferenced);
+          },
+        });
+      })()}
     `;
   }
 }

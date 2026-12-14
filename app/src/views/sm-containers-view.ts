@@ -225,7 +225,7 @@ export class SmContainersView extends LitElement {
                   ? html`<button
                       type="button"
                       class="btn btn-sm"
-                      style="padding:0.12rem 0.5rem;font-size:0.76rem"
+                      style="padding:0.1rem 0.55rem;min-height:24px;border-radius:999px;font-size:0.75rem"
                       @click=${() => this.toggleBulk(node.unit.id)}
                     >
                       ${bulkExpanded ? '▾' : '▸'} ${node.rollups.bulkItemCount} bulk
@@ -377,7 +377,7 @@ export class SmContainersView extends LitElement {
                   <input
                     type="search"
                     class="input"
-                    style="max-width:220px"
+                    style="width:240px;flex:0 1 240px;min-height:30px;padding:0.25rem 0.6rem"
                     aria-label="Search containers and contents"
                     placeholder="Search rack, case, or gear…"
                     .value=${this.searchQuery}
@@ -403,7 +403,7 @@ export class SmContainersView extends LitElement {
           }
           <button
             type="button"
-            class="btn"
+            class="btn btn-sm"
             @click=${() => {
               this.showLabelSheet = !this.showLabelSheet;
             }}

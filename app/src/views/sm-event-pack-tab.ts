@@ -31,6 +31,7 @@ import {
   renderPackTransitionHeader,
   renderQuickIssueModal,
   resolvePackScanDecision,
+  type QuickPackIssueDraft,
 } from './sm-event-pack-feedback.js';
 import './sm-event-pack-modals.js';
 import type { PendingPackOverride } from './sm-event-pack-modals.js';
@@ -87,14 +88,7 @@ export class SmEventPackTab extends LitElement {
   private pendingBatchQueue: EventUnitAssignment[] = [];
   private pendingBatchBulkIds: string[] = [];
   private pendingBatchPackedCount = 0;
-  private issueDraft: {
-    readonly unitId: string;
-    readonly label: string;
-    readonly title: string;
-    readonly severity: 'warning' | 'blocking';
-    readonly desc: string;
-    readonly saving: boolean;
-  } | null = null;
+  private issueDraft: QuickPackIssueDraft | null = null;
 
   private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
     this.dispatchEvent(
@@ -216,7 +210,6 @@ export class SmEventPackTab extends LitElement {
     if (total > 0) {
       this.emitRefresh(true);
       this.setScanStatus(`✓ Packed ${total} items (container + contents)`, 'ok');
-      this.emitToast(`Packed ${total} items (container + contents)`, 'success');
     }
   }
 
@@ -251,7 +244,6 @@ export class SmEventPackTab extends LitElement {
     if (count > 0) {
       this.emitRefresh(true);
       this.setScanStatus(`✓ Returned ${count} items (container + contents)`, 'ok');
-      this.emitToast(`Returned ${count} items (container + contents)`, 'success');
     }
   }
 
@@ -322,6 +314,10 @@ export class SmEventPackTab extends LitElement {
       await this.handlePackBatch(decision.assignments, decision.containerUnitId);
       return;
     }
+    if (decision.kind === 'return_batch') {
+      await this.handleReturnBatch(decision.assignments, decision.containerUnitId);
+      return;
+    }
     if (decision.kind === 'pack') {
       await this.runPackAction({
         unitId: decision.unitId,
@@ -353,6 +349,35 @@ export class SmEventPackTab extends LitElement {
       this.setScanStatus(err instanceof Error ? err.message : 'Return check-off failed', 'error');
       this.emitToast(err instanceof Error ? err.message : 'Return check-off failed', 'error');
     }
+  }
+
+  private get hasPendingBatch(): boolean {
+    return (
+      this.pendingBatchQueue.length > 0 ||
+      this.pendingBatchBulkIds.length > 0 ||
+      this.pendingBatchPackedCount > 0
+    );
+  }
+
+  private async handleConfirmOverride(ov: PendingPackOverride | null): Promise<void> {
+    if (!ov) return;
+    const hadQueue = this.hasPendingBatch;
+    const ok = await this.runPackAction({
+      unitId: ov.unitId,
+      assignmentId: ov.assignmentId,
+      eventItemId: ov.eventItemId,
+      packed: true,
+      overrideBlockingIssue: ov.overrideBlockingIssue,
+      overrideConflict: ov.overrideConflict,
+      allowAutoGrow: ov.allowAutoGrow,
+      deferRefresh: hadQueue,
+      silentToast: hadQueue,
+    });
+    if (ok && hadQueue) {
+      this.pendingBatchPackedCount += 1;
+      await this.drainPackBatchQueue();
+    }
+    this.refocusScanner();
   }
 
   protected override render() {
@@ -464,46 +489,20 @@ export class SmEventPackTab extends LitElement {
           this.pendingTransition = null;
           this.incompleteItems = [];
         },
-        onConfirmTransition: (d) => {
-          if (d.targetStatus) {
-            void this.handleTransition(
-              d.targetStatus,
-              true,
-              d.markUnreturnedMissing,
-              d.deductUnreturnedBulk,
-            );
-          }
-        },
+        onConfirmTransition: (d) =>
+          d.targetStatus &&
+          void this.handleTransition(
+            d.targetStatus,
+            true,
+            d.markUnreturnedMissing,
+            d.deductUnreturnedBulk,
+          ),
         onCloseOverride: () => {
           this.pendingOverride = null;
-          if (this.pendingBatchQueue.length > 0 || this.pendingBatchBulkIds.length > 0) {
-            void this.drainPackBatchQueue();
-          }
+          if (this.hasPendingBatch) void this.drainPackBatchQueue();
           this.refocusScanner();
         },
-        onConfirmOverride: (ov) => {
-          if (!ov) return;
-          void (async () => {
-            const hadQueue =
-              this.pendingBatchQueue.length > 0 || this.pendingBatchBulkIds.length > 0;
-            const ok = await this.runPackAction({
-              unitId: ov.unitId,
-              assignmentId: ov.assignmentId,
-              eventItemId: ov.eventItemId,
-              packed: true,
-              overrideBlockingIssue: ov.overrideBlockingIssue,
-              overrideConflict: ov.overrideConflict,
-              allowAutoGrow: ov.allowAutoGrow,
-              deferRefresh: hadQueue,
-              silentToast: hadQueue,
-            });
-            if (ok && hadQueue) {
-              this.pendingBatchPackedCount += 1;
-              await this.drainPackBatchQueue();
-            }
-            this.refocusScanner();
-          })();
-        },
+        onConfirmOverride: (ov) => void this.handleConfirmOverride(ov),
         onCloseRevert: () => (this.confirmRevertPlanned = false),
         onConfirmRevert: () => void this.handleTransition('planned', true),
         onCloseCancel: () => (this.confirmCancelEvent = false),
@@ -516,12 +515,11 @@ export class SmEventPackTab extends LitElement {
         severity: this.issueDraft?.severity ?? 'warning',
         description: this.issueDraft?.desc ?? '',
         saving: Boolean(this.issueDraft?.saving),
-        onTitle: (v) =>
-          (this.issueDraft = this.issueDraft ? { ...this.issueDraft, title: v } : null),
-        onSeverity: (v) =>
-          (this.issueDraft = this.issueDraft ? { ...this.issueDraft, severity: v } : null),
-        onDescription: (v) =>
-          (this.issueDraft = this.issueDraft ? { ...this.issueDraft, desc: v } : null),
+        onTitle: (title) => this.issueDraft && (this.issueDraft = { ...this.issueDraft, title }),
+        onSeverity: (severity) =>
+          this.issueDraft && (this.issueDraft = { ...this.issueDraft, severity }),
+        onDescription: (desc) =>
+          this.issueDraft && (this.issueDraft = { ...this.issueDraft, desc }),
         onClose: () => (this.issueDraft = null),
         onSubmit: (e) => void this.handleQuickIssueSubmit(e),
       })}
