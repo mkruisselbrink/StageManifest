@@ -37,6 +37,7 @@ import { UpsertWaiverSchema, WssImportSchema } from '../http/schemas-events.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import { assertEventPlanMutable } from './event-assignment-guards.js';
 import { computeEventPatchSheetFromData, loadEventPatchRows } from './event-patch-loader.js';
+import { loadEventStagePlotsWithVerification } from './event-stage-plot-loader.js';
 
 /** Registers readiness, waivers, conflicts, WSS project import/export, and offline bundle routes. */
 export function registerEventAnalysisRoutes(app: AppHono): void {
@@ -94,6 +95,16 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
         })
       : null;
 
+    const stagePlotData = loadEventStagePlotsWithVerification(db, event.id);
+    const supersededKinds = new Set<string>([
+      ...(patchSheet?.rollup.supersededCableRequirementKinds ?? []),
+      ...stagePlotData.verification.supersededRequirementKinds,
+    ]);
+    const supersededShortfalls = new Set<string>([
+      ...(patchSheet?.rollup.supersededCableShortfallKinds ?? []),
+      ...stagePlotData.verification.supersededShortfalls,
+    ]);
+
     const report = solveEventReadiness({
       event,
       eventItems: items,
@@ -103,12 +114,8 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
       models: graph.models,
       units: graph.units,
       bulkStock: graph.bulkStock,
-      supersededRequirementKinds: patchSheet
-        ? new Set(patchSheet.rollup.supersededCableRequirementKinds)
-        : undefined,
-      supersededShortfalls: patchSheet
-        ? new Set(patchSheet.rollup.supersededCableShortfallKinds)
-        : undefined,
+      supersededRequirementKinds: supersededKinds.size > 0 ? supersededKinds : undefined,
+      supersededShortfalls: supersededShortfalls.size > 0 ? supersededShortfalls : undefined,
     });
     const patchSummary = patchSheet
       ? {
@@ -120,7 +127,19 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
           supersededCableKinds: patchSheet.rollup.supersededCableRequirementKinds,
         }
       : null;
-    return c.json({ readiness: report, patchSummary }, 200);
+    const stagePlotSummary =
+      stagePlotData.plots.length > 0
+        ? {
+            plotCount: stagePlotData.plots.length,
+            circuitCount: stagePlotData.verification.circuits.length,
+            runCount: stagePlotData.verification.runs.length,
+            errorCount: stagePlotData.verification.issues.filter((i) => i.severity === 'error')
+              .length,
+            warningCount: stagePlotData.verification.issues.filter((i) => i.severity === 'warning')
+              .length,
+          }
+        : null;
+    return c.json({ readiness: report, patchSummary, stagePlotSummary }, 200);
   });
 
   app.put('/api/events/:id/waivers/:kind', canPlanWrite, async (c) => {
@@ -362,10 +381,11 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
       if (out.destinationModelId) modelIds.add(out.destinationModelId);
       if (out.cableModelId) modelIds.add(out.cableModelId);
     }
+    const stagePlotData = loadEventStagePlotsWithVerification(db, event.id);
     const bundleAttachments = db.orm
       .select()
       .from(attachments)
-      .where(inArray(attachments.kind, ['manual_pdf', 'datasheet_pdf', 'photo']))
+      .where(inArray(attachments.kind, ['manual_pdf', 'datasheet_pdf', 'photo', 'other']))
       .all()
       .filter(
         (a) =>
@@ -396,6 +416,7 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
         patchDevices: patchRows.devices,
         inputPatches: patchRows.inputPatches,
         outputPatches: patchRows.outputPatches,
+        stagePlots: stagePlotData.plots,
       },
       200,
     );

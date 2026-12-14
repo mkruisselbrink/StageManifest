@@ -137,6 +137,16 @@ All read routes require `events:read` (`admin` or `crew`). Patch-authoring mutat
 | `PATCH`  | `/api/events/:id/acts/:actId/outputs/:patchId` | Update an output patch row's bus name, console output, return hop, destination, changeover mode, or cable (`admin`, editable through `on_site`).                                                                                                                                                   |
 | `DELETE` | `/api/events/:id/acts/:actId/outputs/:patchId` | Delete an output patch row or revert a `festival_base` override (`admin`, editable through `on_site`).                                                                                                                                                                                             |
 
+## Event Stage Plots, AC Power Budgeting & Cable Verification
+
+| Method   | Path                                                | Description                                                                                                                                                                                                    |
+| -------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/events/:id/stage-plots`                       | Load all acts' Stage Plots, `festival_base`-resolved effective plots, and live AC power + cable run verification (`events:read`).                                                                              |
+| `GET`    | `/api/events/:id/stage-plots/verify`                | Run cross-act Stage Plot electrical load, outlet, connector mating, multi-tap stringer, and inventory cable length verification (`events:read`).                                                               |
+| `PUT`    | `/api/events/:id/acts/:actId/stage-plot`            | Upsert an act's 2D Stage Plot (nodes, venue power drops, signal/power runs, underlay config) and transactionally auto-sync 3D routed lengths back to linked Patch List rows and patch device trunks (`admin`). |
+| `DELETE` | `/api/events/:id/acts/:actId/stage-plot`            | Delete an act's Stage Plot (`admin`).                                                                                                                                                                          |
+| `POST`   | `/api/events/:id/acts/:actId/stage-plot/import-wss` | Import or update 2D speaker `(x, y)` positions and elevations on an act's Stage Plot from an uploaded or attached `.wss-project.json` bundle (`admin`).                                                        |
+
 ## AI Enrichment, RF Overview & Valuation
 
 | Method | Path                                    | Description                                                                                                |

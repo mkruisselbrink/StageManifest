@@ -36,6 +36,13 @@
       "when": 1797113962756,
       "tag": "0004_patch_override_uniques",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797195000000,
+      "tag": "0005_event_stage_plots",
+      "breakpoints": true
     }
   ]
 }

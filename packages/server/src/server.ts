@@ -27,6 +27,7 @@ import { registerCatalogRoutes } from './routes/catalog-routes.js';
 import { registerEnrichmentAndDashboardRoutes } from './routes/enrichment-dashboard-routes.js';
 import { registerEventAnalysisRoutes } from './routes/event-analysis-routes.js';
 import { registerEventPatchRoutes } from './routes/event-patch-routes.js';
+import { registerEventStagePlotRoutes } from './routes/event-stage-plot-routes.js';
 import { registerEventRoutes } from './routes/event-routes.js';
 import { registerInterconnectRoutes } from './routes/interconnect-routes.js';
 import { registerStockKitIssueRoutes } from './routes/stock-kit-issue-routes.js';
@@ -54,6 +55,7 @@ function registerApiRoutes(app: AppHono, rateLimiter: LoginRateLimiter): void {
   registerEventRoutes(app);
   registerEventAnalysisRoutes(app);
   registerEventPatchRoutes(app);
+  registerEventStagePlotRoutes(app);
   registerEnrichmentAndDashboardRoutes(app);
 }
 
