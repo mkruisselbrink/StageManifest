@@ -22,6 +22,10 @@ export function renderStagePlotToolbar(p: {
   readonly calibrating: boolean;
   readonly dirty: boolean;
   readonly saving: boolean;
+  readonly canUndo?: boolean;
+  readonly canRedo?: boolean;
+  readonly onUndo?: () => void;
+  readonly onRedo?: () => void;
   readonly onSelectAct: (actId: string) => void;
   readonly onToggleUnit: () => void;
   readonly onZoomChange: (zoom: number) => void;
@@ -156,6 +160,32 @@ export function renderStagePlotToolbar(p: {
             : ''
         }
         <button type="button" class="btn btn-sm" @click=${p.onExportSvg}>Export SVG</button>
+        ${
+          p.canEdit
+            ? html`
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  title="Undo (Ctrl/Cmd+Z)"
+                  aria-label="Undo"
+                  ?disabled=${!p.canUndo}
+                  @click=${() => p.onUndo?.()}
+                >
+                  ↶
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  title="Redo (Ctrl/Cmd+Shift+Z)"
+                  aria-label="Redo"
+                  ?disabled=${!p.canRedo}
+                  @click=${() => p.onRedo?.()}
+                >
+                  ↷
+                </button>
+              `
+            : ''
+        }
         ${
           p.canEdit
             ? p.dirty

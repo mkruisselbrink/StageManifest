@@ -9,7 +9,6 @@
  */
 
 import {
-  formatStageDistance,
   type EffectiveStagePlot,
   type PowerCircuitSummary,
   type StageCableRunStartEndpoint,
@@ -17,15 +16,15 @@ import {
   type StagePointFt,
 } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui';
-import { html, LitElement, svg } from 'lit';
+import { html, LitElement } from 'lit';
 import {
   buildOccupiedLabelBoxes,
-  formatPowerDropCanvasLabel,
-  humanNodeKind,
-  nodeColors,
-  powerDropColors,
+  buildStageGridSvg,
   renderCanvasBanners,
   renderCanvasLegend,
+  renderRouteAndCalibOverlay,
+  renderStageBackgroundSvg,
+  renderStageNodesAndDropsSvg,
   renderStageOrientationLabels,
 } from './sm-stage-plot-canvas-nodes.js';
 import {
@@ -68,6 +67,8 @@ export class SmStagePlotCanvas extends LitElement {
     calibrating: { type: Boolean },
     calibP1: { state: true },
     draggingId: { state: true },
+    routeWaypoints: { state: true },
+    routeCursor: { state: true },
   };
 
   public effective: EffectiveStagePlot | null = null;
@@ -91,6 +92,16 @@ export class SmStagePlotCanvas extends LitElement {
   private dragKind: 'node' | 'power_drop' | null = null;
   private dragStartPt = { xFt: 0, yFt: 0 };
   private dragItemOrig = { xFt: 0, yFt: 0 };
+  private draggingWaypoint: { runId: string; index: number } | null = null;
+  private routeWaypoints: StagePointFt[] = [];
+  private routeCursor: StagePointFt | null = null;
+
+  protected override willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has('routeMode') && !this.routeMode) {
+      this.routeWaypoints = [];
+      this.routeCursor = null;
+    }
+  }
 
   private readonly scale = 24;
   private readonly pad = 36;
@@ -140,9 +151,16 @@ export class SmStagePlotCanvas extends LitElement {
     );
   }
 
-  private emitCompleteRoute(toNodeId: string): void {
+  private emitCompleteRoute(targetKind: 'node' | 'power_drop', targetId: string): void {
+    const waypoints = [...this.routeWaypoints];
+    this.routeWaypoints = [];
+    this.routeCursor = null;
     this.dispatchEvent(
-      new CustomEvent('sm-complete-route', { detail: { toNodeId }, bubbles: true, composed: true }),
+      new CustomEvent('sm-complete-route', {
+        detail: { targetKind, targetId, waypoints },
+        bubbles: true,
+        composed: true,
+      }),
     );
   }
 
@@ -156,8 +174,11 @@ export class SmStagePlotCanvas extends LitElement {
     if (e.button !== 0) return;
     e.stopPropagation();
 
-    if (this.routeMode && kind === 'node') {
-      this.emitCompleteRoute(id);
+    if (
+      this.routeMode &&
+      (kind === 'node' || (kind === 'power_drop' && this.routeMode.kind === 'power'))
+    ) {
+      this.emitCompleteRoute(kind, id);
       return;
     }
 
@@ -186,6 +207,7 @@ export class SmStagePlotCanvas extends LitElement {
   private handlePointerEnd(): void {
     this.draggingId = null;
     this.dragKind = null;
+    this.draggingWaypoint = null;
   }
 
   private handleItemKeydown(
@@ -197,8 +219,11 @@ export class SmStagePlotCanvas extends LitElement {
   ): void {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      if (this.routeMode && kind === 'node') {
-        this.emitCompleteRoute(id);
+      if (
+        this.routeMode &&
+        (kind === 'node' || (kind === 'power_drop' && this.routeMode.kind === 'power'))
+      ) {
+        this.emitCompleteRoute(kind, id);
       } else {
         this.emitSelect({ kind, id });
       }
@@ -238,6 +263,11 @@ export class SmStagePlotCanvas extends LitElement {
           }),
         );
       }
+      return;
+    }
+    if (this.routeMode) {
+      const pt = this.clientToStageFt(e.clientX, e.clientY);
+      if (pt) this.routeWaypoints = [...this.routeWaypoints, this.clampAndSnap(pt.xFt, pt.yFt)];
       return;
     }
     this.emitSelect(null);
@@ -301,24 +331,39 @@ export class SmStagePlotCanvas extends LitElement {
           }),
         );
       },
+      onInsertWaypoint: (runId: string, pt: StagePointFt) =>
+        this.dispatchEvent(
+          new CustomEvent('sm-insert-waypoint', {
+            detail: { runId, pt },
+            bubbles: true,
+            composed: true,
+          }),
+        ),
+      onPointerDownWaypoint: (e: PointerEvent, runId: string, index: number) => {
+        this.draggingWaypoint = { runId, index };
+        (e.currentTarget as Element).setPointerCapture(e.pointerId);
+      },
+      onRemoveWaypoint: (runId: string, index: number) =>
+        this.dispatchEvent(
+          new CustomEvent('sm-remove-waypoint', {
+            detail: { runId, index },
+            bubbles: true,
+            composed: true,
+          }),
+        ),
     };
     const svgStyle =
       this.zoom === 1
         ? `width:100%;max-width:${wPx}px;height:auto;max-height:660px`
         : `width:${Math.round(wPx * this.zoom)}px;height:${Math.round(hPx * this.zoom)}px`;
-    const gridLines: unknown[] = [];
-    if (eff.plot.gridSizeFt > 0) {
-      for (let x = eff.plot.gridSizeFt; x < eff.plot.widthFt; x += eff.plot.gridSizeFt) {
-        gridLines.push(
-          svg`<line x1=${sx(x)} y1=${this.pad} x2=${sx(x)} y2=${sy(totalDepthFt)} stroke="light-dark(#e2e8f0, #1e293b)" stroke-width="1" />`,
-        );
-      }
-      for (let y = eff.plot.gridSizeFt; y < totalDepthFt; y += eff.plot.gridSizeFt) {
-        gridLines.push(
-          svg`<line x1=${this.pad} y1=${sy(y)} x2=${sx(eff.plot.widthFt)} y2=${sy(y)} stroke="light-dark(#e2e8f0, #1e293b)" stroke-width="1" />`,
-        );
-      }
-    }
+    const gridLines = buildStageGridSvg({
+      widthFt: eff.plot.widthFt,
+      totalDepthFt,
+      gridSizeFt: eff.plot.gridSizeFt,
+      pad: this.pad,
+      sx,
+      sy,
+    });
 
     return html`
       <div class="canvas-shell">
@@ -362,58 +407,43 @@ export class SmStagePlotCanvas extends LitElement {
             role="group"
             aria-label="Interactive 2D Stage Plot Canvas"
             @click=${(e: MouseEvent) => this.handleSvgClick(e)}
+            @wheel=${(e: WheelEvent) => {
+              if (!e.ctrlKey && !e.metaKey) return;
+              e.preventDefault();
+              const delta = e.deltaY < 0 ? 0.1 : -0.1;
+              const next = Math.max(0.6, Math.min(2, Math.round((this.zoom + delta) * 100) / 100));
+              this.dispatchEvent(
+                new CustomEvent('sm-zoom-change', { detail: next, bubbles: true, composed: true }),
+              );
+            }}
+            @pointermove=${(e: PointerEvent) => {
+              if (this.draggingWaypoint) {
+                const pt = this.clientToStageFt(e.clientX, e.clientY);
+                if (!pt) return;
+                const snapped = this.clampAndSnap(pt.xFt, pt.yFt);
+                this.dispatchEvent(
+                  new CustomEvent('sm-move-waypoint', {
+                    detail: { ...this.draggingWaypoint, pt: snapped },
+                    bubbles: true,
+                    composed: true,
+                  }),
+                );
+              } else if (this.routeMode) {
+                const pt = this.clientToStageFt(e.clientX, e.clientY);
+                if (pt) this.routeCursor = this.clampAndSnap(pt.xFt, pt.yFt);
+              }
+            }}
+            @pointerup=${() => this.handlePointerEnd()}
           >
-            <rect
-              x=${this.pad}
-              y=${this.pad}
-              width=${eff.plot.widthFt * this.scale}
-              height=${eff.plot.depthFt * this.scale}
-              fill="light-dark(#ffffff, #0b1220)"
-              stroke="light-dark(#0f172a, #64748b)"
-              stroke-width="2"
-              rx="4"
-            />
-            ${
-              eff.plot.fohDepthFt > 0
-                ? svg`
-                  <rect
-                    x=${this.pad}
-                    y=${sy(eff.plot.depthFt)}
-                    width=${eff.plot.widthFt * this.scale}
-                    height=${eff.plot.fohDepthFt * this.scale}
-                    fill="light-dark(#f8fafc, #0f172a)"
-                    stroke="light-dark(#cbd5e1, #334155)"
-                    stroke-width="1.5"
-                    stroke-dasharray="6 4"
-                  />
-                  <text
-                    x=${sx(eff.plot.widthFt / 2)}
-                    y=${sy(eff.plot.depthFt) + 16}
-                    text-anchor="middle"
-                    font-size="11"
-                    font-weight="600"
-                    fill="light-dark(#64748b, #94a3b8)"
-                  >
-                    AUDIENCE / FOH (${formatStageDistance(eff.plot.fohDepthFt, eff.plot.displayUnit)})
-                  </text>
-                `
-                : ''
-            }
-            ${
-              this.showUnderlay && this.underlayUrl && eff.plot.underlayConfig
-                ? svg`
-                  <image
-                    href=${this.underlayUrl}
-                    x=${sx(eff.plot.underlayConfig.offsetXFt)}
-                    y=${sy(eff.plot.underlayConfig.offsetYFt)}
-                    width=${eff.plot.underlayConfig.widthFt * this.scale}
-                    height=${eff.plot.underlayConfig.heightFt * this.scale}
-                    opacity=${eff.plot.underlayConfig.opacity}
-                    preserveAspectRatio="none"
-                  />
-                `
-                : ''
-            }
+            ${renderStageBackgroundSvg({
+              plot: eff.plot,
+              pad: this.pad,
+              scale: this.scale,
+              showUnderlay: this.showUnderlay,
+              underlayUrl: this.underlayUrl,
+              sx,
+              sy,
+            })}
             ${gridLines}
             ${renderStageOrientationLabels({
               widthFt: eff.plot.widthFt,
@@ -424,89 +454,38 @@ export class SmStagePlotCanvas extends LitElement {
               sy,
             })}
             ${renderCanvasCableRunStrokes(runProps)}
-            ${
-              this.showPower
-                ? visibleDrops.map((drop) => {
-                    const cx = sx(drop.xFt);
-                    const cy = sy(drop.yFt);
-                    const isSel =
-                      this.selection?.kind === 'power_drop' && this.selection.id === drop.id;
-                    const cStatus = circuitByDropId.get(drop.id)?.status ?? 'ok';
-                    const { label: dropText, pillW } = formatPowerDropCanvasLabel(drop, cStatus);
-                    const { fill: dFill, stroke: dStroke } = powerDropColors(cStatus);
-                    return svg`
-                    <g
-                      class="stage-node ${this.draggingId === drop.id ? 'dragging' : ''}"
-                      tabindex="0"
-                      role="button"
-                      aria-label="${dropText} venue power drop${this.canEdit ? ' — press Enter to select or arrow keys to move' : ''}"
-                      @pointerdown=${(e: PointerEvent) =>
-                        this.handlePointerDownItem(e, 'power_drop', drop.id, drop.xFt, drop.yFt)}
-                      @pointermove=${(e: PointerEvent) => this.handlePointerMoveItem(e)}
-                      @pointerup=${() => this.handlePointerEnd()}
-                      @lostpointercapture=${() => this.handlePointerEnd()}
-                      @keydown=${(e: KeyboardEvent) =>
-                        this.handleItemKeydown(e, 'power_drop', drop.id, drop.xFt, drop.yFt)}
-                      @click=${(e: MouseEvent) => e.stopPropagation()}
-                    >
-                      <polygon points="${cx},${cy - 12} ${cx + 12},${cy} ${cx},${cy + 12} ${cx - 12},${cy}" fill=${dFill} stroke=${isSel ? 'light-dark(#2563eb, #60a5fa)' : dStroke} stroke-width=${isSel ? 3 : 2} />
-                      <text x=${cx} y=${cy + 4} text-anchor="middle" font-size="11" font-weight="700" fill=${dStroke}>⚡</text>
-                      <rect x=${cx - pillW / 2} y=${cy + 14} width=${pillW} height="15" rx="3.5" fill="light-dark(#ffffff, #0b1220)" stroke=${dStroke} stroke-width="0.8" />
-                      <text x=${cx} y=${cy + 24.5} text-anchor="middle" font-size="9" font-weight="700" fill=${dStroke}>${dropText}</text>
-                    </g>
-                  `;
-                  })
-                : ''
-            }
-            ${
-              this.showStage
-                ? visibleNodes.map((node) => {
-                    const cx = sx(node.xFt);
-                    const cy = sy(node.yFt);
-                    const nw = Math.max(
-                      30,
-                      node.widthFt * this.scale,
-                      node.label.length * 6.6 + 18,
-                    );
-                    const nh = Math.max(22, node.depthFt * this.scale);
-                    const col = nodeColors(node.kind);
-                    const isSel = this.selection?.kind === 'node' && this.selection.id === node.id;
-                    const dash = node.origin === 'inherited_base' ? '4 2' : '';
-                    return svg`
-                    <g
-                      class="stage-node ${this.draggingId === node.id ? 'dragging' : ''}"
-                      transform="translate(${cx},${cy}) rotate(${node.rotationDeg})"
-                      tabindex="0"
-                      role="button"
-                      aria-label="${node.label} (${humanNodeKind(node.kind)})${this.canEdit ? ' — press Enter to select or arrow keys to nudge' : ''}"
-                      @pointerdown=${(e: PointerEvent) =>
-                        this.handlePointerDownItem(e, 'node', node.id, node.xFt, node.yFt)}
-                      @pointermove=${(e: PointerEvent) => this.handlePointerMoveItem(e)}
-                      @pointerup=${() => this.handlePointerEnd()}
-                      @lostpointercapture=${() => this.handlePointerEnd()}
-                      @keydown=${(e: KeyboardEvent) =>
-                        this.handleItemKeydown(e, 'node', node.id, node.xFt, node.yFt)}
-                      @click=${(e: MouseEvent) => e.stopPropagation()}
-                    >
-                      ${
-                        node.kind === 'input'
-                          ? svg`<circle cx="0" cy="0" r=${Math.round(Math.min(nw, nh) / 2)} fill=${node.color || col.fill} stroke=${isSel ? '#2563eb' : col.stroke} stroke-width=${isSel ? 3 : 2} stroke-dasharray=${dash} />`
-                          : svg`<rect x=${-nw / 2} y=${-nh / 2} width=${nw} height=${nh} rx="6" fill=${node.color || col.fill} stroke=${isSel ? '#2563eb' : col.stroke} stroke-width=${isSel ? 3 : 2} stroke-dasharray=${dash} />`
-                      }
-                      <text x="0" y="3.5" text-anchor="middle" font-size="10" font-weight="700" fill="light-dark(#0f172a, #f8fafc)">
-                        ${node.label}
-                      </text>
-                      ${
-                        node.elevationFt > 0
-                          ? svg`<text x="0" y=${nh / 2 + 11} text-anchor="middle" font-size="9" fill="light-dark(#475569, #cbd5e1)" stroke="light-dark(#ffffff, #0b1220)" stroke-width="3" paint-order="stroke">↑${node.elevationFt}ft</text>`
-                          : ''
-                      }
-                    </g>
-                  `;
-                  })
-                : ''
-            }
+            ${renderStageNodesAndDropsSvg({
+              showPower: this.showPower,
+              showStage: this.showStage,
+              visibleDrops,
+              visibleNodes,
+              circuitByDropId,
+              selection: this.selection,
+              draggingId: this.draggingId,
+              canEdit: this.canEdit,
+              scale: this.scale,
+              sx,
+              sy,
+              onPointerDown: (e, kind, id, xFt, yFt) =>
+                this.handlePointerDownItem(e, kind, id, xFt, yFt),
+              onPointerMove: (e) => this.handlePointerMoveItem(e),
+              onPointerEnd: () => this.handlePointerEnd(),
+              onKeydown: (e, kind, id, xFt, yFt) => this.handleItemKeydown(e, kind, id, xFt, yFt),
+            })}
             ${renderCanvasCableRunLabels(runProps)}
+            ${renderRouteAndCalibOverlay({
+              effective: eff,
+              routeMode: this.routeMode,
+              routeWaypoints: this.routeWaypoints,
+              routeCursor: this.routeCursor,
+              nodesById,
+              dropsById,
+              tapPosByKey,
+              calibrating: this.calibrating,
+              calibP1: this.calibP1,
+              sx,
+              sy,
+            })}
           </svg>
         </div>
         ${renderCanvasLegend()}

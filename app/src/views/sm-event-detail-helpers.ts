@@ -6,7 +6,12 @@
  * action buttons (Edit, WSS, Offline Pin/Refresh, Print), and accessible tablist.
  */
 
-import type { StageEvent } from '@stagemanifest/core';
+import type { EventPatchSheetPayload, ItemModel, StageEvent } from '@stagemanifest/core';
+import type {
+  AppStateSnapshot,
+  EventDetailResponse,
+  EventStagePlotsResponse,
+} from '@stagemanifest/state';
 import { html, type TemplateResult } from 'lit';
 import {
   eventStatusBadgeClass,
@@ -172,5 +177,48 @@ export function renderEventDetailHeader(p: EventDetailHeaderProps): TemplateResu
         `,
       )}
     </div>
+  `;
+}
+
+/** Renders the three `@media print` sheet components for Pack, Patch, and Advancing Packet. */
+export function renderEventPrintOverlays(p: {
+  readonly printTarget: 'pack' | 'patch' | 'stage-plot' | 'advancing';
+  readonly state: AppStateSnapshot;
+  readonly detail: EventDetailResponse;
+  readonly event: StageEvent;
+  readonly models: readonly ItemModel[];
+  readonly patchSheet: EventPatchSheetPayload | null;
+  readonly stagePlotsData: EventStagePlotsResponse | null;
+  readonly selectedActId: string;
+  readonly advIncludePlot: boolean;
+  readonly advIncludePower: boolean;
+  readonly advIncludePatch: boolean;
+}): TemplateResult {
+  return html`
+    <sm-event-pack-sheet
+      ?hidden=${p.printTarget !== 'pack'}
+      .state=${p.state}
+      .detail=${p.detail}
+    ></sm-event-pack-sheet>
+    <sm-event-patch-sheet
+      ?active=${p.printTarget === 'patch'}
+      .state=${p.state}
+      .models=${p.models}
+      .event=${p.event}
+      .sheet=${p.patchSheet}
+      .selectedActId=${p.selectedActId}
+    ></sm-event-patch-sheet>
+    <sm-event-advancing-packet
+      ?active=${p.printTarget === 'stage-plot' || p.printTarget === 'advancing'}
+      .state=${p.state}
+      .event=${p.event}
+      .models=${p.models}
+      .stagePlotsData=${p.stagePlotsData}
+      .patchSheet=${p.patchSheet}
+      .selectedActId=${p.selectedActId}
+      ?includeStagePlot=${p.printTarget === 'stage-plot' ? true : p.advIncludePlot}
+      ?includePowerSchedule=${p.printTarget === 'stage-plot' ? true : p.advIncludePower}
+      ?includePatchSheet=${p.printTarget === 'stage-plot' ? false : p.advIncludePatch}
+    ></sm-event-advancing-packet>
   `;
 }

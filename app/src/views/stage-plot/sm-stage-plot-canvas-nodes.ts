@@ -5,15 +5,42 @@
 
 import {
   formatStageDistance,
+  resolveEndpointPosition,
+  type EffectiveStagePlot,
   type PowerCircuitSummary,
   type StagePlotDisplayUnit,
   type StagePlotNode,
   type StagePlotNodeKind,
+  type StagePointFt,
   type StagePowerDrop,
   type SvgLabelBox,
 } from '@stagemanifest/core';
 import { html, svg, type SVGTemplateResult, type TemplateResult } from 'lit';
 import type { StagePlotRouteMode } from './sm-stage-plot-canvas.js';
+
+/** Builds SVG grid lines for the stage + FOH area. */
+export function buildStageGridSvg(p: {
+  readonly widthFt: number;
+  readonly totalDepthFt: number;
+  readonly gridSizeFt: number;
+  readonly pad: number;
+  readonly sx: (xFt: number) => number;
+  readonly sy: (yFt: number) => number;
+}): readonly SVGTemplateResult[] {
+  const lines: SVGTemplateResult[] = [];
+  if (p.gridSizeFt <= 0) return lines;
+  for (let x = p.gridSizeFt; x < p.widthFt; x += p.gridSizeFt) {
+    lines.push(
+      svg`<line x1=${p.sx(x)} y1=${p.pad} x2=${p.sx(x)} y2=${p.sy(p.totalDepthFt)} stroke="light-dark(#e2e8f0, #1e293b)" stroke-width="1" />`,
+    );
+  }
+  for (let y = p.gridSizeFt; y < p.totalDepthFt; y += p.gridSizeFt) {
+    lines.push(
+      svg`<line x1=${p.pad} y1=${p.sy(y)} x2=${p.sx(p.widthFt)} y2=${p.sy(y)} stroke="light-dark(#e2e8f0, #1e293b)" stroke-width="1" />`,
+    );
+  }
+  return lines;
+}
 
 /** Renders UPSTAGE / STAGE LEFT / STAGE RIGHT orientation text on the SVG canvas. */
 export function renderStageOrientationLabels(p: {
@@ -200,4 +227,219 @@ export function buildOccupiedLabelBoxes(
     }
   }
   return boxes;
+}
+
+/** Renders the live dashed route preview polyline and calibration Point 1 crosshair overlay. */
+export function renderRouteAndCalibOverlay(p: {
+  readonly effective: EffectiveStagePlot;
+  readonly routeMode: StagePlotRouteMode | null;
+  readonly routeWaypoints: readonly StagePointFt[];
+  readonly routeCursor: StagePointFt | null;
+  readonly nodesById: ReadonlyMap<string, StagePlotNode>;
+  readonly dropsById: ReadonlyMap<string, StagePowerDrop>;
+  readonly tapPosByKey: ReadonlyMap<string, StagePointFt>;
+  readonly calibrating: boolean;
+  readonly calibP1: { readonly x: number; readonly y: number } | null;
+  readonly sx: (xFt: number) => number;
+  readonly sy: (yFt: number) => number;
+}): SVGTemplateResult {
+  const { sx, sy } = p;
+  let routeSvg: SVGTemplateResult | string = '';
+  if (p.routeMode) {
+    const start = resolveEndpointPosition(
+      p.routeMode.from,
+      p.nodesById,
+      p.dropsById,
+      p.tapPosByKey,
+    );
+    if (start) {
+      const pts = [start, ...p.routeWaypoints, ...(p.routeCursor ? [p.routeCursor] : [])];
+      const poly = pts.map((pt) => `${sx(pt.xFt)},${sy(pt.yFt)}`).join(' ');
+      const col = p.routeMode.kind === 'power' ? '#ea580c' : '#2563eb';
+      routeSvg = svg`
+        <polyline points=${poly} fill="none" stroke=${col} stroke-width="2" stroke-dasharray="5 4" pointer-events="none" />
+        ${p.routeWaypoints.map((w) => svg`<circle cx=${sx(w.xFt)} cy=${sy(w.yFt)} r="4" fill="#ffffff" stroke=${col} stroke-width="1.5" pointer-events="none" />`)}
+      `;
+    }
+  }
+  let calibSvg: SVGTemplateResult | string = '';
+  if (p.calibrating && p.calibP1 && p.effective.plot.underlayConfig) {
+    const u = p.effective.plot.underlayConfig;
+    const px = sx(u.offsetXFt + p.calibP1.x * u.widthFt);
+    const py = sy(u.offsetYFt + p.calibP1.y * u.heightFt);
+    calibSvg = svg`<g pointer-events="none"><circle cx=${px} cy=${py} r="6" fill="none" stroke="#dc2626" stroke-width="2" /><line x1=${px - 9} y1=${py} x2=${px + 9} y2=${py} stroke="#dc2626" stroke-width="1.5" /><line x1=${px} y1=${py - 9} x2=${px} y2=${py + 9} stroke="#dc2626" stroke-width="1.5" /></g>`;
+  }
+  return svg`${routeSvg}${calibSvg}`;
+}
+
+/** Renders Venue Power Drops and Stage Nodes SVG elements with pointer/keyboard handlers. */
+export function renderStageNodesAndDropsSvg(p: {
+  readonly showPower: boolean;
+  readonly showStage: boolean;
+  readonly visibleDrops: readonly (StagePowerDrop & { readonly origin?: string })[];
+  readonly visibleNodes: readonly (StagePlotNode & { readonly origin?: string })[];
+  readonly circuitByDropId: ReadonlyMap<string, PowerCircuitSummary>;
+  readonly selection: { readonly kind: string; readonly id: string } | null;
+  readonly draggingId: string | null;
+  readonly canEdit: boolean;
+  readonly scale: number;
+  readonly sx: (xFt: number) => number;
+  readonly sy: (yFt: number) => number;
+  readonly onPointerDown: (
+    e: PointerEvent,
+    kind: 'node' | 'power_drop',
+    id: string,
+    xFt: number,
+    yFt: number,
+  ) => void;
+  readonly onPointerMove: (e: PointerEvent) => void;
+  readonly onPointerEnd: () => void;
+  readonly onKeydown: (
+    e: KeyboardEvent,
+    kind: 'node' | 'power_drop',
+    id: string,
+    xFt: number,
+    yFt: number,
+  ) => void;
+}): SVGTemplateResult {
+  const { sx, sy } = p;
+  return svg`
+    ${
+      p.showPower
+        ? p.visibleDrops.map((drop) => {
+            const cx = sx(drop.xFt);
+            const cy = sy(drop.yFt);
+            const isSel = p.selection?.kind === 'power_drop' && p.selection.id === drop.id;
+            const cStatus = p.circuitByDropId.get(drop.id)?.status ?? 'ok';
+            const { label: dropText, pillW } = formatPowerDropCanvasLabel(drop, cStatus);
+            const { fill: dFill, stroke: dStroke } = powerDropColors(cStatus);
+            return svg`
+              <g
+                class="stage-node ${p.draggingId === drop.id ? 'dragging' : ''}"
+                tabindex="0"
+                role="button"
+                aria-label="${dropText} venue power drop${p.canEdit ? ' — press Enter to select or arrow keys to move' : ''}"
+                @pointerdown=${(e: PointerEvent) => p.onPointerDown(e, 'power_drop', drop.id, drop.xFt, drop.yFt)}
+                @pointermove=${(e: PointerEvent) => p.onPointerMove(e)}
+                @pointerup=${() => p.onPointerEnd()}
+                @lostpointercapture=${() => p.onPointerEnd()}
+                @keydown=${(e: KeyboardEvent) => p.onKeydown(e, 'power_drop', drop.id, drop.xFt, drop.yFt)}
+                @click=${(e: MouseEvent) => e.stopPropagation()}
+              >
+                <polygon points="${cx},${cy - 12} ${cx + 12},${cy} ${cx},${cy + 12} ${cx - 12},${cy}" fill=${dFill} stroke=${isSel ? 'light-dark(#2563eb, #60a5fa)' : dStroke} stroke-width=${isSel ? 3 : 2} />
+                <text x=${cx} y=${cy + 4} text-anchor="middle" font-size="11" font-weight="700" fill=${dStroke}>⚡</text>
+                <rect x=${cx - pillW / 2} y=${cy + 14} width=${pillW} height="15" rx="3.5" fill="light-dark(#ffffff, #0b1220)" stroke=${dStroke} stroke-width="0.8" />
+                <text x=${cx} y=${cy + 24.5} text-anchor="middle" font-size="9" font-weight="700" fill=${dStroke}>${dropText}</text>
+              </g>
+            `;
+          })
+        : ''
+    }
+    ${
+      p.showStage
+        ? p.visibleNodes.map((node) => {
+            const cx = sx(node.xFt);
+            const cy = sy(node.yFt);
+            const nw = Math.max(30, node.widthFt * p.scale, node.label.length * 6.6 + 18);
+            const nh = Math.max(22, node.depthFt * p.scale);
+            const col = nodeColors(node.kind);
+            const isSel = p.selection?.kind === 'node' && p.selection.id === node.id;
+            const dash = node.origin === 'inherited_base' ? '4 2' : '';
+            return svg`
+              <g
+                class="stage-node ${p.draggingId === node.id ? 'dragging' : ''}"
+                transform="translate(${cx},${cy}) rotate(${node.rotationDeg})"
+                tabindex="0"
+                role="button"
+                aria-label="${node.label} (${humanNodeKind(node.kind)})${p.canEdit ? ' — press Enter to select or arrow keys to nudge' : ''}"
+                @pointerdown=${(e: PointerEvent) => p.onPointerDown(e, 'node', node.id, node.xFt, node.yFt)}
+                @pointermove=${(e: PointerEvent) => p.onPointerMove(e)}
+                @pointerup=${() => p.onPointerEnd()}
+                @lostpointercapture=${() => p.onPointerEnd()}
+                @keydown=${(e: KeyboardEvent) => p.onKeydown(e, 'node', node.id, node.xFt, node.yFt)}
+                @click=${(e: MouseEvent) => e.stopPropagation()}
+              >
+                ${
+                  node.kind === 'input'
+                    ? svg`<circle cx="0" cy="0" r=${Math.round(Math.min(nw, nh) / 2)} fill=${node.color || col.fill} stroke=${isSel ? '#2563eb' : col.stroke} stroke-width=${isSel ? 3 : 2} stroke-dasharray=${dash} />`
+                    : svg`<rect x=${-nw / 2} y=${-nh / 2} width=${nw} height=${nh} rx="6" fill=${node.color || col.fill} stroke=${isSel ? '#2563eb' : col.stroke} stroke-width=${isSel ? 3 : 2} stroke-dasharray=${dash} />`
+                }
+                <text x="0" y="3.5" text-anchor="middle" font-size="10" font-weight="700" fill="light-dark(#0f172a, #f8fafc)">${node.label}</text>
+                ${
+                  node.elevationFt > 0
+                    ? svg`<text x="0" y=${nh / 2 + 11} text-anchor="middle" font-size="9" fill="light-dark(#475569, #cbd5e1)" stroke="light-dark(#ffffff, #0b1220)" stroke-width="3" paint-order="stroke">↑${node.elevationFt}ft</text>`
+                    : ''
+                }
+              </g>
+            `;
+          })
+        : ''
+    }
+  `;
+}
+
+/** Render the stage boundary, FOH/audience zone, and optional venue floorplan underlay. */
+export function renderStageBackgroundSvg(p: {
+  readonly plot: EffectiveStagePlot['plot'];
+  readonly pad: number;
+  readonly scale: number;
+  readonly showUnderlay: boolean;
+  readonly underlayUrl: string;
+  readonly sx: (ft: number) => number;
+  readonly sy: (ft: number) => number;
+}): TemplateResult {
+  const { plot, pad, scale, showUnderlay, underlayUrl, sx, sy } = p;
+  return svg`
+    <rect
+      x=${pad}
+      y=${pad}
+      width=${plot.widthFt * scale}
+      height=${plot.depthFt * scale}
+      fill="light-dark(#ffffff, #0b1220)"
+      stroke="light-dark(#0f172a, #64748b)"
+      stroke-width="2"
+      rx="4"
+    />
+    ${
+      plot.fohDepthFt > 0
+        ? svg`
+          <rect
+            x=${pad}
+            y=${sy(plot.depthFt)}
+            width=${plot.widthFt * scale}
+            height=${plot.fohDepthFt * scale}
+            fill="light-dark(#f8fafc, #0f172a)"
+            stroke="light-dark(#cbd5e1, #334155)"
+            stroke-width="1.5"
+            stroke-dasharray="6 4"
+          />
+          <text
+            x=${sx(plot.widthFt / 2)}
+            y=${sy(plot.depthFt) + 16}
+            text-anchor="middle"
+            font-size="11"
+            font-weight="600"
+            fill="light-dark(#64748b, #94a3b8)"
+          >
+            AUDIENCE / FOH (${formatStageDistance(plot.fohDepthFt, plot.displayUnit)})
+          </text>
+        `
+        : ''
+    }
+    ${
+      showUnderlay && underlayUrl && plot.underlayConfig
+        ? svg`
+          <image
+            href=${underlayUrl}
+            x=${sx(plot.underlayConfig.offsetXFt)}
+            y=${sy(plot.underlayConfig.offsetYFt)}
+            width=${plot.underlayConfig.widthFt * scale}
+            height=${plot.underlayConfig.heightFt * scale}
+            opacity=${plot.underlayConfig.opacity}
+            preserveAspectRatio="none"
+          />
+        `
+        : ''
+    }
+  `;
 }

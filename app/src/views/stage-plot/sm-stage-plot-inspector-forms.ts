@@ -360,23 +360,19 @@ export function renderRunEditorForm(props: {
         </div>
       </div>
       <div class="field-sm">
-        <label for="sp-r-cable">Preferred Cable / Stringer Model</label>
-        <select
-          id="sp-r-cable"
-          ?disabled=${dis}
+        <label>Preferred Cable / Stringer Model</label>
+        <sm-model-picker
+          aria-label="Preferred Cable / Stringer Model"
+          placeholder="Auto-match shortest sufficient"
+          .models=${cables}
           .value=${run.cableModelId ?? ''}
-          @change=${(e: Event) =>
+          ?disabled=${dis}
+          @sm-change=${(e: CustomEvent<{ value: string }>) =>
             emit('sm-update-run', {
               id: run.id,
-              patch: { cableModelId: (e.target as HTMLSelectElement).value || null },
+              patch: { cableModelId: e.detail.value || null },
             })}
-        >
-          <option value="">Auto-match shortest sufficient</option>
-          ${cables.map(
-            (c) =>
-              html`<option value=${c.id} ?selected=${c.id === run.cableModelId}>${c.name}</option>`,
-          )}
-        </select>
+        ></sm-model-picker>
       </div>
       ${
         run.kind === 'signal'
@@ -408,7 +404,32 @@ export function renderRunEditorForm(props: {
       ${
         canEdit
           ? html`
-              <div style="display:flex;gap:0.4rem;margin-top:0.2rem">
+              <div style="font-size:0.75rem;color:var(--sm-text-muted)">
+                Tip: Double-click cable on canvas to add a bend; Shift+click a handle to remove.
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-top:0.2rem">
+                ${
+                  run.waypoints.length > 0
+                    ? html`<button
+                        type="button"
+                        class="btn btn-sm"
+                        @click=${() => emit('sm-update-run', { id: run.id, patch: { waypoints: [] } })}
+                      >
+                        Clear Bends (${run.waypoints.length})
+                      </button>`
+                    : ''
+                }
+                ${
+                  (run as StageCableRun & { origin?: string }).origin === 'override_base'
+                    ? html`<button
+                        type="button"
+                        class="btn btn-sm"
+                        @click=${() => emit('sm-revert-item', { kind: 'run', id: run.id })}
+                      >
+                        Revert to Base
+                      </button>`
+                    : ''
+                }
                 <button
                   type="button"
                   class="btn btn-sm btn-danger-outline"

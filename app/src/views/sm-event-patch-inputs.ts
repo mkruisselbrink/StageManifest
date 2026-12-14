@@ -62,10 +62,35 @@ export class SmEventPatchInputs extends LitElement {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
 
-  private handleDeviceRouteChange(patch: EventInputPatch, deviceId: string, chVal: string): void {
+  private handleDeviceRouteChange(
+    patch: EventInputPatch,
+    deviceId: string,
+    chVal: string,
+    deviceChanged = false,
+  ): void {
+    let resolvedCh = chVal;
+    if (deviceChanged && deviceId) {
+      const used = new Set<number>();
+      for (const eff of this.effectiveInputs) {
+        if (eff.patch.id === patch.id || eff.origin === 'unused_base') continue;
+        const p = eff.patch;
+        if (p.entryDeviceId === deviceId && p.entryChannel != null) used.add(p.entryChannel);
+        else if (!p.entryDeviceId && p.mixerDeviceId === deviceId && p.mixerChannel != null) {
+          used.add(p.mixerChannel);
+        }
+      }
+      const preferred = Number(chVal) || patch.channelNumber;
+      if (preferred >= 1 && !used.has(preferred)) {
+        resolvedCh = String(preferred);
+      } else {
+        let next = 1;
+        while (used.has(next)) next += 1;
+        resolvedCh = String(next);
+      }
+    }
     this.emit('sm-update-input', {
       patchId: patch.id,
-      body: buildInputDeviceRouteBody(this.devices, patch, deviceId, chVal),
+      body: buildInputDeviceRouteBody(this.devices, patch, deviceId, resolvedCh),
     });
   }
 
@@ -238,6 +263,7 @@ export class SmEventPatchInputs extends LitElement {
                         p,
                         (e.target as HTMLSelectElement).value,
                         String(routeCh),
+                        true,
                       )}
                   >
                     <option value="">— Direct / Unrouted —</option>

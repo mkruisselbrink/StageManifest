@@ -4,17 +4,17 @@ All API endpoints return JSON with `Cache-Control: private, no-store` and `X-Con
 
 ## Health & Authentication
 
-| Method   | Path                 | Description                                                           |
-| -------- | -------------------- | --------------------------------------------------------------------- |
-| `GET`    | `/healthz`           | Liveness and SQLite readiness probe.                                  |
-| `POST`   | `/api/auth/login`    | Authenticate with email/password; sets 30-day sliding session cookie. |
-| `POST`   | `/api/auth/logout`   | Revoke active session and clear session cookie.                       |
+| Method   | Path                 | Description                                                                       |
+| -------- | -------------------- | --------------------------------------------------------------------------------- |
+| `GET`    | `/healthz`           | Liveness and SQLite readiness probe.                                              |
+| `POST`   | `/api/auth/login`    | Authenticate with email/password; sets 30-day sliding session cookie.             |
+| `POST`   | `/api/auth/logout`   | Revoke active session and clear session cookie.                                   |
 | `GET`    | `/api/auth/me`       | Return current principal, `hasUsers` flag, currency, timezone, and `companyName`. |
 | `POST`   | `/api/auth/password` | Change the authenticated user's password.                                         |
 | `PATCH`  | `/api/settings`      | Update instance-wide settings such as `companyName` for print footers (`admin`).  |
-| `GET`    | `/api/tokens`        | List API tokens for the authenticated admin.                          |
-| `POST`   | `/api/tokens`        | Mint a new scoped Bearer API token (plaintext returned once).         |
-| `DELETE` | `/api/tokens/:id`    | Revoke an API token.                                                  |
+| `GET`    | `/api/tokens`        | List API tokens for the authenticated admin.                                      |
+| `POST`   | `/api/tokens`        | Mint a new scoped Bearer API token (plaintext returned once).                     |
+| `DELETE` | `/api/tokens/:id`    | Revoke an API token.                                                              |
 
 ## Taxonomy (Categories, Manufacturers, Suppliers, Locations)
 

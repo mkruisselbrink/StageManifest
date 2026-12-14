@@ -24,7 +24,7 @@ import type {
 } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
-import { renderEventDetailHeader } from './sm-event-detail-helpers.js';
+import { renderEventDetailHeader, renderEventPrintOverlays } from './sm-event-detail-helpers.js';
 import { eventDetailStyles } from './sm-event-detail-view.css.js';
 import './sm-event-edit-modal.js';
 import './sm-event-gear-list.js';
@@ -264,6 +264,31 @@ export class SmEventDetailView extends LitElement {
     }
   }
 
+  private async handlePrintAdvancing(d: {
+    includePlot: boolean;
+    includePower: boolean;
+    includePatch: boolean;
+    actId?: string;
+  }): Promise<void> {
+    this.showAdvancingModal = false;
+    this.advIncludePlot = d.includePlot;
+    this.advIncludePower = d.includePower;
+    this.advIncludePatch = d.includePatch;
+    if (d.actId) this.patchSelectedActId = d.actId;
+    const sp = this.renderRoot.querySelector('sm-event-stage-plot-tab') as
+      | (HTMLElement & { hasUnsavedChanges?: () => boolean; saveNow?: () => Promise<boolean> })
+      | null;
+    if (sp?.hasUnsavedChanges?.() && sp.saveNow) await sp.saveNow();
+    if (this.advIncludePatch && !this.state.offlineMode && !this.offlineBundle) {
+      this.patchSheet = await this.store.client
+        .getEventPatchSheet(this.eventId)
+        .catch(() => this.patchSheet);
+    }
+    this.printTarget = 'advancing';
+    await this.updateComplete;
+    window.print();
+  }
+
   protected override render() {
     if (!this.detail) {
       return this.loadError
@@ -408,6 +433,7 @@ export class SmEventDetailView extends LitElement {
                         .state=${s}
                         .eventId=${this.eventId}
                         ?canEdit=${isAdmin && !isClosed}
+                        .eventItems=${this.detail.items}
                         .patchSheet=${this.patchSheet}
                         .stagePlotsData=${this.stagePlotsData}
                         .selectedActId=${this.patchSelectedActId}
@@ -417,6 +443,12 @@ export class SmEventDetailView extends LitElement {
                         @sm-stage-plot-saved=${(e: CustomEvent<EventStagePlotsResponse>) => {
                           this.stagePlotsData = e.detail;
                           void this.loadEvent();
+                          if (!effectiveOffline) {
+                            void this.store.client
+                              .getEventPatchSheet(this.eventId)
+                              .then((ps) => (this.patchSheet = ps))
+                              .catch(() => {});
+                          }
                         }}
                         @sm-stage-plot-reload=${() => void this.loadEvent()}
                         @sm-open-advancing-print=${() => {
@@ -436,56 +468,29 @@ export class SmEventDetailView extends LitElement {
         </div>
       </div>
 
-      <sm-event-pack-sheet
-        ?hidden=${this.printTarget !== 'pack'}
-        .state=${s}
-        .detail=${this.detail}
-      ></sm-event-pack-sheet>
-      <sm-event-patch-sheet
-        ?active=${this.printTarget === 'patch'}
-        .state=${s}
-        .models=${this.offlineBundle?.models ?? s.allModels}
-        .event=${event}
-        .sheet=${this.patchSheet}
-        .selectedActId=${this.patchSelectedActId}
-      ></sm-event-patch-sheet>
-      <sm-event-advancing-packet
-        ?active=${this.printTarget === 'stage-plot' || this.printTarget === 'advancing'}
-        .state=${s}
-        .event=${event}
-        .models=${this.offlineBundle?.models ?? s.allModels}
-        .stagePlotsData=${this.stagePlotsData}
-        .patchSheet=${this.patchSheet}
-        .selectedActId=${this.patchSelectedActId}
-        ?includeStagePlot=${this.printTarget === 'stage-plot' ? true : this.advIncludePlot}
-        ?includePowerSchedule=${this.printTarget === 'stage-plot' ? true : this.advIncludePower}
-        ?includePatchSheet=${this.printTarget === 'stage-plot' ? false : this.advIncludePatch}
-      ></sm-event-advancing-packet>
+      ${renderEventPrintOverlays({
+        printTarget: this.printTarget,
+        state: s,
+        detail: this.detail,
+        event,
+        models: this.offlineBundle?.models ?? s.allModels,
+        patchSheet: this.patchSheet,
+        stagePlotsData: this.stagePlotsData,
+        selectedActId: this.patchSelectedActId,
+        advIncludePlot: this.advIncludePlot,
+        advIncludePower: this.advIncludePower,
+        advIncludePatch: this.advIncludePatch,
+      })}
 
       <sm-advancing-packet-modal
         ?open=${this.showAdvancingModal}
         ?includePlot=${this.advIncludePlot}
         ?includePower=${this.advIncludePower}
         ?includePatch=${this.advIncludePatch}
+        .acts=${this.stagePlotsData?.acts ?? this.patchSheet?.acts ?? []}
+        .selectedActId=${this.patchSelectedActId}
         @sm-close=${() => (this.showAdvancingModal = false)}
-        @sm-print-advancing=${async (
-          e: CustomEvent<{ includePlot: boolean; includePower: boolean; includePatch: boolean }>,
-        ) => {
-          this.showAdvancingModal = false;
-          this.advIncludePlot = e.detail.includePlot;
-          this.advIncludePower = e.detail.includePower;
-          this.advIncludePatch = e.detail.includePatch;
-          if (this.advIncludePatch && !this.patchSheet && !effectiveOffline) {
-            try {
-              this.patchSheet = await this.store.client.getEventPatchSheet(this.eventId);
-            } catch {
-              // ignore if no patch sheet yet
-            }
-          }
-          this.printTarget = 'advancing';
-          await this.updateComplete;
-          window.print();
-        }}
+        @sm-print-advancing=${(e: CustomEvent) => void this.handlePrintAdvancing(e.detail)}
       ></sm-advancing-packet-modal>
 
       <sm-event-edit-modal

@@ -14,6 +14,7 @@ import {
   type StageCableRun,
   type StagePlotNode,
   type StagePlotNodeKind,
+  type StagePointFt,
   type StagePowerDrop,
 } from '@stagemanifest/core';
 import type { StagePlotRouteMode } from './sm-stage-plot-canvas.js';
@@ -149,19 +150,35 @@ export function placePatchInputNode(
   };
 }
 
-/** Creates a routed cable run from `routeMode` to `toNodeId`. */
+/** Creates a routed cable run (with optional waypoints and bidirectional power drop orientation). */
 export function createRoutedCableRun(
   plot: EventStagePlot,
   effective: EffectiveStagePlot | null,
   routeMode: StagePlotRouteMode,
-  toNodeId: string,
+  target: { readonly kind: 'node' | 'power_drop'; readonly id: string },
+  waypoints: readonly StagePointFt[] = [],
 ): { readonly plot: EventStagePlot; readonly id: string } | null {
-  const from = routeMode.from;
-  if (from.kind === 'node' && from.id === toNodeId) return null;
+  let from = routeMode.from;
+  let toNodeId = target.id;
+  let pts = [...waypoints];
+
+  if (target.kind === 'power_drop') {
+    if (routeMode.kind !== 'power' || from.kind !== 'node') return null;
+    toNodeId = from.id;
+    from = { kind: 'power_drop', id: target.id };
+    pts = pts.reverse();
+  } else if (from.kind === 'node' && from.id === toNodeId) {
+    return null;
+  }
+
   const fromNode = from.kind === 'node' ? effective?.nodes.find((n) => n.id === from.id) : null;
   const linkedInputPatchId =
     routeMode.kind === 'signal' && fromNode?.inputPatchIds.length === 1
       ? fromNode.inputPatchIds[0]!
+      : null;
+  const linkedOutputPatchId =
+    routeMode.kind === 'signal' && fromNode?.outputPatchIds.length === 1
+      ? fromNode.outputPatchIds[0]!
       : null;
   const id = createId();
   const run: StageCableRun = {
@@ -170,14 +187,14 @@ export function createRoutedCableRun(
     label: routeMode.label,
     fromEndpoint: from,
     toEndpoint: { kind: 'node', id: toNodeId },
-    waypoints: [],
+    waypoints: pts,
     verticalExtraFt: 0,
     slackPercent: 10,
     slackFt: 2,
     signalType: routeMode.kind === 'power' ? 'power-ac' : 'audio-analog-mic-line',
     cableModelId: null,
     linkedInputPatchId,
-    linkedOutputPatchId: null,
+    linkedOutputPatchId,
     linkedDeviceId: null,
     cordOwner: 'ours',
     notes: '',

@@ -31,6 +31,9 @@ export interface CanvasCableRunsProps {
   readonly sy: (yFt: number) => number;
   readonly onSelectRun: (runId: string) => void;
   readonly onStartTapRoute: (runId: string, tapIndex: number, label: string) => void;
+  readonly onInsertWaypoint?: (runId: string, pt: StagePointFt) => void;
+  readonly onPointerDownWaypoint?: (e: PointerEvent, runId: string, index: number) => void;
+  readonly onRemoveWaypoint?: (runId: string, index: number) => void;
   readonly occupiedBoxes?: readonly SvgLabelBox[];
 }
 
@@ -89,6 +92,16 @@ export function renderCanvasCableRunStrokes(
           e.stopPropagation();
           onSelectRun(run.id);
         }}
+        @dblclick=${(e: MouseEvent) => {
+          if (!props.canEdit || !props.onInsertWaypoint) return;
+          e.stopPropagation();
+          const midX = (start.xFt + end.xFt) / 2;
+          const midY = (start.yFt + end.yFt) / 2;
+          props.onInsertWaypoint(run.id, {
+            xFt: Math.round(midX * 10) / 10,
+            yFt: Math.round(midY * 10) / 10,
+          });
+        }}
         @keydown=${(e: KeyboardEvent) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
@@ -113,6 +126,36 @@ export function renderCanvasCableRunStrokes(
         />
       </g>
     `);
+
+    // Render draggable waypoint handles for the selected cable run
+    if (isSelected && canEdit) {
+      run.waypoints.forEach((wp, idx) => {
+        elements.push(svg`
+          <circle
+            class="stage-interactive"
+            cx=${sx(wp.xFt)}
+            cy=${sy(wp.yFt)}
+            r="5.5"
+            fill="light-dark(#ffffff, #0f172a)"
+            stroke="light-dark(#2563eb, #60a5fa)"
+            stroke-width="2"
+            style="cursor:grab"
+            tabindex="0"
+            role="button"
+            aria-label="Waypoint ${idx + 1} — drag to move, Shift+click to remove"
+            @pointerdown=${(e: PointerEvent) => {
+              e.stopPropagation();
+              if (e.shiftKey) {
+                props.onRemoveWaypoint?.(run.id, idx);
+              } else {
+                props.onPointerDownWaypoint?.(e, run.id, idx);
+              }
+            }}
+            @click=${(e: MouseEvent) => e.stopPropagation()}
+          />
+        `);
+      });
+    }
 
     // Render stringer tap buttons as siblings (never nested inside the run button)
     for (const tap of ver?.taps ?? []) {
@@ -213,6 +256,16 @@ export function renderCanvasCableRunLabels(
         @click=${(e: MouseEvent) => {
           e.stopPropagation();
           onSelectRun(run.id);
+        }}
+        @dblclick=${(e: MouseEvent) => {
+          if (!props.canEdit || !props.onInsertWaypoint) return;
+          e.stopPropagation();
+          const midX = (start.xFt + end.xFt) / 2;
+          const midY = (start.yFt + end.yFt) / 2;
+          props.onInsertWaypoint(run.id, {
+            xFt: Math.round(midX * 10) / 10,
+            yFt: Math.round(midY * 10) / 10,
+          });
         }}
       >
         <rect

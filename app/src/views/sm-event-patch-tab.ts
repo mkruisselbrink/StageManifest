@@ -378,6 +378,7 @@ export class SmEventPatchTab extends LitElement {
               </div>`
             : ''
         }
+        ${activeResolved?.act.actKind === 'festival_base' && canEditPatch ? html`<div class="val-banner all-clear" role="status" style="font-size:0.82rem;padding:0.45rem 0.7rem"><strong>★ Editing Festival House Base</strong> — Shared house channels &amp; outputs cascade automatically to every act unless overridden.</div>` : ''}
         <sm-event-patch-header
           .sheet=${sheet}
           .resolvedAll=${resolvedAll}

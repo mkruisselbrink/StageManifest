@@ -3,25 +3,17 @@
 
 /**
  * Top-level Stage Plot workspace tab (`<sm-event-stage-plot-tab>`) inside
- * `<sm-event-detail-view>`. Coordinates act selection, Festival Base inheritance,
- * SVG canvas editing, floorplan underlay upload & 2-point calibration,
- * `.wss-project.json` speaker-position import, SVG export, and AC Power Circuit verification.
+ * `<sm-event-detail-view>`. Coordinates act selection, live client-side AC power &
+ * cable verification, Undo/Redo, dirty-state guards, SVG canvas editing, floorplan
+ * underlay & calibration, `.wss-project.json` import, and SVG export.
  */
 
 import {
-  computeTwoPointUnderlaySize,
   createEmptyStagePlot,
-  renderStagePlotSvg,
   resolveEffectiveStagePlot,
-  type EventInputPatch,
-  type EventPatchDevice,
+  type EventItem,
   type EventPatchSheetPayload,
   type EventStagePlot,
-  type StageCableRun,
-  type StageCableRunStartEndpoint,
-  type StagePlotNode,
-  type StagePlotNodeKind,
-  type StagePowerDrop,
 } from '@stagemanifest/core';
 import type {
   AppStateSnapshot,
@@ -34,20 +26,27 @@ import './sm-stage-plot-canvas.js';
 import type { StagePlotRouteMode, StagePlotSelection } from './sm-stage-plot-canvas.js';
 import './sm-stage-plot-inspector.js';
 import {
-  addGenericStageNode,
-  addVenuePowerDrop,
-  createRoutedCableRun,
-  deletePlotItem,
-  movePlotItem,
-  placePatchDeviceNode,
-  placePatchInputNode,
-  updatePlotDrop,
-  updatePlotNode,
-  updatePlotRun,
-} from './sm-stage-plot-mutations.js';
+  applyUnderlayCalibration,
+  computeLiveStagePlotVerification,
+  computeMissingPowerPackItems,
+  downloadStagePlotSvg,
+  listHiddenBaseItems,
+  resolveActiveActPatchLists,
+  saveStagePlotDraft,
+  syncMissingPowerToPackList,
+  uploadStagePlotUnderlay,
+} from './sm-stage-plot-live.js';
+import { deletePlotItem } from './sm-stage-plot-mutations.js';
 import { renderStagePlotPowerPanel } from './sm-stage-plot-power-panel.js';
+import {
+  renderCalibrationDistanceBar,
+  renderEmptyStagePlotCard,
+} from './sm-stage-plot-settings.js';
 import { renderStagePlotToolbar } from './sm-stage-plot-toolbar.js';
+import { createWorkspaceHandlers, renderStagePlotWorkspace } from './sm-stage-plot-workspace.js';
 import { stagePlotStyles } from './sm-stage-plot.css.js';
+
+const MAX_UNDO = 50;
 
 /** Interactive 2D Stage Plot & Power Budgeting tab (`<sm-event-stage-plot-tab>`). */
 export class SmEventStagePlotTab extends LitElement {
@@ -58,6 +57,7 @@ export class SmEventStagePlotTab extends LitElement {
     state: { attribute: false },
     eventId: { type: String },
     canEdit: { type: Boolean },
+    eventItems: { attribute: false },
     patchSheet: { attribute: false },
     stagePlotsData: { attribute: false },
     selectedActId: { type: String },
@@ -74,12 +74,18 @@ export class SmEventStagePlotTab extends LitElement {
     snapToGrid: { state: true },
     zoom: { state: true },
     calibrating: { state: true },
+    pendingCalib: { state: true },
+    calibInput: { state: true },
+    pendingActId: { state: true },
+    undoStack: { state: true },
+    redoStack: { state: true },
   };
 
   public store!: AppStateStore;
   public state!: AppStateSnapshot;
   public eventId = '';
   public canEdit = false;
+  public eventItems: readonly EventItem[] = [];
   public patchSheet: EventPatchSheetPayload | null = null;
   public stagePlotsData: EventStagePlotsResponse | null = null;
   public selectedActId = '';
@@ -97,7 +103,60 @@ export class SmEventStagePlotTab extends LitElement {
   private snapToGrid = true;
   private zoom = 1;
   private calibrating = false;
+  private pendingCalib: {
+    p1Norm: { x: number; y: number };
+    p2Norm: { x: number; y: number };
+  } | null = null;
+  private calibInput = '24';
+  private pendingActId: string | null = null;
+  private undoStack: EventStagePlot[] = [];
+  private redoStack: EventStagePlot[] = [];
   private loadedActKey = '';
+
+  private readonly onBeforeUnload = (e: BeforeUnloadEvent): void => {
+    if (!this.dirty) return;
+    e.preventDefault();
+    e.returnValue = '';
+  };
+
+  private readonly onWindowKeydown = (e: KeyboardEvent): void => {
+    if (!this.canEdit || !this.draftPlot) return;
+    const tag = (e.composedPath()[0] as HTMLElement | undefined)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) this.handleRedo();
+      else this.handleUndo();
+    } else if ((e.key === 'Delete' || e.key === 'Backspace') && this.selection) {
+      e.preventDefault();
+      const sel = this.selection;
+      this.updateDraft((p) => deletePlotItem(p, sel.kind, sel.id));
+      this.selection = null;
+    }
+  };
+
+  public override connectedCallback(): void {
+    super.connectedCallback();
+    window.addEventListener('beforeunload', this.onBeforeUnload);
+    window.addEventListener('keydown', this.onWindowKeydown);
+  }
+
+  public override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    window.removeEventListener('beforeunload', this.onBeforeUnload);
+    window.removeEventListener('keydown', this.onWindowKeydown);
+  }
+
+  /** Returns `true` when unsaved Stage Plot edits exist. */
+  public hasUnsavedChanges(): boolean {
+    return this.dirty;
+  }
+
+  /** Saves the current Stage Plot draft (used by parent dirty-state guards). */
+  public async saveNow(): Promise<boolean> {
+    await this.handleSave();
+    return !this.dirty;
+  }
 
   protected override willUpdate(changed: Map<string, unknown>): void {
     const acts = this.stagePlotsData?.acts ?? this.patchSheet?.acts ?? [];
@@ -118,6 +177,8 @@ export class SmEventStagePlotTab extends LitElement {
       this.dirty = false;
       this.selection = null;
       this.routeMode = null;
+      this.undoStack = [];
+      this.redoStack = [];
     }
   }
 
@@ -132,21 +193,48 @@ export class SmEventStagePlotTab extends LitElement {
     return acts.find((a) => a.id === this.selectedActId) ?? acts[0] ?? null;
   }
 
+  private getBasePlot(): EventStagePlot | null {
+    const act = this.getActiveAct();
+    if (!act) return null;
+    const acts = this.stagePlotsData?.acts ?? this.patchSheet?.acts ?? [];
+    const baseAct = acts.find((a) => a.actKind === 'festival_base') ?? null;
+    return baseAct && baseAct.id !== act.id
+      ? (this.stagePlotsData?.plots.find((p) => p.actId === baseAct.id) ?? null)
+      : null;
+  }
+
   private getEffectivePlot() {
     const act = this.getActiveAct();
     if (!act || !this.draftPlot) return null;
-    const acts = this.stagePlotsData?.acts ?? this.patchSheet?.acts ?? [];
-    const baseAct = acts.find((a) => a.actKind === 'festival_base') ?? null;
-    const basePlot =
-      baseAct && baseAct.id !== act.id
-        ? (this.stagePlotsData?.plots.find((p) => p.actId === baseAct.id) ?? null)
-        : null;
-    return resolveEffectiveStagePlot(act, this.draftPlot, basePlot);
+    return resolveEffectiveStagePlot(act, this.draftPlot, this.getBasePlot());
   }
 
   private updateDraft(mutator: (p: EventStagePlot) => EventStagePlot): void {
     if (!this.draftPlot) return;
-    this.draftPlot = mutator(this.draftPlot);
+    const prev = this.draftPlot;
+    const next = mutator(prev);
+    if (next === prev) return;
+    this.undoStack = [...this.undoStack.slice(-(MAX_UNDO - 1)), prev];
+    this.redoStack = [];
+    this.draftPlot = next;
+    this.dirty = true;
+  }
+
+  private handleUndo(): void {
+    if (this.undoStack.length === 0 || !this.draftPlot) return;
+    const prev = this.undoStack[this.undoStack.length - 1]!;
+    this.undoStack = this.undoStack.slice(0, -1);
+    this.redoStack = [...this.redoStack, this.draftPlot];
+    this.draftPlot = prev;
+    this.dirty = true;
+  }
+
+  private handleRedo(): void {
+    if (this.redoStack.length === 0 || !this.draftPlot) return;
+    const next = this.redoStack[this.redoStack.length - 1]!;
+    this.redoStack = this.redoStack.slice(0, -1);
+    this.undoStack = [...this.undoStack, this.draftPlot];
+    this.draftPlot = next;
     this.dirty = true;
   }
 
@@ -156,20 +244,7 @@ export class SmEventStagePlotTab extends LitElement {
     if (!act) return;
     this.saving = true;
     try {
-      const res = await this.store.client.saveEventStagePlot(this.eventId, act.id, {
-        widthFt: this.draftPlot.widthFt,
-        depthFt: this.draftPlot.depthFt,
-        fohDepthFt: this.draftPlot.fohDepthFt,
-        displayUnit: this.draftPlot.displayUnit,
-        gridSizeFt: this.draftPlot.gridSizeFt,
-        underlayAttachmentId: this.draftPlot.underlayAttachmentId,
-        underlayConfig: this.draftPlot.underlayConfig,
-        nodes: this.draftPlot.nodes.items,
-        powerDrops: this.draftPlot.powerDrops.items,
-        cableRuns: this.draftPlot.cableRuns.items,
-        suppressedBaseIds: this.draftPlot.suppressedBaseIds,
-        notes: this.draftPlot.notes,
-      });
+      const res = await saveStagePlotDraft(this.store, this.eventId, act.id, this.draftPlot);
       this.dirty = false;
       this.dispatchEvent(
         new CustomEvent('sm-stage-plot-saved', { detail: res, bubbles: true, composed: true }),
@@ -188,33 +263,25 @@ export class SmEventStagePlotTab extends LitElement {
     input.value = '';
     if (!file || !this.draftPlot) return;
     try {
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      const kind = file.type === 'image/svg+xml' ? 'other' : 'photo';
-      const { attachment } = await this.store.client.uploadAttachment(
-        'event',
+      const patch = await uploadStagePlotUnderlay(
+        this.store,
         this.eventId,
-        kind,
-        file.name,
-        bytes,
-        file.type || 'image/png',
+        file,
+        this.draftPlot.widthFt,
+        this.draftPlot.depthFt,
       );
-      this.updateDraft((p) => ({
-        ...p,
-        underlayAttachmentId: attachment.id,
-        underlayConfig: {
-          opacity: 0.45,
-          locked: false,
-          offsetXFt: 0,
-          offsetYFt: 0,
-          widthFt: p.widthFt,
-          heightFt: p.depthFt,
-          calibration: null,
-        },
-      }));
+      this.updateDraft((p) => ({ ...p, ...patch }));
       this.emitToast('Floorplan underlay uploaded — click Calibrate Scale or Save', 'success');
     } catch (err) {
       this.emitToast(err instanceof Error ? err.message : 'Underlay upload failed', 'error');
     }
+  }
+
+  private applyPendingCalibration(): void {
+    if (!this.pendingCalib || !this.draftPlot) return;
+    const updated = applyUnderlayCalibration(this.draftPlot, this.pendingCalib, this.calibInput);
+    this.pendingCalib = null;
+    if (updated) this.updateDraft(() => updated);
   }
 
   private async handleImportWss(): Promise<void> {
@@ -231,75 +298,52 @@ export class SmEventStagePlotTab extends LitElement {
     }
   }
 
-  private handleExportSvg(): void {
-    const eff = this.getEffectivePlot();
-    if (!eff) return;
-    const svgText = renderStagePlotSvg(eff, {
-      showStageNodes: this.showStage,
-      showSignalRuns: this.showSignal,
-      showPowerRuns: this.showPower,
-      runVerifications: this.stagePlotsData?.verification.runs ?? [],
-    });
-    const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `stage-plot-${eff.actName.toLowerCase().replace(/\s+/g, '-')}.svg`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
   protected override render() {
     const acts = this.stagePlotsData?.acts ?? this.patchSheet?.acts ?? [];
     const activeAct = this.getActiveAct();
     const eff = this.getEffectivePlot();
-
     if (!activeAct || !eff || !this.draftPlot) {
-      return html`
-        <div class="card" style="padding:1.25rem;text-align:center">
-          <p style="margin:0 0 0.65rem;color:var(--sm-text-muted)">
-            Create an act on the <strong>Patch List</strong> tab (or add a default Main Set below)
-            to start authoring your 2D Stage Plot and AC Power Schedule.
-          </p>
-          ${
-            this.canEdit
-              ? html`<button
-                  type="button"
-                  class="btn btn-primary btn-sm"
-                  @click=${async () => {
-                    try {
-                      await this.store.client.createEventAct(this.eventId, {
-                        name: 'Main Set',
-                        actKind: 'act',
-                      });
-                      this.dispatchEvent(
-                        new CustomEvent('sm-stage-plot-reload', { bubbles: true, composed: true }),
-                      );
-                    } catch (err) {
-                      this.emitToast(
-                        err instanceof Error ? err.message : 'Failed to create act',
-                        'error',
-                      );
-                    }
-                  }}
-                >
-                  + Create Main Set &amp; Stage Plot
-                </button>`
-              : ''
-          }
-        </div>
-      `;
+      return renderEmptyStagePlotCard(this.canEdit, async () => {
+        try {
+          await this.store.client.createEventAct(this.eventId, {
+            name: 'Main Set',
+            actKind: 'act',
+          });
+          this.dispatchEvent(
+            new CustomEvent('sm-stage-plot-reload', { bubbles: true, composed: true }),
+          );
+        } catch (err) {
+          this.emitToast(err instanceof Error ? err.message : 'Failed to create act', 'error');
+        }
+      });
     }
 
+    const liveVer = computeLiveStagePlotVerification({
+      eventId: this.eventId,
+      acts,
+      savedPlots: this.stagePlotsData?.plots ?? [],
+      draftPlot: this.draftPlot,
+      eventItems: this.eventItems,
+      models: this.state.allModels,
+      bulkStock: this.state.bulkStock,
+      connectors: this.state.connectorTypes,
+    });
+    const actRunsVer = liveVer.runs.filter((r) => r.actId === activeAct.id);
+    const actCircuits = liveVer.circuits.filter((c) => c.actId === activeAct.id);
+    const missingPower = computeMissingPowerPackItems({
+      plot: this.draftPlot,
+      eventItems: this.eventItems,
+      models: this.state.allModels,
+      runVerifications: actRunsVer,
+    });
+
+    const { inputs: effInputs, outputs: effOutputs } = resolveActiveActPatchLists(
+      this.patchSheet,
+      activeAct.id,
+    );
     const underlayUrl = eff.plot.underlayAttachmentId
       ? `/api/attachments/${encodeURIComponent(eff.plot.underlayAttachmentId)}/file`
       : '';
-    const actRunsVer = (this.stagePlotsData?.verification.runs ?? []).filter(
-      (r) => r.actId === activeAct.id,
-    );
-    const actCircuits = (this.stagePlotsData?.verification.circuits ?? []).filter(
-      (c) => c.actId === activeAct.id,
-    );
 
     return html`
       ${renderStagePlotToolbar({
@@ -317,18 +361,24 @@ export class SmEventStagePlotTab extends LitElement {
         calibrating: this.calibrating,
         dirty: this.dirty,
         saving: this.saving,
-        onSelectAct: (actId) =>
+        canUndo: this.undoStack.length > 0,
+        canRedo: this.redoStack.length > 0,
+        onUndo: () => this.handleUndo(),
+        onRedo: () => this.handleRedo(),
+        onSelectAct: (actId) => {
+          if (this.dirty) {
+            this.pendingActId = actId;
+            return;
+          }
           this.dispatchEvent(
             new CustomEvent('sm-select-act', { detail: { actId }, bubbles: true, composed: true }),
-          ),
+          );
+        },
         onToggleUnit: () => {
           if (!this.draftPlot) return;
           const nextUnit = this.draftPlot.displayUnit === 'ft' ? 'm' : 'ft';
-          if (this.canEdit) {
-            this.updateDraft((p) => ({ ...p, displayUnit: nextUnit }));
-          } else {
-            this.draftPlot = { ...this.draftPlot, displayUnit: nextUnit };
-          }
+          if (this.canEdit) this.updateDraft((p) => ({ ...p, displayUnit: nextUnit }));
+          else this.draftPlot = { ...this.draftPlot, displayUnit: nextUnit };
         },
         onZoomChange: (z) => (this.zoom = z),
         onToggleLayer: (layer, checked) => {
@@ -341,185 +391,117 @@ export class SmEventStagePlotTab extends LitElement {
         onToggleCalibrate: () => (this.calibrating = !this.calibrating),
         onImportWss: () => void this.handleImportWss(),
         onSave: () => void this.handleSave(),
-        onExportSvg: () => this.handleExportSvg(),
+        onExportSvg: () =>
+          downloadStagePlotSvg(eff, {
+            showStage: this.showStage,
+            showSignal: this.showSignal,
+            showPower: this.showPower,
+            runVerifications: actRunsVer,
+            circuits: actCircuits,
+          }),
       })}
-
-      <div class="workspace">
-        <sm-stage-plot-canvas
-          .effective=${eff}
-          .runVerifications=${actRunsVer}
-          .circuits=${actCircuits}
-          .selection=${this.selection}
-          .routeMode=${this.routeMode}
-          ?canEdit=${this.canEdit}
-          ?showStage=${this.showStage}
-          ?showSignal=${this.showSignal}
-          ?showPower=${this.showPower}
-          ?showBase=${this.showBase}
-          ?showUnderlay=${this.showUnderlay}
-          ?snapToGrid=${this.snapToGrid}
-          .zoom=${this.zoom}
-          .underlayUrl=${underlayUrl}
-          ?calibrating=${this.calibrating}
-          @sm-select=${(e: CustomEvent<StagePlotSelection>) => (this.selection = e.detail)}
-          @sm-move-item=${(
-            e: CustomEvent<{ kind: 'node' | 'power_drop'; id: string; xFt: number; yFt: number }>,
-          ) =>
-            this.updateDraft((p) =>
-              movePlotItem(
-                p,
-                this.getEffectivePlot(),
-                e.detail.kind,
-                e.detail.id,
-                e.detail.xFt,
-                e.detail.yFt,
-              ),
-            )}
-          @sm-complete-route=${(e: CustomEvent<{ toNodeId: string }>) => {
-            if (!this.routeMode || !this.draftPlot) return;
-            const res = createRoutedCableRun(
-              this.draftPlot,
-              this.getEffectivePlot(),
-              this.routeMode,
-              e.detail.toNodeId,
-            );
-            this.routeMode = null;
-            if (!res) return;
-            this.draftPlot = res.plot;
-            this.dirty = true;
-            this.selection = { kind: 'run', id: res.id };
-          }}
-          @sm-cancel-route=${() => (this.routeMode = null)}
-          @sm-cancel-calibrate=${() => (this.calibrating = false)}
-          @sm-start-tap-route=${(
-            e: CustomEvent<{ runId: string; tapIndex: number; label: string }>,
-          ) => {
-            this.routeMode = {
-              kind: 'power',
-              from: { kind: 'run_tap', runId: e.detail.runId, tapIndex: e.detail.tapIndex },
-              label: e.detail.label,
-            };
-          }}
-          @sm-calibrate-points=${(
-            e: CustomEvent<{
-              p1Norm: { x: number; y: number };
-              p2Norm: { x: number; y: number };
-            }>,
-          ) => {
+      ${
+        this.pendingCalib
+          ? renderCalibrationDistanceBar({
+              displayUnit: this.draftPlot.displayUnit,
+              value: this.calibInput,
+              onInput: (v) => (this.calibInput = v),
+              onApply: () => this.applyPendingCalibration(),
+              onCancel: () => (this.pendingCalib = null),
+            })
+          : ''
+      }
+      ${renderStagePlotWorkspace({
+        eff,
+        actRunsVer,
+        actCircuits,
+        selection: this.selection,
+        routeMode: this.routeMode,
+        canEdit: this.canEdit,
+        showStage: this.showStage,
+        showSignal: this.showSignal,
+        showPower: this.showPower,
+        showBase: this.showBase,
+        showUnderlay: this.showUnderlay,
+        snapToGrid: this.snapToGrid,
+        zoom: this.zoom,
+        underlayUrl,
+        calibrating: this.calibrating,
+        models: this.state.allModels,
+        signalTypes: this.state.signalTypes,
+        connectorTypes: this.state.connectorTypes,
+        patchDevices: this.patchSheet?.devices ?? [],
+        effInputs,
+        effOutputs,
+        hiddenBaseItems: listHiddenBaseItems(this.getBasePlot(), this.draftPlot),
+        ...createWorkspaceHandlers({
+          getDraft: () => this.draftPlot,
+          getEffective: () => this.getEffectivePlot(),
+          getRouteMode: () => this.routeMode,
+          patchDevices: this.patchSheet?.devices ?? [],
+          effInputs,
+          effOutputs,
+          updateDraft: (fn) => this.updateDraft(fn),
+          setSelection: (sel) => (this.selection = sel),
+          setRouteMode: (rm) => (this.routeMode = rm),
+          setZoom: (z) => (this.zoom = z),
+          setSnapToGrid: (v) => (this.snapToGrid = v),
+          setShowUnderlay: (v) => (this.showUnderlay = v),
+          setCalibrating: (v) => (this.calibrating = v),
+          onCalibratePoints: (d) => {
             this.calibrating = false;
-            const raw = window.prompt(
-              'Real-world distance between the two points (in feet):',
-              '24',
-            );
-            const dist = Number(raw);
-            if (!Number.isFinite(dist) || dist <= 0 || !this.draftPlot?.underlayConfig) return;
-            const sized = computeTwoPointUnderlaySize({
-              imageWidthPx: 1000,
-              imageHeightPx: Math.round(
-                (this.draftPlot.underlayConfig.heightFt / this.draftPlot.underlayConfig.widthFt) *
-                  1000,
-              ),
-              p1Norm: e.detail.p1Norm,
-              p2Norm: e.detail.p2Norm,
-              realDistanceFt: dist,
-            });
-            if (!sized) return;
-            this.updateDraft((p) => ({
-              ...p,
-              underlayConfig: p.underlayConfig
-                ? {
-                    ...p.underlayConfig,
-                    widthFt: sized.widthFt,
-                    heightFt: sized.heightFt,
-                    calibration: {
-                      p1Norm: e.detail.p1Norm,
-                      p2Norm: e.detail.p2Norm,
-                      realDistanceFt: dist,
-                    },
-                  }
-                : null,
-            }));
-          }}
-        ></sm-stage-plot-canvas>
-
-        <sm-stage-plot-inspector
-          .effective=${eff}
-          .selection=${this.selection}
-          .runVerifications=${actRunsVer}
-          .models=${this.state.allModels}
-          .signalTypes=${this.state.signalTypes}
-          .connectorTypes=${this.state.connectorTypes}
-          .patchDevices=${this.patchSheet?.devices ?? []}
-          .inputPatches=${(this.patchSheet?.inputPatches ?? []).filter((p) => p.actId === activeAct.id)}
-          .outputPatches=${(this.patchSheet?.outputPatches ?? []).filter(
-            (p) => p.actId === activeAct.id,
-          )}
-          ?canEdit=${this.canEdit}
-          @sm-select=${(e: CustomEvent<StagePlotSelection>) => (this.selection = e.detail)}
-          @sm-add-node=${(e: CustomEvent<{ kind: StagePlotNodeKind; label: string }>) => {
-            if (!this.draftPlot) return;
-            const res = addGenericStageNode(this.draftPlot, e.detail.kind, e.detail.label);
-            this.draftPlot = res.plot;
-            this.dirty = true;
-            this.selection = { kind: 'node', id: res.id };
-          }}
-          @sm-add-drop=${() => {
-            if (!this.draftPlot) return;
-            const res = addVenuePowerDrop(this.draftPlot);
-            this.draftPlot = res.plot;
-            this.dirty = true;
-            this.selection = { kind: 'power_drop', id: res.id };
-          }}
-          @sm-place-patch-device=${(e: CustomEvent<EventPatchDevice>) => {
-            if (!this.draftPlot) return;
-            const res = placePatchDeviceNode(this.draftPlot, e.detail);
-            this.draftPlot = res.plot;
-            this.dirty = true;
-            this.selection = { kind: 'node', id: res.id };
-          }}
-          @sm-place-patch-input=${(e: CustomEvent<EventInputPatch>) => {
-            if (!this.draftPlot) return;
-            const res = placePatchInputNode(this.draftPlot, e.detail);
-            this.draftPlot = res.plot;
-            this.dirty = true;
-            this.selection = { kind: 'node', id: res.id };
-          }}
-          @sm-start-route=${(
-            e: CustomEvent<{
-              kind: 'signal' | 'power';
-              from: StageCableRunStartEndpoint;
-              label: string;
-            }>,
-          ) => {
-            this.routeMode = e.detail;
-          }}
-          @sm-update-node=${(e: CustomEvent<{ id: string; patch: Partial<StagePlotNode> }>) =>
-            this.updateDraft((p) =>
-              updatePlotNode(p, this.getEffectivePlot(), e.detail.id, e.detail.patch),
-            )}
-          @sm-update-drop=${(e: CustomEvent<{ id: string; patch: Partial<StagePowerDrop> }>) =>
-            this.updateDraft((p) =>
-              updatePlotDrop(p, this.getEffectivePlot(), e.detail.id, e.detail.patch),
-            )}
-          @sm-update-run=${(e: CustomEvent<{ id: string; patch: Partial<StageCableRun> }>) =>
-            this.updateDraft((p) =>
-              updatePlotRun(p, this.getEffectivePlot(), e.detail.id, e.detail.patch),
-            )}
-          @sm-delete-item=${(
-            e: CustomEvent<{ kind: 'node' | 'power_drop' | 'run'; id: string }>,
-          ) => {
-            this.updateDraft((p) => deletePlotItem(p, e.detail.kind, e.detail.id));
-            this.selection = null;
-          }}
-        ></sm-stage-plot-inspector>
-      </div>
-
+            this.pendingCalib = d;
+            this.calibInput = this.draftPlot?.displayUnit === 'm' ? '8' : '24';
+          },
+          emitToast: (msg, v) => this.emitToast(msg, v),
+        }),
+      })}
       ${renderStagePlotPowerPanel({
         actId: activeAct.id,
-        circuits: this.stagePlotsData?.verification.circuits ?? [],
-        issues: this.stagePlotsData?.verification.issues ?? [],
+        circuits: liveVer.circuits,
+        issues: liveVer.issues,
         connectorTypes: this.state.connectorTypes,
+        missingPowerCount: missingPower.length,
+        canSyncPower: this.canEdit,
+        onSelectDrop: (dropId) => (this.selection = { kind: 'power_drop', id: dropId }),
+        onSyncPower: async () => {
+          try {
+            await syncMissingPowerToPackList(this.store, this.eventId, missingPower);
+            this.dispatchEvent(
+              new CustomEvent('sm-stage-plot-reload', { bubbles: true, composed: true }),
+            );
+            this.emitToast(
+              `Synced ${missingPower.length} power item${missingPower.length === 1 ? '' : 's'} to Pack List`,
+              'success',
+            );
+          } catch (err) {
+            this.emitToast(err instanceof Error ? err.message : 'Power sync failed', 'error');
+          }
+        },
       })}
+
+      <sm-confirm-dialog
+        ?open=${this.pendingActId !== null}
+        heading="Unsaved Stage Plot Changes"
+        message="You have unsaved Stage Plot edits. Discard them and switch acts?"
+        confirm-label="Discard & Switch"
+        variant="danger"
+        @sm-cancel=${() => (this.pendingActId = null)}
+        @sm-confirm=${() => {
+          const next = this.pendingActId;
+          this.pendingActId = null;
+          this.dirty = false;
+          if (next) {
+            this.dispatchEvent(
+              new CustomEvent('sm-select-act', {
+                detail: { actId: next },
+                bubbles: true,
+                composed: true,
+              }),
+            );
+          }
+        }}
+      ></sm-confirm-dialog>
     `;
   }
 }

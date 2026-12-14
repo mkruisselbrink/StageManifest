@@ -20,6 +20,10 @@ export function renderStagePlotPowerPanel(props: {
   readonly circuits: readonly PowerCircuitSummary[];
   readonly issues: readonly StagePlotValidationIssue[];
   readonly connectorTypes?: readonly ConnectorTypeRecord[];
+  readonly missingPowerCount?: number;
+  readonly canSyncPower?: boolean;
+  readonly onSyncPower?: () => void;
+  readonly onSelectDrop?: (dropId: string) => void;
 }): TemplateResult {
   const actCircuits = props.circuits.filter((c) => c.actId === props.actId);
   const actIssues = props.issues
@@ -63,6 +67,14 @@ export function renderStagePlotPowerPanel(props: {
               ? html`<span class="badge badge-ok">All circuits &amp; runs OK</span>`
               : ''
           }
+          ${
+            props.canSyncPower && (props.missingPowerCount ?? 0) > 0 && props.onSyncPower
+              ? html`<button type="button" class="btn btn-sm" @click=${props.onSyncPower}>
+                  + Sync ${props.missingPowerCount} Power
+                  Item${props.missingPowerCount === 1 ? '' : 's'} to Pack
+                </button>`
+              : ''
+          }
         </div>
       </div>
 
@@ -89,7 +101,11 @@ export function renderStagePlotPowerPanel(props: {
                     ${actCircuits.map((c) => {
                       const pct = Math.min(100, Math.max(0, c.loadPercent));
                       return html`
-                        <tr>
+                        <tr
+                          style=${props.onSelectDrop ? 'cursor:pointer' : ''}
+                          title=${props.onSelectDrop ? 'Click to highlight this venue power drop on the stage plot' : ''}
+                          @click=${() => props.onSelectDrop?.(c.powerDropId)}
+                        >
                           <td data-label="Venue Drop">
                             <div>
                               <strong>${c.label}</strong>

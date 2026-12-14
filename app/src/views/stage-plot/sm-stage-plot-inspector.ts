@@ -22,6 +22,7 @@ import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import type { StagePlotSelection } from './sm-stage-plot-canvas.js';
 import { renderDropEditorForm, renderRunEditorForm } from './sm-stage-plot-inspector-forms.js';
+import { renderStageSettingsPanel, type HiddenBaseItemSummary } from './sm-stage-plot-settings.js';
 import { stagePlotStyles } from './sm-stage-plot.css.js';
 
 /** Contextual palette and property inspector (`<sm-stage-plot-inspector>`). */
@@ -39,6 +40,9 @@ export class SmStagePlotInspector extends LitElement {
     inputPatches: { attribute: false },
     outputPatches: { attribute: false },
     canEdit: { type: Boolean },
+    snapToGrid: { type: Boolean },
+    showUnderlay: { type: Boolean },
+    hiddenBaseItems: { attribute: false },
   };
 
   public effective: EffectiveStagePlot | null = null;
@@ -51,6 +55,9 @@ export class SmStagePlotInspector extends LitElement {
   public inputPatches: readonly EventInputPatch[] = [];
   public outputPatches: readonly EventOutputPatch[] = [];
   public canEdit = false;
+  public snapToGrid = true;
+  public showUnderlay = true;
+  public hiddenBaseItems: readonly HiddenBaseItemSummary[] = [];
 
   private readonly emit = (name: string, detail?: unknown): void => {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
@@ -203,23 +210,19 @@ export class SmStagePlotInspector extends LitElement {
           </div>
         </div>
         <div class="field-sm">
-          <label for="sp-n-model">Linked Catalog Model</label>
-          <select
-            id="sp-n-model"
-            ?disabled=${dis}
+          <label>Linked Catalog Model</label>
+          <sm-model-picker
+            aria-label="Linked Catalog Model"
+            placeholder="— None —"
+            .models=${this.models}
             .value=${node.modelId ?? ''}
-            @change=${(e: Event) =>
+            ?disabled=${dis}
+            @sm-change=${(e: CustomEvent<{ value: string }>) =>
               this.emit('sm-update-node', {
                 id: node.id,
-                patch: { modelId: (e.target as HTMLSelectElement).value || null },
+                patch: { modelId: e.detail.value || null },
               })}
-          >
-            <option value="">— None —</option>
-            ${this.models.map(
-              (m) =>
-                html`<option value=${m.id} ?selected=${m.id === node.modelId}>${m.name}</option>`,
-            )}
-          </select>
+          ></sm-model-picker>
         </div>
         ${
           this.canEdit
@@ -249,6 +252,17 @@ export class SmStagePlotInspector extends LitElement {
                   >
                     ⚡ Route Power
                   </button>
+                  ${
+                    node.origin === 'override_base'
+                      ? html`<button
+                          type="button"
+                          class="btn btn-sm"
+                          @click=${() => this.emit('sm-revert-item', { kind: 'node', id: node.id })}
+                        >
+                          Revert to Base
+                        </button>`
+                      : ''
+                  }
                   <button
                     type="button"
                     class="btn btn-sm btn-danger-outline"
@@ -269,8 +283,11 @@ export class SmStagePlotInspector extends LitElement {
     if (!eff) return '';
     const placedDevIds = new Set(eff.nodes.map((n) => n.patchDeviceId).filter(Boolean));
     const placedInputIds = new Set(eff.nodes.flatMap((n) => n.inputPatchIds));
+    const placedOutputIds = new Set(eff.nodes.flatMap((n) => n.outputPatchIds));
     const unplacedDevs = this.patchDevices.filter((d) => !placedDevIds.has(d.id));
     const unplacedInputs = this.inputPatches.filter((p) => !placedInputIds.has(p.id));
+    const unplacedOutputs = this.outputPatches.filter((o) => !placedOutputIds.has(o.id));
+    const totalUnplaced = unplacedDevs.length + unplacedInputs.length + unplacedOutputs.length;
 
     return html`
       <div class="inspector-section">
@@ -308,16 +325,43 @@ export class SmStagePlotInspector extends LitElement {
           >
             ⚡ Venue Power Drop
           </button>
+          ${
+            this.canEdit && (this.inputPatches.length > 0 || this.patchDevices.length > 1)
+              ? html`<button
+                  type="button"
+                  class="btn btn-sm"
+                  title="Auto-create signal runs for placed Patch List sources &amp; subsnakes"
+                  @click=${() => this.emit('sm-auto-route-patch')}
+                >
+                  Auto-Route Signal
+                </button>`
+              : ''
+          }
         </div>
       </div>
 
       ${
-        unplacedDevs.length > 0 || unplacedInputs.length > 0
+        totalUnplaced > 0
           ? html`
               <div class="inspector-section">
-                <div style="display:flex;justify-content:space-between;align-items:center">
-                  <h3>Place from Patch List</h3>
-                  <span class="badge tabular">${unplacedDevs.length + unplacedInputs.length}</span>
+                <div
+                  style="display:flex;justify-content:space-between;align-items:center;gap:0.35rem"
+                >
+                  <div style="display:flex;align-items:center;gap:0.35rem">
+                    <h3>Place from Patch List</h3>
+                    <span class="badge tabular">${totalUnplaced}</span>
+                  </div>
+                  ${
+                    this.canEdit && totalUnplaced > 1
+                      ? html`<button
+                          type="button"
+                          class="btn btn-sm"
+                          @click=${() => this.emit('sm-place-all-patch')}
+                        >
+                          Place All
+                        </button>`
+                      : ''
+                  }
                 </div>
                 <div class="tray-list">
                   ${unplacedDevs.map((d) => {
@@ -359,11 +403,38 @@ export class SmStagePlotInspector extends LitElement {
                       </div>
                     `,
                   )}
+                  ${unplacedOutputs.map(
+                    (o) => html`
+                      <div class="tray-item">
+                        <span>Out ${o.outputNumber}: ${o.destinationLabel || o.busName}</span>
+                        <button
+                          type="button"
+                          class="btn btn-sm"
+                          ?disabled=${!this.canEdit}
+                          @click=${() => this.emit('sm-place-patch-output', o)}
+                        >
+                          Place
+                        </button>
+                      </div>
+                    `,
+                  )}
                 </div>
               </div>
             `
           : ''
       }
+      ${renderStageSettingsPanel({
+        plot: eff.plot,
+        snapToGrid: this.snapToGrid,
+        showUnderlay: this.showUnderlay,
+        canEdit: this.canEdit,
+        hiddenBaseItems: this.hiddenBaseItems,
+        onPatchPlot: (patch) => this.emit('sm-patch-plot', patch),
+        onToggleSnap: (checked) => this.emit('sm-toggle-snap', checked),
+        onToggleUnderlay: (checked) => this.emit('sm-toggle-underlay', checked),
+        onRemoveUnderlay: () => this.emit('sm-remove-underlay'),
+        onRestoreBaseItem: (id) => this.emit('sm-restore-base-item', id),
+      })}
     `;
   }
 
