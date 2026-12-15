@@ -329,8 +329,32 @@ describe('Event readiness, waivers, conflicts, WSS round-trip, offline bundles &
     };
     exportedParsed.scene.name = 'Hall Plot';
     exportedParsed.scene.pointSources.push(
-      { id: 'ps-wedge', name: 'Wedge', speakerId: 'custom-wedge', muted: false },
-      { id: 'ps-unk', name: 'Sub', speakerId: 'unknown-sub', muted: false },
+      {
+        id: 'ps-wedge',
+        name: 'Wedge',
+        speakerId: 'custom-wedge',
+        dspGroupId: 'grp-fills',
+        position: { x: 0, y: 0, z: 0 },
+        orientation: { azimuthDeg: 0, tiltDeg: 0, rollDeg: 0 },
+        mirrorLeftRight: false,
+        trimGainDb: 0,
+        trimDelayMs: 0,
+        invertPolarity: false,
+        muted: false,
+      },
+      {
+        id: 'ps-unk',
+        name: 'Sub',
+        speakerId: 'unknown-sub',
+        dspGroupId: 'grp-subs',
+        position: { x: 0, y: 0, z: 0 },
+        orientation: { azimuthDeg: 0, tiltDeg: 0, rollDeg: 0 },
+        mirrorLeftRight: false,
+        trimGainDb: 0,
+        trimDelayMs: 0,
+        invertPolarity: false,
+        muted: false,
+      },
     );
     const impRes = await dispatch(handle, 'POST', `/api/events/${dstEvId}/wss-import`, {
       headers: adminHeaders,

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Cost-free read-only offline venue mirror backed by IndexedDB in the browser
- * and an automatic `'memory'` fallback in Node test environments.
+ * Cost-free read-only offline venue mirror backed by `stagebus/state` (`IdbRepository`)
+ * in the browser and an automatic `'memory'` fallback in Node test environments.
  */
 
 import type {
@@ -21,6 +21,7 @@ import type {
   Supplier,
   UnitIssue,
 } from '@stagemanifest/core';
+import { IdbRepository } from 'stagebus/state';
 import type { OfflineEventBundle } from './http-client.js';
 
 const DB_NAME = 'stagemanifest-offline-v1';
@@ -75,7 +76,7 @@ export class OfflineMirrorStore {
   private readonly mode: 'indexeddb' | 'memory';
   private readonly memKv = new Map<string, unknown>();
   private readonly memBundles = new Map<string, OfflineEventBundle>();
-  private dbPromise: Promise<IDBDatabase> | null = null;
+  private readonly repo: IdbRepository;
 
   constructor(mode: 'auto' | 'indexeddb' | 'memory' = 'auto') {
     if (mode === 'memory') {
@@ -85,66 +86,18 @@ export class OfflineMirrorStore {
     } else {
       this.mode = 'memory';
     }
+    this.repo = new IdbRepository({
+      dbName: DB_NAME,
+      dbVersion: DB_VERSION,
+      stores: [STORE_KV, STORE_BUNDLES],
+      keyPath: null,
+      fallbackMode: 'memory',
+    });
   }
 
   /** Returns the active storage backend (`'indexeddb'` or `'memory'`). */
   public get backend(): 'indexeddb' | 'memory' {
     return this.mode;
-  }
-
-  private openDb(): Promise<IDBDatabase> {
-    if (this.dbPromise) return this.dbPromise;
-    this.dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
-      const req = globalThis.indexedDB.open(DB_NAME, DB_VERSION);
-      req.onupgradeneeded = () => {
-        const db = req.result;
-        if (!db.objectStoreNames.contains(STORE_KV)) db.createObjectStore(STORE_KV);
-        if (!db.objectStoreNames.contains(STORE_BUNDLES)) db.createObjectStore(STORE_BUNDLES);
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error ?? new Error('Failed to open IndexedDB'));
-    });
-    return this.dbPromise;
-  }
-
-  private async idbGet<T>(storeName: string, key: string): Promise<T | null> {
-    const db = await this.openDb();
-    return new Promise<T | null>((resolve, reject) => {
-      const tx = db.transaction(storeName, 'readonly');
-      const req = tx.objectStore(storeName).get(key);
-      req.onsuccess = () => resolve((req.result as T | undefined) ?? null);
-      req.onerror = () => reject(req.error);
-    });
-  }
-
-  private async idbPut(storeName: string, key: string, value: unknown): Promise<void> {
-    const db = await this.openDb();
-    return new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(storeName, 'readwrite');
-      tx.objectStore(storeName).put(value, key);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-  }
-
-  private async idbDelete(storeName: string, key: string): Promise<void> {
-    const db = await this.openDb();
-    return new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(storeName, 'readwrite');
-      tx.objectStore(storeName).delete(key);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-  }
-
-  private async idbKeys(storeName: string): Promise<string[]> {
-    const db = await this.openDb();
-    return new Promise<string[]>((resolve, reject) => {
-      const tx = db.transaction(storeName, 'readonly');
-      const req = tx.objectStore(storeName).getAllKeys();
-      req.onsuccess = () => resolve((req.result as string[]) ?? []);
-      req.onerror = () => reject(req.error);
-    });
   }
 
   /** Saves a cost-free catalog snapshot for offline browsing. */
@@ -170,7 +123,7 @@ export class OfflineMirrorStore {
       this.memKv.set('catalog_snapshot', clean);
       return;
     }
-    await this.idbPut(STORE_KV, 'catalog_snapshot', clean);
+    await this.repo.put(STORE_KV, clean, 'catalog_snapshot');
   }
 
   /** Loads the cached cost-free catalog snapshot, or `null` if none exists. */
@@ -178,7 +131,7 @@ export class OfflineMirrorStore {
     if (this.mode === 'memory') {
       return (this.memKv.get('catalog_snapshot') as OfflineCatalogSnapshot | undefined) ?? null;
     }
-    return this.idbGet<OfflineCatalogSnapshot>(STORE_KV, 'catalog_snapshot');
+    return (await this.repo.get<OfflineCatalogSnapshot>(STORE_KV, 'catalog_snapshot')) ?? null;
   }
 
   /** Pins a cost-free event bundle for offline venue read-only access. */
@@ -188,7 +141,7 @@ export class OfflineMirrorStore {
       this.memBundles.set(bundle.event.id, clean);
       return;
     }
-    await this.idbPut(STORE_BUNDLES, bundle.event.id, clean);
+    await this.repo.put(STORE_BUNDLES, clean, bundle.event.id);
   }
 
   /** Loads a pinned event bundle by `eventId`, or `null` if not pinned. */
@@ -196,7 +149,7 @@ export class OfflineMirrorStore {
     if (this.mode === 'memory') {
       return this.memBundles.get(eventId) ?? null;
     }
-    return this.idbGet<OfflineEventBundle>(STORE_BUNDLES, eventId);
+    return (await this.repo.get<OfflineEventBundle>(STORE_BUNDLES, eventId)) ?? null;
   }
 
   /** Removes a pinned event bundle. */
@@ -205,7 +158,7 @@ export class OfflineMirrorStore {
       this.memBundles.delete(eventId);
       return;
     }
-    await this.idbDelete(STORE_BUNDLES, eventId);
+    await this.repo.delete(STORE_BUNDLES, eventId);
   }
 
   /** Lists all pinned event IDs stored offline. */
@@ -213,7 +166,7 @@ export class OfflineMirrorStore {
     if (this.mode === 'memory') {
       return Array.from(this.memBundles.keys());
     }
-    return this.idbKeys(STORE_BUNDLES);
+    return this.repo.getAllKeys(STORE_BUNDLES);
   }
 
   /** Loads all pinned event bundles currently cached offline. */
@@ -230,13 +183,6 @@ export class OfflineMirrorStore {
       this.memBundles.clear();
       return;
     }
-    const db = await this.openDb();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction([STORE_KV, STORE_BUNDLES], 'readwrite');
-      tx.objectStore(STORE_KV).clear();
-      tx.objectStore(STORE_BUNDLES).clear();
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
+    await this.repo.clearAll([STORE_KV, STORE_BUNDLES]);
   }
 }

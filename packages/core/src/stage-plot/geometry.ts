@@ -6,6 +6,7 @@
  * 2-point underlay scale calibration, and `.wss-project.json` speaker position extraction.
  */
 
+import { feetToMeters, metersToFeet } from 'stagebus/utils';
 import { DEFAULT_STAND_TYPES, type StandTypeRecord } from '../specs/schema-registry.js';
 import type {
   CableRunLengthBreakdown,
@@ -16,16 +17,14 @@ import type {
   StagePowerDrop,
 } from './types.js';
 
-const FT_PER_METER = 3.280839895013123;
-
 /** Converts feet to meters (rounded to 2 decimal places). */
 export function ftToM(ft: number): number {
-  return Math.round((ft / FT_PER_METER) * 100) / 100;
+  return Math.round(feetToMeters(ft) * 100) / 100;
 }
 
 /** Converts meters to feet (rounded to 2 decimal places). */
 export function mToFt(m: number): number {
-  return Math.round(m * FT_PER_METER * 100) / 100;
+  return Math.round(metersToFeet(m) * 100) / 100;
 }
 
 /** Formats a canonical feet distance into the active display unit (`ft` or `m`). */

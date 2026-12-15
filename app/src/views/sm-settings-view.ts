@@ -10,6 +10,7 @@ import type { ApiTokenSummary, TokenScope } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
+import { writeStorageJson } from 'stagebus/state';
 import {
   formatDateTime,
   formatShortDate,
@@ -236,7 +237,7 @@ export class SmSettingsView extends LitElement {
               );
             },
             onUnitSystemChange: (next) => {
-              localStorage.setItem('sm-unit-system', next);
+              writeStorageJson('sm-unit-system', next);
               this.store.setUnitSystem(next);
             },
           })}

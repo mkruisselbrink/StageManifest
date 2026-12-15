@@ -5,14 +5,16 @@
  * Exact integer-gram weight conversion, formatting, and summation utilities.
  */
 
+import { KILOGRAMS_PER_POUND } from 'stagebus/utils';
+
 /** Preferred display unit system for weights and cable lengths. */
 export type UnitSystem = 'metric' | 'imperial';
 
 /** Supported weight input units for parsing to integer grams. */
 export type WeightInputUnit = 'g' | 'kg' | 'lb' | 'oz';
 
-const GRAMS_PER_LB = 453.59237;
-const GRAMS_PER_OZ = 28.349523125;
+const GRAMS_PER_LB = KILOGRAMS_PER_POUND * 1000;
+const GRAMS_PER_OZ = GRAMS_PER_LB / 16;
 
 /**
  * Converts a numeric weight in the specified unit to rounded non-negative integer grams.

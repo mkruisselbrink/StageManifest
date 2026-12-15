@@ -11,6 +11,7 @@ import { formatCents, type InventoryValuationReport } from '@stagemanifest/core'
 import type { AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
+import { downloadTextFile } from 'stagebus/utils';
 import { navigateTo } from '../router.js';
 
 const valCss = css`
@@ -116,13 +117,7 @@ export class SmValuationView extends LitElement {
       ]),
     ];
     const csv = rows.map((r) => r.map((v) => `"${v.replace(/"/g, '""')}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'stagemanifest-valuation.csv';
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadTextFile('stagemanifest-valuation.csv', csv, 'text/csv');
   }
 
   private scrollToAudit(): void {

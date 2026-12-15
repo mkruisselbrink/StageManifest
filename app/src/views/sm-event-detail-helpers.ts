@@ -14,6 +14,7 @@ import type {
   EventStagePlotsResponse,
 } from '@stagemanifest/state';
 import { html, type TemplateResult } from 'lit';
+import { downloadTextFile } from 'stagebus/utils';
 import { formatDateRange, formatEventKind } from '../formatters.js';
 
 /** Props and callbacks required to render the Event Detail header and workspace tablist. */
@@ -501,13 +502,11 @@ export async function exportEventWssFile(
   eventName: string,
 ): Promise<void> {
   const res = await store.client.exportWssProject(eventId);
-  const blob = new Blob([res.json], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${eventName.replace(/\s+/g, '-') || 'event'}.wss-project.json`;
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadTextFile(
+    `${eventName.replace(/\s+/g, '-') || 'event'}.wss-project.json`,
+    res.json,
+    'application/json',
+  );
 }
 
 /** Imports speakers from a `.wss-project.json` file input into an event. */

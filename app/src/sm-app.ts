@@ -8,10 +8,12 @@
  */
 
 import type { ParsedScannedCode } from '@stagemanifest/core';
-import { clearManualCache } from '@stagemanifest/pwa/client';
+import { clearManualCache, observeServiceWorkerUpdate } from '@stagemanifest/pwa/client';
 import type { AppStateSnapshot, AppStateStore, ThemeMode } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
+import { readStorageJson, writeStorageJson } from 'stagebus/state';
+import 'stagebus/ui';
 import { formatDateTime, formatUserRole } from './formatters.js';
 import { NAV_ENTRIES, type NavEntry } from './nav-config.js';
 import { navigateTo, parseAppRoute, type AppRoute } from './router.js';
@@ -50,6 +52,7 @@ export class SmApp extends LitElement {
     toastSeq: { state: true },
     mobileNavOpen: { state: true },
     mobileSearchOpen: { state: true },
+    applySwUpdate: { state: true },
   };
 
   public store!: AppStateStore;
@@ -63,7 +66,9 @@ export class SmApp extends LitElement {
   private mobileNavOpen = false;
   private mobileSearchOpen = false;
   private drawerPointerDownOnBackdrop = false;
+  private applySwUpdate: (() => void) | null = null;
   private unsub: (() => void) | null = null;
+  private unsubSwUpdate: (() => void) | null = null;
 
   private readonly onRouteChange = () => {
     this.route = parseAppRoute(window.location.pathname, window.location.search);
@@ -77,9 +82,12 @@ export class SmApp extends LitElement {
     this.bindStore();
     window.addEventListener('popstate', this.onRouteChange);
     window.addEventListener('sm-navigate', this.onRouteChange);
-    const savedTheme = (localStorage.getItem('sm-theme') as ThemeMode | null) ?? 'system';
+    this.unsubSwUpdate = observeServiceWorkerUpdate((apply) => {
+      this.applySwUpdate = apply;
+    });
+    const savedTheme = readStorageJson<ThemeMode>('sm-theme') ?? 'system';
     this.applyTheme(savedTheme);
-    const savedUnit = localStorage.getItem('sm-unit-system');
+    const savedUnit = readStorageJson<string>('sm-unit-system');
     if (this.store && (savedUnit === 'metric' || savedUnit === 'imperial')) {
       this.store.setUnitSystem(savedUnit);
     }
@@ -89,6 +97,8 @@ export class SmApp extends LitElement {
     super.disconnectedCallback();
     window.removeEventListener('popstate', this.onRouteChange);
     window.removeEventListener('sm-navigate', this.onRouteChange);
+    this.unsubSwUpdate?.();
+    this.unsubSwUpdate = null;
     this.unsub?.();
     this.unsub = null;
   }
@@ -99,9 +109,9 @@ export class SmApp extends LitElement {
 
   private bindStore(): void {
     if (!this.store || this.unsub) return;
-    const savedTheme = (localStorage.getItem('sm-theme') as ThemeMode | null) ?? 'system';
+    const savedTheme = readStorageJson<ThemeMode>('sm-theme') ?? 'system';
     this.store.setTheme(savedTheme);
-    const savedUnit = localStorage.getItem('sm-unit-system');
+    const savedUnit = readStorageJson<string>('sm-unit-system');
     if (savedUnit === 'metric' || savedUnit === 'imperial') {
       this.store.setUnitSystem(savedUnit);
     }
@@ -112,10 +122,30 @@ export class SmApp extends LitElement {
   }
 
   private applyTheme(theme: ThemeMode): void {
-    localStorage.setItem('sm-theme', theme);
+    writeStorageJson('sm-theme', theme);
     this.store?.setTheme(theme);
     if (theme === 'system') document.documentElement.removeAttribute('data-theme');
     else document.documentElement.setAttribute('data-theme', theme);
+  }
+
+  private isDarkTheme(theme: ThemeMode): boolean {
+    return (
+      theme === 'dark' ||
+      (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+    );
+  }
+
+  private renderThemeToggleButton(theme: ThemeMode) {
+    const isDark = this.isDarkTheme(theme);
+    return html`<button
+      type="button"
+      class="btn btn-sm"
+      style="flex:1"
+      title="Switch Light / Dark theme"
+      @click=${() => this.applyTheme(isDark ? 'light' : 'dark')}
+    >
+      ${isDark ? '☀ Light' : '☾ Dark'}
+    </button>`;
   }
 
   private async handleLogin(e: CustomEvent<{ email: string; password: string }>): Promise<void> {
@@ -359,27 +389,7 @@ export class SmApp extends LitElement {
             </nav>
             <div class="sidebar-footer">
               <div style="display:flex;gap:0.4rem">
-                <button
-                  type="button"
-                  class="btn btn-sm"
-                  style="flex:1"
-                  title="Switch Light / Dark theme"
-                  @click=${() => {
-                    const isDark =
-                      s.theme === 'dark' ||
-                      (s.theme === 'system' &&
-                        window.matchMedia('(prefers-color-scheme: dark)').matches);
-                    this.applyTheme(isDark ? 'light' : 'dark');
-                  }}
-                >
-                  ${
-                    s.theme === 'dark' ||
-                    (s.theme === 'system' &&
-                      window.matchMedia('(prefers-color-scheme: dark)').matches)
-                      ? '☀ Light'
-                      : '☾ Dark'
-                  }
-                </button>
+                ${this.renderThemeToggleButton(s.theme)}
                 <button type="button" class="btn btn-sm" @click=${() => void this.handleLogout()}>
                   Sign out
                 </button>
@@ -392,6 +402,18 @@ export class SmApp extends LitElement {
               ?offline=${s.offlineMode}
               synced-at=${s.lastSyncedAt ? formatDateTime(s.lastSyncedAt, s.instanceTimezone) : ''}
             ></sm-offline-banner>
+            ${
+              this.applySwUpdate
+                ? html`<sbus-status-banner
+                    visible
+                    tone="info"
+                    badge="UPDATE"
+                    message="A newer version of StageManifest is ready."
+                    action-label="Reload"
+                    @sbus-action=${() => this.applySwUpdate?.()}
+                  ></sbus-status-banner>`
+                : ''
+            }
             <header class="topbar">
               <div class="mobile-bar-left">
                 <button
@@ -478,26 +500,7 @@ export class SmApp extends LitElement {
                 <span class="badge">${s.user ? formatUserRole(s.user.role) : 'Offline'}</span>
               </div>
               <div style="display:flex;gap:0.4rem">
-                <button
-                  type="button"
-                  class="btn btn-sm"
-                  style="flex:1"
-                  @click=${() => {
-                    const isDark =
-                      s.theme === 'dark' ||
-                      (s.theme === 'system' &&
-                        window.matchMedia('(prefers-color-scheme: dark)').matches);
-                    this.applyTheme(isDark ? 'light' : 'dark');
-                  }}
-                >
-                  ${
-                    s.theme === 'dark' ||
-                    (s.theme === 'system' &&
-                      window.matchMedia('(prefers-color-scheme: dark)').matches)
-                      ? '☀ Light'
-                      : '☾ Dark'
-                  }
-                </button>
+                ${this.renderThemeToggleButton(s.theme)}
                 <button
                   type="button"
                   class="btn btn-sm"

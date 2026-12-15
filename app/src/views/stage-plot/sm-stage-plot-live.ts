@@ -27,6 +27,7 @@ import {
   type ItemModel,
 } from '@stagemanifest/core';
 import type { AppStateStore, EventStagePlotsResponse } from '@stagemanifest/state';
+import { downloadTextFile } from 'stagebus/utils';
 import type { HiddenBaseItemSummary } from './sm-stage-plot-settings.js';
 
 /** Builds `InventoryCableSupply[]` from event pack items (falling back to warehouse bulk stock). */
@@ -254,13 +255,11 @@ export function downloadStagePlotSvg(
     runVerifications: opts.runVerifications,
     circuits: opts.circuits,
   });
-  const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `stage-plot-${eff.actName.toLowerCase().replace(/\s+/g, '-')}.svg`;
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadTextFile(
+    `stage-plot-${eff.actName.toLowerCase().replace(/\s+/g, '-')}.svg`,
+    svgText,
+    'image/svg+xml;charset=utf-8',
+  );
 }
 
 /** Resolves effective active inputs & outputs for `actId` (including inherited Festival Base rows). */

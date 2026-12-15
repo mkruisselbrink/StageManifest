@@ -18,6 +18,7 @@ import {
   type ShareLinkScope,
 } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
+import { downloadTextFile } from 'stagebus/utils';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 
 /** Shape of one act block returned by `GET /api/share/:token` for `event_advancing`. */
@@ -63,13 +64,7 @@ export interface SharedEventAdvancingPayload {
 }
 
 function downloadSvg(svgMarkup: string, filename: string): void {
-  const blob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadTextFile(filename, svgMarkup, 'image/svg+xml;charset=utf-8');
 }
 
 /** Renders the Event / Single-Act Advancing sections for a public read-only share link. */

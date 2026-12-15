@@ -6,6 +6,10 @@
  * and event reservation window calculations (including raw-end overdue checks).
  */
 
+import { normalizeInstant } from 'stagebus/utils';
+
+export { normalizeInstant };
+
 /** Minimal event window fields needed to compute effective availability bounds. */
 export interface EventWindowInput {
   readonly startAt: string;
@@ -22,18 +26,6 @@ export interface EffectiveEventWindow {
   readonly bufferedEnd: string;
   readonly effectiveEnd: string;
   readonly isOverdue: boolean;
-}
-
-/**
- * Normalizes an ISO timestamp string or `Date` into canonical UTC `YYYY-MM-DDTHH:MM:SS.sssZ`
- * so SQLite TEXT lexicographic comparisons are exact.
- */
-export function normalizeInstant(input: string | Date): string {
-  const date = input instanceof Date ? input : new Date(input);
-  if (Number.isNaN(date.getTime())) {
-    throw new Error(`Invalid ISO timestamp: "${String(input)}"`);
-  }
-  return date.toISOString();
 }
 
 /**

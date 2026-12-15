@@ -12,6 +12,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "stagebus": "github:mkruisselbrink/stagebus#b52a4296fba705c3c6d9f06d28e138402e124cb9"
+    "stagebus": "github:mkruisselbrink/stagebus#04e17bdc0c36b0ac19c74a58f533c21e7ec14a30"
   }
 }

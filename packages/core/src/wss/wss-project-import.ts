@@ -7,8 +7,9 @@
  * and suggests catalog model matches.
  */
 
+import { validateWssProjectV1 } from 'stagebus/contracts';
 import type { ItemModel } from '../types/catalog.js';
-import { WSS_BUILTIN_SPEAKERS, type WssProjectBundle, type WssSpeakerJson } from './wss-types.js';
+import { WSS_BUILTIN_SPEAKERS, type WssSpeakerJson } from './wss-types.js';
 
 /** Aggregated cabinet count and catalog match suggestion for one `speakerId` in a WSS project. */
 export interface WssImportedSpeakerTally {
@@ -58,14 +59,16 @@ export function parseWssProjectSpeakers(
   catalogModels: readonly ItemModel[],
   attachedWssSpeakerIdByModelId: ReadonlyMap<string, string> = new Map(),
 ): WssProjectImportResult {
-  const raw = JSON.parse(jsonText) as Partial<WssProjectBundle>;
-  if (!raw || raw.format !== 'wss-project-v1' || !raw.scene) {
-    throw new Error('Invalid .wss-project.json project bundle.');
+  const parsed = JSON.parse(jsonText) as unknown;
+  const validation = validateWssProjectV1(parsed);
+  if (!validation.valid) {
+    const first = validation.issues[0];
+    throw new Error(
+      `Invalid .wss-project.json project bundle: ${first ? `${first.path} ${first.message}` : 'schema mismatch'}.`,
+    );
   }
+  const raw = validation.value;
   const scene = raw.scene;
-  if (typeof scene.id !== 'string' || !Array.isArray(scene.surfaces)) {
-    throw new Error('Malformed scene inside .wss-project.json bundle.');
-  }
 
   const customById = new Map<string, WssSpeakerJson>();
   for (const spk of raw.customSpeakers ?? []) {

@@ -11,6 +11,7 @@ import type { ItemModel } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
+import { readStorageJson, writeStorageJson } from 'stagebus/state';
 import { ariaSortValue } from '../formatters.js';
 import {
   getCategorySpecColumns,
@@ -60,9 +61,7 @@ export class SmCatalogView extends LitElement {
   public initialMissingCost = false;
 
   private viewMode: 'table' | 'grid' =
-    typeof localStorage !== 'undefined' && localStorage.getItem('sm-catalog-view') === 'grid'
-      ? 'grid'
-      : 'table';
+    readStorageJson<string>('sm-catalog-view') === 'grid' ? 'grid' : 'table';
   private readonly handleSlashKey = (e: KeyboardEvent) => {
     if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
     const tag = (e.composedPath()[0] as HTMLElement | undefined)?.tagName;
@@ -107,7 +106,7 @@ export class SmCatalogView extends LitElement {
 
   private setViewMode(mode: 'table' | 'grid'): void {
     this.viewMode = mode;
-    localStorage.setItem('sm-catalog-view', mode);
+    writeStorageJson('sm-catalog-view', mode);
   }
 
   private resetFilters(): void {
