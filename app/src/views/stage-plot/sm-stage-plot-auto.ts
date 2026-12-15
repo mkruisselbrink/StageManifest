@@ -20,6 +20,7 @@ import {
   type StageCableRun,
   type StagePlotNode,
   type StagePointFt,
+  type StandTypeRecord,
 } from '@stagemanifest/core';
 import { placePatchDeviceNode, placePatchInputNode } from './sm-stage-plot-mutations.js';
 
@@ -93,8 +94,9 @@ export function formatPatchInputGroupLabel(grp: PatchInputPlaceGroup): string {
 export function placePatchInputGroup(
   plot: EventStagePlot,
   group: PatchInputPlaceGroup,
+  standTypes?: readonly StandTypeRecord[],
 ): { readonly plot: EventStagePlot; readonly id: string } {
-  const base = placePatchInputNode(plot, group.primary);
+  const base = placePatchInputNode(plot, group.primary, standTypes);
   if (group.inputs.length <= 1) return base;
   const inputIds = group.inputs.map((i) => i.id);
   return {
@@ -155,6 +157,7 @@ export function placeAllUnplacedPatchItems(
   devices: readonly EventPatchDevice[],
   inputs: readonly EventInputPatch[],
   outputs: readonly EventOutputPatch[],
+  standTypes?: readonly StandTypeRecord[],
 ): { readonly plot: EventStagePlot; readonly placedCount: number } {
   const placedDevIds = new Set(effective.nodes.map((n) => n.patchDeviceId).filter(Boolean));
   const placedInpIds = new Set(effective.nodes.flatMap((n) => n.inputPatchIds));
@@ -183,7 +186,7 @@ export function placeAllUnplacedPatchItems(
   const unplacedGroups = groupUnplacedPatchInputs(inputs, placedInpIds);
   const cols = Math.max(3, Math.floor((next.widthFt - 6) / 4));
   unplacedGroups.forEach((grp, i) => {
-    const res = placePatchInputGroup(next, grp);
+    const res = placePatchInputGroup(next, grp, standTypes);
     const col = i % cols;
     const row = Math.floor(i / cols);
     const xFt = Math.min(next.widthFt - 2, 4 + col * 4);
@@ -194,7 +197,12 @@ export function placeAllUnplacedPatchItems(
         schemaVersion: JSON_SCHEMA_VERSION,
         items: res.plot.nodes.items.map((n) =>
           n.id === res.id
-            ? { ...n, xFt, yFt, elevationFt: suggestNodeElevationFt(grp.primary.standType) }
+            ? {
+                ...n,
+                xFt,
+                yFt,
+                elevationFt: suggestNodeElevationFt(grp.primary.standType, standTypes),
+              }
             : n,
         ),
       },

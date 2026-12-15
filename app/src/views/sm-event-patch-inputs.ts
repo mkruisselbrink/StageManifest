@@ -17,6 +17,7 @@ import {
   type ItemModel,
   type PatchValidationIssue,
   type SpecSchemaKey,
+  type StandTypeRecord,
 } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
@@ -46,6 +47,7 @@ export class SmEventPatchInputs extends LitElement {
     categories: { attribute: false },
     eventModelIds: { attribute: false },
     issues: { attribute: false },
+    standTypes: { attribute: false },
     canEdit: { type: Boolean },
   };
 
@@ -53,6 +55,7 @@ export class SmEventPatchInputs extends LitElement {
   public effectiveInputs: readonly EffectiveInputPatch[] = [];
   public devices: readonly EventPatchDevice[] = [];
   public models: readonly ItemModel[] = [];
+  public standTypes: readonly StandTypeRecord[] = [];
   public categories: readonly Category[] = [];
   public eventModelIds: ReadonlySet<string> = new Set();
   public issues: readonly PatchValidationIssue[] = [];
@@ -107,7 +110,7 @@ export class SmEventPatchInputs extends LitElement {
       this.canEdit && eff.origin !== 'inherited_base' && eff.origin !== 'unused_base';
     const routeDevId = p.entryDeviceId ?? p.mixerDeviceId ?? '';
     const routeCh = p.entryDeviceId ? (p.entryChannel ?? '') : (p.mixerChannel ?? '');
-    const standDisplay = formatPatchStandDisplay(p, this.effectiveInputs);
+    const standDisplay = formatPatchStandDisplay(p, this.effectiveInputs, this.standTypes);
     const isUnused = eff.origin === 'unused_base';
     const selectedModelName = p.gearModelId ? (modelsById.get(p.gearModelId)?.name ?? '') : '';
     const selectedDevName = routeDevId
@@ -242,7 +245,7 @@ export class SmEventPatchInputs extends LitElement {
                           body: { standType: (e.target as HTMLSelectElement).value },
                         })}
                     >
-                      ${renderStandTypeOptions(p.standType)}
+                      ${renderStandTypeOptions(p.standType, this.standTypes)}
                     </select>
                     ${p.standNote ? html`<div class="cell-sub">${p.standNote}</div>` : ''}`
                 : html`<span class=${isUnused ? 'unused-text' : ''}>${standDisplay}</span>`

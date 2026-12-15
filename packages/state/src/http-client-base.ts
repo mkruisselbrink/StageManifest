@@ -15,6 +15,7 @@ import type {
   EventPatchSheetPayload,
   PatchValidationIssue,
   SignalTypeRecord,
+  StandTypeRecord,
   TokenScope,
   UserSummary,
 } from '@stagemanifest/core';
@@ -105,6 +106,23 @@ export class ApiTransportBase {
   }
   public deleteConnectorType(id: string): Promise<void> {
     return this.request('DELETE', `/api/connector-types/${encodeURIComponent(id)}`);
+  }
+  public listStandTypes(): Promise<{ readonly standTypes: readonly StandTypeRecord[] }> {
+    return this.request('GET', '/api/stand-types');
+  }
+  public createStandType(
+    body: Record<string, unknown>,
+  ): Promise<{ readonly standType: StandTypeRecord }> {
+    return this.request('POST', '/api/stand-types', body);
+  }
+  public updateStandType(
+    id: string,
+    body: Record<string, unknown>,
+  ): Promise<{ readonly standType: StandTypeRecord }> {
+    return this.request('PATCH', `/api/stand-types/${encodeURIComponent(id)}`, body);
+  }
+  public deleteStandType(id: string): Promise<void> {
+    return this.request('DELETE', `/api/stand-types/${encodeURIComponent(id)}`);
   }
 
   // Event Patch Lists (Acts, Multi-Hop Devices, Inputs, Outputs, Rollup & Sync)

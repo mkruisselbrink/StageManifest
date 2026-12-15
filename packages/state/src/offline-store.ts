@@ -17,6 +17,7 @@ import type {
   Location,
   Manufacturer,
   SignalTypeRecord,
+  StandTypeRecord,
   Supplier,
   UnitIssue,
 } from '@stagemanifest/core';
@@ -36,6 +37,7 @@ export interface OfflineCatalogSnapshot {
   readonly suppliers?: readonly Supplier[];
   readonly signalTypes?: readonly SignalTypeRecord[];
   readonly connectorTypes?: readonly ConnectorTypeRecord[];
+  readonly standTypes?: readonly StandTypeRecord[];
   readonly models: readonly ItemModel[];
   readonly units: readonly AssetUnit[];
   readonly locations?: readonly Location[];
@@ -155,6 +157,7 @@ export class OfflineMirrorStore {
       ...(snapshot.suppliers ? { suppliers: snapshot.suppliers } : {}),
       ...(snapshot.signalTypes ? { signalTypes: snapshot.signalTypes } : {}),
       ...(snapshot.connectorTypes ? { connectorTypes: snapshot.connectorTypes } : {}),
+      ...(snapshot.standTypes ? { standTypes: snapshot.standTypes } : {}),
       models: stripCostsFromModels(snapshot.models),
       units: stripCostsFromUnits(snapshot.units),
       ...(snapshot.locations ? { locations: snapshot.locations } : {}),

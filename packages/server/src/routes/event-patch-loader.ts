@@ -26,6 +26,7 @@ import {
   type PatchRoutingHop,
   type SignalTypeRecord,
   type StageEvent,
+  type StandTypeRecord,
   type VersionedList,
 } from '@stagemanifest/core';
 import { asc, eq } from 'drizzle-orm';
@@ -40,6 +41,7 @@ import {
   eventPatchDevices,
   eventUnitAssignments,
   signalTypes,
+  standTypes,
 } from '../db/schema.js';
 import { loadCatalogGraph } from '../http/mappers.js';
 
@@ -96,6 +98,7 @@ export function computeEventPatchSheetFromData(params: {
   readonly bulkStock: readonly BulkStock[];
   readonly connectorTypes: readonly ConnectorTypeRecord[];
   readonly signalTypes?: readonly SignalTypeRecord[];
+  readonly standTypes?: readonly StandTypeRecord[];
 }): EventPatchSheetPayload {
   const rollup = computeEventPatchRollup({
     event: params.event,
@@ -111,6 +114,7 @@ export function computeEventPatchSheetFromData(params: {
     units: params.units,
     bulkStock: params.bulkStock,
     connectorTypes: params.connectorTypes,
+    standTypes: params.standTypes,
   });
 
   const validation = validateEventPatches({
@@ -154,6 +158,7 @@ export function loadEventPatchSheet(
     .all();
   const connectors = db.orm.select().from(connectorTypes).all();
   const signals = db.orm.select().from(signalTypes).all();
+  const stands = db.orm.select().from(standTypes).all();
 
   return computeEventPatchSheetFromData({
     event,
@@ -170,6 +175,7 @@ export function loadEventPatchSheet(
     bulkStock: graph.bulkStock,
     connectorTypes: connectors,
     signalTypes: signals,
+    standTypes: stands,
   });
 }
 

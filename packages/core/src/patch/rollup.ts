@@ -9,7 +9,7 @@
 import { expandPlannedEventContainers } from '../containers/expand-event.js';
 import { DEFAULT_CONNECTOR_TYPES } from '../interconnect/defaults.js';
 import type { ConnectorTypeRecord } from '../interconnect/types.js';
-import { formatStandTypeLabel } from '../specs/schema-registry.js';
+import { formatStandTypeLabel, type StandTypeRecord } from '../specs/schema-registry.js';
 import type { AssetUnit, BulkStock, Category, ItemModel } from '../types/catalog.js';
 import type {
   EventContainerOverride,
@@ -46,6 +46,7 @@ export interface ComputeEventPatchRollupInput {
   readonly units: readonly AssetUnit[];
   readonly bulkStock: readonly BulkStock[];
   readonly connectorTypes?: readonly ConnectorTypeRecord[];
+  readonly standTypes?: readonly StandTypeRecord[];
 }
 
 function collectPackedQtyByModel(input: ComputeEventPatchRollupInput): Map<string, number> {
@@ -398,7 +399,7 @@ export function computeEventPatchRollup(input: ComputeEventPatchRollupInput): Ev
             .reduce((sum, m) => sum + (packedByModel.get(m.id) ?? 0), 0);
     standDemand.push({
       standType: st,
-      label: formatStandTypeLabel(st),
+      label: formatStandTypeLabel(st, input.standTypes),
       peakNeededQty,
       packedMatchingQty,
       deltaToAdd: st === 'custom' ? 0 : Math.max(0, peakNeededQty - packedMatchingQty),
@@ -430,7 +431,7 @@ export function computeEventPatchRollup(input: ComputeEventPatchRollupInput): Ev
       ownerItems.push({
         owner,
         standType: st,
-        label: formatStandTypeLabel(st),
+        label: formatStandTypeLabel(st, input.standTypes),
         peakNeededQty,
         notes: [...(buckets.notes.get(st) ?? [])],
         breakdown: buckets.breakdown.get(st) ?? [],

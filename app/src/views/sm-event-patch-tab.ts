@@ -303,6 +303,7 @@ export class SmEventPatchTab extends LitElement {
         .categories=${categories}
         .eventModelIds=${eventModelIds}
         .issues=${sheet.validation}
+        .standTypes=${this.state.standTypes}
         ?canEdit=${canEditPatch}
         @sm-add-input=${() => run(() => c.createInputPatch(evId, actId, { sourceName: '', cableLengthFt: 25 }), 'Failed to add channel')}
         @sm-add-blank-inputs=${(e: CustomEvent<{ count: number }>) => run(() => c.createInputPatch(evId, actId, { count: e.detail.count, cableLengthFt: 25 }), 'Failed to add channels')}
@@ -460,6 +461,7 @@ export class SmEventPatchTab extends LitElement {
         categories: cachedBundle?.categories ?? s.categories,
         units,
         signalTypes: s.signalTypes,
+        standTypes: s.standTypes,
         nextChannel,
         canSyncPackList,
         offlineMode: effectiveOffline,

@@ -56,6 +56,9 @@ describe('@stagemanifest/mcp', () => {
         if (urlStr.endsWith('/api/connector-types')) {
           return new Response(JSON.stringify({ connectorTypes: [] }), { status: 200 });
         }
+        if (urlStr.endsWith('/api/stand-types')) {
+          return new Response(JSON.stringify({ standTypes: [] }), { status: 200 });
+        }
         if (urlStr.includes('/api/models?missingManual=true')) {
           return new Response(JSON.stringify({ models: [{ id: 'mod-1', name: 'SM58' }] }), {
             status: 200,

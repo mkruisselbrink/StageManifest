@@ -379,7 +379,14 @@ export class SmUnitEditForm extends LitElement {
                       const inheritLabel = hasModelDefault
                         ? `Model: ${formatSpecValue(f.key, modelRaw)}`
                         : 'Inherit from model';
-                      if (f.allowedValues && f.allowedValues.length > 0) {
+                      const opts =
+                        f.key === 'standType'
+                          ? this.state.standTypes.map((st) => ({ value: st.id, label: st.label }))
+                          : f.allowedValues?.map((ev) => ({
+                              value: ev,
+                              label: formatSpecValue(f.key, ev),
+                            }));
+                      if (opts && opts.length > 0) {
                         return html`
                           <div class="field">
                             <label for="ov-${f.key}">${f.label}</label>
@@ -398,10 +405,13 @@ export class SmUnitEditForm extends LitElement {
                               <option value="" ?selected=${val == null || val === ''}>
                                 ${inheritLabel}
                               </option>
-                              ${f.allowedValues.map(
-                                (ev) =>
-                                  html`<option value=${ev} ?selected=${String(val) === ev}>
-                                    ${formatSpecValue(f.key, ev)}
+                              ${opts.map(
+                                (opt) =>
+                                  html`<option
+                                    value=${opt.value}
+                                    ?selected=${String(val) === opt.value}
+                                  >
+                                    ${opt.label}
                                   </option>`,
                               )}
                             </select>

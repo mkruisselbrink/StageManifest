@@ -6,7 +6,7 @@
  * 2-point underlay scale calibration, and `.wss-project.json` speaker position extraction.
  */
 
-import type { PatchStandType } from '../patch/types.js';
+import { DEFAULT_STAND_TYPES, type StandTypeRecord } from '../specs/schema-registry.js';
 import type { WssProjectBundle } from '../wss/wss-types.js';
 import type {
   CableRunLengthBreakdown,
@@ -36,27 +36,15 @@ export function formatStageDistance(ft: number, unit: StagePlotDisplayUnit): str
 }
 
 /** Suggests a sensible default elevation (in feet) when placing a Patch List input on a Stage Plot. */
-export function suggestNodeElevationFt(standType: PatchStandType | null | undefined): number {
-  switch (standType) {
-    case 'extra_tall':
-      return 10;
-    case 'speaker':
-      return 6;
-    case 'tall_boom':
-    case 'straight':
-    case 'stereo_bar':
-      return 5;
-    case 'short_boom':
-    case 'desktop':
-    case 'laptop':
-      return 3;
-    case 'clip_clamp':
-      return 2.5;
-    case 'low_kick':
-      return 1;
-    default:
-      return 0;
-  }
+export function suggestNodeElevationFt(
+  standType: string | null | undefined,
+  standTypes?: readonly StandTypeRecord[],
+): number {
+  if (!standType) return 0;
+  const fromDynamic = standTypes?.find((s) => s.id === standType);
+  if (fromDynamic) return fromDynamic.defaultElevationFt;
+  const fromDefault = DEFAULT_STAND_TYPES.find((s) => s.id === standType);
+  return fromDefault?.defaultElevationFt ?? 0;
 }
 
 /** Computes the total 2D Euclidean length of a polyline in feet. */

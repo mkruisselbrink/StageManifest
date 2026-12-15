@@ -7,7 +7,7 @@
  * `sharedStandWithPatchId` resolution.
  */
 
-import { formatStandTypeLabel } from '../specs/schema-registry.js';
+import { formatStandTypeLabel, type StandTypeRecord } from '../specs/schema-registry.js';
 import { resolveInputSignalChain, resolveOutputSignalChain } from './routing.js';
 import type {
   EffectiveInputPatch,
@@ -32,6 +32,7 @@ export interface ResolvedActPatches {
 export function formatPatchStandDisplay(
   patch: EventInputPatch,
   effectiveInputs: readonly EffectiveInputPatch[],
+  standTypes?: readonly StandTypeRecord[],
 ): string {
   if (patch.sharedStandWithPatchId) {
     const host = effectiveInputs.find(
@@ -52,7 +53,7 @@ export function formatPatchStandDisplay(
   if (patch.standType === 'custom') {
     return patch.standNote.trim() || 'Custom stand';
   }
-  const base = formatStandTypeLabel(patch.standType);
+  const base = formatStandTypeLabel(patch.standType, standTypes);
   return patch.standNote.trim() ? `${base} · ${patch.standNote.trim()}` : base;
 }
 

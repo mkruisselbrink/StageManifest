@@ -17,6 +17,7 @@ import {
   type Manufacturer,
   type RfBandGroup,
   type SignalTypeRecord,
+  type StandTypeRecord,
   type SpecSchemaKey,
   type StagedProposalAttachment,
   type StagedProposalAttachmentKind,
@@ -37,6 +38,7 @@ export interface CatalogTaxonomyResponse {
   readonly manufacturers: readonly Manufacturer[];
   readonly signalTypes: readonly SignalTypeRecord[];
   readonly connectorTypes: readonly ConnectorTypeRecord[];
+  readonly standTypes: readonly StandTypeRecord[];
   readonly specSchemas: Readonly<Record<SpecSchemaKey, CategorySpecSchema>>;
 }
 
@@ -107,7 +109,7 @@ export class StageManifestBearerClient {
   }
 
   public async getTaxonomy(): Promise<CatalogTaxonomyResponse> {
-    const [cats, mfrs, sigs, conns] = await Promise.all([
+    const [cats, mfrs, sigs, conns, stands] = await Promise.all([
       this.call<{ readonly categories: readonly Category[] }>('GET', '/api/categories'),
       this.call<{ readonly manufacturers: readonly Manufacturer[] }>('GET', '/api/manufacturers'),
       this.call<{ readonly signalTypes: readonly SignalTypeRecord[] }>('GET', '/api/signal-types'),
@@ -115,12 +117,14 @@ export class StageManifestBearerClient {
         'GET',
         '/api/connector-types',
       ),
+      this.call<{ readonly standTypes: readonly StandTypeRecord[] }>('GET', '/api/stand-types'),
     ]);
     return {
       categories: cats.categories,
       manufacturers: mfrs.manufacturers,
       signalTypes: sigs.signalTypes,
       connectorTypes: conns.connectorTypes,
+      standTypes: stands.standTypes,
       specSchemas: CATEGORY_SPEC_SCHEMAS,
     };
   }

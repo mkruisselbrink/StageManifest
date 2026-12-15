@@ -6,20 +6,19 @@
  * Rename / Clone modal dialogs (`<sm-event-patch-modals>`).
  */
 
-import {
-  formatStandTypeLabel,
-  MIC_STAND_TYPES,
-  type Category,
-  type EventAct,
-  type EventPatchDevice,
-  type ItemModel,
-  type PatchChangeoverMode,
-  type PatchStandType,
-  type SpecSchemaKey,
+import type {
+  Category,
+  EventAct,
+  EventPatchDevice,
+  ItemModel,
+  PatchChangeoverMode,
+  PatchStandType,
+  SpecSchemaKey,
+  StandTypeRecord,
 } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
-import { sortModelsForPatch } from './sm-event-patch-helpers.js';
+import { renderStandTypeOptions, sortModelsForPatch } from './sm-event-patch-helpers.js';
 import { eventPatchStyles } from './sm-event-patch-tab.css.js';
 
 const STEREO_PREFERRED_SCHEMAS: ReadonlySet<SpecSchemaKey> = new Set(['microphone', 'wireless']);
@@ -39,6 +38,7 @@ export class SmEventPatchModals extends LitElement {
     devices: { attribute: false },
     models: { attribute: false },
     categories: { attribute: false },
+    standTypes: { attribute: false },
     stName: { state: true },
     stChannel: { state: true },
     stModelId: { state: true },
@@ -61,6 +61,7 @@ export class SmEventPatchModals extends LitElement {
   public devices: readonly EventPatchDevice[] = [];
   public models: readonly ItemModel[] = [];
   public categories: readonly Category[] = [];
+  public standTypes: readonly StandTypeRecord[] = [];
 
   private stName = '';
   private stChannel = '1';
@@ -226,14 +227,7 @@ export class SmEventPatchModals extends LitElement {
                   this.stStandType = (e.target as HTMLSelectElement).value as PatchStandType;
                 }}
               >
-                <option value="none">${formatStandTypeLabel('none')}</option>
-                ${MIC_STAND_TYPES.map(
-                  (st) =>
-                    html`<option value=${st} ?selected=${this.stStandType === st}>
-                      ${formatStandTypeLabel(st)}
-                    </option>`,
-                )}
-                <option value="custom">${formatStandTypeLabel('custom')}</option>
+                ${renderStandTypeOptions(this.stStandType, this.standTypes)}
               </select>
             </div>
             <div class="field-group">

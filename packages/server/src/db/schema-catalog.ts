@@ -30,6 +30,7 @@ import {
   check,
   index,
   integer,
+  real,
   sqliteTable,
   text,
   uniqueIndex,
@@ -182,6 +183,25 @@ export const connectorTypes = sqliteTable(
   () => [
     check('chk_connector_types_gender', sql`gender IN ('male', 'female')`),
     check('chk_connector_types_builtin', sql`is_builtin IN (0, 1)`),
+  ],
+);
+
+/** User-extensible stand & mount hardware taxonomy shared across Stands models, Patch Lists, and Stage Plots. */
+export const standTypes = sqliteTable(
+  'stand_types',
+  {
+    id: text('id').primaryKey(),
+    label: text('label').notNull(),
+    defaultElevationFt: real('default_elevation_ft').notNull().default(0),
+    showInMicPatch: integer('show_in_mic_patch', { mode: 'boolean' }).notNull().default(true),
+    notes: text('notes').notNull().default(''),
+    sortOrder: integer('sort_order').notNull().default(0),
+    isBuiltin: integer('is_builtin', { mode: 'boolean' }).notNull().default(false),
+  },
+  () => [
+    check('chk_stand_types_elev', sql`default_elevation_ft >= 0`),
+    check('chk_stand_types_mic', sql`show_in_mic_patch IN (0, 1)`),
+    check('chk_stand_types_builtin', sql`is_builtin IN (0, 1)`),
   ],
 );
 

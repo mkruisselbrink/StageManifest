@@ -9,6 +9,7 @@
 import {
   DEFAULT_CONNECTOR_TYPES,
   DEFAULT_SIGNAL_TYPES,
+  DEFAULT_STAND_TYPES,
   type AssetUnit,
   type BulkStock,
   type Category,
@@ -20,6 +21,7 @@ import {
   type Manufacturer,
   type SignalTypeRecord,
   type StageEvent,
+  type StandTypeRecord,
   type Supplier,
   type UnitIssue,
   type UnitSystem,
@@ -48,6 +50,7 @@ export interface AppStateSnapshot {
   readonly locations: readonly Location[];
   readonly signalTypes: readonly SignalTypeRecord[];
   readonly connectorTypes: readonly ConnectorTypeRecord[];
+  readonly standTypes: readonly StandTypeRecord[];
   /** Active (non-archived) catalog models for browsing and creation pickers. */
   readonly models: readonly ItemModel[];
   /** All models including archived records, for resolving existing unit/bulk/kit references. */
@@ -102,6 +105,7 @@ export class AppStateStore {
       locations: [],
       signalTypes: DEFAULT_SIGNAL_TYPES,
       connectorTypes: DEFAULT_CONNECTOR_TYPES,
+      standTypes: DEFAULT_STAND_TYPES,
       models: [],
       allModels: [],
       units: [],
@@ -223,6 +227,7 @@ export class AppStateStore {
         suppliers: cached?.suppliers ?? this.state.suppliers,
         signalTypes: cached?.signalTypes ?? this.state.signalTypes,
         connectorTypes: cached?.connectorTypes ?? this.state.connectorTypes,
+        standTypes: cached?.standTypes ?? this.state.standTypes,
         models: cachedModels.filter((m) => m.archivedAt === null),
         allModels: cachedModels,
         units: cached?.units ?? firstBundle?.units ?? this.state.units,
@@ -278,6 +283,7 @@ export class AppStateStore {
       locations: [],
       signalTypes: DEFAULT_SIGNAL_TYPES,
       connectorTypes: DEFAULT_CONNECTOR_TYPES,
+      standTypes: DEFAULT_STAND_TYPES,
       models: [],
       allModels: [],
       units: [],
@@ -292,7 +298,7 @@ export class AppStateStore {
 
   /** Refreshes catalog, taxonomy, kits, issues, and events from the server and updates offline mirror. */
   public async refreshAll(): Promise<void> {
-    const [cats, mfrs, sups, locs, sigs, conns, mods, units, bulk, kits, issues, events] =
+    const [cats, mfrs, sups, locs, sigs, conns, stands, mods, units, bulk, kits, issues, events] =
       await Promise.all([
         this.client.listCategories(),
         this.client.listManufacturers(),
@@ -300,6 +306,7 @@ export class AppStateStore {
         this.client.listLocations(),
         this.client.listSignalTypes(),
         this.client.listConnectorTypes(),
+        this.client.listStandTypes(),
         this.client.listModels('includeArchived=true'),
         this.client.listUnits(),
         this.client.listBulkStock(),
@@ -316,6 +323,7 @@ export class AppStateStore {
       locations: locs.locations,
       signalTypes: sigs.signalTypes,
       connectorTypes: conns.connectorTypes,
+      standTypes: stands.standTypes,
       models: activeModels,
       allModels: mods.models,
       units: units.units,
@@ -334,6 +342,7 @@ export class AppStateStore {
       suppliers: sups.suppliers,
       signalTypes: sigs.signalTypes,
       connectorTypes: conns.connectorTypes,
+      standTypes: stands.standTypes,
       models: mods.models,
       units: units.units,
       locations: locs.locations,

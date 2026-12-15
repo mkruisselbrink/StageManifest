@@ -6,9 +6,13 @@
  * executed automatically after database migrations on server startup.
  */
 
-import { DEFAULT_CONNECTOR_TYPES, DEFAULT_SIGNAL_TYPES } from '@stagemanifest/core';
+import {
+  DEFAULT_CONNECTOR_TYPES,
+  DEFAULT_SIGNAL_TYPES,
+  DEFAULT_STAND_TYPES,
+} from '@stagemanifest/core';
 import type { StageManifestOrm } from './adapter.js';
-import { connectorTypes, signalTypes } from './schema.js';
+import { connectorTypes, signalTypes, standTypes } from './schema.js';
 
 /**
  * Ensures all built-in signal types and physical connector definitions exist in SQLite.
@@ -39,6 +43,20 @@ export function seedBuiltins(orm: StageManifestOrm): void {
           matesWith: [...ct.matesWith],
           warnMatesWith: [...ct.warnMatesWith],
           sortOrder: ct.sortOrder,
+          isBuiltin: true,
+        })
+        .onConflictDoNothing()
+        .run();
+    }
+    for (const st of DEFAULT_STAND_TYPES) {
+      tx.insert(standTypes)
+        .values({
+          id: st.id,
+          label: st.label,
+          defaultElevationFt: st.defaultElevationFt,
+          showInMicPatch: st.showInMicPatch,
+          notes: st.notes,
+          sortOrder: st.sortOrder,
           isBuiltin: true,
         })
         .onConflictDoNothing()

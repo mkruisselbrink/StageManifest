@@ -14,6 +14,7 @@ import { chromium } from '@playwright/test';
 import { createAppServer, loadServerConfig } from '@stagemanifest/server';
 import { runAdminAndRoleJourneys } from './cuj-journeys-admin-roles.js';
 import { runInventoryJourneys } from './cuj-journeys-inventory.js';
+import { runMilestone5Journeys } from './cuj-journeys-m5.js';
 import { runEventLifecycleJourneys } from './cuj-journeys-ops.js';
 import { runPatchListJourneys } from './cuj-journeys-patch.js';
 import { runStagePlotJourneys } from './cuj-journeys-stage-plot.js';
@@ -63,8 +64,9 @@ async function main(): Promise<void> {
     await runAdminAndRoleJourneys(runnerCtx);
     await runPatchListJourneys(runnerCtx, ctx);
     await runStagePlotJourneys(runnerCtx);
+    await runMilestone5Journeys(runnerCtx);
 
-    console.log(`Verified all 14 CUJs and generated ${shotCount} Retina screenshots in ${OUT_DIR}`);
+    console.log(`Verified all 15 CUJs and generated ${shotCount} Retina screenshots in ${OUT_DIR}`);
   } finally {
     await browser.close();
     await handle.close();

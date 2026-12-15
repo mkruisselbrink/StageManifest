@@ -6,15 +6,24 @@
  * and Connector Types (`/api/connector-types`).
  */
 
-import { asc, eq } from 'drizzle-orm';
-import { connectorTypes, signalTypes } from '../db/schema.js';
+import { asc, eq, sql } from 'drizzle-orm';
+import {
+  assetUnits,
+  connectorTypes,
+  eventInputPatches,
+  itemModels,
+  signalTypes,
+  standTypes,
+} from '../db/schema.js';
 import { requireAuthMiddleware } from '../http/auth-context.js';
 import { HttpError, type AppHono } from '../http/router.js';
 import {
   CreateConnectorTypeSchema,
   CreateSignalTypeSchema,
+  CreateStandTypeSchema,
   PatchConnectorTypeSchema,
   PatchSignalTypeSchema,
+  PatchStandTypeSchema,
 } from '../http/schemas-catalog.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 
@@ -159,6 +168,101 @@ export function registerInterconnectRoutes(app: AppHono): void {
       .where(eq(connectorTypes.id, c.req.param('id')))
       .run();
     if (res.changes === 0) throw new HttpError(404, 'not_found', 'Connector type not found.');
+    return c.body(null, 204);
+  });
+
+  app.get('/api/stand-types', canRead, (c) => {
+    const rows = c
+      .get('db')
+      .orm.select()
+      .from(standTypes)
+      .orderBy(asc(standTypes.sortOrder), asc(standTypes.label))
+      .all();
+    return c.json({ standTypes: rows }, 200);
+  });
+
+  app.post('/api/stand-types', canWrite, async (c) => {
+    const db = c.get('db');
+    const body = await readValidatedJsonBody(c, CreateStandTypeSchema);
+    const id = normalizeId(body.id || body.label).replace(/-/g, '_');
+    if (!id || id === 'none' || id === 'custom') {
+      throw new HttpError(400, 'invalid_input', 'Invalid or reserved stand type id.');
+    }
+    const existing = db.orm.select().from(standTypes).where(eq(standTypes.id, id)).get();
+    if (existing) throw new HttpError(409, 'conflict', `Stand type "${id}" already exists.`);
+    const row = db.orm
+      .insert(standTypes)
+      .values({
+        id,
+        label: body.label,
+        defaultElevationFt: body.defaultElevationFt,
+        showInMicPatch: body.showInMicPatch,
+        notes: body.notes,
+        sortOrder: body.sortOrder,
+        isBuiltin: false,
+      })
+      .returning()
+      .get();
+    return c.json({ standType: row }, 201);
+  });
+
+  app.patch('/api/stand-types/:id', canWrite, async (c) => {
+    const db = c.get('db');
+    const existing = db.orm
+      .select()
+      .from(standTypes)
+      .where(eq(standTypes.id, c.req.param('id')))
+      .get();
+    if (!existing) throw new HttpError(404, 'not_found', 'Stand type not found.');
+    const body = await readValidatedJsonBody(c, PatchStandTypeSchema);
+    const updated = db.orm
+      .update(standTypes)
+      .set({
+        label: body.label ?? existing.label,
+        defaultElevationFt: body.defaultElevationFt ?? existing.defaultElevationFt,
+        showInMicPatch: body.showInMicPatch ?? existing.showInMicPatch,
+        notes: body.notes !== undefined ? body.notes : existing.notes,
+        sortOrder: body.sortOrder ?? existing.sortOrder,
+      })
+      .where(eq(standTypes.id, existing.id))
+      .returning()
+      .get();
+    return c.json({ standType: updated }, 200);
+  });
+
+  app.delete('/api/stand-types/:id', canWrite, (c) => {
+    const db = c.get('db');
+    const id = c.req.param('id');
+    if (id === 'none' || id === 'custom') {
+      throw new HttpError(409, 'conflict', 'Cannot delete reserved stand type.');
+    }
+    const modelCount =
+      db.orm
+        .select({ count: sql<number>`count(*)` })
+        .from(itemModels)
+        .where(sql`json_extract(${itemModels.specs}, '$.standType') = ${id}`)
+        .get()?.count ?? 0;
+    const unitCount =
+      db.orm
+        .select({ count: sql<number>`count(*)` })
+        .from(assetUnits)
+        .where(sql`json_extract(${assetUnits.specOverrides}, '$.standType') = ${id}`)
+        .get()?.count ?? 0;
+    const patchCount =
+      db.orm
+        .select({ count: sql<number>`count(*)` })
+        .from(eventInputPatches)
+        .where(eq(eventInputPatches.standType, id))
+        .get()?.count ?? 0;
+    if (modelCount > 0 || unitCount > 0 || patchCount > 0) {
+      const parts: string[] = [];
+      if (modelCount > 0) parts.push(`${modelCount} catalog model${modelCount === 1 ? '' : 's'}`);
+      if (unitCount > 0) parts.push(`${unitCount} unit override${unitCount === 1 ? '' : 's'}`);
+      if (patchCount > 0) parts.push(`${patchCount} Event Patch row${patchCount === 1 ? '' : 's'}`);
+      throw new HttpError(409, 'in_use', `Stand type is referenced by ${parts.join(', ')}.`);
+    }
+    const res = db.orm.delete(standTypes).where(eq(standTypes.id, id)).run();
+    if (res.changes === 0) throw new HttpError(404, 'not_found', 'Stand type not found.');
     return c.body(null, 204);
   });
 }

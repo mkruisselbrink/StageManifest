@@ -137,6 +137,23 @@ export const PatchConnectorTypeSchema = z.object({
   sortOrder: z.number().int().optional(),
 });
 
+export const CreateStandTypeSchema = z.object({
+  id: z.string().optional(),
+  label: NonEmptyString,
+  defaultElevationFt: z.number().finite().min(0).max(50).default(0),
+  showInMicPatch: z.boolean().default(true),
+  notes: z.string().default(''),
+  sortOrder: z.number().int().default(200),
+});
+
+export const PatchStandTypeSchema = z.object({
+  label: z.string().trim().min(1).optional(),
+  defaultElevationFt: z.number().finite().min(0).max(50).optional(),
+  showInMicPatch: z.boolean().optional(),
+  notes: z.string().optional(),
+  sortOrder: z.number().int().optional(),
+});
+
 // Item Models & Serialized Asset Units
 export const CreateModelSchema = z.object({
   name: NonEmptyString,

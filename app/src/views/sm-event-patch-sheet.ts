@@ -58,14 +58,17 @@ export class SmEventPatchSheet extends LitElement {
         : '';
     if (p.sharedStandWithPatchId) {
       return html`<span class=${isUnused ? 'unused-text' : ''}
-        >${formatPatchStandDisplay(p, effectiveInputs)}</span
+        >${formatPatchStandDisplay(p, effectiveInputs, this.state.standTypes)}</span
       >`;
     }
     if (p.standType === 'custom') {
       const text = p.standNote.trim() || 'Custom stand';
       return html`<span class=${isUnused ? 'unused-text' : ''}>${text}${ownerTag}</span>`;
     }
-    const primary = p.standType === 'none' ? 'Handheld' : formatStandTypeLabel(p.standType);
+    const primary =
+      p.standType === 'none'
+        ? 'Handheld'
+        : formatStandTypeLabel(p.standType, this.state.standTypes);
     const note = p.standNote.trim();
     return html`<div class=${isUnused ? 'unused-text' : ''}>${primary}${ownerTag}</div>
       ${note ? html`<div class="sub ${isUnused ? 'unused-text' : ''}">${note}</div>` : ''}`;

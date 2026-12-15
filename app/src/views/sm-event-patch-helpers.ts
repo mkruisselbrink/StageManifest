@@ -8,8 +8,8 @@
 
 import {
   computeEventPatchRollup,
+  DEFAULT_STAND_TYPES,
   formatStandTypeLabel,
-  MIC_STAND_TYPES,
   validateEventPatches,
   type Category,
   type EffectiveInputPatch,
@@ -22,6 +22,7 @@ import {
   type PatchValidationCode,
   type PatchValidationIssue,
   type SpecSchemaKey,
+  type StandTypeRecord,
 } from '@stagemanifest/core';
 import type {
   AppStateSnapshot,
@@ -134,6 +135,7 @@ export function buildOfflinePatchSheet(
     units,
     bulkStock,
     connectorTypes: state.connectorTypes,
+    standTypes: state.standTypes,
   });
   const validation = validateEventPatches({
     acts,
@@ -148,13 +150,18 @@ export function buildOfflinePatchSheet(
   return { acts, devices, inputPatches, outputPatches, rollup, validation };
 }
 
-/** Renders canonical stand-type `<option>` elements (`none`, `MIC_STAND_TYPES`, `custom`). */
-export function renderStandTypeOptions(selected: PatchStandType): TemplateResult {
+/** Renders canonical stand-type `<option>` elements (`none`, dynamic `standTypes`, `custom`). */
+export function renderStandTypeOptions(
+  selected: PatchStandType,
+  standTypes?: readonly StandTypeRecord[],
+): TemplateResult {
+  const list = (standTypes && standTypes.length > 0 ? standTypes : DEFAULT_STAND_TYPES).filter(
+    (s) => s.showInMicPatch || s.id === selected,
+  );
   return html`
     <option value="none" ?selected=${selected === 'none'}>${formatStandTypeLabel('none')}</option>
-    ${MIC_STAND_TYPES.map(
-      (st) =>
-        html`<option value=${st} ?selected=${selected === st}>${formatStandTypeLabel(st)}</option>`,
+    ${list.map(
+      (st) => html`<option value=${st.id} ?selected=${selected === st.id}>${st.label}</option>`,
     )}
     <option value="custom" ?selected=${selected === 'custom'}>
       ${formatStandTypeLabel('custom')}

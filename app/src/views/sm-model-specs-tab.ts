@@ -28,6 +28,7 @@ import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import { formatSpecValue } from '../formatters.js';
 import './sm-model-ports-panel.js';
+import { renderModelAcRatingsCard } from './sm-model-readonly-overview.js';
 import './sm-model-readiness-panel.js';
 import { modelSpecsStyles } from './sm-model-specs-tab.css.js';
 
@@ -283,7 +284,17 @@ export class SmModelSpecsTab extends LitElement {
                           <div class="form-grid">
                             ${schema.fields.map((f) => {
                               const val = this.draftSpecs[f.key];
-                              if (f.allowedValues && f.allowedValues.length > 0) {
+                              const opts =
+                                f.key === 'standType'
+                                  ? this.state.standTypes.map((st) => ({
+                                      value: st.id,
+                                      label: st.label,
+                                    }))
+                                  : f.allowedValues?.map((ev) => ({
+                                      value: ev,
+                                      label: formatSpecValue(f.key, ev),
+                                    }));
+                              if (opts && opts.length > 0) {
                                 return html`
                                   <div class="field">
                                     <label for="spec-${f.key}">${f.label}</label>
@@ -306,10 +317,13 @@ export class SmModelSpecsTab extends LitElement {
                                       >
                                         — Unset —
                                       </option>
-                                      ${f.allowedValues.map(
-                                        (ev) =>
-                                          html`<option value=${ev} ?selected=${String(val) === ev}>
-                                            ${formatSpecValue(f.key, ev)}
+                                      ${opts.map(
+                                        (opt) =>
+                                          html`<option
+                                            value=${opt.value}
+                                            ?selected=${String(val) === opt.value}
+                                          >
+                                            ${opt.label}
                                           </option>`,
                                       )}
                                     </select>
@@ -427,75 +441,16 @@ export class SmModelSpecsTab extends LitElement {
             },
             ports: { schemaVersion: JSON_SCHEMA_VERSION, items: this.draftPorts },
           });
-          const numInput = (
-            id: string,
-            label: string,
-            key: 'acPowerWatts' | 'acPowerAmps' | 'acMaxAmps',
-            ph: string,
-          ) => html`
-            <div class="field">
-              <label for=${id}>${label}</label>
-              <input
-                id=${id}
-                class="input tabular"
-                type="number"
-                min="0"
-                step="any"
-                placeholder=${ph}
-                .value=${this.draftSpecs[key] == null ? '' : String(this.draftSpecs[key])}
-                @input=${(e: Event) => {
-                  const raw = (e.target as HTMLInputElement).value;
-                  this.draftSpecs = {
-                    ...this.draftSpecs,
-                    [key]: raw === '' ? undefined : Math.max(0, Number(raw)),
-                  };
-                  this.markDirty();
-                }}
-              />
-            </div>
-          `;
-          return html`
-            <section class="card" style="padding:0.9rem 1rem">
-              <div
-                style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.5rem"
-              >
-                <h3 style="margin:0;font-size:0.95rem">AC Electrical Ratings</h3>
-                ${
-                  prof.outletCount > 0
-                    ? html`<span class="badge"
-                        >${prof.outletCount} AC ${prof.outletCount === 1 ? 'outlet' : 'outlets'}
-                        (from ports/ends)</span
-                      >`
-                    : ''
-                }
-              </div>
-              ${
-                !isEditing
-                  ? html`<div style="display:flex;gap:1.25rem;flex-wrap:wrap;font-size:0.88rem">
-                      <span
-                        ><strong>Draw (W):</strong>
-                        <span class="tabular">${this.model.specs.acPowerWatts ?? '—'}</span></span
-                      >
-                      <span
-                        ><strong>Draw (A):</strong>
-                        <span class="tabular">${this.model.specs.acPowerAmps ?? '—'}</span></span
-                      >
-                      <span
-                        ><strong>Max Pass-Through (A):</strong>
-                        <span class="tabular">${this.model.specs.acMaxAmps ?? '—'}</span></span
-                      >
-                    </div>`
-                  : html`<div
-                      class="form-grid"
-                      style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.75rem"
-                    >
-                      ${numInput('spec-ac-watts', 'AC Power Draw (W)', 'acPowerWatts', 'e.g. 400')}
-                      ${numInput('spec-ac-amps', 'AC Current Draw (A)', 'acPowerAmps', 'e.g. 3.3')}
-                      ${numInput('spec-ac-max-amps', 'Max Pass-Through / Strip (A)', 'acMaxAmps', 'e.g. 15 or 20')}
-                    </div>`
-              }
-            </section>
-          `;
+          return renderModelAcRatingsCard({
+            model: this.model,
+            draftSpecs: this.draftSpecs,
+            outletCount: prof.outletCount,
+            isEditing,
+            onChange: (key, val) => {
+              this.draftSpecs = { ...this.draftSpecs, [key]: val };
+              this.markDirty();
+            },
+          });
         })()}
 
         <sm-model-readiness-panel

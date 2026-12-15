@@ -18,6 +18,7 @@ import {
   connectorTypes,
   itemModels,
   signalTypes,
+  standTypes,
   users,
 } from './schema.js';
 import { seedBuiltins } from './seed.js';
@@ -27,15 +28,18 @@ describe('SQLite schema, Drizzle ORM driver, migrations, Snipe-IT persistence & 
     const db = openDatabase(':memory:');
     try {
       const applied = runMigrations(db);
-      expect(applied).toHaveLength(8);
+      expect(applied).toHaveLength(9);
       expect(runMigrations(db)).toEqual([]); // idempotent
 
-      // Built-in signal_types & connector_types are seeded idempotently
+      // Built-in signal_types, connector_types & stand_types are seeded idempotently
       const sigRows = db.orm.select().from(signalTypes).all();
       const connRows = db.orm.select().from(connectorTypes).all();
+      const standRows = db.orm.select().from(standTypes).all();
       expect(sigRows.length).toBeGreaterThanOrEqual(20);
       expect(connRows.length).toBeGreaterThanOrEqual(45);
+      expect(standRows.length).toBeGreaterThanOrEqual(10);
       expect(sigRows.every((r) => r.isBuiltin)).toBe(true);
+      expect(standRows.every((r) => r.isBuiltin)).toBe(true);
 
       // Re-running seedBuiltins preserves custom edits and duplicates nothing
       seedBuiltins(db.orm);
@@ -184,7 +188,7 @@ describe('SQLite schema, Drizzle ORM driver, migrations, Snipe-IT persistence & 
 
       // runMigrations detects schema_migrations v4, stamps __drizzle_migrations baseline,
       // applies subsequent forward migrations (0001..0005), preserves rows, and backfills mic default ports
-      expect(runMigrations(db)).toHaveLength(7);
+      expect(runMigrations(db)).toHaveLength(8);
       const legacyCat = db.orm
         .select()
         .from(categories)
@@ -211,7 +215,7 @@ describe('SQLite schema, Drizzle ORM driver, migrations, Snipe-IT persistence & 
       expect(db.orm.select().from(signalTypes).all().length).toBeGreaterThanOrEqual(20);
       expect(
         db.get<{ cnt: number }>('SELECT COUNT(*) AS cnt FROM "__drizzle_migrations"')?.cnt,
-      ).toBe(8);
+      ).toBe(9);
     } finally {
       db.close();
     }

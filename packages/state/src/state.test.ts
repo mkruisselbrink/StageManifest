@@ -289,6 +289,7 @@ describe('@stagemanifest/state', () => {
       if (url.includes('/api/locations')) return json({ locations: [] });
       if (url.includes('/api/signal-types')) return json({ signalTypes: [] });
       if (url.includes('/api/connector-types')) return json({ connectorTypes: [] });
+      if (url.includes('/api/stand-types')) return json({ standTypes: [] });
       if (url.includes('/api/models')) return json({ models: [model, archivedModel] });
       if (url.includes('/api/units')) return json({ units: [] });
       if (url.includes('/api/bulk-stock')) return json({ bulkStock: [] });

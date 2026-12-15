@@ -45,6 +45,10 @@ All API endpoints return JSON with `Cache-Control: private, no-store` and `X-Con
 | `POST`   | `/api/connector-types`                    | Create a custom connector type (`admin`).                                                     |
 | `PATCH`  | `/api/connector-types/:id`                | Update a connector type (`admin`).                                                            |
 | `DELETE` | `/api/connector-types/:id`                | Delete a connector type (`admin`).                                                            |
+| `GET`    | `/api/stand-types`                        | List all built-in and custom stand & mount types with default Stage Plot elevations.          |
+| `POST`   | `/api/stand-types`                        | Create a custom stand or mount type (`admin`).                                                |
+| `PATCH`  | `/api/stand-types/:id`                    | Update a stand or mount type (`admin`).                                                       |
+| `DELETE` | `/api/stand-types/:id`                    | Delete an unreferenced stand or mount type (`admin`, `409 in_use` if referenced).             |
 
 ## Catalog (Models & Serialized Units)
 

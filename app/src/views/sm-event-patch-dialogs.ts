@@ -18,6 +18,7 @@ import type {
   ResolvedActPatches,
   SignalTypeRecord,
   StageEvent,
+  StandTypeRecord,
 } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
 import { getPatchDeleteDialogCopy, type PendingPatchDelete } from './sm-event-patch-actions.js';
@@ -32,6 +33,7 @@ export interface PatchDialogsProps {
   readonly categories: readonly Category[];
   readonly units: readonly AssetUnit[];
   readonly signalTypes: readonly SignalTypeRecord[];
+  readonly standTypes?: readonly StandTypeRecord[];
   readonly nextChannel: number;
   readonly canSyncPackList: boolean;
   readonly offlineMode: boolean;
@@ -81,6 +83,7 @@ export function renderPatchTabDialogs(p: PatchDialogsProps): TemplateResult {
       .devices=${p.sheet.devices}
       .models=${p.models}
       .categories=${p.categories}
+      .standTypes=${p.standTypes ?? []}
       .units=${p.units}
       @sm-close=${p.onCloseDevice}
       @sm-save-device=${(
@@ -96,6 +99,7 @@ export function renderPatchTabDialogs(p: PatchDialogsProps): TemplateResult {
       .devices=${p.sheet.devices}
       .models=${p.models}
       .categories=${p.categories}
+      .standTypes=${p.standTypes ?? []}
       @sm-close=${p.onCloseModal}
       @sm-save-stereo-input=${(e: CustomEvent<Record<string, unknown>>) =>
         p.onSaveStereoInput(e.detail)}

@@ -21,8 +21,8 @@ export type PatchGearOwner = 'ours' | 'artist' | 'venue';
 /** Cross-act reuse behavior determining whether gear is `max`-pooled, counted once, or summed. */
 export type PatchChangeoverMode = 'reusable' | 'shared_house' | 'dedicated_prewired';
 
-/** Stand selection on an input patch row (`none` = handheld, `custom` = free-form `standNote`). */
-export type PatchStandType = 'none' | StandType | 'custom';
+/** Stand selection on an input patch row (`none` = handheld, `custom` = free-form `standNote`, or any taxonomy stand type ID). */
+export type PatchStandType = 'none' | StandType | 'custom' | (string & {});
 
 /** Action taken when an act row references a `festival_base` row (`replace` or `unused`). */
 export type PatchOverrideAction = 'replace' | 'unused';

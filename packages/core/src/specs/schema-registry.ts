@@ -92,9 +92,121 @@ export const STAND_TYPE_LABELS: Readonly<Record<StandType | 'none' | 'custom', s
   custom: 'Custom',
 };
 
-/** Formats a `StandType` (or `'none'`/`'custom'`/freeform) value into a friendly label. */
-export function formatStandTypeLabel(raw: string | null | undefined): string {
+/** User-editable Stand & Mount Type taxonomy record (seeded from `DEFAULT_STAND_TYPES`). */
+export interface StandTypeRecord {
+  readonly id: string;
+  readonly label: string;
+  /** Default Stage Plot elevation (in feet) suggested when placing a Patch List input with this stand. */
+  readonly defaultElevationFt: number;
+  /** Whether this stand type appears in Event Patch List input stand dropdowns. */
+  readonly showInMicPatch: boolean;
+  readonly isBuiltin: boolean;
+  readonly sortOrder: number;
+  readonly notes: string;
+}
+
+/** Canonical starter Stand & Mount Type records seeded into SQLite `stand_types`. */
+export const DEFAULT_STAND_TYPES: readonly StandTypeRecord[] = [
+  {
+    id: 'tall_boom',
+    label: 'Tall Boom',
+    defaultElevationFt: 5,
+    showInMicPatch: true,
+    isBuiltin: true,
+    sortOrder: 10,
+    notes: '',
+  },
+  {
+    id: 'short_boom',
+    label: 'Short Boom',
+    defaultElevationFt: 3,
+    showInMicPatch: true,
+    isBuiltin: true,
+    sortOrder: 20,
+    notes: '',
+  },
+  {
+    id: 'extra_tall',
+    label: 'Extra-Tall / Light Stand',
+    defaultElevationFt: 10,
+    showInMicPatch: true,
+    isBuiltin: true,
+    sortOrder: 30,
+    notes: '',
+  },
+  {
+    id: 'straight',
+    label: 'Straight / Round-Base',
+    defaultElevationFt: 5,
+    showInMicPatch: true,
+    isBuiltin: true,
+    sortOrder: 40,
+    notes: '',
+  },
+  {
+    id: 'low_kick',
+    label: 'Low / Kick',
+    defaultElevationFt: 1,
+    showInMicPatch: true,
+    isBuiltin: true,
+    sortOrder: 50,
+    notes: '',
+  },
+  {
+    id: 'clip_clamp',
+    label: 'Clip / Rim Clamp',
+    defaultElevationFt: 2.5,
+    showInMicPatch: true,
+    isBuiltin: true,
+    sortOrder: 60,
+    notes: '',
+  },
+  {
+    id: 'desktop',
+    label: 'Desktop / Table',
+    defaultElevationFt: 3,
+    showInMicPatch: true,
+    isBuiltin: true,
+    sortOrder: 70,
+    notes: '',
+  },
+  {
+    id: 'stereo_bar',
+    label: 'Stereo Bar / Dual Mount',
+    defaultElevationFt: 5,
+    showInMicPatch: false,
+    isBuiltin: true,
+    sortOrder: 80,
+    notes: '',
+  },
+  {
+    id: 'speaker',
+    label: 'Speaker Stand / Pole',
+    defaultElevationFt: 6,
+    showInMicPatch: false,
+    isBuiltin: true,
+    sortOrder: 90,
+    notes: '',
+  },
+  {
+    id: 'laptop',
+    label: 'Laptop / Utility Stand',
+    defaultElevationFt: 3,
+    showInMicPatch: false,
+    isBuiltin: true,
+    sortOrder: 100,
+    notes: '',
+  },
+];
+
+/** Formats a `StandType` (or `'none'`/`'custom'`/user-defined slug) into a friendly label. */
+export function formatStandTypeLabel(
+  raw: string | null | undefined,
+  standTypes?: readonly StandTypeRecord[],
+): string {
   if (!raw) return '—';
+  const custom = standTypes?.find((s) => s.id === raw);
+  if (custom) return custom.label;
   return (STAND_TYPE_LABELS as Record<string, string>)[raw] ?? raw;
 }
 
@@ -234,7 +346,6 @@ export const CATEGORY_SPEC_SCHEMAS: Readonly<Record<SpecSchemaKey, CategorySpecS
         label: 'Stand Type',
         valueType: 'string',
         facetable: true,
-        allowedValues: STAND_TYPES,
       },
       { key: 'height', label: 'Height', valueType: 'string', facetable: false },
     ],

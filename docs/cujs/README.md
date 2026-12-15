@@ -315,3 +315,12 @@ npm run build:app && npm run docs:cujs
 ![CUJ-14g Interactive 2D Stage Plot Canvas & AC Power Schedule (Dark Mode)](images/cuj14-stage-plot-dark.png)
 
 ![CUJ-14h Multi-Tap Stringer Interconnect & AC Electrical Ratings Editor](images/cuj14-stringer-ac-editor.png)
+
+---
+
+## CUJ-15 — User-Editable Stand & Mount Types Taxonomy (`/taxonomy` → Patch List & Stage Plot)
+
+1. **Manage Stand & Mount Types (`/taxonomy`):** Open **Taxonomy & Directory** → **Stand Types** confirming all 10 built-in stand/mount types (`Tall Boom` 5 ft, `Extra-Tall / Light Stand` 10 ft, `Catalog Only` speaker/utility mounts, etc.); create a custom `Overhead Choir Boom` (`12 ft` default elevation, `Show in Patch List` enabled, note `Counterweighted 12ft boom`) and confirm its `Custom` badge and `Patch List & Catalog` scope pill.
+2. **Immediate Propagation to Patch List & Stage Plot Auto-Elevation:** Open `Summer Park Festival` → **Patch List**, add a `Choir OH` channel, select `Overhead Choir Boom` from the dynamic stand dropdown, switch to **Stage Plot**, place `Choir OH` from the **Place from Patch List** tray, and confirm its elevation automatically defaults to `↑12ft`.
+
+![CUJ-15 Stand & Mount Types Taxonomy with Custom Overhead Choir Boom](images/cuj15-taxonomy-stands.png)

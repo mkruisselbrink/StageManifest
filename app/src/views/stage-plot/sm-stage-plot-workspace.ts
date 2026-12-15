@@ -23,6 +23,7 @@ import type {
   StagePlotNodeKind,
   StagePointFt,
   StagePowerDrop,
+  StandTypeRecord,
 } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
 import {
@@ -59,6 +60,7 @@ export interface StagePlotWorkspaceHost {
   readonly patchDevices: readonly EventPatchDevice[];
   readonly effInputs: readonly EventInputPatch[];
   readonly effOutputs: readonly EventOutputPatch[];
+  readonly standTypes?: readonly StandTypeRecord[];
   readonly updateDraft: (
     mutator: (p: EventStagePlot) => EventStagePlot,
     coalesceKey?: string,
@@ -153,7 +155,9 @@ export function createWorkspaceHandlers(h: StagePlotWorkspaceHost) {
     onPlacePatchInput: (d: PatchInputPlaceGroup | EventInputPatch) =>
       h.getDraft() &&
       h.updateDraft((p) =>
-        'inputs' in d ? placePatchInputGroup(p, d).plot : placePatchInputNode(p, d).plot,
+        'inputs' in d
+          ? placePatchInputGroup(p, d, h.standTypes).plot
+          : placePatchInputNode(p, d, h.standTypes).plot,
       ),
     onPlacePatchOutput: (d: EventOutputPatch) =>
       h.getDraft() && h.updateDraft((p) => placePatchOutputNode(p, d, p.nodes.items.length).plot),
@@ -161,7 +165,14 @@ export function createWorkspaceHandlers(h: StagePlotWorkspaceHost) {
       const draft = h.getDraft();
       const eff = h.getEffective();
       if (!draft || !eff) return;
-      const res = placeAllUnplacedPatchItems(draft, eff, h.patchDevices, h.effInputs, h.effOutputs);
+      const res = placeAllUnplacedPatchItems(
+        draft,
+        eff,
+        h.patchDevices,
+        h.effInputs,
+        h.effOutputs,
+        h.standTypes,
+      );
       if (res.placedCount > 0) {
         h.updateDraft(() => res.plot);
         h.emitToast(`Placed ${res.placedCount} items from Patch List`, 'success');
@@ -236,6 +247,7 @@ export interface StagePlotWorkspaceProps {
   readonly patchDevices: readonly EventPatchDevice[];
   readonly effInputs: readonly EventInputPatch[];
   readonly effOutputs: readonly EventOutputPatch[];
+  readonly standTypes?: readonly StandTypeRecord[];
   readonly hiddenBaseItems: readonly HiddenBaseItemSummary[];
   readonly onZoomChange: (z: number) => void;
   readonly onSelect: (sel: StagePlotSelection) => void;

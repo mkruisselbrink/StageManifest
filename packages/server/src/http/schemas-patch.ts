@@ -6,7 +6,6 @@
  * input & output patch channels (including stereo pairs & batch add), and rollup sync.
  */
 
-import { STAND_TYPES } from '@stagemanifest/core';
 import { z } from 'zod';
 import { NonEmptyString, NonNegInt, NullableString, PosInt } from './validation.js';
 
@@ -15,7 +14,7 @@ const PatchDeviceRoleSchema = z.enum(['mixer', 'subsnake', 'stagebox']);
 const PatchGearOwnerSchema = z.enum(['ours', 'artist', 'venue']);
 const PatchChangeoverModeSchema = z.enum(['reusable', 'shared_house', 'dedicated_prewired']);
 const PatchOverrideActionSchema = z.enum(['replace', 'unused']);
-const PatchStandTypeSchema = z.enum(['none', ...STAND_TYPES, 'custom'] as [string, ...string[]]);
+const PatchStandTypeSchema = z.string().trim().min(1).max(64);
 
 const NullablePosInt = PosInt.nullable().optional();
 const NullableNonNegNum = z.number().finite().min(0).nullable().optional();

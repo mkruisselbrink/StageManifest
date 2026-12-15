@@ -95,6 +95,7 @@ export type {
 
 export {
   CATEGORY_SPEC_SCHEMAS,
+  DEFAULT_STAND_TYPES,
   MIC_STAND_TYPES,
   SPEAKER_ROLES,
   STAND_TYPES,
@@ -108,6 +109,7 @@ export {
   validateVersionedList,
   type CategorySpecSchema,
   type SpecFieldDefinition,
+  type StandTypeRecord,
 } from './specs/schema-registry.js';
 export { getEffectiveUnitSpecs, getEffectiveUnitWeightGrams } from './specs/effective-specs.js';
 export {

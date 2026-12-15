@@ -16,6 +16,7 @@ import {
   type StagePlotNodeKind,
   type StagePointFt,
   type StagePowerDrop,
+  type StandTypeRecord,
 } from '@stagemanifest/core';
 import type { StagePlotRouteMode } from './sm-stage-plot-canvas.js';
 
@@ -126,6 +127,7 @@ export function placePatchDeviceNode(
 export function placePatchInputNode(
   plot: EventStagePlot,
   inp: EventInputPatch,
+  standTypes?: readonly StandTypeRecord[],
 ): { readonly plot: EventStagePlot; readonly id: string } {
   const id = createId();
   const node: StagePlotNode = {
@@ -134,7 +136,7 @@ export function placePatchInputNode(
     label: inp.sourceName || `Ch ${inp.channelNumber}`,
     xFt: Math.min(plot.widthFt - 2, 4 + ((inp.channelNumber * 3) % 24)),
     yFt: 10,
-    elevationFt: suggestNodeElevationFt(inp.standType),
+    elevationFt: suggestNodeElevationFt(inp.standType, standTypes),
     rotationDeg: 0,
     widthFt: 2,
     depthFt: 2,
