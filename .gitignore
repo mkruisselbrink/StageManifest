@@ -12,3 +12,4 @@ uploads/
 *.db
 *.db-wal
 *.db-shm
+docs/cujs/images/

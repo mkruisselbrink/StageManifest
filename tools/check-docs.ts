@@ -10,7 +10,10 @@ import path from 'node:path';
 import { validateDocsIntegrity } from 'stagebus/doc-tools';
 
 const rootDir = path.resolve(import.meta.dirname, '..');
-const issues = validateDocsIntegrity({ rootDir });
+const issues = validateDocsIntegrity({
+  rootDir,
+  ignoreDirs: ['node_modules', 'dist', '.git', 'coverage', 'cujs'],
+});
 
 if (issues.length > 0) {
   for (const issue of issues) {

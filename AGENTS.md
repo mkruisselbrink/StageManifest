@@ -14,7 +14,7 @@ Operational rules and invariants for coding agents working in `StageManifest`. R
 - **Run a single workspace project's tests:** `npx vitest run --project <name>` (`@stagemanifest/core`, `@stagemanifest/snipeit-import`, etc.)
 - **Validate docs links & images:** `npm run docs:check`
 - **Regenerate user guide screenshots:** `npm run docs:screenshots`
-- **Verify all CUJs & regenerate Retina screenshots:** `npm run docs:cujs`
+- **Verify all CUJs & regenerate local Retina screenshots (`docs/cujs/images/` is gitignored):** `npm run docs:cujs`
 - **Verify lossless Snipe-IT backup import:** `npm run verify:snipeit -- <path-to-backup.zip>`
 
 ## Strict Package Dependency DAG
