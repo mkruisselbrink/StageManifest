@@ -111,11 +111,23 @@ Remaining small operational polish items:
 
 ## Milestone 5 — Post-v1 / v3+ Long-Term Roadmap
 
-Deferred cleanly from Section 10 of [implementation-plan.md](implementation-plan.md):
+Deferred cleanly from Section 10 of [implementation-plan.md](implementation-plan.md) plus next-wave production workflow ideas:
+
+### Near-Term Priorities
+
+- **Unit-Level & Batch AI Enrichment:** First-class `unit_enrichment_proposals` (3-way stale check against `asset_units.updated_at` for per-unit `specOverrides` like RF bands, serials, firmware, and unit label photos), batch MCP tools (`list_units`, `propose_unit_enrichment`, `propose_batch_enrichment`), and a **Units** tab + grouped batch approve/reject controls in `/enrichment`.
+- **Shareable & Revocable Read-Only Links (with Usage Tracking):** First-class `share_links` table with high-entropy tokens, labels, optional expiration, instant revoke, and typed read-only scopes:
+  - **Filtered Asset / Catalog Views:** Saved filter criteria (category, location, search, `is_public`) with replacement costs, serials, and internal notes redacted by default (opt-in toggles for insurance/client exports).
+  - **Event / Single-Act Advancing Views:** Scoped to a full event or a single `actId` (inheriting `festival_base` without exposing other acts' patches/notes), with per-link toggles for **Stage Plot(s)**, **Patch List**, **AC Power Schedule**, and **Pack List**, plus `@media print` & SVG export.
+  - **Usage Metrics:** Track `access_count`, `last_accessed_at`, and lightweight access log entries (`accessed_at`, `user_agent`, requested section) with `Cache-Control: no-store` on share API responses so reverse proxies/CDNs do not swallow hit counts (avoiding reliance on raw client IP when behind proxies).
+- **Model Merge & Targeted Bulk Edit Tools:**
+  - **Transactional Model Merge (`/models/:id`):** Searchable **"Merge into another model…"** flow with an **Impact Preview** modal atomically repointing `asset_units`, co-located `bulk_stock` pools, `kit_items`, `event_items`, patch rows, attachments, and enrichment proposals.
+  - **Targeted Bulk Edit:** Extend the `/assets` multi-select bar with batch **Status** and batch **Spec Override** (e.g., setting RF Band across selected wireless units), and add a lightweight `/catalog` multi-select bar for batch **Category**, **Manufacturer**, and **Apply Category Default Ports**.
+- **User-Editable Taxonomy Audit:** Audit remaining hardcoded vocabularies and mappings (e.g., `STAND_TYPES`, speaker roles, spec enum options, and default category port/signal presets) and promote any user-extensible lists into editable `/taxonomy` registries so operators can adapt them to their own inventory without code changes.
+
+### Longer-Term / Optional
 
 - **Offline Write Queue:** Client-side `pending_mutations` outbox (`applied_mutations` dedupe, delta bulk counts, offline issue photo uploads) for multi-device offline check-in/out at venues without cell service.
 - **Fallback Software Barcode Decoder & QR Labels:** Zero-dep in-house 1D Code128 scanline decoder for browsers without native `BarcodeDetector` support, plus optional QR `/u/<tag>` label sheets.
 - **Rich `.gll` / `.clf` / `.frd` Acoustic Parsing:** Shared `@foh/gll` package (synced from `WebSoundTools`) for `.gll` spec auto-fill, `CaseGeometry` silhouettes, and measured export without a pre-exported `.wss-speaker.json`.
-- **Unit-Level & Batch AI Enrichment:** `@stagemanifest/mcp` tools for per-unit RF band enrichment and multi-model batch proposals.
-- **Public Read-Only Gear Catalog:** Allowlisted `/api/public/catalog` projection + public UI filtered by `item_models.is_public = 1`.
-- **Additional Operational Utilities:** External/sub-rented event lines, post-import model merge & bulk-edit tools, full catalog CSV/JSON export, token-scoped iCal feed, app-level off-site R2/restic backup upload, and optional Passkeys/WebAuthn.
+- **Additional Operational Utilities:** External/sub-rented event lines, full catalog CSV/JSON export, token-scoped iCal feed, app-level off-site R2/restic backup upload, and optional Passkeys/WebAuthn.
