@@ -297,6 +297,7 @@ export function renderAssetsBatchBar(p: {
   readonly onBatchStatusChange: (s: UnitStatus) => void;
   readonly onApplyStatus: () => void;
   readonly onOpenMove: () => void;
+  readonly onOpenBulkEdit: () => void;
   readonly onPrintLabels: () => void;
   readonly onClear: () => void;
 }): TemplateResult {
@@ -322,6 +323,7 @@ export function renderAssetsBatchBar(p: {
       <button type="button" class="btn btn-sm" @click=${p.onOpenMove}>
         Move to Location / Container
       </button>
+      <button type="button" class="btn btn-sm" @click=${p.onOpenBulkEdit}>Bulk Edit…</button>
       <button type="button" class="btn btn-sm" @click=${p.onPrintLabels}>Print Labels</button>
       <button type="button" class="btn btn-sm" @click=${p.onClear}>Clear</button>
     </div>

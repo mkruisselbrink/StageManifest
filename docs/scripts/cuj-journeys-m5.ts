@@ -4,14 +4,16 @@
 /**
  * Automated verification & Retina screenshot steps for Milestone 5 CUJs:
  * - CUJ-15: User-Editable Stand & Mount Types (`/taxonomy` -> Patch List -> Stage Plot auto-elevation)
+ * - CUJ-16: Transactional Model Merge (`/models/:id` -> Impact Preview -> Merge & Delete Source)
+ * - CUJ-17: Targeted Bulk Edit (`/assets` & `/catalog` multi-select batch edit modals)
  */
 
 import { expect } from '@playwright/test';
 import type { CujRunnerContext } from './cuj-journeys-inventory.js';
 
-/** Runs Milestone 5 Critical User Journeys (currently CUJ-15). */
+/** Runs Milestone 5 Critical User Journeys (CUJ-15 through CUJ-17). */
 export async function runMilestone5Journeys(ctx: CujRunnerContext): Promise<void> {
-  const { page, baseUrl, snapFull } = ctx;
+  const { page, baseUrl, snapFull, snap, db } = ctx;
 
   // --- CUJ-15: User-Editable Stand & Mount Types Taxonomy ---
   await page.goto(`${baseUrl}/taxonomy`);
@@ -60,4 +62,70 @@ export async function runMilestone5Journeys(ctx: CujRunnerContext): Promise<void
   const choirTray = spTab.locator('.tray-item', { hasText: 'Choir OH' });
   await choirTray.getByRole('button', { name: 'Place' }).click();
   await expect(spTab.locator('sm-stage-plot-canvas').getByText(/Choir OH.*↑12ft/)).toBeVisible();
+
+  // --- CUJ-16: Transactional Model Merge ---
+  const now = new Date().toISOString();
+  const dupSpecs = JSON.stringify({
+    schemaVersion: 1,
+    custom: { capsule: 'Cardioid Dynamic' },
+    micType: 'Dynamic',
+  });
+  db.run(`INSERT OR IGNORE INTO item_models
+    (id, slug, name, model_number, manufacturer_id, category_id, tracking_mode, is_container, default_replacement_cost_cents, weight_grams, specs_json, ports_json, requirements_json, provides_json, notes, created_at, updated_at)
+    VALUES
+    ('mod-sm58-dup', 'shure-sm58-dup', 'Shure SM58 (Duplicate Import)', 'SM58-LC', 'mfr-shure', 'cat-mic', 'serialized', 0, 9900, 298, '${dupSpecs}', '{"schemaVersion":1,"items":[{"direction":"out","connector":"xlr-3m","signal":"audio-analog-mic-line","count":1}]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', 'Imported duplicate batch', '${now}', '${now}')`);
+  db.run(`INSERT OR IGNORE INTO asset_units
+    (id, model_id, asset_tag, name, serial, home_location_id, status, spec_overrides_json, notes, created_at, updated_at)
+    VALUES
+    ('unit-sm58-dup-1', 'mod-sm58-dup', '00099', 'SM58 Dup Spare', 'SN-DUP-99', 'loc-shop', 'available', '{"schemaVersion":1,"custom":{}}', '', '${now}', '${now}')`);
+
+  await page.goto(`${baseUrl}/models/mod-sm58-dup`);
+  await expect(page.getByRole('heading', { name: 'Shure SM58 (Duplicate Import)' })).toBeVisible();
+  await page.getByRole('button', { name: 'Merge…' }).click();
+  const mergeModal = page.locator('sm-model-merge-modal');
+  await expect(mergeModal.getByText('Merge Model into Another Model')).toBeVisible();
+  const targetPicker = mergeModal.locator('sm-model-picker input');
+  await targetPicker.click();
+  await targetPicker.fill('SM58');
+  await mergeModal
+    .locator('sm-model-picker [role="option"]', { hasText: 'Shure SM58' })
+    .first()
+    .click();
+  await expect(mergeModal.getByText(/Impact Preview:/)).toBeVisible();
+  await expect(mergeModal.getByText('Serialized Units')).toBeVisible();
+  await snap('cuj16-model-merge');
+
+  await mergeModal.getByRole('button', { name: 'Merge & Delete Source' }).click();
+  await expect(page.getByRole('heading', { name: 'Shure SM58' })).toBeVisible();
+  const dismissAfterMerge = page.getByRole('button', { name: 'Dismiss notification' });
+  if (await dismissAfterMerge.isVisible()) await dismissAfterMerge.click();
+
+  // --- CUJ-17: Targeted Bulk Edit (/assets & /catalog) ---
+  await page.goto(`${baseUrl}/assets`);
+  await expect(page.getByRole('heading', { name: 'All Assets (Serialized Units)' })).toBeVisible();
+  const assetChecks = page.locator('sm-assets-view tbody input[type="checkbox"]');
+  await assetChecks.nth(0).check();
+  await assetChecks.nth(1).check();
+  await page.getByRole('button', { name: 'Bulk Edit…' }).click();
+  const assetsBulkModal = page.locator('sm-assets-bulk-edit-modal');
+  await expect(assetsBulkModal.getByText('Bulk Edit 2 Selected Units')).toBeVisible();
+  await assetsBulkModal.getByLabel('RF Band Override').fill('G57');
+  await assetsBulkModal.getByLabel('RF Range (MHz) Override').fill('470-608');
+  await assetsBulkModal.getByLabel('Append Note').fill('Verified RF scan 2026');
+  await snap('cuj17-assets-bulk-edit');
+  await assetsBulkModal.getByRole('button', { name: 'Apply to Selected' }).click();
+  const dismissAssetsBulk = page.getByRole('button', { name: 'Dismiss notification' });
+  if (await dismissAssetsBulk.isVisible()) await dismissAssetsBulk.click();
+
+  await page.goto(`${baseUrl}/catalog`);
+  await expect(page.getByRole('heading', { name: 'Equipment Catalog' })).toBeVisible();
+  const modelChecks = page.locator('sm-catalog-view tbody input[type="checkbox"]');
+  await modelChecks.nth(0).check();
+  await modelChecks.nth(1).check();
+  await page.getByRole('button', { name: 'Bulk Edit…' }).click();
+  const catBulkModal = page.locator('sm-catalog-bulk-edit-modal');
+  await expect(catBulkModal.getByText('Bulk Edit 2 Selected Models')).toBeVisible();
+  await catBulkModal.getByLabel(/default I\/O ports/i).check();
+  await snap('cuj17-catalog-bulk-edit');
+  await catBulkModal.getByRole('button', { name: 'Apply to Selected' }).click();
 }

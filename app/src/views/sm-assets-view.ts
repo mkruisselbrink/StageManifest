@@ -20,6 +20,7 @@ import {
 import { formatLocationPath, resolveInheritedLocationId } from '../location-helpers.js';
 import { navigateTo } from '../router.js';
 import { assetsStyles } from './sm-assets-view.css.js';
+import { renderAssetsFilterBar } from './sm-assets-bulk-edit-modal.js';
 import './sm-catalog-modals.js';
 import { renderAssetsBatchBar, renderAssetsBatchMoveModal } from './sm-inventory-helpers.js';
 
@@ -45,6 +46,7 @@ export class SmAssetsView extends LitElement {
     selectedIds: { state: true },
     batchStatus: { state: true },
     batchMoveOpen: { state: true },
+    batchEditOpen: { state: true },
     batchMoveMode: { state: true },
     batchMoveTargetId: { state: true },
     showAddUnit: { state: true },
@@ -66,6 +68,7 @@ export class SmAssetsView extends LitElement {
   private selectedIds = new Set<string>();
   private batchStatus: UnitStatus = 'available';
   private batchMoveOpen = false;
+  private batchEditOpen = false;
   private batchMoveMode: 'location' | 'container' = 'location';
   private batchMoveTargetId = '';
   private showAddUnit = false;
@@ -233,102 +236,27 @@ export class SmAssetsView extends LitElement {
         }
       </div>
 
-      <div class="filters">
-        <input
-          class="input"
-          type="search"
-          aria-label="Search assets"
-          placeholder="Search tag, model, name, or serial…"
-          .value=${this.searchQuery}
-          @input=${(e: Event) => {
-            this.searchQuery = (e.target as HTMLInputElement).value;
-          }}
-        />
-        <select
-          class="select"
-          aria-label="Filter by category"
-          .value=${this.categoryFilter}
-          @change=${(e: Event) => {
-            this.categoryFilter = (e.target as HTMLSelectElement).value;
-          }}
-        >
-          <option value="" ?selected=${this.categoryFilter === ''}>All categories</option>
-          ${s.categories.map(
-            (c) =>
-              html`<option value=${c.id} ?selected=${c.id === this.categoryFilter}>
-                ${c.name}
-              </option>`,
-          )}
-        </select>
-        <select
-          class="select"
-          aria-label="Filter by status"
-          .value=${this.statusFilter}
-          @change=${(e: Event) => {
-            this.statusFilter = (e.target as HTMLSelectElement).value;
-          }}
-        >
-          <option value="" ?selected=${this.statusFilter === ''}>All statuses</option>
-          <option value="available" ?selected=${this.statusFilter === 'available'}>
-            Available
-          </option>
-          <option value="needs_repair" ?selected=${this.statusFilter === 'needs_repair'}>
-            Needs repair
-          </option>
-          <option value="missing" ?selected=${this.statusFilter === 'missing'}>Missing</option>
-          <option value="retired" ?selected=${this.statusFilter === 'retired'}>Retired</option>
-        </select>
-        <select
-          class="select"
-          aria-label="Filter by location"
-          .value=${this.locationFilter}
-          @change=${(e: Event) => {
-            this.locationFilter = (e.target as HTMLSelectElement).value;
-          }}
-        >
-          <option value="" ?selected=${this.locationFilter === ''}>All locations</option>
-          ${s.locations.map(
-            (l) =>
-              html`<option value=${l.id} ?selected=${l.id === this.locationFilter}>
-                ${formatLocationPath(l.id, s.locations)}
-              </option>`,
-          )}
-        </select>
-        <select
-          class="select"
-          aria-label="Filter by nesting"
-          .value=${this.nestingFilter}
-          @change=${(e: Event) => {
-            this.nestingFilter = (e.target as HTMLSelectElement).value as 'all' | 'top' | 'nested';
-          }}
-        >
-          <option value="all">All nesting</option>
-          <option value="top">Top-level only</option>
-          <option value="nested">Mounted / Attached only</option>
-        </select>
-        ${
-          this.searchQuery ||
-          this.categoryFilter ||
-          this.statusFilter ||
-          this.locationFilter ||
-          this.nestingFilter !== 'all'
-            ? html`<button
-                type="button"
-                class="btn btn-sm"
-                @click=${() => {
-                  this.searchQuery = '';
-                  this.categoryFilter = '';
-                  this.statusFilter = '';
-                  this.locationFilter = '';
-                  this.nestingFilter = 'all';
-                }}
-              >
-                Reset filters
-              </button>`
-            : ''
-        }
-      </div>
-
+      ${renderAssetsFilterBar({
+        categories: s.categories,
+        locations: s.locations,
+        searchQuery: this.searchQuery,
+        categoryFilter: this.categoryFilter,
+        statusFilter: this.statusFilter,
+        locationFilter: this.locationFilter,
+        nestingFilter: this.nestingFilter,
+        onSearch: (v) => (this.searchQuery = v),
+        onCategory: (v) => (this.categoryFilter = v),
+        onStatus: (v) => (this.statusFilter = v),
+        onLocation: (v) => (this.locationFilter = v),
+        onNesting: (v) => (this.nestingFilter = v),
+        onReset: () => {
+          this.searchQuery = '';
+          this.categoryFilter = '';
+          this.statusFilter = '';
+          this.locationFilter = '';
+          this.nestingFilter = 'all';
+        },
+      })}
       ${
         this.isAdmin && this.selectedIds.size > 0
           ? renderAssetsBatchBar({
@@ -341,6 +269,7 @@ export class SmAssetsView extends LitElement {
                 this.batchMoveTargetId = '';
                 this.batchMoveOpen = true;
               },
+              onOpenBulkEdit: () => (this.batchEditOpen = true),
               onPrintLabels: () =>
                 navigateTo(
                   `/containers?labels=1&units=${encodeURIComponent([...this.selectedIds].join(','))}`,
@@ -500,6 +429,17 @@ export class SmAssetsView extends LitElement {
           </tbody>
         </table>
       </div>
+
+      <sm-assets-bulk-edit-modal
+        ?open=${this.batchEditOpen}
+        .store=${this.store}
+        .unitIds=${[...this.selectedIds]}
+        .selectedTags=${s.units
+          .filter((u) => this.selectedIds.has(u.id))
+          .map((u) => (u.name ? `${u.assetTag} (${u.name})` : u.assetTag))}
+        @sm-applied=${() => (this.selectedIds = new Set())}
+        @sm-close=${() => (this.batchEditOpen = false)}
+      ></sm-assets-bulk-edit-modal>
 
       <sm-catalog-modals
         .store=${this.store}

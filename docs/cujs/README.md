@@ -324,3 +324,23 @@ npm run build:app && npm run docs:cujs
 2. **Immediate Propagation to Patch List & Stage Plot Auto-Elevation:** Open `Summer Park Festival` → **Patch List**, add a `Choir OH` channel, select `Overhead Choir Boom` from the dynamic stand dropdown, switch to **Stage Plot**, place `Choir OH` from the **Place from Patch List** tray, and confirm its elevation automatically defaults to `↑12ft`.
 
 ![CUJ-15 Stand & Mount Types Taxonomy with Custom Overhead Choir Boom](images/cuj15-taxonomy-stands.png)
+
+---
+
+## CUJ-16 — Transactional Model Merge (`/models/:id` → `Merge…`)
+
+1. **Impact Preview & Blank Spec Fill:** Open a duplicate serialized model (`Shure SM58 (Duplicate Import)`), click **Merge…**, select `Shure SM58` in the searchable `<sm-model-picker>`, and verify the live Impact Preview (units, bulk pools, kits, events, patch devices/rows, stage plot references, attachments, AI proposals) plus the **Fill blank target fields from source model** checklist.
+2. **Atomic Execution & Redirect:** Click **Merge & Delete Source**; verify all units, references, and blank target metadata move atomically to `Shure SM58`, the source model is deleted, and the app navigates directly to the surviving target model.
+
+![CUJ-16 Transactional Model Merge Modal with Live Impact Preview](images/cuj16-model-merge.png)
+
+---
+
+## CUJ-17 — Targeted Bulk Edit (`/assets` & `/catalog`)
+
+1. **All Assets Bulk Edit (`/assets`):** Multi-select serialized units in the All Assets table, click **Bulk Edit…** in the action bar, set wireless **RF Band** / **RF Range (MHz)** spec overrides and an appended shop note, and apply atomically across all selected units.
+2. **Catalog Bulk Edit (`/catalog`):** Multi-select catalog models in the Equipment Catalog table, click **Bulk Edit…**, and batch-update Category/Manufacturer or **Apply Category Default I/O Ports** to unported models.
+
+![CUJ-17a All Assets Targeted Bulk Edit Modal (Status, RF Spec Overrides & Notes)](images/cuj17-assets-bulk-edit.png)
+
+![CUJ-17b Equipment Catalog Targeted Bulk Edit Modal (Category, Manufacturer & Default Ports)](images/cuj17-catalog-bulk-edit.png)

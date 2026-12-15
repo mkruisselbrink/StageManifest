@@ -8,7 +8,6 @@
  */
 
 import {
-  formatWeight,
   type AcousticProfileSummary,
   type Attachment,
   type AttachmentKind,
@@ -21,10 +20,10 @@ import {
 } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
-import { formatTrackingMode } from '../formatters.js';
 import { navigateTo } from '../router.js';
 import './sm-catalog-modals.js';
 import { duplicateCatalogModel, renderModelDetailDialogs } from './sm-inventory-helpers.js';
+import { renderModelDetailHero } from './sm-model-merge-modal.js';
 import './sm-model-overview-tab.js';
 import './sm-model-specs-tab.js';
 import './sm-model-units-tab.js';
@@ -47,6 +46,7 @@ export class SmModelDetailView extends LitElement {
     isDirty: { state: true },
     pendingDiscardAction: { state: true },
     showAddUnit: { state: true },
+    showMerge: { state: true },
     uploading: { state: true },
     confirmDelete: { state: true },
   };
@@ -64,6 +64,7 @@ export class SmModelDetailView extends LitElement {
   private isDirty = false;
   private pendingDiscardAction: (() => void) | null = null;
   private showAddUnit = false;
+  private showMerge = false;
   private uploading = false;
   private confirmDelete = false;
   private loadSeq = 0;
@@ -81,6 +82,7 @@ export class SmModelDetailView extends LitElement {
       this.isDirty = false;
       this.pendingDiscardAction = null;
       this.showAddUnit = false;
+      this.showMerge = false;
       this.confirmDelete = false;
       void this.loadModel();
     } else if (reconnected && this.modelId) {
@@ -241,74 +243,20 @@ export class SmModelDetailView extends LitElement {
         </button>
       </div>
 
-      <div class="hero">
-        <div class="hero-left">
-          <sm-thumbnail
-            attachment-id=${model.imageAttachmentId ?? ''}
-            label=${model.name}
-            size="lg"
-          ></sm-thumbnail>
-          <div>
-            <h1 style="margin:0;font-size:1.4rem">${model.name}</h1>
-            <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.35rem">
-              <span class="badge">${cat?.name ?? 'Uncategorized'}</span>
-              <span class="badge">${formatTrackingMode(model.trackingMode)}</span>
-              ${model.archivedAt ? html`<span class="badge badge-warn">Archived</span>` : ''}
-              ${model.isContainer ? html`<span class="badge">Container</span>` : ''}
-              ${
-                model.weightGrams !== null
-                  ? html`<span class="badge tabular"
-                      >${formatWeight(model.weightGrams, s.unitSystem)}</span
-                    >`
-                  : ''
-              }
-            </div>
-          </div>
-        </div>
-        ${
-          this.isAdmin
-            ? html`
-                <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
-                  <button
-                    type="button"
-                    class="btn btn-sm"
-                    @click=${() => void this.handleDuplicateModel()}
-                  >
-                    Duplicate Model
-                  </button>
-                  ${
-                    !model.archivedAt && model.trackingMode === 'serialized'
-                      ? html`<button
-                          type="button"
-                          class="btn btn-sm"
-                          @click=${() => (this.showAddUnit = true)}
-                        >
-                          + Add Unit
-                        </button>`
-                      : ''
-                  }
-                  ${
-                    !model.archivedAt
-                      ? html`<button
-                          type="button"
-                          class="btn btn-danger btn-sm"
-                          @click=${() => (this.confirmDelete = true)}
-                        >
-                          ${
-                            units.length > 0 ||
-                            bulkPools.length > 0 ||
-                            s.kitItems.some((k) => k.modelId === model.id)
-                              ? 'Archive Model'
-                              : 'Delete Model'
-                          }
-                        </button>`
-                      : ''
-                  }
-                </div>
-              `
-            : ''
-        }
-      </div>
+      ${renderModelDetailHero({
+        model,
+        category: cat,
+        unitSystem: s.unitSystem,
+        isAdmin: this.isAdmin,
+        isReferenced:
+          units.length > 0 ||
+          bulkPools.length > 0 ||
+          s.kitItems.some((k) => k.modelId === model.id),
+        onDuplicate: () => void this.handleDuplicateModel(),
+        onMerge: () => (this.showMerge = true),
+        onAddUnit: () => (this.showAddUnit = true),
+        onDelete: () => (this.confirmDelete = true),
+      })}
 
       <div class="tabs">
         <button
@@ -482,6 +430,14 @@ export class SmModelDetailView extends LitElement {
                   </div>
                 `
       }
+
+      <sm-model-merge-modal
+        ?open=${this.showMerge}
+        .store=${this.store}
+        .state=${s}
+        .sourceModel=${model}
+        @sm-close=${() => (this.showMerge = false)}
+      ></sm-model-merge-modal>
 
       <sm-catalog-modals
         .store=${this.store}

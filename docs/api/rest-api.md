@@ -52,19 +52,23 @@ All API endpoints return JSON with `Cache-Control: private, no-store` and `X-Con
 
 ## Catalog (Models & Serialized Units)
 
-| Method   | Path                  | Description                                                                                                                                        |
-| -------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`    | `/api/models`         | List models with optional filters (`categoryId`, `manufacturerId`, `trackingMode`, `q`, `missingManual`, `missingSpeakerRole`, `includeArchived`). |
-| `GET`    | `/api/models/:id`     | Get model details, units, and attachments (costs redacted for `crew`).                                                                             |
-| `POST`   | `/api/models`         | Create an item model (`admin`).                                                                                                                    |
-| `PATCH`  | `/api/models/:id`     | Update an item model (`admin`).                                                                                                                    |
-| `DELETE` | `/api/models/:id`     | Soft-archive referenced models or hard-delete unreferenced models (`admin`).                                                                       |
-| `GET`    | `/api/units/next-tag` | Preview the next sequential asset tag.                                                                                                             |
-| `GET`    | `/api/units`          | List serialized units with optional filters.                                                                                                       |
-| `GET`    | `/api/units/:id`      | Get unit details by ID or asset tag, including derived location state, children, issues, attachments, and assignments.                             |
-| `POST`   | `/api/units`          | Create a serialized unit with atomic tag allocation and container cycle/depth checks (`admin`).                                                    |
-| `PATCH`  | `/api/units/:id`      | Update a serialized unit, container parent, status, or spec overrides (`admin`).                                                                   |
-| `DELETE` | `/api/units/:id`      | Delete an unreferenced unit (`admin`).                                                                                                             |
+| Method   | Path                            | Description                                                                                                                                              |
+| -------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/models`                   | List models with optional filters (`categoryId`, `manufacturerId`, `trackingMode`, `q`, `missingManual`, `missingSpeakerRole`, `includeArchived`).       |
+| `GET`    | `/api/models/:id`               | Get model details, units, and attachments (costs redacted for `crew`).                                                                                   |
+| `POST`   | `/api/models`                   | Create an item model (`admin`).                                                                                                                          |
+| `PATCH`  | `/api/models/:id`               | Update an item model (`admin`).                                                                                                                          |
+| `DELETE` | `/api/models/:id`               | Soft-archive referenced models or hard-delete unreferenced models (`admin`).                                                                             |
+| `GET`    | `/api/models/:id/merge-preview` | Preview transactional merge impact (`?targetId=`) across units, bulk pools, kits, events, patch lists, stage plots, and blank spec fills (`admin`).      |
+| `POST`   | `/api/models/:id/merge`         | Atomically merge a duplicate source model into `targetModelId`, repointing all references, summing co-located bulk pools, and deleting source (`admin`). |
+| `POST`   | `/api/models/bulk-edit`         | Batch-update Category, Manufacturer, or apply Category Default Ports across selected unported models (`admin`).                                          |
+| `GET`    | `/api/units/next-tag`           | Preview the next sequential asset tag.                                                                                                                   |
+| `GET`    | `/api/units`                    | List serialized units with optional filters.                                                                                                             |
+| `GET`    | `/api/units/:id`                | Get unit details by ID or asset tag, including derived location state, children, issues, attachments, and assignments.                                   |
+| `POST`   | `/api/units`                    | Create a serialized unit with atomic tag allocation and container cycle/depth checks (`admin`).                                                          |
+| `PATCH`  | `/api/units/:id`                | Update a serialized unit, container parent, status, or spec overrides (`admin`).                                                                         |
+| `POST`   | `/api/units/bulk-edit`          | Batch-update Status, `specOverrides` keys, or append notes across selected serialized units (`admin`).                                                   |
+| `DELETE` | `/api/units/:id`                | Delete an unreferenced unit (`admin`).                                                                                                                   |
 
 ## Bulk Stock, Kits, Issues, Activity, Attachments & Legacy Redirects
 

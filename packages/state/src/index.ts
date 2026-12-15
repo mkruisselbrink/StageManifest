@@ -16,6 +16,14 @@ export {
   type OfflineEventBundle,
   type UnitDetailResponse,
 } from './http-client.js';
+export type {
+  BulkEditModelsResult,
+  BulkEditUnitsResult,
+  ModelMergeBlankField,
+  ModelMergeCounts,
+  ModelMergePreview,
+  ModelMergeResult,
+} from './api-types.js';
 export { OfflineMirrorStore, type OfflineCatalogSnapshot } from './offline-store.js';
 export {
   AppStateStore,

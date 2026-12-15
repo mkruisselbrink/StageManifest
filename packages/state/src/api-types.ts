@@ -129,6 +129,63 @@ export interface ModelDetailResponse {
   readonly attachments: readonly Attachment[];
 }
 
+/** Blank target field that can be populated from a source model during merge. */
+export interface ModelMergeBlankField {
+  readonly field: string;
+  readonly label: string;
+  readonly valuePreview: string;
+}
+
+/** Impact preview counts returned by `GET /api/models/:id/merge-preview`. */
+export interface ModelMergeCounts {
+  readonly assetUnits: number;
+  readonly bulkStockPools: number;
+  readonly coLocatedBulkPools: number;
+  readonly kitItems: number;
+  readonly eventItems: number;
+  readonly patchDevices: number;
+  readonly inputPatches: number;
+  readonly outputPatches: number;
+  readonly attachments: number;
+  readonly enrichmentProposals: number;
+  readonly stagePlotRefs: number;
+}
+
+/** Full preview payload returned by `GET /api/models/:id/merge-preview`. */
+export interface ModelMergePreview {
+  readonly sourceModel: {
+    readonly id: string;
+    readonly name: string;
+    readonly trackingMode: string;
+  };
+  readonly targetModel: {
+    readonly id: string;
+    readonly name: string;
+    readonly trackingMode: string;
+  };
+  readonly counts: ModelMergeCounts;
+  readonly blankFieldsToFill: readonly ModelMergeBlankField[];
+}
+
+/** Response returned by `POST /api/models/:id/merge`. */
+export interface ModelMergeResult {
+  readonly targetModel: ItemModel;
+  readonly summary: ModelMergeCounts;
+}
+
+/** Response returned by `POST /api/units/bulk-edit`. */
+export interface BulkEditUnitsResult {
+  readonly updatedCount: number;
+  readonly units: readonly AssetUnit[];
+}
+
+/** Response returned by `POST /api/models/bulk-edit`. */
+export interface BulkEditModelsResult {
+  readonly updatedCount: number;
+  readonly portsAppliedCount: number;
+  readonly models: readonly ItemModel[];
+}
+
 /** Options for constructing `StageManifestClient`. */
 export interface ClientOptions {
   readonly baseUrl?: string;

@@ -30,6 +30,7 @@ import { registerEventPatchRoutes } from './routes/event-patch-routes.js';
 import { registerEventStagePlotRoutes } from './routes/event-stage-plot-routes.js';
 import { registerEventRoutes } from './routes/event-routes.js';
 import { registerInterconnectRoutes } from './routes/interconnect-routes.js';
+import { registerModelMergeRoutes } from './routes/model-merge-routes.js';
 import { registerStockKitIssueRoutes } from './routes/stock-kit-issue-routes.js';
 import { registerTaxonomyRoutes } from './routes/taxonomy-routes.js';
 
@@ -51,6 +52,7 @@ function registerApiRoutes(app: AppHono, rateLimiter: LoginRateLimiter): void {
   registerTaxonomyRoutes(app);
   registerInterconnectRoutes(app);
   registerCatalogRoutes(app);
+  registerModelMergeRoutes(app);
   registerStockKitIssueRoutes(app);
   registerEventRoutes(app);
   registerEventAnalysisRoutes(app);

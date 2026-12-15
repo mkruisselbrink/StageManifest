@@ -15,7 +15,13 @@ import type {
   RfBandGroup,
   StagedProposalAttachment,
 } from '@stagemanifest/core';
-import type { EventStagePlotsResponse } from './api-types.js';
+import type {
+  BulkEditModelsResult,
+  BulkEditUnitsResult,
+  EventStagePlotsResponse,
+  ModelMergePreview,
+  ModelMergeResult,
+} from './api-types.js';
 import { ApiTransportBase } from './http-client-base.js';
 
 /** Extension base class providing Stage Plot, Enrichment, RF, and Valuation endpoints. */
@@ -98,5 +104,38 @@ export class ApiExtensionsBase extends ApiTransportBase {
     readonly companyName?: string | null;
   }): Promise<{ readonly companyName: string | null }> {
     return this.request('PATCH', '/api/settings', input);
+  }
+
+  // Transactional Model Merge & Targeted Bulk Edit
+  public previewModelMerge(
+    sourceModelId: string,
+    targetModelId: string,
+  ): Promise<{ readonly preview: ModelMergePreview }> {
+    return this.request(
+      'GET',
+      `/api/models/${encodeURIComponent(sourceModelId)}/merge-preview?targetId=${encodeURIComponent(targetModelId)}`,
+    );
+  }
+  public mergeModel(
+    sourceModelId: string,
+    body: { readonly targetModelId: string; readonly fillBlankSpecs?: boolean },
+  ): Promise<ModelMergeResult> {
+    return this.request('POST', `/api/models/${encodeURIComponent(sourceModelId)}/merge`, body);
+  }
+  public bulkEditUnits(body: {
+    readonly unitIds: readonly string[];
+    readonly status?: string;
+    readonly specOverridesPatch?: Record<string, unknown>;
+    readonly appendNote?: string;
+  }): Promise<BulkEditUnitsResult> {
+    return this.request('POST', '/api/units/bulk-edit', body);
+  }
+  public bulkEditModels(body: {
+    readonly modelIds: readonly string[];
+    readonly categoryId?: string;
+    readonly manufacturerId?: string | null;
+    readonly applyCategoryDefaultPorts?: boolean;
+  }): Promise<BulkEditModelsResult> {
+    return this.request('POST', '/api/models/bulk-edit', body);
   }
 }

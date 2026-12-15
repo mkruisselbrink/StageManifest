@@ -26,11 +26,16 @@ Click any row to open the **Model Detail** page (`/models/:id`), which opens in 
 
 Click **+ Add Unit** from Catalog, Assets, or Model Detail to onboard one unit or a batch (`1–50`) with a live auto-tag preview (`Auto (next: 00021)`), custom label/prefix, container-first **Parent Container** picker, and collapsible **Purchase Details**.
 
+**Catalog Hygiene — Transactional Model Merge & Bulk Edit (`admin`):**
+
+- **Merge Duplicate Models:** From any `/models/:id` header, click **Merge…**, choose a compatible target model (serialized ↔ serialized, or bulk/consumable ↔ bulk/consumable), review the live **Impact Preview** (units, co-located bulk pool summation, kits, events, patch lists, stage plots, attachments, and optional **Fill blank target fields from source model**), and click **Merge & Delete Source** to atomically repoint every reference, record an audit log entry, and delete the duplicate model.
+- **Bulk Edit Models (`/catalog`):** In Table view, check multiple models and click **Bulk Edit…** to batch-reassign **Category** or **Manufacturer**, or **Apply Category Default I/O Ports** to unported models in one pass.
+
 ![Add Serialized Unit Dialog](images/add-unit-modal.png)
 
 ## 3. All Assets (Serialized Units) & Unit Detail
 
-The **Assets (Units)** view (`/assets`) is a sortable power table of every serialized unit with thumbnails, asset tags, serial numbers, humanized status badges, container/location breadcrumbs (`Attached`, `Mounted`), **Select All**, batch status updates, and batch **Print Labels**.
+The **Assets (Units)** view (`/assets`) is a sortable power table of every serialized unit with thumbnails, asset tags, serial numbers, humanized status badges, container/location breadcrumbs (`Attached`, `Mounted`), **Select All**, batch status updates, batch **Move to Location / Container**, batch **Bulk Edit…** (for updating Status, wireless **RF Band** / **RF Range (MHz)** or custom spec overrides, and appending shop notes across selected units at once), and batch **Print Labels**.
 
 ![All Assets Table View](images/assets.png)
 

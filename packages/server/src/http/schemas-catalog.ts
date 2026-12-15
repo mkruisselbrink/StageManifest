@@ -309,3 +309,22 @@ export const ApproveProposalSchema = z.object({
   approvedAttachmentIds: z.array(z.string()).optional(),
   forceStale: z.boolean().optional(),
 });
+
+export const MergeModelSchema = z.object({
+  targetModelId: NonEmptyString,
+  fillBlankSpecs: z.boolean().optional(),
+});
+
+export const BulkEditUnitsSchema = z.object({
+  unitIds: z.array(NonEmptyString).min(1).max(200),
+  status: UnitStatusSchema.optional(),
+  specOverridesPatch: z.record(z.string(), z.unknown()).optional(),
+  appendNote: z.string().max(1000).optional(),
+});
+
+export const BulkEditModelsSchema = z.object({
+  modelIds: z.array(NonEmptyString).min(1).max(200),
+  categoryId: NonEmptyString.optional(),
+  manufacturerId: NullableString,
+  applyCategoryDefaultPorts: z.boolean().optional(),
+});

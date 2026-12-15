@@ -7,23 +7,22 @@
  * quick-filter pills, and deep linking to `/models/:id`.
  */
 
-import { formatCents, formatWeight, type ItemModel } from '@stagemanifest/core';
+import type { ItemModel } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
-import { ariaSortValue, formatTrackingMode } from '../formatters.js';
-import { navigateTo } from '../router.js';
+import { ariaSortValue } from '../formatters.js';
 import {
-  formatModelSpecChips,
   getCategorySpecColumns,
   matchesSpecFacets,
   sortCatalogModels,
   type CatalogSortKey,
 } from './catalog-columns.js';
-import { renderCatalogCardGrid } from './sm-catalog-grid.js';
+import { renderCatalogBatchBar } from './sm-catalog-bulk-edit-modal.js';
+import { renderCatalogCardGrid, renderCatalogTable } from './sm-catalog-grid.js';
 import './sm-catalog-modals.js';
 import { catalogStyles } from './sm-catalog-view.css.js';
-import { indexInventoryByModel, renderCatalogEmptyActions } from './sm-inventory-helpers.js';
+import { indexInventoryByModel } from './sm-inventory-helpers.js';
 
 /** Equipment Catalog (Models) view (`<sm-catalog-view>`). */
 export class SmCatalogView extends LitElement {
@@ -48,6 +47,8 @@ export class SmCatalogView extends LitElement {
     sortDir: { state: true },
     showAddModel: { state: true },
     showAddUnit: { state: true },
+    selectedModelIds: { state: true },
+    batchEditOpen: { state: true },
   };
 
   public store!: AppStateStore;
@@ -89,6 +90,8 @@ export class SmCatalogView extends LitElement {
   private sortDir: 'asc' | 'desc' = 'asc';
   private showAddModel = false;
   private showAddUnit = false;
+  private selectedModelIds = new Set<string>();
+  private batchEditOpen = false;
 
   protected override willUpdate(changed: Map<string, unknown>): void {
     if (changed.has('initialCategoryId')) {
@@ -372,135 +375,43 @@ export class SmCatalogView extends LitElement {
           : ''
       }
       ${
+        this.isAdmin && this.selectedModelIds.size > 0
+          ? renderCatalogBatchBar({
+              count: this.selectedModelIds.size,
+              onOpenBulkEdit: () => (this.batchEditOpen = true),
+              onClear: () => (this.selectedModelIds = new Set()),
+            })
+          : ''
+      }
+      ${
         this.viewMode === 'table'
-          ? html`
-              <div class="table-wrap" tabindex="0">
-                <table>
-                  <thead>
-                    <tr>
-                      ${this.renderSortTh('name', 'Model')}
-                      ${!this.categoryFilter ? this.renderSortTh('category', 'Category') : ''}
-                      ${
-                        specCols
-                          ? specCols.map((col) => html`<th scope="col">${col.header}</th>`)
-                          : html`<th scope="col">Specs</th>`
-                      }
-                      ${this.renderSortTh('stock', 'Stock', true)}
-                      ${this.renderSortTh('weight', 'Weight', true)}
-                      ${showCosts ? this.renderSortTh('cost', 'Replacement', true) : ''}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    ${filtered.map((m) => {
-                      const count = stockOf(m);
-                      const mfr = m.manufacturerId ? mfrById.get(m.manufacturerId)?.name : null;
-                      const chips = formatModelSpecChips(m);
-                      return html`
-                        <tr
-                          style="cursor:pointer"
-                          @click=${() => navigateTo(`/models/${encodeURIComponent(m.id)}`)}
-                        >
-                          <td>
-                            <div class="model-cell">
-                              <sm-thumbnail
-                                attachment-id=${m.imageAttachmentId ?? ''}
-                                label=${m.name}
-                                size="sm"
-                              ></sm-thumbnail>
-                              <div>
-                                <button
-                                  type="button"
-                                  class="link-btn"
-                                  @click=${(e: Event) => {
-                                    e.stopPropagation();
-                                    navigateTo(`/models/${encodeURIComponent(m.id)}`);
-                                  }}
-                                >
-                                  ${m.name}
-                                </button>
-                                ${m.isContainer ? html`<span class="badge">Container</span>` : ''}
-                                <div style="font-size:0.8rem;color:var(--sm-text-muted)">
-                                  ${[mfr, m.modelNumber].filter(Boolean).join(' · ') || formatTrackingMode(m.trackingMode)}
-                                </div>
-                              </div>
-                            </div>
-                          </td>
-                          ${
-                            !this.categoryFilter
-                              ? html`<td>${catById.get(m.categoryId)?.name ?? '—'}</td>`
-                              : ''
-                          }
-                          ${
-                            specCols
-                              ? specCols.map(
-                                  (col) => html`
-                                    <td class=${col.tabular ? 'tabular' : ''}>
-                                      ${col.renderValue(m, s.signalTypes, s.connectorTypes)}
-                                    </td>
-                                  `,
-                                )
-                              : html`<td>
-                                  ${
-                                    chips.length > 0
-                                      ? chips.map((c) => html`<span class="badge">${c}</span> `)
-                                      : html`<span class="badge">
-                                          ${formatTrackingMode(m.trackingMode)}
-                                        </span>`
-                                  }
-                                </td>`
-                          }
-                          <td class="tabular" style="text-align:right">
-                            ${
-                              m.trackingMode === 'serialized'
-                                ? `${count} ${count === 1 ? 'unit' : 'units'}`
-                                : `${count} qty`
-                            }
-                          </td>
-                          <td class="tabular" style="text-align:right">
-                            ${m.weightGrams !== null ? formatWeight(m.weightGrams, s.unitSystem) : '—'}
-                          </td>
-                          ${
-                            showCosts
-                              ? html`<td class="tabular" style="text-align:right">
-                                  ${
-                                    m.defaultReplacementCostCents !== null
-                                      ? formatCents(
-                                          m.defaultReplacementCostCents,
-                                          s.instanceCurrency,
-                                        )
-                                      : '—'
-                                  }
-                                </td>`
-                              : ''
-                          }
-                        </tr>
-                      `;
-                    })}
-                    ${
-                      filtered.length === 0
-                        ? html`<tr>
-                            <td
-                              colspan=${
-                                3 +
-                                (!this.categoryFilter ? 1 : 0) +
-                                (specCols ? specCols.length : 1) +
-                                (showCosts ? 1 : 0)
-                              }
-                              style="text-align:center;color:var(--sm-text-muted)"
-                            >
-                              ${renderCatalogEmptyActions({
-                                isAdmin: this.isAdmin,
-                                onReset: () => this.resetFilters(),
-                                onAddModel: () => (this.showAddModel = true),
-                              })}
-                            </td>
-                          </tr>`
-                        : ''
-                    }
-                  </tbody>
-                </table>
-              </div>
-            `
+          ? renderCatalogTable({
+              models: filtered,
+              catById,
+              mfrById,
+              stockOf,
+              specCols,
+              signalTypes: s.signalTypes,
+              connectorTypes: s.connectorTypes,
+              categoryFilter: this.categoryFilter,
+              unitSystem: s.unitSystem,
+              instanceCurrency: s.instanceCurrency,
+              showCosts,
+              isAdmin: this.isAdmin,
+              selectedModelIds: this.selectedModelIds,
+              renderSortTh: (k, l, r) => this.renderSortTh(k, l, r),
+              onToggleAll: (checked) => {
+                this.selectedModelIds = checked ? new Set(filtered.map((m) => m.id)) : new Set();
+              },
+              onToggleOne: (id, checked) => {
+                const next = new Set(this.selectedModelIds);
+                if (checked) next.add(id);
+                else next.delete(id);
+                this.selectedModelIds = next;
+              },
+              onReset: () => this.resetFilters(),
+              onAddModel: () => (this.showAddModel = true),
+            })
           : renderCatalogCardGrid({
               models: filtered,
               catById,
@@ -509,6 +420,15 @@ export class SmCatalogView extends LitElement {
               unitSystem: s.unitSystem,
             })
       }
+
+      <sm-catalog-bulk-edit-modal
+        ?open=${this.batchEditOpen}
+        .store=${this.store}
+        .state=${s}
+        .modelIds=${[...this.selectedModelIds]}
+        @sm-applied=${() => (this.selectedModelIds = new Set())}
+        @sm-close=${() => (this.batchEditOpen = false)}
+      ></sm-catalog-bulk-edit-modal>
 
       <sm-catalog-modals
         .store=${this.store}
