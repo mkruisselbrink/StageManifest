@@ -33,6 +33,11 @@
   "dependencies": {
     "stagebus": "github:mkruisselbrink/stagebus#b52a4296fba705c3c6d9f06d28e138402e124cb9"
   },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.25.0"
+    }
+  },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.59.0",
