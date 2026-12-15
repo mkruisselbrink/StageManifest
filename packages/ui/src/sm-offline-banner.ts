@@ -20,7 +20,7 @@ export class SmOfflineBanner extends LitElement {
     const suffix = this.syncedAt ? ` Last synced: ${this.syncedAt}` : '';
     return html`
       <sbus-status-banner
-        ?visible=${this.offline}
+        ?open=${this.offline}
         tone="warning"
         message=${`Offline — Read-Only Venue Mode. Mutations are disabled until reconnected.${suffix}`}
       ></sbus-status-banner>

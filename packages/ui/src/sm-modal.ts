@@ -42,7 +42,7 @@ export class SmModal extends LitElement {
     return html`
       <sbus-modal
         ?open=${this.open}
-        .heading=${this.heading}
+        .modalTitle=${this.heading}
         .lightDismiss=${this.lightDismiss}
         @sbus-modal-open=${() =>
           this.dispatchEvent(new CustomEvent('sm-modal-open', { bubbles: true, composed: true }))}
