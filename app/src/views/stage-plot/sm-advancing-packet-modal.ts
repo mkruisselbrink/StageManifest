@@ -14,6 +14,7 @@ export class SmAdvancingPacketModal extends LitElement {
   public static override properties = {
     open: { type: Boolean },
     includePlot: { type: Boolean },
+    includeBackbonePlot: { type: Boolean },
     includePower: { type: Boolean },
     includePatch: { type: Boolean },
     acts: { attribute: false },
@@ -22,6 +23,7 @@ export class SmAdvancingPacketModal extends LitElement {
 
   public open = false;
   public includePlot = true;
+  public includeBackbonePlot = true;
   public includePower = true;
   public includePatch = true;
   public acts: readonly EventAct[] = [];
@@ -74,7 +76,16 @@ export class SmAdvancingPacketModal extends LitElement {
               .checked=${this.includePlot}
               @change=${(e: Event) => (this.includePlot = (e.target as HTMLInputElement).checked)}
             />
-            2D Stage Plot (vector SVG)
+            Stage &amp; Mic Setup Plot (vector SVG)
+          </label>
+          <label style="display:flex;align-items:center;gap:0.45rem;font-size:0.9rem">
+            <input
+              type="checkbox"
+              .checked=${this.includeBackbonePlot}
+              @change=${(e: Event) =>
+                (this.includeBackbonePlot = (e.target as HTMLInputElement).checked)}
+            />
+            Power &amp; Signal Backbone Plot (vector SVG)
           </label>
           <label style="display:flex;align-items:center;gap:0.45rem;font-size:0.9rem">
             <input
@@ -106,12 +117,18 @@ export class SmAdvancingPacketModal extends LitElement {
           slot="footer"
           type="button"
           class="btn btn-primary btn-sm"
-          ?disabled=${!this.includePlot && !this.includePower && !this.includePatch}
+          ?disabled=${
+            !this.includePlot &&
+            !this.includeBackbonePlot &&
+            !this.includePower &&
+            !this.includePatch
+          }
           @click=${() =>
             this.dispatchEvent(
               new CustomEvent('sm-print-advancing', {
                 detail: {
                   includePlot: this.includePlot,
+                  includeBackbonePlot: this.includeBackbonePlot,
                   includePower: this.includePower,
                   includePatch: this.includePatch,
                   actId: resolvedActId,

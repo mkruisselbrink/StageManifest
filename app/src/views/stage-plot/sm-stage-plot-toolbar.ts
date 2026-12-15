@@ -22,6 +22,7 @@ export function renderStagePlotToolbar(p: {
   readonly calibrating: boolean;
   readonly dirty: boolean;
   readonly saving: boolean;
+  readonly saveError?: boolean;
   readonly canUndo?: boolean;
   readonly canRedo?: boolean;
   readonly onUndo?: () => void;
@@ -219,16 +220,21 @@ export function renderStagePlotToolbar(p: {
         }
         ${
           p.canEdit
-            ? p.dirty
-              ? html`<button
-                  type="button"
-                  class="btn btn-sm btn-primary"
-                  ?disabled=${p.saving}
-                  @click=${p.onSave}
-                >
-                  ${p.saving ? 'Saving…' : 'Save Stage Plot'}
-                </button>`
-              : html`<span class="badge">✓ Saved</span>`
+            ? p.saving
+              ? html`<span class="badge">Saving…</span>`
+              : p.saveError
+                ? html`<button
+                    type="button"
+                    class="btn btn-sm btn-danger-outline"
+                    @click=${p.onSave}
+                  >
+                    Retry Save
+                  </button>`
+                : p.dirty
+                  ? html`<button type="button" class="btn btn-sm btn-primary" @click=${p.onSave}>
+                      Save Now
+                    </button>`
+                  : html`<span class="badge">✓ Saved</span>`
             : ''
         }
       </div>

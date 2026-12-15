@@ -376,3 +376,33 @@ export function renderCalibrationDistanceBar(props: {
     </div>
   `;
 }
+
+/** Renders the Festival House Base inheritance banner and unsaved act-switch confirm dialog. */
+export function renderStagePlotOverlays(p: {
+  readonly isFestivalBase: boolean;
+  readonly canEdit: boolean;
+  readonly pendingActOpen: boolean;
+  readonly onCancelActSwitch: () => void;
+  readonly onConfirmActSwitch: () => void;
+}): { readonly banner: TemplateResult | ''; readonly confirmDialog: TemplateResult } {
+  const banner = p.isFestivalBase
+    ? html`<div
+        style="margin-bottom:0.55rem;padding:0.5rem 0.75rem;border-radius:var(--sm-radius-sm);font-size:0.84rem;background:color-mix(in srgb,var(--sm-ok) 10%,var(--sm-surface));border:1px solid color-mix(in srgb,var(--sm-ok) 45%,var(--sm-border))"
+      >
+        <strong>★ ${p.canEdit ? 'Editing' : 'Viewing'} Festival House Base</strong> — placements,
+        drops, and runs here are inherited by all non-base acts.
+      </div>`
+    : '';
+  const confirmDialog = html`
+    <sm-confirm-dialog
+      ?open=${p.pendingActOpen}
+      heading="Unsaved Stage Plot Changes"
+      message="You have unsaved Stage Plot edits. Discard them and switch acts?"
+      confirm-label="Discard & Switch"
+      danger
+      @sm-cancel=${p.onCancelActSwitch}
+      @sm-confirm=${p.onConfirmActSwitch}
+    ></sm-confirm-dialog>
+  `;
+  return { banner, confirmDialog };
+}

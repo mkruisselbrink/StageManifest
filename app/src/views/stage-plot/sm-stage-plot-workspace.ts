@@ -29,9 +29,12 @@ import {
   autoRoutePatchSignalRuns,
   mutateRunWaypoints,
   placeAllUnplacedPatchItems,
+  placePatchInputGroup,
   placePatchOutputNode,
   restoreSuppressedBaseItem,
   revertPlotItemOverride,
+  splitBundledCableRun,
+  type PatchInputPlaceGroup,
 } from './sm-stage-plot-auto.js';
 import type { StagePlotRouteMode, StagePlotSelection } from './sm-stage-plot-canvas.js';
 import {
@@ -147,8 +150,11 @@ export function createWorkspaceHandlers(h: StagePlotWorkspaceHost) {
     },
     onPlacePatchDevice: (d: EventPatchDevice) =>
       h.getDraft() && h.updateDraft((p) => placePatchDeviceNode(p, d, p.nodes.items.length).plot),
-    onPlacePatchInput: (d: EventInputPatch) =>
-      h.getDraft() && h.updateDraft((p) => placePatchInputNode(p, d).plot),
+    onPlacePatchInput: (d: PatchInputPlaceGroup | EventInputPatch) =>
+      h.getDraft() &&
+      h.updateDraft((p) =>
+        'inputs' in d ? placePatchInputGroup(p, d).plot : placePatchInputNode(p, d).plot,
+      ),
     onPlacePatchOutput: (d: EventOutputPatch) =>
       h.getDraft() && h.updateDraft((p) => placePatchOutputNode(p, d, p.nodes.items.length).plot),
     onPlaceAllPatch: () => {
@@ -178,11 +184,20 @@ export function createWorkspaceHandlers(h: StagePlotWorkspaceHost) {
     },
     onStartRoute: h.setRouteMode,
     onUpdateNode: (d: { id: string; patch: Partial<StagePlotNode> }) =>
-      h.updateDraft((p) => updatePlotNode(p, h.getEffective(), d.id, d.patch)),
+      h.updateDraft((p) => updatePlotNode(p, h.getEffective(), d.id, d.patch), `edit:node:${d.id}`),
     onUpdateDrop: (d: { id: string; patch: Partial<StagePowerDrop> }) =>
-      h.updateDraft((p) => updatePlotDrop(p, h.getEffective(), d.id, d.patch)),
+      h.updateDraft((p) => updatePlotDrop(p, h.getEffective(), d.id, d.patch), `edit:drop:${d.id}`),
     onUpdateRun: (d: { id: string; patch: Partial<StageCableRun> }) =>
-      h.updateDraft((p) => updatePlotRun(p, h.getEffective(), d.id, d.patch)),
+      h.updateDraft((p) => updatePlotRun(p, h.getEffective(), d.id, d.patch), `edit:run:${d.id}`),
+    onSplitRun: (d: { id: string }) => {
+      const draft = h.getDraft();
+      if (!draft) return;
+      const res = splitBundledCableRun(draft, h.getEffective(), d.id, h.effInputs);
+      if (!res) return;
+      h.updateDraft(() => res.plot);
+      h.setSelection({ kind: 'run', id: res.firstId });
+      h.emitToast('Split bundled cable run into individual runs', 'info');
+    },
     onPatchPlot: (d: Partial<EventStagePlot>) => h.updateDraft((p) => ({ ...p, ...d })),
     onToggleSnap: h.setSnapToGrid,
     onToggleUnderlay: h.setShowUnderlay,
@@ -192,7 +207,7 @@ export function createWorkspaceHandlers(h: StagePlotWorkspaceHost) {
       h.updateDraft((p) => revertPlotItemOverride(p, d.kind, d.id)),
     onRestoreBaseItem: (id: string) => h.updateDraft((p) => restoreSuppressedBaseItem(p, id)),
     onDeleteItem: (d: { kind: 'node' | 'power_drop' | 'run'; id: string }) => {
-      h.updateDraft((p) => deletePlotItem(p, d.kind, d.id));
+      h.updateDraft((p) => deletePlotItem(p, d.kind, d.id, h.getEffective()));
       h.setSelection(null);
     },
   };
@@ -248,7 +263,7 @@ export interface StagePlotWorkspaceProps {
   readonly onAddNode: (d: { kind: StagePlotNodeKind; label: string }) => void;
   readonly onAddDrop: () => void;
   readonly onPlacePatchDevice: (d: EventPatchDevice) => void;
-  readonly onPlacePatchInput: (d: EventInputPatch) => void;
+  readonly onPlacePatchInput: (d: PatchInputPlaceGroup | EventInputPatch) => void;
   readonly onPlacePatchOutput: (d: EventOutputPatch) => void;
   readonly onPlaceAllPatch: () => void;
   readonly onAutoRoutePatch: () => void;
@@ -260,6 +275,7 @@ export interface StagePlotWorkspaceProps {
   readonly onUpdateNode: (d: { id: string; patch: Partial<StagePlotNode> }) => void;
   readonly onUpdateDrop: (d: { id: string; patch: Partial<StagePowerDrop> }) => void;
   readonly onUpdateRun: (d: { id: string; patch: Partial<StageCableRun> }) => void;
+  readonly onSplitRun: (d: { id: string }) => void;
   readonly onPatchPlot: (d: Partial<EventStagePlot>) => void;
   readonly onToggleSnap: (checked: boolean) => void;
   readonly onToggleUnderlay: (checked: boolean) => void;
@@ -292,7 +308,7 @@ export function renderStagePlotWorkspace(p: StagePlotWorkspaceProps): TemplateRe
         @sm-zoom-change=${(e: CustomEvent<number>) => p.onZoomChange(e.detail)}
         @sm-select=${(e: CustomEvent<StagePlotSelection>) => p.onSelect(e.detail)}
         @sm-move-item=${(e: CustomEvent<{ kind: 'node' | 'power_drop'; id: string; xFt: number; yFt: number }>) => p.onMoveItem(e.detail)}
-        @sm-insert-waypoint=${(e: CustomEvent<{ runId: string; pt: StagePointFt }>) => p.onInsertWaypoint(e.detail)}
+        @sm-insert-waypoint=${(e: CustomEvent<{ runId: string; pt: StagePointFt; index?: number }>) => p.onInsertWaypoint(e.detail)}
         @sm-move-waypoint=${(e: CustomEvent<{ runId: string; index: number; pt: StagePointFt }>) => p.onMoveWaypoint(e.detail)}
         @sm-remove-waypoint=${(e: CustomEvent<{ runId: string; index: number }>) => p.onRemoveWaypoint(e.detail)}
         @sm-complete-route=${(e: CustomEvent<{ targetKind: 'node' | 'power_drop'; targetId: string; waypoints: StagePointFt[] }>) => p.onCompleteRoute(e.detail)}
@@ -328,6 +344,7 @@ export function renderStagePlotWorkspace(p: StagePlotWorkspaceProps): TemplateRe
         @sm-update-node=${(e: CustomEvent<{ id: string; patch: Partial<StagePlotNode> }>) => p.onUpdateNode(e.detail)}
         @sm-update-drop=${(e: CustomEvent<{ id: string; patch: Partial<StagePowerDrop> }>) => p.onUpdateDrop(e.detail)}
         @sm-update-run=${(e: CustomEvent<{ id: string; patch: Partial<StageCableRun> }>) => p.onUpdateRun(e.detail)}
+        @sm-split-run=${(e: CustomEvent<{ id: string }>) => p.onSplitRun(e.detail)}
         @sm-patch-plot=${(e: CustomEvent<Partial<EventStagePlot>>) => p.onPatchPlot(e.detail)}
         @sm-toggle-snap=${(e: CustomEvent<boolean>) => p.onToggleSnap(e.detail)}
         @sm-toggle-underlay=${(e: CustomEvent<boolean>) => p.onToggleUnderlay(e.detail)}

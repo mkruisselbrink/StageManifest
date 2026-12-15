@@ -97,6 +97,8 @@ const StageCableRunSchema = z.object({
   signalType: z.string().max(80).default('audio-analog-mic-line'),
   cableModelId: z.string().nullable().default(null),
   linkedInputPatchId: z.string().nullable().default(null),
+  linkedInputPatchIds: z.array(z.string().min(1)).max(64).optional(),
+  quantity: z.number().int().min(1).max(64).optional(),
   linkedOutputPatchId: z.string().nullable().default(null),
   linkedDeviceId: z.string().nullable().default(null),
   cordOwner: z.enum(['ours', 'built_in', 'venue', 'artist']).default('ours'),

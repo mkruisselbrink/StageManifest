@@ -142,6 +142,7 @@ export class SmEventAdvancingPacket extends LitElement {
     patchSheet: { attribute: false },
     selectedActId: { type: String },
     includeStagePlot: { type: Boolean },
+    includeBackbonePlot: { type: Boolean },
     includePowerSchedule: { type: Boolean },
     includePatchSheet: { type: Boolean },
   };
@@ -154,6 +155,7 @@ export class SmEventAdvancingPacket extends LitElement {
   public patchSheet: EventPatchSheetPayload | null = null;
   public selectedActId = '';
   public includeStagePlot = true;
+  public includeBackbonePlot = false;
   public includePowerSchedule = true;
   public includePatchSheet = true;
 
@@ -174,115 +176,138 @@ export class SmEventAdvancingPacket extends LitElement {
       ).map((c) => [c.id, c.label.replace(/\s*\((Male|Female)\)$/i, '')]),
     );
 
+    const dateLine = formatDateRange(
+      this.event.startAt,
+      this.event.endAt,
+      this.state?.instanceTimezone ?? 'UTC',
+    );
+    const footerBrand = this.state?.companyName?.trim() || 'StageManifest';
+    const splitPlots = this.includeStagePlot && this.includeBackbonePlot;
+    const renderHeader = (title: string) => html`
+      <div class="packet-header">
+        <h1>${this.event!.name} — ${title}${targetPlot ? ` (${targetPlot.actName})` : ''}</h1>
+        <div class="packet-meta">
+          <div>${dateLine}</div>
+          ${this.event!.venue ? html`<div>${this.event!.venue}</div>` : ''}
+        </div>
+      </div>
+    `;
+
+    const renderPowerTable = () => html`
+      <h2>AC Power Circuit Schedule</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Venue Drop</th>
+            <th>Breaker</th>
+            <th>Outlets</th>
+            <th>Load</th>
+            <th>Continuous Draw</th>
+            <th>Downstream Gear</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${circuits.map(
+            (c) => html`
+              <tr>
+                <td>
+                  <strong>${c.label}</strong>
+                  ${
+                    c.circuitLabel
+                      ? html`<div style="font-size:0.7rem;color:#475569">${c.circuitLabel}</div>`
+                      : ''
+                  }
+                </td>
+                <td>${c.breakerAmps}A / ${c.voltage}V</td>
+                <td>
+                  ${c.directUsedOutlets} / ${c.outletCount}
+                  (${connLabelById.get(c.connectorType) ?? c.connectorType})
+                </td>
+                <td
+                  style="white-space:nowrap"
+                  class=${
+                    c.status === 'overload_100pct'
+                      ? 'load-overload'
+                      : c.status === 'warning_80pct'
+                        ? 'load-warn'
+                        : ''
+                  }
+                >
+                  ${c.loadPercent.toFixed(0)}%${
+                    c.status === 'overload_100pct'
+                      ? ' ✕ >100%'
+                      : c.status === 'warning_80pct'
+                        ? ' ⚠ >80%'
+                        : ''
+                  }
+                </td>
+                <td>${c.totalAmps.toFixed(1)}A · ${Math.round(c.totalWatts)}W</td>
+                <td>${c.downstreamLabels.join(', ') || '—'}</td>
+              </tr>
+            `,
+          )}
+        </tbody>
+      </table>
+    `;
+
     return html`
       ${
-        this.includeStagePlot || this.includePowerSchedule
+        this.includeStagePlot && targetPlot
           ? html`
               <section class="packet-page">
-                <div class="packet-header">
-                  <h1>
-                    ${this.event.name} — Stage Plot${targetPlot ? ` (${targetPlot.actName})` : ''}
-                  </h1>
-                  <div class="packet-meta">
-                    <div>
-                      ${formatDateRange(
-                        this.event.startAt,
-                        this.event.endAt,
-                        this.state?.instanceTimezone ?? 'UTC',
-                      )}
-                    </div>
-                    ${this.event.venue ? html`<div>${this.event.venue}</div>` : ''}
-                  </div>
+                ${renderHeader(splitPlots ? 'Stage & Mic Setup Plot' : 'Stage Plot')}
+                <div class="svg-frame">
+                  ${unsafeHTML(
+                    renderStagePlotSvg(targetPlot, {
+                      plotMode: splitPlots ? 'stage_setup' : 'combined',
+                      runVerifications: runs,
+                      circuits,
+                    }),
+                  )}
                 </div>
-
-                ${
-                  this.includeStagePlot && targetPlot
-                    ? html`
-                        <div class="svg-frame">
-                          ${unsafeHTML(
-                            renderStagePlotSvg(targetPlot, { runVerifications: runs, circuits }),
-                          )}
-                        </div>
-                      `
-                    : ''
-                }
-                ${
-                  this.includePowerSchedule && circuits.length > 0
-                    ? html`
-                        <h2>AC Power Circuit Schedule</h2>
-                        <table>
-                          <thead>
-                            <tr>
-                              <th>Venue Drop</th>
-                              <th>Breaker</th>
-                              <th>Outlets</th>
-                              <th>Load</th>
-                              <th>Continuous Draw</th>
-                              <th>Downstream Gear</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            ${circuits.map(
-                              (c) => html`
-                                <tr>
-                                  <td>
-                                    <strong>${c.label}</strong>
-                                    ${
-                                      c.circuitLabel
-                                        ? html`<div style="font-size:0.7rem;color:#475569">
-                                            ${c.circuitLabel}
-                                          </div>`
-                                        : ''
-                                    }
-                                  </td>
-                                  <td>${c.breakerAmps}A / ${c.voltage}V</td>
-                                  <td>
-                                    ${c.directUsedOutlets} / ${c.outletCount}
-                                    (${connLabelById.get(c.connectorType) ?? c.connectorType})
-                                  </td>
-                                  <td
-                                    style="white-space:nowrap"
-                                    class=${
-                                      c.status === 'overload_100pct'
-                                        ? 'load-overload'
-                                        : c.status === 'warning_80pct'
-                                          ? 'load-warn'
-                                          : ''
-                                    }
-                                  >
-                                    ${c.loadPercent.toFixed(0)}%${
-                                      c.status === 'overload_100pct'
-                                        ? ' ✕ >100%'
-                                        : c.status === 'warning_80pct'
-                                          ? ' ⚠ >80%'
-                                          : ''
-                                    }
-                                  </td>
-                                  <td>${c.totalAmps.toFixed(1)}A · ${Math.round(c.totalWatts)}W</td>
-                                  <td>${c.downstreamLabels.join(', ') || '—'}</td>
-                                </tr>
-                              `,
-                            )}
-                          </tbody>
-                        </table>
-                      `
-                    : ''
-                }
-                ${
-                  !(this.includePatchSheet && this.patchSheet)
-                    ? html`
-                        <div class="footer-bar">
-                          <span
-                            >${this.state.companyName?.trim() || 'StageManifest'} · Advancing
-                            Packet</span
-                          >
-                          <span>${this.event.name}</span>
-                        </div>
-                      `
-                    : ''
-                }
+                ${!this.includeBackbonePlot && this.includePowerSchedule && circuits.length > 0 ? renderPowerTable() : ''}
+                <div class="footer-bar">
+                  <span>${footerBrand} · ${splitPlots ? 'Stage & Mic Setup' : 'Stage Plot'}</span>
+                  <span>${this.event.name}</span>
+                </div>
               </section>
             `
+          : ''
+      }
+      ${
+        (this.includeBackbonePlot && targetPlot) ||
+        (!this.includeStagePlot && this.includePowerSchedule && circuits.length > 0)
+          ? (() => {
+              const title =
+                this.includeBackbonePlot && targetPlot
+                  ? 'Power & Signal Backbone'
+                  : 'AC Power Circuit Schedule';
+              return html`
+                <section class="packet-page">
+                  ${renderHeader(title)}
+                  ${
+                    this.includeBackbonePlot && targetPlot
+                      ? html`
+                          <div class="svg-frame">
+                            ${unsafeHTML(
+                              renderStagePlotSvg(targetPlot, {
+                                plotMode: 'power_backbone',
+                                runVerifications: runs,
+                                circuits,
+                              }),
+                            )}
+                          </div>
+                        `
+                      : ''
+                  }
+                  ${this.includePowerSchedule && circuits.length > 0 ? renderPowerTable() : ''}
+                  <div class="footer-bar">
+                    <span>${footerBrand} · ${title}</span>
+                    <span>${this.event.name}</span>
+                  </div>
+                </section>
+              `;
+            })()
           : ''
       }
       ${
@@ -308,4 +333,16 @@ export class SmEventAdvancingPacket extends LitElement {
 
 if (!customElements.get('sm-event-advancing-packet')) {
   customElements.define('sm-event-advancing-packet', SmEventAdvancingPacket);
+}
+
+/** Awaits Lit `updateComplete` on print overlays (and nested patch sheets) before `window.print()`. */
+export async function flushEventPrintSheets(host: LitElement): Promise<void> {
+  await host.updateComplete;
+  const sheets = host.renderRoot.querySelectorAll<LitElement>(
+    'sm-event-pack-sheet, sm-event-patch-sheet, sm-event-advancing-packet',
+  );
+  await Promise.all([...sheets].map((el) => el.updateComplete));
+  const adv = host.renderRoot.querySelector<LitElement>('sm-event-advancing-packet');
+  const nested = adv?.renderRoot.querySelector<LitElement>('sm-event-patch-sheet');
+  if (nested) await nested.updateComplete;
 }

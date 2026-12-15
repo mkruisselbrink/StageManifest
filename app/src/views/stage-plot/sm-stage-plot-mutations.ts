@@ -178,10 +178,10 @@ export function createRoutedCableRun(
   }
 
   const fromNode = from.kind === 'node' ? effective?.nodes.find((n) => n.id === from.id) : null;
-  const linkedInputPatchId =
-    routeMode.kind === 'signal' && fromNode?.inputPatchIds.length === 1
-      ? fromNode.inputPatchIds[0]!
-      : null;
+  const nodeInputIds = routeMode.kind === 'signal' ? (fromNode?.inputPatchIds ?? []) : [];
+  const linkedInputPatchId = nodeInputIds[0] ?? null;
+  const linkedInputPatchIds = nodeInputIds.length > 1 ? [...nodeInputIds] : undefined;
+  const quantity = nodeInputIds.length > 1 ? nodeInputIds.length : 1;
   const linkedOutputPatchId =
     routeMode.kind === 'signal' && fromNode?.outputPatchIds.length === 1
       ? fromNode.outputPatchIds[0]!
@@ -200,6 +200,8 @@ export function createRoutedCableRun(
     signalType: routeMode.kind === 'power' ? 'power-ac' : 'audio-analog-mic-line',
     cableModelId: null,
     linkedInputPatchId,
+    ...(linkedInputPatchIds ? { linkedInputPatchIds } : {}),
+    quantity,
     linkedOutputPatchId,
     linkedDeviceId: null,
     cordOwner: 'ours',
@@ -267,24 +269,34 @@ export function movePlotItem(
   };
 }
 
-/** Deletes an own-act item or adds a `festival_base` item ID to `suppressedBaseIds`. */
+/** Deletes an own-act item or suppresses an inherited/overridden `festival_base` item on this act. */
 export function deletePlotItem(
   plot: EventStagePlot,
   kind: 'node' | 'power_drop' | 'run',
   id: string,
+  effective?: EffectiveStagePlot | null,
 ): EventStagePlot {
+  const origin =
+    kind === 'node'
+      ? effective?.nodes.find((n) => n.id === id)?.origin
+      : kind === 'power_drop'
+        ? effective?.powerDrops.find((d) => d.id === id)?.origin
+        : effective?.cableRuns.find((r) => r.id === id)?.origin;
   const inOwn =
     kind === 'node'
       ? plot.nodes.items.some((n) => n.id === id)
       : kind === 'power_drop'
         ? plot.powerDrops.items.some((d) => d.id === id)
         : plot.cableRuns.items.some((r) => r.id === id);
-  if (!inOwn) {
-    return { ...plot, suppressedBaseIds: [...new Set([...plot.suppressedBaseIds, id])] };
-  }
+  const shouldSuppress = !inOwn || (origin != null && origin !== 'act_only');
+  const nextSuppressed = shouldSuppress
+    ? [...new Set([...plot.suppressedBaseIds, id])]
+    : plot.suppressedBaseIds;
+
   if (kind === 'node') {
     return {
       ...plot,
+      suppressedBaseIds: nextSuppressed,
       nodes: {
         schemaVersion: JSON_SCHEMA_VERSION,
         items: plot.nodes.items.filter((n) => n.id !== id),
@@ -301,6 +313,7 @@ export function deletePlotItem(
   if (kind === 'power_drop') {
     return {
       ...plot,
+      suppressedBaseIds: nextSuppressed,
       powerDrops: {
         schemaVersion: JSON_SCHEMA_VERSION,
         items: plot.powerDrops.items.filter((d) => d.id !== id),
@@ -315,6 +328,7 @@ export function deletePlotItem(
   }
   return {
     ...plot,
+    suppressedBaseIds: nextSuppressed,
     cableRuns: {
       schemaVersion: JSON_SCHEMA_VERSION,
       items: plot.cableRuns.items.filter((r) => r.id !== id),

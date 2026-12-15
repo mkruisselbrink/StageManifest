@@ -232,9 +232,12 @@ export function renderEventPrintOverlays(p: {
   readonly stagePlotsData: EventStagePlotsResponse | null;
   readonly selectedActId: string;
   readonly patchPrintView?: string;
-  readonly advIncludePlot: boolean;
-  readonly advIncludePower: boolean;
-  readonly advIncludePatch: boolean;
+  readonly advOpts: {
+    readonly plot: boolean;
+    readonly backbone: boolean;
+    readonly power: boolean;
+    readonly patch: boolean;
+  };
 }): TemplateResult {
   return html`
     <sm-event-pack-sheet
@@ -258,9 +261,10 @@ export function renderEventPrintOverlays(p: {
       .stagePlotsData=${p.stagePlotsData}
       .patchSheet=${p.patchSheet}
       .selectedActId=${p.selectedActId}
-      ?includeStagePlot=${p.printTarget === 'stage-plot' ? true : p.advIncludePlot}
-      ?includePowerSchedule=${p.printTarget === 'stage-plot' ? true : p.advIncludePower}
-      ?includePatchSheet=${p.printTarget === 'stage-plot' ? false : p.advIncludePatch}
+      ?includeStagePlot=${p.printTarget === 'stage-plot' ? true : p.advOpts.plot}
+      ?includeBackbonePlot=${p.printTarget === 'stage-plot' ? false : p.advOpts.backbone}
+      ?includePowerSchedule=${p.printTarget === 'stage-plot' ? true : p.advOpts.power}
+      ?includePatchSheet=${p.printTarget === 'stage-plot' ? false : p.advOpts.patch}
     ></sm-event-advancing-packet>
   `;
 }
@@ -270,9 +274,12 @@ export function renderEventDetailDialogs(p: {
   readonly store: unknown;
   readonly event: StageEvent;
   readonly showAdvancingModal: boolean;
-  readonly advIncludePlot: boolean;
-  readonly advIncludePower: boolean;
-  readonly advIncludePatch: boolean;
+  readonly advOpts: {
+    readonly plot: boolean;
+    readonly backbone: boolean;
+    readonly power: boolean;
+    readonly patch: boolean;
+  };
   readonly acts: readonly { readonly id: string; readonly name: string }[];
   readonly selectedActId: string;
   readonly showEditEvent: boolean;
@@ -282,6 +289,7 @@ export function renderEventDetailDialogs(p: {
   readonly onCloseAdvancing: () => void;
   readonly onPrintAdvancing: (d: {
     includePlot: boolean;
+    includeBackbonePlot: boolean;
     includePower: boolean;
     includePatch: boolean;
     actId?: string;
@@ -296,9 +304,10 @@ export function renderEventDetailDialogs(p: {
   return html`
     <sm-advancing-packet-modal
       ?open=${p.showAdvancingModal}
-      ?includePlot=${p.advIncludePlot}
-      ?includePower=${p.advIncludePower}
-      ?includePatch=${p.advIncludePatch}
+      ?includePlot=${p.advOpts.plot}
+      ?includeBackbonePlot=${p.advOpts.backbone}
+      ?includePower=${p.advOpts.power}
+      ?includePatch=${p.advOpts.patch}
       .acts=${p.acts}
       .selectedActId=${p.selectedActId}
       @sm-close=${p.onCloseAdvancing}

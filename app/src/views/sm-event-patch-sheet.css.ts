@@ -228,8 +228,9 @@ export const patchSheetStyles = css`
   .footer-bar {
     display: flex;
     justify-content: space-between;
-    border-top: 1.5px solid #000;
-    padding-top: 0.32rem;
+    margin-top: 0.85rem;
+    border-top: 1px solid #cbd5e1;
+    padding-top: 0.45rem;
     margin-top: 0.55rem;
     font-size: 0.74rem;
     color: #333;

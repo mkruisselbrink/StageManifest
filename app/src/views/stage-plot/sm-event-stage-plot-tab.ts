@@ -31,16 +31,17 @@ import {
   computeMissingPowerPackItems,
   downloadStagePlotSvg,
   listHiddenBaseItems,
+  pickAndUploadUnderlay,
   resolveActiveActPatchLists,
   saveStagePlotDraft,
   syncMissingPowerToPackList,
-  uploadStagePlotUnderlay,
 } from './sm-stage-plot-live.js';
 import { deletePlotItem } from './sm-stage-plot-mutations.js';
 import { renderStagePlotPowerPanel } from './sm-stage-plot-power-panel.js';
 import {
   renderCalibrationDistanceBar,
   renderEmptyStagePlotCard,
+  renderStagePlotOverlays,
 } from './sm-stage-plot-settings.js';
 import { renderStagePlotToolbar } from './sm-stage-plot-toolbar.js';
 import { createWorkspaceHandlers, renderStagePlotWorkspace } from './sm-stage-plot-workspace.js';
@@ -64,18 +65,13 @@ export class SmEventStagePlotTab extends LitElement {
     draftPlot: { state: true },
     dirty: { state: true },
     saving: { state: true },
+    saveError: { state: true },
     selection: { state: true },
     routeMode: { state: true },
-    showStage: { state: true },
-    showSignal: { state: true },
-    showPower: { state: true },
-    showBase: { state: true },
-    showUnderlay: { state: true },
+    layers: { state: true },
     snapToGrid: { state: true },
     zoom: { state: true },
-    calibrating: { state: true },
-    pendingCalib: { state: true },
-    calibInput: { state: true },
+    calib: { state: true },
     pendingActId: { state: true },
     undoStack: { state: true },
     redoStack: { state: true },
@@ -93,21 +89,20 @@ export class SmEventStagePlotTab extends LitElement {
   private draftPlot: EventStagePlot | null = null;
   private dirty = false;
   private saving = false;
+  private saveError = false;
+  private autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
+  private saveInFlight: Promise<void> | null = null;
+  private skipNextServerSync = false;
   private selection: StagePlotSelection = null;
   private routeMode: StagePlotRouteMode | null = null;
-  private showStage = true;
-  private showSignal = true;
-  private showPower = true;
-  private showBase = true;
-  private showUnderlay = true;
+  private layers = { stage: true, signal: true, power: true, base: true, underlay: true };
   private snapToGrid = true;
   private zoom = 1;
-  private calibrating = false;
-  private pendingCalib: {
-    p1Norm: { x: number; y: number };
-    p2Norm: { x: number; y: number };
-  } | null = null;
-  private calibInput = '24';
+  private calib: {
+    active: boolean;
+    pending: { p1Norm: { x: number; y: number }; p2Norm: { x: number; y: number } } | null;
+    input: string;
+  } = { active: false, pending: null, input: '24' };
   private pendingActId: string | null = null;
   private undoStack: EventStagePlot[] = [];
   private redoStack: EventStagePlot[] = [];
@@ -125,19 +120,19 @@ export class SmEventStagePlotTab extends LitElement {
     if (!this.canEdit || !this.draftPlot) return;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
       e.preventDefault();
-      if (this.dirty && !this.saving) void this.handleSave();
+      if (this.dirty) void this.handleSave();
       return;
     }
     const tag = (e.composedPath()[0] as HTMLElement | undefined)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault();
-      if (e.shiftKey) this.handleRedo();
-      else this.handleUndo();
+      if (e.shiftKey) this.handleHistoryStep('redo');
+      else this.handleHistoryStep('undo');
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && this.selection) {
       e.preventDefault();
       const sel = this.selection;
-      this.updateDraft((p) => deletePlotItem(p, sel.kind, sel.id));
+      this.updateDraft((p) => deletePlotItem(p, sel.kind, sel.id, this.getEffectivePlot()));
       this.selection = null;
     }
   };
@@ -148,8 +143,16 @@ export class SmEventStagePlotTab extends LitElement {
     window.addEventListener('keydown', this.onWindowKeydown);
   }
 
+  private clearAutoSave(): void {
+    if (this.autoSaveTimer) {
+      clearTimeout(this.autoSaveTimer);
+      this.autoSaveTimer = null;
+    }
+  }
+
   public override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.clearAutoSave();
     window.removeEventListener('beforeunload', this.onBeforeUnload);
     window.removeEventListener('keydown', this.onWindowKeydown);
   }
@@ -170,52 +173,74 @@ export class SmEventStagePlotTab extends LitElement {
     const activeActId = acts.some((a) => a.id === this.selectedActId)
       ? this.selectedActId
       : (acts[0]?.id ?? '');
-    const key = `${this.eventId}:${activeActId}:${this.stagePlotsData?.plots.length ?? 0}`;
+    const key = `${this.eventId}:${activeActId}`;
     if (
       activeActId &&
-      (key !== this.loadedActKey || (changed.has('stagePlotsData') && !this.dirty))
+      (key !== this.loadedActKey ||
+        (changed.has('stagePlotsData') && !this.dirty && !this.saving && !this.skipNextServerSync))
     ) {
+      const actChanged = key !== this.loadedActKey;
       this.loadedActKey = key;
       const existing = this.stagePlotsData?.plots.find((p) => p.actId === activeActId) ?? null;
-      const baseAct = acts.find((a) => a.actKind === 'festival_base') ?? null;
-      const basePlot =
-        baseAct && baseAct.id !== activeActId
-          ? (this.stagePlotsData?.plots.find((p) => p.actId === baseAct.id) ?? null)
-          : null;
+      const basePlot = this.findBasePlotFor(acts, activeActId);
       this.draftPlot = existing ?? createEmptyStagePlot(this.eventId, activeActId, basePlot);
       this.dirty = false;
-      this.selection = null;
-      this.routeMode = null;
-      this.undoStack = [];
-      this.redoStack = [];
+      this.saveError = false;
+      if (actChanged) {
+        this.selection = null;
+        this.routeMode = null;
+        this.undoStack = [];
+        this.redoStack = [];
+      }
     }
+    if (changed.has('stagePlotsData')) this.skipNextServerSync = false;
+  }
+
+  private emit(name: string, detail?: unknown): void {
+    this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
 
   private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
-    );
+    this.emit('sm-toast', { message, variant });
+  }
+
+  private getActs() {
+    return this.stagePlotsData?.acts ?? this.patchSheet?.acts ?? [];
   }
 
   private getActiveAct() {
-    const acts = this.stagePlotsData?.acts ?? this.patchSheet?.acts ?? [];
+    const acts = this.getActs();
     return acts.find((a) => a.id === this.selectedActId) ?? acts[0] ?? null;
+  }
+
+  private findBasePlotFor(
+    acts: readonly { readonly id: string; readonly actKind: string }[],
+    actId: string,
+  ): EventStagePlot | null {
+    const baseAct = acts.find((a) => a.actKind === 'festival_base');
+    return baseAct && baseAct.id !== actId
+      ? (this.stagePlotsData?.plots.find((p) => p.actId === baseAct.id) ?? null)
+      : null;
   }
 
   private getBasePlot(): EventStagePlot | null {
     const act = this.getActiveAct();
-    if (!act) return null;
-    const acts = this.stagePlotsData?.acts ?? this.patchSheet?.acts ?? [];
-    const baseAct = acts.find((a) => a.actKind === 'festival_base') ?? null;
-    return baseAct && baseAct.id !== act.id
-      ? (this.stagePlotsData?.plots.find((p) => p.actId === baseAct.id) ?? null)
-      : null;
+    return act ? this.findBasePlotFor(this.getActs(), act.id) : null;
   }
 
   private getEffectivePlot() {
     const act = this.getActiveAct();
     if (!act || !this.draftPlot) return null;
     return resolveEffectiveStagePlot(act, this.draftPlot, this.getBasePlot());
+  }
+
+  private scheduleAutoSave(): void {
+    if (!this.canEdit) return;
+    if (this.autoSaveTimer) clearTimeout(this.autoSaveTimer);
+    this.autoSaveTimer = setTimeout(() => {
+      this.autoSaveTimer = null;
+      if (this.dirty && !this.saving) void this.handleSave(true);
+    }, 1000);
   }
 
   private updateDraft(mutator: (p: EventStagePlot) => EventStagePlot, coalesceKey?: string): void {
@@ -236,82 +261,84 @@ export class SmEventStagePlotTab extends LitElement {
     this.redoStack = [];
     this.draftPlot = next;
     this.dirty = true;
+    this.saveError = false;
+    this.scheduleAutoSave();
   }
 
-  private handleUndo(): void {
-    if (this.undoStack.length === 0 || !this.draftPlot) return;
-    const prev = this.undoStack[this.undoStack.length - 1]!;
-    this.undoStack = this.undoStack.slice(0, -1);
-    this.redoStack = [...this.redoStack, this.draftPlot];
+  private handleHistoryStep(dir: 'undo' | 'redo'): void {
+    const src = dir === 'undo' ? this.undoStack : this.redoStack;
+    if (src.length === 0 || !this.draftPlot) return;
+    const target = src[src.length - 1]!;
+    if (dir === 'undo') {
+      this.undoStack = src.slice(0, -1);
+      this.redoStack = [...this.redoStack, this.draftPlot];
+    } else {
+      this.redoStack = src.slice(0, -1);
+      this.undoStack = [...this.undoStack, this.draftPlot];
+    }
     this.lastCoalesceKey = '';
-    this.draftPlot = prev;
+    this.draftPlot = target;
     this.dirty = true;
+    this.scheduleAutoSave();
   }
 
-  private handleRedo(): void {
-    if (this.redoStack.length === 0 || !this.draftPlot) return;
-    const next = this.redoStack[this.redoStack.length - 1]!;
-    this.redoStack = this.redoStack.slice(0, -1);
-    this.undoStack = [...this.undoStack, this.draftPlot];
-    this.lastCoalesceKey = '';
-    this.draftPlot = next;
-    this.dirty = true;
-  }
-
-  private async handleSave(): Promise<void> {
+  private async handleSave(isAuto = false): Promise<void> {
+    while (this.saveInFlight) {
+      await this.saveInFlight;
+      if (!this.dirty) return;
+    }
     if (!this.draftPlot || !this.canEdit) return;
     const act = this.getActiveAct();
     if (!act) return;
+    this.clearAutoSave();
+    const snapshot = this.draftPlot;
     this.saving = true;
-    try {
-      const res = await saveStagePlotDraft(this.store, this.eventId, act.id, this.draftPlot);
-      this.dirty = false;
-      this.dispatchEvent(
-        new CustomEvent('sm-stage-plot-saved', { detail: res, bubbles: true, composed: true }),
-      );
-      this.emitToast('Stage Plot saved & Patch List lengths synced', 'success');
-    } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to save Stage Plot', 'error');
-    } finally {
-      this.saving = false;
-    }
+    this.saveError = false;
+    const run = (async () => {
+      try {
+        const res = await saveStagePlotDraft(this.store, this.eventId, act.id, snapshot);
+        if (this.draftPlot === snapshot) this.dirty = false;
+        this.skipNextServerSync = true;
+        this.emit('sm-stage-plot-saved', res);
+        if (!isAuto) this.emitToast('Stage Plot saved & Patch List lengths synced', 'success');
+      } catch (err) {
+        this.saveError = true;
+        this.emitToast(err instanceof Error ? err.message : 'Failed to save Stage Plot', 'error');
+      } finally {
+        this.saving = false;
+        this.saveInFlight = null;
+        if (this.dirty && !this.saveError) this.scheduleAutoSave();
+      }
+    })();
+    this.saveInFlight = run;
+    await run;
   }
 
   private async handleUploadUnderlay(e: Event): Promise<void> {
-    const input = e.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file || !this.draftPlot) return;
-    try {
-      const patch = await uploadStagePlotUnderlay(
-        this.store,
-        this.eventId,
-        file,
-        this.draftPlot.widthFt,
-        this.draftPlot.depthFt,
-      );
-      this.updateDraft((p) => ({ ...p, ...patch }));
-      this.emitToast('Floorplan underlay uploaded — click Calibrate Scale or Save', 'success');
-    } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Underlay upload failed', 'error');
-    }
+    const patch = await pickAndUploadUnderlay(this.store, this.eventId, this.draftPlot, e, (m, v) =>
+      this.emitToast(m, v),
+    );
+    if (patch) this.updateDraft((p) => ({ ...p, ...patch }));
   }
 
   private applyPendingCalibration(): void {
-    if (!this.pendingCalib || !this.draftPlot) return;
-    const updated = applyUnderlayCalibration(this.draftPlot, this.pendingCalib, this.calibInput);
-    this.pendingCalib = null;
+    if (!this.calib.pending || !this.draftPlot) return;
+    const updated = applyUnderlayCalibration(this.draftPlot, this.calib.pending, this.calib.input);
+    this.calib = { ...this.calib, pending: null };
     if (updated) this.updateDraft(() => updated);
   }
 
   private async handleImportWss(): Promise<void> {
     const act = this.getActiveAct();
     if (!act) return;
+    if (this.dirty) {
+      await this.handleSave(true);
+      if (this.dirty) return;
+    }
     try {
       const res = await this.store.client.importWssToStagePlot(this.eventId, act.id);
-      this.dispatchEvent(
-        new CustomEvent('sm-stage-plot-saved', { detail: res, bubbles: true, composed: true }),
-      );
+      this.skipNextServerSync = false;
+      this.emit('sm-stage-plot-saved', res);
       this.emitToast(`Imported ${res.importedCount} speaker positions from WSS`, 'success');
     } catch (err) {
       this.emitToast(err instanceof Error ? err.message : 'WSS speaker import failed', 'error');
@@ -329,9 +356,7 @@ export class SmEventStagePlotTab extends LitElement {
             name: 'Main Set',
             actKind: 'act',
           });
-          this.dispatchEvent(
-            new CustomEvent('sm-stage-plot-reload', { bubbles: true, composed: true }),
-          );
+          this.emit('sm-stage-plot-reload');
         } catch (err) {
           this.emitToast(err instanceof Error ? err.message : 'Failed to create act', 'error');
         }
@@ -365,79 +390,82 @@ export class SmEventStagePlotTab extends LitElement {
       ? `/api/attachments/${encodeURIComponent(eff.plot.underlayAttachmentId)}/file`
       : '';
 
+    const overlays = renderStagePlotOverlays({
+      isFestivalBase: activeAct.actKind === 'festival_base',
+      canEdit: this.canEdit,
+      pendingActOpen: this.pendingActId !== null,
+      onCancelActSwitch: () => (this.pendingActId = null),
+      onConfirmActSwitch: () => {
+        const next = this.pendingActId;
+        this.pendingActId = null;
+        this.dirty = false;
+        if (next) this.emit('sm-select-act', { actId: next });
+      },
+    });
+
     return html`
       ${renderStagePlotToolbar({
         acts,
         activeAct,
         displayUnit: this.draftPlot.displayUnit,
         zoom: this.zoom,
-        showStage: this.showStage,
-        showSignal: this.showSignal,
-        showPower: this.showPower,
-        showBase: this.showBase,
+        showStage: this.layers.stage,
+        showSignal: this.layers.signal,
+        showPower: this.layers.power,
+        showBase: this.layers.base,
         hasBasePlot: eff.hasBasePlot,
         canEdit: this.canEdit,
         hasUnderlay: Boolean(underlayUrl),
-        calibrating: this.calibrating,
+        calibrating: this.calib.active,
         dirty: this.dirty,
         saving: this.saving,
+        saveError: this.saveError,
         canUndo: this.undoStack.length > 0,
         canRedo: this.redoStack.length > 0,
-        onUndo: () => this.handleUndo(),
-        onRedo: () => this.handleRedo(),
+        onUndo: () => this.handleHistoryStep('undo'),
+        onRedo: () => this.handleHistoryStep('redo'),
         onSelectAct: (actId) => {
-          if (this.dirty) {
-            this.pendingActId = actId;
-            return;
-          }
-          this.dispatchEvent(
-            new CustomEvent('sm-select-act', { detail: { actId }, bubbles: true, composed: true }),
-          );
+          void (async () => {
+            if (this.dirty) {
+              await this.handleSave(true);
+              if (this.dirty) {
+                this.pendingActId = actId;
+                return;
+              }
+            }
+            this.emit('sm-select-act', { actId });
+          })();
         },
         onToggleUnit: () => {
           if (!this.draftPlot) return;
-          const nextUnit = this.draftPlot.displayUnit === 'ft' ? 'm' : 'ft';
-          if (this.canEdit) this.updateDraft((p) => ({ ...p, displayUnit: nextUnit }));
-          else this.draftPlot = { ...this.draftPlot, displayUnit: nextUnit };
+          const displayUnit = this.draftPlot.displayUnit === 'ft' ? 'm' : 'ft';
+          if (this.canEdit) this.updateDraft((p) => ({ ...p, displayUnit }));
+          else this.draftPlot = { ...this.draftPlot, displayUnit };
         },
         onZoomChange: (z) => (this.zoom = z),
-        onToggleLayer: (layer, checked) => {
-          if (layer === 'stage') this.showStage = checked;
-          else if (layer === 'signal') this.showSignal = checked;
-          else if (layer === 'power') this.showPower = checked;
-          else this.showBase = checked;
-        },
+        onToggleLayer: (l, c) => (this.layers = { ...this.layers, [l]: c }),
         onUploadUnderlay: (e) => void this.handleUploadUnderlay(e),
-        onToggleCalibrate: () => (this.calibrating = !this.calibrating),
+        onToggleCalibrate: () => (this.calib = { ...this.calib, active: !this.calib.active }),
         onImportWss: () => void this.handleImportWss(),
         onSave: () => void this.handleSave(),
         onExportSvg: () =>
           downloadStagePlotSvg(eff, {
-            showStage: this.showStage,
-            showSignal: this.showSignal,
-            showPower: this.showPower,
+            showStage: this.layers.stage,
+            showSignal: this.layers.signal,
+            showPower: this.layers.power,
             runVerifications: actRunsVer,
             circuits: actCircuits,
           }),
       })}
+      ${overlays.banner}
       ${
-        activeAct.actKind === 'festival_base'
-          ? html`<div
-              style="margin-bottom:0.55rem;padding:0.5rem 0.75rem;border-radius:var(--sm-radius-sm);font-size:0.84rem;background:color-mix(in srgb,var(--sm-ok) 10%,var(--sm-surface));border:1px solid color-mix(in srgb,var(--sm-ok) 45%,var(--sm-border))"
-            >
-              <strong>★ ${this.canEdit ? 'Editing' : 'Viewing'} Festival House Base</strong> —
-              placements, drops, and runs here are inherited by all non-base acts.
-            </div>`
-          : ''
-      }
-      ${
-        this.pendingCalib
+        this.calib.pending
           ? renderCalibrationDistanceBar({
               displayUnit: this.draftPlot.displayUnit,
-              value: this.calibInput,
-              onInput: (v) => (this.calibInput = v),
+              value: this.calib.input,
+              onInput: (v) => (this.calib = { ...this.calib, input: v }),
               onApply: () => this.applyPendingCalibration(),
-              onCancel: () => (this.pendingCalib = null),
+              onCancel: () => (this.calib = { ...this.calib, pending: null }),
             })
           : ''
       }
@@ -448,15 +476,15 @@ export class SmEventStagePlotTab extends LitElement {
         selection: this.selection,
         routeMode: this.routeMode,
         canEdit: this.canEdit,
-        showStage: this.showStage,
-        showSignal: this.showSignal,
-        showPower: this.showPower,
-        showBase: this.showBase,
-        showUnderlay: this.showUnderlay,
+        showStage: this.layers.stage,
+        showSignal: this.layers.signal,
+        showPower: this.layers.power,
+        showBase: this.layers.base,
+        showUnderlay: this.layers.underlay,
         snapToGrid: this.snapToGrid,
         zoom: this.zoom,
         underlayUrl,
-        calibrating: this.calibrating,
+        calibrating: this.calib.active,
         models: this.state.allModels,
         signalTypes: this.state.signalTypes,
         connectorTypes: this.state.connectorTypes,
@@ -476,13 +504,14 @@ export class SmEventStagePlotTab extends LitElement {
           setRouteMode: (rm) => (this.routeMode = rm),
           setZoom: (z) => (this.zoom = z),
           setSnapToGrid: (v) => (this.snapToGrid = v),
-          setShowUnderlay: (v) => (this.showUnderlay = v),
-          setCalibrating: (v) => (this.calibrating = v),
-          onCalibratePoints: (d) => {
-            this.calibrating = false;
-            this.pendingCalib = d;
-            this.calibInput = this.draftPlot?.displayUnit === 'm' ? '8' : '24';
-          },
+          setShowUnderlay: (v) => (this.layers = { ...this.layers, underlay: v }),
+          setCalibrating: (v) => (this.calib = { ...this.calib, active: v }),
+          onCalibratePoints: (d) =>
+            (this.calib = {
+              active: false,
+              pending: d,
+              input: this.draftPlot?.displayUnit === 'm' ? '8' : '24',
+            }),
           emitToast: (msg, v) => this.emitToast(msg, v),
         }),
       })}
@@ -497,41 +526,15 @@ export class SmEventStagePlotTab extends LitElement {
         onSyncPower: async () => {
           try {
             await syncMissingPowerToPackList(this.store, this.eventId, missingPower);
-            this.dispatchEvent(
-              new CustomEvent('sm-stage-plot-reload', { bubbles: true, composed: true }),
-            );
-            this.emitToast(
-              `Synced ${missingPower.length} power item${missingPower.length === 1 ? '' : 's'} to Pack List`,
-              'success',
-            );
+            this.emit('sm-stage-plot-reload');
+            const n = missingPower.length;
+            this.emitToast(`Synced ${n} power item${n === 1 ? '' : 's'} to Pack List`, 'success');
           } catch (err) {
             this.emitToast(err instanceof Error ? err.message : 'Power sync failed', 'error');
           }
         },
       })}
-
-      <sm-confirm-dialog
-        ?open=${this.pendingActId !== null}
-        heading="Unsaved Stage Plot Changes"
-        message="You have unsaved Stage Plot edits. Discard them and switch acts?"
-        confirm-label="Discard & Switch"
-        danger
-        @sm-cancel=${() => (this.pendingActId = null)}
-        @sm-confirm=${() => {
-          const next = this.pendingActId;
-          this.pendingActId = null;
-          this.dirty = false;
-          if (next) {
-            this.dispatchEvent(
-              new CustomEvent('sm-select-act', {
-                detail: { actId: next },
-                bubbles: true,
-                composed: true,
-              }),
-            );
-          }
-        }}
-      ></sm-confirm-dialog>
+      ${overlays.confirmDialog}
     `;
   }
 }

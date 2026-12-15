@@ -93,6 +93,10 @@ export const stagePlotStyles = css`
   .stage-node.dragging {
     cursor: grabbing;
   }
+  .stage-node:focus:not(:focus-visible),
+  .stage-interactive:focus:not(:focus-visible) {
+    outline: none;
+  }
   .stage-node:focus-visible,
   .stage-interactive:focus-visible {
     outline: 2px solid var(--sm-accent);
@@ -165,8 +169,15 @@ export const stagePlotStyles = css`
     display: flex;
     flex-direction: column;
     gap: 0.3rem;
-    max-height: 260px;
+    max-height: 310px;
     overflow-y: auto;
+  }
+  @media (max-width: 960px) {
+    .inspector,
+    .tray-list {
+      max-height: none;
+      overflow-y: visible;
+    }
   }
   .tray-item {
     display: flex;

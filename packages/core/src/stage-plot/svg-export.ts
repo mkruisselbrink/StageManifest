@@ -7,7 +7,11 @@
  */
 
 import {
+  buildParallelRunKey,
+  formatStageCableRunPillLabel,
   formatStageDistance,
+  getRunCableCount,
+  offsetParallelPolylineFt,
   placeNonOverlappingCableLabel,
   resolveEndpointPosition,
   type SvgLabelBox,
@@ -62,14 +66,29 @@ function nodeStroke(kind: StagePlotNodeKind): string {
   }
 }
 
+/** Optional print/export preset filtering which layers & runs appear in `renderStagePlotSvg`. */
+export type StagePlotExportMode = 'combined' | 'stage_setup' | 'power_backbone';
+
 /** Options controlling which layers appear in `renderStagePlotSvg`. */
 export interface RenderStagePlotSvgOptions {
   readonly showStageNodes?: boolean;
   readonly showSignalRuns?: boolean;
   readonly showPowerRuns?: boolean;
   readonly showGrid?: boolean;
+  readonly plotMode?: StagePlotExportMode;
   readonly runVerifications?: readonly StagePlotCableRunVerification[];
   readonly circuits?: readonly PowerCircuitSummary[];
+}
+
+function isCompactStageNode(node: {
+  readonly kind: StagePlotNodeKind;
+  readonly widthFt: number;
+}): boolean {
+  return (
+    node.kind === 'input' ||
+    node.kind === 'power_distro' ||
+    (node.kind === 'device' && node.widthFt <= 2.5)
+  );
 }
 
 /** Renders an `EffectiveStagePlot` into a standalone, print-safe SVG string. */
@@ -77,9 +96,10 @@ export function renderStagePlotSvg(
   effective: EffectiveStagePlot,
   options: RenderStagePlotSvgOptions = {},
 ): string {
+  const mode = options.plotMode ?? 'combined';
   const showStage = options.showStageNodes ?? true;
   const showSignal = options.showSignalRuns ?? true;
-  const showPower = options.showPowerRuns ?? true;
+  const showPower = options.showPowerRuns ?? (mode === 'stage_setup' ? false : true);
   const showGrid = options.showGrid ?? true;
 
   const scale = 24; // 24 px per foot
@@ -175,14 +195,52 @@ export function renderStagePlotSvg(
     `<text x="${sx(effective.plot.widthFt) - 8}" y="${sy(effective.plot.depthFt) + 16}" text-anchor="end" font-size="10" fill="#64748b" font-weight="600">STAGE RIGHT</text>`,
   );
 
+  const poweredNodeIds = new Set<string>();
+  for (const r of effective.cableRuns) {
+    if (r.kind === 'power') {
+      if (r.fromEndpoint.kind === 'node') poweredNodeIds.add(r.fromEndpoint.id);
+      poweredNodeIds.add(r.toEndpoint.id);
+    }
+  }
+  const visibleNodes = effective.nodes.filter((n) => {
+    if (!showStage) return false;
+    if (mode === 'stage_setup') return n.kind !== 'power_distro';
+    if (mode === 'power_backbone') {
+      return (
+        n.kind === 'power_distro' ||
+        n.kind === 'device' ||
+        n.kind === 'speaker' ||
+        poweredNodeIds.has(n.id) ||
+        (n.manualPowerWatts ?? 0) > 0
+      );
+    }
+    return true;
+  });
+  const visibleRuns = effective.cableRuns.filter((run) => {
+    if (run.kind === 'signal' && !showSignal) return false;
+    if (run.kind === 'power' && !showPower) return false;
+    if (mode === 'stage_setup' && run.kind === 'power') return false;
+    if (mode === 'power_backbone' && run.kind === 'signal') {
+      const fromNode = run.fromEndpoint.kind === 'node' ? nodesById.get(run.fromEndpoint.id) : null;
+      const toNode = nodesById.get(run.toEndpoint.id);
+      return (
+        Boolean(run.linkedDeviceId) || (fromNode?.kind === 'device' && toNode?.kind === 'device')
+      );
+    }
+    return true;
+  });
+
   // Seed occupied bounding boxes with stage nodes & venue power drops so cable labels avoid them
   const occupied: SvgLabelBox[] = [];
-  if (showStage) {
-    for (const node of effective.nodes) {
-      const cx = sx(node.xFt);
-      const cy = sy(node.yFt);
-      const nw = Math.max(30, node.widthFt * scale, node.label.length * 6.5 + 18);
-      const nh = Math.max(22, node.depthFt * scale);
+  for (const node of visibleNodes) {
+    const cx = sx(node.xFt);
+    const cy = sy(node.yFt);
+    if (isCompactStageNode(node)) {
+      const pillW = Math.round(node.label.length * 5.6 + 10);
+      occupied.push({ x: cx - Math.max(14, pillW / 2), y: cy - 13, w: Math.max(28, pillW), h: 40 });
+    } else {
+      const nw = Math.max(32, node.widthFt * scale);
+      const nh = Math.max(24, node.depthFt * scale);
       occupied.push({
         x: cx - nw / 2,
         y: cy - nh / 2,
@@ -201,16 +259,31 @@ export function renderStagePlotSvg(
   const circuitByDropId = new Map((options.circuits ?? []).map((c) => [c.powerDropId, c]));
 
   // Cable runs (strokes first, non-overlapping labels collected for top layer)
+  const parallelTotals = new Map<string, number>();
+  for (const run of visibleRuns) {
+    if (run.waypoints.length === 0) {
+      const k = buildParallelRunKey(run);
+      parallelTotals.set(k, (parallelTotals.get(k) ?? 0) + 1);
+    }
+  }
+  const parallelIdx = new Map<string, number>();
   const runLabelSvg: string[] = [];
-  for (const run of effective.cableRuns) {
-    if (run.kind === 'signal' && !showSignal) continue;
-    if (run.kind === 'power' && !showPower) continue;
+  for (const run of visibleRuns) {
     const start = resolveEndpointPosition(run.fromEndpoint, nodesById, dropsById, tapPosByKey);
     const end = resolveEndpointPosition(run.toEndpoint, nodesById, dropsById, tapPosByKey);
     if (!start || !end) continue;
-    const polyPts: StagePointFt[] = [start, ...run.waypoints, end];
+    const rawPts: StagePointFt[] = [start, ...run.waypoints, end];
+    let polyPts: readonly StagePointFt[] = rawPts;
+    if (run.waypoints.length === 0) {
+      const k = buildParallelRunKey(run);
+      const total = parallelTotals.get(k) ?? 1;
+      const idx = parallelIdx.get(k) ?? 0;
+      parallelIdx.set(k, idx + 1);
+      polyPts = offsetParallelPolylineFt(rawPts, idx, total);
+    }
     const pts = polyPts.map((p) => `${sx(p.xFt)},${sy(p.yFt)}`).join(' ');
     const ver = runVerById.get(run.id);
+    const count = getRunCableCount(run);
     const stroke =
       ver?.status === 'error'
         ? '#dc2626'
@@ -220,11 +293,16 @@ export function renderStagePlotSvg(
             ? '#ea580c'
             : '#2563eb';
     const dash = run.kind === 'power' ? ' stroke-dasharray="7 3"' : '';
+    const strokeW = count > 1 ? '4.2' : '2.2';
     lines.push(
-      `<polyline points="${pts}" fill="none" stroke="${stroke}" stroke-width="2.2"${dash} stroke-linecap="round" stroke-linejoin="round" />`,
+      `<polyline points="${pts}" fill="none" stroke="${stroke}" stroke-width="${strokeW}"${dash} stroke-linecap="round" stroke-linejoin="round" />`,
     );
-    const lenLabel = ver ? `${ver.length.roundedUpFt}ft` : '';
-    const text = [run.label, lenLabel].filter(Boolean).join(' · ');
+    if (count > 1) {
+      lines.push(
+        `<polyline points="${pts}" fill="none" stroke="#ffffff" stroke-width="1.2"${dash} stroke-linecap="round" stroke-linejoin="round" />`,
+      );
+    }
+    const text = formatStageCableRunPillLabel(run, ver?.length.roundedUpFt);
     if (text) {
       const pillW = Math.round(text.length * 5.6 + 12);
       const pillH = 15;
@@ -293,36 +371,78 @@ export function renderStagePlotSvg(
     }
   }
 
-  // Stage Nodes
-  if (showStage) {
-    for (const node of effective.nodes) {
-      const cx = sx(node.xFt);
-      const cy = sy(node.yFt);
-      const nw = Math.max(30, node.widthFt * scale, node.label.length * 6.5 + 18);
-      const nh = Math.max(22, node.depthFt * scale);
-      const fill = node.color || nodeFill(node.kind);
-      const stroke = nodeStroke(node.kind);
-      const dash = node.origin === 'inherited_base' ? ' stroke-dasharray="4 2"' : '';
-      lines.push(`<g transform="translate(${cx},${cy}) rotate(${node.rotationDeg})">`);
+  // Stage Nodes (sorted by elevation so taller items paint on top)
+  const sortedNodes = [...visibleNodes].sort((a, b) => a.elevationFt - b.elevationFt);
+  for (const node of sortedNodes) {
+    const cx = sx(node.xFt);
+    const cy = sy(node.yFt);
+    const fill = node.color || nodeFill(node.kind);
+    const stroke = nodeStroke(node.kind);
+    const dash = node.origin === 'inherited_base' ? ' stroke-dasharray="4 2"' : '';
+    const elevSuffix = node.elevationFt > 0 ? ` ↑${node.elevationFt}ft` : '';
+    const rotAttr = node.rotationDeg ? ` transform="rotate(${node.rotationDeg})"` : '';
+    lines.push(`<g transform="translate(${cx},${cy})">`);
+    if (isCompactStageNode(node)) {
+      const chBadge =
+        node.kind === 'input' && node.inputPatchIds.length > 1
+          ? `×${node.inputPatchIds.length}`
+          : '';
       if (node.kind === 'input') {
         lines.push(
-          `<circle cx="0" cy="0" r="${Math.round(Math.min(nw, nh) / 2)}" fill="${fill}" stroke="${stroke}" stroke-width="2"${dash} />`,
+          `<circle cx="0" cy="0" r="10" fill="${fill}" stroke="${stroke}" stroke-width="2"${dash} />`,
+        );
+        lines.push(
+          `<text x="0" y="3.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="${stroke}">${chBadge || '●'}</text>`,
+        );
+      } else {
+        const glyph = node.kind === 'power_distro' ? '⚡' : '⇄';
+        lines.push(
+          `<rect x="-12" y="-9" width="24" height="18" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="2"${dash}${rotAttr} />`,
+        );
+        lines.push(
+          `<text x="0" y="3.5" text-anchor="middle" font-size="10" font-weight="700" fill="${stroke}">${glyph}</text>`,
+        );
+      }
+      const pillText = `${node.label}${elevSuffix}`;
+      const pillW = Math.round(pillText.length * 5.4 + 10);
+      lines.push(
+        `<rect x="${(-pillW / 2).toFixed(1)}" y="12" width="${pillW}" height="14" rx="3" fill="#ffffff" stroke="${stroke}" stroke-width="0.75" />`,
+      );
+      lines.push(
+        `<text x="0" y="21.5" text-anchor="middle" font-size="8.8" font-weight="700" fill="#0f172a">${esc(pillText)}</text>`,
+      );
+    } else {
+      const nw = Math.max(36, node.widthFt * scale);
+      const nh = Math.max(24, node.depthFt * scale);
+      lines.push(
+        `<rect x="${-nw / 2}" y="${-nh / 2}" width="${nw}" height="${nh}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="2"${dash}${rotAttr} />`,
+      );
+      const labelNeedsPill = node.label.length * 6.2 + 10 > nw;
+      if (labelNeedsPill) {
+        const boxGlyph = node.kind === 'device' ? '⇄' : node.kind === 'speaker' ? '▶' : '◎';
+        lines.push(
+          `<text x="0" y="3.8" text-anchor="middle" font-size="11" font-weight="700" fill="${stroke}">${boxGlyph}</text>`,
+        );
+        const pillText = `${node.label}${elevSuffix}`;
+        const pillW = Math.round(pillText.length * 5.4 + 10);
+        lines.push(
+          `<rect x="${(-pillW / 2).toFixed(1)}" y="${(nh / 2 + 2).toFixed(1)}" width="${pillW}" height="14" rx="3" fill="#ffffff" stroke="${stroke}" stroke-width="0.75" />`,
+        );
+        lines.push(
+          `<text x="0" y="${(nh / 2 + 11.5).toFixed(1)}" text-anchor="middle" font-size="8.8" font-weight="700" fill="#0f172a">${esc(pillText)}</text>`,
         );
       } else {
         lines.push(
-          `<rect x="${-nw / 2}" y="${-nh / 2}" width="${nw}" height="${nh}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="2"${dash} />`,
+          `<text x="0" y="3.5" text-anchor="middle" font-size="10" font-weight="700" fill="#0f172a">${esc(node.label)}</text>`,
         );
+        if (node.elevationFt > 0) {
+          lines.push(
+            `<text x="0" y="${nh / 2 + 11}" text-anchor="middle" font-size="8.5" fill="#475569" stroke="#ffffff" stroke-width="3" paint-order="stroke">↑${node.elevationFt}ft</text>`,
+          );
+        }
       }
-      lines.push(
-        `<text x="0" y="3.5" text-anchor="middle" font-size="10" font-weight="700" fill="#0f172a">${esc(node.label)}</text>`,
-      );
-      if (node.elevationFt > 0) {
-        lines.push(
-          `<text x="0" y="${nh / 2 + 11}" text-anchor="middle" font-size="8.5" fill="#475569" stroke="#ffffff" stroke-width="3" paint-order="stroke">↑${node.elevationFt}ft</text>`,
-        );
-      }
-      lines.push(`</g>`);
     }
+    lines.push(`</g>`);
   }
 
   // Top layer: cable run labels with crisp halos so they are never covered by boxes

@@ -20,7 +20,13 @@ import type {
 } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
+import { formatPatchInputGroupLabel, groupUnplacedPatchInputs } from './sm-stage-plot-auto.js';
 import type { StagePlotSelection } from './sm-stage-plot-canvas.js';
+import {
+  renderCoLocatedSpotSwitcher,
+  renderLinkedInputsField,
+  renderParallelRunsSwitcher,
+} from './sm-stage-plot-spot-helpers.js';
 import { renderDropEditorForm, renderRunEditorForm } from './sm-stage-plot-inspector-forms.js';
 import { renderStageSettingsPanel, type HiddenBaseItemSummary } from './sm-stage-plot-settings.js';
 import { stagePlotStyles } from './sm-stage-plot.css.js';
@@ -82,6 +88,18 @@ export class SmStagePlotInspector extends LitElement {
             </button>
           </div>
         </div>
+        ${
+          this.effective
+            ? renderCoLocatedSpotSwitcher({
+                effective: this.effective,
+                selectedKind: 'node',
+                selectedId: node.id,
+                xFt: node.xFt,
+                yFt: node.yFt,
+                emit: this.emit,
+              })
+            : ''
+        }
         <div class="field-sm">
           <label for="sp-n-label">Label</label>
           <input
@@ -212,6 +230,7 @@ export class SmStagePlotInspector extends LitElement {
         <div class="field-sm">
           <label>Linked Catalog Model</label>
           <sm-model-picker
+            compact
             aria-label="Linked Catalog Model"
             placeholder="— None —"
             .models=${this.models}
@@ -224,6 +243,13 @@ export class SmStagePlotInspector extends LitElement {
               })}
           ></sm-model-picker>
         </div>
+        ${renderLinkedInputsField({
+          node,
+          allPlacedInputIds: new Set(this.effective?.nodes.flatMap((n) => n.inputPatchIds) ?? []),
+          inputPatches: this.inputPatches,
+          canEdit: this.canEdit,
+          emit: this.emit,
+        })}
         ${
           this.canEdit
             ? html`
@@ -253,7 +279,7 @@ export class SmStagePlotInspector extends LitElement {
                     ⚡ Route Power
                   </button>
                   ${
-                    node.origin === 'override_base'
+                    node.origin === 'overridden_base'
                       ? html`<button
                           type="button"
                           class="btn btn-sm"
@@ -268,7 +294,7 @@ export class SmStagePlotInspector extends LitElement {
                     class="btn btn-sm btn-danger-outline"
                     @click=${() => this.emit('sm-delete-item', { kind: 'node', id: node.id })}
                   >
-                    ${isInherited ? 'Hide on Act' : 'Delete'}
+                    ${node.origin === 'act_only' ? 'Delete' : 'Hide on Act'}
                   </button>
                 </div>
               `
@@ -285,9 +311,9 @@ export class SmStagePlotInspector extends LitElement {
     const placedInputIds = new Set(eff.nodes.flatMap((n) => n.inputPatchIds));
     const placedOutputIds = new Set(eff.nodes.flatMap((n) => n.outputPatchIds));
     const unplacedDevs = this.patchDevices.filter((d) => !placedDevIds.has(d.id));
-    const unplacedInputs = this.inputPatches.filter((p) => !placedInputIds.has(p.id));
+    const unplacedInputGroups = groupUnplacedPatchInputs(this.inputPatches, placedInputIds);
     const unplacedOutputs = this.outputPatches.filter((o) => !placedOutputIds.has(o.id));
-    const totalUnplaced = unplacedDevs.length + unplacedInputs.length + unplacedOutputs.length;
+    const totalUnplaced = unplacedDevs.length + unplacedInputGroups.length + unplacedOutputs.length;
 
     return html`
       <div class="inspector-section">
@@ -388,15 +414,15 @@ export class SmStagePlotInspector extends LitElement {
                       </div>
                     `;
                   })}
-                  ${unplacedInputs.map(
-                    (p) => html`
+                  ${unplacedInputGroups.map(
+                    (grp) => html`
                       <div class="tray-item">
-                        <span>Ch ${p.channelNumber}: ${p.sourceName}</span>
+                        <span>${formatPatchInputGroupLabel(grp)}</span>
                         <button
                           type="button"
                           class="btn btn-sm"
                           ?disabled=${!this.canEdit}
-                          @click=${() => this.emit('sm-place-patch-input', p)}
+                          @click=${() => this.emit('sm-place-patch-input', grp)}
                         >
                           Place
                         </button>
@@ -443,12 +469,10 @@ export class SmStagePlotInspector extends LitElement {
     if (!eff) return html``;
 
     const sel = this.selection;
-    const selectedNode =
-      sel?.kind === 'node' ? (eff.nodes.find((n) => n.id === sel.id) ?? null) : null;
+    const selectedNode = sel?.kind === 'node' ? eff.nodes.find((n) => n.id === sel.id) : null;
     const selectedDrop =
-      sel?.kind === 'power_drop' ? (eff.powerDrops.find((d) => d.id === sel.id) ?? null) : null;
-    const selectedRun =
-      sel?.kind === 'run' ? (eff.cableRuns.find((r) => r.id === sel.id) ?? null) : null;
+      sel?.kind === 'power_drop' ? eff.powerDrops.find((d) => d.id === sel.id) : null;
+    const selectedRun = sel?.kind === 'run' ? eff.cableRuns.find((r) => r.id === sel.id) : null;
 
     return html`
       <aside class="inspector" aria-label="Stage Plot Inspector">
@@ -456,21 +480,34 @@ export class SmStagePlotInspector extends LitElement {
           selectedNode
             ? this.renderNodeEditor(selectedNode)
             : selectedDrop
-              ? renderDropEditorForm({
-                  drop: selectedDrop,
-                  connectorTypes: this.connectorTypes,
-                  canEdit: this.canEdit,
-                  emit: this.emit,
-                })
-              : selectedRun
-                ? renderRunEditorForm({
-                    run: selectedRun,
-                    verification: this.runVerifications.find((v) => v.runId === selectedRun.id),
-                    models: this.models,
-                    inputPatches: this.inputPatches,
+              ? html`
+                  ${renderCoLocatedSpotSwitcher({
+                    effective: eff,
+                    selectedKind: 'power_drop',
+                    selectedId: selectedDrop.id,
+                    xFt: selectedDrop.xFt,
+                    yFt: selectedDrop.yFt,
+                    emit: this.emit,
+                  })}
+                  ${renderDropEditorForm({
+                    drop: selectedDrop,
+                    connectorTypes: this.connectorTypes,
                     canEdit: this.canEdit,
                     emit: this.emit,
-                  })
+                  })}
+                `
+              : selectedRun
+                ? html`
+                    ${renderParallelRunsSwitcher({ effective: eff, selectedRun, emit: this.emit })}
+                    ${renderRunEditorForm({
+                      run: selectedRun,
+                      verification: this.runVerifications.find((v) => v.runId === selectedRun.id),
+                      models: this.models,
+                      inputPatches: this.inputPatches,
+                      canEdit: this.canEdit,
+                      emit: this.emit,
+                    })}
+                  `
                 : this.renderPalette()
         }
       </aside>

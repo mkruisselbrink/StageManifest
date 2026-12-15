@@ -42,9 +42,9 @@ export function formatPatchStandDisplay(
     if (host) {
       const hostName = host.patch.sourceName.trim() ? ` (${host.patch.sourceName.trim()})` : '';
       const suffix = host.isActive ? '' : ' · Unused';
-      return `↳ Shared w/ Ch ${host.patch.channelNumber}${hostName}${suffix}`;
+      return `↳\u00a0Shared\u00a0w/ Ch ${host.patch.channelNumber}${hostName}${suffix}`;
     }
-    return '↳ Shared stand (unresolved)';
+    return '↳\u00a0Shared stand (unresolved)';
   }
   if (patch.standType === 'none') {
     return patch.standNote.trim() ? `Handheld · ${patch.standNote.trim()}` : 'Handheld';

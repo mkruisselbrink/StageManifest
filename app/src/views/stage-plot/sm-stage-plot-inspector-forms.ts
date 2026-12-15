@@ -3,20 +3,24 @@
 
 /** Pure Lit render helpers for Venue Power Drop and Cable Run inspector forms. */
 
-import type {
-  ConnectorTypeRecord,
-  EventInputPatch,
-  ItemModel,
-  StageCableCordOwner,
-  StageCableRun,
-  StagePlotCableRunVerification,
-  StagePowerDrop,
+import {
+  getRunCableCount,
+  getRunLinkedInputIds,
+  type ConnectorTypeRecord,
+  type EffectiveStageItemOrigin,
+  type EventInputPatch,
+  type ItemModel,
+  type StageCableCordOwner,
+  type StageCableRun,
+  type StagePlotCableRunVerification,
+  type StagePowerDrop,
 } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
+import { renderRunPatchSyncField } from './sm-stage-plot-spot-helpers.js';
 
 /** Renders the Venue Power Drop inspector section. */
 export function renderDropEditorForm(props: {
-  readonly drop: StagePowerDrop & { readonly origin: string };
+  readonly drop: StagePowerDrop & { readonly origin: EffectiveStageItemOrigin };
   readonly connectorTypes: readonly ConnectorTypeRecord[];
   readonly canEdit: boolean;
   readonly emit: (name: string, detail?: unknown) => void;
@@ -149,7 +153,7 @@ export function renderDropEditorForm(props: {
       ${
         canEdit
           ? html`
-              <div style="display:flex;gap:0.4rem;margin-top:0.2rem">
+              <div style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-top:0.2rem">
                 <button
                   type="button"
                   class="btn btn-sm btn-primary"
@@ -162,12 +166,23 @@ export function renderDropEditorForm(props: {
                 >
                   ⚡ Route Power From Drop
                 </button>
+                ${
+                  drop.origin === 'overridden_base'
+                    ? html`<button
+                        type="button"
+                        class="btn btn-sm"
+                        @click=${() => emit('sm-revert-item', { kind: 'power_drop', id: drop.id })}
+                      >
+                        Revert to Base
+                      </button>`
+                    : ''
+                }
                 <button
                   type="button"
                   class="btn btn-sm btn-danger-outline"
                   @click=${() => emit('sm-delete-item', { kind: 'power_drop', id: drop.id })}
                 >
-                  Delete
+                  ${drop.origin === 'act_only' ? 'Delete' : 'Hide on Act'}
                 </button>
               </div>
             `
@@ -269,18 +284,41 @@ export function renderRunEditorForm(props: {
             `
           : ''
       }
-      <div class="field-sm">
-        <label for="sp-r-label">Run Label</label>
-        <input
-          id="sp-r-label"
-          ?disabled=${dis}
-          .value=${run.label}
-          @input=${(e: Event) =>
-            emit('sm-update-run', {
-              id: run.id,
-              patch: { label: (e.target as HTMLInputElement).value },
-            })}
-        />
+      <div class="field-row" style="grid-template-columns:minmax(0,1fr) 5.5rem">
+        <div class="field-sm">
+          <label for="sp-r-label">Run Label</label>
+          <input
+            id="sp-r-label"
+            ?disabled=${dis}
+            .value=${run.label}
+            @input=${(e: Event) =>
+              emit('sm-update-run', {
+                id: run.id,
+                patch: { label: (e.target as HTMLInputElement).value },
+              })}
+          />
+        </div>
+        <div class="field-sm">
+          <label for="sp-r-qty">Bundle Qty</label>
+          <input
+            id="sp-r-qty"
+            type="number"
+            min=${Math.max(1, getRunLinkedInputIds(run).length)}
+            max="64"
+            class="tabular"
+            title="Number of physical cables bundled along this route"
+            ?disabled=${dis}
+            .value=${String(getRunCableCount(run))}
+            @input=${(e: Event) => {
+              const minQty = Math.max(1, getRunLinkedInputIds(run).length);
+              const val = Math.max(
+                minQty,
+                Math.min(64, Math.floor(Number((e.target as HTMLInputElement).value) || 1)),
+              );
+              emit('sm-update-run', { id: run.id, patch: { quantity: val } });
+            }}
+          />
+        </div>
       </div>
       <div class="field-row">
         <div class="field-sm">
@@ -362,6 +400,7 @@ export function renderRunEditorForm(props: {
       <div class="field-sm">
         <label>Preferred Cable / Stringer Model</label>
         <sm-model-picker
+          compact
           aria-label="Preferred Cable / Stringer Model"
           placeholder="Auto-match shortest sufficient"
           .models=${cables}
@@ -374,33 +413,7 @@ export function renderRunEditorForm(props: {
             })}
         ></sm-model-picker>
       </div>
-      ${
-        run.kind === 'signal'
-          ? html`
-              <div class="field-sm">
-                <label for="sp-r-patch">Sync Length to Patch Row</label>
-                <select
-                  id="sp-r-patch"
-                  ?disabled=${dis}
-                  .value=${run.linkedInputPatchId ?? ''}
-                  @change=${(e: Event) =>
-                    emit('sm-update-run', {
-                      id: run.id,
-                      patch: { linkedInputPatchId: (e.target as HTMLSelectElement).value || null },
-                    })}
-                >
-                  <option value="">— Not linked —</option>
-                  ${inputPatches.map(
-                    (p) =>
-                      html`<option value=${p.id} ?selected=${p.id === run.linkedInputPatchId}>
-                        Ch ${p.channelNumber}: ${p.sourceName}
-                      </option>`,
-                  )}
-                </select>
-              </div>
-            `
-          : ''
-      }
+      ${renderRunPatchSyncField({ run, inputPatches, disabled: dis, emit })}
       ${
         canEdit
           ? html`
@@ -408,6 +421,17 @@ export function renderRunEditorForm(props: {
                 Tip: Double-click cable on canvas to add a bend; Shift+click a handle to remove.
               </div>
               <div style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-top:0.2rem">
+                ${
+                  getRunCableCount(run) > 1
+                    ? html`<button
+                        type="button"
+                        class="btn btn-sm"
+                        @click=${() => emit('sm-split-run', { id: run.id })}
+                      >
+                        Split into ${getRunCableCount(run)} Runs
+                      </button>`
+                    : ''
+                }
                 ${
                   run.waypoints.length > 0
                     ? html`<button
@@ -420,7 +444,8 @@ export function renderRunEditorForm(props: {
                     : ''
                 }
                 ${
-                  (run as StageCableRun & { origin?: string }).origin === 'override_base'
+                  (run as StageCableRun & { origin?: EffectiveStageItemOrigin }).origin ===
+                  'overridden_base'
                     ? html`<button
                         type="button"
                         class="btn btn-sm"
@@ -435,7 +460,13 @@ export function renderRunEditorForm(props: {
                   class="btn btn-sm btn-danger-outline"
                   @click=${() => emit('sm-delete-item', { kind: 'run', id: run.id })}
                 >
-                  Delete Run
+                  ${
+                    (run as StageCableRun & { origin?: EffectiveStageItemOrigin }).origin &&
+                    (run as StageCableRun & { origin?: EffectiveStageItemOrigin }).origin !==
+                      'act_only'
+                      ? 'Hide on Act'
+                      : 'Delete Run'
+                  }
                 </button>
               </div>
             `

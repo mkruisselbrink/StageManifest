@@ -100,10 +100,24 @@ export function resolveEffectiveStagePlot(
       ? mergeById(effectiveBase.powerDrops.items, ownPlot.powerDrops.items, suppressed)
       : ownPlot.powerDrops.items.map((d) => ({ ...d, origin: 'act_only' as const }));
 
-  const cableRuns: readonly (StageCableRun & { readonly origin: EffectiveStageItemOrigin })[] =
+  const rawCableRuns: readonly (StageCableRun & { readonly origin: EffectiveStageItemOrigin })[] =
     effectiveBase
       ? mergeById(effectiveBase.cableRuns.items, ownPlot.cableRuns.items, suppressed)
       : ownPlot.cableRuns.items.map((r) => ({ ...r, origin: 'act_only' as const }));
+
+  // Exclude runs whose start or end endpoint was suppressed/hidden on this act
+  const nodeIds = new Set(nodes.map((n) => n.id));
+  const dropIds = new Set(powerDrops.map((d) => d.id));
+  const pass1Runs = rawCableRuns.filter((r) => {
+    if (!nodeIds.has(r.toEndpoint.id)) return false;
+    if (r.fromEndpoint.kind === 'node') return nodeIds.has(r.fromEndpoint.id);
+    if (r.fromEndpoint.kind === 'power_drop') return dropIds.has(r.fromEndpoint.id);
+    return true;
+  });
+  const survivingRunIds = new Set(pass1Runs.map((r) => r.id));
+  const cableRuns = pass1Runs.filter(
+    (r) => r.fromEndpoint.kind !== 'run_tap' || survivingRunIds.has(r.fromEndpoint.runId),
+  );
 
   const mergedPlot: EventStagePlot = effectiveBase
     ? {

@@ -317,7 +317,7 @@ function seedStagePlotFixtures(db: DatabaseAdapter): void {
       {
         id: 'run-mains-sig',
         kind: 'signal',
-        label: 'Mains L XLR',
+        label: 'Mains L/R XLR',
         fromEndpoint: { kind: 'node', id: 'sp-mains-tree' },
         toEndpoint: { kind: 'node', id: 'sp-dx168' },
         waypoints: [],
@@ -326,7 +326,9 @@ function seedStagePlotFixtures(db: DatabaseAdapter): void {
         slackFt: 2,
         signalType: 'audio-analog-mic-line',
         cableModelId: null,
-        linkedInputPatchId: null,
+        linkedInputPatchId: mainsInputs[0]?.id ?? null,
+        linkedInputPatchIds: mainsInputs.map((i) => i.id),
+        quantity: 2,
         linkedOutputPatchId: null,
         linkedDeviceId: null,
         cordOwner: 'ours',
@@ -448,8 +450,8 @@ function seedStagePlotFixtures(db: DatabaseAdapter): void {
 
   db.run(
     `INSERT OR REPLACE INTO event_stage_plots
-     (id, event_id, act_id, width_ft, depth_ft, foh_depth_ft, display_unit, grid_size_ft, underlay_attachment_id, underlay_config_json, nodes_json, power_drops_json, cable_runs_json, suppressed_base_ids_json, notes, created_at, updated_at)
-     VALUES ('sp-fest-base', 'evt-fest', ?, 32, 20, 14, 'ft', 2, NULL, NULL, ?, ?, ?, '[]', 'Shared Festival Base house PA & AC drops', ?, ?)`,
+     (id, event_id, act_id, width_ft, depth_ft, foh_depth_ft, left_wing_ft, right_wing_ft, backstage_depth_ft, display_unit, grid_size_ft, underlay_attachment_id, underlay_config_json, nodes_json, power_drops_json, cable_runs_json, suppressed_base_ids_json, notes, created_at, updated_at)
+     VALUES ('sp-fest-base', 'evt-fest', ?, 32, 20, 14, 6, 4, 4, 'ft', 2, NULL, NULL, ?, ?, ?, '[]', 'Shared Festival Base house PA & AC drops', ?, ?)`,
     targetActId,
     JSON.stringify(nodes),
     JSON.stringify(drops),
@@ -492,9 +494,13 @@ export async function runStagePlotJourneys(c: CujRunnerContext): Promise<void> {
   // Click a signal run to verify the 3D verticality length breakdown & human-readable match in the inspector
   await spTab
     .locator('sm-stage-plot-canvas')
-    .getByText(/Mains L XLR/)
+    .getByText(/2× Mains L\/R XLR/)
     .click();
   await expect(spTab.locator('sm-stage-plot-inspector').getByText(/Total: \d+ ft/)).toBeVisible();
+  await expect(spTab.locator('sm-stage-plot-inspector').getByLabel('Bundle Qty')).toHaveValue('2');
+  await expect(
+    spTab.locator('sm-stage-plot-inspector').getByRole('button', { name: 'Split into 2 Runs' }),
+  ).toBeVisible();
   await expect(spTab.locator('sm-stage-plot-inspector').getByText(/Too short/)).toBeVisible();
   await snapFull('cuj14-stage-plot-run-inspector');
 
@@ -536,15 +542,17 @@ export async function runStagePlotJourneys(c: CujRunnerContext): Promise<void> {
       .first();
     if (await placeBtn.isVisible()) {
       await placeBtn.click();
-      await spTab.getByRole('button', { name: 'Save Stage Plot' }).click();
-      await expect(page.getByText('Stage plot saved')).toBeVisible();
+      // Verify debounced auto-save settles cleanly to ✓ Saved without clicking Save
+      await expect(spTab.getByText('✓ Saved')).toBeVisible({ timeout: 5000 });
     }
     await actSelect.selectOption(baseActOpt.value);
   }
 
-  // Open Advancing Packet print modal, capture modal, then capture US Letter Portrait @media print preview
+  // Open Advancing Packet print modal, verify split plots, capture modal & US Letter Portrait print preview
   await page.getByRole('button', { name: 'Advancing Packet', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Print Advancing Packet' })).toBeVisible();
+  await expect(page.getByText('Stage & Mic Setup Plot (vector SVG)')).toBeVisible();
+  await expect(page.getByText('Power & Signal Backbone Plot (vector SVG)')).toBeVisible();
   await snap('cuj14-advancing-modal');
   await page.evaluate(() => {
     window.print = () => {};
@@ -552,7 +560,10 @@ export async function runStagePlotJourneys(c: CujRunnerContext): Promise<void> {
   await page.getByRole('button', { name: 'Print Packet' }).click();
   await page.setViewportSize({ width: 730, height: 1056 });
   await page.emulateMedia({ media: 'print' });
-  await expect(page.locator('sm-event-advancing-packet[active]')).toBeVisible();
+  const advPacket = page.locator('sm-event-advancing-packet[active]');
+  await expect(advPacket).toBeVisible();
+  await expect(advPacket.getByRole('heading', { name: /Stage & Mic Setup Plot/ })).toBeVisible();
+  await expect(advPacket.getByRole('heading', { name: /Power & Signal Backbone/ })).toBeVisible();
   await snapFull('cuj14-advancing-print');
   await page.emulateMedia({ media: 'screen' });
   await page.setViewportSize({ width: 1440, height: 900 });

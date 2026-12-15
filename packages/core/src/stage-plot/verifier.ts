@@ -16,7 +16,11 @@ import {
 import type { ConnectorTypeRecord } from '../interconnect/types.js';
 import type { EventAct } from '../patch/types.js';
 import type { ItemModel } from '../types/catalog.js';
-import { computeCableRunLengthBreakdown, resolveEndpointPosition } from './geometry.js';
+import {
+  computeCableRunLengthBreakdown,
+  getRunCableCount,
+  resolveEndpointPosition,
+} from './geometry.js';
 import { resolveEffectiveStagePlot } from './inheritance.js';
 import { extractModelPowerProfile, verifyStagePlotPower } from './power-verifier.js';
 import type {
@@ -133,26 +137,17 @@ export function verifyEventStagePlots(
     for (const run of effective.cableRuns) {
       const startPos = resolveEndpointPosition(run.fromEndpoint, nodesById, dropsById, tapPosByKey);
       const endPos = resolveEndpointPosition(run.toEndpoint, nodesById, dropsById, tapPosByKey);
-      const breakdown =
-        startPos && endPos
-          ? computeCableRunLengthBreakdown({
-              startPoint: startPos,
-              endPoint: endPos,
-              waypoints: run.waypoints,
-              startElevationFt: startPos.elevationFt,
-              endElevationFt: endPos.elevationFt,
-              verticalExtraFt: run.verticalExtraFt,
-              slackPercent: run.slackPercent,
-              slackFt: run.slackFt,
-            })
-          : {
-              horizontalFt: 0,
-              verticalEndpointFt: 0,
-              verticalExtraFt: 0,
-              slackFt: 0,
-              totalFt: 0,
-              roundedUpFt: 1,
-            };
+      if (!startPos || !endPos) continue;
+      const breakdown = computeCableRunLengthBreakdown({
+        startPoint: startPos,
+        endPoint: endPos,
+        waypoints: run.waypoints,
+        startElevationFt: startPos.elevationFt,
+        endElevationFt: endPos.elevationFt,
+        verticalExtraFt: run.verticalExtraFt,
+        slackPercent: run.slackPercent,
+        slackFt: run.slackFt,
+      });
       breakdownsByRunId.set(run.id, breakdown);
 
       if (run.kind === 'power') supersededKinds.add('power-ac');
@@ -160,16 +155,19 @@ export function verifyEventStagePlots(
       const hasBuiltInCord = powerRes.builtInCordLengthByRunId.has(run.id);
       if (run.cordOwner === 'ours' && !hasBuiltInCord) {
         const ep = inferRunEndpointConnectors(run, nodesById, dropsById, modelsById);
-        demands.push({
-          id: run.id,
-          label: run.label || `${run.kind} run`,
-          signalType:
-            run.signalType || (run.kind === 'power' ? 'power-ac' : 'audio-analog-mic-line'),
-          requiredLengthFt: breakdown.roundedUpFt,
-          sourceConnectorType: ep.src,
-          destinationConnectorType: ep.dst,
-          preferredModelId: run.cableModelId,
-        });
+        const count = getRunCableCount(run);
+        for (let slot = 0; slot < count; slot += 1) {
+          demands.push({
+            id: slot === 0 ? run.id : `${run.id}__${slot}`,
+            label: run.label || `${run.kind} run`,
+            signalType:
+              run.signalType || (run.kind === 'power' ? 'power-ac' : 'audio-analog-mic-line'),
+            requiredLengthFt: breakdown.roundedUpFt,
+            sourceConnectorType: ep.src,
+            destinationConnectorType: ep.dst,
+            preferredModelId: run.cableModelId,
+          });
+        }
       }
     }
 
@@ -177,8 +175,21 @@ export function verifyEventStagePlots(
     const matchByRunId = new Map(matches.map((m) => [m.runId, m]));
 
     for (const run of effective.cableRuns) {
-      const breakdown = breakdownsByRunId.get(run.id)!;
-      const match = matchByRunId.get(run.id) ?? null;
+      const breakdown = breakdownsByRunId.get(run.id);
+      if (!breakdown) continue;
+      const count = getRunCableCount(run);
+      const slotMatches = Array.from({ length: count }, (_, idx) =>
+        matchByRunId.get(idx === 0 ? run.id : `${run.id}__${idx}`),
+      ).filter((m): m is NonNullable<typeof m> => Boolean(m));
+      const match =
+        slotMatches.find((m) => m.status === 'missing') ??
+        slotMatches.find((m) => m.status === 'too_short') ??
+        slotMatches.find((m) => m.status === 'oversized_warning' || m.connectorWarning) ??
+        slotMatches[0] ??
+        null;
+      const missingCount = slotMatches.filter((m) => m.status === 'missing').length;
+      const shortCount = slotMatches.filter((m) => m.status === 'too_short').length;
+      const countTag = count > 1 ? `${count}× ` : '';
       const builtInLen = powerRes.builtInCordLengthByRunId.get(run.id) ?? null;
       const connIssue = powerRes.connectorIssueByRunId.get(run.id) ?? null;
       const taps = powerRes.tapsByRunId.get(run.id) ?? [];
@@ -193,24 +204,29 @@ export function verifyEventStagePlots(
           if (run.kind === 'power') supersededShortfalls.add('power-ac');
           const sigLabel =
             DEFAULT_SIGNAL_TYPES.find((s) => s.id === run.signalType)?.label ?? run.signalType;
+          const detail =
+            count > 1
+              ? `${missingCount} of ${count} cables missing from event pack.`
+              : 'no matching cable in event pack.';
           issues.push({
             code: 'cable_missing',
             severity: 'error',
             actId: act.id,
             actName: act.name,
             runId: run.id,
-            message: `${run.label || 'Cable run'} needs ${breakdown.roundedUpFt} ft (${sigLabel}) — no matching cable in event pack.`,
+            message: `${countTag}${run.label || 'Cable run'} needs ${countTag}${breakdown.roundedUpFt} ft (${sigLabel}) — ${detail}`,
           });
         } else if (match.status === 'too_short') {
           status = 'error';
           if (run.kind === 'power') supersededShortfalls.add('power-ac');
+          const detail = count > 1 ? ` (${shortCount} of ${count} too short)` : '';
           issues.push({
             code: 'cable_too_short',
             severity: 'error',
             actId: act.id,
             actName: act.name,
             runId: run.id,
-            message: `${run.label || 'Cable run'} needs ${breakdown.roundedUpFt} ft, longest available is ${match.longestAvailableFt ?? 0} ft.`,
+            message: `${countTag}${run.label || 'Cable run'} needs ${breakdown.roundedUpFt} ft, longest available is ${match.longestAvailableFt ?? 0} ft${detail}.`,
           });
         } else if (match.status === 'oversized_warning' || match.connectorWarning) {
           status = 'warning';
@@ -221,7 +237,7 @@ export function verifyEventStagePlots(
               actId: act.id,
               actName: act.name,
               runId: run.id,
-              message: `${run.label || 'Cable run'} (${breakdown.roundedUpFt} ft) matched to oversized ${match.allocatedLengthFt} ft cable.`,
+              message: `${countTag}${run.label || 'Cable run'} (${breakdown.roundedUpFt} ft) matched to oversized ${match.allocatedLengthFt} ft cable.`,
             });
           }
         }

@@ -4,6 +4,10 @@
 /** Pure SVG render helpers for routed signal/power polylines, top-layer pill labels, and sibling keyboard-accessible stringer taps. */
 
 import {
+  buildParallelRunKey,
+  formatStageCableRunPillLabel,
+  getRunCableCount,
+  offsetParallelPolylineFt,
   placeNonOverlappingCableLabel,
   resolveEndpointPosition,
   type StageCableRun,
@@ -14,6 +18,7 @@ import {
   type SvgLabelBox,
 } from '@stagemanifest/core';
 import { svg, type SVGTemplateResult } from 'lit';
+import { repeat } from 'lit/directives/repeat.js';
 import type { StagePlotSelection } from './sm-stage-plot-canvas.js';
 
 /** Props shared by cable run stroke & label renderers. */
@@ -29,17 +34,13 @@ export interface CanvasCableRunsProps {
   readonly canEdit: boolean;
   readonly sx: (xFt: number) => number;
   readonly sy: (yFt: number) => number;
-  readonly onSelectRun: (runId: string) => void;
+  readonly onSelectRun: (runId: string, e?: MouseEvent, polyPts?: readonly StagePointFt[]) => void;
   readonly onStartTapRoute: (runId: string, tapIndex: number, label: string) => void;
-  readonly onInsertWaypoint?: (
-    runId: string,
-    e: MouseEvent,
-    polyPts: readonly StagePointFt[],
-  ) => void;
   readonly onPointerDownWaypoint?: (e: PointerEvent, runId: string, index: number) => void;
+  readonly onPointerEndWaypoint?: () => void;
   readonly onRemoveWaypoint?: (runId: string, index: number) => void;
   readonly occupiedBoxes?: readonly SvgLabelBox[];
-  readonly filterMode?: 'unselected' | 'selected' | 'all';
+  readonly filterMode?: 'unselected' | 'selected' | 'selected_handles' | 'all';
 }
 
 function runStrokeColor(
@@ -49,6 +50,28 @@ function runStrokeColor(
   if (ver?.status === 'error') return 'light-dark(#dc2626, #f87171)';
   if (ver?.status === 'warning') return 'light-dark(#d97706, #fbbf24)';
   return run.kind === 'power' ? 'light-dark(#ea580c, #fb923c)' : 'light-dark(#2563eb, #60a5fa)';
+}
+
+function buildParallelSlotMap(
+  runs: readonly StageCableRun[],
+  showSignal: boolean,
+  showPower: boolean,
+): ReadonlyMap<string, { readonly index: number; readonly total: number }> {
+  const groups = new Map<string, string[]>();
+  for (const run of runs) {
+    if (run.kind === 'signal' && !showSignal) continue;
+    if (run.kind === 'power' && !showPower) continue;
+    if (run.waypoints.length > 0) continue;
+    const key = buildParallelRunKey(run);
+    const list = groups.get(key) ?? [];
+    list.push(run.id);
+    groups.set(key, list);
+  }
+  const map = new Map<string, { index: number; total: number }>();
+  for (const ids of groups.values()) {
+    ids.forEach((id, index) => map.set(id, { index, total: ids.length }));
+  }
+  return map;
 }
 
 /** Renders routed signal & AC power polyline strokes + sibling keyboard-accessible stringer tap dots. */
@@ -72,6 +95,7 @@ export function renderCanvasCableRunStrokes(
   } = props;
 
   const elements: (SVGTemplateResult | string)[] = [];
+  const parallelSlots = buildParallelSlotMap(runs, showSignal, showPower);
 
   const mode = props.filterMode ?? 'all';
   for (const run of runs) {
@@ -79,60 +103,75 @@ export function renderCanvasCableRunStrokes(
     if (run.kind === 'power' && !showPower) continue;
     const isSelected = selection?.kind === 'run' && selection.id === run.id;
     if (mode === 'unselected' && isSelected) continue;
-    if (mode === 'selected' && !isSelected) continue;
+    if ((mode === 'selected' || mode === 'selected_handles') && !isSelected) continue;
     const start = resolveEndpointPosition(run.fromEndpoint, nodesById, dropsById, tapPosByKey);
     const end = resolveEndpointPosition(run.toEndpoint, nodesById, dropsById, tapPosByKey);
     if (!start || !end) continue;
-    const polyPts: StagePointFt[] = [start, ...run.waypoints, end];
+    const rawPts: StagePointFt[] = [start, ...run.waypoints, end];
+    const slot = parallelSlots.get(run.id);
+    const polyPts =
+      slot && slot.total > 1 ? offsetParallelPolylineFt(rawPts, slot.index, slot.total) : rawPts;
     const pts = polyPts.map((p) => `${sx(p.xFt)},${sy(p.yFt)}`).join(' ');
     const ver = verByRunId.get(run.id);
+    const count = getRunCableCount(run);
     const stroke = runStrokeColor(run, ver);
     const lenTag = ver ? ` (${ver.length.roundedUpFt} ft)` : '';
     const kindText = run.kind === 'power' ? 'AC power run' : 'Signal run';
+    const baseW = count > 1 ? (isSelected ? 5 : 4.2) : isSelected ? 3.2 : 2.2;
 
-    elements.push(svg`
-      <g
-        class="stage-interactive"
-        style="cursor:pointer"
-        tabindex="0"
-        role="button"
-        aria-label="${run.label || kindText}${lenTag}"
-        @click=${(e: MouseEvent) => {
-          e.stopPropagation();
-          onSelectRun(run.id);
-        }}
-        @dblclick=${(e: MouseEvent) => {
-          if (!props.canEdit || !props.onInsertWaypoint) return;
-          e.stopPropagation();
-          props.onInsertWaypoint(run.id, e, polyPts);
-        }}
-        @keydown=${(e: KeyboardEvent) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onSelectRun(run.id);
+    if (mode !== 'selected_handles') {
+      elements.push(svg`
+        <g
+          class="stage-interactive"
+          style="cursor:pointer"
+          tabindex="0"
+          role="button"
+          aria-label="${formatStageCableRunPillLabel(run, ver?.length.roundedUpFt) || `${kindText}${lenTag}`}"
+          @click=${(e: MouseEvent) => {
+            e.stopPropagation();
+            onSelectRun(run.id, e, rawPts);
+          }}
+          @keydown=${(e: KeyboardEvent) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onSelectRun(run.id);
+            }
+          }}
+        >
+          <polyline points=${pts} fill="none" stroke="transparent" stroke-width="14" />
+          ${
+            isSelected
+              ? svg`<polyline points=${pts} fill="none" stroke="light-dark(#2563eb, #60a5fa)" stroke-width=${count > 1 ? 10 : 8} stroke-opacity="0.32" stroke-linecap="round" stroke-linejoin="round" />`
+              : ''
           }
-        }}
-      >
-        <polyline points=${pts} fill="none" stroke="transparent" stroke-width="14" />
-        ${
-          isSelected
-            ? svg`<polyline points=${pts} fill="none" stroke="light-dark(#2563eb, #60a5fa)" stroke-width="8" stroke-opacity="0.32" stroke-linecap="round" stroke-linejoin="round" />`
-            : ''
-        }
-        <polyline
-          points=${pts}
-          fill="none"
-          stroke=${stroke}
-          stroke-width=${isSelected ? 3.2 : 2.2}
-          stroke-dasharray=${run.kind === 'power' ? '7 3' : ''}
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        />
-      </g>
-    `);
+          <polyline
+            points=${pts}
+            fill="none"
+            stroke=${stroke}
+            stroke-width=${baseW}
+            stroke-dasharray=${run.kind === 'power' ? '7 3' : ''}
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          ${
+            count > 1
+              ? svg`<polyline
+                  points=${pts}
+                  fill="none"
+                  stroke="light-dark(#ffffff, #0f172a)"
+                  stroke-width="1.2"
+                  stroke-dasharray=${run.kind === 'power' ? '7 3' : ''}
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />`
+              : ''
+          }
+        </g>
+      `);
+    }
 
-    // Render draggable waypoint handles for the selected cable run
-    if (isSelected && canEdit) {
+    // Render draggable waypoint handles on top layer (or in 'all' mode)
+    if (isSelected && canEdit && (mode === 'selected_handles' || mode === 'all')) {
       run.waypoints.forEach((wp, idx) => {
         elements.push(svg`
           <circle
@@ -146,8 +185,9 @@ export function renderCanvasCableRunStrokes(
             style="cursor:grab"
             tabindex="0"
             role="button"
-            aria-label="Waypoint ${idx + 1} — drag to move, Shift+click to remove"
+            aria-label="Waypoint ${idx + 1} — drag to move, Delete or Shift+click to remove"
             @pointerdown=${(e: PointerEvent) => {
+              if (e.button !== 0) return;
               e.stopPropagation();
               if (e.shiftKey) {
                 props.onRemoveWaypoint?.(run.id, idx);
@@ -155,11 +195,21 @@ export function renderCanvasCableRunStrokes(
                 props.onPointerDownWaypoint?.(e, run.id, idx);
               }
             }}
+            @lostpointercapture=${() => props.onPointerEndWaypoint?.()}
+            @keydown=${(e: KeyboardEvent) => {
+              if (e.key === 'Delete' || e.key === 'Backspace') {
+                e.preventDefault();
+                e.stopPropagation();
+                props.onRemoveWaypoint?.(run.id, idx);
+              }
+            }}
             @click=${(e: MouseEvent) => e.stopPropagation()}
           />
         `);
       });
     }
+
+    if (mode === 'selected_handles') continue;
 
     // Render stringer tap buttons as siblings (never nested inside the run button)
     for (const tap of ver?.taps ?? []) {
@@ -204,9 +254,7 @@ export function renderCanvasCableRunStrokes(
 }
 
 /** Renders cable run labels inside crisp rounded pills in a dedicated top SVG layer at the true polyline midpoint. */
-export function renderCanvasCableRunLabels(
-  props: CanvasCableRunsProps,
-): readonly (SVGTemplateResult | string)[] {
+export function renderCanvasCableRunLabels(props: CanvasCableRunsProps): SVGTemplateResult {
   const {
     runs,
     nodesById,
@@ -222,49 +270,50 @@ export function renderCanvasCableRunLabels(
   } = props;
 
   const occupied: SvgLabelBox[] = [...(props.occupiedBoxes ?? [])];
+  const parallelSlots = buildParallelSlotMap(runs, showSignal, showPower);
   const orderedRuns = [...runs].sort((a, b) => {
     const aSel = selection?.kind === 'run' && selection.id === a.id ? 1 : 0;
     const bSel = selection?.kind === 'run' && selection.id === b.id ? 1 : 0;
     return aSel - bSel; // paint selected run pill last so it always appears on top
   });
 
-  return orderedRuns.map((run) => {
-    if (run.kind === 'signal' && !showSignal) return '';
-    if (run.kind === 'power' && !showPower) return '';
-    const start = resolveEndpointPosition(run.fromEndpoint, nodesById, dropsById, tapPosByKey);
-    const end = resolveEndpointPosition(run.toEndpoint, nodesById, dropsById, tapPosByKey);
-    if (!start || !end) return '';
-    const polyPts: StagePointFt[] = [start, ...run.waypoints, end];
-    const ver = verByRunId.get(run.id);
-    const isSelected = selection?.kind === 'run' && selection.id === run.id;
-    const stroke = runStrokeColor(run, ver);
-    const lenTag = ver ? `${ver.length.roundedUpFt}ft` : '';
-    const label = [run.label, lenTag].filter(Boolean).join(' · ');
-    if (!label) return '';
+  return svg`${repeat(
+    orderedRuns,
+    (run) => run.id,
+    (run) => {
+      if (run.kind === 'signal' && !showSignal) return '';
+      if (run.kind === 'power' && !showPower) return '';
+      const start = resolveEndpointPosition(run.fromEndpoint, nodesById, dropsById, tapPosByKey);
+      const end = resolveEndpointPosition(run.toEndpoint, nodesById, dropsById, tapPosByKey);
+      if (!start || !end) return '';
+      const rawPts: StagePointFt[] = [start, ...run.waypoints, end];
+      const slot = parallelSlots.get(run.id);
+      const polyPts =
+        slot && slot.total > 1 ? offsetParallelPolylineFt(rawPts, slot.index, slot.total) : rawPts;
+      const ver = verByRunId.get(run.id);
+      const isSelected = selection?.kind === 'run' && selection.id === run.id;
+      const stroke = runStrokeColor(run, ver);
+      const label = formatStageCableRunPillLabel(run, ver?.length.roundedUpFt);
+      if (!label) return '';
 
-    const pillW = Math.round(label.length * 5.6 + 12);
-    const pillH = 15;
-    const placed = placeNonOverlappingCableLabel({
-      polylineFt: polyPts,
-      pillWidthPx: pillW,
-      pillHeightPx: pillH,
-      sx,
-      sy,
-      occupied,
-    });
-    occupied.push(placed.box);
+      const pillW = Math.round(label.length * 5.6 + 12);
+      const pillH = 15;
+      const placed = placeNonOverlappingCableLabel({
+        polylineFt: polyPts,
+        pillWidthPx: pillW,
+        pillHeightPx: pillH,
+        sx,
+        sy,
+        occupied,
+      });
+      occupied.push(placed.box);
 
-    return svg`
+      return svg`
       <g
         style="cursor:pointer"
         @click=${(e: MouseEvent) => {
           e.stopPropagation();
-          onSelectRun(run.id);
-        }}
-        @dblclick=${(e: MouseEvent) => {
-          if (!props.canEdit || !props.onInsertWaypoint) return;
-          e.stopPropagation();
-          props.onInsertWaypoint(run.id, e, polyPts);
+          onSelectRun(run.id, e, rawPts);
         }}
       >
         <rect
@@ -289,5 +338,6 @@ export function renderCanvasCableRunLabels(
         </text>
       </g>
     `;
-  });
+    },
+  )}`;
 }

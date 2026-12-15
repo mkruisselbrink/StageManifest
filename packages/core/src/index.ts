@@ -348,15 +348,20 @@ export type {
   StageUnderlayConfig,
 } from './stage-plot/types.js';
 export {
+  buildParallelRunKey,
   computeCableRunLengthBreakdown,
   computePolylineHorizontalFt,
   computeTwoPointUnderlaySize,
   extractWssSpeakerPositions,
   findNearestSegmentIndex,
+  formatStageCableRunPillLabel,
   formatStageDistance,
   ftToM,
+  getRunCableCount,
+  getRunLinkedInputIds,
   interpolatePolylineAtDistance,
   mToFt,
+  offsetParallelPolylineFt,
   placeNonOverlappingCableLabel,
   resolveEndpointPosition,
   suggestNodeElevationFt,
@@ -373,4 +378,8 @@ export {
   type StagePlotPowerVerificationResult,
 } from './stage-plot/power-verifier.js';
 export { verifyEventStagePlots, type VerifyEventStagePlotsInput } from './stage-plot/verifier.js';
-export { renderStagePlotSvg, type RenderStagePlotSvgOptions } from './stage-plot/svg-export.js';
+export {
+  renderStagePlotSvg,
+  type RenderStagePlotSvgOptions,
+  type StagePlotExportMode,
+} from './stage-plot/svg-export.js';

@@ -589,7 +589,9 @@ describe('Festival Base inheritance, stand display & Changeover Matrix', () => {
     expect(formatPatchStandDisplay(baseIn1, rAct1.inputs)).toBe(
       'Extra-Tall / Light Stand · K&M Stereo Bar',
     );
-    expect(formatPatchStandDisplay(baseIn2, rAct1.inputs)).toBe('↳ Shared w/ Ch 1 (Main L)');
+    expect(formatPatchStandDisplay(baseIn2, rAct1.inputs)).toBe(
+      '↳\u00a0Shared\u00a0w/ Ch 1 (Main L)',
+    );
 
     const modelsById = new Map(ALL_MODELS.map((m) => [m.id, m]));
     const matrix = buildFestivalChangeoverMatrix(

@@ -9,6 +9,7 @@
 
 import {
   computeTwoPointUnderlaySize,
+  getRunCableCount,
   renderStagePlotSvg,
   resolveEffectiveActPatches,
   verifyEventStagePlots,
@@ -119,7 +120,8 @@ export function computeMissingPowerPackItems(input: {
   }
   for (const run of input.plot.cableRuns.items) {
     if (run.kind === 'power' && run.cordOwner === 'ours' && run.cableModelId) {
-      neededByModel.set(run.cableModelId, (neededByModel.get(run.cableModelId) ?? 0) + 1);
+      const qty = getRunCableCount(run);
+      neededByModel.set(run.cableModelId, (neededByModel.get(run.cableModelId) ?? 0) + qty);
     }
   }
   // For unmatched power runs with no explicit cableModelId, suggest shortest catalog AC cord that covers length
@@ -139,7 +141,8 @@ export function computeMissingPowerPackItems(input: {
       (m) => (m.specs.interconnect?.lengthFt ?? 0) >= rv.length.roundedUpFt,
     );
     if (match) {
-      neededByModel.set(match.id, (neededByModel.get(match.id) ?? 0) + 1);
+      const qty = getRunCableCount(run);
+      neededByModel.set(match.id, (neededByModel.get(match.id) ?? 0) + qty);
     }
   }
 
@@ -332,4 +335,26 @@ export function applyUnderlayCalibration(
       calibration: { p1Norm: pending.p1Norm, p2Norm: pending.p2Norm, realDistanceFt: distFt },
     },
   };
+}
+
+/** Handles floorplan file input upload, returning the underlay patch or emitting an error toast. */
+export async function pickAndUploadUnderlay(
+  store: AppStateStore,
+  eventId: string,
+  draft: EventStagePlot | null,
+  e: Event,
+  emitToast: (msg: string, variant: 'info' | 'success' | 'error') => void,
+): Promise<Pick<EventStagePlot, 'underlayAttachmentId' | 'underlayConfig'> | null> {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file || !draft) return null;
+  try {
+    const patch = await uploadStagePlotUnderlay(store, eventId, file, draft.widthFt, draft.depthFt);
+    emitToast('Floorplan underlay uploaded — click Calibrate Scale', 'success');
+    return patch;
+  } catch (err) {
+    emitToast(err instanceof Error ? err.message : 'Underlay upload failed', 'error');
+    return null;
+  }
 }

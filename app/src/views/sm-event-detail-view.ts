@@ -42,7 +42,7 @@ import './sm-event-patch-sheet.js';
 import './sm-event-patch-tab.js';
 import './sm-event-readiness-panel.js';
 import './stage-plot/sm-advancing-packet-modal.js';
-import './stage-plot/sm-event-advancing-packet.js';
+import { flushEventPrintSheets } from './stage-plot/sm-event-advancing-packet.js';
 import './stage-plot/sm-event-stage-plot-tab.js';
 
 /** Event Plan & Pack/Return detail workspace (`<sm-event-detail-view>`). */
@@ -68,9 +68,7 @@ export class SmEventDetailView extends LitElement {
     patchSelectedView: { state: true },
     printTarget: { state: true },
     showAdvancingModal: { state: true },
-    advIncludePlot: { state: true },
-    advIncludePower: { state: true },
-    advIncludePatch: { state: true },
+    advOpts: { state: true },
     showEditEvent: { state: true },
     confirmRemoveItemId: { state: true },
     isCompactMobile: { state: true },
@@ -96,9 +94,7 @@ export class SmEventDetailView extends LitElement {
   private patchSelectedView = '';
   private printTarget: 'pack' | 'patch' | 'stage-plot' | 'advancing' = 'pack';
   private showAdvancingModal = false;
-  private advIncludePlot = true;
-  private advIncludePower = true;
-  private advIncludePatch = true;
+  private advOpts = { plot: true, backbone: true, power: true, patch: true };
   private showEditEvent = false;
   private confirmRemoveItemId: string | null = null;
   private isCompactMobile =
@@ -299,13 +295,24 @@ export class SmEventDetailView extends LitElement {
       | null;
   }
 
-  private requestTabSwitch(nextTab: 'plan' | 'patch' | 'stage-plot' | 'pack'): void {
-    if (nextTab === this.tab) return;
-    if (this.tab === 'stage-plot' && this.getStagePlotTab()?.hasUnsavedChanges?.()) {
-      this.pendingTabSwitch = nextTab;
+  private flushOrPromptLeave(
+    target: 'plan' | 'patch' | 'stage-plot' | 'pack' | '__back__',
+    onProceed: () => void,
+  ): void {
+    const sp = this.tab === 'stage-plot' ? this.getStagePlotTab() : null;
+    if (!sp?.hasUnsavedChanges?.()) {
+      onProceed();
       return;
     }
-    this.commitTabSwitch(nextTab);
+    void (async () => {
+      if (sp.saveNow && (await sp.saveNow())) onProceed();
+      else this.pendingTabSwitch = target;
+    })();
+  }
+
+  private requestTabSwitch(nextTab: 'plan' | 'patch' | 'stage-plot' | 'pack'): void {
+    if (nextTab === this.tab) return;
+    this.flushOrPromptLeave(nextTab, () => this.commitTabSwitch(nextTab));
   }
 
   private handleWorkspaceTabKeydown(e: KeyboardEvent, idx: number): void {
@@ -359,24 +366,28 @@ export class SmEventDetailView extends LitElement {
 
   private async handlePrintAdvancing(d: {
     includePlot: boolean;
+    includeBackbonePlot: boolean;
     includePower: boolean;
     includePatch: boolean;
     actId?: string;
   }): Promise<void> {
     this.showAdvancingModal = false;
-    this.advIncludePlot = d.includePlot;
-    this.advIncludePower = d.includePower;
-    this.advIncludePatch = d.includePatch;
-    if (d.actId) this.patchSelectedActId = d.actId;
+    this.advOpts = {
+      plot: d.includePlot,
+      backbone: d.includeBackbonePlot,
+      power: d.includePower,
+      patch: d.includePatch,
+    };
     const sp = this.getStagePlotTab();
     if (sp?.hasUnsavedChanges?.() && sp.saveNow && !(await sp.saveNow())) return;
-    if (this.advIncludePatch && !this.state.offlineMode && !this.offlineBundle) {
+    if (d.actId) this.patchSelectedActId = d.actId;
+    if (d.includePatch && !this.state.offlineMode && !this.offlineBundle) {
       this.patchSheet = await this.store.client
         .getEventPatchSheet(this.eventId)
         .catch(() => this.patchSheet);
     }
     this.printTarget = 'advancing';
-    await this.updateComplete;
+    await flushEventPrintSheets(this);
     window.print();
   }
 
@@ -411,13 +422,7 @@ export class SmEventDetailView extends LitElement {
           isPinned,
           isCompactMobile: this.isCompactMobile,
           printDisabled,
-          onBack: () => {
-            if (this.tab === 'stage-plot' && this.getStagePlotTab()?.hasUnsavedChanges?.()) {
-              this.pendingTabSwitch = '__back__';
-              return;
-            }
-            this.emitBack();
-          },
+          onBack: () => this.flushOrPromptLeave('__back__', () => this.emitBack()),
           onEdit: () => (this.showEditEvent = true),
           onImportWss: (e: Event) => void this.handleImportWss(e),
           onExportWss: () => void this.handleExportWss(),
@@ -427,7 +432,7 @@ export class SmEventDetailView extends LitElement {
             const sp = this.tab === 'stage-plot' ? this.getStagePlotTab() : null;
             if (sp?.hasUnsavedChanges?.() && sp.saveNow && !(await sp.saveNow())) return;
             this.printTarget = this.printTargetForTab(this.tab);
-            await this.updateComplete;
+            await flushEventPrintSheets(this);
             window.print();
           },
           onOpenAdvancing: () => {
@@ -487,17 +492,13 @@ export class SmEventDetailView extends LitElement {
         stagePlotsData: this.stagePlotsData,
         selectedActId: this.patchSelectedActId,
         patchPrintView: this.patchSelectedView,
-        advIncludePlot: this.advIncludePlot,
-        advIncludePower: this.advIncludePower,
-        advIncludePatch: this.advIncludePatch,
+        advOpts: this.advOpts,
       })}
       ${renderEventDetailDialogs({
         store: this.store,
         event,
         showAdvancingModal: this.showAdvancingModal,
-        advIncludePlot: this.advIncludePlot,
-        advIncludePower: this.advIncludePower,
-        advIncludePatch: this.advIncludePatch,
+        advOpts: this.advOpts,
         acts: this.stagePlotsData?.acts ?? this.patchSheet?.acts ?? [],
         selectedActId: this.patchSelectedActId,
         showEditEvent: this.showEditEvent,

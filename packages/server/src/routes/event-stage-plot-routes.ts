@@ -14,6 +14,7 @@ import {
   createId,
   emptyVersionedList,
   extractWssSpeakerPositions,
+  getRunLinkedInputIds,
   JSON_SCHEMA_VERSION,
   resolveEffectiveStagePlot,
   resolveEndpointPosition,
@@ -168,7 +169,9 @@ export function registerEventStagePlotRoutes(app: AppHono): void {
 
       for (const run of body.cableRuns) {
         if (run.kind !== 'signal') continue;
-        if (!run.linkedInputPatchId && !run.linkedOutputPatchId && !run.linkedDeviceId) continue;
+        const linkedInputIds = getRunLinkedInputIds(run);
+        if (linkedInputIds.length === 0 && !run.linkedOutputPatchId && !run.linkedDeviceId)
+          continue;
         const startPos = resolveEndpointPosition(run.fromEndpoint, nodesById, dropsById);
         const endPos = resolveEndpointPosition(run.toEndpoint, nodesById, dropsById);
         if (!startPos || !endPos) continue;
@@ -183,16 +186,11 @@ export function registerEventStagePlotRoutes(app: AppHono): void {
           slackFt: run.slackFt,
         });
 
-        if (run.linkedInputPatchId) {
+        for (const inputId of linkedInputIds) {
           db.orm
             .update(eventInputPatches)
             .set({ cableLengthFt: breakdown.roundedUpFt })
-            .where(
-              and(
-                eq(eventInputPatches.id, run.linkedInputPatchId),
-                eq(eventInputPatches.eventId, eventId),
-              ),
-            )
+            .where(and(eq(eventInputPatches.id, inputId), eq(eventInputPatches.eventId, eventId)))
             .run();
         }
         if (run.linkedOutputPatchId) {

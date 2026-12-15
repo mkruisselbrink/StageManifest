@@ -8,6 +8,8 @@
 
 import {
   createId,
+  getRunCableCount,
+  getRunLinkedInputIds,
   JSON_SCHEMA_VERSION,
   suggestNodeElevationFt,
   type EffectiveStagePlot,
@@ -20,6 +22,94 @@ import {
   type StagePointFt,
 } from '@stagemanifest/core';
 import { placePatchDeviceNode, placePatchInputNode } from './sm-stage-plot-mutations.js';
+
+/** A single input channel or a shared-stand stereo/multi-mic group ready to place as one node. */
+export interface PatchInputPlaceGroup {
+  readonly primary: EventInputPatch;
+  readonly inputs: readonly EventInputPatch[];
+  readonly label: string;
+}
+
+function buildSharedInputGroupLabel(inputs: readonly EventInputPatch[]): string {
+  if (inputs.length === 1) {
+    const p = inputs[0]!;
+    return p.sourceName || `Ch ${p.channelNumber}`;
+  }
+  const names = inputs.map((i) => (i.sourceName || `Ch ${i.channelNumber}`).trim());
+  if (names.length === 2) {
+    const m1 = names[0]!.match(/^(.*?)\s*\b(L|Left)\b$/i);
+    const m2 = names[1]!.match(/^(.*?)\s*\b(R|Right)\b$/i);
+    if (m1 && m2 && m1[1]!.trim().toLowerCase() === m2[1]!.trim().toLowerCase() && m1[1]!.trim()) {
+      return `${m1[1]!.trim()} L/R`;
+    }
+  }
+  return names.join(' + ');
+}
+
+/**
+ * Groups unplaced Patch List inputs that share a stand (`sharedStandWithPatchId`)
+ * so stereo pairs and shared booms place onto the Stage Plot as a single node.
+ */
+export function groupUnplacedPatchInputs(
+  inputs: readonly EventInputPatch[],
+  placedInputIds: ReadonlySet<string>,
+): readonly PatchInputPlaceGroup[] {
+  const unplaced = inputs.filter((p) => !placedInputIds.has(p.id));
+  const byId = new Map(unplaced.map((p) => [p.id, p]));
+  const rootFor = (p: EventInputPatch): string => {
+    const seen = new Set<string>([p.id]);
+    let cur = p;
+    while (cur.sharedStandWithPatchId && byId.has(cur.sharedStandWithPatchId)) {
+      if (seen.has(cur.sharedStandWithPatchId)) break;
+      seen.add(cur.sharedStandWithPatchId);
+      cur = byId.get(cur.sharedStandWithPatchId)!;
+    }
+    return cur.id;
+  };
+  const buckets = new Map<string, EventInputPatch[]>();
+  for (const p of unplaced) {
+    const r = rootFor(p);
+    const list = buckets.get(r) ?? [];
+    list.push(p);
+    buckets.set(r, list);
+  }
+  return [...buckets.values()].map((group) => {
+    const sorted = [...group].sort((a, b) => a.channelNumber - b.channelNumber);
+    const primary = sorted[0]!;
+    return { primary, inputs: sorted, label: buildSharedInputGroupLabel(sorted) };
+  });
+}
+
+/** Formats a concise tray label for a single or shared-stand Patch List input group. */
+export function formatPatchInputGroupLabel(grp: PatchInputPlaceGroup): string {
+  if (grp.inputs.length <= 1) return `Ch ${grp.primary.channelNumber}: ${grp.label}`;
+  const nums = grp.inputs.map((i) => i.channelNumber);
+  const isContig = nums.every((n, idx) => idx === 0 || n === nums[idx - 1]! + 1);
+  const range = isContig ? `${nums[0]}–${nums[nums.length - 1]}` : nums.join(', ');
+  return `Ch ${range}: ${grp.label} (Shared Stand)`;
+}
+
+/** Places a single input or a shared-stand stereo/multi-mic group as one Stage Plot node. */
+export function placePatchInputGroup(
+  plot: EventStagePlot,
+  group: PatchInputPlaceGroup,
+): { readonly plot: EventStagePlot; readonly id: string } {
+  const base = placePatchInputNode(plot, group.primary);
+  if (group.inputs.length <= 1) return base;
+  const inputIds = group.inputs.map((i) => i.id);
+  return {
+    id: base.id,
+    plot: {
+      ...base.plot,
+      nodes: {
+        schemaVersion: JSON_SCHEMA_VERSION,
+        items: base.plot.nodes.items.map((n) =>
+          n.id === base.id ? { ...n, label: group.label, inputPatchIds: inputIds } : n,
+        ),
+      },
+    },
+  };
+}
 
 /** Places an Output Patch destination (wedge, IEM, FOH main) onto the Stage Plot. */
 export function placePatchOutputNode(
@@ -90,10 +180,10 @@ export function placeAllUnplacedPatchItems(
     placedCount += 1;
   });
 
-  const unplacedInps = inputs.filter((p) => !placedInpIds.has(p.id));
+  const unplacedGroups = groupUnplacedPatchInputs(inputs, placedInpIds);
   const cols = Math.max(3, Math.floor((next.widthFt - 6) / 4));
-  unplacedInps.forEach((inp, i) => {
-    const res = placePatchInputNode(next, inp);
+  unplacedGroups.forEach((grp, i) => {
+    const res = placePatchInputGroup(next, grp);
     const col = i % cols;
     const row = Math.floor(i / cols);
     const xFt = Math.min(next.widthFt - 2, 4 + col * 4);
@@ -104,7 +194,7 @@ export function placeAllUnplacedPatchItems(
         schemaVersion: JSON_SCHEMA_VERSION,
         items: res.plot.nodes.items.map((n) =>
           n.id === res.id
-            ? { ...n, xFt, yFt, elevationFt: suggestNodeElevationFt(inp.standType) }
+            ? { ...n, xFt, yFt, elevationFt: suggestNodeElevationFt(grp.primary.standType) }
             : n,
         ),
       },
@@ -140,34 +230,64 @@ export function autoRoutePatchSignalRuns(
   }
 
   const existingPairs = new Set<string>();
+  const existingLinkedInputs = new Set<string>();
   for (const r of effective.cableRuns) {
     if (r.kind === 'signal' && r.fromEndpoint.kind === 'node') {
       existingPairs.add(`${r.fromEndpoint.id}->${r.toEndpoint.id}`);
+      for (const id of getRunLinkedInputIds(r)) existingLinkedInputs.add(id);
     }
   }
   const newRuns: StageCableRun[] = [];
 
+  // Group co-routed inputs sharing the same (fromNode, toNode, signalType) into a single bundled run
+  const inputBundles = new Map<
+    string,
+    {
+      srcNode: StagePlotNode;
+      dstNode: StagePlotNode;
+      signalType: string;
+      inputs: EventInputPatch[];
+    }
+  >();
   for (const inp of inputs) {
     const srcNode = nodeByInputId.get(inp.id);
     const destDevId = inp.entryDeviceId ?? inp.mixerDeviceId;
     const dstNode = destDevId ? nodeByDeviceId.get(destDevId) : undefined;
     if (!srcNode || !dstNode || srcNode.id === dstNode.id) continue;
-    const key = `${srcNode.id}->${dstNode.id}`;
-    if (existingPairs.has(key)) continue;
-    existingPairs.add(key);
+    if (existingLinkedInputs.has(inp.id)) continue;
+    existingLinkedInputs.add(inp.id);
+    const sig = inp.signalType || 'audio-analog-mic-line';
+    const bKey = `${srcNode.id}->${dstNode.id}:${sig}`;
+    const existing = inputBundles.get(bKey);
+    if (existing) {
+      existing.inputs.push(inp);
+    } else {
+      inputBundles.set(bKey, { srcNode, dstNode, signalType: sig, inputs: [inp] });
+    }
+  }
+
+  for (const bundle of inputBundles.values()) {
+    const sorted = [...bundle.inputs].sort((a, b) => a.channelNumber - b.channelNumber);
+    const primary = sorted[0]!;
+    const baseLabel = buildSharedInputGroupLabel(sorted);
+    const suffix =
+      !bundle.signalType || bundle.signalType === 'audio-analog-mic-line' ? ' XLR' : '';
     newRuns.push({
       id: createId(),
       kind: 'signal',
-      label: `${inp.sourceName || `Ch ${inp.channelNumber}`} XLR`,
-      fromEndpoint: { kind: 'node', id: srcNode.id },
-      toEndpoint: { kind: 'node', id: dstNode.id },
+      label: `${baseLabel}${suffix}`,
+      fromEndpoint: { kind: 'node', id: bundle.srcNode.id },
+      toEndpoint: { kind: 'node', id: bundle.dstNode.id },
       waypoints: [],
       verticalExtraFt: 0,
       slackPercent: 10,
       slackFt: 2,
-      signalType: inp.signalType || 'audio-analog-mic-line',
+      signalType: bundle.signalType,
       cableModelId: null,
-      linkedInputPatchId: inp.id,
+      linkedInputPatchId: primary.id,
+      ...(sorted.length > 1
+        ? { linkedInputPatchIds: sorted.map((i) => i.id), quantity: sorted.length }
+        : { quantity: 1 }),
       linkedOutputPatchId: null,
       linkedDeviceId: null,
       cordOwner: 'ours',
@@ -240,6 +360,53 @@ export function autoRoutePatchSignalRuns(
         schemaVersion: JSON_SCHEMA_VERSION,
         items: [...plot.cableRuns.items, ...newRuns],
       },
+    },
+  };
+}
+
+/** Splits a bundled multi-cable run (`quantity > 1`) into individual 1× cable runs. */
+export function splitBundledCableRun(
+  plot: EventStagePlot,
+  effective: EffectiveStagePlot | null,
+  runId: string,
+  inputPatches: readonly EventInputPatch[],
+): { readonly plot: EventStagePlot; readonly firstId: string } | null {
+  const target =
+    plot.cableRuns.items.find((r) => r.id === runId) ??
+    effective?.cableRuns.find((r) => r.id === runId);
+  if (!target) return null;
+  const count = getRunCableCount(target);
+  if (count <= 1) return null;
+  const linkedIds = getRunLinkedInputIds(target);
+  const inputById = new Map(inputPatches.map((p) => [p.id, p]));
+  const splitRuns: StageCableRun[] = Array.from({ length: count }, (_, idx) => {
+    const inpId = linkedIds[idx] ?? null;
+    const inp = inpId ? inputById.get(inpId) : undefined;
+    const suffix =
+      !target.signalType || target.signalType === 'audio-analog-mic-line' ? ' XLR' : '';
+    const label = inp
+      ? `${inp.sourceName || `Ch ${inp.channelNumber}`}${suffix}`
+      : target.label
+        ? `${target.label} #${idx + 1}`
+        : `Cable #${idx + 1}`;
+    return {
+      ...target,
+      id: idx === 0 ? target.id : createId(),
+      label,
+      quantity: 1,
+      linkedInputPatchId: inpId,
+      linkedInputPatchIds: inpId ? [inpId] : undefined,
+    };
+  });
+  const existsInDraft = plot.cableRuns.items.some((r) => r.id === runId);
+  const nextItems = existsInDraft
+    ? plot.cableRuns.items.flatMap((r) => (r.id === runId ? splitRuns : [r]))
+    : [...plot.cableRuns.items, ...splitRuns];
+  return {
+    firstId: splitRuns[0]!.id,
+    plot: {
+      ...plot,
+      cableRuns: { schemaVersion: JSON_SCHEMA_VERSION, items: nextItems },
     },
   };
 }

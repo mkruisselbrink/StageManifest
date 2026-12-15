@@ -112,6 +112,10 @@ export interface StageCableRun {
   readonly signalType: string;
   readonly cableModelId: string | null;
   readonly linkedInputPatchId: string | null;
+  /** Optional list of all Patch List input channel IDs carried by a bundled run (e.g. stereo pair / loom). */
+  readonly linkedInputPatchIds?: readonly string[];
+  /** Number of physical cables carried in this bundled run (defaults to `1`, or `linkedInputPatchIds.length`). */
+  readonly quantity?: number;
   readonly linkedOutputPatchId: string | null;
   readonly linkedDeviceId: string | null;
   readonly cordOwner: StageCableCordOwner;

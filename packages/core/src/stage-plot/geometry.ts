@@ -354,3 +354,77 @@ export function extractWssSpeakerPositions(
 
   return out;
 }
+
+/** Returns all unique Patch List input channel IDs linked to a Stage Plot cable run. */
+export function getRunLinkedInputIds(run: StageCableRun): readonly string[] {
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  const add = (id: string | null | undefined) => {
+    if (!id || seen.has(id)) return;
+    seen.add(id);
+    ids.push(id);
+  };
+  for (const id of run.linkedInputPatchIds ?? []) add(id);
+  add(run.linkedInputPatchId);
+  return ids;
+}
+
+/** Returns the physical cable count for a run (1 for single cables, N for stereo/multi-channel bundles). */
+export function getRunCableCount(run: StageCableRun): number {
+  const linkedCount = getRunLinkedInputIds(run).length;
+  const qty =
+    typeof run.quantity === 'number' && Number.isFinite(run.quantity)
+      ? Math.floor(run.quantity)
+      : 1;
+  return Math.max(1, qty, linkedCount);
+}
+
+/** Formats a cable run pill label with a `N× ` bundle prefix when `quantity > 1`. */
+export function formatStageCableRunPillLabel(run: StageCableRun, roundedUpFt?: number): string {
+  const count = getRunCableCount(run);
+  const rawLabel = run.label.trim();
+  const hasPrefix = count > 1 && new RegExp(`^${count}\\s*[×x](?=\\s|$)`, 'i').test(rawLabel);
+  const baseLabel =
+    count > 1 && !hasPrefix ? (rawLabel ? `${count}× ${rawLabel}` : `${count}×`) : rawLabel;
+  const lenTag = roundedUpFt != null ? `${roundedUpFt}ft` : '';
+  return [baseLabel, lenTag].filter(Boolean).join(' · ');
+}
+
+function serializeEndpointKey(ep: StageCableRun['fromEndpoint']): string {
+  return ep.kind === 'run_tap' ? `tap:${ep.runId}:${ep.tapIndex}` : `${ep.kind}:${ep.id}`;
+}
+
+/** Canonical unordered endpoint-pair key for detecting parallel runs between the same two points. */
+export function buildParallelRunKey(run: StageCableRun): string {
+  const a = serializeEndpointKey(run.fromEndpoint);
+  const b = serializeEndpointKey(run.toEndpoint);
+  return a < b ? `${a}<->${b}` : `${b}<->${a}`;
+}
+
+/**
+ * Gently bows straight parallel runs sharing the exact same start & end endpoints
+ * so their strokes remain visually distinct and clickable without overlapping.
+ */
+export function offsetParallelPolylineFt(
+  pts: readonly StagePointFt[],
+  slotIndex: number,
+  slotCount: number,
+  spacingFt = 0.55,
+): readonly StagePointFt[] {
+  if (slotCount <= 1 || pts.length !== 2) return pts;
+  const a = pts[0]!;
+  const b = pts[1]!;
+  const dx = b.xFt - a.xFt;
+  const dy = b.yFt - a.yFt;
+  const len = Math.hypot(dx, dy);
+  if (len < 0.25) return pts;
+  const offset = (slotIndex - (slotCount - 1) / 2) * spacingFt;
+  if (Math.abs(offset) < 0.01) return pts;
+  // Canonicalize perpendicular normal so opposite-direction runs (A->B vs B->A) fan to opposite sides
+  const flip = dx < 0 || (dx === 0 && dy < 0) ? -1 : 1;
+  const nx = (-dy / len) * flip;
+  const ny = (dx / len) * flip;
+  const midX = (a.xFt + b.xFt) / 2 + nx * offset;
+  const midY = (a.yFt + b.yFt) / 2 + ny * offset;
+  return [a, { xFt: Math.round(midX * 100) / 100, yFt: Math.round(midY * 100) / 100 }, b];
+}

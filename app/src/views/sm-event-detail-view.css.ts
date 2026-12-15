@@ -131,6 +131,8 @@ export const eventDetailStyles = css`
       scrollbar-width: none;
       gap: 0.16rem;
       font-size: 0.68rem;
+      padding-right: 1.5rem;
+      mask-image: linear-gradient(to right, #000 88%, transparent);
     }
     .lifecycle-stepper::-webkit-scrollbar {
       display: none;
@@ -149,6 +151,8 @@ export const eventDetailStyles = css`
       flex-wrap: nowrap;
       scrollbar-width: none;
       gap: 0.1rem;
+      padding-right: 1.5rem;
+      mask-image: linear-gradient(to right, #000 88%, transparent);
     }
     .tabs [role='tab'] {
       padding: 0.45rem 0.5rem;
