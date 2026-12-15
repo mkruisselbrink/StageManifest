@@ -21,7 +21,7 @@ Expanding the CUJ verification suite from 33 to **56 screenshots** — paired wi
 
 ### P0-1 + N3 + N5. Event Pack & Return State Machine + Stock Write-Off (`@stagemanifest/core`, `@stagemanifest/server`, `app`)
 
-- **Evidence:** [cuj09-event-return-confirm409.png](../cujs/images/cuj09-event-return-confirm409.png), [cuj09-event-return-active.png](../cujs/images/cuj09-event-return-active.png), [cuj09-event-pack-confirm409.png](../cujs/images/cuj09-event-pack-confirm409.png)
+- **Evidence:** `cuj09-event-return-confirm409.png`, `cuj09-event-return-active.png`, `cuj09-event-pack-confirm409.png`
 - **Root Causes & Fixes:**
   1. **`P0-1` Unpacked units treated as unreturned / marked `Missing`:** In `packages/core/src/availability/state-machine.ts` (`validateEventTransition(..., 'returned')`), skip serialized assignments where `a.packedAt === null` so never-shipped units are never flagged unreturned or marked `missing` by `packages/server/src/routes/event-routes.ts`.
   2. **`N3` `Mark Packed` ignores unassigned serialized demand:** In `validateEventTransition(..., 'packed')`, iterate serialized `event_items` and add an `IncompleteCheckoffItem` (`kind: 'unit'`, `unitId: undefined`, `expectedQuantity: item.quantity`, `actualQuantity: assignedCount`) whenever `assignedCount < item.quantity`, so unassigned required models (`EV Everse 8 Powered Speaker`, `Allen & Heath SQ-5 Console`) are listed in the `409 Incomplete Pack` dialog.
@@ -34,7 +34,7 @@ Expanding the CUJ verification suite from 33 to **56 screenshots** — paired wi
 
 ### P0-4 + N2 + N4. Server-Enforced Assignment Guards (Issues, Double-Booking & Stray Scans) (`@stagemanifest/server`, `app`)
 
-- **Evidence:** [cuj12-crew-pack.png](../cujs/images/cuj12-crew-pack.png), [cuj12-mobile-pack.png](../cujs/images/cuj12-mobile-pack.png), `packages/server/src/routes/event-items-routes.ts`, `app/src/views/sm-event-pack-tab.ts`
+- **Evidence:** `cuj12-crew-pack.png`, `cuj12-mobile-pack.png`, `packages/server/src/routes/event-items-routes.ts`, `app/src/views/sm-event-pack-tab.ts`
 - **Root Causes & Fixes:**
   1. **`N2` Server enforces retired, blocking-issue/needs-repair, and overlapping-event guards:** In `POST /api/events/:id/assignments` (and `PATCH /api/events/:id/assignments/:assignmentId` when setting `packed: true`):
      - Always reject `retired` units (`409`, `unit_retired`).
@@ -52,14 +52,14 @@ Expanding the CUJ verification suite from 33 to **56 screenshots** — paired wi
 
 ### N6. Lock Model `Tracking Mode` Once Inventory or History Exists (`packages/server/src/routes/catalog-routes.ts`, `app/src/views/sm-model-overview-tab.ts`)
 
-- **Evidence:** `packages/server/src/routes/catalog-routes.ts:200-212`, [cuj03-model-edit-overview.png](../cujs/images/cuj03-model-edit-overview.png)
+- **Evidence:** `packages/server/src/routes/catalog-routes.ts:200-212`, `cuj03-model-edit-overview.png`
 - **Fix:**
   - Server `PATCH /api/models/:id`: if `body.trackingMode !== existing.tracking_mode`, check whether any `asset_units`, `bulk_stock`, `kit_items`, or `event_items` reference the model; if so, reject with `409` (`tracking_mode_locked`).
   - UI `sm-model-overview-tab.ts`: disable the Tracking Mode `<select>` with a clear note (`Locked while units, bulk stock, kits, or event history exist`) when in use.
 
 ### P0-2. Dedicated Print Pack Sheet Fixes (`app/src/views/sm-event-pack-sheet.ts`, `packages/ui/src/sm-toast.ts`)
 
-- **Evidence:** [cuj09-event-pack-sheet-print.png](../cujs/images/cuj09-event-pack-sheet-print.png)
+- **Evidence:** `cuj09-event-pack-sheet-print.png`
 - **Fixes:**
   1. Add `@media print { :host { display: none !important; } }` to `<sm-toast>` and `<sm-offline-banner>` so toasts never print onto paper.
   2. Order unit groups deterministically: **Standalone Gear** first, then container/rack groups sorted by asset tag, followed by an explicit **Unassigned Serialized Gear** section when planned serialized demand exceeds assigned units.
@@ -67,7 +67,7 @@ Expanding the CUJ verification suite from 33 to **56 screenshots** — paired wi
 
 ### P0-3. Auto-Dismissing, Non-Blocking, Accessible `<sm-toast>` (`packages/ui/src/sm-toast.ts`, `app/src/sm-app.ts`)
 
-- **Evidence:** [cuj09-event-pack-active.png](../cujs/images/cuj09-event-pack-active.png), [cuj08-event-overrides-waiver.png](../cujs/images/cuj08-event-overrides-waiver.png)
+- **Evidence:** `cuj09-event-pack-active.png`, `cuj08-event-overrides-waiver.png`
 - **Fixes:**
   1. Auto-dismiss (`4500ms` for `info`/`success`, `8000ms` for `error`, paused on hover/focus, manual `✕` preserved).
   2. Reposition to bottom-center (`left: 50%; transform: translateX(-50%); bottom: 1rem`) with `pointer-events: none` on the wrapper and `pointer-events: auto` on the toast pill so right-column action buttons are never blocked.
@@ -79,7 +79,7 @@ Expanding the CUJ verification suite from 33 to **56 screenshots** — paired wi
 
 ### P1-3. Single-Control Accessible Combobox & Domain Pickers (`packages/ui/src/sm-combobox.ts`, `sm-connector-multi-picker.ts`, `app`)
 
-- **Evidence:** [cuj03-add-unit-modal.png](../cujs/images/cuj03-add-unit-modal.png), [cuj04-bulk-add-modal.png](../cujs/images/cuj04-bulk-add-modal.png), [cuj05-unit-edit.png](../cujs/images/cuj05-unit-edit.png), [cuj07-kit-edit-modal.png](../cujs/images/cuj07-kit-edit-modal.png), [cuj11-taxonomy-connector-edit.png](../cujs/images/cuj11-taxonomy-connector-edit.png)
+- **Evidence:** `cuj03-add-unit-modal.png`, `cuj04-bulk-add-modal.png`, `cuj05-unit-edit.png`, `cuj07-kit-edit-modal.png`, `cuj11-taxonomy-connector-edit.png`
 - **Fixes (Rule of Two):**
   1. Replace the stacked 2-box (`Filter…` + `<select>`) inside `SmComboboxBase` (`packages/ui/src/sm-combobox.ts`) with a single-control ARIA 1.2 searchable combobox (`role="combobox"` text input + clear `×` button + dropdown `role="listbox"` with `ArrowUp`/`ArrowDown`/`Enter`/`Escape` keyboard support and clean positioning inside modals).
   2. Extract first-class **`<sm-manufacturer-picker>`** and **`<sm-supplier-picker>`** subclasses on `SmComboboxBase` and replace duplicate raw `<select>`s across Model Creation, Model Edit, Unit Creation, and Unit Edit.
@@ -88,7 +88,7 @@ Expanding the CUJ verification suite from 33 to **56 screenshots** — paired wi
 
 ### P1-1. Redesign `Add Equipment Model` Onboarding Flow (`app/src/views/sm-catalog-modals.ts`, `sm-catalog-view.ts`)
 
-- **Evidence:** [cuj03-add-model-modal.png](../cujs/images/cuj03-add-model-modal.png)
+- **Evidence:** `cuj03-add-model-modal.png`
 - **Fixes:**
   1. Add **Manufacturer** (`<sm-manufacturer-picker>`), **Container / Rack / Case** (`isContainer`), and optional **Notes**.
   2. Default **Category** to the Catalog view's active category filter (`defaultCategoryId`), and automatically sync **Tracking Mode** to `category.defaultTrackingMode` on Category change (until explicitly edited by the user).
@@ -97,7 +97,7 @@ Expanding the CUJ verification suite from 33 to **56 screenshots** — paired wi
 
 ### P1-2. Redesign `Add Serialized Unit` Flow (`app/src/views/sm-catalog-modals.ts`, `sm-model-units-tab.ts`)
 
-- **Evidence:** [cuj03-add-unit-modal.png](../cujs/images/cuj03-add-unit-modal.png), [cuj03-model-units-tab.png](../cujs/images/cuj03-model-units-tab.png), [cuj05-assets.png](../cujs/images/cuj05-assets.png)
+- **Evidence:** `cuj03-add-unit-modal.png`, `cuj03-model-units-tab.png`, `cuj05-assets.png`
 - **Fixes:**
   1. Fetch `store.client.getNextAssetTag()` on open to show `Auto (next: 00032)` in the Asset Tag placeholder.
   2. Add **Custom Name / Label**, **Quantity** (`1` default; when `> 1`, batch-creates sequential auto-tagged units and hides single-unit Serial Number), conditional **Mount Kind** (shown only when a Parent Container is chosen), and a collapsible **"Purchase Details"** section (**Supplier**, **Purchase Cost** with model replacement cost hint, **Purchase Date**).
@@ -106,7 +106,7 @@ Expanding the CUJ verification suite from 33 to **56 screenshots** — paired wi
 
 ### P1-6. Streamline Bulk Modals, Container Move Modal & Unified Event Create/Edit Modal
 
-- **Evidence:** [cuj04-bulk-add-modal.png](../cujs/images/cuj04-bulk-add-modal.png), [cuj04-bulk-transfer-modal.png](../cujs/images/cuj04-bulk-transfer-modal.png), [cuj06-container-move-modal.png](../cujs/images/cuj06-container-move-modal.png), [cuj08-new-event-modal.png](../cujs/images/cuj08-new-event-modal.png)
+- **Evidence:** `cuj04-bulk-add-modal.png`, `cuj04-bulk-transfer-modal.png`, `cuj06-container-move-modal.png`, `cuj08-new-event-modal.png`
 - **Fixes:**
   1. **Bulk Add & Transfer Modals (`sm-bulk-view.ts`):** Replace simultaneous `Location` + `Or Container` fields with an explicit radio/segmented toggle (`Storage Location` | `Inside Container`), display a source summary banner in **Transfer Bulk Stock** (`Transferring XLR Cable 25 ft from Cable Bin A · 12 available`), and exclude the source pool from destinations.
   2. **Container Move Modal (`sm-containers-view.ts`):** Display full tag + name (`Move 00011 · EW-D Ch 1`), hide `Attachment Kind` when moving to top-level, and show a `Home Location` picker when un-nesting to top-level.
@@ -124,7 +124,7 @@ Expanding the CUJ verification suite from 33 to **56 screenshots** — paired wi
 
 ### P1-4. Disambiguate Container-Child vs Loose Bulk Rows & Nest Container Children in Pack Mode
 
-- **Evidence:** [cuj09-event-pack-active.png](../cujs/images/cuj09-event-pack-active.png), [cuj09-event-pack-confirm409.png](../cujs/images/cuj09-event-pack-confirm409.png), [cuj09-event-offline.png](../cujs/images/cuj09-event-offline.png)
+- **Evidence:** `cuj09-event-pack-active.png`, `cuj09-event-pack-confirm409.png`, `cuj09-event-offline.png`
 - **Fixes:**
   1. Label container-materialized bulk items with a provenance badge (`In 00010 · RF Rack A`) vs `Loose / Manual` across Pack Mode, Offline Mode, Print Pack Sheet, and `409` modals; hide the redundant `Select source pool…` dropdown on container-materialized bulk rows.
   2. Hide `Returned: 0/1` on bulk rows during `packing` status (display returned counts only in `packed`/`on_site`/`returned`).
@@ -132,14 +132,14 @@ Expanding the CUJ verification suite from 33 to **56 screenshots** — paired wi
 
 ### P1-5. Collapsible Mobile Navigation Drawer & Full-Width Mobile Scan Bar (`<= 820px`)
 
-- **Evidence:** [cuj12-mobile-pack.png](../cujs/images/cuj12-mobile-pack.png)
+- **Evidence:** `cuj12-mobile-pack.png`
 - **Fixes:**
   1. Below `820px`, replace the 4-row wrapped nav bar with a compact sticky mobile topbar (`☰ Menu`, `StageManifest`, role pill) opening a slide-over nav drawer (auto-closes on route select & `Escape`).
   2. Give `<sm-tag-scanner-input>` a dedicated full-width bar on mobile so `"Scan tag or search catalog…"` never truncates to `"Scan t"`, and keep Pack/Return buttons aligned cleanly on mobile item rows.
 
 ### P1-7. Inline Container Child Exclusions, Clearer Conflict/Readiness Copy & Events List Overlaps
 
-- **Evidence:** [cuj08-event-plan.png](../cujs/images/cuj08-event-plan.png), [cuj08-event-overrides-waiver.png](../cujs/images/cuj08-event-overrides-waiver.png), [cuj08-events-list.png](../cujs/images/cuj08-events-list.png)
+- **Evidence:** `cuj08-event-plan.png`, `cuj08-event-overrides-waiver.png`, `cuj08-events-list.png`
 - **Fixes:**
   1. Show parent container context (`in 00010 RF Rack A`) and `Needs Repair` / `Blocking Issue` pills on every Container Child Exclusion row, plus an expandable inline child list directly beneath container rows in the **Gear List**.
   2. **Conflict copy (`packages/core/src/availability/conflicts.ts`):** When a model shortage has zero overlapping events and is caused by unavailable/broken units, report `"1 of 2 units unavailable (Needs Repair: 00002)"` with badge `Shortage / Unavailable` instead of blaming `Overbooked`.

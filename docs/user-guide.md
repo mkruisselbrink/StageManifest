@@ -72,10 +72,6 @@ Open any event (`/events/:id`) to view the full event date/time window (in the c
 
 ![Event Active Pack Mode](images/event-pack.png)
 
-![Event Patch List Workspace](cujs/images/cuj13-patch-single.png)
-
-![Festival Changeover Matrix](cujs/images/cuj13-patch-festival-matrix.png)
-
 ## 6. RF Overview, Maintenance Issues, Valuation, AI Enrichment & Settings
 
 - **RF Overview (`/rf`):** Wireless transmitters, receivers, and IEMs grouped by friendly system family and band, with unmatched RX/TX warnings, clickable asset/model/event links, and repair/blocking-issue status badges.
