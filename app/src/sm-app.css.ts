@@ -77,8 +77,10 @@ export const appShellStyles = css`
     gap: 0.25rem;
   }
   .nav-btn[aria-current='page'] {
-    background: var(--sm-accent-fill);
-    color: var(--sm-accent-text);
+    background: var(--sm-accent-bg);
+    color: var(--sm-text);
+    font-weight: 600;
+    box-shadow: inset 3px 0 0 var(--sm-accent);
   }
   .nav-count {
     font-size: 0.74rem;
