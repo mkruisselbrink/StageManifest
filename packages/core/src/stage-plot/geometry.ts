@@ -7,7 +7,6 @@
  */
 
 import { DEFAULT_STAND_TYPES, type StandTypeRecord } from '../specs/schema-registry.js';
-import type { WssProjectBundle } from '../wss/wss-types.js';
 import type {
   CableRunLengthBreakdown,
   StageCableRun,
@@ -261,87 +260,7 @@ export function computeTwoPointUnderlaySize(input: {
   };
 }
 
-/** Extracted 2D stage position for one speaker or sub cabinet from a `.wss-project.json` bundle. */
-export interface WssStageSpeakerPosition {
-  readonly wssId: string;
-  readonly name: string;
-  readonly speakerId: string;
-  readonly xFt: number;
-  readonly yFt: number;
-  readonly elevationFt: number;
-  readonly rotationDeg: number;
-  readonly isSub: boolean;
-}
-
-/**
- * Extracts active (non-muted) speaker & sub-array cabinet positions from a `.wss-project.json`
- * bundle and maps them into StageManifest canonical stage coordinates:
- * - WSS `x` (meters, left/right of center) -> Stage `xFt = stageWidthFt / 2 + mToFt(x)`
- * - WSS `y` (meters, depth forward from stage front) -> Stage `yFt = stageDepthFt + mToFt(y)`
- *   (clamped gracefully into the canvas bounds).
- */
-export function extractWssSpeakerPositions(
-  bundle: WssProjectBundle,
-  stageWidthFt: number,
-  stageDepthFt: number,
-): readonly WssStageSpeakerPosition[] {
-  const out: WssStageSpeakerPosition[] = [];
-  const halfW = stageWidthFt / 2;
-
-  for (const ps of bundle.scene.pointSources) {
-    if (ps.muted) continue;
-    const baseX = halfW + mToFt(ps.position.x);
-    const baseY = stageDepthFt + mToFt(ps.position.y);
-    const elev = Math.max(0, Math.round(mToFt(ps.position.z) * 10) / 10);
-    out.push({
-      wssId: ps.id,
-      name: ps.mirrorLeftRight ? `${ps.name} (R)` : ps.name,
-      speakerId: ps.speakerId,
-      xFt: Math.round(baseX * 10) / 10,
-      yFt: Math.round(baseY * 10) / 10,
-      elevationFt: elev,
-      rotationDeg: ps.orientation.azimuthDeg,
-      isSub: false,
-    });
-    if (ps.mirrorLeftRight && Math.abs(ps.position.x) > 0.01) {
-      out.push({
-        wssId: `${ps.id}-mirror`,
-        name: `${ps.name} (L)`,
-        speakerId: ps.speakerId,
-        xFt: Math.round((halfW - mToFt(ps.position.x)) * 10) / 10,
-        yFt: Math.round(baseY * 10) / 10,
-        elevationFt: elev,
-        rotationDeg: -ps.orientation.azimuthDeg,
-        isSub: false,
-      });
-    }
-  }
-
-  for (const sub of bundle.scene.subArrays) {
-    if (sub.muted || sub.boxCount <= 0) continue;
-    const totalSpanM = (sub.boxCount - 1) * sub.spacingM;
-    const rad = (sub.azimuthDeg * Math.PI) / 180;
-    const cos = Math.cos(rad);
-    const sin = Math.sin(rad);
-    for (let i = 0; i < sub.boxCount; i += 1) {
-      const offsetM = i * sub.spacingM - totalSpanM / 2;
-      const xM = sub.origin.x + offsetM * cos;
-      const yM = sub.origin.y + offsetM * sin;
-      out.push({
-        wssId: `${sub.id}-box-${i + 1}`,
-        name: sub.boxCount > 1 ? `${sub.name} #${i + 1}` : sub.name,
-        speakerId: sub.speakerId,
-        xFt: Math.round((halfW + mToFt(xM)) * 10) / 10,
-        yFt: Math.round((stageDepthFt + mToFt(yM)) * 10) / 10,
-        elevationFt: Math.max(0, Math.round(mToFt(sub.origin.z) * 10) / 10),
-        rotationDeg: sub.azimuthDeg,
-        isSub: true,
-      });
-    }
-  }
-
-  return out;
-}
+export { extractWssSpeakerPositions, type WssStageSpeakerPosition } from 'stagebus/contracts';
 
 /** Returns all unique Patch List input channel IDs linked to a Stage Plot cable run. */
 export function getRunLinkedInputIds(run: StageCableRun): readonly string[] {

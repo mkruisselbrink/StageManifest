@@ -10,5 +10,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
+  },
+  "dependencies": {
+    "stagebus": "github:mkruisselbrink/stagebus#b52a4296fba705c3c6d9f06d28e138402e124cb9"
   }
 }

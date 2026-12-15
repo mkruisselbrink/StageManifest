@@ -6,20 +6,15 @@
  * request, explicit `'sm-manuals-v1'` Cache Storage management, and online status.
  */
 
+import { observeServiceWorkerUpdate, registerOfflineServiceWorker } from 'stagebus/pwa/client';
+
+export { observeServiceWorkerUpdate, registerOfflineServiceWorker };
+
 const MANUALS_CACHE_NAME = 'sm-manuals-v1';
 
-/** Registers the StageManifest service worker when supported by the browser. */
-export async function registerServiceWorker(
-  swUrl = '/sw.js',
-): Promise<ServiceWorkerRegistration | null> {
-  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
-    return null;
-  }
-  try {
-    return await navigator.serviceWorker.register(swUrl, { scope: '/' });
-  } catch {
-    return null;
-  }
+/** Registers the StageManifest service worker via `stagebus/pwa/client` when supported by the browser. */
+export async function registerServiceWorker(swUrl = '/sw.js'): Promise<boolean> {
+  return registerOfflineServiceWorker(undefined, swUrl, '/');
 }
 
 /** Requests persistent browser storage so pinned venue bundles are not evicted. */

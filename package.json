@@ -23,11 +23,15 @@
     "verify:snipeit": "node --import ./tools/register-ts-js.mjs tools/verify-snipeit.ts",
     "verify:wss": "node --import ./tools/register-ts-js.mjs tools/verify-wss.ts",
     "test:e2e": "playwright test",
+    "docs:check": "node --import ./tools/register-ts-js.mjs tools/check-docs.ts",
     "docs:screenshots": "node --import ./tools/register-ts-js.mjs docs/scripts/generate-screenshots.ts",
     "docs:cujs": "node --import ./tools/register-ts-js.mjs docs/scripts/capture-cujs.ts"
   },
   "engines": {
     "node": ">=26.0.0 <27.0.0"
+  },
+  "dependencies": {
+    "stagebus": "github:mkruisselbrink/stagebus#b52a4296fba705c3c6d9f06d28e138402e124cb9"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

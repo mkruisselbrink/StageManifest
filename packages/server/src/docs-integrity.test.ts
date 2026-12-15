@@ -5,6 +5,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { validateDocsIntegrity } from 'stagebus/doc-tools';
 import { describe, expect, it } from 'vitest';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -43,5 +44,9 @@ describe('documentation integrity', () => {
 
   it('verifies all images linked from docs/cujs/README.md exist with no orphans', () => {
     verifyDocImages('docs/cujs/README.md', 'docs/cujs/images', 60);
+  });
+
+  it('verifies all relative Markdown links across README.md and docs/ via stagebus/doc-tools', () => {
+    expect(validateDocsIntegrity({ rootDir: REPO_ROOT })).toEqual([]);
   });
 });
