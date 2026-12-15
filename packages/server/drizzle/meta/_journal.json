@@ -71,6 +71,13 @@
       "when": 1797304390128,
       "tag": "0009_unit_enrichment_proposals",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797305823029,
+      "tag": "0010_share_links",
+      "breakpoints": true
     }
   ]
 }

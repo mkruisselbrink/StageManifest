@@ -176,3 +176,15 @@ All read routes require `events:read` (`admin` or `crew`). Patch-authoring mutat
 | `POST` | `/api/enrichment/proposals/:id/reject`                          | Reject a pending enrichment proposal and delete its staged attachment blobs (`admin`).                                            |
 | `GET`  | `/api/rf/overview`                                              | Group wireless inventory by `(systemFamily, normalizedBand)` and active events.                                                   |
 | `GET`  | `/api/valuation`                                                | Compute exact integer-cent inventory and optional per-event valuation (`admin`).                                                  |
+
+## Shareable & Revocable Read-Only Links
+
+| Method   | Path                          | Description                                                                                                                                                      |
+| -------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/share-links`            | List shareable read-only links with computed `active`/`expired`/`revoked` status and hit counts (`admin`, optional `?eventId=`).                                 |
+| `POST`   | `/api/share-links`            | Create a live shareable read-only link (`filtered_catalog`, `filtered_assets`, or `event_advancing` for full event or single act) (`admin`).                     |
+| `PATCH`  | `/api/share-links/:id`        | Update a share link's label, expiry, or redaction/section scope (`admin`).                                                                                       |
+| `POST`   | `/api/share-links/:id/revoke` | Instantly revoke a share link (`admin`).                                                                                                                         |
+| `DELETE` | `/api/share-links/:id`        | Delete a share link and its access logs (`admin`).                                                                                                               |
+| `GET`    | `/api/share-links/:id/logs`   | Retrieve recent human and bot access log entries for a share link (`admin`).                                                                                     |
+| `GET`    | `/api/share/:token`           | Public unauthenticated read-only share payload with `Cache-Control: no-store`, bot-aware hit tracking, strict server-side redaction, and `410` on revoke/expiry. |

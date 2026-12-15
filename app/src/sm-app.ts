@@ -30,6 +30,7 @@ import './views/sm-login-view.js';
 import './views/sm-model-detail-view.js';
 import './views/sm-rf-view.js';
 import './views/sm-settings-view.js';
+import './views/sm-share-view.js';
 import './views/sm-taxonomy-view.js';
 import './views/sm-unit-detail-view.js';
 import './views/sm-valuation-view.js';
@@ -307,10 +308,15 @@ export class SmApp extends LitElement {
           @sm-theme-change=${(e: CustomEvent<{ theme: ThemeMode }>) =>
             this.applyTheme(e.detail.theme)}
         ></sm-settings-view>`;
+      case 'share':
+        return html`<sm-share-view .token=${r.token}></sm-share-view>`;
     }
   }
 
   protected override render() {
+    if (this.route.name === 'share') {
+      return html`<sm-share-view .token=${this.route.token}></sm-share-view>`;
+    }
     const s = this.state;
     if (!s || s.authLoading) {
       return html`<div style="padding:2rem;text-align:center">Loading StageManifest…</div>`;

@@ -47,7 +47,8 @@ export type AppRoute =
   | { readonly name: 'taxonomy'; readonly tab?: string }
   | { readonly name: 'valuation' }
   | { readonly name: 'enrichment' }
-  | { readonly name: 'settings' };
+  | { readonly name: 'settings' }
+  | { readonly name: 'share'; readonly token: string };
 
 /** Parses `pathname` + `search` into a typed `AppRoute`. */
 export function parseAppRoute(pathname: string, search = ''): AppRoute {
@@ -55,6 +56,8 @@ export function parseAppRoute(pathname: string, search = ''): AppRoute {
   const params = new URLSearchParams(search);
 
   if (clean === '/' || clean === '/dashboard') return { name: 'dashboard' };
+  const shareMatch = /^\/share\/([^/]+)$/.exec(clean);
+  if (shareMatch) return { name: 'share', token: decodeURIComponent(shareMatch[1]) };
   if (clean === '/catalog') {
     return {
       name: 'catalog',

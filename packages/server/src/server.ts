@@ -31,6 +31,7 @@ import { registerEventStagePlotRoutes } from './routes/event-stage-plot-routes.j
 import { registerEventRoutes } from './routes/event-routes.js';
 import { registerInterconnectRoutes } from './routes/interconnect-routes.js';
 import { registerModelMergeRoutes } from './routes/model-merge-routes.js';
+import { registerShareLinkRoutes } from './routes/share-link-routes.js';
 import { registerStockKitIssueRoutes } from './routes/stock-kit-issue-routes.js';
 import { registerTaxonomyRoutes } from './routes/taxonomy-routes.js';
 
@@ -59,6 +60,7 @@ function registerApiRoutes(app: AppHono, rateLimiter: LoginRateLimiter): void {
   registerEventPatchRoutes(app);
   registerEventStagePlotRoutes(app);
   registerEnrichmentAndDashboardRoutes(app);
+  registerShareLinkRoutes(app);
 }
 
 /** Builds a standalone Hono app with all StageManifest API routes registered. */
@@ -163,6 +165,10 @@ function registerStaticServing(app: AppHono, staticDir: string): void {
       }
       if (c.res.status >= 200 && c.res.status < 300) {
         applyStaticHeaders(c.res.headers, target.relPath);
+        if (c.req.path.startsWith('/share/')) {
+          c.res.headers.set('Cache-Control', 'no-store, max-age=0');
+          c.res.headers.set('X-Robots-Tag', 'noindex, nofollow');
+        }
       }
     });
   });

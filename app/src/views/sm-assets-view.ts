@@ -22,6 +22,7 @@ import { navigateTo } from '../router.js';
 import { assetsStyles } from './sm-assets-view.css.js';
 import { renderAssetsFilterBar } from './sm-assets-bulk-edit-modal.js';
 import './sm-catalog-modals.js';
+import './sm-share-link-modal.js';
 import { renderAssetsBatchBar, renderAssetsBatchMoveModal } from './sm-inventory-helpers.js';
 
 type AssetSortKey = 'tag' | 'model' | 'status' | 'location' | 'cost';
@@ -47,6 +48,7 @@ export class SmAssetsView extends LitElement {
     batchStatus: { state: true },
     batchMoveOpen: { state: true },
     batchEditOpen: { state: true },
+    showShareModal: { state: true },
     batchMoveMode: { state: true },
     batchMoveTargetId: { state: true },
     showAddUnit: { state: true },
@@ -69,6 +71,7 @@ export class SmAssetsView extends LitElement {
   private batchStatus: UnitStatus = 'available';
   private batchMoveOpen = false;
   private batchEditOpen = false;
+  private showShareModal = false;
   private batchMoveMode: 'location' | 'container' = 'location';
   private batchMoveTargetId = '';
   private showAddUnit = false;
@@ -225,13 +228,22 @@ export class SmAssetsView extends LitElement {
         </div>
         ${
           this.isAdmin
-            ? html`<button
-                type="button"
-                class="btn btn-primary btn-sm"
-                @click=${() => (this.showAddUnit = true)}
-              >
-                + Add Unit
-              </button>`
+            ? html`<div style="display:flex;gap:0.45rem;flex-wrap:wrap">
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  @click=${() => (this.showShareModal = true)}
+                >
+                  Share Link
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-primary btn-sm"
+                  @click=${() => (this.showAddUnit = true)}
+                >
+                  + Add Unit
+                </button>
+              </div>`
             : ''
         }
       </div>
@@ -429,6 +441,20 @@ export class SmAssetsView extends LitElement {
           </tbody>
         </table>
       </div>
+
+      <sm-share-link-modal
+        ?open=${this.showShareModal}
+        .store=${this.store}
+        targetKind="filtered_assets"
+        defaultLabel="Shared Assets List"
+        .initialScope=${{
+          categoryId: this.categoryFilter || null,
+          status: this.statusFilter || null,
+          locationId: this.locationFilter || null,
+          q: this.searchQuery || null,
+        }}
+        @sm-close=${() => (this.showShareModal = false)}
+      ></sm-share-link-modal>
 
       <sm-assets-bulk-edit-modal
         ?open=${this.batchEditOpen}

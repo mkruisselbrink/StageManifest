@@ -27,6 +27,8 @@ import { html, LitElement } from 'lit';
 import {
   exportEventWssFile,
   importEventWssFile,
+  nextWorkspaceTabIndex,
+  removeEventLineItem,
   renderEventDetailDialogs,
   renderEventDetailHeader,
   renderEventLoadFallback,
@@ -41,6 +43,7 @@ import './sm-event-pack-tab.js';
 import './sm-event-patch-sheet.js';
 import './sm-event-patch-tab.js';
 import './sm-event-readiness-panel.js';
+import { renderEventShareModal } from './sm-share-link-modal.js';
 import './stage-plot/sm-advancing-packet-modal.js';
 import { flushEventPrintSheets } from './stage-plot/sm-event-advancing-packet.js';
 import './stage-plot/sm-event-stage-plot-tab.js';
@@ -68,6 +71,7 @@ export class SmEventDetailView extends LitElement {
     patchSelectedView: { state: true },
     printTarget: { state: true },
     showAdvancingModal: { state: true },
+    showShareModal: { state: true },
     advOpts: { state: true },
     showEditEvent: { state: true },
     confirmRemoveItemId: { state: true },
@@ -94,6 +98,7 @@ export class SmEventDetailView extends LitElement {
   private patchSelectedView = '';
   private printTarget: 'pack' | 'patch' | 'stage-plot' | 'advancing' = 'pack';
   private showAdvancingModal = false;
+  private showShareModal = false;
   private advOpts = { plot: true, backbone: true, power: true, patch: true };
   private showEditEvent = false;
   private confirmRemoveItemId: string | null = null;
@@ -317,20 +322,14 @@ export class SmEventDetailView extends LitElement {
 
   private handleWorkspaceTabKeydown(e: KeyboardEvent, idx: number): void {
     const order = ['plan', 'patch', 'stage-plot', 'pack'] as const;
-    const map: Record<string, number> = {
-      ArrowRight: (idx + 1) % order.length,
-      ArrowLeft: (idx - 1 + order.length) % order.length,
-      Home: 0,
-      End: order.length - 1,
-    };
-    const next = map[e.key];
+    const next = nextWorkspaceTabIndex(e.key, idx);
     if (next === undefined) return;
     e.preventDefault();
     this.requestTabSwitch(order[next]!);
     if (this.pendingTabSwitch !== null) return;
-    void this.updateComplete.then(() => {
-      this.renderRoot.querySelectorAll<HTMLButtonElement>('.tabs [role="tab"]')[next]?.focus();
-    });
+    void this.updateComplete.then(() =>
+      this.renderRoot.querySelectorAll<HTMLButtonElement>('.tabs [role="tab"]')[next]?.focus(),
+    );
   }
 
   private async handleTogglePin(): Promise<void> {
@@ -345,12 +344,11 @@ export class SmEventDetailView extends LitElement {
   }
 
   private async handleExportWss(): Promise<void> {
-    try {
-      await exportEventWssFile(this.store, this.eventId, this.detail?.event.name ?? 'event');
-      this.emitToast('Exported WebSpeakerSim project', 'success');
-    } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'WSS export failed', 'error');
-    }
+    await exportEventWssFile(this.store, this.eventId, this.detail?.event.name ?? 'event')
+      .then(() => this.emitToast('Exported WebSpeakerSim project', 'success'))
+      .catch((err) =>
+        this.emitToast(err instanceof Error ? err.message : 'WSS export failed', 'error'),
+      );
   }
 
   private async handleImportWss(e: Event): Promise<void> {
@@ -435,9 +433,8 @@ export class SmEventDetailView extends LitElement {
             await flushEventPrintSheets(this);
             window.print();
           },
-          onOpenAdvancing: () => {
-            this.showAdvancingModal = true;
-          },
+          onOpenAdvancing: () => (this.showAdvancingModal = true),
+          onOpenShare: () => (this.showShareModal = true),
           onSelectTab: (nextTab) => this.requestTabSwitch(nextTab),
           onTabKeydown: (e, idx) => this.handleWorkspaceTabKeydown(e, idx),
         })}
@@ -482,6 +479,13 @@ export class SmEventDetailView extends LitElement {
         </div>
       </div>
 
+      ${renderEventShareModal({
+        open: this.showShareModal,
+        store: this.store,
+        event,
+        acts: this.stagePlotsData?.acts ?? this.patchSheet?.acts ?? [],
+        onClose: () => (this.showShareModal = false),
+      })}
       ${renderEventPrintOverlays({
         printTarget: this.printTarget,
         state: s,
@@ -508,9 +512,7 @@ export class SmEventDetailView extends LitElement {
         onCloseAdvancing: () => (this.showAdvancingModal = false),
         onPrintAdvancing: (d) => void this.handlePrintAdvancing(d),
         onCloseEdit: () => (this.showEditEvent = false),
-        onEventUpdated: () => {
-          void this.store.refreshAll().then(() => this.loadEvent());
-        },
+        onEventUpdated: () => void this.store.refreshAll().then(() => this.loadEvent()),
         onCancelTabSwitch: () => (this.pendingTabSwitch = null),
         onConfirmTabSwitch: () => {
           const next = this.pendingTabSwitch;
@@ -523,15 +525,13 @@ export class SmEventDetailView extends LitElement {
           const id = this.confirmRemoveItemId;
           this.confirmRemoveItemId = null;
           if (!id) return;
-          void this.store.client
-            .deleteEventItem(this.eventId, id)
-            .then(() => {
+          void removeEventLineItem(this.store, this.eventId, id).then((err) => {
+            if (err) this.emitToast(err, 'error');
+            else {
               void this.loadEvent();
               this.emitToast('Removed item from event', 'info');
-            })
-            .catch((err) => {
-              this.emitToast(err instanceof Error ? err.message : 'Failed to remove item', 'error');
-            });
+            }
+          });
         },
       })}
     `;

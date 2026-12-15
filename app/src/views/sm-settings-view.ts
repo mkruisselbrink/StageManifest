@@ -24,6 +24,7 @@ import {
   renderOrganizationBrandingCard,
   SCOPE_LABELS,
 } from './sm-settings-branding.js';
+import './sm-settings-share-links.js';
 import { settingsStyles } from './sm-settings-view.css.js';
 
 /** Application preferences, password update, and admin API token management (`<sm-settings-view>`). */
@@ -495,6 +496,14 @@ export class SmSettingsView extends LitElement {
             : ''
         }
       </div>
+
+      ${
+        isAdmin
+          ? html`<div style="margin-top:1rem">
+              <sm-settings-share-links .store=${this.store}></sm-settings-share-links>
+            </div>`
+          : ''
+      }
 
       <sm-confirm-dialog
         heading="Revoke API Token?"

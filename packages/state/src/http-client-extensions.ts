@@ -14,6 +14,10 @@ import type {
   InventoryValuationReport,
   ItemModel,
   RfBandGroup,
+  ShareLinkAccessLogRecord,
+  ShareLinkRecord,
+  ShareLinkScope,
+  ShareLinkTargetKind,
   StagedProposalAttachment,
   StagedUnitProposalAttachment,
   UnitEnrichmentDiffResult,
@@ -189,5 +193,48 @@ export class ApiExtensionsBase extends ApiTransportBase {
     readonly applyCategoryDefaultPorts?: boolean;
   }): Promise<BulkEditModelsResult> {
     return this.request('POST', '/api/models/bulk-edit', body);
+  }
+
+  // Shareable & Revocable Read-Only Links
+  public listShareLinks(
+    eventId?: string,
+  ): Promise<{ readonly shareLinks: readonly ShareLinkRecord[] }> {
+    const q = eventId ? `?eventId=${encodeURIComponent(eventId)}` : '';
+    return this.request('GET', `/api/share-links${q}`);
+  }
+  public createShareLink(body: {
+    readonly label: string;
+    readonly targetKind: ShareLinkTargetKind;
+    readonly eventId?: string | null;
+    readonly actId?: string | null;
+    readonly scope?: ShareLinkScope;
+    readonly expiresAt?: string | null;
+  }): Promise<{ readonly shareLink: ShareLinkRecord }> {
+    return this.request('POST', '/api/share-links', body);
+  }
+  public updateShareLink(
+    id: string,
+    body: {
+      readonly label?: string;
+      readonly scope?: ShareLinkScope;
+      readonly expiresAt?: string | null;
+    },
+  ): Promise<{ readonly shareLink: ShareLinkRecord }> {
+    return this.request('PATCH', `/api/share-links/${encodeURIComponent(id)}`, body);
+  }
+  public revokeShareLink(id: string): Promise<{ readonly shareLink: ShareLinkRecord }> {
+    return this.request('POST', `/api/share-links/${encodeURIComponent(id)}/revoke`);
+  }
+  public deleteShareLink(id: string): Promise<void> {
+    return this.request('DELETE', `/api/share-links/${encodeURIComponent(id)}`);
+  }
+  public getShareLinkLogs(
+    id: string,
+  ): Promise<{ readonly logs: readonly ShareLinkAccessLogRecord[] }> {
+    return this.request('GET', `/api/share-links/${encodeURIComponent(id)}/logs`);
+  }
+  public fetchPublicShare(token: string, section?: string): Promise<Record<string, unknown>> {
+    const q = section ? `?section=${encodeURIComponent(section)}` : '';
+    return this.request('GET', `/api/share/${encodeURIComponent(token)}${q}`);
   }
 }

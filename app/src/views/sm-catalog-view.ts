@@ -21,6 +21,7 @@ import {
 import { renderCatalogBatchBar } from './sm-catalog-bulk-edit-modal.js';
 import { renderCatalogCardGrid, renderCatalogTable } from './sm-catalog-grid.js';
 import './sm-catalog-modals.js';
+import './sm-share-link-modal.js';
 import { catalogStyles } from './sm-catalog-view.css.js';
 import { indexInventoryByModel } from './sm-inventory-helpers.js';
 
@@ -49,6 +50,7 @@ export class SmCatalogView extends LitElement {
     showAddUnit: { state: true },
     selectedModelIds: { state: true },
     batchEditOpen: { state: true },
+    showShareModal: { state: true },
   };
 
   public store!: AppStateStore;
@@ -92,6 +94,7 @@ export class SmCatalogView extends LitElement {
   private showAddUnit = false;
   private selectedModelIds = new Set<string>();
   private batchEditOpen = false;
+  private showShareModal = false;
 
   protected override willUpdate(changed: Map<string, unknown>): void {
     if (changed.has('initialCategoryId')) {
@@ -222,6 +225,13 @@ export class SmCatalogView extends LitElement {
           ${
             this.isAdmin
               ? html`
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    @click=${() => (this.showShareModal = true)}
+                  >
+                    Share Link
+                  </button>
                   <button
                     type="button"
                     class="btn btn-primary btn-sm"
@@ -420,6 +430,20 @@ export class SmCatalogView extends LitElement {
               unitSystem: s.unitSystem,
             })
       }
+
+      <sm-share-link-modal
+        ?open=${this.showShareModal}
+        .store=${this.store}
+        targetKind="filtered_catalog"
+        defaultLabel=${activeCat ? `${activeCat.name} Catalog` : 'Equipment Catalog'}
+        .initialScope=${{
+          categoryId: this.categoryFilter || null,
+          manufacturerId: this.manufacturerFilter || null,
+          trackingMode: this.trackingFilter || null,
+          q: this.searchQuery || null,
+        }}
+        @sm-close=${() => (this.showShareModal = false)}
+      ></sm-share-link-modal>
 
       <sm-catalog-bulk-edit-modal
         ?open=${this.batchEditOpen}

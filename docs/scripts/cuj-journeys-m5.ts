@@ -7,12 +7,13 @@
  * - CUJ-16: Transactional Model Merge (`/models/:id` -> Impact Preview -> Merge & Delete Source)
  * - CUJ-17: Targeted Bulk Edit (`/assets` & `/catalog` multi-select batch edit modals)
  * - CUJ-18: Unit-Level & Batch AI Enrichment (`/enrichment` Units tab & batch review bar)
+ * - CUJ-19: Shareable & Revocable Read-Only Links (Create modal, public `/share/:token`, `/settings` audit & revoke)
  */
 
 import { expect } from '@playwright/test';
 import type { CujRunnerContext } from './cuj-journeys-inventory.js';
 
-/** Runs Milestone 5 Critical User Journeys (CUJ-15 through CUJ-18). */
+/** Runs Milestone 5 Critical User Journeys (CUJ-15 through CUJ-19). */
 export async function runMilestone5Journeys(ctx: CujRunnerContext): Promise<void> {
   const { page, baseUrl, snapFull, snap, db } = ctx;
 
@@ -164,4 +165,71 @@ export async function runMilestone5Journeys(ctx: CujRunnerContext): Promise<void
   await snapFull('cuj18-enrichment-units');
   await page.getByRole('button', { name: 'Approve 2 Proposals' }).click();
   await expect(page.getByText('No pending AI enrichment proposals.')).toBeVisible();
+
+  // --- CUJ-19: Shareable & Revocable Read-Only Links ---
+  // Seed an older revoked Catalog List link first so Settings shows Active + Revoked rows side by side
+  const earlier = new Date(Date.now() - 86400_000 * 3).toISOString();
+  const revokedTime = new Date(Date.now() - 86400_000).toISOString();
+  db.run(`INSERT OR IGNORE INTO share_links
+    (id, token, label, target_kind, event_id, act_id, scope_json, expires_at, revoked_at, access_count, last_accessed_at, created_at)
+    VALUES
+    ('sl-cuj19-revoked', 'sm_share_cuj19_revoked_catalog', 'Client Rental Catalog — Q3 Draft', 'filtered_catalog', NULL, NULL, '{"detailLevel":"models"}', NULL, '${revokedTime}', 4, '${revokedTime}', '${earlier}')`);
+
+  await page.goto(`${baseUrl}/events/evt-fest`);
+  await expect(page.getByRole('heading', { name: 'Summer Park Festival' })).toBeVisible();
+  await page.getByRole('button', { name: 'Share Link' }).click();
+  const shareModal = page.locator('sm-share-link-modal');
+  await expect(shareModal.getByText('Share Read-Only Link')).toBeVisible();
+  await shareModal.getByLabel('Link Label').fill('Summer Park — Headliner Advancing');
+  const actSelect = shareModal.getByLabel('Scope (Full Event or Single Act)');
+  const actOptions = await actSelect.locator('option').allInnerTexts();
+  const headlinerOpt = actOptions.find((t) => t.includes('Headliner'));
+  if (headlinerOpt) await actSelect.selectOption({ label: headlinerOpt });
+  await snap('cuj19-share-modal');
+
+  await shareModal.getByRole('button', { name: 'Create & Copy Link' }).click();
+  await expect(shareModal.getByText('Live Read-Only Link Created')).toBeVisible();
+  const shareUrl = await shareModal.locator('input[readonly]').inputValue();
+  const shareToken = shareUrl.split('/share/')[1] ?? '';
+  await shareModal.getByRole('button', { name: 'Done' }).click();
+
+  // Simulate a Slackbot preview unfurl on the active link (recorded as Bot, not counted as Human view)
+  if (shareToken) {
+    await page.request.get(`${baseUrl}/api/share/${shareToken}`, {
+      headers: { 'User-Agent': 'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)' },
+    });
+  }
+
+  // Visit the public read-only share URL in a clean unauthenticated browser context
+  const pubContext = await page
+    .context()
+    .browser()!
+    .newContext({
+      viewport: { width: 1440, height: 900 },
+      deviceScaleFactor: 2,
+    });
+  const pubPage = await pubContext.newPage();
+  await pubPage.goto(shareUrl);
+  await expect(pubPage.getByText('Read-Only Shared Link')).toBeVisible();
+  await expect(
+    pubPage.getByRole('heading', { name: 'Summer Park — Headliner Advancing' }),
+  ).toBeVisible();
+  await pubPage.screenshot({
+    path: `${process.cwd()}/docs/cujs/images/cuj19-share-public-event.png`,
+    fullPage: true,
+  });
+  await pubContext.close();
+
+  // Verify usage hit count & access log (Human + Bot) in Settings -> Shareable Read-Only Links, then Revoke
+  await page.goto(`${baseUrl}/settings`);
+  const shareCard = page.locator('sm-settings-share-links');
+  await expect(shareCard.getByText('Summer Park — Headliner Advancing')).toBeVisible();
+  await shareCard.getByRole('button', { name: 'Access Log' }).first().click();
+  await expect(shareCard.getByText('Human')).toBeVisible();
+  await expect(shareCard.getByText('Bot')).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await snapFull('cuj19-share-settings');
+  await shareCard.getByRole('button', { name: 'Revoke' }).first().click();
+  await shareCard.locator('sm-confirm-dialog').getByRole('button', { name: 'Revoke' }).click();
+  await expect(shareCard.getByText('Revoked', { exact: true }).first()).toBeVisible();
 }

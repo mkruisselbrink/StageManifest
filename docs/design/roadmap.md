@@ -113,11 +113,12 @@ Remaining small operational polish items:
 
 Deferred cleanly from Section 10 of [implementation-plan.md](implementation-plan.md) plus next-wave production workflow ideas:
 
-### Near-Term Priorities
+### Near-Term Priorities ✅ Completed (5A–5D)
 
-- **Unit-Level & Batch AI Enrichment:** First-class `unit_enrichment_proposals` (3-way stale check against `asset_units.updated_at` for per-unit `specOverrides` like RF bands, serials, firmware, and unit label photos), batch MCP tools (`list_units`, `propose_unit_enrichment`, `propose_batch_enrichment`), and a **Units** tab + grouped batch approve/reject controls in `/enrichment`.
-- **Shareable & Revocable Read-Only Links (with Usage Tracking):** First-class `share_links` table with high-entropy tokens, labels, optional expiration, instant revoke, and typed read-only scopes:
-  - **Filtered Asset / Catalog Views:** Saved filter criteria (category, location, search, `is_public`) with replacement costs, serials, and internal notes redacted by default (opt-in toggles for insurance/client exports).
+- **User-Editable Stand & Mount Types Taxonomy (5A):** ✅ Completed (`stand_types` SQLite migration `0008`, `/taxonomy` Stand Types CRUD tab, dynamic Patch List dropdowns, Stands catalog specs, and Stage Plot auto-elevation, verified by **CUJ-15**).
+- **Transactional Model Merge & Targeted Bulk Edit (5B):** ✅ Completed (`GET /api/models/:id/merge-preview`, atomic `POST /api/models/:id/merge` with co-located bulk pool summation and blank spec fill, plus `POST /api/units/bulk-edit` on `/assets` and `POST /api/models/bulk-edit` on `/catalog`, verified by **CUJ-16** & **CUJ-17**).
+- **Unit-Level & Batch AI Enrichment (5C):** ✅ Completed (first-class `unit_enrichment_proposals` + `unit_enrichment_proposal_attachments` migration `0009`, batch submit & batch review honoring per-card field/attachment checkboxes, 5 new MCP tools, and `/enrichment` **All / Models / Units** queue, verified by **CUJ-18**).
+- **Shareable & Revocable Read-Only Links with Usage Tracking (5D):** ✅ Completed (`share_links` + `share_link_access_logs` migration `0010`, unauthenticated `GET /api/share/:token` with `Cache-Control: no-store`, bot-aware human view tracking, strict server-side cost/serial/note/single-act redaction, standalone `/share/:token` view with SVG export & print, **Share Link** modal on Events/Catalog/Assets, and `/settings` audit/revoke table, verified by **CUJ-19**).
   - **Event / Single-Act Advancing Views:** Scoped to a full event or a single `actId` (inheriting `festival_base` without exposing other acts' patches/notes), with per-link toggles for **Stage Plot(s)**, **Patch List**, **AC Power Schedule**, and **Pack List**, plus `@media print` & SVG export.
   - **Usage Metrics:** Track `access_count`, `last_accessed_at`, and lightweight access log entries (`accessed_at`, `user_agent`, requested section) with `Cache-Control: no-store` on share API responses so reverse proxies/CDNs do not swallow hit counts (avoiding reliance on raw client IP when behind proxies).
 - **Model Merge & Targeted Bulk Edit Tools:**

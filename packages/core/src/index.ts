@@ -85,6 +85,13 @@ export type {
   UnitBindingMode,
 } from './types/events.js';
 export type {
+  ShareLinkAccessLogRecord,
+  ShareLinkRecord,
+  ShareLinkScope,
+  ShareLinkStatus,
+  ShareLinkTargetKind,
+} from './types/share-links.js';
+export type {
   EnrichmentDiffResult,
   EnrichmentFieldDiff,
   EnrichmentProposal,

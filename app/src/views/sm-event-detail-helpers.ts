@@ -36,6 +36,7 @@ export interface EventDetailHeaderProps {
   readonly onRefreshPin: () => void;
   readonly onPrint: () => void;
   readonly onOpenAdvancing: () => void;
+  readonly onOpenShare?: () => void;
   readonly onSelectTab: (tab: 'plan' | 'patch' | 'stage-plot' | 'pack') => void;
   readonly onTabKeydown: (e: KeyboardEvent, idx: number) => void;
 }
@@ -110,6 +111,11 @@ export function renderEventDetailHeader(p: EventDetailHeaderProps): TemplateResu
         : ''
     }
     <button type="button" class="btn btn-sm" @click=${p.onOpenAdvancing}>Advancing Packet</button>
+    ${
+      p.isAdmin && p.onOpenShare
+        ? html`<button type="button" class="btn btn-sm" @click=${p.onOpenShare}>Share Link</button>`
+        : ''
+    }
   `;
 
   return html`
@@ -463,6 +469,29 @@ export function renderEventLoadFallback(p: {
       }
     </div>
   </div>`;
+}
+
+/** Maps WAI-ARIA tablist arrow/Home/End keys to the next event workspace tab index. */
+export function nextWorkspaceTabIndex(key: string, idx: number): number | undefined {
+  if (key === 'ArrowRight') return (idx + 1) % 4;
+  if (key === 'ArrowLeft') return (idx + 3) % 4;
+  if (key === 'Home') return 0;
+  if (key === 'End') return 3;
+  return undefined;
+}
+
+/** Deletes an event line item and returns an error string on failure. */
+export async function removeEventLineItem(
+  store: AppStateStore,
+  eventId: string,
+  itemId: string,
+): Promise<string | null> {
+  try {
+    await store.client.deleteEventItem(eventId, itemId);
+    return null;
+  } catch (err) {
+    return err instanceof Error ? err.message : 'Failed to remove item';
+  }
 }
 
 /** Downloads an event's `.wss-project.json` speaker projection file. */

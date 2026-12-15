@@ -353,3 +353,17 @@ npm run build:app && npm run docs:cujs
 2. **Batch Review Bar:** Check **Select all visible** to surface **Approve Selected (2)** and **Reject Selected (2)**, execute **Approve Selected (2)**, and verify both non-stale proposals apply cleanly and clear the queue.
 
 ![CUJ-18 Unit-Level AI Enrichment Review Queue & Batch Approval Bar](images/cuj18-enrichment-units.png)
+
+---
+
+## CUJ-19 — Shareable & Revocable Read-Only Links (`/events/:id` → `/share/:token` → `/settings`)
+
+1. **Create Single-Act Share Link:** From `Summer Park Festival`, click **Share Link**, label it `Summer Park — Headliner Advancing`, scope it to the single Headliner act (excluding other acts and redacting internal notes by default), and click **Create & Copy Link**.
+2. **Unauthenticated Public Read-Only View (`/share/:token`):** Open the generated link in a fresh unauthenticated browser context confirming the branded read-only header, zero sidebar/admin chrome, single-act Stage Plot SVG with **Export SVG** & layer toggles, AC Power Schedule, Patch List, and `Cache-Control: no-store`.
+3. **Usage Audit & Instant Revoke (`/settings`):** Open **Settings → Shareable Read-Only Links**, verify `Views: 1`, expand **Access Log** confirming the `Human` visit entry, click **Revoke**, and confirm status flips to `Revoked` (returning `410 Gone` immediately).
+
+![CUJ-19a Create Shareable Read-Only Link Modal](images/cuj19-share-modal.png)
+
+![CUJ-19b Public Unauthenticated Single-Act Event Advancing Share View](images/cuj19-share-public-event.png)
+
+![CUJ-19c Settings Shareable Read-Only Links Audit Table & Access Log](images/cuj19-share-settings.png)
