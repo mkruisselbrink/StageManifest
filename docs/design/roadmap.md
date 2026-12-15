@@ -130,4 +130,5 @@ Deferred cleanly from Section 10 of [implementation-plan.md](implementation-plan
 - **Offline Write Queue:** Client-side `pending_mutations` outbox (`applied_mutations` dedupe, delta bulk counts, offline issue photo uploads) for multi-device offline check-in/out at venues without cell service.
 - **Fallback Software Barcode Decoder & QR Labels:** Zero-dep in-house 1D Code128 scanline decoder for browsers without native `BarcodeDetector` support, plus optional QR `/u/<tag>` label sheets.
 - **Rich `.gll` / `.clf` / `.frd` Acoustic Parsing:** Shared `@foh/gll` package (synced from `WebSoundTools`) for `.gll` spec auto-fill, `CaseGeometry` silhouettes, and measured export without a pre-exported `.wss-speaker.json`.
+- **WebMCP Browser Tools (`navigator.modelContext`):** Expose declarative/imperative WebMCP tools directly from the PWA for in-browser AI assistants (search catalog, inspect event readiness/patch lists, or stage draft edits in the active session).
 - **Additional Operational Utilities:** External/sub-rented event lines, full catalog CSV/JSON export, token-scoped iCal feed, app-level off-site R2/restic backup upload, and optional Passkeys/WebAuthn.
