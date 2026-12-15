@@ -6,12 +6,13 @@
  * - CUJ-15: User-Editable Stand & Mount Types (`/taxonomy` -> Patch List -> Stage Plot auto-elevation)
  * - CUJ-16: Transactional Model Merge (`/models/:id` -> Impact Preview -> Merge & Delete Source)
  * - CUJ-17: Targeted Bulk Edit (`/assets` & `/catalog` multi-select batch edit modals)
+ * - CUJ-18: Unit-Level & Batch AI Enrichment (`/enrichment` Units tab & batch review bar)
  */
 
 import { expect } from '@playwright/test';
 import type { CujRunnerContext } from './cuj-journeys-inventory.js';
 
-/** Runs Milestone 5 Critical User Journeys (CUJ-15 through CUJ-17). */
+/** Runs Milestone 5 Critical User Journeys (CUJ-15 through CUJ-18). */
 export async function runMilestone5Journeys(ctx: CujRunnerContext): Promise<void> {
   const { page, baseUrl, snapFull, snap, db } = ctx;
 
@@ -128,4 +129,39 @@ export async function runMilestone5Journeys(ctx: CujRunnerContext): Promise<void
   await catBulkModal.getByLabel(/default I\/O ports/i).check();
   await snap('cuj17-catalog-bulk-edit');
   await catBulkModal.getByRole('button', { name: 'Apply to Selected' }).click();
+
+  // --- CUJ-18: Unit-Level & Batch AI Enrichment ---
+  const wirelessRows = db.all<{ id: string; updated_at: string }>(
+    `SELECT u.id, u.updated_at FROM asset_units u
+     JOIN item_models m ON m.id = u.model_id
+     WHERE m.name LIKE '%EW-D%' OR m.name LIKE '%Wireless%'
+     ORDER BY u.asset_tag ASC LIMIT 2`,
+  );
+  const unitRows =
+    wirelessRows.length >= 2
+      ? wirelessRows
+      : db.all<{ id: string; updated_at: string }>(
+          `SELECT id, updated_at FROM asset_units ORDER BY asset_tag ASC LIMIT 2`,
+        );
+  if (unitRows.length >= 2) {
+    const u1 = unitRows[0]!;
+    const u2 = unitRows[1]!;
+    db.run(`INSERT OR IGNORE INTO unit_enrichment_proposals
+      (id, unit_id, base_updated_at, proposed_spec_overrides_json, proposed_serial_number, proposed_weight_grams_override, proposed_notes, source_summary, status, created_at)
+      VALUES
+      ('up-cuj18-1', '${u1.id}', '${u1.updated_at}', '{"schemaVersion":1,"rfBand":"Q1-6","rfRangeMhz":"470.2-526","custom":{"firmware":"2.5.1"}}', 'SN-2026-RX1', NULL, 'Chassis label OCR verified', 'MCP Label Photo OCR', 'pending', '${now}'),
+      ('up-cuj18-2', '${u2.id}', '${u2.updated_at}', '{"schemaVersion":1,"rfBand":"R1-6","custom":{}}', 'SN-2026-RX2', NULL, NULL, 'MCP Batch Rack Scan', 'pending', '${now}')`);
+  }
+
+  await page.goto(`${baseUrl}/enrichment`);
+  await expect(page.getByRole('heading', { name: 'AI Enrichment Review Queue' })).toBeVisible();
+  await page.getByRole('tab', { name: /Units \(2\)/ }).click();
+  await expect(page.getByText('SN-2026-RX1')).toBeVisible();
+  // Uncheck Notes on Card 1 to demonstrate partial per-field selection alongside batch approval
+  await page.getByLabel('Approve Notes').first().uncheck();
+  await page.getByLabel('Select all visible').check();
+  await expect(page.getByRole('button', { name: 'Approve 2 Proposals' })).toBeVisible();
+  await snapFull('cuj18-enrichment-units');
+  await page.getByRole('button', { name: 'Approve 2 Proposals' }).click();
+  await expect(page.getByText('No pending AI enrichment proposals.')).toBeVisible();
 }

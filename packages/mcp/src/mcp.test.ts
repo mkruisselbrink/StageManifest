@@ -10,7 +10,7 @@ import { createStageManifestMcpServer, STAGE_MANIFEST_MCP_TOOLS } from './mcp-se
 import { runSmCli } from './sm-cli.js';
 
 describe('@stagemanifest/mcp', () => {
-  it('registers all 9 core StageManifest MCP tools including patch sheets, taxonomy, and attachment upload', () => {
+  it('registers all 14 core StageManifest MCP tools including patch sheets, taxonomy, unit & batch enrichment, and attachment upload', () => {
     const names = STAGE_MANIFEST_MCP_TOOLS.map((t) => t.name);
     expect(names).toEqual([
       'search_models',
@@ -22,6 +22,11 @@ describe('@stagemanifest/mcp', () => {
       'get_event_readiness',
       'get_event_patch_sheet',
       'get_rf_overview',
+      'list_units',
+      'get_unit',
+      'propose_unit_enrichment',
+      'propose_unit_attachment',
+      'propose_batch_enrichment',
     ]);
     const client = new StageManifestBearerClient({
       baseUrl: 'http://127.0.0.1:8080',

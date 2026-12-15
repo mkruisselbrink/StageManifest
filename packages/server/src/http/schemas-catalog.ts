@@ -328,3 +328,32 @@ export const BulkEditModelsSchema = z.object({
   manufacturerId: NullableString,
   applyCategoryDefaultPorts: z.boolean().optional(),
 });
+
+export const CreateUnitProposalSchema = z.object({
+  unitId: NonEmptyString,
+  proposedSpecOverrides: z.unknown().optional(),
+  proposedSerialNumber: NullableString,
+  proposedWeightGramsOverride: NullableNonNegInt,
+  proposedNotes: NullableString,
+  sourceSummary: z.string().default(''),
+});
+
+export const BatchEnrichmentProposalsSchema = z.object({
+  modelProposals: z
+    .array(
+      CreateProposalSchema.extend({
+        modelId: NonEmptyString,
+      }),
+    )
+    .max(50)
+    .default([]),
+  unitProposals: z.array(CreateUnitProposalSchema).max(50).default([]),
+});
+
+export const BatchReviewEnrichmentSchema = z.object({
+  action: z.enum(['approve', 'reject']),
+  modelProposalIds: z.array(NonEmptyString).max(100).default([]),
+  unitProposalIds: z.array(NonEmptyString).max(100).default([]),
+  selectedFieldsByProposalId: z.record(z.string(), z.array(z.string())).optional(),
+  selectedAttachmentIdsByProposalId: z.record(z.string(), z.array(z.string())).optional(),
+});

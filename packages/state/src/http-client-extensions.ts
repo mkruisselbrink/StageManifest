@@ -7,6 +7,7 @@
  */
 
 import type {
+  AssetUnit,
   Attachment,
   EnrichmentDiffResult,
   EnrichmentProposal,
@@ -14,6 +15,9 @@ import type {
   ItemModel,
   RfBandGroup,
   StagedProposalAttachment,
+  StagedUnitProposalAttachment,
+  UnitEnrichmentDiffResult,
+  UnitEnrichmentProposal,
 } from '@stagemanifest/core';
 import type {
   BulkEditModelsResult,
@@ -84,6 +88,54 @@ export class ApiExtensionsBase extends ApiTransportBase {
   }
   public rejectEnrichmentProposal(id: string): Promise<void> {
     return this.request('POST', `/api/enrichment/proposals/${encodeURIComponent(id)}/reject`);
+  }
+  public listUnitEnrichmentProposals(status = 'pending'): Promise<{
+    readonly proposals: readonly {
+      readonly proposal: UnitEnrichmentProposal;
+      readonly unitAssetTag: string | null;
+      readonly unitName: string | null;
+      readonly modelId: string | null;
+      readonly modelName: string | null;
+      readonly diff: UnitEnrichmentDiffResult | null;
+      readonly stagedAttachments: readonly StagedUnitProposalAttachment[];
+    }[];
+  }> {
+    return this.request(
+      'GET',
+      `/api/unit-enrichment-proposals?status=${encodeURIComponent(status)}`,
+    );
+  }
+  public approveUnitEnrichmentProposal(
+    id: string,
+    approvedFields: readonly string[],
+    forceStale = false,
+    approvedAttachmentIds?: readonly string[],
+  ): Promise<{ readonly unit: AssetUnit; readonly attachments: readonly Attachment[] }> {
+    return this.request(
+      'POST',
+      `/api/unit-enrichment-proposals/${encodeURIComponent(id)}/approve`,
+      {
+        approvedFields,
+        ...(approvedAttachmentIds !== undefined ? { approvedAttachmentIds } : {}),
+        forceStale,
+      },
+    );
+  }
+  public rejectUnitEnrichmentProposal(id: string): Promise<void> {
+    return this.request('POST', `/api/unit-enrichment-proposals/${encodeURIComponent(id)}/reject`);
+  }
+  public batchReviewEnrichmentProposals(body: {
+    readonly action: 'approve' | 'reject';
+    readonly modelProposalIds: readonly string[];
+    readonly unitProposalIds: readonly string[];
+    readonly selectedFieldsByProposalId?: Readonly<Record<string, readonly string[]>>;
+    readonly selectedAttachmentIdsByProposalId?: Readonly<Record<string, readonly string[]>>;
+  }): Promise<{
+    readonly approvedCount: number;
+    readonly rejectedCount: number;
+    readonly skippedStaleIds: readonly string[];
+  }> {
+    return this.request('POST', '/api/enrichment-proposals/batch-review', body);
   }
   public getRfOverview(): Promise<{ readonly groups: readonly RfBandGroup[] }> {
     return this.request('GET', '/api/rf/overview');

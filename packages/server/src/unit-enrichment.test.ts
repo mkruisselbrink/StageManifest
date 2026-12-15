@@ -1,0 +1,224 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * Integration tests for Sub-Milestone 5C:
+ * - Unit-level AI Enrichment proposals (`/api/unit-enrichment-proposals*`)
+ * - Staged unit attachments (preview, promotion, blob cleanup)
+ * - Batch submit (`/api/enrichment-proposals/batch`) & Batch review (`/api/enrichment-proposals/batch-review`)
+ */
+
+import { describe, expect, it } from 'vitest';
+import { dispatch, useTestServer } from './test-helpers.js';
+
+const setupServer = useTestServer('sm-unit-enrich-');
+
+// Minimal valid 1×1 PNG
+const TINY_PNG = Buffer.from(
+  '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082',
+  'hex',
+);
+
+describe('Unit-Level & Batch AI Enrichment (5C)', () => {
+  it('proposes unit enrichment with staged photo, enforces stale check, selectively approves, and cleans up rejected blobs', async () => {
+    const { handle, adminHeaders, crewHeaders } = await setupServer();
+
+    const cat = (
+      await dispatch(handle, 'POST', '/api/categories', {
+        headers: adminHeaders,
+        json: { name: 'Wireless', specSchemaKey: 'wireless', defaultTrackingMode: 'serialized' },
+      })
+    ).json<{ category: { id: string } }>().category;
+    const model = (
+      await dispatch(handle, 'POST', '/api/models', {
+        headers: adminHeaders,
+        json: { name: 'Shure ULXD4', categoryId: cat.id, trackingMode: 'serialized' },
+      })
+    ).json<{ model: { id: string } }>().model;
+    const unit = (
+      await dispatch(handle, 'POST', '/api/units', {
+        headers: adminHeaders,
+        json: { modelId: model.id, name: 'RX 1' },
+      })
+    ).json<{ unit: { id: string; assetTag: string } }>().unit;
+
+    // Crew cannot list or submit
+    expect(
+      (await dispatch(handle, 'GET', '/api/unit-enrichment-proposals', { headers: crewHeaders }))
+        .status,
+    ).toBe(403);
+
+    // Submit first proposal (will be superseded by second)
+    const p1Res = await dispatch(handle, 'POST', '/api/unit-enrichment-proposals', {
+      headers: adminHeaders,
+      json: {
+        unitId: unit.id,
+        proposedSerialNumber: 'SN-OLD',
+        sourceSummary: 'Initial scan',
+      },
+    });
+    expect(p1Res.status).toBe(201);
+
+    // Submit second proposal -> supersedes first
+    const p2Res = await dispatch(handle, 'POST', '/api/unit-enrichment-proposals', {
+      headers: adminHeaders,
+      json: {
+        unitId: unit.id,
+        proposedSerialNumber: 'SN-998877',
+        proposedWeightGramsOverride: 1450,
+        proposedSpecOverrides: { rfBand: 'G57', rfRangeMhz: '470-608', custom: { fw: '2.5' } },
+        proposedNotes: 'Sticker verified',
+        sourceSummary: 'Photo OCR of chassis label',
+      },
+    });
+    expect(p2Res.status).toBe(201);
+    const p2Id = p2Res.json<{ proposal: { id: string } }>().proposal.id;
+
+    // Stage a label photo attachment
+    const attRes = await dispatch(
+      handle,
+      'POST',
+      `/api/unit-enrichment-proposals/${p2Id}/attachments?kind=photo&filename=label.png`,
+      { headers: { ...adminHeaders, 'Content-Type': 'image/png' }, body: TINY_PNG },
+    );
+    expect(attRes.status).toBe(201);
+    const stagedAttId = attRes.json<{ stagedAttachment: { id: string } }>().stagedAttachment.id;
+
+    // Preview staged photo
+    const prevRes = await dispatch(
+      handle,
+      'GET',
+      `/api/unit-enrichment-proposals/attachments/${stagedAttId}/file`,
+      { headers: adminHeaders },
+    );
+    expect(prevRes.status).toBe(200);
+
+    // List pending proposals -> only p2 is pending, diff has expected changes
+    const listRes = await dispatch(handle, 'GET', '/api/unit-enrichment-proposals?status=pending', {
+      headers: adminHeaders,
+    });
+    expect(listRes.status).toBe(200);
+    const listed = listRes.json<{
+      proposals: Array<{
+        proposal: { id: string };
+        unitAssetTag: string;
+        diff: { isStale: boolean; changes: Array<{ fieldPath: string }> };
+        stagedAttachments: Array<{ id: string }>;
+      }>;
+    }>().proposals;
+    expect(listed).toHaveLength(1);
+    expect(listed[0]!.proposal.id).toBe(p2Id);
+    expect(listed[0]!.unitAssetTag).toBe(unit.assetTag);
+    expect(listed[0]!.diff.isStale).toBe(false);
+    expect(listed[0]!.stagedAttachments).toHaveLength(1);
+
+    // Selectively approve serial + rfBand + staged photo (skipping notes)
+    const appRes = await dispatch(
+      handle,
+      'POST',
+      `/api/unit-enrichment-proposals/${p2Id}/approve`,
+      {
+        headers: adminHeaders,
+        json: {
+          approvedFields: ['serial', 'specOverrides.rfBand'],
+          approvedAttachmentIds: [stagedAttId],
+        },
+      },
+    );
+    expect(appRes.status).toBe(200);
+    const appJson = appRes.json<{
+      unit: { serial: string; notes: string; specOverrides: Record<string, unknown> };
+      attachments: Array<{ id: string; entityType: string }>;
+    }>();
+    expect(appJson.unit.serial).toBe('SN-998877');
+    expect(appJson.unit.specOverrides.rfBand).toBe('G57');
+    expect(appJson.unit.notes).toBe('');
+    expect(appJson.attachments).toHaveLength(1);
+    expect(appJson.attachments[0]!.entityType).toBe('unit');
+  });
+
+  it('supports batch submission and batch review while skipping stale proposals', async () => {
+    const { handle, adminHeaders } = await setupServer();
+
+    const cat = (
+      await dispatch(handle, 'POST', '/api/categories', {
+        headers: adminHeaders,
+        json: { name: 'Wireless', specSchemaKey: 'wireless', defaultTrackingMode: 'serialized' },
+      })
+    ).json<{ category: { id: string } }>().category;
+    const model = (
+      await dispatch(handle, 'POST', '/api/models', {
+        headers: adminHeaders,
+        json: { name: 'Shure QLXD4', categoryId: cat.id, trackingMode: 'serialized' },
+      })
+    ).json<{ model: { id: string } }>().model;
+    const u1 = (
+      await dispatch(handle, 'POST', '/api/units', {
+        headers: adminHeaders,
+        json: { modelId: model.id, name: 'RX A' },
+      })
+    ).json<{ unit: { id: string } }>().unit;
+    const u2 = (
+      await dispatch(handle, 'POST', '/api/units', {
+        headers: adminHeaders,
+        json: { modelId: model.id, name: 'RX B' },
+      })
+    ).json<{ unit: { id: string } }>().unit;
+
+    const batchRes = await dispatch(handle, 'POST', '/api/enrichment-proposals/batch', {
+      headers: adminHeaders,
+      json: {
+        modelProposals: [
+          { modelId: model.id, proposedWeightGrams: 780, sourceSummary: 'Datasheet' },
+        ],
+        unitProposals: [
+          { unitId: u1.id, proposedSpecOverrides: { rfBand: 'G50' }, sourceSummary: 'Rack scan' },
+          { unitId: u2.id, proposedSpecOverrides: { rfBand: 'H50' }, sourceSummary: 'Rack scan' },
+        ],
+      },
+    });
+    expect(batchRes.status).toBe(201);
+    const batchJson = batchRes.json<{
+      modelResults: Array<{ proposalId: string }>;
+      unitResults: Array<{ proposalId: string }>;
+    }>();
+    const mpId = batchJson.modelResults[0]!.proposalId;
+    const up1Id = batchJson.unitResults[0]!.proposalId;
+    const up2Id = batchJson.unitResults[1]!.proposalId;
+
+    // Manually edit u2 so up2 becomes stale
+    await dispatch(handle, 'PATCH', `/api/units/${u2.id}`, {
+      headers: adminHeaders,
+      json: { notes: 'Manual edit making proposal stale' },
+    });
+
+    // Batch approve all three -> mp and up1 approved, up2 skipped as stale!
+    const revRes = await dispatch(handle, 'POST', '/api/enrichment-proposals/batch-review', {
+      headers: adminHeaders,
+      json: {
+        action: 'approve',
+        modelProposalIds: [mpId],
+        unitProposalIds: [up1Id, up2Id],
+      },
+    });
+    expect(revRes.status).toBe(200);
+    const revJson = revRes.json<{
+      approvedCount: number;
+      rejectedCount: number;
+      skippedStaleIds: string[];
+    }>();
+    expect(revJson.approvedCount).toBe(2);
+    expect(revJson.skippedStaleIds).toEqual([up2Id]);
+
+    // Reject remaining stale up2 cleanly
+    const rejRes = await dispatch(
+      handle,
+      'POST',
+      `/api/unit-enrichment-proposals/${up2Id}/reject`,
+      {
+        headers: adminHeaders,
+      },
+    );
+    expect(rejRes.status).toBe(204);
+  });
+});

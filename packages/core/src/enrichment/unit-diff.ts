@@ -1,0 +1,168 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * 3-way stale check and granular per-key field diffing/merging for unit-level
+ * AI enrichment proposals (`UnitEnrichmentProposal`), sibling to `diff.ts`.
+ */
+
+import type { AssetUnit } from '../types/catalog.js';
+import type {
+  UnitEnrichmentDiffResult,
+  UnitEnrichmentProposal,
+  UnitFieldDiff,
+} from '../types/enrichment.js';
+import {
+  JSON_SCHEMA_VERSION,
+  type SpecCustomValue,
+  type UnitSpecOverrides,
+} from '../types/specs.js';
+
+function stableEqual(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+}
+
+/**
+ * Computes field-level and per-key `spec_overrides_json` diffs between a live
+ * `AssetUnit` and a `UnitEnrichmentProposal`, flagging staleness when
+ * `unit.updatedAt !== proposal.baseUpdatedAt`.
+ */
+export function computeUnitEnrichmentDiff(
+  unit: AssetUnit,
+  proposal: UnitEnrichmentProposal,
+): UnitEnrichmentDiffResult {
+  const changes: UnitFieldDiff[] = [];
+
+  if (proposal.proposedSerialNumber !== null && proposal.proposedSerialNumber !== unit.serial) {
+    changes.push({
+      fieldPath: 'serial',
+      currentValue: unit.serial,
+      proposedValue: proposal.proposedSerialNumber,
+    });
+  }
+
+  if (
+    proposal.proposedWeightGramsOverride !== null &&
+    proposal.proposedWeightGramsOverride !== unit.weightGramsOverride
+  ) {
+    changes.push({
+      fieldPath: 'weightGramsOverride',
+      currentValue: unit.weightGramsOverride,
+      proposedValue: proposal.proposedWeightGramsOverride,
+    });
+  }
+
+  if (proposal.proposedNotes !== null && proposal.proposedNotes !== unit.notes) {
+    changes.push({
+      fieldPath: 'notes',
+      currentValue: unit.notes,
+      proposedValue: proposal.proposedNotes,
+    });
+  }
+
+  if (proposal.proposedSpecOverrides !== null) {
+    const curOverrides = (unit.specOverrides ?? {
+      schemaVersion: JSON_SCHEMA_VERSION,
+      custom: {},
+    }) as unknown as Record<string, unknown>;
+    const propOverrides = proposal.proposedSpecOverrides as unknown as Record<string, unknown>;
+    const topKeys = new Set([...Object.keys(curOverrides), ...Object.keys(propOverrides)]);
+
+    for (const key of Array.from(topKeys).sort()) {
+      if (key === 'schemaVersion' || key === 'custom') continue;
+      if (propOverrides[key] === undefined) continue;
+      if (!stableEqual(curOverrides[key], propOverrides[key])) {
+        changes.push({
+          fieldPath: `specOverrides.${key}`,
+          currentValue: curOverrides[key] ?? null,
+          proposedValue: propOverrides[key],
+        });
+      }
+    }
+
+    const curCustom = unit.specOverrides?.custom ?? {};
+    const propCustom =
+      proposal.proposedSpecOverrides.custom &&
+      typeof proposal.proposedSpecOverrides.custom === 'object'
+        ? proposal.proposedSpecOverrides.custom
+        : {};
+    for (const key of Object.keys(propCustom).sort()) {
+      if (!stableEqual(curCustom[key], propCustom[key])) {
+        changes.push({
+          fieldPath: `specOverrides.custom.${key}`,
+          currentValue: curCustom[key] ?? null,
+          proposedValue: propCustom[key],
+        });
+      }
+    }
+  }
+
+  return {
+    isStale: unit.updatedAt !== proposal.baseUpdatedAt,
+    baseUpdatedAt: proposal.baseUpdatedAt,
+    currentUpdatedAt: unit.updatedAt,
+    changes,
+  };
+}
+
+/**
+ * Applies only the human-approved subset of field paths from `proposal` onto
+ * `unit`, returning an immutable updated `AssetUnit`.
+ */
+export function applyApprovedUnitEnrichment(
+  unit: AssetUnit,
+  proposal: UnitEnrichmentProposal,
+  approvedFieldPaths: ReadonlySet<string>,
+  nowIso: string,
+): AssetUnit {
+  let serial = unit.serial;
+  let weightGramsOverride = unit.weightGramsOverride;
+  let notes = unit.notes;
+
+  const nextOverrides: Record<string, unknown> = {
+    ...(unit.specOverrides as unknown as Record<string, unknown>),
+    schemaVersion: JSON_SCHEMA_VERSION,
+  };
+  const nextCustom: Record<string, SpecCustomValue> = {
+    ...(unit.specOverrides?.custom ?? {}),
+  };
+
+  if (approvedFieldPaths.has('serial') && proposal.proposedSerialNumber !== null) {
+    serial = proposal.proposedSerialNumber;
+  }
+  if (
+    approvedFieldPaths.has('weightGramsOverride') &&
+    proposal.proposedWeightGramsOverride !== null
+  ) {
+    weightGramsOverride = proposal.proposedWeightGramsOverride;
+  }
+  if (approvedFieldPaths.has('notes') && proposal.proposedNotes !== null) {
+    notes = proposal.proposedNotes;
+  }
+
+  if (proposal.proposedSpecOverrides !== null) {
+    const propOverrides = proposal.proposedSpecOverrides as unknown as Record<string, unknown>;
+    for (const path of approvedFieldPaths) {
+      if (path.startsWith('specOverrides.custom.')) {
+        const key = path.slice('specOverrides.custom.'.length);
+        const val = proposal.proposedSpecOverrides.custom?.[key];
+        if (val !== undefined) nextCustom[key] = val;
+      } else if (path.startsWith('specOverrides.')) {
+        const key = path.slice('specOverrides.'.length);
+        if (key === 'schemaVersion' || key === 'custom') continue;
+        if (propOverrides[key] !== undefined) nextOverrides[key] = propOverrides[key];
+      }
+    }
+  }
+
+  nextOverrides.custom = nextCustom;
+
+  return {
+    ...unit,
+    serial,
+    weightGramsOverride,
+    notes,
+    specOverrides: nextOverrides as unknown as UnitSpecOverrides,
+    updatedAt: nowIso,
+  };
+}

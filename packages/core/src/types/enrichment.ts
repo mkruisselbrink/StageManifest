@@ -11,7 +11,7 @@ import type {
   ModelPort,
   ModelRequirement,
 } from './requirements.js';
-import type { ModelSpecs, VersionedList } from './specs.js';
+import type { ModelSpecs, UnitSpecOverrides, VersionedList } from './specs.js';
 
 /** Lifecycle status of an `EnrichmentProposal`. */
 export type ProposalStatus = 'pending' | 'approved' | 'rejected' | 'superseded';
@@ -69,4 +69,52 @@ export interface EnrichmentDiffResult {
   readonly baseUpdatedAt: string;
   readonly currentUpdatedAt: string;
   readonly changes: readonly EnrichmentFieldDiff[];
+}
+
+/** Content-addressed file attachment staged on a `UnitEnrichmentProposal` pending admin review. */
+export interface StagedUnitProposalAttachment {
+  readonly id: string;
+  readonly proposalId: string;
+  readonly unitId: string;
+  readonly kind: StagedProposalAttachmentKind;
+  readonly filename: string;
+  readonly mimeType: string;
+  readonly byteSize: number;
+  readonly sha256: string;
+  readonly storagePath: string;
+  readonly sourceUrl: string | null;
+  readonly metadata: Readonly<Record<string, unknown>>;
+  readonly createdAt: string;
+}
+
+/** Unit-level AI enrichment proposal (`unit_enrichment_proposals`), sibling to `EnrichmentProposal`. */
+export interface UnitEnrichmentProposal {
+  readonly id: string;
+  readonly unitId: string;
+  readonly baseUpdatedAt: string;
+  readonly proposedSpecOverrides: UnitSpecOverrides | null;
+  readonly proposedSerialNumber: string | null;
+  readonly proposedWeightGramsOverride: number | null;
+  readonly proposedNotes: string | null;
+  readonly sourceSummary: string;
+  readonly createdByTokenId: string | null;
+  readonly status: ProposalStatus;
+  readonly createdAt: string;
+  readonly reviewedAt: string | null;
+}
+
+/** Single granular field or spec-override difference between a live `AssetUnit` and proposal. */
+export interface UnitFieldDiff {
+  /** Field path, e.g. `'serial'`, `'weightGramsOverride'`, `'notes'`, `'specOverrides.rfBand'`, `'specOverrides.custom.foo'`. */
+  readonly fieldPath: string;
+  readonly currentValue: unknown;
+  readonly proposedValue: unknown;
+}
+
+/** Result of comparing a `UnitEnrichmentProposal` against a live `AssetUnit`, including stale detection. */
+export interface UnitEnrichmentDiffResult {
+  readonly isStale: boolean;
+  readonly baseUpdatedAt: string;
+  readonly currentUpdatedAt: string;
+  readonly changes: readonly UnitFieldDiff[];
 }

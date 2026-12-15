@@ -22,6 +22,7 @@ import type {
   ProposalStatus,
   StagedProposalAttachmentKind,
   UnitBindingMode,
+  UnitSpecOverrides,
   VersionedList,
 } from '@stagemanifest/core';
 import { sql } from 'drizzle-orm';
@@ -341,6 +342,73 @@ export const enrichmentProposalAttachments = sqliteTable(
     check('chk_epa_byte_size', sql`byte_size >= 0`),
     index('idx_epa_proposal').on(t.proposalId),
     index('idx_epa_sha256').on(t.sha256),
+  ],
+);
+
+/** Non-destructive unit-level AI enrichment proposals awaiting human approval. */
+export const unitEnrichmentProposals = sqliteTable(
+  'unit_enrichment_proposals',
+  {
+    id: text('id').primaryKey(),
+    unitId: text('unit_id')
+      .notNull()
+      .references(() => assetUnits.id, { onDelete: 'cascade' }),
+    baseUpdatedAt: text('base_updated_at').notNull(),
+    proposedSpecOverrides: text('proposed_spec_overrides_json', {
+      mode: 'json',
+    }).$type<UnitSpecOverrides | null>(),
+    proposedSerialNumber: text('proposed_serial_number'),
+    proposedWeightGramsOverride: integer('proposed_weight_grams_override'),
+    proposedNotes: text('proposed_notes'),
+    sourceSummary: text('source_summary').notNull().default(''),
+    createdByTokenId: text('created_by_token_id').references(() => apiTokens.id, {
+      onDelete: 'set null',
+    }),
+    status: text('status').$type<ProposalStatus>().notNull().default('pending'),
+    createdAt: text('created_at').notNull(),
+    reviewedAt: text('reviewed_at'),
+  },
+  (t) => [
+    check(
+      'chk_unit_proposals_status',
+      sql`status IN ('pending', 'approved', 'rejected', 'superseded')`,
+    ),
+    index('idx_unit_proposals_unit_status').on(t.unitId, t.status),
+  ],
+);
+
+/** Staged unit attachments proposed via unit enrichment pending admin approval. */
+export const unitEnrichmentProposalAttachments = sqliteTable(
+  'unit_enrichment_proposal_attachments',
+  {
+    id: text('id').primaryKey(),
+    proposalId: text('proposal_id')
+      .notNull()
+      .references(() => unitEnrichmentProposals.id, { onDelete: 'cascade' }),
+    unitId: text('unit_id')
+      .notNull()
+      .references(() => assetUnits.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<StagedProposalAttachmentKind>().notNull(),
+    filename: text('filename').notNull(),
+    mimeType: text('mime_type').notNull(),
+    byteSize: integer('byte_size').notNull(),
+    sha256: text('sha256').notNull(),
+    storagePath: text('storage_path').notNull(),
+    sourceUrl: text('source_url'),
+    metadata: text('metadata_json', { mode: 'json' })
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    createdAt: text('created_at').notNull(),
+  },
+  (t) => [
+    check(
+      'chk_uepa_kind',
+      sql`kind IN ('manual_pdf', 'datasheet_pdf', 'photo', 'wss_speaker', 'other')`,
+    ),
+    check('chk_uepa_byte_size', sql`byte_size >= 0`),
+    index('idx_uepa_proposal').on(t.proposalId),
+    index('idx_uepa_sha256').on(t.sha256),
   ],
 );
 

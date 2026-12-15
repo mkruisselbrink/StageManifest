@@ -66,7 +66,7 @@ async function main(): Promise<void> {
     await runStagePlotJourneys(runnerCtx);
     await runMilestone5Journeys(runnerCtx);
 
-    console.log(`Verified all 17 CUJs and generated ${shotCount} Retina screenshots in ${OUT_DIR}`);
+    console.log(`Verified all 18 CUJs and generated ${shotCount} Retina screenshots in ${OUT_DIR}`);
   } finally {
     await browser.close();
     await handle.close();

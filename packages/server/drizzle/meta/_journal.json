@@ -64,6 +64,13 @@
       "when": 1797300641075,
       "tag": "0008_stand_types_taxonomy",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797304390128,
+      "tag": "0009_unit_enrichment_proposals",
+      "breakpoints": true
     }
   ]
 }

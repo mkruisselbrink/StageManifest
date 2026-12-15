@@ -22,6 +22,7 @@ const SCHEMA_FIELD_LABELS: ReadonlyMap<string, string> = (() => {
   for (const schema of Object.values(CATEGORY_SPEC_SCHEMAS)) {
     for (const field of schema.fields) {
       map.set(`specs.${field.key}`, field.label);
+      map.set(`specOverrides.${field.key}`, field.label);
     }
   }
   return map;
@@ -33,19 +34,27 @@ export function humanFieldPath(path: string): string {
   if (schemaLabel) return schemaLabel;
   const known: Record<string, string> = {
     weightGrams: 'Weight',
+    weightGramsOverride: 'Weight Override',
+    serial: 'Serial Number',
+    notes: 'Notes',
     defaultReplacementCostCents: 'Default Replacement Cost',
     modelNumber: 'Model / Part Number',
     ports: 'Physical I/O Ports',
+    'specs.rfBand': 'RF Band',
+    'specOverrides.rfBand': 'RF Band',
+    'specs.rfRangeMhz': 'RF Range (MHz)',
+    'specOverrides.rfRangeMhz': 'RF Range (MHz)',
     'specs.coverageH': 'Horizontal Coverage (°)',
     'specs.coverageV': 'Vertical Coverage (°)',
     'specs.interconnect': 'Interconnect Spec',
   };
   if (known[path]) return known[path];
   return path
-    .replace(/^specs\./, '')
+    .replace(/^(specs|specOverrides)\.(custom\.)?/, '')
     .replace(/([A-Z])/g, ' $1')
     .replace(/[_.-]+/g, ' ')
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+    .replace(/\b(Rf|Spl|Dmx|Ip|Poe|Ac|Aes)\b/g, (m) => (m === 'Poe' ? 'PoE' : m.toUpperCase()));
 }
 
 /** Formats a versioned list (or array) of `ModelPort` items into one readable line per port bank. */
@@ -89,7 +98,9 @@ export function formatDiffValue(
   }
   if (typeof val === 'boolean') return val ? 'Yes' : 'No';
   if (typeof val === 'number') {
-    if (fieldPath === 'weightGrams') return `${formatWeight(val, unitSystem)} (${val} g)`;
+    if (fieldPath === 'weightGrams' || fieldPath === 'weightGramsOverride') {
+      return `${formatWeight(val, unitSystem)} (${val} g)`;
+    }
     if (fieldPath === 'defaultReplacementCostCents') return formatCents(val, currency);
     return String(val);
   }

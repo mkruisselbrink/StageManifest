@@ -212,4 +212,77 @@ export class StageManifestBearerClient {
   public getRfOverview(): Promise<{ readonly groups: readonly RfBandGroup[] }> {
     return this.call('GET', '/api/rf/overview');
   }
+
+  public listUnits(
+    params: {
+      readonly modelId?: string;
+      readonly categoryId?: string;
+      readonly locationId?: string;
+      readonly status?: string;
+      readonly q?: string;
+    } = {},
+  ): Promise<{ readonly units: readonly unknown[] }> {
+    const qs = new URLSearchParams();
+    if (params.modelId) qs.set('modelId', params.modelId);
+    if (params.categoryId) qs.set('categoryId', params.categoryId);
+    if (params.locationId) qs.set('locationId', params.locationId);
+    if (params.status) qs.set('status', params.status);
+    if (params.q) qs.set('q', params.q);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return this.call('GET', `/api/units${suffix}`);
+  }
+
+  public getUnit(idOrTag: string): Promise<Record<string, unknown>> {
+    return this.call('GET', `/api/units/${encodeURIComponent(idOrTag)}`);
+  }
+
+  public proposeUnitEnrichment(payload: {
+    readonly unitId: string;
+    readonly proposedSpecOverrides?: unknown;
+    readonly proposedSerialNumber?: string | null;
+    readonly proposedWeightGramsOverride?: number | null;
+    readonly proposedNotes?: string | null;
+    readonly sourceSummary?: string;
+  }): Promise<{ readonly proposal: unknown }> {
+    return this.call('POST', '/api/unit-enrichment-proposals', payload);
+  }
+
+  public async proposeUnitAttachment(
+    proposalId: string,
+    payload: {
+      readonly kind: StagedProposalAttachmentKind;
+      readonly filename: string;
+      readonly mimeType: string;
+      readonly data: Uint8Array;
+      readonly sourceUrl?: string;
+    },
+  ): Promise<{ readonly stagedAttachment: unknown }> {
+    const qs = new URLSearchParams({ kind: payload.kind, filename: payload.filename });
+    if (payload.sourceUrl) qs.set('sourceUrl', payload.sourceUrl);
+    const headers: Record<string, string> = { 'Content-Type': payload.mimeType };
+    if (this.token) headers.Authorization = `Bearer ${this.token}`;
+    const res = await this.fetchImpl(
+      `${this.baseUrl}/api/unit-enrichment-proposals/${encodeURIComponent(proposalId)}/attachments?${qs.toString()}`,
+      { method: 'POST', headers, body: Buffer.from(payload.data) },
+    );
+    const text = await res.text();
+    const parsed = text ? (JSON.parse(text) as unknown) : {};
+    if (!res.ok) {
+      const msg =
+        (parsed as { error?: { message?: string } }).error?.message ??
+        `HTTP ${res.status} ${res.statusText}`;
+      throw new Error(msg);
+    }
+    return parsed as { readonly stagedAttachment: unknown };
+  }
+
+  public proposeBatchEnrichment(payload: {
+    readonly modelProposals?: readonly Record<string, unknown>[];
+    readonly unitProposals?: readonly Record<string, unknown>[];
+  }): Promise<{
+    readonly modelResults: readonly unknown[];
+    readonly unitResults: readonly unknown[];
+  }> {
+    return this.call('POST', '/api/enrichment-proposals/batch', payload);
+  }
 }

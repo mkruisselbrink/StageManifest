@@ -42,7 +42,9 @@ import {
   cleanupUnreferencedBlobs,
   promoteStagedProposalAttachment,
 } from '../storage/attachments.js';
+import { registerBatchEnrichmentRoutes } from './batch-enrichment-routes.js';
 import { registerEnrichmentAttachmentRoutes } from './enrichment-attachment-routes.js';
+import { registerUnitEnrichmentRoutes } from './unit-enrichment-routes.js';
 
 function normalizeProposedSpecs(raw: unknown): ModelSpecs {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -411,4 +413,7 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
       200,
     );
   });
+
+  registerUnitEnrichmentRoutes(app);
+  registerBatchEnrichmentRoutes(app);
 }

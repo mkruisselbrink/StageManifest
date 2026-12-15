@@ -20,10 +20,16 @@ import {
   type AttachmentKind,
   type StagedProposalAttachment,
   type StagedProposalAttachmentKind,
+  type StagedUnitProposalAttachment,
 } from '@stagemanifest/core';
 import { eq, sql } from 'drizzle-orm';
 import type { DatabaseAdapter } from '../db/adapter.js';
-import { attachments, enrichmentProposalAttachments, itemModels } from '../db/schema.js';
+import {
+  attachments,
+  enrichmentProposalAttachments,
+  itemModels,
+  unitEnrichmentProposalAttachments,
+} from '../db/schema.js';
 import { HttpError } from '../http/router.js';
 
 const INLINE_ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
@@ -315,6 +321,73 @@ export function promoteStagedProposalAttachment(
   return promoted;
 }
 
+/** Stages a binary attachment on a pending `unit_enrichment_proposals` row. */
+export function saveStagedUnitProposalAttachment(
+  db: DatabaseAdapter,
+  uploadsDir: string,
+  input: {
+    readonly proposalId: string;
+    readonly unitId: string;
+    readonly kind: StagedProposalAttachmentKind;
+    readonly filename: string;
+    readonly data: Buffer;
+    readonly sourceUrl?: string | null;
+    readonly nowIso?: string;
+  },
+): StagedUnitProposalAttachment {
+  const prepared = prepareAndWriteBlob(uploadsDir, input);
+  const staged: StagedUnitProposalAttachment = {
+    id: createId(),
+    proposalId: input.proposalId,
+    unitId: input.unitId,
+    kind: input.kind,
+    filename: prepared.filename,
+    mimeType: prepared.mimeType,
+    byteSize: input.data.byteLength,
+    sha256: prepared.sha256,
+    storagePath: prepared.storagePath,
+    sourceUrl: input.sourceUrl ?? null,
+    metadata: prepared.metadata,
+    createdAt: normalizeInstant(input.nowIso ?? new Date()),
+  };
+  db.orm
+    .insert(unitEnrichmentProposalAttachments)
+    .values({ ...staged, metadata: { ...staged.metadata } })
+    .run();
+  return staged;
+}
+
+/** Promotes an approved staged unit proposal attachment into `attachments` (`entityType = 'unit'`). */
+export function promoteStagedUnitProposalAttachment(
+  orm: Pick<DatabaseAdapter['orm'], 'insert' | 'delete'>,
+  staged: StagedUnitProposalAttachment,
+  nowIso: string,
+): Attachment {
+  const promoted: Attachment = {
+    id: createId(),
+    entityType: 'unit',
+    entityId: staged.unitId,
+    kind: staged.kind,
+    filename: staged.filename,
+    mimeType: staged.mimeType,
+    byteSize: staged.byteSize,
+    sha256: staged.sha256,
+    storagePath: staged.storagePath,
+    sourceUrl: staged.sourceUrl,
+    metadata: staged.metadata,
+    createdAt: normalizeInstant(nowIso),
+  };
+  orm
+    .insert(attachments)
+    .values({ ...promoted, metadata: { ...promoted.metadata } })
+    .run();
+  orm
+    .delete(unitEnrichmentProposalAttachments)
+    .where(eq(unitEnrichmentProposalAttachments.id, staged.id))
+    .run();
+  return promoted;
+}
+
 /**
  * Immediately unlinks blob files for `sha256List` when no row in either `attachments`
  * or `enrichment_proposal_attachments` still references them.
@@ -338,6 +411,12 @@ export function cleanupUnreferencedBlobs(
       .where(eq(enrichmentProposalAttachments.sha256, sha))
       .get();
     if (stagedRef) continue;
+    const unitStagedRef = db.orm
+      .select({ id: unitEnrichmentProposalAttachments.id })
+      .from(unitEnrichmentProposalAttachments)
+      .where(eq(unitEnrichmentProposalAttachments.sha256, sha))
+      .get();
+    if (unitStagedRef) continue;
     const fullPath = path.join(uploadsDir, 'blobs', sha.slice(0, 2), sha);
     if (fs.existsSync(fullPath)) {
       fs.unlinkSync(fullPath);

@@ -156,25 +156,23 @@ All read routes require `events:read` (`admin` or `crew`). Patch-authoring mutat
 | `DELETE` | `/api/events/:id/acts/:actId/stage-plot`            | Delete an act's Stage Plot (`admin`).                                                                                                                                                                          |
 | `POST`   | `/api/events/:id/acts/:actId/stage-plot/import-wss` | Import or update 2D speaker `(x, y)` positions and elevations on an act's Stage Plot from an uploaded or attached `.wss-project.json` bundle (`admin`).                                                        |
 
-## Event Stage Plots, AC Power Budgeting & Cable Verification
-
-| Method   | Path                                                | Description                                                                                                                                                                                                    |
-| -------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`    | `/api/events/:id/stage-plots`                       | Load all acts' Stage Plots, `festival_base`-resolved effective plots, and live AC power + cable run verification (`events:read`).                                                                              |
-| `GET`    | `/api/events/:id/stage-plots/verify`                | Run cross-act Stage Plot electrical load, outlet, connector mating, multi-tap stringer, and inventory cable length verification (`events:read`).                                                               |
-| `PUT`    | `/api/events/:id/acts/:actId/stage-plot`            | Upsert an act's 2D Stage Plot (nodes, venue power drops, signal/power runs, underlay config) and transactionally auto-sync 3D routed lengths back to linked Patch List rows and patch device trunks (`admin`). |
-| `DELETE` | `/api/events/:id/acts/:actId/stage-plot`            | Delete an act's Stage Plot (`admin`).                                                                                                                                                                          |
-| `POST`   | `/api/events/:id/acts/:actId/stage-plot/import-wss` | Import or update 2D speaker `(x, y)` positions and elevations on an act's Stage Plot from an uploaded or attached `.wss-project.json` bundle (`admin`).                                                        |
-
 ## AI Enrichment, RF Overview & Valuation
 
-| Method | Path                                    | Description                                                                                                |
-| ------ | --------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/enrichment/proposals`             | List AI enrichment proposals with live 3-way diffs and staged attachments (`admin`).                       |
-| `POST` | `/api/models/:id/proposals`             | Submit an enrichment proposal for a model, superseding prior pending proposals.                            |
-| `POST` | `/api/models/:id/proposal-attachments`  | Stage a model attachment (manual, datasheet, photo, speaker JSON, or other) for review (`catalog:enrich`). |
-| `GET`  | `/api/enrichment/attachments/:id/file`  | Stream a staged enrichment attachment preview inline/download (`admin`).                                   |
-| `POST` | `/api/enrichment/proposals/:id/approve` | Approve selected fields & staged attachments with 3-way `baseUpdatedAt` stale check (`admin`).             |
-| `POST` | `/api/enrichment/proposals/:id/reject`  | Reject a pending enrichment proposal and delete its staged attachment blobs (`admin`).                     |
-| `GET`  | `/api/rf/overview`                      | Group wireless inventory by `(systemFamily, normalizedBand)` and active events.                            |
-| `GET`  | `/api/valuation`                        | Compute exact integer-cent inventory and optional per-event valuation (`admin`).                           |
+| Method | Path                                                            | Description                                                                                                                       |
+| ------ | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/enrichment/proposals`                                     | List AI enrichment proposals with live 3-way diffs and staged attachments (`admin`).                                              |
+| `POST` | `/api/models/:id/proposals`                                     | Submit an enrichment proposal for a model, superseding prior pending proposals.                                                   |
+| `POST` | `/api/models/:id/proposal-attachments`                          | Stage a model attachment (manual, datasheet, photo, speaker JSON, or other) for review (`catalog:enrich`).                        |
+| `GET`  | `/api/enrichment/attachments/:id/file`                          | Stream a staged enrichment attachment preview inline/download (`admin`).                                                          |
+| `GET`  | `/api/unit-enrichment-proposals`                                | List unit-level AI enrichment proposals with live 3-way diffs and staged unit attachments (`admin`).                              |
+| `POST` | `/api/unit-enrichment-proposals`                                | Submit a unit-level enrichment proposal (`specOverrides`, serial, weight, notes), superseding prior pending (`catalog:enrich`).   |
+| `POST` | `/api/unit-enrichment-proposals/:id/attachments`                | Stage a unit attachment (label photo, calibration doc, etc.) on a pending unit proposal (`catalog:enrich` + `attachments:write`). |
+| `GET`  | `/api/unit-enrichment-proposals/attachments/:attachmentId/file` | Stream a staged unit enrichment attachment preview (`admin`).                                                                     |
+| `POST` | `/api/unit-enrichment-proposals/:id/approve`                    | Selectively approve per-field unit overrides and staged attachments with 3-way stale check (`admin`).                             |
+| `POST` | `/api/unit-enrichment-proposals/:id/reject`                     | Reject a unit enrichment proposal and clean up its staged blobs (`admin`).                                                        |
+| `POST` | `/api/enrichment-proposals/batch`                               | Submit up to 50 model and/or unit enrichment proposals in one batch request (`catalog:enrich`).                                   |
+| `POST` | `/api/enrichment-proposals/batch-review`                        | Batch-approve or batch-reject selected non-stale model/unit proposals, skipping stale ones (`admin`).                             |
+| `POST` | `/api/enrichment/proposals/:id/approve`                         | Approve selected fields & staged attachments with 3-way `baseUpdatedAt` stale check (`admin`).                                    |
+| `POST` | `/api/enrichment/proposals/:id/reject`                          | Reject a pending enrichment proposal and delete its staged attachment blobs (`admin`).                                            |
+| `GET`  | `/api/rf/overview`                                              | Group wireless inventory by `(systemFamily, normalizedBand)` and active events.                                                   |
+| `GET`  | `/api/valuation`                                                | Compute exact integer-cent inventory and optional per-event valuation (`admin`).                                                  |

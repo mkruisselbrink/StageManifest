@@ -91,6 +91,10 @@ export type {
   ProposalStatus,
   StagedProposalAttachment,
   StagedProposalAttachmentKind,
+  StagedUnitProposalAttachment,
+  UnitEnrichmentDiffResult,
+  UnitEnrichmentProposal,
+  UnitFieldDiff,
 } from './types/enrichment.js';
 
 export {
@@ -200,6 +204,7 @@ export {
   type MissingCostAuditItem,
 } from './valuation/valuation.js';
 export { applyApprovedEnrichment, computeEnrichmentDiff } from './enrichment/diff.js';
+export { applyApprovedUnitEnrichment, computeUnitEnrichmentDiff } from './enrichment/unit-diff.js';
 
 export {
   WSS_BUILTIN_SPEAKERS,

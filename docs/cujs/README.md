@@ -344,3 +344,12 @@ npm run build:app && npm run docs:cujs
 ![CUJ-17a All Assets Targeted Bulk Edit Modal (Status, RF Spec Overrides & Notes)](images/cuj17-assets-bulk-edit.png)
 
 ![CUJ-17b Equipment Catalog Targeted Bulk Edit Modal (Category, Manufacturer & Default Ports)](images/cuj17-catalog-bulk-edit.png)
+
+---
+
+## CUJ-18 — Unit-Level & Batch AI Enrichment (`/enrichment` → `Units` & Batch Review)
+
+1. **Units Tab & Per-Field Diff Cards:** Open **AI Enrichment Review Queue** (`/enrichment`), switch to the **Units (2)** tab confirming unit-level diff cards with asset tags, model names, per-field `Serial Number`, `RF Band`, `RF Range (MHz)`, `Notes`, and custom spec override checkboxes.
+2. **Batch Review Bar:** Check **Select all visible** to surface **Approve Selected (2)** and **Reject Selected (2)**, execute **Approve Selected (2)**, and verify both non-stale proposals apply cleanly and clear the queue.
+
+![CUJ-18 Unit-Level AI Enrichment Review Queue & Batch Approval Bar](images/cuj18-enrichment-units.png)

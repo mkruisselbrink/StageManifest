@@ -118,6 +118,78 @@ export const STAGE_MANIFEST_MCP_TOOLS = [
     description: 'Group wireless microphones, receivers, and IEMs by system family and RF band.',
     inputSchema: { type: 'object', properties: {} },
   },
+  {
+    name: 'list_units',
+    description:
+      'List serialized asset units filtered by modelId, categoryId, locationId, status, or search.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        modelId: { type: 'string' },
+        categoryId: { type: 'string' },
+        locationId: { type: 'string' },
+        status: { type: 'string' },
+        search: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'get_unit',
+    description:
+      'Fetch a serialized unit by ID or asset tag, including specOverrides and attachments.',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string' } },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'propose_unit_enrichment',
+    description:
+      'Submit a non-destructive unit-level enrichment proposal (specOverrides, serial, weight, notes) for admin approval.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        unitId: { type: 'string' },
+        proposedSpecOverrides: { type: 'object' },
+        proposedSerialNumber: { type: 'string' },
+        proposedWeightGramsOverride: { type: 'number' },
+        proposedNotes: { type: 'string' },
+        sourceSummary: { type: 'string' },
+      },
+      required: ['unitId'],
+    },
+  },
+  {
+    name: 'propose_unit_attachment',
+    description:
+      'Stage a unit label photo, calibration doc, or datasheet on a pending unit enrichment proposal.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        proposalId: { type: 'string' },
+        kind: { type: 'string' },
+        filename: { type: 'string' },
+        sourceUrl: { type: 'string' },
+        filePath: { type: 'string' },
+        contentBase64: { type: 'string' },
+        mimeType: { type: 'string' },
+      },
+      required: ['proposalId', 'kind'],
+    },
+  },
+  {
+    name: 'propose_batch_enrichment',
+    description:
+      'Submit up to 50 model and/or unit enrichment proposals in a single batch for human review.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        modelProposals: { type: 'array', items: { type: 'object' } },
+        unitProposals: { type: 'array', items: { type: 'object' } },
+      },
+    },
+  },
 ] as const;
 
 /** Options for `createStageManifestMcpServer`. */
@@ -204,6 +276,62 @@ export function createStageManifestMcpServer(
         break;
       case 'get_rf_overview':
         result = await client.getRfOverview();
+        break;
+      case 'list_units':
+        result = await client.listUnits({
+          modelId: typeof args.modelId === 'string' ? args.modelId : undefined,
+          categoryId: typeof args.categoryId === 'string' ? args.categoryId : undefined,
+          locationId: typeof args.locationId === 'string' ? args.locationId : undefined,
+          status: typeof args.status === 'string' ? args.status : undefined,
+          q: typeof args.search === 'string' ? args.search : undefined,
+        });
+        break;
+      case 'get_unit':
+        result = await client.getUnit(String(args.id));
+        break;
+      case 'propose_unit_enrichment':
+        result = await client.proposeUnitEnrichment({
+          unitId: String(args.unitId),
+          proposedSpecOverrides: args.proposedSpecOverrides,
+          proposedSerialNumber:
+            typeof args.proposedSerialNumber === 'string' ? args.proposedSerialNumber : undefined,
+          proposedWeightGramsOverride:
+            typeof args.proposedWeightGramsOverride === 'number'
+              ? args.proposedWeightGramsOverride
+              : undefined,
+          proposedNotes: typeof args.proposedNotes === 'string' ? args.proposedNotes : undefined,
+          sourceSummary: typeof args.sourceSummary === 'string' ? args.sourceSummary : undefined,
+        });
+        break;
+      case 'propose_unit_attachment': {
+        const kind = String(args.kind) as StagedProposalAttachmentKind;
+        const loaded = await loadAttachmentPayload({
+          kind,
+          filename: typeof args.filename === 'string' ? args.filename : undefined,
+          sourceUrl: typeof args.sourceUrl === 'string' ? args.sourceUrl : undefined,
+          filePath: typeof args.filePath === 'string' ? args.filePath : undefined,
+          contentBase64: typeof args.contentBase64 === 'string' ? args.contentBase64 : undefined,
+          mimeType: typeof args.mimeType === 'string' ? args.mimeType : undefined,
+          fetchImpl: options.remoteFetchImpl,
+        });
+        result = await client.proposeUnitAttachment(String(args.proposalId), {
+          kind,
+          filename: loaded.filename,
+          mimeType: loaded.mimeType,
+          data: loaded.data,
+          sourceUrl: loaded.sourceUrl,
+        });
+        break;
+      }
+      case 'propose_batch_enrichment':
+        result = await client.proposeBatchEnrichment({
+          modelProposals: Array.isArray(args.modelProposals)
+            ? (args.modelProposals as Record<string, unknown>[])
+            : [],
+          unitProposals: Array.isArray(args.unitProposals)
+            ? (args.unitProposals as Record<string, unknown>[])
+            : [],
+        });
         break;
       default:
         throw new Error(`Unknown tool: ${request.params.name}`);
