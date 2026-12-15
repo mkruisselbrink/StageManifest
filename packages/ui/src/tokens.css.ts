@@ -4,7 +4,7 @@
 /**
  * Single-source light + dark design tokens using CSS `light-dark()` and semantic
  * colors tuned for WCAG AA contrast on both bright warehouse desktops and dim
- * live-venue tablets.
+ * live-venue tablets, bridged to `stagebus/ui` `--sbus-*` custom properties.
  */
 
 const TOKEN_DECLARATIONS = `
@@ -41,6 +41,45 @@ const TOKEN_DECLARATIONS = `
   --sm-shadow: light-dark(0 1px 3px rgba(15, 23, 42, 0.08), 0 2px 8px rgba(0, 0, 0, 0.4));
   --sm-font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --sm-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Bridge StageManifest tokens onto stagebus/ui & stagebus/audio-ui (--sbus-*) */
+  --sbus-color-scheme: light dark;
+  --sbus-bg-app: var(--sm-bg);
+  --sbus-bg-panel: var(--sm-surface);
+  --sbus-bg-header: var(--sm-surface-raised);
+  --sbus-bg-elevated: var(--sm-surface-raised);
+  --sbus-bg-hover: var(--sm-surface-hover);
+  --sbus-bg-card: var(--sm-surface);
+  --sbus-bg-input: var(--sm-surface);
+  --sbus-border-subtle: var(--sm-border);
+  --sbus-border-card: var(--sm-border);
+  --sbus-border-strong: var(--sm-border-strong);
+  --sbus-text-primary: var(--sm-text);
+  --sbus-text-secondary: var(--sm-text);
+  --sbus-text-muted: var(--sm-text-muted);
+  --sbus-text-on-accent: var(--sm-accent-text);
+  --sbus-accent: var(--sm-accent-fill);
+  --sbus-accent-hover: var(--sm-accent-fill-hover);
+  --sbus-accent-bright: var(--sm-accent);
+  --sbus-accent-bg: var(--sm-accent-bg);
+  --sbus-info: var(--sm-info);
+  --sbus-info-bg: var(--sm-info-bg);
+  --sbus-success: var(--sm-success);
+  --sbus-success-hover: var(--sm-success-hover);
+  --sbus-success-bg: var(--sm-success-bg);
+  --sbus-warning: var(--sm-warning);
+  --sbus-warning-bg: var(--sm-warning-bg);
+  --sbus-danger: var(--sm-danger);
+  --sbus-danger-text: var(--sm-danger);
+  --sbus-danger-bg: var(--sm-danger-bg);
+  --sbus-danger-bg-hover: var(--sm-danger-bg-hover);
+  --sbus-danger-border: var(--sm-danger);
+  --sbus-shadow: var(--sm-shadow);
+  --sbus-font-sans: var(--sm-font-sans);
+  --sbus-font-mono: var(--sm-font-mono);
+  --sbus-radius-sm: var(--sm-radius-sm);
+  --sbus-radius-md: var(--sm-radius);
+  --sbus-radius-lg: var(--sm-radius-lg);
 `;
 
 /** Single-source global stylesheet injected onto `:root` at app bootstrap. */
@@ -49,6 +88,6 @@ export const ROOT_TOKENS_CSS = `
   color-scheme: light dark;
 ${TOKEN_DECLARATIONS}
 }
-:root[data-theme="light"] { color-scheme: light; }
-:root[data-theme="dark"] { color-scheme: dark; }
+:root[data-theme="light"] { color-scheme: light; --sbus-color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; --sbus-color-scheme: dark; }
 `;
