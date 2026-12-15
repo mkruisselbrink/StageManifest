@@ -4,11 +4,16 @@ Operational rules and invariants for coding agents working in `StageManifest`. R
 
 ## Commands
 
+- **Build web app:** `npm run build` (alias for `npm run build:app`)
+- **Local `stagebus` co-development:** `LOCAL_STAGEBUS=../stagebus npm --workspace @stagemanifest/app run dev` (via `sbusLocalDevPlugin`)
 - **Typecheck all workspaces & tools:** `npm run typecheck`
 - **Lint & architectural DAG checks:** `npm run lint`
 - **Check / apply Prettier formatting:** `npm run format:check` / `npm run format`
 - **Run all unit & integration tests:** `npm test`
+- **Run Playwright E2E tests:** `npm run test:e2e`
 - **Run a single workspace project's tests:** `npx vitest run --project <name>` (`@stagemanifest/core`, `@stagemanifest/snipeit-import`, etc.)
+- **Validate docs links & images:** `npm run docs:check`
+- **Regenerate user guide screenshots:** `npm run docs:screenshots`
 - **Verify all CUJs & regenerate Retina screenshots:** `npm run docs:cujs`
 - **Verify lossless Snipe-IT backup import:** `npm run verify:snipeit -- <path-to-backup.zip>`
 
@@ -16,17 +21,17 @@ Operational rules and invariants for coding agents working in `StageManifest`. R
 
 Imports flow strictly top-down with **zero circular dependencies**:
 
-1. **Zero-DOM / Worker & Node-Safe Core (`0` third-party runtime deps, no `lit`, no `node:*`):**
-   - `@stagemanifest/core` (`0` dependencies)
+1. **Zero-DOM / Worker & Node-Safe Core (no `lit`, no `node:*`):**
+   - `@stagemanifest/core` (depends only on `stagebus/contracts` & `stagebus/utils`)
    - `@stagemanifest/snipeit-import` (depends only on `@stagemanifest/core`)
-   - `@stagemanifest/state` (depends only on `@stagemanifest/core`; IndexedDB must preserve `'memory'` fallback for Node tests)
-   - `@stagemanifest/pwa` (`./client`, `./sw`, `./vite` entrypoints; `0` dependencies)
+   - `@stagemanifest/state` (depends only on `@stagemanifest/core` & `stagebus/state`; IndexedDB via `IdbRepository` preserves `'memory'` fallback for Node tests)
+   - `@stagemanifest/pwa` (`./client`, `./sw`, `./vite` entrypoints; depends only on `stagebus/pwa/*`)
 2. **Node-Only Backend & Agent Tooling (never imported by browser bundles):**
    - `@stagemanifest/server` (depends only on `@stagemanifest/core`, `@stagemanifest/snipeit-import`, plus pure-TS server stack: `zod`, `hono`, `@hono/node-server`, `drizzle-orm` — zero native C++ addons, Node 26 `node:sqlite` + `node:crypto` + `node:net` built-ins)
    - `@stagemanifest/mcp` (depends only on `@stagemanifest/core` + `@modelcontextprotocol/sdk`)
-3. **Browser Rendering & UI Layer (`lit` as the sole browser runtime dependency):**
-   - `@stagemanifest/ui` (depends on `lit`, `@stagemanifest/core`)
-   - `app` (StageManifest PWA; depends on `lit`, `@stagemanifest/core`, `@stagemanifest/state`, `@stagemanifest/ui`, `@stagemanifest/pwa`)
+3. **Browser Rendering & UI Layer (`lit` + `stagebus/{ui,audio-ui,state,utils}`):**
+   - `@stagemanifest/ui` (depends on `lit`, `@stagemanifest/core`, `stagebus/ui`, `stagebus/audio-ui`)
+   - `app` (StageManifest PWA; depends on `lit`, `stagebus/*`, `@stagemanifest/core`, `@stagemanifest/state`, `@stagemanifest/ui`, `@stagemanifest/pwa`)
 
 ## Core Engineering Guardrails
 
