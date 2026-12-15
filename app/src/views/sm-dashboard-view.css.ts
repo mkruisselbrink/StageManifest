@@ -9,8 +9,12 @@ import { css } from 'lit';
 export const dashboardViewStyles = css`
   .kpi-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+    gap: 1px;
+    background: var(--sm-border);
+    border: 1px solid var(--sm-border);
+    border-radius: var(--sm-radius);
+    overflow: hidden;
     margin-bottom: 1.1rem;
   }
   .kpi-card {
@@ -18,26 +22,33 @@ export const dashboardViewStyles = css`
     flex-direction: column;
     justify-content: space-between;
     gap: 0.25rem;
+    padding: 0.75rem 0.9rem;
+    background: var(--sm-surface);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
     cursor: pointer;
     text-align: left;
-    transition: border-color 120ms ease;
+    transition: background-color 120ms ease;
   }
   .kpi-card:hover {
-    border-color: var(--sm-accent);
+    background: var(--sm-surface-raised);
   }
   .kpi-card:focus-visible {
     outline: 2px solid var(--sm-accent);
-    outline-offset: 2px;
+    outline-offset: -2px;
   }
   .kpi-label {
-    font-size: 0.78rem;
+    font-size: 0.72rem;
     font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.06em;
     color: var(--sm-text-muted);
   }
   .kpi-num {
-    font-size: 1.65rem;
+    font-family: var(--sm-font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 1.55rem;
     font-weight: 700;
     line-height: 1.1;
   }
