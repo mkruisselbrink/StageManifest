@@ -2,59 +2,16 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Single-source light + dark design tokens using CSS `light-dark()` aligned with
- * the `stagebus` High-Contrast MKR Copper palette (`--sbus-*`), with `--sm-*`
- * aliased downstream from `--sbus-*` so StageManifest and all `stagebus` tools
- * share one cohesive visual identity across bright warehouse desktops and dim
- * live-venue tablets.
+ * Single-source light + dark design tokens inheriting directly from `stagebus/ui`'s
+ * `SBUS_ROOT_TOKENS_CSS` (`--sbus-*`), with `--sm-*` aliased downstream so StageManifest
+ * and all `stagebus` tools share one cohesive High-Contrast MKR Copper visual identity
+ * across bright warehouse desktops and dim live-venue tablets.
  */
 
-const TOKEN_DECLARATIONS = `
-  /* StageBus High-Contrast MKR Copper base tokens (--sbus-*) */
+import { SBUS_ROOT_TOKENS_CSS } from 'stagebus/ui';
+
+const SM_TOKEN_ALIASES = `
   --sbus-color-scheme: light dark;
-  --sbus-bg-app: light-dark(#f2f0ec, #0c0c0d);
-  --sbus-bg-panel: light-dark(#ffffff, #131315);
-  --sbus-bg-header: light-dark(#eae7e1, #19191c);
-  --sbus-bg-elevated: light-dark(#e3dfd8, #212125);
-  --sbus-bg-hover: light-dark(#d8d3ca, #2a2a30);
-  --sbus-bg-card: light-dark(#faf9f6, #101012);
-  --sbus-bg-input: light-dark(#ffffff, #0a0a0b);
-  --sbus-border-subtle: light-dark(#d8d3ca, #262529);
-  --sbus-border-card: light-dark(#cbc5ba, #323136);
-  --sbus-border-strong: light-dark(#9e978c, #444248);
-  --sbus-control-border: light-dark(#878076, #525057);
-  --sbus-text-primary: light-dark(#161514, #f4f1ec);
-  --sbus-text-secondary: light-dark(#3b3834, #d4cfc8);
-  --sbus-text-muted: light-dark(#5c564f, #9c958d);
-  --sbus-placeholder: light-dark(#6b645c, #8c857d);
-  --sbus-text-on-accent: light-dark(#ffffff, #0c0c0d);
-  --sbus-accent: light-dark(#a4541a, #c66f2b);
-  --sbus-accent-hover: light-dark(#8b4513, #b26122);
-  --sbus-accent-bright: light-dark(#9a4e16, #e5964e);
-  --sbus-accent-bg: light-dark(#f8ece2, rgba(229, 150, 78, 0.16));
-  --sbus-info: light-dark(#0369a1, #64b5d9);
-  --sbus-info-bg: light-dark(#e6f3f8, rgba(100, 181, 217, 0.14));
-  --sbus-success: light-dark(#157a3c, #4cc382);
-  --sbus-success-hover: light-dark(#116330, #3aa96c);
-  --sbus-success-bg: light-dark(#e3f5ea, rgba(76, 195, 130, 0.14));
-  --sbus-success-bg-hover: light-dark(#ccebd8, rgba(76, 195, 130, 0.24));
-  --sbus-warning: light-dark(#a15c07, #f0b243);
-  --sbus-warning-bg: light-dark(#fdf3dc, rgba(240, 178, 67, 0.15));
-  --sbus-danger: light-dark(#b91c1c, #e5534b);
-  --sbus-danger-hover: light-dark(#991b1b, #f0726b);
-  --sbus-danger-text: light-dark(#b91c1c, #f79b96);
-  --sbus-danger-bg: light-dark(#fce8e8, rgba(229, 83, 75, 0.14));
-  --sbus-danger-bg-hover: light-dark(#f8d0d0, rgba(229, 83, 75, 0.26));
-  --sbus-danger-border: light-dark(#dc2626, rgba(229, 83, 75, 0.48));
-  --sbus-bevel-top: light-dark(rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.06));
-  --sbus-bevel-bottom: light-dark(rgba(22, 21, 20, 0.08), rgba(0, 0, 0, 0.38));
-  --sbus-inset-shadow: light-dark(rgba(22, 21, 20, 0.06), rgba(0, 0, 0, 0.52));
-  --sbus-shadow: light-dark(0 1px 2px rgba(22, 21, 20, 0.08), 0 2px 8px rgba(0, 0, 0, 0.45));
-  --sbus-font-sans: 'IBM Plex Sans', 'Space Grotesk', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --sbus-font-mono: 'IBM Plex Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --sbus-radius-sm: 3px;
-  --sbus-radius-md: 4px;
-  --sbus-radius-lg: 6px;
 
   /* StageManifest semantic aliases downstream from --sbus-* */
   --sm-bg: var(--sbus-bg-app);
@@ -94,9 +51,10 @@ const TOKEN_DECLARATIONS = `
 
 /** Single-source global stylesheet injected onto `:root` at app bootstrap. */
 export const ROOT_TOKENS_CSS = `
+${SBUS_ROOT_TOKENS_CSS}
 :root {
   color-scheme: light dark;
-${TOKEN_DECLARATIONS}
+${SM_TOKEN_ALIASES}
 }
 :root[data-theme="light"] { color-scheme: light; --sbus-color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; --sbus-color-scheme: dark; }
