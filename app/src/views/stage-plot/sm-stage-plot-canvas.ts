@@ -99,6 +99,7 @@ export class SmStagePlotCanvas extends LitElement {
   private routeWaypoints: StagePointFt[] = [];
   private routeCursor: StagePointFt | null = null;
   private lastRunClick: { id: string; at: number } = { id: '', at: 0 };
+  private suppressNextSvgClick = false;
 
   protected override willUpdate(changed: Map<string, unknown>): void {
     if (changed.has('routeMode') && !this.routeMode) {
@@ -191,6 +192,7 @@ export class SmStagePlotCanvas extends LitElement {
     this.dragKind = kind;
     this.dragStartPt = pt;
     this.dragItemOrig = { xFt, yFt };
+    this.suppressNextSvgClick = true;
     this.renderRoot.querySelector('svg')?.setPointerCapture(e.pointerId);
   }
 
@@ -209,6 +211,11 @@ export class SmStagePlotCanvas extends LitElement {
     this.draggingId = null;
     this.dragKind = null;
     this.draggingWaypoint = null;
+    if (this.suppressNextSvgClick) {
+      setTimeout(() => {
+        this.suppressNextSvgClick = false;
+      }, 0);
+    }
   }
 
   private handleItemKeydown(
@@ -245,6 +252,10 @@ export class SmStagePlotCanvas extends LitElement {
   }
 
   private handleSvgClick(e: MouseEvent): void {
+    if (this.suppressNextSvgClick) {
+      this.suppressNextSvgClick = false;
+      return;
+    }
     if (this.calibrating && this.effective?.plot.underlayConfig) {
       const pt = this.clientToStageFt(e.clientX, e.clientY);
       if (!pt) return;
