@@ -175,6 +175,46 @@ export function registerStockKitIssueRoutes(app: AppHono): void {
     return c.json({ bulkStock: row }, 200);
   });
 
+  app.delete('/api/bulk-stock/:id', (c) => {
+    const principal = requireAuth(c, 'catalog:write');
+    const db = c.get('db');
+    const existing = db.orm
+      .select()
+      .from(bulkStock)
+      .where(eq(bulkStock.id, c.req.param('id')))
+      .get();
+    if (!existing) throw new HttpError(404, 'not_found', 'Bulk stock pool not found.');
+
+    const eventRef = db.orm
+      .select({ id: eventItems.id })
+      .from(eventItems)
+      .where(eq(eventItems.sourceBulkStockId, existing.id))
+      .get();
+    const overrideRef = db.orm
+      .select({ id: eventContainerOverrides.id })
+      .from(eventContainerOverrides)
+      .where(eq(eventContainerOverrides.targetBulkStockId, existing.id))
+      .get();
+    if (eventRef || overrideRef) {
+      throw new HttpError(
+        409,
+        'bulk_stock_referenced',
+        'Cannot delete this bulk stock pool while events reference it.',
+      );
+    }
+
+    db.orm.delete(bulkStock).where(eq(bulkStock.id, existing.id)).run();
+    recordActivity(db, {
+      entityType: 'bulk_stock',
+      entityId: existing.id,
+      action: 'deleted',
+      principal,
+      summary: `Deleted bulk stock pool (qty ${existing.quantity})`,
+      details: { modelId: existing.modelId, quantity: existing.quantity },
+    });
+    return c.body(null, 204);
+  });
+
   app.post('/api/bulk-stock/transfer', async (c) => {
     const principal = requireAuth(c, 'catalog:write');
     const db = c.get('db');

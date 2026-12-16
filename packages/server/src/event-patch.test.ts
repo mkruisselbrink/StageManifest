@@ -117,7 +117,7 @@ describe('Event Patch Lists REST API & Integrations', () => {
           name: 'Neumann KM 184',
           categoryId: catMics,
           trackingMode: 'serialized',
-          specs: { schemaVersion: 1, custom: {}, micType: 'Condenser', phantomPowerRequired: true },
+          specs: { schemaVersion: 1, custom: {}, micType: 'SDC', phantomPowerRequired: true },
           requirements: { schemaVersion: 1, items: [{ kind: 'xlr-cable', quantity: 1 }] },
         },
       })

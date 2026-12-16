@@ -116,6 +116,10 @@ export function registerBatchEnrichmentRoutes(app: AppHono): void {
             id,
             modelId: model.id,
             baseUpdatedAt: model.updatedAt,
+            proposedName: mp.proposedName ?? null,
+            proposedModelNumber: mp.proposedModelNumber ?? null,
+            proposedManufacturerId: mp.proposedManufacturerId ?? null,
+            proposedCategoryId: mp.proposedCategoryId ?? null,
             proposedSpecs: mp.proposedSpecs !== undefined ? normSpecs(mp.proposedSpecs) : null,
             proposedPorts:
               mp.proposedPorts !== undefined ? normList<ModelPort>(mp.proposedPorts) : null,
@@ -264,6 +268,10 @@ export function registerBatchEnrichmentRoutes(app: AppHono): void {
           db.orm
             .update(itemModels)
             .set({
+              name: updated.name,
+              modelNumber: updated.modelNumber,
+              manufacturerId: updated.manufacturerId,
+              categoryId: updated.categoryId,
               specs: updated.specs,
               ports: updated.ports,
               requirements: updated.requirements,

@@ -91,6 +91,10 @@ export const SpecSchemaKeySchema = z.enum([
   'headphone_amp',
   'cable',
   'stand',
+  'di_signal_processor',
+  'headphone',
+  'case_rack',
+  'power_battery',
 ]);
 
 /** Valid API token scopes. */

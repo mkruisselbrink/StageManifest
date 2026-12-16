@@ -294,6 +294,10 @@ export const PatchIssueSchema = z.object({
 });
 
 export const CreateProposalSchema = z.object({
+  proposedName: NullableString,
+  proposedModelNumber: NullableString,
+  proposedManufacturerId: NullableString,
+  proposedCategoryId: NullableString,
   proposedSpecs: z.unknown().optional(),
   proposedPorts: z.unknown().optional(),
   proposedRequirements: z.unknown().optional(),

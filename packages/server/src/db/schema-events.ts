@@ -42,7 +42,9 @@ import {
   assetUnits,
   attachments,
   bulkStock,
+  categories,
   itemModels,
+  manufacturers,
   users,
 } from './schema-catalog.js';
 
@@ -281,6 +283,14 @@ export const enrichmentProposals = sqliteTable(
       .notNull()
       .references(() => itemModels.id, { onDelete: 'cascade' }),
     baseUpdatedAt: text('base_updated_at').notNull(),
+    proposedName: text('proposed_name'),
+    proposedModelNumber: text('proposed_model_number'),
+    proposedManufacturerId: text('proposed_manufacturer_id').references(() => manufacturers.id, {
+      onDelete: 'set null',
+    }),
+    proposedCategoryId: text('proposed_category_id').references(() => categories.id, {
+      onDelete: 'set null',
+    }),
     proposedSpecs: text('proposed_specs_json', { mode: 'json' }).$type<ModelSpecs | null>(),
     proposedPorts: text('proposed_ports_json', {
       mode: 'json',

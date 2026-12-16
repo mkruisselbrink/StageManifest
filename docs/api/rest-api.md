@@ -76,6 +76,7 @@ All API endpoints return JSON with `Cache-Control: private, no-store` and `X-Con
 | -------- | ----------------------------- | ----------------------------------------------------------------------------------------- |
 | `GET`    | `/api/bulk-stock`             | List bulk and consumable stock pools.                                                     |
 | `PUT`    | `/api/bulk-stock`             | Upsert a bulk stock pool quantity (`admin`).                                              |
+| `DELETE` | `/api/bulk-stock/:id`         | Delete an unreferenced bulk stock pool (`admin`, returns `409` if referenced by events).  |
 | `POST`   | `/api/bulk-stock/transfer`    | Transfer bulk stock quantity between locations or containers (`admin`).                   |
 | `POST`   | `/api/bulk-stock/merge`       | Merge two bulk stock pools of the same model, repointing historical event refs (`admin`). |
 | `GET`    | `/api/kits`                   | List reusable gear kits and kit items.                                                    |

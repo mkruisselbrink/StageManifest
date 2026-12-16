@@ -8,9 +8,12 @@
  */
 
 import path from 'node:path';
+import { migrateLegacyModelSpecs } from '@stagemanifest/core';
+import { eq } from 'drizzle-orm';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import type { DatabaseAdapter } from './adapter.js';
 import { migrateNodeSqlite } from './node-sqlite-driver.js';
+import { assetUnits, itemModels } from './schema.js';
 import { seedBuiltins } from './seed.js';
 
 /** Absolute path to the checked-in Drizzle SQL migrations directory. */
@@ -62,12 +65,53 @@ function bridgeLegacyMigrationsIfNeeded(db: DatabaseAdapter): boolean {
 }
 
 /**
- * Applies all pending Drizzle SQL migrations and idempotently seeds built-in
- * signal and connector types. Returns hashes of newly applied SQL migrations.
+ * Idempotently upgrades legacy free-text spec strings and `acPowerWatts` on existing
+ * `item_models.specs_json` and `asset_units.spec_overrides_json` rows without losing data.
+ */
+export function backfillTypedSpecs(db: DatabaseAdapter): { modelsUpdated: number; unitsUpdated: number } {
+  let modelsUpdated = 0;
+  let unitsUpdated = 0;
+  db.orm.transaction((tx) => {
+    const models = tx
+      .select({ id: itemModels.id, specs: itemModels.specs })
+      .from(itemModels)
+      .all();
+    for (const row of models) {
+      const res = migrateLegacyModelSpecs(row.specs);
+      if (res.changed) {
+        tx.update(itemModels)
+          .set({ specs: res.specs })
+          .where(eq(itemModels.id, row.id))
+          .run();
+        modelsUpdated++;
+      }
+    }
+    const units = tx
+      .select({ id: assetUnits.id, specOverrides: assetUnits.specOverrides })
+      .from(assetUnits)
+      .all();
+    for (const row of units) {
+      const res = migrateLegacyModelSpecs(row.specOverrides);
+      if (res.changed) {
+        tx.update(assetUnits)
+          .set({ specOverrides: res.specs })
+          .where(eq(assetUnits.id, row.id))
+          .run();
+        unitsUpdated++;
+      }
+    }
+  });
+  return { modelsUpdated, unitsUpdated };
+}
+
+/**
+ * Applies all pending Drizzle SQL migrations, idempotently seeds built-in
+ * taxonomy records, and backfills legacy spec strings into typed numeric fields.
  */
 export function runMigrations(db: DatabaseAdapter): string[] {
   bridgeLegacyMigrationsIfNeeded(db);
   const applied = migrateNodeSqlite(db.orm, { migrationsFolder: MIGRATIONS_DIR });
   seedBuiltins(db.orm);
+  backfillTypedSpecs(db);
   return applied;
 }

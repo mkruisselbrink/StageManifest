@@ -12,7 +12,9 @@ import {
   computeEnrichmentDiff,
   computeEventValuation,
   computeInventoryValuation,
+  computeRfOverlaps,
   createId,
+  validateModelSpecsForWrite,
   type Attachment,
   type InternalProvision,
   type ModelCapability,
@@ -25,6 +27,7 @@ import {
 } from '@stagemanifest/core';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import {
+  categories,
   enrichmentProposalAttachments,
   enrichmentProposals,
   eventContainerOverrides,
@@ -32,6 +35,7 @@ import {
   events,
   eventUnitAssignments,
   itemModels,
+  standTypes,
 } from '../db/schema.js';
 import { recordActivity, requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
 import { loadCatalogGraph, normalizeEnrichmentProposal } from '../http/mappers.js';
@@ -137,6 +141,31 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
 
     const body = await readValidatedJsonBody(c, CreateProposalSchema);
 
+    if (body.proposedSpecs !== undefined && body.proposedSpecs !== null) {
+      const targetCategoryId = body.proposedCategoryId ?? modelRow.categoryId;
+      const catRow = db.orm
+        .select({ specSchemaKey: categories.specSchemaKey })
+        .from(categories)
+        .where(eq(categories.id, targetCategoryId))
+        .get();
+      const standTypeIds = new Set(
+        db.orm
+          .select({ id: standTypes.id })
+          .from(standTypes)
+          .all()
+          .map((s) => s.id),
+      );
+      const specErrors = validateModelSpecsForWrite({
+        specs: normalizeProposedSpecs(body.proposedSpecs) as unknown as Record<string, unknown>,
+        schemaKey: catRow?.specSchemaKey ?? null,
+        standTypeIds,
+        allowNullDeletions: true,
+      });
+      if (specErrors.length > 0) {
+        throw new HttpError(400, 'invalid_specs', specErrors.join(' '), { errors: specErrors });
+      }
+    }
+
     const id = createId();
     const now = new Date().toISOString();
     const created = db.orm.transaction((tx) => {
@@ -163,6 +192,10 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
           id,
           modelId: modelRow.id,
           baseUpdatedAt: modelRow.updatedAt,
+          proposedName: body.proposedName ?? null,
+          proposedModelNumber: body.proposedModelNumber ?? null,
+          proposedManufacturerId: body.proposedManufacturerId ?? null,
+          proposedCategoryId: body.proposedCategoryId ?? null,
           proposedSpecs:
             body.proposedSpecs !== undefined && body.proposedSpecs !== null
               ? normalizeProposedSpecs(body.proposedSpecs)
@@ -255,6 +288,10 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
         const merged = applyApprovedEnrichment(model, proposal, approvedPaths, now);
         tx.update(itemModels)
           .set({
+            name: merged.name,
+            modelNumber: merged.modelNumber,
+            manufacturerId: merged.manufacturerId,
+            categoryId: merged.categoryId,
             weightGrams: merged.weightGrams,
             notes: merged.notes,
             specs: merged.specs,
@@ -372,7 +409,8 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
       assignments: allAssignments,
       containerOverrides: allOverrides,
     });
-    return c.json({ groups }, 200);
+    const overlaps = computeRfOverlaps(groups);
+    return c.json({ groups, overlaps }, 200);
   });
 
   // Insurance & Valuation Dashboard (admin only)

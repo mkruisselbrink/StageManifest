@@ -13,7 +13,6 @@ import {
   type ModelCapability,
   type ModelPort,
   type ModelRequirement,
-  type ModelSpecs,
   type VersionedList,
 } from '@stagemanifest/core';
 import { and, asc, count, desc, eq, inArray, or } from 'drizzle-orm';
@@ -35,16 +34,15 @@ import { redactAssetUnit, redactItemModel } from '../http/mappers.js';
 import { HttpError, type AppHono } from '../http/router.js';
 import { CreateModelSchema, PatchModelSchema } from '../http/schemas-catalog.js';
 import { readValidatedJsonBody } from '../http/validation.js';
+import {
+  assertValidModelSpecsForWrite,
+  computeModelHygieneWarnings,
+  filterModelsWithHygieneIssues,
+  loadAttachmentKindsByModel,
+  normalizeSpecsInput,
+  partitionBulkPoolsForModelDelete,
+} from './catalog-helpers.js';
 import { registerUnitRoutes } from './unit-routes.js';
-
-function normalizeSpecsInput(raw: Record<string, unknown> | undefined): ModelSpecs {
-  if (!raw) return { schemaVersion: 1, custom: {} };
-  const custom =
-    raw.custom && typeof raw.custom === 'object' && !Array.isArray(raw.custom)
-      ? (raw.custom as Record<string, unknown>)
-      : {};
-  return { ...raw, schemaVersion: 1, custom } as ModelSpecs;
-}
 
 /** Registers `/api/models*` and `/api/units*` routes on `app`. */
 export function registerCatalogRoutes(app: AppHono): void {
@@ -58,6 +56,10 @@ export function registerCatalogRoutes(app: AppHono): void {
     const trackingMode = c.req.query('trackingMode') ?? null;
     const q = (c.req.query('q') ?? '').trim().toLowerCase();
     const missingManual = c.req.query('missingManual') === 'true';
+    const missingDatasheet = c.req.query('missingDatasheet') === 'true';
+    const missingPorts = c.req.query('missingPorts') === 'true';
+    const missingWeight = c.req.query('missingWeight') === 'true';
+    const hasNonSchemaSpecs = c.req.query('hasNonSchemaSpecs') === 'true';
     const missingSpeakerRole = c.req.query('missingSpeakerRole') === 'true';
 
     let rows = db.orm
@@ -66,6 +68,8 @@ export function registerCatalogRoutes(app: AppHono): void {
       .orderBy(asc(itemModels.name))
       .all()
       .map((m) => redactItemModel(m, includeCosts));
+
+    const attKindsByModel = loadAttachmentKindsByModel(db);
 
     if (!includeArchived) rows = rows.filter((m) => m.archivedAt === null);
     if (categoryId) rows = rows.filter((m) => m.categoryId === categoryId);
@@ -80,20 +84,30 @@ export function registerCatalogRoutes(app: AppHono): void {
       );
     }
     if (missingManual) {
-      const hasManual = new Set(
+      rows = rows.filter((m) => {
+        const kinds = attKindsByModel.get(m.id);
+        return !kinds?.has('manual_pdf') && !kinds?.has('datasheet_pdf');
+      });
+    }
+    if (missingDatasheet) {
+      rows = rows.filter((m) => !attKindsByModel.get(m.id)?.has('datasheet_pdf'));
+    }
+    if (missingPorts) {
+      const cableCatIds = new Set(
         db.orm
-          .selectDistinct({ entityId: attachments.entityId })
-          .from(attachments)
-          .where(
-            and(
-              eq(attachments.entityType, 'model'),
-              inArray(attachments.kind, ['manual_pdf', 'datasheet_pdf']),
-            ),
-          )
+          .select({ id: categories.id })
+          .from(categories)
+          .where(eq(categories.specSchemaKey, 'cable'))
           .all()
-          .map((r) => r.entityId),
+          .map((r) => r.id),
       );
-      rows = rows.filter((m) => !hasManual.has(m.id));
+      rows = rows.filter((m) => !cableCatIds.has(m.categoryId) && m.ports.items.length === 0);
+    }
+    if (missingWeight) {
+      rows = rows.filter((m) => m.weightGrams === null);
+    }
+    if (hasNonSchemaSpecs) {
+      rows = filterModelsWithHygieneIssues(db, rows);
     }
     if (missingSpeakerRole) {
       const speakerCatIds = new Set(
@@ -109,7 +123,11 @@ export function registerCatalogRoutes(app: AppHono): void {
       );
     }
 
-    return c.json({ models: rows }, 200);
+    const withKinds = rows.map((m) => ({
+      ...m,
+      attachmentKinds: Array.from(attKindsByModel.get(m.id) ?? []).sort(),
+    }));
+    return c.json({ models: withKinds }, 200);
   });
 
   app.get('/api/models/:id', (c) => {
@@ -141,8 +159,14 @@ export function registerCatalogRoutes(app: AppHono): void {
           (includeCosts || a.kind !== 'receipt') &&
           (canViewImportDumps || a.kind !== 'import_dump'),
       );
+    const hygieneWarnings = computeModelHygieneWarnings(db, row);
     return c.json(
-      { model: redactItemModel(row, includeCosts), units, attachments: modelAttachments },
+      {
+        model: redactItemModel(row, includeCosts),
+        units,
+        attachments: modelAttachments,
+        hygieneWarnings,
+      },
       200,
     );
   });
@@ -154,6 +178,10 @@ export function registerCatalogRoutes(app: AppHono): void {
     const id = createId();
     const now = new Date().toISOString();
     const slug = (body.slug ?? `${slugify(body.name, 'model')}-${id.slice(-6)}`).trim();
+    const normalizedSpecs = normalizeSpecsInput(body.specs);
+    if (body.specs !== undefined) {
+      assertValidModelSpecsForWrite(db, body.categoryId, normalizedSpecs);
+    }
     let initialPorts: VersionedList<ModelPort>;
     if (body.ports !== undefined) {
       initialPorts = body.ports as VersionedList<ModelPort>;
@@ -187,7 +215,7 @@ export function registerCatalogRoutes(app: AppHono): void {
         defaultReplacementCostCents: body.defaultReplacementCostCents ?? null,
         weightGrams: body.weightGrams ?? null,
         wssBuiltinSpeakerId: body.wssBuiltinSpeakerId ?? null,
-        specs: normalizeSpecsInput(body.specs),
+        specs: normalizedSpecs,
         ports: initialPorts,
         requirements: (body.requirements ?? {
           schemaVersion: 1,
@@ -266,6 +294,16 @@ export function registerCatalogRoutes(app: AppHono): void {
         ? body.defaultReplacementCostCents
         : existing.defaultReplacementCostCents;
 
+    const nextSpecs = body.specs !== undefined ? normalizeSpecsInput(body.specs) : existing.specs;
+    if (body.specs !== undefined) {
+      assertValidModelSpecsForWrite(
+        db,
+        body.categoryId ?? existing.categoryId,
+        nextSpecs,
+        existing.specs,
+      );
+    }
+
     const updated = db.orm
       .update(itemModels)
       .set({
@@ -287,7 +325,7 @@ export function registerCatalogRoutes(app: AppHono): void {
           body.wssBuiltinSpeakerId !== undefined
             ? body.wssBuiltinSpeakerId
             : existing.wssBuiltinSpeakerId,
-        specs: body.specs !== undefined ? normalizeSpecsInput(body.specs) : existing.specs,
+        specs: nextSpecs,
         ports: body.ports !== undefined ? (body.ports as VersionedList<ModelPort>) : existing.ports,
         requirements:
           body.requirements !== undefined
@@ -338,14 +376,15 @@ export function registerCatalogRoutes(app: AppHono): void {
       .get();
     if (!existing) throw new HttpError(404, 'not_found', 'Model not found.');
 
+    const { blockingCount, cleanablePoolIds } = partitionBulkPoolsForModelDelete(db, existing.id);
+
     const refs =
       (db.orm
         .select({ c: count() })
         .from(assetUnits)
         .where(eq(assetUnits.modelId, existing.id))
         .get()?.c ?? 0) +
-      (db.orm.select({ c: count() }).from(bulkStock).where(eq(bulkStock.modelId, existing.id)).get()
-        ?.c ?? 0) +
+      blockingCount +
       (db.orm
         .select({ c: count() })
         .from(eventItems)
@@ -401,6 +440,9 @@ export function registerCatalogRoutes(app: AppHono): void {
     }
 
     db.orm.transaction((tx) => {
+      if (cleanablePoolIds.length > 0) {
+        tx.delete(bulkStock).where(inArray(bulkStock.id, cleanablePoolIds)).run();
+      }
       tx.update(itemModels)
         .set({ imageAttachmentId: null })
         .where(eq(itemModels.id, existing.id))
