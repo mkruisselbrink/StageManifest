@@ -14,28 +14,21 @@ import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import { readStorageJson, writeStorageJson } from 'stagebus/state';
 import 'stagebus/ui';
+import { dispatchKeyboardShortcut } from 'stagebus/ui';
 import { formatDateTime, formatUserRole } from './formatters.js';
+import {
+  SM_GITHUB_REPO_URL,
+  SM_HELP_FOOTER_NOTE,
+  SM_HELP_RESOURCES,
+  SM_HELP_SHORTCUTS,
+  SM_HELP_SUMMARY,
+} from './help-content.js';
 import { NAV_ENTRIES, type NavEntry } from './nav-config.js';
 import { navigateTo, parseAppRoute, type AppRoute } from './router.js';
+import { renderAppRouteView } from './sm-app-views.js';
 import { appShellStyles } from './sm-app.css.js';
-import './views/sm-assets-view.js';
-import './views/sm-bulk-view.js';
-import './views/sm-catalog-view.js';
-import './views/sm-containers-view.js';
-import './views/sm-dashboard-view.js';
-import './views/sm-enrichment-view.js';
-import './views/sm-event-detail-view.js';
-import './views/sm-events-view.js';
-import './views/sm-issues-view.js';
-import './views/sm-kits-view.js';
 import './views/sm-login-view.js';
-import './views/sm-model-detail-view.js';
-import './views/sm-rf-view.js';
-import './views/sm-settings-view.js';
 import './views/sm-share-view.js';
-import './views/sm-taxonomy-view.js';
-import './views/sm-unit-detail-view.js';
-import './views/sm-valuation-view.js';
 
 /** Root StageManifest SPA element (`<sm-app>`). */
 export class SmApp extends LitElement {
@@ -52,6 +45,7 @@ export class SmApp extends LitElement {
     toastSeq: { state: true },
     mobileNavOpen: { state: true },
     mobileSearchOpen: { state: true },
+    helpModalOpen: { state: true },
     applySwUpdate: { state: true },
   };
 
@@ -65,6 +59,7 @@ export class SmApp extends LitElement {
   private toastSeq = 0;
   private mobileNavOpen = false;
   private mobileSearchOpen = false;
+  private helpModalOpen = false;
   private drawerPointerDownOnBackdrop = false;
   private applySwUpdate: (() => void) | null = null;
   private unsub: (() => void) | null = null;
@@ -77,11 +72,22 @@ export class SmApp extends LitElement {
     this.closeMobileNav();
   };
 
+  private readonly onKeydown = (e: KeyboardEvent) => {
+    dispatchKeyboardShortcut(e, {
+      bindings: {
+        '?': () => {
+          this.helpModalOpen = !this.helpModalOpen;
+        },
+      },
+    });
+  };
+
   public override connectedCallback(): void {
     super.connectedCallback();
     this.bindStore();
     window.addEventListener('popstate', this.onRouteChange);
     window.addEventListener('sm-navigate', this.onRouteChange);
+    window.addEventListener('keydown', this.onKeydown);
     this.unsubSwUpdate = observeServiceWorkerUpdate((apply) => {
       this.applySwUpdate = apply;
     });
@@ -97,6 +103,7 @@ export class SmApp extends LitElement {
     super.disconnectedCallback();
     window.removeEventListener('popstate', this.onRouteChange);
     window.removeEventListener('sm-navigate', this.onRouteChange);
+    window.removeEventListener('keydown', this.onKeydown);
     this.unsubSwUpdate?.();
     this.unsubSwUpdate = null;
     this.unsub?.();
@@ -251,96 +258,9 @@ export class SmApp extends LitElement {
   }
 
   private renderView() {
-    const s = this.state!;
-    const isAdmin = s.user?.role === 'admin' && !s.offlineMode;
-    const r = this.route;
-    if (!isAdmin && (r.name === 'taxonomy' || r.name === 'valuation' || r.name === 'enrichment')) {
-      queueMicrotask(() => navigateTo('/'));
-      return html`<sm-dashboard-view .store=${this.store} .state=${s}></sm-dashboard-view>`;
-    }
-    switch (r.name) {
-      case 'dashboard':
-        return html`<sm-dashboard-view .store=${this.store} .state=${s}></sm-dashboard-view>`;
-      case 'catalog':
-        return html`<sm-catalog-view
-          .store=${this.store}
-          .state=${s}
-          .initialCategoryId=${r.categoryId ?? ''}
-          .initialQuery=${r.q ?? ''}
-          ?initialMissingCost=${Boolean(r.missingCost)}
-        ></sm-catalog-view>`;
-      case 'model-detail':
-        return html`<sm-model-detail-view
-          .store=${this.store}
-          .state=${s}
-          .modelId=${r.modelId}
-          .initialTab=${r.tab ?? 'overview'}
-          ?initialEdit=${Boolean(r.edit)}
-        ></sm-model-detail-view>`;
-      case 'assets':
-        return html`<sm-assets-view
-          .store=${this.store}
-          .state=${s}
-          .initialCategoryId=${r.categoryId ?? ''}
-          .initialStatus=${r.status ?? ''}
-          .initialLocationId=${r.locationId ?? ''}
-        ></sm-assets-view>`;
-      case 'unit-detail':
-        return html`<sm-unit-detail-view
-          .store=${this.store}
-          .state=${s}
-          .idOrTag=${r.idOrTag}
-        ></sm-unit-detail-view>`;
-      case 'bulk':
-        return html`<sm-bulk-view .store=${this.store} .state=${s}></sm-bulk-view>`;
-      case 'containers':
-        return html`<sm-containers-view
-          .store=${this.store}
-          .state=${s}
-          ?initialLabels=${Boolean(r.labels)}
-          .initialLabelUnitIds=${r.unitIds ?? []}
-        ></sm-containers-view>`;
-      case 'kits':
-        return html`<sm-kits-view .store=${this.store} .state=${s}></sm-kits-view>`;
-      case 'events':
-        return html`<sm-events-view
-          .store=${this.store}
-          .state=${s}
-          @sm-open-event=${(e: CustomEvent<{ eventId: string }>) =>
-            navigateTo(`/events/${encodeURIComponent(e.detail.eventId)}`)}
-        ></sm-events-view>`;
-      case 'event-detail':
-        return html`<sm-event-detail-view
-          .store=${this.store}
-          .state=${s}
-          .eventId=${r.eventId}
-          .initialTab=${r.tab ?? ''}
-          @sm-back-events=${() => navigateTo('/events')}
-        ></sm-event-detail-view>`;
-      case 'rf':
-        return html`<sm-rf-view .store=${this.store} .state=${s}></sm-rf-view>`;
-      case 'issues':
-        return html`<sm-issues-view .store=${this.store} .state=${s}></sm-issues-view>`;
-      case 'taxonomy':
-        return html`<sm-taxonomy-view
-          .store=${this.store}
-          .state=${s}
-          .initialTab=${r.tab ?? ''}
-        ></sm-taxonomy-view>`;
-      case 'valuation':
-        return html`<sm-valuation-view .store=${this.store}></sm-valuation-view>`;
-      case 'enrichment':
-        return html`<sm-enrichment-view .store=${this.store}></sm-enrichment-view>`;
-      case 'settings':
-        return html`<sm-settings-view
-          .store=${this.store}
-          .state=${s}
-          @sm-theme-change=${(e: CustomEvent<{ theme: ThemeMode }>) =>
-            this.applyTheme(e.detail.theme)}
-        ></sm-settings-view>`;
-      case 'share':
-        return html`<sm-share-view .token=${r.token}></sm-share-view>`;
-    }
+    return renderAppRouteView(this.route, this.store, this.state!, (theme) =>
+      this.applyTheme(theme),
+    );
   }
 
   protected override render() {
@@ -392,6 +312,18 @@ export class SmApp extends LitElement {
                 ${this.renderThemeToggleButton(s.theme)}
                 <button type="button" class="btn btn-sm" @click=${() => void this.handleLogout()}>
                   Sign out
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  data-testid="btn-help"
+                  title="Help, Shortcuts &amp; About (?)"
+                  aria-label="Help, Shortcuts &amp; About"
+                  @click=${() => {
+                    this.helpModalOpen = true;
+                  }}
+                >
+                  ?
                 </button>
               </div>
             </div>
@@ -511,10 +443,38 @@ export class SmApp extends LitElement {
                 >
                   Sign out
                 </button>
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  title="Help, Shortcuts &amp; About (?)"
+                  aria-label="Help, Shortcuts &amp; About"
+                  @click=${() => {
+                    this.closeMobileNav();
+                    this.helpModalOpen = true;
+                  }}
+                >
+                  ?
+                </button>
               </div>
             </div>
           </nav>
         </dialog>
+
+        <sbus-help-modal
+          .open=${this.helpModalOpen}
+          .updateReady=${Boolean(this.applySwUpdate)}
+          appName="StageManifest"
+          .appSummary=${SM_HELP_SUMMARY}
+          .resources=${SM_HELP_RESOURCES}
+          .shortcuts=${SM_HELP_SHORTCUTS}
+          .footerNote=${SM_HELP_FOOTER_NOTE}
+          .repoUrl=${SM_GITHUB_REPO_URL}
+          dialogTestId="help-modal"
+          @apply-app-update=${() => this.applySwUpdate?.()}
+          @close-modal=${() => {
+            this.helpModalOpen = false;
+          }}
+        ></sbus-help-modal>
 
         <sm-toast
           .message=${this.toastMessage}
