@@ -25,6 +25,7 @@ import './sm-catalog-modals.js';
 import { duplicateCatalogModel, renderModelDetailDialogs } from './sm-inventory-helpers.js';
 import { renderModelDetailHero } from './sm-model-merge-modal.js';
 import './sm-model-overview-tab.js';
+import { renderModelHygieneBanner } from './sm-model-readonly-overview.js';
 import './sm-model-specs-tab.js';
 import './sm-model-units-tab.js';
 import { modelDetailViewStyles } from './sm-model-detail-view.css.js';
@@ -199,6 +200,30 @@ export class SmModelDetailView extends LitElement {
     }
   }
 
+  private async handleCleanUnknownSpecs(moveToCustom: boolean): Promise<void> {
+    if (!this.detail) return;
+    const keys = (this.detail.hygieneWarnings ?? [])
+      .filter((w) => w.code === 'unknown_spec_key')
+      .map((w) => w.key);
+    if (keys.length === 0) return;
+    const nextSpecs: Record<string, unknown> = { ...this.detail.model.specs };
+    const nextCustom: Record<string, unknown> = { ...(this.detail.model.specs.custom ?? {}) };
+    for (const k of keys) {
+      const v = nextSpecs[k];
+      if (moveToCustom && v !== undefined && nextCustom[k] === undefined) nextCustom[k] = v;
+      delete nextSpecs[k];
+    }
+    nextSpecs.custom = nextCustom;
+    try {
+      await this.store.client.updateModel(this.detail.model.id, { specs: nextSpecs });
+      await this.store.refreshAll();
+      await this.loadModel();
+      this.emitToast(moveToCustom ? 'Moved unknown keys to Custom' : 'Removed stale keys', 'success');
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Cleanup failed', 'error');
+    }
+  }
+
   private async handleDeleteModel(isReferenced: boolean): Promise<void> {
     if (!this.detail) return;
     try {
@@ -250,12 +275,19 @@ export class SmModelDetailView extends LitElement {
         isAdmin: this.isAdmin,
         isReferenced:
           units.length > 0 ||
-          bulkPools.length > 0 ||
+          bulkPools.some((b) => b.quantity > 0) ||
           s.kitItems.some((k) => k.modelId === model.id),
         onDuplicate: () => void this.handleDuplicateModel(),
         onMerge: () => (this.showMerge = true),
         onAddUnit: () => (this.showAddUnit = true),
         onDelete: () => (this.confirmDelete = true),
+      })}
+
+      ${renderModelHygieneBanner({
+        warnings: this.detail.hygieneWarnings ?? [],
+        isAdmin: this.isAdmin,
+        onMoveUnknownToCustom: () => void this.handleCleanUnknownSpecs(true),
+        onRemoveUnknown: () => void this.handleCleanUnknownSpecs(false),
       })}
 
       <div class="tabs">
@@ -411,8 +443,14 @@ export class SmModelDetailView extends LitElement {
                                     specs: {
                                       ...model.specs,
                                       maxSplDb: Math.round(sum.maxContinuousSpl1mDb),
-                                      coverage: `${Math.round(sum.nominalDispersionDeg.horizontal)}° × ${Math.round(sum.nominalDispersionDeg.vertical)}°`,
-                                      frequencyRange: `${Math.round(sum.passbandHz.low3dB)}–${Math.round(sum.passbandHz.high3dB)} Hz`,
+                                      coverageHorizontalDeg: Math.round(
+                                        sum.nominalDispersionDeg.horizontal,
+                                      ),
+                                      coverageVerticalDeg: Math.round(
+                                        sum.nominalDispersionDeg.vertical,
+                                      ),
+                                      freqMinHz: Math.round(sum.passbandHz.low3dB),
+                                      freqMaxHz: Math.round(sum.passbandHz.high3dB),
                                     },
                                   });
                                   await this.store.refreshAll();

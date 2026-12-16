@@ -7,7 +7,13 @@
  * and repair/blocking-issue status indicators.
  */
 
-import { buildRfOverview, type RfBandGroup } from '@stagemanifest/core';
+import {
+  buildRfOverview,
+  computeRfOverlaps,
+  formatRfRangeMhz,
+  type RfBandGroup,
+  type RfOverlapCluster,
+} from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
@@ -71,6 +77,7 @@ export class SmRfView extends LitElement {
     store: { attribute: false },
     state: { attribute: false },
     groups: { state: true },
+    overlaps: { state: true },
     loading: { state: true },
     eventFilter: { state: true },
   };
@@ -78,6 +85,7 @@ export class SmRfView extends LitElement {
   public store!: AppStateStore;
   public state: AppStateSnapshot | null = null;
   private groups: readonly RfBandGroup[] = [];
+  private overlaps: readonly RfOverlapCluster[] = [];
   private loading = true;
   private eventFilter = '';
   private wasOffline = false;
@@ -118,6 +126,7 @@ export class SmRfView extends LitElement {
     const s = this.state ?? this.store.getSnapshot();
     if (s.offlineMode) {
       this.groups = this.buildLocalGroups(s);
+      this.overlaps = computeRfOverlaps(this.groups);
       this.loading = false;
       return;
     }
@@ -125,9 +134,11 @@ export class SmRfView extends LitElement {
       const res = await this.store.client.getRfOverview();
       if (seq !== this.loadSeq) return;
       this.groups = res.groups;
+      this.overlaps = res.overlaps ?? computeRfOverlaps(res.groups);
     } catch {
       if (seq !== this.loadSeq) return;
       this.groups = this.buildLocalGroups(s);
+      this.overlaps = computeRfOverlaps(this.groups);
     } finally {
       if (seq === this.loadSeq) this.loading = false;
     }
@@ -188,6 +199,33 @@ export class SmRfView extends LitElement {
           : ''
       }
       ${
+        !this.loading && this.overlaps.length > 0
+          ? html`
+              <section
+                class="card"
+                data-testid="rf-overlap-warnings"
+                style="margin-bottom:0.9rem;padding:0.8rem 1rem;border-left:4px solid var(--sm-warn,#b45309)"
+              >
+                <strong style="display:block;margin-bottom:0.35rem;font-size:0.92rem">
+                  Frequency Overlap Warnings (${this.overlaps.length})
+                </strong>
+                <ul style="margin:0;padding-left:1.2rem;font-size:0.85rem;display:flex;flex-direction:column;gap:0.25rem">
+                  ${this.overlaps.map(
+                    (ov) => html`
+                      <li class="tabular">
+                        <strong>${ov.overlapMinMhz}–${ov.overlapMaxMhz} MHz</strong> shared between
+                        ${ov.groups
+                          .map((gr) => `${gr.band} (${gr.rfMinMhz}–${gr.rfMaxMhz} MHz)`)
+                          .join(' and ')}
+                      </li>
+                    `,
+                  )}
+                </ul>
+              </section>
+            `
+          : ''
+      }
+      ${
         this.loading
           ? html`<div class="card">Loading RF inventory…</div>`
           : visibleGroups.length === 0
@@ -215,6 +253,13 @@ export class SmRfView extends LitElement {
                           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
                             <strong>${formatFamilyName(g)}</strong>
                             <span class="badge mono">Band ${g.band}</span>
+                            ${
+                              formatRfRangeMhz(g.rfMinMhz, g.rfMaxMhz)
+                                ? html`<span class="badge tabular"
+                                    >${formatRfRangeMhz(g.rfMinMhz, g.rfMaxMhz)}</span
+                                  >`
+                                : ''
+                            }
                             ${
                               unmatchedMic
                                 ? html`<span class="badge badge-warning">

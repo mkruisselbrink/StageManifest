@@ -12,6 +12,7 @@ import {
   formatPortLabel,
   formatWeight,
   getPortSignals,
+  UNIVERSAL_SPEC_FIELDS,
   type ModelPort,
   type UnitSystem,
 } from '@stagemanifest/core';
@@ -19,6 +20,10 @@ import { formatSpecValue } from '../formatters.js';
 
 const SCHEMA_FIELD_LABELS: ReadonlyMap<string, string> = (() => {
   const map = new Map<string, string>();
+  for (const field of UNIVERSAL_SPEC_FIELDS) {
+    map.set(`specs.${field.key}`, field.label);
+    map.set(`specOverrides.${field.key}`, field.label);
+  }
   for (const schema of Object.values(CATEGORY_SPEC_SCHEMAS)) {
     for (const field of schema.fields) {
       map.set(`specs.${field.key}`, field.label);
@@ -33,12 +38,15 @@ export function humanFieldPath(path: string): string {
   const schemaLabel = SCHEMA_FIELD_LABELS.get(path);
   if (schemaLabel) return schemaLabel;
   const known: Record<string, string> = {
+    name: 'Model Name',
+    modelNumber: 'Model / Part Number',
+    manufacturerId: 'Manufacturer',
+    categoryId: 'Category',
     weightGrams: 'Weight',
     weightGramsOverride: 'Weight Override',
     serial: 'Serial Number',
     notes: 'Notes',
     defaultReplacementCostCents: 'Default Replacement Cost',
-    modelNumber: 'Model / Part Number',
     ports: 'Physical I/O Ports',
     'specs.rfBand': 'RF Band',
     'specOverrides.rfBand': 'RF Band',

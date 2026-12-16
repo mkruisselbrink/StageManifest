@@ -24,6 +24,7 @@ import type {
   EventUnitAssignment,
   ItemModel,
   Location,
+  SpecHygieneWarning,
   StageEvent,
   UnitIssue,
   UserSummary,
@@ -127,6 +128,7 @@ export interface ModelDetailResponse {
   readonly model: ItemModel;
   readonly units: readonly AssetUnit[];
   readonly attachments: readonly Attachment[];
+  readonly hygieneWarnings?: readonly SpecHygieneWarning[];
 }
 
 /** Blank target field that can be populated from a source model during merge. */

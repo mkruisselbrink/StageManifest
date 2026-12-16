@@ -14,6 +14,7 @@ import type {
   InventoryValuationReport,
   ItemModel,
   RfBandGroup,
+  RfOverlapCluster,
   ShareLinkAccessLogRecord,
   ShareLinkRecord,
   ShareLinkScope,
@@ -141,7 +142,10 @@ export class ApiExtensionsBase extends ApiTransportBase {
   }> {
     return this.request('POST', '/api/enrichment-proposals/batch-review', body);
   }
-  public getRfOverview(): Promise<{ readonly groups: readonly RfBandGroup[] }> {
+  public getRfOverview(): Promise<{
+    readonly groups: readonly RfBandGroup[];
+    readonly overlaps?: readonly RfOverlapCluster[];
+  }> {
     return this.request('GET', '/api/rf/overview');
   }
   public getValuation(eventId?: string): Promise<{

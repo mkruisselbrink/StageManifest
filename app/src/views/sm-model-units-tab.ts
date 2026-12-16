@@ -86,6 +86,16 @@ export class SmModelUnitsTab extends LitElement {
     }
   }
 
+  private async handleDeletePool(pool: BulkStock): Promise<void> {
+    try {
+      await this.store.client.deleteBulkStock(pool.id);
+      await this.store.refreshAll();
+      this.emitToast('Removed empty bulk stock pool', 'info');
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Remove failed', 'error');
+    }
+  }
+
   private async setPoolQty(
     pool: BulkStock,
     nextQty: number,
@@ -208,7 +218,13 @@ export class SmModelUnitsTab extends LitElement {
                                 >
                                   Transfer
                                 </button>`
-                              : ''
+                              : html`<button
+                                  type="button"
+                                  class="btn btn-sm btn-danger"
+                                  @click=${() => void this.handleDeletePool(b)}
+                                >
+                                  Remove Pool
+                                </button>`
                           }
                         `
                       : html`<strong class="tabular">${b.quantity} qty</strong>`

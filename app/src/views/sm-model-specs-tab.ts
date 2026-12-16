@@ -30,6 +30,7 @@ import { formatSpecValue } from '../formatters.js';
 import './sm-model-ports-panel.js';
 import { renderModelAcRatingsCard } from './sm-model-readonly-overview.js';
 import './sm-model-readiness-panel.js';
+import { renderSpecFieldControl } from './sm-model-specs-field.js';
 import { modelSpecsStyles } from './sm-model-specs-tab.css.js';
 
 /** Category-aware AV specs, interconnect, ports, and readiness tab (`<sm-model-specs-tab>`). */
@@ -282,111 +283,17 @@ export class SmModelSpecsTab extends LitElement {
                         `
                       : html`
                           <div class="form-grid">
-                            ${schema.fields.map((f) => {
-                              const val = this.draftSpecs[f.key];
-                              const opts =
-                                f.key === 'standType'
-                                  ? this.state.standTypes.map((st) => ({
-                                      value: st.id,
-                                      label: st.label,
-                                    }))
-                                  : f.allowedValues?.map((ev) => ({
-                                      value: ev,
-                                      label: formatSpecValue(f.key, ev),
-                                    }));
-                              if (opts && opts.length > 0) {
-                                return html`
-                                  <div class="field">
-                                    <label for="spec-${f.key}">${f.label}</label>
-                                    <select
-                                      id="spec-${f.key}"
-                                      class="select"
-                                      .value=${val === undefined || val === null ? '' : String(val)}
-                                      @change=${(e: Event) => {
-                                        const next = (e.target as HTMLSelectElement).value;
-                                        this.draftSpecs = {
-                                          ...this.draftSpecs,
-                                          [f.key]: next || undefined,
-                                        };
-                                        this.markDirty();
-                                      }}
-                                    >
-                                      <option
-                                        value=""
-                                        ?selected=${val === undefined || val === null || val === ''}
-                                      >
-                                        — Unset —
-                                      </option>
-                                      ${opts.map(
-                                        (opt) =>
-                                          html`<option
-                                            value=${opt.value}
-                                            ?selected=${String(val) === opt.value}
-                                          >
-                                            ${opt.label}
-                                          </option>`,
-                                      )}
-                                    </select>
-                                  </div>
-                                `;
-                              }
-                              if (f.valueType === 'boolean') {
-                                return html`
-                                  <label
-                                    style="display:flex;align-items:center;gap:0.5rem;padding-top:1.4rem;font-weight:500"
-                                  >
-                                    <input
-                                      type="checkbox"
-                                      .checked=${Boolean(val)}
-                                      @change=${(e: Event) => {
-                                        this.draftSpecs = {
-                                          ...this.draftSpecs,
-                                          [f.key]: (e.target as HTMLInputElement).checked,
-                                        };
-                                        this.markDirty();
-                                      }}
-                                    />
-                                    ${f.label}
-                                  </label>
-                                `;
-                              }
-                              return html`
-                                <div class="field">
-                                  <label for="spec-${f.key}">${f.label}</label>
-                                  <input
-                                    id="spec-${f.key}"
-                                    class="input ${f.valueType === 'number' ? 'tabular' : ''}"
-                                    type=${f.valueType === 'number' ? 'number' : 'text'}
-                                    step="any"
-                                    .value=${
-                                      val === undefined || val === null
-                                        ? ''
-                                        : Array.isArray(val)
-                                          ? val.join(', ')
-                                          : String(val)
-                                    }
-                                    @input=${(e: Event) => {
-                                      const raw = (e.target as HTMLInputElement).value;
-                                      this.draftSpecs = {
-                                        ...this.draftSpecs,
-                                        [f.key]:
-                                          raw === ''
-                                            ? undefined
-                                            : f.valueType === 'number'
-                                              ? Number(raw)
-                                              : f.valueType === 'string[]'
-                                                ? raw
-                                                    .split(',')
-                                                    .map((x) => x.trim())
-                                                    .filter(Boolean)
-                                                : raw,
-                                      };
-                                      this.markDirty();
-                                    }}
-                                  />
-                                </div>
-                              `;
-                            })}
+                            ${schema.fields.map((f) =>
+                              renderSpecFieldControl({
+                                field: f,
+                                value: this.draftSpecs[f.key],
+                                standTypes: this.state.standTypes,
+                                onChange: (nextVal) => {
+                                  this.draftSpecs = { ...this.draftSpecs, [f.key]: nextVal };
+                                  this.markDirty();
+                                },
+                              }),
+                            )}
                           </div>
                         `
                 }
@@ -416,18 +323,19 @@ export class SmModelSpecsTab extends LitElement {
           const hasAcInterconnect = Boolean(
             this.draftInterconnect?.signalTypes?.includes('power-ac'),
           );
-          const hasAcRatings =
-            this.draftSpecs.acPowerWatts != null ||
+          const hasPowerOrRack =
+            this.draftSpecs.powerDrawWatts != null ||
             this.draftSpecs.acPowerAmps != null ||
-            this.draftSpecs.acMaxAmps != null;
-          if (!hasAcPort && !hasAcInterconnect && !hasAcRatings && !this.showAcRatings) {
+            this.draftSpecs.acMaxAmps != null ||
+            this.draftSpecs.rackUnits != null;
+          if (!hasAcPort && !hasAcInterconnect && !hasPowerOrRack && !this.showAcRatings) {
             return isEditing
               ? html`<button
                   type="button"
                   class="btn btn-sm"
                   @click=${() => (this.showAcRatings = true)}
                 >
-                  + Add AC Electrical Ratings
+                  + Add Power &amp; Rack Traits
                 </button>`
               : '';
           }

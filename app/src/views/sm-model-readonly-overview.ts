@@ -352,21 +352,21 @@ if (!customElements.get('sm-model-readonly-overview')) {
   customElements.define('sm-model-readonly-overview', SmModelReadonlyOverview);
 }
 
-/** Renders the AC Electrical Ratings card (read-only summary or edit inputs) for `<sm-model-specs-tab>`. */
+/** Renders the universal Power & Physical Traits card (read-only summary or edit inputs) for `<sm-model-specs-tab>`. */
 export function renderModelAcRatingsCard(p: {
   readonly model: ItemModel;
   readonly draftSpecs: Record<string, unknown>;
   readonly outletCount: number;
   readonly isEditing: boolean;
   readonly onChange: (
-    key: 'acPowerWatts' | 'acPowerAmps' | 'acMaxAmps',
+    key: 'powerDrawWatts' | 'acPowerAmps' | 'acMaxAmps' | 'rackUnits',
     val: number | undefined,
   ) => void;
 }) {
   const numInput = (
     id: string,
     label: string,
-    key: 'acPowerWatts' | 'acPowerAmps' | 'acMaxAmps',
+    key: 'powerDrawWatts' | 'acPowerAmps' | 'acMaxAmps' | 'rackUnits',
     ph: string,
   ) => html`
     <div class="field">
@@ -391,7 +391,7 @@ export function renderModelAcRatingsCard(p: {
       <div
         style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.5rem"
       >
-        <h3 style="margin:0;font-size:0.95rem">AC Electrical Ratings</h3>
+        <h3 style="margin:0;font-size:0.95rem">Power &amp; Physical Traits</h3>
         ${
           p.outletCount > 0
             ? html`<span class="badge"
@@ -405,27 +405,83 @@ export function renderModelAcRatingsCard(p: {
         !p.isEditing
           ? html`<div style="display:flex;gap:1.25rem;flex-wrap:wrap;font-size:0.88rem">
               <span
-                ><strong>Draw (W):</strong>
-                <span class="tabular">${p.model.specs.acPowerWatts ?? '—'}</span></span
+                ><strong>Power Draw (W):</strong>
+                <span class="tabular">${p.model.specs.powerDrawWatts ?? '—'}</span></span
               >
               <span
-                ><strong>Draw (A):</strong>
+                ><strong>AC Current (A):</strong>
                 <span class="tabular">${p.model.specs.acPowerAmps ?? '—'}</span></span
               >
               <span
                 ><strong>Max Pass-Through (A):</strong>
                 <span class="tabular">${p.model.specs.acMaxAmps ?? '—'}</span></span
               >
+              <span
+                ><strong>Rack Units (U):</strong>
+                <span class="tabular"
+                  >${p.model.specs.rackUnits != null ? `${p.model.specs.rackUnits}U` : '—'}</span
+                ></span
+              >
             </div>`
           : html`<div
               class="form-grid"
               style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.75rem"
             >
-              ${numInput('spec-ac-watts', 'AC Power Draw (W)', 'acPowerWatts', 'e.g. 400')}
+              ${numInput('spec-power-watts', 'Power Draw (W)', 'powerDrawWatts', 'e.g. 400')}
               ${numInput('spec-ac-amps', 'AC Current Draw (A)', 'acPowerAmps', 'e.g. 3.3')}
               ${numInput('spec-ac-max-amps', 'Max Pass-Through / Strip (A)', 'acMaxAmps', 'e.g. 15 or 20')}
+              ${numInput('spec-rack-units', 'Rack Units (U)', 'rackUnits', 'e.g. 1 or 0.5')}
             </div>`
       }
+    </section>
+  `;
+}
+
+/** Renders a non-blocking Spec & Port Hygiene Warnings banner on `/models/:id` with one-click cleanup actions. */
+export function renderModelHygieneBanner(p: {
+  readonly warnings: readonly { readonly code: string; readonly key: string; readonly message: string }[];
+  readonly isAdmin: boolean;
+  readonly onMoveUnknownToCustom: () => void;
+  readonly onRemoveUnknown: () => void;
+}) {
+  if (!p.warnings || p.warnings.length === 0) return '';
+  const hasUnknown = p.warnings.some((w) => w.code === 'unknown_spec_key');
+  return html`
+    <section
+      class="card"
+      data-testid="spec-hygiene-banner"
+      style="margin-bottom:0.85rem;padding:0.75rem 1rem;border-left:4px solid var(--sm-warn,#b45309)"
+    >
+      <div
+        style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.35rem"
+      >
+        <strong style="font-size:0.9rem"
+          >Spec &amp; Port Hygiene Warnings (${p.warnings.length})</strong
+        >
+        ${
+          p.isAdmin && hasUnknown
+            ? html`<div style="display:flex;gap:0.45rem;flex-wrap:wrap">
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  @click=${p.onMoveUnknownToCustom}
+                >
+                  Move unknown keys to Custom
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-danger"
+                  @click=${p.onRemoveUnknown}
+                >
+                  Remove stale keys
+                </button>
+              </div>`
+            : ''
+        }
+      </div>
+      <ul style="margin:0;padding-left:1.2rem;font-size:0.84rem;color:var(--sm-text-muted)">
+        ${p.warnings.map((w) => html`<li>${w.message}</li>`)}
+      </ul>
     </section>
   `;
 }

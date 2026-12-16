@@ -30,7 +30,24 @@ function renderDiffCell(
   unitSystem: UnitSystem,
   currency: string,
   emphasize: boolean,
+  manufacturerLabels?: ReadonlyMap<string, string>,
+  categoryLabels?: ReadonlyMap<string, string>,
 ) {
+  if (emphasize && val === null) {
+    return html`<span
+      class="badge badge-danger"
+      style="text-decoration:line-through;font-weight:600"
+      >Remove key</span
+    >`;
+  }
+  if (fieldPath === 'manufacturerId' && typeof val === 'string') {
+    const label = manufacturerLabels?.get(val) ?? val;
+    return emphasize ? html`<strong>${label}</strong>` : label;
+  }
+  if (fieldPath === 'categoryId' && typeof val === 'string') {
+    const label = categoryLabels?.get(val) ?? val;
+    return emphasize ? html`<strong>${label}</strong>` : label;
+  }
   if (fieldPath === 'ports') {
     const lines = formatPortListLines(val, connectorLabels, signalLabels);
     if (lines !== null) {
@@ -56,6 +73,8 @@ export function renderModelProposalCard(p: {
   readonly selectedAttachments: ReadonlySet<string>;
   readonly connectorLabels: ReadonlyMap<string, string>;
   readonly signalLabels: ReadonlyMap<string, string>;
+  readonly manufacturerLabels?: ReadonlyMap<string, string>;
+  readonly categoryLabels?: ReadonlyMap<string, string>;
   readonly unitSystem: UnitSystem;
   readonly currency: string;
   readonly fileUrlOf: (attId: string) => string;
@@ -165,6 +184,8 @@ export function renderModelProposalCard(p: {
                               p.unitSystem,
                               p.currency,
                               false,
+                              p.manufacturerLabels,
+                              p.categoryLabels,
                             )}
                           </td>
                           <td>
@@ -176,6 +197,8 @@ export function renderModelProposalCard(p: {
                               p.unitSystem,
                               p.currency,
                               true,
+                              p.manufacturerLabels,
+                              p.categoryLabels,
                             )}
                           </td>
                         </tr>

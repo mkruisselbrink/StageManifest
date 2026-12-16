@@ -395,6 +395,7 @@ export class SmEnrichmentView extends LitElement {
                     const allAttIds = item.stagedAttachments.map((a) => a.id);
                     const selectedAtts =
                       this.selectedAttachmentsById[item.proposal.id] ?? new Set(allAttIds);
+                    const snap = this.store.getSnapshot();
                     return renderModelProposalCard({
                       item,
                       batchChecked: this.selectedBatchModelIds.has(item.proposal.id),
@@ -402,6 +403,8 @@ export class SmEnrichmentView extends LitElement {
                       selectedAttachments: selectedAtts,
                       connectorLabels,
                       signalLabels,
+                      manufacturerLabels: new Map(snap.manufacturers.map((m) => [m.id, m.name])),
+                      categoryLabels: new Map(snap.categories.map((c) => [c.id, c.name])),
                       unitSystem: snap.unitSystem,
                       currency: snap.instanceCurrency,
                       fileUrlOf: (id) => this.store.client.stagedAttachmentFileUrl(id),

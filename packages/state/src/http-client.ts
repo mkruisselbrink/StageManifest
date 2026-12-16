@@ -187,6 +187,9 @@ export class StageManifestClient extends ApiExtensionsBase {
   ): Promise<{ readonly bulkStock: BulkStock }> {
     return this.request('PUT', '/api/bulk-stock', body);
   }
+  public deleteBulkStock(id: string): Promise<void> {
+    return this.request('DELETE', `/api/bulk-stock/${encodeURIComponent(id)}`);
+  }
   public transferBulkStock(body: Record<string, unknown>): Promise<unknown> {
     return this.request('POST', '/api/bulk-stock/transfer', body);
   }

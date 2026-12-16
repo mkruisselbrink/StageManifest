@@ -8,6 +8,7 @@
 import {
   deriveInterconnectKindLabel,
   formatInterconnectSummary,
+  formatRfRangeMhz,
   matchesModelSpecFacets,
   type Category,
   type ConnectorTypeRecord,
@@ -98,7 +99,7 @@ export function getCategorySpecColumns(
         {
           header: 'RF Range',
           tabular: true,
-          renderValue: (m) => m.specs.radioFrequencyRange ?? '—',
+          renderValue: (m) => formatRfRangeMhz(m.specs.rfMinMhz, m.specs.rfMaxMhz) ?? '—',
         },
       ];
     case 'cable':
@@ -125,7 +126,14 @@ export function getCategorySpecColumns(
           renderValue: (m) =>
             m.specs.powered == null ? '—' : m.specs.powered ? 'Active' : 'Passive',
         },
-        { header: 'Coverage', renderValue: (m) => m.specs.coverage ?? '—' },
+        {
+          header: 'Coverage',
+          tabular: true,
+          renderValue: (m) =>
+            m.specs.coverageHorizontalDeg != null && m.specs.coverageVerticalDeg != null
+              ? `${m.specs.coverageHorizontalDeg}° × ${m.specs.coverageVerticalDeg}°`
+              : '—',
+        },
         {
           header: 'Max SPL',
           tabular: true,
@@ -155,7 +163,73 @@ export function getCategorySpecColumns(
           renderValue: (m) =>
             m.specs.standType ? formatSpecValue('standType', m.specs.standType) : '—',
         },
-        { header: 'Height', renderValue: (m) => m.specs.height ?? '—' },
+        {
+          header: 'Height',
+          tabular: true,
+          renderValue: (m) => {
+            const min = m.specs.minHeightCm;
+            const max = m.specs.maxHeightCm;
+            if (min != null && max != null) return min === max ? `${min} cm` : `${min}–${max} cm`;
+            if (max != null) return `up to ${max} cm`;
+            if (min != null) return `${min} cm+`;
+            return '—';
+          },
+        },
+      ];
+    case 'di_signal_processor':
+      return [
+        {
+          header: 'Channels',
+          tabular: true,
+          renderValue: (m) => (m.specs.channels != null ? String(m.specs.channels) : '—'),
+        },
+        {
+          header: 'Active',
+          renderValue: (m) => (m.specs.active == null ? '—' : m.specs.active ? 'Active' : 'Passive'),
+        },
+        {
+          header: 'Ground Lift',
+          renderValue: (m) => (m.specs.groundLift == null ? '—' : m.specs.groundLift ? 'Yes' : 'No'),
+        },
+      ];
+    case 'headphone':
+      return [
+        { header: 'Form Factor', renderValue: (m) => m.specs.formFactor ?? '—' },
+        { header: 'Back Type', renderValue: (m) => m.specs.backType ?? '—' },
+        {
+          header: 'Impedance',
+          tabular: true,
+          renderValue: (m) => (m.specs.impedanceOhms != null ? `${m.specs.impedanceOhms} Ω` : '—'),
+        },
+      ];
+    case 'case_rack':
+      return [
+        {
+          header: 'Rack Units',
+          tabular: true,
+          renderValue: (m) => (m.specs.rackUnits != null ? `${m.specs.rackUnits}U` : '—'),
+        },
+        {
+          header: 'Depth',
+          tabular: true,
+          renderValue: (m) =>
+            m.specs.internalDepthCm != null ? `${m.specs.internalDepthCm} cm` : '—',
+        },
+      ];
+    case 'power_battery':
+      return [
+        {
+          header: 'Capacity',
+          tabular: true,
+          renderValue: (m) => (m.specs.capacityWh != null ? `${m.specs.capacityWh} Wh` : '—'),
+        },
+        {
+          header: 'Max Output',
+          tabular: true,
+          renderValue: (m) =>
+            m.specs.maxOutputWatts != null ? `${m.specs.maxOutputWatts} W` : '—',
+        },
+        { header: 'Chemistry', renderValue: (m) => m.specs.batteryChemistry ?? '—' },
       ];
   }
 }
