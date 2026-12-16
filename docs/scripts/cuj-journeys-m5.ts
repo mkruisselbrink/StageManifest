@@ -266,6 +266,14 @@ export async function runMilestone5Journeys(ctx: CujRunnerContext): Promise<void
 
     await hygieneBanner.getByRole('button', { name: 'Move unknown keys to Custom' }).click();
     await expect(hygieneBanner.getByText('monoInputs')).toHaveCount(0);
+    const dismissBtn = page.getByRole('button', { name: 'Dismiss notification' });
+    if (await dismissBtn.count()) await dismissBtn.first().click();
+
+    // Enter Edit Specs & Ports mode to verify typed selects, multi-select enum chips, and Power & Physical Traits
+    await page.getByRole('button', { name: 'Edit Specs & Ports' }).click();
+    await expect(page.getByText('Editing AV Specs, Ports & Readiness')).toBeVisible();
+    await snapFull('cuj20-typed-specs-edit');
+    await page.getByRole('button', { name: 'Cancel' }).click();
 
     // Refresh updated_at and stage a metadata cleanup + null spec-key deletion enrichment proposal
     const freshMod = db.get<{ updated_at: string }>(
@@ -342,10 +350,16 @@ export async function runMilestone5Journeys(ctx: CujRunnerContext): Promise<void
     await expect(overlapCard).toBeVisible();
     await expect(overlapCard.getByText('520–526 MHz')).toBeVisible();
     await snapFull('cuj21-rf-overlaps');
+
+    // Toggle dark mode briefly to verify dark-mode warning border contrast on RF overlaps
+    await page.getByRole('button', { name: /Dark/ }).click();
+    await snapFull('cuj21-rf-overlaps-dark');
+    await page.getByRole('button', { name: /Light/ }).click();
   }
 
-  // Empty bulk stock pool removal + permanent Delete button on bulk model
+  // Mixed-qty bulk pools (active + empty 0-qty) alignment, empty pool removal, and permanent Delete Model confirmation
   const anyCat = db.get<{ id: string }>('SELECT id FROM categories LIMIT 1');
+  const anyLoc = db.get<{ id: string }>('SELECT id FROM locations LIMIT 1');
   if (anyCat) {
     db.run(
       `INSERT OR IGNORE INTO item_models
@@ -368,13 +382,30 @@ export async function runMilestone5Journeys(ctx: CujRunnerContext): Promise<void
        VALUES ('bs-cuj21-empty', 'mod-cuj21-bulk', NULL, NULL, 0, 'Empty pool', ?)`,
       now20,
     );
+    if (anyLoc) {
+      db.run(
+        `INSERT OR IGNORE INTO bulk_stock (id, model_id, location_id, container_unit_id, quantity, notes, updated_at)
+         VALUES ('bs-cuj21-active', 'mod-cuj21-bulk', ?, NULL, 4, 'Active pool', ?)`,
+        anyLoc.id,
+        now20,
+      );
+    }
 
     await page.goto(`${baseUrl}/models/mod-cuj21-bulk?tab=units`);
     await expect(page.getByRole('button', { name: 'Remove Pool' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Delete Model', exact: true })).toBeVisible();
     await snapFull('cuj21-bulk-empty-pool-delete');
 
     await page.getByRole('button', { name: 'Remove Pool' }).click();
-    await expect(page.getByText('No stock pools recorded for this model yet.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Remove Pool' })).toHaveCount(0);
+
+    // Zero out the remaining active pool -> hero switches to Delete Model and opens permanent delete confirmation
+    if (anyLoc) {
+      db.run("UPDATE bulk_stock SET quantity = 0 WHERE id = 'bs-cuj21-active'");
+      await page.reload();
+      await expect(page.getByRole('button', { name: 'Delete Model', exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Delete Model', exact: true }).click();
+      await expect(page.getByRole('heading', { name: 'Permanently Delete Model?' })).toBeVisible();
+      await page.getByRole('button', { name: 'Cancel' }).click();
+    }
   }
 }

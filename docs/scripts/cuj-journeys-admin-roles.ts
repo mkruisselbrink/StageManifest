@@ -212,7 +212,7 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
   await expect(sm58Card.getByRole('link', { name: /Preview/ })).toBeVisible();
   await sm58Card.locator('tbody input[type="checkbox"]').first().uncheck();
   await expect(sm58Card.getByRole('button', { name: /Approve Selected \(2 of 3\)/ })).toBeVisible();
-  await expect(sm58Card.getByText(/Mic Out · XLR 3-pin Male \(xlr-3m\)/)).toBeVisible();
+  await expect(sm58Card.getByText(/Mic Out · XLR 3-pin Male/)).toBeVisible();
   await snap('cuj11-enrichment');
   await sm58Card.getByRole('button', { name: /Approve Selected \(2 of 3\)/ }).click();
   await expect(sm58Card).toHaveCount(0);

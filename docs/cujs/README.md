@@ -377,15 +377,19 @@ npm run build:app && npm run docs:cujs
 
 ![CUJ-20a Model Spec & Port Hygiene Warnings Banner and Power & Physical Traits](images/cuj20-hygiene-and-typed-specs.png)
 
-![CUJ-20b Model Metadata Cleanup & Null Spec Key Deletion in Enrichment Queue](images/cuj20-enrichment-cleanup.png)
+![CUJ-20b Typed AV Specs Edit Mode (Selects, Multi-Select Pickup Pattern Chips & Power/Rack Traits)](images/cuj20-typed-specs-edit.png)
+
+![CUJ-20c Model Metadata Cleanup & Null Spec Key Deletion in Enrichment Queue](images/cuj20-enrichment-cleanup.png)
 
 ---
 
 ## CUJ-21 — Numeric RF MHz Overlap Detection & Empty Bulk Pool / Model Deletion (`/rf`, `/models/:id`)
 
-1. **Numeric RF MHz Overlap Warnings (`/rf`):** Open **RF & Wireless Overview** with two wireless groups whose `rfMinMhz`–`rfMaxMhz` bounds intersect (`Q1-6` `470–526 MHz` and `R1-6` `520–576 MHz`); confirm numeric MHz range pills on each band header and the **Frequency Overlap Warnings (1)** card highlighting `520–526 MHz shared between Q1-6 (470–526 MHz) and R1-6 (520–576 MHz)`.
-2. **Empty Bulk Stock Pool Removal & Permanent Bulk Model Deletion (`/models/:id`):** Open a bulk model (`White Spike Tape 1/2"`) with only an unreferenced `0`-qty stock pool; confirm **Remove Pool** appears next to the `0`-qty pool and the hero action shows **Delete Model** (not **Archive Model**), then click **Remove Pool** to delete the empty pool cleanly.
+1. **Numeric RF MHz Overlap Warnings (`/rf`, Light & Dark Mode):** Open **RF & Wireless Overview** with two wireless groups whose `rfMinMhz`–`rfMaxMhz` bounds intersect (`Q1-6` `470–526 MHz` and `R1-6` `520–576 MHz`); confirm numeric MHz range pills on each band header and the **Frequency Overlap Warnings (1)** card highlighting `520–526 MHz shared between Q1-6 (470–526 MHz) and R1-6 (520–576 MHz)` in both Light and Dark themes.
+2. **Mixed-Qty Bulk Stock Pool Removal & Permanent Bulk Model Deletion (`/models/:id`):** Open a bulk model (`White Spike Tape 1/2"`) with both an active pool (`4`) and an unreferenced `0`-qty pool; confirm aligned `Transfer` / `Remove Pool` rows, click **Remove Pool** to delete the empty pool cleanly, then zero the remaining pool and verify **Delete Model** opens the permanent delete confirmation dialog.
 
 ![CUJ-21a RF Overview with Numeric MHz Bounds & Frequency Overlap Warnings](images/cuj21-rf-overlaps.png)
 
-![CUJ-21b Bulk Model with Empty 0-Qty Pool Showing Remove Pool & Delete Model](images/cuj21-bulk-empty-pool-delete.png)
+![CUJ-21b RF Overview Frequency Overlap Warnings in Dark Mode](images/cuj21-rf-overlaps-dark.png)
+
+![CUJ-21c Bulk Model with Mixed Active & Empty 0-Qty Pools Showing Remove Pool](images/cuj21-bulk-empty-pool-delete.png)
