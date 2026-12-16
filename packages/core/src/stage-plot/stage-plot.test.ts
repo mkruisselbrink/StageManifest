@@ -162,7 +162,7 @@ describe('stage-plot Festival Base inheritance & AC power verification', () => {
     const speakerModel = makeModel({
       id: 'm-spk',
       name: 'Powered 12" Top',
-      specs: { ...emptyModelSpecs(), powered: true, acPowerWatts: 1000, acMaxAmps: 15 },
+      specs: { ...emptyModelSpecs(), powered: true, powerDrawWatts: 1000, acMaxAmps: 15 },
       ports: {
         schemaVersion: 1,
         items: [

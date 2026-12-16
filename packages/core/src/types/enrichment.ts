@@ -41,6 +41,10 @@ export interface EnrichmentProposal {
   readonly id: string;
   readonly modelId: string;
   readonly baseUpdatedAt: string;
+  readonly proposedName?: string | null;
+  readonly proposedModelNumber?: string | null;
+  readonly proposedManufacturerId?: string | null;
+  readonly proposedCategoryId?: string | null;
   readonly proposedSpecs: ModelSpecs | null;
   readonly proposedPorts: VersionedList<ModelPort> | null;
   readonly proposedRequirements: VersionedList<ModelRequirement> | null;

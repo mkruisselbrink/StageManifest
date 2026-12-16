@@ -105,16 +105,25 @@ export type {
 } from './types/enrichment.js';
 
 export {
+  AUDIO_BIT_DEPTHS,
   CATEGORY_SPEC_SCHEMAS,
   DEFAULT_STAND_TYPES,
+  HEADPHONE_BACK_TYPES,
+  HEADPHONE_FORM_FACTORS,
+  MIC_FORM_FACTORS,
   MIC_STAND_TYPES,
+  MIC_TYPES,
+  PICKUP_PATTERNS,
   SPEAKER_ROLES,
   STAND_TYPES,
   STAND_TYPE_LABELS,
+  SUGGESTED_BATTERY_TYPES,
+  UNIVERSAL_SPEC_FIELDS,
   WIRELESS_TYPES,
   formatStandTypeLabel,
   getDefaultPortsForSchema,
   normalizeBand,
+  normalizeBatteryType,
   normalizeSystemFamily,
   validateModelSpecs,
   validateVersionedList,
@@ -122,6 +131,25 @@ export {
   type SpecFieldDefinition,
   type StandTypeRecord,
 } from './specs/schema-registry.js';
+export {
+  migrateLegacyModelSpecs,
+  parseBitDepth,
+  parseCoverageDeg,
+  parseFrequencyRangeHz,
+  parseHeightRangeCm,
+  parseMaxSampleRateKhz,
+  parseRfRangeMhz,
+  parseSpeakerAmpPower,
+  type LegacySpecMigrationResult,
+} from './specs/spec-migration.js';
+export {
+  auditModelSpecsHygiene,
+  getAllowedFieldMapForSchema,
+  validateModelSpecsForWrite,
+  type AuditModelSpecsInput,
+  type SpecHygieneWarning,
+  type ValidateSpecsForWriteInput,
+} from './specs/spec-validation.js';
 export { getEffectiveUnitSpecs, getEffectiveUnitWeightGrams } from './specs/effective-specs.js';
 export {
   filterCatalogModels,
@@ -155,10 +183,12 @@ export {
 } from './containers/expand-event.js';
 
 export {
+  READINESS_LIST_SCHEMAS,
   REQUIREMENT_VOCABULARY,
   getRequirementLabel,
   wirelessIemTxKind,
   wirelessMicRxKind,
+  type ReadinessItemSchemaDoc,
   type RequirementKindDefinition,
 } from './readiness/vocabulary.js';
 export {
@@ -199,8 +229,11 @@ export {
 
 export {
   buildRfOverview,
+  computeRfOverlaps,
+  formatRfRangeMhz,
   type BuildRfOverviewInput,
   type RfBandGroup,
+  type RfOverlapCluster,
   type RfUnitEntry,
 } from './rf/rf-overview.js';
 export {

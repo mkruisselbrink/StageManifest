@@ -77,3 +77,54 @@ export function getRequirementLabel(kind: string, fallbackLabel?: string): strin
   }
   return kind;
 }
+
+/** Machine-readable item schema descriptor exposed via `get_catalog_taxonomy` for automated enrichment. */
+export interface ReadinessItemSchemaDoc {
+  readonly wrapper: '{ schemaVersion: 1, items: [...] }';
+  readonly description: string;
+  readonly fields: Readonly<Record<string, string>>;
+  readonly example: Readonly<Record<string, unknown>>;
+}
+
+/** Documented item schemas for `requirements`, `provides`, and `providesInternally`. */
+export const READINESS_LIST_SCHEMAS: Readonly<{
+  requirements: ReadinessItemSchemaDoc;
+  provides: ReadinessItemSchemaDoc;
+  providesInternally: ReadinessItemSchemaDoc;
+}> = {
+  requirements: {
+    wrapper: '{ schemaVersion: 1, items: [...] }',
+    description:
+      'External cables, accessories, power outlets, or wireless receiver/transmitter channels required per unit of this model on an event.',
+    fields: {
+      kind: 'Canonical requirement kind from requirementVocabulary (e.g. "xlr-cable", "iec-c13-power", "power-outlet") or dynamic wireless token "wireless-mic-rx:<family>:<BAND>" / "wireless-iem-tx:<family>:<BAND>".',
+      qtyPerUnit: 'Positive integer quantity required per unit (default 1).',
+      optional: 'Optional boolean; true for nice-to-have accessories.',
+      label: 'Optional human-readable override label.',
+      notes: 'Optional free-text notes.',
+    },
+    example: { kind: 'iec-c13-power', qtyPerUnit: 1, optional: false, label: 'AC Power Cord' },
+  },
+  provides: {
+    wrapper: '{ schemaVersion: 1, items: [...] }',
+    description:
+      'External capabilities supplied to other gear on an event (cable models auto-derive these from specs.interconnect).',
+    fields: {
+      kind: 'Canonical requirement kind supplied (e.g. "power-outlet", "xlr-cable", "wireless-mic-rx:sennheiser-ew-d:Q1-6").',
+      qtyPerUnit: 'Positive integer capacity provided per unit.',
+      label: 'Optional human-readable override label.',
+    },
+    example: { kind: 'power-outlet', qtyPerUnit: 6, label: '6× NEMA 5-15R Outlets' },
+  },
+  providesInternally: {
+    wrapper: '{ schemaVersion: 1, items: [...] }',
+    description:
+      'Capabilities supplied only to child units mounted inside this container/rack (e.g. an internal rack PDU or RF distro).',
+    fields: {
+      kind: 'Canonical requirement kind supplied to mounted child units.',
+      qtyPerUnit: 'Positive integer capacity provided internally per container unit.',
+      label: 'Optional human-readable override label.',
+    },
+    example: { kind: 'power-outlet', qtyPerUnit: 8, label: 'Internal Rack PDU Outlets' },
+  },
+};

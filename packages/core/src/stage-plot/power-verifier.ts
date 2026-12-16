@@ -85,16 +85,18 @@ export function extractModelPowerProfile(model: ItemModel): ModelPowerProfile {
     }
   }
 
-  const acPowerWatts = specs.acPowerWatts ?? null;
+  const legacyAcPowerWatts = (specs as unknown as Record<string, unknown>).acPowerWatts;
+  const powerDrawWatts =
+    specs.powerDrawWatts ?? (typeof legacyAcPowerWatts === 'number' ? legacyAcPowerWatts : null);
   const acPowerAmps = specs.acPowerAmps ?? null;
   const isPoweredDevice =
     Boolean(specs.powered) ||
-    (acPowerWatts != null && acPowerWatts > 0) ||
+    (powerDrawWatts != null && powerDrawWatts > 0) ||
     (acPowerAmps != null && acPowerAmps > 0) ||
     (inletConnectors.length > 0 && outletCount === 0);
 
   return {
-    acPowerWatts,
+    acPowerWatts: powerDrawWatts,
     acPowerAmps,
     acMaxAmps: specs.acMaxAmps ?? null,
     inletConnectors,

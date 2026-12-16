@@ -43,6 +43,41 @@ export function computeEnrichmentDiff(
 ): EnrichmentDiffResult {
   const changes: EnrichmentFieldDiff[] = [];
 
+  if (proposal.proposedName != null && proposal.proposedName !== model.name) {
+    changes.push({
+      fieldPath: 'name',
+      currentValue: model.name,
+      proposedValue: proposal.proposedName,
+    });
+  }
+
+  if (proposal.proposedModelNumber != null && proposal.proposedModelNumber !== model.modelNumber) {
+    changes.push({
+      fieldPath: 'modelNumber',
+      currentValue: model.modelNumber,
+      proposedValue: proposal.proposedModelNumber,
+    });
+  }
+
+  if (
+    proposal.proposedManufacturerId != null &&
+    proposal.proposedManufacturerId !== model.manufacturerId
+  ) {
+    changes.push({
+      fieldPath: 'manufacturerId',
+      currentValue: model.manufacturerId,
+      proposedValue: proposal.proposedManufacturerId,
+    });
+  }
+
+  if (proposal.proposedCategoryId != null && proposal.proposedCategoryId !== model.categoryId) {
+    changes.push({
+      fieldPath: 'categoryId',
+      currentValue: model.categoryId,
+      proposedValue: proposal.proposedCategoryId,
+    });
+  }
+
   if (proposal.proposedWeightGrams !== null && proposal.proposedWeightGrams !== model.weightGrams) {
     changes.push({
       fieldPath: 'weightGrams',
@@ -67,6 +102,17 @@ export function computeEnrichmentDiff(
     for (const key of Array.from(topKeys).sort()) {
       if (key === 'schemaVersion' || key === 'custom') continue;
       if (propSpecs[key] === undefined) continue;
+      // Explicit null proposes deleting an existing key
+      if (propSpecs[key] === null) {
+        if (curSpecs[key] !== undefined) {
+          changes.push({
+            fieldPath: `specs.${key}`,
+            currentValue: curSpecs[key],
+            proposedValue: null,
+          });
+        }
+        continue;
+      }
       if (!stableEqual(curSpecs[key], propSpecs[key])) {
         changes.push({
           fieldPath: `specs.${key}`,
@@ -79,9 +125,19 @@ export function computeEnrichmentDiff(
     const curCustom = model.specs.custom ?? {};
     const propCustom =
       proposal.proposedSpecs.custom && typeof proposal.proposedSpecs.custom === 'object'
-        ? proposal.proposedSpecs.custom
+        ? (proposal.proposedSpecs.custom as Record<string, unknown>)
         : {};
     for (const key of Object.keys(propCustom).sort()) {
+      if (propCustom[key] === null) {
+        if (curCustom[key] !== undefined) {
+          changes.push({
+            fieldPath: `specs.custom.${key}`,
+            currentValue: curCustom[key],
+            proposedValue: null,
+          });
+        }
+        continue;
+      }
       if (!stableEqual(curCustom[key], propCustom[key])) {
         changes.push({
           fieldPath: `specs.custom.${key}`,
@@ -159,17 +215,23 @@ export function applyApprovedEnrichment(
     const propSpecs = proposal.proposedSpecs as unknown as Record<string, unknown>;
     const propCustom =
       proposal.proposedSpecs.custom && typeof proposal.proposedSpecs.custom === 'object'
-        ? proposal.proposedSpecs.custom
+        ? (proposal.proposedSpecs.custom as Record<string, unknown>)
         : {};
     for (const path of approved) {
       if (path.startsWith('specs.custom.')) {
         const key = path.slice('specs.custom.'.length);
         if (key in propCustom) {
-          nextCustom[key] = propCustom[key]!;
+          if (propCustom[key] === null) {
+            delete nextCustom[key];
+          } else {
+            nextCustom[key] = propCustom[key] as SpecCustomValue;
+          }
         }
       } else if (path.startsWith('specs.')) {
         const key = path.slice('specs.'.length);
-        if (propSpecs[key] !== undefined) {
+        if (propSpecs[key] === null) {
+          delete nextSpecsObj[key];
+        } else if (propSpecs[key] !== undefined) {
           nextSpecsObj[key] = propSpecs[key];
         }
       }
@@ -186,6 +248,22 @@ export function applyApprovedEnrichment(
 
   return {
     ...model,
+    name:
+      approved.has('name') && proposal.proposedName != null
+        ? proposal.proposedName
+        : model.name,
+    modelNumber:
+      approved.has('modelNumber') && proposal.proposedModelNumber != null
+        ? proposal.proposedModelNumber
+        : model.modelNumber,
+    manufacturerId:
+      approved.has('manufacturerId') && proposal.proposedManufacturerId != null
+        ? proposal.proposedManufacturerId
+        : model.manufacturerId,
+    categoryId:
+      approved.has('categoryId') && proposal.proposedCategoryId != null
+        ? proposal.proposedCategoryId
+        : model.categoryId,
     weightGrams:
       approved.has('weightGrams') && proposal.proposedWeightGrams !== null
         ? proposal.proposedWeightGrams

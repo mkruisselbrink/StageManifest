@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Uniform versioned AV specification schemas for all 9 catalog categories
- * plus freeform `custom` attributes.
+ * Uniform versioned AV specification schemas for all 13 catalog categories
+ * plus universal electrical/rack traits and freeform `custom` attributes.
  */
 
 import type { InterconnectSpec } from '../interconnect/types.js';
@@ -20,7 +20,7 @@ export interface VersionedList<T> {
   readonly items: readonly T[];
 }
 
-/** Recognized category spec schema keys (mapped from the 9 Snipe-IT AV fieldsets). */
+/** Recognized category spec schema keys. */
 export type SpecSchemaKey =
   | 'microphone'
   | 'speaker'
@@ -30,7 +30,11 @@ export type SpecSchemaKey =
   | 'lens'
   | 'headphone_amp'
   | 'cable'
-  | 'stand';
+  | 'stand'
+  | 'di_signal_processor'
+  | 'headphone'
+  | 'case_rack'
+  | 'power_battery';
 
 /** Acoustic role of a loudspeaker model for `WebSpeakerSim` placement & filtering. */
 export type SpeakerRole = 'main' | 'sub' | 'monitor' | 'fill';
@@ -61,10 +65,11 @@ export interface ModelSpecs {
   readonly schemaVersion: 1;
   readonly custom: Readonly<Record<string, SpecCustomValue>>;
 
-  // Microphone
+  // Microphone (also shared with Wireless handhelds for `micType` / `pickupPatterns`)
   readonly micType?: string;
   readonly pickupPatterns?: readonly string[];
-  readonly frequencyResponse?: string;
+  readonly freqMinHz?: number;
+  readonly freqMaxHz?: number;
   readonly formFactor?: string;
   readonly useCases?: readonly string[];
   readonly phantomPowerRequired?: boolean;
@@ -72,21 +77,24 @@ export interface ModelSpecs {
   // Speaker
   readonly role?: SpeakerRole;
   readonly drivers?: string;
-  readonly coverage?: string;
-  readonly power?: string;
+  readonly coverageHorizontalDeg?: number;
+  readonly coverageVerticalDeg?: number;
+  readonly ampPowerWattsRms?: number;
+  readonly ampPowerWattsPeak?: number;
   readonly maxSplDb?: number;
-  readonly frequencyRange?: string;
   readonly powered?: boolean;
 
   // Wireless
   readonly wirelessType?: WirelessType;
   readonly systemFamily?: string;
   readonly band?: string;
-  readonly radioFrequencyRange?: string;
+  readonly rfMinMhz?: number;
+  readonly rfMaxMhz?: number;
   readonly rfChannelCount?: number;
   readonly batteryType?: string;
   readonly batteryCount?: number;
   readonly capsuleMount?: string;
+  readonly capsuleModel?: string;
 
   // Audio Mixer / Interface
   readonly preampCount?: number;
@@ -95,11 +103,11 @@ export interface ModelSpecs {
   readonly outputCount?: number;
   readonly usbCaptures?: number;
   readonly usbPlaybacks?: number;
-  readonly usbSampleRate?: string;
-  readonly usbBitDepth?: string;
+  readonly maxUsbSampleRateKhz?: number;
+  readonly usbBitDepth?: number;
   readonly recorderTracks?: number;
-  readonly recordSampleRate?: string;
-  readonly recordBitRate?: string;
+  readonly maxRecordSampleRateKhz?: number;
+  readonly recordBitDepth?: number;
   readonly tags?: readonly string[];
 
   // Camera / Lens
@@ -111,12 +119,36 @@ export interface ModelSpecs {
 
   // Stands
   readonly standType?: string;
-  readonly height?: string;
+  readonly minHeightCm?: number;
+  readonly maxHeightCm?: number;
 
-  // Universal AC Electrical Ratings (used for Stage Plot power budgeting; outlets derive from `ports` / `interconnect`)
-  readonly acPowerWatts?: number;
+  // DI / Signal Processor
+  readonly channels?: number;
+  readonly active?: boolean;
+  readonly padDb?: number;
+  readonly groundLift?: boolean;
+  readonly transformerIsolated?: boolean;
+
+  // Headphone
+  readonly backType?: string;
+  readonly impedanceOhms?: number;
+  readonly cableDetachable?: boolean;
+
+  // Case / Rack
+  readonly internalDepthCm?: number;
+
+  // Power / Battery
+  readonly capacityWh?: number;
+  readonly maxOutputWatts?: number;
+  readonly batteryChemistry?: string;
+  readonly bayCount?: number;
+  readonly compatibleBatteryTypes?: readonly string[];
+
+  // Universal Electrical & Physical Traits (applicable to any category)
+  readonly powerDrawWatts?: number;
   readonly acPowerAmps?: number;
   readonly acMaxAmps?: number;
+  readonly rackUnits?: number;
 }
 
 /** Partial per-unit spec overrides stored in `asset_units.spec_overrides_json`. */

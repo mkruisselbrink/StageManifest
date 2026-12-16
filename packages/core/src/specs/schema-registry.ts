@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Registry of the 9 AV category specification schemas, RF band normalization,
- * and uniform `{ schemaVersion: 1, ... }` JSON payload validators.
+ * Registry of all 13 AV category specification schemas, universal electrical/rack
+ * traits, controlled vocabularies, RF band normalization, and uniform
+ * `{ schemaVersion: 1, ... }` JSON payload validators.
  */
 
 import type { ModelPort } from '../types/requirements.js';
@@ -13,18 +14,33 @@ import {
   type SpecCustomValue,
   type SpecSchemaKey,
   type SpeakerRole,
-  type StandType,
   type VersionedList,
   type WirelessType,
 } from '../types/specs.js';
 
-/** UI / filter metadata for a single structured spec field. */
+export {
+  DEFAULT_STAND_TYPES,
+  formatStandTypeLabel,
+  MIC_STAND_TYPES,
+  STAND_TYPE_LABELS,
+  STAND_TYPES,
+  type StandTypeRecord,
+} from './stand-types.js';
+
+/** UI / filter / validation metadata for a single structured spec field. */
 export interface SpecFieldDefinition {
   readonly key: keyof Omit<ModelSpecs, 'schemaVersion' | 'custom'>;
   readonly label: string;
   readonly valueType: 'string' | 'number' | 'boolean' | 'string[]';
   readonly facetable: boolean;
+  /** Strict closed string enum values enforced on write. */
   readonly allowedValues?: readonly string[];
+  /** Strict closed numeric enum values enforced on write (e.g. bit depths). */
+  readonly allowedNumbers?: readonly number[];
+  /** Canonical suggested values (open vocabulary, e.g. batteryType). */
+  readonly suggestedValues?: readonly string[];
+  /** Dynamic taxonomy registry key whose IDs constrain this field (e.g. `'stand_types'`). */
+  readonly registryBinding?: 'stand_types';
 }
 
 /** Schema definition for one AV category. */
@@ -51,187 +67,110 @@ export const WIRELESS_TYPES: readonly WirelessType[] = [
   'other',
 ];
 
-/** Canonical stand & mount vocabulary shared between `Stands` catalog models and Event Patch Lists. */
-export const STAND_TYPES: readonly StandType[] = [
-  'tall_boom',
-  'short_boom',
-  'extra_tall',
-  'straight',
-  'low_kick',
-  'clip_clamp',
-  'desktop',
-  'stereo_bar',
-  'speaker',
-  'laptop',
+/** Allowed values for `ModelSpecs.micType` (Microphones and Wireless handhelds). */
+export const MIC_TYPES: readonly string[] = [
+  'Dynamic',
+  'SDC',
+  'LDC',
+  'Electret',
+  'Ribbon',
+  'MEMS',
 ];
 
-/** Mic/stage stand subset offered first on Event Patch List input rows. */
-export const MIC_STAND_TYPES: readonly StandType[] = [
-  'tall_boom',
-  'short_boom',
-  'extra_tall',
-  'straight',
-  'low_kick',
-  'clip_clamp',
-  'desktop',
+/** Allowed values for `ModelSpecs.pickupPatterns` (Microphones and Wireless handhelds). */
+export const PICKUP_PATTERNS: readonly string[] = [
+  'Cardioid',
+  'Supercardioid',
+  'Hypercardioid',
+  'Omni',
+  'Figure-8',
+  'Lobar',
 ];
 
-/** Human-readable display labels for `StandType` and patch stand tokens. */
-export const STAND_TYPE_LABELS: Readonly<Record<StandType | 'none' | 'custom', string>> = {
-  none: 'None / Handheld',
-  tall_boom: 'Tall Boom',
-  short_boom: 'Short Boom',
-  extra_tall: 'Extra-Tall / Light Stand',
-  straight: 'Straight / Round-Base',
-  low_kick: 'Low / Kick',
-  clip_clamp: 'Clip / Rim Clamp',
-  desktop: 'Desktop / Table',
-  stereo_bar: 'Stereo Bar / Dual Mount',
-  speaker: 'Speaker Stand / Pole',
-  laptop: 'Laptop / Utility Stand',
-  custom: 'Custom',
-};
+/** Allowed values for `ModelSpecs.formFactor` on Microphone models. */
+export const MIC_FORM_FACTORS: readonly string[] = [
+  'Handheld',
+  'Pencil',
+  'Side Address',
+  'Boundary',
+  'Lavalier',
+  'Headworn',
+  'Miniature',
+  'Shotgun',
+];
 
-/** User-editable Stand & Mount Type taxonomy record (seeded from `DEFAULT_STAND_TYPES`). */
-export interface StandTypeRecord {
-  readonly id: string;
-  readonly label: string;
-  /** Default Stage Plot elevation (in feet) suggested when placing a Patch List input with this stand. */
-  readonly defaultElevationFt: number;
-  /** Whether this stand type appears in Event Patch List input stand dropdowns. */
-  readonly showInMicPatch: boolean;
-  readonly isBuiltin: boolean;
-  readonly sortOrder: number;
-  readonly notes: string;
+/** Allowed values for `ModelSpecs.formFactor` on Headphone models. */
+export const HEADPHONE_FORM_FACTORS: readonly string[] = ['over-ear', 'on-ear', 'in-ear'];
+
+/** Allowed values for `ModelSpecs.backType` on Headphone models. */
+export const HEADPHONE_BACK_TYPES: readonly string[] = ['closed', 'open', 'semi-open'];
+
+/** Allowed numeric bit depths for `usbBitDepth` and `recordBitDepth`. */
+export const AUDIO_BIT_DEPTHS: readonly number[] = [16, 24, 32];
+
+/** Canonical suggested battery types (open vocabulary — proprietary packs also permitted). */
+export const SUGGESTED_BATTERY_TYPES: readonly string[] = [
+  'AA',
+  'AAA',
+  '9V',
+  'BA 70',
+  'SB900',
+  'Internal Li-Ion',
+  'None',
+];
+
+/** Normalizes common battery type casing/spacing variants to canonical tokens while preserving custom packs. */
+export function normalizeBatteryType(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const lower = trimmed.toLowerCase().replace(/\s+/g, ' ');
+  for (const canonical of SUGGESTED_BATTERY_TYPES) {
+    if (canonical.toLowerCase() === lower) return canonical;
+  }
+  if (lower === 'ba70' || lower === 'ba-70') return 'BA 70';
+  if (lower === 'sb-900' || lower === 'sb 900' || lower === 'sb900a' || lower === 'sb900b') {
+    return trimmed.toUpperCase().replace(/\s+/g, '');
+  }
+  if (lower === 'li-ion' || lower === 'lithium-ion' || lower === 'internal lithium-ion') {
+    return 'Internal Li-Ion';
+  }
+  return trimmed;
 }
 
-/** Canonical starter Stand & Mount Type records seeded into SQLite `stand_types`. */
-export const DEFAULT_STAND_TYPES: readonly StandTypeRecord[] = [
-  {
-    id: 'tall_boom',
-    label: 'Tall Boom',
-    defaultElevationFt: 5,
-    showInMicPatch: true,
-    isBuiltin: true,
-    sortOrder: 10,
-    notes: '',
-  },
-  {
-    id: 'short_boom',
-    label: 'Short Boom',
-    defaultElevationFt: 3,
-    showInMicPatch: true,
-    isBuiltin: true,
-    sortOrder: 20,
-    notes: '',
-  },
-  {
-    id: 'extra_tall',
-    label: 'Extra-Tall / Light Stand',
-    defaultElevationFt: 10,
-    showInMicPatch: true,
-    isBuiltin: true,
-    sortOrder: 30,
-    notes: '',
-  },
-  {
-    id: 'straight',
-    label: 'Straight / Round-Base',
-    defaultElevationFt: 5,
-    showInMicPatch: true,
-    isBuiltin: true,
-    sortOrder: 40,
-    notes: '',
-  },
-  {
-    id: 'low_kick',
-    label: 'Low / Kick',
-    defaultElevationFt: 1,
-    showInMicPatch: true,
-    isBuiltin: true,
-    sortOrder: 50,
-    notes: '',
-  },
-  {
-    id: 'clip_clamp',
-    label: 'Clip / Rim Clamp',
-    defaultElevationFt: 2.5,
-    showInMicPatch: true,
-    isBuiltin: true,
-    sortOrder: 60,
-    notes: '',
-  },
-  {
-    id: 'desktop',
-    label: 'Desktop / Table',
-    defaultElevationFt: 3,
-    showInMicPatch: true,
-    isBuiltin: true,
-    sortOrder: 70,
-    notes: '',
-  },
-  {
-    id: 'stereo_bar',
-    label: 'Stereo Bar / Dual Mount',
-    defaultElevationFt: 5,
-    showInMicPatch: false,
-    isBuiltin: true,
-    sortOrder: 80,
-    notes: '',
-  },
-  {
-    id: 'speaker',
-    label: 'Speaker Stand / Pole',
-    defaultElevationFt: 6,
-    showInMicPatch: false,
-    isBuiltin: true,
-    sortOrder: 90,
-    notes: '',
-  },
-  {
-    id: 'laptop',
-    label: 'Laptop / Utility Stand',
-    defaultElevationFt: 3,
-    showInMicPatch: false,
-    isBuiltin: true,
-    sortOrder: 100,
-    notes: '',
-  },
+/** Universal electrical and physical traits applicable to any equipment model. */
+export const UNIVERSAL_SPEC_FIELDS: readonly SpecFieldDefinition[] = [
+  { key: 'powerDrawWatts', label: 'Power Draw (W)', valueType: 'number', facetable: false },
+  { key: 'acPowerAmps', label: 'AC Current Draw (A)', valueType: 'number', facetable: false },
+  { key: 'acMaxAmps', label: 'Max Pass-Through / Strip (A)', valueType: 'number', facetable: false },
+  { key: 'rackUnits', label: 'Rack Units (U)', valueType: 'number', facetable: true },
 ];
 
-/** Formats a `StandType` (or `'none'`/`'custom'`/user-defined slug) into a friendly label. */
-export function formatStandTypeLabel(
-  raw: string | null | undefined,
-  standTypes?: readonly StandTypeRecord[],
-): string {
-  if (!raw) return '—';
-  const custom = standTypes?.find((s) => s.id === raw);
-  if (custom) return custom.label;
-  return (STAND_TYPE_LABELS as Record<string, string>)[raw] ?? raw;
-}
-
-/** Canonical registry of all 9 AV category schemas and their filterable facets. */
+/** Canonical registry of all 13 AV category schemas and their filterable facets. */
 export const CATEGORY_SPEC_SCHEMAS: Readonly<Record<SpecSchemaKey, CategorySpecSchema>> = {
   microphone: {
     key: 'microphone',
     label: 'Microphone',
     fields: [
-      { key: 'micType', label: 'Mic Type', valueType: 'string', facetable: true },
-      { key: 'pickupPatterns', label: 'Pickup Pattern', valueType: 'string[]', facetable: true },
+      { key: 'micType', label: 'Mic Type', valueType: 'string', facetable: true, allowedValues: MIC_TYPES },
       {
-        key: 'frequencyResponse',
-        label: 'Frequency Response',
-        valueType: 'string',
-        facetable: false,
-      },
-      { key: 'formFactor', label: 'Form Factor', valueType: 'string', facetable: true },
-      { key: 'useCases', label: 'Use Cases', valueType: 'string[]', facetable: true },
-      {
-        key: 'phantomPowerRequired',
-        label: 'Phantom Power (48V)',
-        valueType: 'boolean',
+        key: 'pickupPatterns',
+        label: 'Pickup Pattern',
+        valueType: 'string[]',
         facetable: true,
+        allowedValues: PICKUP_PATTERNS,
       },
+      { key: 'freqMinHz', label: 'Freq Min (Hz)', valueType: 'number', facetable: false },
+      { key: 'freqMaxHz', label: 'Freq Max (Hz)', valueType: 'number', facetable: false },
+      {
+        key: 'formFactor',
+        label: 'Form Factor',
+        valueType: 'string',
+        facetable: true,
+        allowedValues: MIC_FORM_FACTORS,
+      },
+      { key: 'useCases', label: 'Use Cases', valueType: 'string[]', facetable: true },
+      { key: 'phantomPowerRequired', label: 'Phantom Power (48V)', valueType: 'boolean', facetable: true },
     ],
     defaultPorts: [
       {
@@ -247,19 +186,16 @@ export const CATEGORY_SPEC_SCHEMAS: Readonly<Record<SpecSchemaKey, CategorySpecS
     key: 'speaker',
     label: 'Speaker',
     fields: [
-      {
-        key: 'role',
-        label: 'Acoustic Role',
-        valueType: 'string',
-        facetable: true,
-        allowedValues: SPEAKER_ROLES,
-      },
+      { key: 'role', label: 'Acoustic Role', valueType: 'string', facetable: true, allowedValues: SPEAKER_ROLES },
       { key: 'powered', label: 'Active / Powered', valueType: 'boolean', facetable: true },
       { key: 'drivers', label: 'Drivers', valueType: 'string', facetable: false },
-      { key: 'coverage', label: 'Coverage (H×V)', valueType: 'string', facetable: true },
-      { key: 'power', label: 'Power Rating', valueType: 'string', facetable: false },
+      { key: 'coverageHorizontalDeg', label: 'Coverage H (°)', valueType: 'number', facetable: false },
+      { key: 'coverageVerticalDeg', label: 'Coverage V (°)', valueType: 'number', facetable: false },
+      { key: 'ampPowerWattsRms', label: 'Amp Power RMS (W)', valueType: 'number', facetable: false },
+      { key: 'ampPowerWattsPeak', label: 'Amp Power Peak (W)', valueType: 'number', facetable: false },
       { key: 'maxSplDb', label: 'Max SPL (dB)', valueType: 'number', facetable: false },
-      { key: 'frequencyRange', label: 'Frequency Range', valueType: 'string', facetable: false },
+      { key: 'freqMinHz', label: 'Freq Min (Hz)', valueType: 'number', facetable: false },
+      { key: 'freqMaxHz', label: 'Freq Max (Hz)', valueType: 'number', facetable: false },
     ],
   },
   wireless: {
@@ -275,12 +211,28 @@ export const CATEGORY_SPEC_SCHEMAS: Readonly<Record<SpecSchemaKey, CategorySpecS
       },
       { key: 'systemFamily', label: 'System Family', valueType: 'string', facetable: true },
       { key: 'band', label: 'RF Band', valueType: 'string', facetable: true },
-      { key: 'radioFrequencyRange', label: 'RF Range', valueType: 'string', facetable: true },
+      { key: 'rfMinMhz', label: 'RF Min (MHz)', valueType: 'number', facetable: false },
+      { key: 'rfMaxMhz', label: 'RF Max (MHz)', valueType: 'number', facetable: false },
       { key: 'rfChannelCount', label: 'RF Channels', valueType: 'number', facetable: true },
       { key: 'formFactor', label: 'Form Factor', valueType: 'string', facetable: true },
-      { key: 'batteryType', label: 'Battery Type', valueType: 'string', facetable: true },
+      {
+        key: 'batteryType',
+        label: 'Battery Type',
+        valueType: 'string',
+        facetable: true,
+        suggestedValues: SUGGESTED_BATTERY_TYPES,
+      },
       { key: 'batteryCount', label: 'Battery Count', valueType: 'number', facetable: false },
       { key: 'capsuleMount', label: 'Capsule Mount', valueType: 'string', facetable: true },
+      { key: 'capsuleModel', label: 'Fitted Capsule', valueType: 'string', facetable: true },
+      { key: 'micType', label: 'Capsule Mic Type', valueType: 'string', facetable: true, allowedValues: MIC_TYPES },
+      {
+        key: 'pickupPatterns',
+        label: 'Capsule Pickup Pattern',
+        valueType: 'string[]',
+        facetable: true,
+        allowedValues: PICKUP_PATTERNS,
+      },
     ],
   },
   mixer_interface: {
@@ -293,16 +245,23 @@ export const CATEGORY_SPEC_SCHEMAS: Readonly<Record<SpecSchemaKey, CategorySpecS
       { key: 'outputCount', label: 'Outputs', valueType: 'number', facetable: true },
       { key: 'usbCaptures', label: 'USB Captures', valueType: 'number', facetable: false },
       { key: 'usbPlaybacks', label: 'USB Playbacks', valueType: 'number', facetable: false },
-      { key: 'usbSampleRate', label: 'USB Sample Rate', valueType: 'string', facetable: false },
-      { key: 'usbBitDepth', label: 'USB Bit Depth', valueType: 'string', facetable: false },
-      { key: 'recorderTracks', label: 'Recorder Tracks', valueType: 'number', facetable: false },
+      { key: 'maxUsbSampleRateKhz', label: 'Max USB Sample Rate (kHz)', valueType: 'number', facetable: false },
       {
-        key: 'recordSampleRate',
-        label: 'Record Sample Rate',
-        valueType: 'string',
+        key: 'usbBitDepth',
+        label: 'USB Bit Depth',
+        valueType: 'number',
         facetable: false,
+        allowedNumbers: AUDIO_BIT_DEPTHS,
       },
-      { key: 'recordBitRate', label: 'Record Bit Rate', valueType: 'string', facetable: false },
+      { key: 'recorderTracks', label: 'Recorder Tracks', valueType: 'number', facetable: false },
+      { key: 'maxRecordSampleRateKhz', label: 'Max Record Sample Rate (kHz)', valueType: 'number', facetable: false },
+      {
+        key: 'recordBitDepth',
+        label: 'Record Bit Depth',
+        valueType: 'number',
+        facetable: false,
+        allowedNumbers: AUDIO_BIT_DEPTHS,
+      },
       { key: 'tags', label: 'Tags', valueType: 'string[]', facetable: true },
     ],
   },
@@ -346,8 +305,63 @@ export const CATEGORY_SPEC_SCHEMAS: Readonly<Record<SpecSchemaKey, CategorySpecS
         label: 'Stand Type',
         valueType: 'string',
         facetable: true,
+        registryBinding: 'stand_types',
       },
-      { key: 'height', label: 'Height', valueType: 'string', facetable: false },
+      { key: 'minHeightCm', label: 'Min Height (cm)', valueType: 'number', facetable: false },
+      { key: 'maxHeightCm', label: 'Max Height (cm)', valueType: 'number', facetable: false },
+    ],
+  },
+  di_signal_processor: {
+    key: 'di_signal_processor',
+    label: 'DI / Signal Processor',
+    fields: [
+      { key: 'channels', label: 'Channels', valueType: 'number', facetable: true },
+      { key: 'active', label: 'Active', valueType: 'boolean', facetable: true },
+      { key: 'phantomPowerRequired', label: 'Phantom Power (48V)', valueType: 'boolean', facetable: true },
+      { key: 'padDb', label: 'Pad (dB)', valueType: 'number', facetable: false },
+      { key: 'groundLift', label: 'Ground Lift', valueType: 'boolean', facetable: true },
+      { key: 'transformerIsolated', label: 'Transformer Isolated', valueType: 'boolean', facetable: true },
+    ],
+  },
+  headphone: {
+    key: 'headphone',
+    label: 'Headphone',
+    fields: [
+      {
+        key: 'formFactor',
+        label: 'Form Factor',
+        valueType: 'string',
+        facetable: true,
+        allowedValues: HEADPHONE_FORM_FACTORS,
+      },
+      {
+        key: 'backType',
+        label: 'Back Type',
+        valueType: 'string',
+        facetable: true,
+        allowedValues: HEADPHONE_BACK_TYPES,
+      },
+      { key: 'impedanceOhms', label: 'Impedance (Ω)', valueType: 'number', facetable: false },
+      { key: 'cableDetachable', label: 'Detachable Cable', valueType: 'boolean', facetable: true },
+    ],
+  },
+  case_rack: {
+    key: 'case_rack',
+    label: 'Case / Rack',
+    fields: [
+      { key: 'rackUnits', label: 'Rack Units (U)', valueType: 'number', facetable: true },
+      { key: 'internalDepthCm', label: 'Internal Depth (cm)', valueType: 'number', facetable: false },
+    ],
+  },
+  power_battery: {
+    key: 'power_battery',
+    label: 'Power / Battery',
+    fields: [
+      { key: 'capacityWh', label: 'Capacity (Wh)', valueType: 'number', facetable: false },
+      { key: 'maxOutputWatts', label: 'Max Output (W)', valueType: 'number', facetable: false },
+      { key: 'batteryChemistry', label: 'Battery Chemistry', valueType: 'string', facetable: true },
+      { key: 'bayCount', label: 'Charger Bays', valueType: 'number', facetable: false },
+      { key: 'compatibleBatteryTypes', label: 'Compatible Batteries', valueType: 'string[]', facetable: true },
     ],
   },
 };

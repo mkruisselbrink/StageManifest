@@ -37,6 +37,8 @@ export const CONNECTOR_SIGNAL_DEFAULTS: Readonly<Record<string, ConnectorSignalD
   'ta3-f': sameDefault(['audio-analog-mic-line']),
   'ta4-m': sameDefault(['audio-analog-mic-line']),
   'ta4-f': sameDefault(['audio-analog-mic-line']),
+  'lemo-3-m': sameDefault(['audio-analog-mic-line']),
+  'lemo-3-f': sameDefault(['audio-analog-mic-line']),
   'trs-6.35-m': {
     port: ['audio-analog-mic-line'],
     cable: ['audio-analog-mic-line', 'audio-analog-inst'],
@@ -135,14 +137,20 @@ export const CONNECTOR_SIGNAL_DEFAULTS: Readonly<Record<string, ConnectorSignalD
   'dc-barrel-2.5-f': sameDefault(['power-dc']),
   'dc-barrel-2.5-lock-m': sameDefault(['power-dc']),
   'dc-barrel-2.5-lock-f': sameDefault(['power-dc']),
+  'hirose-4-m': sameDefault(['power-dc']),
+  'hirose-4-f': sameDefault(['power-dc']),
   'usb-a-m': { port: ['data-usb'], cable: ['data-usb', 'power-dc'] },
   'usb-a-f': { port: ['data-usb'], cable: ['data-usb', 'power-dc'] },
   'usb-b-m': sameDefault(['data-usb']),
   'usb-b-f': sameDefault(['data-usb']),
+  'usb-mini-f': { port: ['data-usb'], cable: ['data-usb', 'power-dc'] },
+  'usb-micro-f': { port: ['data-usb'], cable: ['data-usb', 'power-dc'] },
   'usb-c-m': { port: ['data-usb'], cable: ['data-usb', 'power-dc'] },
   'usb-c-f': { port: ['data-usb'], cable: ['data-usb', 'power-dc'] },
   'hdmi-m': sameDefault(['video-hdmi']),
   'hdmi-f': sameDefault(['video-hdmi']),
+  'hdmi-mini-f': sameDefault(['video-hdmi']),
+  'hdmi-micro-f': sameDefault(['video-hdmi']),
 };
 
 function getBuiltinSignalsForConnector(

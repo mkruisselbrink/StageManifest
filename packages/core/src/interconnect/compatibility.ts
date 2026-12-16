@@ -26,6 +26,8 @@ export const SIGNAL_CONNECTOR_RULES: Readonly<Record<string, SignalConnectorRule
       'ta3-f',
       'ta4-m',
       'ta4-f',
+      'lemo-3-m',
+      'lemo-3-f',
       'trs-6.35-m',
       'trs-6.35-f',
       'ts-6.35-m',
@@ -62,6 +64,10 @@ export const SIGNAL_CONNECTOR_RULES: Readonly<Record<string, SignalConnectorRule
   'audio-analog-speaker': {
     compatibleConnectors: ['nl4-m', 'nl4-f', 'nl2-m', 'nl2-f', 'ts-6.35-m', 'ts-6.35-f'],
     defaultCableEnds: ['nl4-m', 'nl4-m'],
+  },
+  'audio-analog-headphone': {
+    compatibleConnectors: ['trs-6.35-m', 'trs-6.35-f', 'trs-3.5-m', 'trs-3.5-f'],
+    defaultCableEnds: ['trs-6.35-m', 'trs-3.5-m'],
   },
   'audio-analog-cat': {
     compatibleConnectors: [
@@ -122,9 +128,26 @@ export const SIGNAL_CONNECTOR_RULES: Readonly<Record<string, SignalConnectorRule
     ],
     defaultCableEnds: ['ethercon-m', 'ethercon-m'],
   },
+  'audio-digital-avb': {
+    compatibleConnectors: [
+      'ethercon-m',
+      'ethercon-f',
+      'rj45-m',
+      'rj45-f',
+      'opticalcon-duo-m',
+      'opticalcon-duo-f',
+      'sc-duplex-m',
+      'sc-duplex-f',
+    ],
+    defaultCableEnds: ['ethercon-m', 'ethercon-m'],
+  },
   'audio-digital-slink': {
     compatibleConnectors: ['ethercon-m', 'ethercon-f', 'rj45-m', 'rj45-f'],
     defaultCableEnds: ['ethercon-m', 'ethercon-m'],
+  },
+  'audio-bluetooth': {
+    compatibleConnectors: [],
+    defaultCableEnds: ['trs-3.5-m', 'trs-3.5-m'],
   },
   'network-ethernet': {
     compatibleConnectors: [
@@ -188,6 +211,8 @@ export const SIGNAL_CONNECTOR_RULES: Readonly<Record<string, SignalConnectorRule
       'dc-barrel-2.5-f',
       'dc-barrel-2.5-lock-m',
       'dc-barrel-2.5-lock-f',
+      'hirose-4-m',
+      'hirose-4-f',
       'ta4-m',
       'ta4-f',
       'usb-c-m',
@@ -206,11 +231,20 @@ export const SIGNAL_CONNECTOR_RULES: Readonly<Record<string, SignalConnectorRule
     defaultCableEnds: ['bnc-75-m', 'bnc-75-m'],
   },
   'video-hdmi': {
-    compatibleConnectors: ['hdmi-m', 'hdmi-f'],
+    compatibleConnectors: ['hdmi-m', 'hdmi-f', 'hdmi-mini-f', 'hdmi-micro-f'],
     defaultCableEnds: ['hdmi-m', 'hdmi-m'],
   },
   'data-usb': {
-    compatibleConnectors: ['usb-a-m', 'usb-a-f', 'usb-b-m', 'usb-b-f', 'usb-c-m', 'usb-c-f'],
+    compatibleConnectors: [
+      'usb-a-m',
+      'usb-a-f',
+      'usb-b-m',
+      'usb-b-f',
+      'usb-mini-f',
+      'usb-micro-f',
+      'usb-c-m',
+      'usb-c-f',
+    ],
     defaultCableEnds: ['usb-a-m', 'usb-c-m'],
   },
 };
@@ -225,6 +259,10 @@ const OPPOSITE_END_FLYING: Readonly<Record<string, string>> = {
   'ta3-f': 'ta3-m',
   'ta4-m': 'ta4-f',
   'ta4-f': 'ta4-m',
+  'lemo-3-m': 'lemo-3-f',
+  'lemo-3-f': 'lemo-3-m',
+  'hirose-4-m': 'hirose-4-f',
+  'hirose-4-f': 'hirose-4-m',
   // Asymmetric AC power cords
   'nema-5-15-m': 'iec-c13-f',
   'iec-c13-f': 'nema-5-15-m',

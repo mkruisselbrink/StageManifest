@@ -25,6 +25,8 @@ export interface RfUnitEntry {
   readonly wirelessType: WirelessType;
   readonly systemFamily: string;
   readonly band: string;
+  readonly rfMinMhz: number | null;
+  readonly rfMaxMhz: number | null;
   readonly radioFrequencyRange: string | null;
   readonly rfChannelCount: number;
   readonly assignedEvents: readonly Pick<StageEvent, 'id' | 'name' | 'startAt' | 'status'>[];
@@ -34,6 +36,8 @@ export interface RfUnitEntry {
 export interface RfBandGroup {
   readonly systemFamily: string;
   readonly band: string;
+  readonly rfMinMhz: number | null;
+  readonly rfMaxMhz: number | null;
   readonly radioFrequencyRanges: readonly string[];
   readonly micRxChannels: number;
   readonly micTxCount: number;
@@ -41,6 +45,70 @@ export interface RfBandGroup {
   readonly iemRxCount: number;
   readonly accessoryCount: number;
   readonly units: readonly RfUnitEntry[];
+}
+
+/** Pairwise MHz frequency overlap between two distinct RF band groups. */
+export interface RfOverlapCluster {
+  readonly overlapMinMhz: number;
+  readonly overlapMaxMhz: number;
+  readonly groups: readonly {
+    readonly systemFamily: string;
+    readonly band: string;
+    readonly rfMinMhz: number;
+    readonly rfMaxMhz: number;
+    readonly totalChannels: number;
+  }[];
+}
+
+/** Formats numeric `rfMinMhz`–`rfMaxMhz` into a canonical display string (e.g. `"470–526 MHz"`). */
+export function formatRfRangeMhz(
+  rfMinMhz: number | null | undefined,
+  rfMaxMhz: number | null | undefined,
+): string | null {
+  if (rfMinMhz == null || rfMaxMhz == null) return null;
+  return `${rfMinMhz}–${rfMaxMhz} MHz`;
+}
+
+/** Computes pairwise MHz overlap clusters across wireless band groups with numeric frequency bounds. */
+export function computeRfOverlaps(groups: readonly RfBandGroup[]): RfOverlapCluster[] {
+  const bounded = groups.filter(
+    (g): g is RfBandGroup & { rfMinMhz: number; rfMaxMhz: number } =>
+      g.rfMinMhz !== null && g.rfMaxMhz !== null && g.rfMinMhz < g.rfMaxMhz,
+  );
+  const overlaps: RfOverlapCluster[] = [];
+  for (let i = 0; i < bounded.length; i++) {
+    const a = bounded[i]!;
+    for (let j = i + 1; j < bounded.length; j++) {
+      const b = bounded[j]!;
+      const overlapMinMhz = Math.max(a.rfMinMhz, b.rfMinMhz);
+      const overlapMaxMhz = Math.min(a.rfMaxMhz, b.rfMaxMhz);
+      if (overlapMinMhz < overlapMaxMhz) {
+        overlaps.push({
+          overlapMinMhz,
+          overlapMaxMhz,
+          groups: [
+            {
+              systemFamily: a.systemFamily,
+              band: a.band,
+              rfMinMhz: a.rfMinMhz,
+              rfMaxMhz: a.rfMaxMhz,
+              totalChannels: a.micRxChannels + a.iemTxChannels,
+            },
+            {
+              systemFamily: b.systemFamily,
+              band: b.band,
+              rfMinMhz: b.rfMinMhz,
+              rfMaxMhz: b.rfMaxMhz,
+              totalChannels: b.micRxChannels + b.iemTxChannels,
+            },
+          ],
+        });
+      }
+    }
+  }
+  return overlaps.sort(
+    (a, b) => a.overlapMinMhz - b.overlapMinMhz || a.overlapMaxMhz - b.overlapMaxMhz,
+  );
 }
 
 /** Inputs required by `buildRfOverview`. */
@@ -100,6 +168,8 @@ export function buildRfOverview(input: BuildRfOverviewInput): RfBandGroup[] {
     {
       systemFamily: string;
       band: string;
+      rfMinMhz: number | null;
+      rfMaxMhz: number | null;
       ranges: Set<string>;
       micRxChannels: number;
       micTxCount: number;
@@ -133,6 +203,8 @@ export function buildRfOverview(input: BuildRfOverviewInput): RfBandGroup[] {
       group = {
         systemFamily,
         band,
+        rfMinMhz: null,
+        rfMaxMhz: null,
         ranges: new Set<string>(),
         micRxChannels: 0,
         micTxCount: 0,
@@ -144,8 +216,17 @@ export function buildRfOverview(input: BuildRfOverviewInput): RfBandGroup[] {
       groupMap.set(key, group);
     }
 
-    if (specs.radioFrequencyRange) {
-      group.ranges.add(specs.radioFrequencyRange);
+    const rfMinMhz = typeof specs.rfMinMhz === 'number' ? specs.rfMinMhz : null;
+    const rfMaxMhz = typeof specs.rfMaxMhz === 'number' ? specs.rfMaxMhz : null;
+    const formattedRange = formatRfRangeMhz(rfMinMhz, rfMaxMhz);
+    if (rfMinMhz !== null) {
+      group.rfMinMhz = group.rfMinMhz === null ? rfMinMhz : Math.min(group.rfMinMhz, rfMinMhz);
+    }
+    if (rfMaxMhz !== null) {
+      group.rfMaxMhz = group.rfMaxMhz === null ? rfMaxMhz : Math.max(group.rfMaxMhz, rfMaxMhz);
+    }
+    if (formattedRange) {
+      group.ranges.add(formattedRange);
     }
 
     switch (wirelessType) {
@@ -176,7 +257,9 @@ export function buildRfOverview(input: BuildRfOverviewInput): RfBandGroup[] {
       wirelessType,
       systemFamily,
       band,
-      radioFrequencyRange: specs.radioFrequencyRange ?? null,
+      rfMinMhz,
+      rfMaxMhz,
+      radioFrequencyRange: formattedRange,
       rfChannelCount,
       assignedEvents,
     });
@@ -186,6 +269,8 @@ export function buildRfOverview(input: BuildRfOverviewInput): RfBandGroup[] {
     .map((g) => ({
       systemFamily: g.systemFamily,
       band: g.band,
+      rfMinMhz: g.rfMinMhz,
+      rfMaxMhz: g.rfMaxMhz,
       radioFrequencyRanges: Array.from(g.ranges).sort(),
       micRxChannels: g.micRxChannels,
       micTxCount: g.micTxCount,
