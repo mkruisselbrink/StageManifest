@@ -126,6 +126,14 @@ Deferred cleanly from Section 10 of [implementation-plan.md](implementation-plan
   - **Targeted Bulk Edit:** Extend the `/assets` multi-select bar with batch **Status** and batch **Spec Override** (e.g., setting RF Band across selected wireless units), and add a lightweight `/catalog` multi-select bar for batch **Category**, **Manufacturer**, and **Apply Category Default Ports**.
 - **User-Editable Taxonomy Audit:** Audit remaining hardcoded vocabularies and mappings (e.g., `STAND_TYPES`, speaker roles, spec enum options, and default category port/signal presets) and promote any user-extensible lists into editable `/taxonomy` registries so operators can adapt them to their own inventory without code changes.
 
+### Next-Up Priorities (5E)
+
+- **Standalone Stage Plots & Inventory-Optional Production Design (5E):** Promote **Stage Plots** (and optionally **Patch Lists / Tech Riders**) to first-class standalone entities that do not require a dated `Event` or catalog inventory items—while keeping seamless one-click integration with `StageManifest`'s inventory when linked to an event.
+  - **Schema & Core Decoupling:** Allow stage plots to exist independently of `events` / `event_acts` (nullable `event_id` / `act_id` or a first-class `stage_plots` entity with title, venue, notes, and template metadata) and relax `event_patch_devices.model_id` to optional. Ensure `@stagemanifest/core`'s `stage-plot` geometry, cable, and AC power verifiers operate cleanly with generic/manual specs (`modelId: null`, manual wattage, generic cable types/lengths) without emitting false inventory-shortfall errors when unlinked from an event.
+  - **Top-Level Workspace (`/stage-plots`):** Dedicated list and editor for standalone plots (venue house plots, artist/band tech riders, reusable stage templates) supporting floorplan underlays, SVG export, printable advancing packets, and revocable read-only `share_links`.
+  - **Event Cross-Linking & Templates:** Clone or attach any standalone stage plot into an Event Act (and save an Event's stage plot back as a reusable standalone template), immediately enabling live catalog matching, cable-stock allocation, AC power verification, and Patch/Pack List rollups.
+  - **Stepping Stone to an Optional Standalone PWA:** Because `packages/core/src/stage-plot/` is already pure TypeScript, decoupling Stage Plots from `events` and `item_models` also establishes the exact domain boundary needed if Stage Plot is later extracted into a zero-backend, client-first PWA on `stagebus` (connecting to `StageManifest` via the same `?importUrl` / `&returnUrl` signed handoff contract as `WebSpeakerSim` and `WebMixDesk`).
+
 ### Longer-Term / Optional
 
 - **Offline Write Queue:** Client-side `pending_mutations` outbox (`applied_mutations` dedupe, delta bulk counts, offline issue photo uploads) for multi-device offline check-in/out at venues without cell service.
