@@ -133,8 +133,9 @@ INSERT INTO \`models\` VALUES (10,'Shure SM58','SM58',NULL,1,NULL,'',NULL),(11,'
       label: 'Mic Out',
     });
 
+    // Category retains defaultPorts as a UI pre-fill, while imported models are not blindly stamped.
     const sm58 = plan.models.find((m) => m.name === 'Shure SM58')!;
-    expect(sm58.ports.items).toEqual(micCat.defaultPorts.items);
+    expect(sm58.ports.items).toEqual([]);
 
     const everse8 = plan.models.find((m) => m.name === 'EV Everse 8')!;
     expect(everse8.ports.items).toEqual([]);

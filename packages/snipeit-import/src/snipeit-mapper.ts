@@ -213,16 +213,10 @@ export async function parseSnipeItBackupZip(
         imageAttachmentId,
         wssBuiltinSpeakerId: null,
         specs: modelSpecs,
-        ports:
-          category && category.defaultPorts.items.length > 0
-            ? {
-                schemaVersion: category.defaultPorts.schemaVersion,
-                items: category.defaultPorts.items.map((p) => ({
-                  ...p,
-                  ...(p.signals ? { signals: [...p.signals] } : {}),
-                })),
-              }
-            : emptyVersionedList(),
+        // Do not blindly stamp category.defaultPorts on Snipe-IT import (prevents mis-tagging
+        // 3.5 mm camera mics, lavaliers, and headsets as xlr-3m). Keep category.defaultPorts as
+        // a UI pre-fill for manual model creation instead.
+        ports: emptyVersionedList(),
         requirements: emptyVersionedList(),
         provides: emptyVersionedList(),
         providesInternally: emptyVersionedList(),

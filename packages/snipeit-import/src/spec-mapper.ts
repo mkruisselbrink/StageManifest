@@ -9,6 +9,7 @@
 import {
   emptyModelSpecs,
   JSON_SCHEMA_VERSION,
+  migrateLegacyModelSpecs,
   normalizeBand,
   type ModelSpecs,
   type SpecCustomValue,
@@ -184,21 +185,24 @@ export function buildModelAndUnitSpecs(
     }
   }
 
-  const modelSpecs: ModelSpecs = {
+  const modelSpecs = migrateLegacyModelSpecs({
     ...emptyModelSpecs(),
     ...(modelTarget as Omit<ModelSpecs, 'schemaVersion' | 'custom'>),
     schemaVersion: JSON_SCHEMA_VERSION,
     custom: modelCustom,
-  };
+  }).specs;
 
   const unitOverridesByAssetId = new Map<string, ModelSpecs>();
   for (const [assetId, { target, custom }] of unitTargets.entries()) {
-    unitOverridesByAssetId.set(assetId, {
-      ...emptyModelSpecs(),
-      ...(target as Omit<ModelSpecs, 'schemaVersion' | 'custom'>),
-      schemaVersion: JSON_SCHEMA_VERSION,
-      custom,
-    });
+    unitOverridesByAssetId.set(
+      assetId,
+      migrateLegacyModelSpecs({
+        ...emptyModelSpecs(),
+        ...(target as Omit<ModelSpecs, 'schemaVersion' | 'custom'>),
+        schemaVersion: JSON_SCHEMA_VERSION,
+        custom,
+      }).specs,
+    );
   }
 
   return { modelSpecs, unitOverridesByAssetId };
