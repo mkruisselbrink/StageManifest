@@ -21,7 +21,11 @@ import type {
   Supplier,
   UnitIssue,
 } from '@stagemanifest/core';
-import { IdbRepository } from 'stagebus/state';
+import {
+  IdbRepository,
+  InMemorySnapshotRepository,
+  type StoragePersistenceError,
+} from 'stagebus/state';
 import type { OfflineEventBundle } from './http-client.js';
 
 const DB_NAME = 'stagemanifest-offline-v1';
@@ -71,33 +75,37 @@ function stripCostsFromBundle(bundle: OfflineEventBundle): OfflineEventBundle {
   };
 }
 
+/** Optional callbacks for {@link OfflineMirrorStore}. */
+export interface OfflineMirrorStoreOptions {
+  /** Optional handler invoked when an IndexedDB persistence error occurs. */
+  readonly onError?: (error: StoragePersistenceError) => void;
+}
+
 /** Read-only offline storage adapter supporting `'indexeddb'` and `'memory'` backends. */
 export class OfflineMirrorStore {
-  private readonly mode: 'indexeddb' | 'memory';
-  private readonly memKv = new Map<string, unknown>();
-  private readonly memBundles = new Map<string, OfflineEventBundle>();
-  private readonly repo: IdbRepository;
+  private readonly repo: IdbRepository | InMemorySnapshotRepository;
 
-  constructor(mode: 'auto' | 'indexeddb' | 'memory' = 'auto') {
+  constructor(mode: 'auto' | 'indexeddb' | 'memory' = 'auto', options?: OfflineMirrorStoreOptions) {
     if (mode === 'memory') {
-      this.mode = 'memory';
-    } else if (mode === 'indexeddb' || typeof globalThis.indexedDB !== 'undefined') {
-      this.mode = typeof globalThis.indexedDB !== 'undefined' ? 'indexeddb' : 'memory';
+      this.repo = new InMemorySnapshotRepository({
+        stores: [STORE_KV, STORE_BUNDLES],
+        keyPath: null,
+      });
     } else {
-      this.mode = 'memory';
+      this.repo = new IdbRepository({
+        dbName: DB_NAME,
+        dbVersion: DB_VERSION,
+        stores: [STORE_KV, STORE_BUNDLES],
+        keyPath: null,
+        fallbackMode: 'memory',
+        onError: options?.onError,
+      });
     }
-    this.repo = new IdbRepository({
-      dbName: DB_NAME,
-      dbVersion: DB_VERSION,
-      stores: [STORE_KV, STORE_BUNDLES],
-      keyPath: null,
-      fallbackMode: 'memory',
-    });
   }
 
   /** Returns the active storage backend (`'indexeddb'` or `'memory'`). */
   public get backend(): 'indexeddb' | 'memory' {
-    return this.mode;
+    return this.repo.isUsingMemoryFallback ? 'memory' : 'indexeddb';
   }
 
   /** Saves a cost-free catalog snapshot for offline browsing. */
@@ -119,53 +127,32 @@ export class OfflineMirrorStore {
       ...(snapshot.kitItems ? { kitItems: snapshot.kitItems } : {}),
       ...(snapshot.issues ? { issues: snapshot.issues } : {}),
     };
-    if (this.mode === 'memory') {
-      this.memKv.set('catalog_snapshot', clean);
-      return;
-    }
     await this.repo.put(STORE_KV, clean, 'catalog_snapshot');
   }
 
   /** Loads the cached cost-free catalog snapshot, or `null` if none exists. */
   public async loadCatalogSnapshot(): Promise<OfflineCatalogSnapshot | null> {
-    if (this.mode === 'memory') {
-      return (this.memKv.get('catalog_snapshot') as OfflineCatalogSnapshot | undefined) ?? null;
-    }
     return (await this.repo.get<OfflineCatalogSnapshot>(STORE_KV, 'catalog_snapshot')) ?? null;
   }
 
   /** Pins a cost-free event bundle for offline venue read-only access. */
   public async saveEventBundle(bundle: OfflineEventBundle): Promise<void> {
     const clean = stripCostsFromBundle(bundle);
-    if (this.mode === 'memory') {
-      this.memBundles.set(bundle.event.id, clean);
-      return;
-    }
     await this.repo.put(STORE_BUNDLES, clean, bundle.event.id);
   }
 
   /** Loads a pinned event bundle by `eventId`, or `null` if not pinned. */
   public async loadEventBundle(eventId: string): Promise<OfflineEventBundle | null> {
-    if (this.mode === 'memory') {
-      return this.memBundles.get(eventId) ?? null;
-    }
     return (await this.repo.get<OfflineEventBundle>(STORE_BUNDLES, eventId)) ?? null;
   }
 
   /** Removes a pinned event bundle. */
   public async removeEventBundle(eventId: string): Promise<void> {
-    if (this.mode === 'memory') {
-      this.memBundles.delete(eventId);
-      return;
-    }
     await this.repo.delete(STORE_BUNDLES, eventId);
   }
 
   /** Lists all pinned event IDs stored offline. */
   public async listPinnedEventIds(): Promise<string[]> {
-    if (this.mode === 'memory') {
-      return Array.from(this.memBundles.keys());
-    }
     return this.repo.getAllKeys(STORE_BUNDLES);
   }
 
@@ -178,11 +165,6 @@ export class OfflineMirrorStore {
 
   /** Wipes all offline caches — called ONLY on explicit user logout (never on `401`). */
   public async clearAll(): Promise<void> {
-    if (this.mode === 'memory') {
-      this.memKv.clear();
-      this.memBundles.clear();
-      return;
-    }
     await this.repo.clearAll([STORE_KV, STORE_BUNDLES]);
   }
 }

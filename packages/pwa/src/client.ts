@@ -6,27 +6,33 @@
  * request, explicit `'sm-manuals-v1'` Cache Storage management, and online status.
  */
 
-import { observeServiceWorkerUpdate, registerOfflineServiceWorker } from 'stagebus/pwa/client';
+import {
+  observeServiceWorkerUpdate,
+  registerOfflineServiceWorker,
+  requestPersistentStorage,
+  resolveServiceWorkerPaths,
+  subscribeOnlineStatus,
+} from 'stagebus/pwa/client';
 
-export { observeServiceWorkerUpdate, registerOfflineServiceWorker };
+export {
+  observeServiceWorkerUpdate,
+  registerOfflineServiceWorker,
+  requestPersistentStorage,
+  resolveServiceWorkerPaths,
+  subscribeOnlineStatus,
+};
 
 const MANUALS_CACHE_NAME = 'sm-manuals-v1';
 
 /** Registers the StageManifest service worker via `stagebus/pwa/client` when supported by the browser. */
-export async function registerServiceWorker(swUrl = '/sw.js'): Promise<boolean> {
-  return registerOfflineServiceWorker(undefined, swUrl, '/');
-}
-
-/** Requests persistent browser storage so pinned venue bundles are not evicted. */
-export async function requestPersistentStorage(): Promise<boolean> {
-  if (typeof navigator === 'undefined' || !navigator.storage?.persist) {
-    return false;
+export async function registerServiceWorker(
+  swUrlOrOptions?:
+    string | { readonly baseUrl?: string; readonly scriptUrl?: string; readonly scope?: string },
+): Promise<boolean> {
+  if (typeof swUrlOrOptions === 'string') {
+    return registerOfflineServiceWorker(undefined, swUrlOrOptions, '/');
   }
-  try {
-    return await navigator.storage.persist();
-  } catch {
-    return false;
-  }
+  return registerOfflineServiceWorker(undefined, swUrlOrOptions ?? {});
 }
 
 /** Downloads and caches a list of attachment/manual URLs in `'sm-manuals-v1'`. */
@@ -52,17 +58,4 @@ export async function cacheManualUrls(urls: readonly string[]): Promise<number> 
 export async function clearManualCache(): Promise<boolean> {
   if (typeof caches === 'undefined') return false;
   return caches.delete(MANUALS_CACHE_NAME);
-}
-
-/** Subscribes to browser `online` and `offline` events and returns an unsubscribe function. */
-export function subscribeOnlineStatus(onChange: (online: boolean) => void): () => void {
-  if (typeof window === 'undefined') return () => {};
-  const handleOnline = () => onChange(true);
-  const handleOffline = () => onChange(false);
-  window.addEventListener('online', handleOnline);
-  window.addEventListener('offline', handleOffline);
-  return () => {
-    window.removeEventListener('online', handleOnline);
-    window.removeEventListener('offline', handleOffline);
-  };
 }

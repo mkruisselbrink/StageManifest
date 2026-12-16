@@ -8,7 +8,12 @@
  */
 
 import { css, html, LitElement } from 'lit';
-import { getTopOpenModal, type SbusModal, type SbusToastVariant } from 'stagebus/ui';
+import {
+  getTopOpenModal,
+  type SbusModal,
+  type SbusModalClosedBy,
+  type SbusToastVariant,
+} from 'stagebus/ui';
 
 export { getTopOpenModal };
 
@@ -26,11 +31,15 @@ export class SmModal extends LitElement {
     open: { type: Boolean, reflect: true },
     heading: { type: String },
     lightDismiss: { type: Boolean, attribute: 'light-dismiss' },
+    closedBy: { type: String, attribute: 'closed-by' },
+    focusFirstField: { type: Boolean, attribute: 'focus-first-field' },
   };
 
   public open = false;
   public heading = '';
   public lightDismiss = true;
+  public closedBy?: SbusModalClosedBy;
+  public focusFirstField = false;
 
   /** Displays a non-inert notification inside this modal's `<dialog>` flat tree. */
   public showInlineToast(message: string, variant: SbusToastVariant = 'info'): void {
@@ -44,6 +53,8 @@ export class SmModal extends LitElement {
         ?open=${this.open}
         .modalTitle=${this.heading}
         .lightDismiss=${this.lightDismiss}
+        .closedBy=${this.closedBy}
+        ?focus-first-field=${this.focusFirstField}
         @sbus-modal-open=${() =>
           this.dispatchEvent(new CustomEvent('sm-modal-open', { bubbles: true, composed: true }))}
         @sbus-close=${() => {

@@ -18,6 +18,9 @@ describe('documentation integrity', () => {
         docFiles: ['docs/user-guide.md'],
         imagesDir: 'docs/images',
         minImages: 10,
+        validatePngHeader: true,
+        minWidth: 320,
+        minHeight: 200,
       }),
     ).toEqual([]);
   });
@@ -39,6 +42,9 @@ describe('documentation integrity', () => {
         docFiles: cujDocs,
         imagesDir: 'docs/cujs/images',
         minImages: 60,
+        validatePngHeader: true,
+        minWidth: 320,
+        minHeight: 200,
       }),
     ).toEqual([]);
   });
@@ -48,6 +54,7 @@ describe('documentation integrity', () => {
       validateDocsIntegrity({
         rootDir: REPO_ROOT,
         ignoreDirs: ['node_modules', 'dist', '.git', 'coverage', 'cujs'],
+        validateAnchors: true,
       }),
     ).toEqual([]);
   });

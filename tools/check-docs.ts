@@ -13,6 +13,7 @@ const rootDir = path.resolve(import.meta.dirname, '..');
 const issues = validateDocsIntegrity({
   rootDir,
   ignoreDirs: ['node_modules', 'dist', '.git', 'coverage', 'cujs'],
+  validateAnchors: true,
 });
 
 if (issues.length > 0) {
