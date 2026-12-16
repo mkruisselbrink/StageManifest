@@ -107,10 +107,12 @@ describe('auditModelSpecsHygiene & validateModelSpecsForWrite', () => {
         },
       ],
     });
-    expect(warnings.some((w) => w.code === 'unknown_spec_key' && w.key === 'monoInputs')).toBe(true);
-    expect(warnings.some((w) => w.code === 'invalid_spec_value' && w.key === 'pickupPatterns')).toBe(
+    expect(warnings.some((w) => w.code === 'unknown_spec_key' && w.key === 'monoInputs')).toBe(
       true,
     );
+    expect(
+      warnings.some((w) => w.code === 'invalid_spec_value' && w.key === 'pickupPatterns'),
+    ).toBe(true);
     expect(warnings.some((w) => w.code === 'port_form_factor_mismatch')).toBe(true);
   });
 
@@ -137,7 +139,13 @@ describe('auditModelSpecsHygiene & validateModelSpecsForWrite', () => {
 
 describe('computeRfOverlaps', () => {
   it('detects numeric MHz overlap intervals across wireless groups', () => {
-    const makeModel = (id: string, family: string, band: string, min: number, max: number): ItemModel => ({
+    const makeModel = (
+      id: string,
+      family: string,
+      band: string,
+      min: number,
+      max: number,
+    ): ItemModel => ({
       id,
       slug: id,
       name: id,

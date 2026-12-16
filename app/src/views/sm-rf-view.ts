@@ -199,9 +199,7 @@ export class SmRfView extends LitElement {
           : ''
       }
       ${(() => {
-        const visibleOverlaps = this.eventFilter
-          ? computeRfOverlaps(visibleGroups)
-          : this.overlaps;
+        const visibleOverlaps = this.eventFilter ? computeRfOverlaps(visibleGroups) : this.overlaps;
         return !this.loading && visibleOverlaps.length > 0
           ? html`
               <section
@@ -212,7 +210,9 @@ export class SmRfView extends LitElement {
                 <strong style="display:block;margin-bottom:0.35rem;font-size:0.92rem">
                   Frequency Overlap Warnings (${visibleOverlaps.length})
                 </strong>
-                <ul style="margin:0;padding-left:1.2rem;font-size:0.85rem;display:flex;flex-direction:column;gap:0.25rem">
+                <ul
+                  style="margin:0;padding-left:1.2rem;font-size:0.85rem;display:flex;flex-direction:column;gap:0.25rem"
+                >
                   ${visibleOverlaps.map(
                     (ov) => html`
                       <li class="tabular">

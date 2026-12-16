@@ -8,11 +8,7 @@
  * `specs.custom["legacy_<key>"]`.
  */
 
-import {
-  JSON_SCHEMA_VERSION,
-  type ModelSpecs,
-  type SpecCustomValue,
-} from '../types/specs.js';
+import { JSON_SCHEMA_VERSION, type ModelSpecs, type SpecCustomValue } from '../types/specs.js';
 import { AUDIO_BIT_DEPTHS, normalizeBatteryType } from './schema-registry.js';
 
 /** Result of running `migrateLegacyModelSpecs` on a raw or stored specs payload. */
@@ -81,9 +77,7 @@ export function parseCoverageDeg(raw: string): { h: number; v: number } | null {
 }
 
 /** Parses `"400W RMS"`, `"1000W Peak"`, `"500W RMS / 1000W Peak"`, `"400"` into RMS/Peak watts. */
-export function parseSpeakerAmpPower(
-  raw: string,
-): { rms?: number; peak?: number } | null {
+export function parseSpeakerAmpPower(raw: string): { rms?: number; peak?: number } | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
   const rmsMatch = /([\d,]+(?:\.\d+)?)\s*w(?:atts?)?\s*(?:rms|continuous|cont\.?)/i.exec(trimmed);
@@ -169,7 +163,9 @@ export function parseHeightRangeCm(raw: string): { minCm: number; maxCm: number 
  * Non-destructively migrates legacy free-text spec keys and deprecated fields
  * on a stored `ModelSpecs` (or unit `specOverrides`) object.
  */
-export function migrateLegacyModelSpecs(input: ModelSpecs | Record<string, unknown>): LegacySpecMigrationResult {
+export function migrateLegacyModelSpecs(
+  input: ModelSpecs | Record<string, unknown>,
+): LegacySpecMigrationResult {
   const next: Record<string, unknown> = { ...(input as Record<string, unknown>) };
   const custom: Record<string, SpecCustomValue> = {
     ...((next.custom && typeof next.custom === 'object' && !Array.isArray(next.custom)

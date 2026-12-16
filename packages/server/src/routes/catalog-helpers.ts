@@ -37,7 +37,13 @@ export function normalizeSpecsInput(raw: Record<string, unknown> | undefined): M
 
 /** Loads the current set of registered Stand Type IDs from SQLite. */
 export function loadStandTypeIdSet(db: DatabaseAdapter): Set<string> {
-  return new Set(db.orm.select({ id: standTypes.id }).from(standTypes).all().map((s) => s.id));
+  return new Set(
+    db.orm
+      .select({ id: standTypes.id })
+      .from(standTypes)
+      .all()
+      .map((s) => s.id),
+  );
 }
 
 /** Validates model specs against the category schema and live stand types, throwing `HttpError(400)` on errors. */

@@ -109,7 +109,9 @@ export class StageManifestBearerClient {
       readonly hasNonSchemaSpecs?: boolean;
       readonly missingSpeakerRole?: boolean;
     } = {},
-  ): Promise<{ readonly models: readonly (ItemModel & { readonly attachmentKinds?: readonly string[] })[] }> {
+  ): Promise<{
+    readonly models: readonly (ItemModel & { readonly attachmentKinds?: readonly string[] })[];
+  }> {
     const qs = new URLSearchParams();
     if (params.q) qs.set('q', params.q);
     if (params.categoryId) qs.set('categoryId', params.categoryId);

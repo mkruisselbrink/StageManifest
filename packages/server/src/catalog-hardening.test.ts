@@ -156,10 +156,15 @@ describe('Catalog schema hardening, bulk delete, metadata enrichment & RF overla
     expect(propRes.status).toBe(201);
     const propId = propRes.json<{ proposal: { id: string } }>().proposal.id;
 
-    const approveRes = await dispatch(handle, 'POST', `/api/enrichment/proposals/${propId}/approve`, {
-      headers: adminHeaders,
-      json: {},
-    });
+    const approveRes = await dispatch(
+      handle,
+      'POST',
+      `/api/enrichment/proposals/${propId}/approve`,
+      {
+        headers: adminHeaders,
+        json: {},
+      },
+    );
     expect(approveRes.status).toBe(200);
     const updatedModel = approveRes.json<{
       model: {

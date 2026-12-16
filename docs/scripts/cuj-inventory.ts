@@ -32,210 +32,211 @@ export interface CujRunnerContext {
 
 /** Co-located CUJ documentation spec rendered to `docs/cujs/inventory.md`. */
 export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
-  "slug": "inventory",
-  "title": "Inventory, Catalog, Cables, Assets & Containers",
-  "summary": "First-run bootstrap, sign-in, dashboard triage, category-aware catalog browsing, model onboarding & acoustic profiles, unified cables/snakes & bulk stock, barcode jump, serialized unit detail, and hierarchical containers/Code128 labels.",
-  "scriptPath": "docs/scripts/cuj-inventory.ts",
-  "journeys": [
+  slug: 'inventory',
+  title: 'Inventory, Catalog, Cables, Assets & Containers',
+  summary:
+    'First-run bootstrap, sign-in, dashboard triage, category-aware catalog browsing, model onboarding & acoustic profiles, unified cables/snakes & bulk stock, barcode jump, serialized unit detail, and hierarchical containers/Code128 labels.',
+  scriptPath: 'docs/scripts/cuj-inventory.ts',
+  journeys: [
     {
-      "id": "CUJ-1",
-      "title": "First-Run Bootstrap, Sign-In & Dashboard Triage",
-      "routes": "`/`",
-      "steps": [
-        "Visiting a fresh instance with zero users renders the wrapped CLI admin bootstrap command with a **Copy command** button and disabled sign-in controls (`No users configured yet.`).",
-        "Once users exist, unauthenticated visits render the Sign-In card.",
-        "Signing in lands on the **Inventory Dashboard** with 6 KPI cards (`Assets (Units)`, `Models`, `Categories`, `Bulk & Consumables`, `Active Events`, `Open Issues`), a keyboard-accessible sortable **Categories Overview** table with humanized Schema badges, clickable **Metadata & Directory** links, **Upcoming Events** formatted in the configured `INSTANCE_TIMEZONE`, and **Recent Activity**."
+      id: 'CUJ-1',
+      title: 'First-Run Bootstrap, Sign-In & Dashboard Triage',
+      routes: '`/`',
+      steps: [
+        'Visiting a fresh instance with zero users renders the wrapped CLI admin bootstrap command with a **Copy command** button and disabled sign-in controls (`No users configured yet.`).',
+        'Once users exist, unauthenticated visits render the Sign-In card.',
+        'Signing in lands on the **Inventory Dashboard** with 6 KPI cards (`Assets (Units)`, `Models`, `Categories`, `Bulk & Consumables`, `Active Events`, `Open Issues`), a keyboard-accessible sortable **Categories Overview** table with humanized Schema badges, clickable **Metadata & Directory** links, **Upcoming Events** formatted in the configured `INSTANCE_TIMEZONE`, and **Recent Activity**.',
       ],
-      "shots": [
+      shots: [
         {
-          "shot": "cuj01-first-run",
-          "caption": "CUJ-1a First-Run 0-User Bootstrap Screen"
+          shot: 'cuj01-first-run',
+          caption: 'CUJ-1a First-Run 0-User Bootstrap Screen',
         },
         {
-          "shot": "cuj01-login",
-          "caption": "CUJ-1b Sign-In Screen"
+          shot: 'cuj01-login',
+          caption: 'CUJ-1b Sign-In Screen',
         },
         {
-          "shot": "cuj01-dashboard",
-          "caption": "CUJ-1c Inventory Dashboard"
-        }
-      ]
+          shot: 'cuj01-dashboard',
+          caption: 'CUJ-1c Inventory Dashboard',
+        },
+      ],
     },
     {
-      "id": "CUJ-2",
-      "title": "Browsing, Filtering & Comparing Gear in Catalog",
-      "routes": "`/catalog`",
-      "steps": [
-        "Drilling into **Mixers & Interfaces** hides the redundant `CATEGORY` column, swaps generic `Specs` for `Preamps`, `Inputs` (`16 Mono / 3 Stereo`), `Outputs`, and `USB / Rec`, and surfaces `<sm-spec-filter-bar>` facets.",
-        "Switching to **Cables** facets directly on `specs.interconnect` (**Signal**, **Connector**, **Length**) with clean `Signal` and `Interconnect` columns and proper singular/plural counts (`1 unit`).",
-        "Applying a **Length** facet (`30 ft`) filters the Cables table live to `Little Bro 6x2 30ft Snake` and surfaces a `Clear (1)` reset control.",
-        "Switching to **Grid** mode displays all catalog models as scannable equipment cards with unit/bulk totals and weights, and entering free text (`Everse`) in the top header bar filters the catalog live (`/catalog?q=Everse`)."
+      id: 'CUJ-2',
+      title: 'Browsing, Filtering & Comparing Gear in Catalog',
+      routes: '`/catalog`',
+      steps: [
+        'Drilling into **Mixers & Interfaces** hides the redundant `CATEGORY` column, swaps generic `Specs` for `Preamps`, `Inputs` (`16 Mono / 3 Stereo`), `Outputs`, and `USB / Rec`, and surfaces `<sm-spec-filter-bar>` facets.',
+        'Switching to **Cables** facets directly on `specs.interconnect` (**Signal**, **Connector**, **Length**) with clean `Signal` and `Interconnect` columns and proper singular/plural counts (`1 unit`).',
+        'Applying a **Length** facet (`30 ft`) filters the Cables table live to `Little Bro 6x2 30ft Snake` and surfaces a `Clear (1)` reset control.',
+        'Switching to **Grid** mode displays all catalog models as scannable equipment cards with unit/bulk totals and weights, and entering free text (`Everse`) in the top header bar filters the catalog live (`/catalog?q=Everse`).',
       ],
-      "shots": [
+      shots: [
         {
-          "shot": "cuj02-catalog-mixers",
-          "caption": "CUJ-2a Catalog Filtered to Mixers & Interfaces"
+          shot: 'cuj02-catalog-mixers',
+          caption: 'CUJ-2a Catalog Filtered to Mixers & Interfaces',
         },
         {
-          "shot": "cuj02-catalog-cables",
-          "caption": "CUJ-2b Catalog Filtered to Cables"
+          shot: 'cuj02-catalog-cables',
+          caption: 'CUJ-2b Catalog Filtered to Cables',
         },
         {
-          "shot": "cuj02-catalog-facet-applied",
-          "caption": "CUJ-2c Catalog with Applied Length Facet (30 ft)"
+          shot: 'cuj02-catalog-facet-applied',
+          caption: 'CUJ-2c Catalog with Applied Length Facet (30 ft)',
         },
         {
-          "shot": "cuj02-catalog-grid",
-          "caption": "CUJ-2d Catalog Grid View"
-        }
-      ]
+          shot: 'cuj02-catalog-grid',
+          caption: 'CUJ-2d Catalog Grid View',
+        },
+      ],
     },
     {
-      "id": "CUJ-3",
-      "title": "Onboarding, Inspecting & Documenting a Model",
-      "routes": "`/models/:id`",
-      "steps": [
-        "Clicking **+ Add Model** opens the streamlined creation modal with **Category → Tracking Mode** auto-sync, a live preview of category **Default Physical I/O Ports** (such as `1× Mic Out (XLR 3-pin Male)` on `Microphones`), a single-control searchable **Manufacturer** combobox, optional **Model Name** (auto-suggested from `<Manufacturer> <Part #>` such as `Shure BETA52A` or from inline cable details when `Cables` is selected), collapsible **Additional Details (Optional)** (Cost, Weight, Container, Notes) and **Initial Inventory (Optional)**, and **Save & Configure →** (`Shure Beta 52A Kick Mic` / `BETA52A` navigates directly into `/models/:id?tab=specs&edit=1`, where the `Microphones` category's default `1× Output · Mic Out · XLR 3-pin Male` port is pre-seeded and the collapsed-by-default **Physical I/O Ports** editor supports in-place row **Edit**, connector-first **Connector → Signal Types** token combobox with sensible per-connector defaults like `XLR / 1/4\" Combo Jack` → Mic/Line + Instrument, and numbered channel banks like `In 5–8`).",
+      id: 'CUJ-3',
+      title: 'Onboarding, Inspecting & Documenting a Model',
+      routes: '`/models/:id`',
+      steps: [
+        'Clicking **+ Add Model** opens the streamlined creation modal with **Category → Tracking Mode** auto-sync, a live preview of category **Default Physical I/O Ports** (such as `1× Mic Out (XLR 3-pin Male)` on `Microphones`), a single-control searchable **Manufacturer** combobox, optional **Model Name** (auto-suggested from `<Manufacturer> <Part #>` such as `Shure BETA52A` or from inline cable details when `Cables` is selected), collapsible **Additional Details (Optional)** (Cost, Weight, Container, Notes) and **Initial Inventory (Optional)**, and **Save & Configure →** (`Shure Beta 52A Kick Mic` / `BETA52A` navigates directly into `/models/:id?tab=specs&edit=1`, where the `Microphones` category\'s default `1× Output · Mic Out · XLR 3-pin Male` port is pre-seeded and the collapsed-by-default **Physical I/O Ports** editor supports in-place row **Edit**, connector-first **Connector → Signal Types** token combobox with sensible per-connector defaults like `XLR / 1/4" Combo Jack` → Mic/Line + Instrument, and numbered channel banks like `In 5–8`).',
         "Clicking **+ Add Unit** opens **Add Serialized Unit** with a live next-tag placeholder (`Auto (next: 00031)`), **Quantity** batch creation (`1..50`), **Custom Name / Label** (`Beta 52A #1`), container-first **Parent Container** combobox, and collapsible **Purchase Details** (`B52-9001` created live, updating `Units (1)`, followed by opening and cancelling the `Archive / Delete` confirmation dialog so the unpriced Beta 52A remains for CUJ-11's Valuation audit).",
-        "Clicking any model opens a clean **Read-Only Overview** first (Model Summary, single Interconnect card, Event Readiness / Ports & Readiness—omitting hardware ports on cable models and auto-deriving cable capabilities from Interconnect—plus Manuals & Files) with unified **Edit Model** and modal-backed **+ Add Unit** actions in the hero header.",
-        "Clicking **Edit Model** on Overview switches into the editable metadata form with a single **Cancel / Save Changes** action bar, searchable `<sm-manufacturer-picker>`, and locked **Tracking Mode** whenever units, bulk pools, or kits reference the model (saved live).",
-        "Opening the **Units** tab lists serialized units (with inherited container/location paths) or bulk stock pools (with inline `−1`/`+1` and **+ Add / Adjust Stock Pool**).",
-        "Uploading both a PDF manual (`everse-8-user-manual.pdf`) and a `.wss-speaker.json` profile on **Files & Acoustics** renders the attachments manager **above the fold** alongside labeled frequency-response (Hz/dB ticks) and horizontal/vertical polar directivity plots (`<sm-speaker-acoustics-card>`), applying acoustic specs directly to the model via **Apply Specs to Model**."
+        'Clicking any model opens a clean **Read-Only Overview** first (Model Summary, single Interconnect card, Event Readiness / Ports & Readiness—omitting hardware ports on cable models and auto-deriving cable capabilities from Interconnect—plus Manuals & Files) with unified **Edit Model** and modal-backed **+ Add Unit** actions in the hero header.',
+        'Clicking **Edit Model** on Overview switches into the editable metadata form with a single **Cancel / Save Changes** action bar, searchable `<sm-manufacturer-picker>`, and locked **Tracking Mode** whenever units, bulk pools, or kits reference the model (saved live).',
+        'Opening the **Units** tab lists serialized units (with inherited container/location paths) or bulk stock pools (with inline `−1`/`+1` and **+ Add / Adjust Stock Pool**).',
+        'Uploading both a PDF manual (`everse-8-user-manual.pdf`) and a `.wss-speaker.json` profile on **Files & Acoustics** renders the attachments manager **above the fold** alongside labeled frequency-response (Hz/dB ticks) and horizontal/vertical polar directivity plots (`<sm-speaker-acoustics-card>`), applying acoustic specs directly to the model via **Apply Specs to Model**.',
       ],
-      "shots": [
+      shots: [
         {
-          "shot": "cuj03-add-model-modal",
-          "caption": "CUJ-3a Add Equipment Model Modal"
+          shot: 'cuj03-add-model-modal',
+          caption: 'CUJ-3a Add Equipment Model Modal',
         },
         {
-          "shot": "cuj03-model-ports-editor",
-          "caption": "CUJ-3b Model Physical I/O Ports Editor (Signal-First & Named Port)"
+          shot: 'cuj03-model-ports-editor',
+          caption: 'CUJ-3b Model Physical I/O Ports Editor (Signal-First & Named Port)',
         },
         {
-          "shot": "cuj03-add-unit-modal",
-          "caption": "CUJ-3c Add Serialized Unit Modal"
+          shot: 'cuj03-add-unit-modal',
+          caption: 'CUJ-3c Add Serialized Unit Modal',
         },
         {
-          "shot": "cuj03-model-readonly",
-          "caption": "CUJ-3d Model Detail Read-Only Overview"
+          shot: 'cuj03-model-readonly',
+          caption: 'CUJ-3d Model Detail Read-Only Overview',
         },
         {
-          "shot": "cuj03-model-edit-overview",
-          "caption": "CUJ-3e Model Detail Edit Overview Mode"
+          shot: 'cuj03-model-edit-overview',
+          caption: 'CUJ-3e Model Detail Edit Overview Mode',
         },
         {
-          "shot": "cuj03-model-units-tab",
-          "caption": "CUJ-3f Model Detail Units Tab"
+          shot: 'cuj03-model-units-tab',
+          caption: 'CUJ-3f Model Detail Units Tab',
         },
         {
-          "shot": "cuj03-model-files-acoustics",
-          "caption": "CUJ-3g Model Files & Acoustics Live PDF + WSS Upload"
-        }
-      ]
+          shot: 'cuj03-model-files-acoustics',
+          caption: 'CUJ-3g Model Files & Acoustics Live PDF + WSS Upload',
+        },
+      ],
     },
     {
-      "id": "CUJ-4",
-      "title": "Defining & Stocking Cables, Snakes & Bulk/Consumable Stock",
-      "routes": "`/models/:id`, `/bulk`",
-      "steps": [
-        "Opening **+ Add Model** while filtered to `Cables` embeds `<sm-interconnect-editor>` directly with a connector-first flow (picking `HDMI Plug (Male)` on End A auto-mirrors End B to `HDMI Plug (Male)`, auto-fills `HDMI` in the compact **Signal Types** token combobox, filters incompatible audio signals out of the dropdown, and auto-suggests `HDMI Cable 10 ft` when **Model Name** is left blank). Clicking **Edit Model** on **AV Specs & Readiness** opens the unified `<sm-interconnect-editor>` (**Cable / Fanout (flying lead)** vs **Box / Panel (chassis mount)** ends with smart opposite-end mirroring, compact single-row **Signal Types** token combobox paired alongside the preferred-unit length input and **Coiled cable** checkbox updating the summary live, auto-derived readiness status, sticky top **Cancel** / **Save Specs & Rules** bar, hidden redundant `Physical I/O Ports`, and manual readiness overrides tucked inside a collapsible `<details>` disclosure).",
-        "Saving exits edit mode on **AV Specs & Readiness** with a non-blocking toast, and switching to **Overview** confirms the persisted `30 ft coiled` interconnect summary.",
-        "**Bulk & Consumables** (`/bulk`) shows clickable model links, multi-pool model totals (`Model total: 16 across 2 pools`), humanized `Bulk` and `Consumable` (`Black Gaffer Tape 2\"`) badges, inline direct quantity inputs + `−1` / `+1`, **+ Add / Adjust Stock Pool** modal (live existing-pool detection with **Add (`+`)** vs **Set exact (`=`)** toggle and `\"12 → 14\"` preview), and validated **Transfer Stock** modal (source summary banner + segmented destination picker, submitted and verified live)."
+      id: 'CUJ-4',
+      title: 'Defining & Stocking Cables, Snakes & Bulk/Consumable Stock',
+      routes: '`/models/:id`, `/bulk`',
+      steps: [
+        'Opening **+ Add Model** while filtered to `Cables` embeds `<sm-interconnect-editor>` directly with a connector-first flow (picking `HDMI Plug (Male)` on End A auto-mirrors End B to `HDMI Plug (Male)`, auto-fills `HDMI` in the compact **Signal Types** token combobox, filters incompatible audio signals out of the dropdown, and auto-suggests `HDMI Cable 10 ft` when **Model Name** is left blank). Clicking **Edit Model** on **AV Specs & Readiness** opens the unified `<sm-interconnect-editor>` (**Cable / Fanout (flying lead)** vs **Box / Panel (chassis mount)** ends with smart opposite-end mirroring, compact single-row **Signal Types** token combobox paired alongside the preferred-unit length input and **Coiled cable** checkbox updating the summary live, auto-derived readiness status, sticky top **Cancel** / **Save Specs & Rules** bar, hidden redundant `Physical I/O Ports`, and manual readiness overrides tucked inside a collapsible `<details>` disclosure).',
+        'Saving exits edit mode on **AV Specs & Readiness** with a non-blocking toast, and switching to **Overview** confirms the persisted `30 ft coiled` interconnect summary.',
+        '**Bulk & Consumables** (`/bulk`) shows clickable model links, multi-pool model totals (`Model total: 16 across 2 pools`), humanized `Bulk` and `Consumable` (`Black Gaffer Tape 2"`) badges, inline direct quantity inputs + `−1` / `+1`, **+ Add / Adjust Stock Pool** modal (live existing-pool detection with **Add (`+`)** vs **Set exact (`=`)** toggle and `"12 → 14"` preview), and validated **Transfer Stock** modal (source summary banner + segmented destination picker, submitted and verified live).',
       ],
-      "shots": [
+      shots: [
         {
-          "shot": "cuj04-add-cable-modal",
-          "caption": "CUJ-4a Add Cable Model Modal with Smart HDMI Defaults & Auto-Naming"
+          shot: 'cuj04-add-cable-modal',
+          caption: 'CUJ-4a Add Cable Model Modal with Smart HDMI Defaults & Auto-Naming',
         },
         {
-          "shot": "cuj04-interconnect-editor",
-          "caption": "CUJ-4b Unified Interconnect Editor"
+          shot: 'cuj04-interconnect-editor',
+          caption: 'CUJ-4b Unified Interconnect Editor',
         },
         {
-          "shot": "cuj04-interconnect-saved",
-          "caption": "CUJ-4c Saved Interconnect Persisted on Model Overview"
+          shot: 'cuj04-interconnect-saved',
+          caption: 'CUJ-4c Saved Interconnect Persisted on Model Overview',
         },
         {
-          "shot": "cuj04-bulk-stock",
-          "caption": "CUJ-4d Bulk & Consumable Stock Table"
+          shot: 'cuj04-bulk-stock',
+          caption: 'CUJ-4d Bulk & Consumable Stock Table',
         },
         {
-          "shot": "cuj04-bulk-add-modal",
-          "caption": "CUJ-4e Add / Set Bulk Stock Pool Modal"
+          shot: 'cuj04-bulk-add-modal',
+          caption: 'CUJ-4e Add / Set Bulk Stock Pool Modal',
         },
         {
-          "shot": "cuj04-bulk-transfer-modal",
-          "caption": "CUJ-4f Transfer Bulk Stock Modal"
-        }
-      ]
+          shot: 'cuj04-bulk-transfer-modal',
+          caption: 'CUJ-4f Transfer Bulk Stock Modal',
+        },
+      ],
     },
     {
-      "id": "CUJ-5",
-      "title": "Barcode Jump, Assets Power Table, Unit Detail, Report Issue & Spec Overrides",
-      "routes": "`/assets`, `/u/:tag`",
-      "steps": [
-        "Entering asset tag `00001` in the persistent top-bar **Scan tag or search catalog…** input jumps directly to `/u/00001` (`EV Everse 8 Powered Speaker · Everse 8 #1`) with its attached tote bag (`00003`, humanized `Attached` badge), live photo upload (`everse-front.png`), and humanized `Main / FOH` role.",
-        "**All Assets** (`/assets`) supports keyboard-accessible sorting, hierarchical location filters, humanized container mount badges (`Attached`, `Mounted`), **Select All**, batch status updates, and verified batch **Print Labels** deep-link handoff.",
-        "Clicking **+ Report Issue** on `00002` opens the **Report Unit Issue** modal; submitting a `Blocking` issue (`Crackling HF compression driver`) immediately marks `00002` as `Needs Repair` and displays the open blocking issue card with inline **Resolve**.",
-        "Viewing `00011` renders the **Read-Only Unit View** separating stored condition (`Available`) from **Current Location** (`In Container` + `Inside RF Rack A` + `Home`), with inline Code128 barcode, humanized `Mic Receiver` & `Mounted` badges, highlighted `unit` RF overrides, and collapsible **Activity Timeline**.",
-        "Clicking **Edit Unit** disables inherited `Home Location` while nested, uses single-control searchable comboboxes for cycle-guarded Parent Container and Supplier, syncs `unitSystem` on weight override (`Inherit from model`), and shows humanized inherited hints on **Unit Spec Overrides**."
+      id: 'CUJ-5',
+      title: 'Barcode Jump, Assets Power Table, Unit Detail, Report Issue & Spec Overrides',
+      routes: '`/assets`, `/u/:tag`',
+      steps: [
+        'Entering asset tag `00001` in the persistent top-bar **Scan tag or search catalog…** input jumps directly to `/u/00001` (`EV Everse 8 Powered Speaker · Everse 8 #1`) with its attached tote bag (`00003`, humanized `Attached` badge), live photo upload (`everse-front.png`), and humanized `Main / FOH` role.',
+        '**All Assets** (`/assets`) supports keyboard-accessible sorting, hierarchical location filters, humanized container mount badges (`Attached`, `Mounted`), **Select All**, batch status updates, and verified batch **Print Labels** deep-link handoff.',
+        'Clicking **+ Report Issue** on `00002` opens the **Report Unit Issue** modal; submitting a `Blocking` issue (`Crackling HF compression driver`) immediately marks `00002` as `Needs Repair` and displays the open blocking issue card with inline **Resolve**.',
+        'Viewing `00011` renders the **Read-Only Unit View** separating stored condition (`Available`) from **Current Location** (`In Container` + `Inside RF Rack A` + `Home`), with inline Code128 barcode, humanized `Mic Receiver` & `Mounted` badges, highlighted `unit` RF overrides, and collapsible **Activity Timeline**.',
+        'Clicking **Edit Unit** disables inherited `Home Location` while nested, uses single-control searchable comboboxes for cycle-guarded Parent Container and Supplier, syncs `unitSystem` on weight override (`Inherit from model`), and shows humanized inherited hints on **Unit Spec Overrides**.',
       ],
-      "shots": [
+      shots: [
         {
-          "shot": "cuj05-barcode-jump",
-          "caption": "CUJ-5a Top-Bar Barcode Jump to Unit 00001"
+          shot: 'cuj05-barcode-jump',
+          caption: 'CUJ-5a Top-Bar Barcode Jump to Unit 00001',
         },
         {
-          "shot": "cuj05-assets",
-          "caption": "CUJ-5b All Assets Table with Batch Selection"
+          shot: 'cuj05-assets',
+          caption: 'CUJ-5b All Assets Table with Batch Selection',
         },
         {
-          "shot": "cuj05-unit-report-issue",
-          "caption": "CUJ-5c Unit Detail Report Blocking Issue Modal"
+          shot: 'cuj05-unit-report-issue',
+          caption: 'CUJ-5c Unit Detail Report Blocking Issue Modal',
         },
         {
-          "shot": "cuj05-unit-needs-repair",
-          "caption": "CUJ-5d Unit 00002 Marked Needs Repair Post-Issue"
+          shot: 'cuj05-unit-needs-repair',
+          caption: 'CUJ-5d Unit 00002 Marked Needs Repair Post-Issue',
         },
         {
-          "shot": "cuj05-unit-readonly",
-          "caption": "CUJ-5e Unit Detail Read-Only View (00011)"
+          shot: 'cuj05-unit-readonly',
+          caption: 'CUJ-5e Unit Detail Read-Only View (00011)',
         },
         {
-          "shot": "cuj05-unit-edit",
-          "caption": "CUJ-5f Unit Detail Edit Mode (00011)"
-        }
-      ]
+          shot: 'cuj05-unit-edit',
+          caption: 'CUJ-5f Unit Detail Edit Mode (00011)',
+        },
+      ],
     },
     {
-      "id": "CUJ-6",
-      "title": "Organizing Containers, Racks & Configurable Code128 Labels",
-      "routes": "`/containers`",
-      "steps": [
-        "Hierarchical container tree provides clickable unit links, accurate child counts (`2 children`), humanized `Attached` / `Mounted` badges, expandable nested bulk cable rows (`▾ 4 bulk`), and weight/value rollups.",
-        "Clicking **Move** on any unit opens the **Move Placement** modal displaying full tag + name (`Move 00003 · Everse 8 Bag #1`) with cycle-guarded `<sm-unit-picker>` supporting both containers and attachable units (`00003` moved live onto `00002` and verified).",
-        "**Printable Code128 Labels** starts with **zero labels selected** by default when opened directly (preserving pre-selection from Assets batch Print Labels and across filter changes), renders uniform-height cards with custom unit subtitles, and supports **Standard Grid**, **Avery 5160** (verified full-page `@media print` 3×10 layout), and **Thermal Roll** print layouts."
+      id: 'CUJ-6',
+      title: 'Organizing Containers, Racks & Configurable Code128 Labels',
+      routes: '`/containers`',
+      steps: [
+        'Hierarchical container tree provides clickable unit links, accurate child counts (`2 children`), humanized `Attached` / `Mounted` badges, expandable nested bulk cable rows (`▾ 4 bulk`), and weight/value rollups.',
+        'Clicking **Move** on any unit opens the **Move Placement** modal displaying full tag + name (`Move 00003 · Everse 8 Bag #1`) with cycle-guarded `<sm-unit-picker>` supporting both containers and attachable units (`00003` moved live onto `00002` and verified).',
+        '**Printable Code128 Labels** starts with **zero labels selected** by default when opened directly (preserving pre-selection from Assets batch Print Labels and across filter changes), renders uniform-height cards with custom unit subtitles, and supports **Standard Grid**, **Avery 5160** (verified full-page `@media print` 3×10 layout), and **Thermal Roll** print layouts.',
       ],
-      "shots": [
+      shots: [
         {
-          "shot": "cuj06-containers",
-          "caption": "CUJ-6a Containers & Racks Tree with Expanded Bulk Contents"
+          shot: 'cuj06-containers',
+          caption: 'CUJ-6a Containers & Racks Tree with Expanded Bulk Contents',
         },
         {
-          "shot": "cuj06-container-move-modal",
-          "caption": "CUJ-6b Container Move Placement Modal"
+          shot: 'cuj06-container-move-modal',
+          caption: 'CUJ-6b Container Move Placement Modal',
         },
         {
-          "shot": "cuj06-labels",
-          "caption": "CUJ-6c Configurable Code128 Label Sheet"
+          shot: 'cuj06-labels',
+          caption: 'CUJ-6c Configurable Code128 Label Sheet',
         },
         {
-          "shot": "cuj06-labels-avery5160-print",
-          "caption": "CUJ-6d Avery 5160 Code128 Labels Print Layout (@media print)"
-        }
-      ]
-    }
-  ]
+          shot: 'cuj06-labels-avery5160-print',
+          caption: 'CUJ-6d Avery 5160 Code128 Labels Print Layout (@media print)',
+        },
+      ],
+    },
+  ],
 };
 
 /** Executes CUJ-1 through CUJ-7 with real mutating UI interactions. */

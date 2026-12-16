@@ -16,146 +16,150 @@ import type { CujRunnerContext } from './cuj-inventory.js';
 
 /** Co-located CUJ documentation spec rendered to `docs/cujs/catalog-hygiene-and-sharing.md`. */
 export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
-  "slug": "catalog-hygiene-and-sharing",
-  "title": "Catalog Hygiene, Stand Types, Enrichment, Sharing & RF Overlaps",
-  "summary": "User-editable Stand & Mount Types taxonomy, transactional Model Merge, targeted Bulk Edit for Assets & Catalog, Unit-Level & Batch AI Enrichment, Shareable & Revocable Read-Only Links, typed AV specs & Spec Hygiene cleanup, numeric RF MHz overlap warnings, and empty bulk pool / model permanent deletion.",
-  "scriptPath": "docs/scripts/cuj-catalog-hygiene-and-sharing.ts",
-  "journeys": [
+  slug: 'catalog-hygiene-and-sharing',
+  title: 'Catalog Hygiene, Stand Types, Enrichment, Sharing & RF Overlaps',
+  summary:
+    'User-editable Stand & Mount Types taxonomy, transactional Model Merge, targeted Bulk Edit for Assets & Catalog, Unit-Level & Batch AI Enrichment, Shareable & Revocable Read-Only Links, typed AV specs & Spec Hygiene cleanup, numeric RF MHz overlap warnings, and empty bulk pool / model permanent deletion.',
+  scriptPath: 'docs/scripts/cuj-catalog-hygiene-and-sharing.ts',
+  journeys: [
     {
-      "id": "CUJ-15",
-      "title": "User-Editable Stand & Mount Types Taxonomy",
-      "routes": "`/taxonomy` → Patch List & Stage Plot",
-      "steps": [
-        "**Manage Stand & Mount Types (`/taxonomy`):** Open **Taxonomy & Directory** → **Stand Types** confirming all 10 built-in stand/mount types (`Tall Boom` 5 ft, `Extra-Tall / Light Stand` 10 ft, `Catalog Only` speaker/utility mounts, etc.); create a custom `Overhead Choir Boom` (`12 ft` default elevation, `Show in Patch List` enabled, note `Counterweighted 12ft boom`) and confirm its `Custom` badge and `Patch List & Catalog` scope pill.",
-        "**Immediate Propagation to Patch List & Stage Plot Auto-Elevation:** Open `Summer Park Festival` → **Patch List**, add a `Choir OH` channel, select `Overhead Choir Boom` from the dynamic stand dropdown, switch to **Stage Plot**, place `Choir OH` from the **Place from Patch List** tray, and confirm its elevation automatically defaults to `↑12ft`."
+      id: 'CUJ-15',
+      title: 'User-Editable Stand & Mount Types Taxonomy',
+      routes: '`/taxonomy` → Patch List & Stage Plot',
+      steps: [
+        '**Manage Stand & Mount Types (`/taxonomy`):** Open **Taxonomy & Directory** → **Stand Types** confirming all 10 built-in stand/mount types (`Tall Boom` 5 ft, `Extra-Tall / Light Stand` 10 ft, `Catalog Only` speaker/utility mounts, etc.); create a custom `Overhead Choir Boom` (`12 ft` default elevation, `Show in Patch List` enabled, note `Counterweighted 12ft boom`) and confirm its `Custom` badge and `Patch List & Catalog` scope pill.',
+        '**Immediate Propagation to Patch List & Stage Plot Auto-Elevation:** Open `Summer Park Festival` → **Patch List**, add a `Choir OH` channel, select `Overhead Choir Boom` from the dynamic stand dropdown, switch to **Stage Plot**, place `Choir OH` from the **Place from Patch List** tray, and confirm its elevation automatically defaults to `↑12ft`.',
       ],
-      "shots": [
+      shots: [
         {
-          "shot": "cuj15-taxonomy-stands",
-          "caption": "CUJ-15 Stand & Mount Types Taxonomy with Custom Overhead Choir Boom"
-        }
-      ]
+          shot: 'cuj15-taxonomy-stands',
+          caption: 'CUJ-15 Stand & Mount Types Taxonomy with Custom Overhead Choir Boom',
+        },
+      ],
     },
     {
-      "id": "CUJ-16",
-      "title": "Transactional Model Merge",
-      "routes": "`/models/:id` → `Merge…`",
-      "steps": [
-        "**Impact Preview & Blank Spec Fill:** Open a duplicate serialized model (`Shure SM58 (Duplicate Import)`), click **Merge…**, select `Shure SM58` in the searchable `<sm-model-picker>`, and verify the live Impact Preview (units, bulk pools, kits, events, patch devices/rows, stage plot references, attachments, AI proposals) plus the **Fill blank target fields from source model** checklist.",
-        "**Atomic Execution & Redirect:** Click **Merge & Delete Source**; verify all units, references, and blank target metadata move atomically to `Shure SM58`, the source model is deleted, and the app navigates directly to the surviving target model."
+      id: 'CUJ-16',
+      title: 'Transactional Model Merge',
+      routes: '`/models/:id` → `Merge…`',
+      steps: [
+        '**Impact Preview & Blank Spec Fill:** Open a duplicate serialized model (`Shure SM58 (Duplicate Import)`), click **Merge…**, select `Shure SM58` in the searchable `<sm-model-picker>`, and verify the live Impact Preview (units, bulk pools, kits, events, patch devices/rows, stage plot references, attachments, AI proposals) plus the **Fill blank target fields from source model** checklist.',
+        '**Atomic Execution & Redirect:** Click **Merge & Delete Source**; verify all units, references, and blank target metadata move atomically to `Shure SM58`, the source model is deleted, and the app navigates directly to the surviving target model.',
       ],
-      "shots": [
+      shots: [
         {
-          "shot": "cuj16-model-merge",
-          "caption": "CUJ-16 Transactional Model Merge Modal with Live Impact Preview"
-        }
-      ]
+          shot: 'cuj16-model-merge',
+          caption: 'CUJ-16 Transactional Model Merge Modal with Live Impact Preview',
+        },
+      ],
     },
     {
-      "id": "CUJ-17",
-      "title": "Targeted Bulk Edit",
-      "routes": "`/assets` & `/catalog`",
-      "steps": [
-        "**All Assets Bulk Edit (`/assets`):** Multi-select serialized units in the All Assets table, click **Bulk Edit…** in the action bar, set wireless **RF Band** / **RF Range (MHz)** spec overrides and an appended shop note, and apply atomically across all selected units.",
-        "**Catalog Bulk Edit (`/catalog`):** Multi-select catalog models in the Equipment Catalog table, click **Bulk Edit…**, and batch-update Category/Manufacturer or **Apply Category Default I/O Ports** to unported models."
+      id: 'CUJ-17',
+      title: 'Targeted Bulk Edit',
+      routes: '`/assets` & `/catalog`',
+      steps: [
+        '**All Assets Bulk Edit (`/assets`):** Multi-select serialized units in the All Assets table, click **Bulk Edit…** in the action bar, set wireless **RF Band** / **RF Range (MHz)** spec overrides and an appended shop note, and apply atomically across all selected units.',
+        '**Catalog Bulk Edit (`/catalog`):** Multi-select catalog models in the Equipment Catalog table, click **Bulk Edit…**, and batch-update Category/Manufacturer or **Apply Category Default I/O Ports** to unported models.',
       ],
-      "shots": [
+      shots: [
         {
-          "shot": "cuj17-assets-bulk-edit",
-          "caption": "CUJ-17a All Assets Targeted Bulk Edit Modal (Status, RF Spec Overrides & Notes)"
+          shot: 'cuj17-assets-bulk-edit',
+          caption:
+            'CUJ-17a All Assets Targeted Bulk Edit Modal (Status, RF Spec Overrides & Notes)',
         },
         {
-          "shot": "cuj17-catalog-bulk-edit",
-          "caption": "CUJ-17b Equipment Catalog Targeted Bulk Edit Modal (Category, Manufacturer & Default Ports)"
-        }
-      ]
+          shot: 'cuj17-catalog-bulk-edit',
+          caption:
+            'CUJ-17b Equipment Catalog Targeted Bulk Edit Modal (Category, Manufacturer & Default Ports)',
+        },
+      ],
     },
     {
-      "id": "CUJ-18",
-      "title": "Unit-Level & Batch AI Enrichment",
-      "routes": "`/enrichment` → `Units` & Batch Review",
-      "steps": [
-        "**Units Tab & Per-Field Diff Cards:** Open **AI Enrichment Review Queue** (`/enrichment`), switch to the **Units (2)** tab confirming unit-level diff cards with asset tags, model names, per-field `Serial Number`, `RF Band`, `RF Range (MHz)`, `Notes`, and custom spec override checkboxes.",
-        "**Batch Review Bar:** Check **Select all visible** to surface **Approve Selected (2)** and **Reject Selected (2)**, execute **Approve Selected (2)**, and verify both non-stale proposals apply cleanly and clear the queue."
+      id: 'CUJ-18',
+      title: 'Unit-Level & Batch AI Enrichment',
+      routes: '`/enrichment` → `Units` & Batch Review',
+      steps: [
+        '**Units Tab & Per-Field Diff Cards:** Open **AI Enrichment Review Queue** (`/enrichment`), switch to the **Units (2)** tab confirming unit-level diff cards with asset tags, model names, per-field `Serial Number`, `RF Band`, `RF Range (MHz)`, `Notes`, and custom spec override checkboxes.',
+        '**Batch Review Bar:** Check **Select all visible** to surface **Approve Selected (2)** and **Reject Selected (2)**, execute **Approve Selected (2)**, and verify both non-stale proposals apply cleanly and clear the queue.',
       ],
-      "shots": [
+      shots: [
         {
-          "shot": "cuj18-enrichment-units",
-          "caption": "CUJ-18 Unit-Level AI Enrichment Review Queue & Batch Approval Bar"
-        }
-      ]
+          shot: 'cuj18-enrichment-units',
+          caption: 'CUJ-18 Unit-Level AI Enrichment Review Queue & Batch Approval Bar',
+        },
+      ],
     },
     {
-      "id": "CUJ-19",
-      "title": "Shareable & Revocable Read-Only Links",
-      "routes": "`/events/:id` → `/share/:token` → `/settings`",
-      "steps": [
-        "**Create Single-Act Share Link:** From `Summer Park Festival`, click **Share Link**, label it `Summer Park — Headliner Advancing`, scope it to the single Headliner act (excluding other acts and redacting internal notes by default), and click **Create & Copy Link**.",
-        "**Unauthenticated Public Read-Only View (`/share/:token`):** Open the generated link in a fresh unauthenticated browser context confirming the branded read-only header, zero sidebar/admin chrome, single-act Stage Plot SVG with **Export SVG** & layer toggles, AC Power Schedule, Patch List, and `Cache-Control: no-store`.",
-        "**Usage Audit & Instant Revoke (`/settings`):** Open **Settings → Shareable Read-Only Links**, verify `Views: 1`, expand **Access Log** confirming the `Human` visit entry, click **Revoke**, and confirm status flips to `Revoked` (returning `410 Gone` immediately)."
+      id: 'CUJ-19',
+      title: 'Shareable & Revocable Read-Only Links',
+      routes: '`/events/:id` → `/share/:token` → `/settings`',
+      steps: [
+        '**Create Single-Act Share Link:** From `Summer Park Festival`, click **Share Link**, label it `Summer Park — Headliner Advancing`, scope it to the single Headliner act (excluding other acts and redacting internal notes by default), and click **Create & Copy Link**.',
+        '**Unauthenticated Public Read-Only View (`/share/:token`):** Open the generated link in a fresh unauthenticated browser context confirming the branded read-only header, zero sidebar/admin chrome, single-act Stage Plot SVG with **Export SVG** & layer toggles, AC Power Schedule, Patch List, and `Cache-Control: no-store`.',
+        '**Usage Audit & Instant Revoke (`/settings`):** Open **Settings → Shareable Read-Only Links**, verify `Views: 1`, expand **Access Log** confirming the `Human` visit entry, click **Revoke**, and confirm status flips to `Revoked` (returning `410 Gone` immediately).',
       ],
-      "shots": [
+      shots: [
         {
-          "shot": "cuj19-share-modal",
-          "caption": "CUJ-19a Create Shareable Read-Only Link Modal"
+          shot: 'cuj19-share-modal',
+          caption: 'CUJ-19a Create Shareable Read-Only Link Modal',
         },
         {
-          "shot": "cuj19-share-public-event",
-          "caption": "CUJ-19b Public Unauthenticated Single-Act Event Advancing Share View"
+          shot: 'cuj19-share-public-event',
+          caption: 'CUJ-19b Public Unauthenticated Single-Act Event Advancing Share View',
         },
         {
-          "shot": "cuj19-share-settings",
-          "caption": "CUJ-19c Settings Shareable Read-Only Links Audit Table & Access Log"
-        }
-      ]
+          shot: 'cuj19-share-settings',
+          caption: 'CUJ-19c Settings Shareable Read-Only Links Audit Table & Access Log',
+        },
+      ],
     },
     {
-      "id": "CUJ-20",
-      "title": "Typed AV Specs, Hygiene Cleanup & Metadata Enrichment",
-      "routes": "`/models/:id`, `/enrichment`",
-      "steps": [
-        "**Non-Blocking Spec & Port Hygiene Warnings (`/models/:id`):** Open a migrated microphone model (`MKE 2 Gold (Legacy Import)`) carrying a stale non-schema key (`monoInputs`) and a `Lavalier` vs. `xlr-3m` default-port mismatch; confirm the **Spec & Port Hygiene Warnings (2)** banner renders with one-click **Move unknown keys to Custom** and **Remove stale keys** actions, and verify **Power & Physical Traits** (`Power Draw (W): 2`) alongside the typed `Structured AV Specs` card. Clicking **Move unknown keys to Custom** clears the `monoInputs` warning live.",
-        "**Metadata Cleanup & Key Deletion Enrichment (`/enrichment`):** Review a staged model cleanup proposal renaming the model (`Sennheiser MKE 2 Gold Lavalier`), populating `Model / Part Number` (`MKE 2-EW Gold`), updating typed acoustic fields (`Freq Min`/`Freq Max`, `Mic Type`, `Pickup Pattern`), swapping the port to `LEMO 3-pin Plug (Male)`, and proposing explicit deletion (`Remove key` red-strikethrough badge) of `specs.custom.monoInputs`; click **Approve All** to apply atomically."
+      id: 'CUJ-20',
+      title: 'Typed AV Specs, Hygiene Cleanup & Metadata Enrichment',
+      routes: '`/models/:id`, `/enrichment`',
+      steps: [
+        '**Non-Blocking Spec & Port Hygiene Warnings (`/models/:id`):** Open a migrated microphone model (`MKE 2 Gold (Legacy Import)`) carrying a stale non-schema key (`monoInputs`) and a `Lavalier` vs. `xlr-3m` default-port mismatch; confirm the **Spec & Port Hygiene Warnings (2)** banner renders with one-click **Move unknown keys to Custom** and **Remove stale keys** actions, and verify **Power & Physical Traits** (`Power Draw (W): 2`) alongside the typed `Structured AV Specs` card. Clicking **Move unknown keys to Custom** clears the `monoInputs` warning live.',
+        '**Metadata Cleanup & Key Deletion Enrichment (`/enrichment`):** Review a staged model cleanup proposal renaming the model (`Sennheiser MKE 2 Gold Lavalier`), populating `Model / Part Number` (`MKE 2-EW Gold`), updating typed acoustic fields (`Freq Min`/`Freq Max`, `Mic Type`, `Pickup Pattern`), swapping the port to `LEMO 3-pin Plug (Male)`, and proposing explicit deletion (`Remove key` red-strikethrough badge) of `specs.custom.monoInputs`; click **Approve All** to apply atomically.',
       ],
-      "shots": [
+      shots: [
         {
-          "shot": "cuj20-hygiene-and-typed-specs",
-          "caption": "CUJ-20a Model Spec & Port Hygiene Warnings Banner and Power & Physical Traits"
+          shot: 'cuj20-hygiene-and-typed-specs',
+          caption: 'CUJ-20a Model Spec & Port Hygiene Warnings Banner and Power & Physical Traits',
         },
         {
-          "shot": "cuj20-typed-specs-edit",
-          "caption": "CUJ-20b Typed AV Specs Edit Mode (Selects, Multi-Select Pickup Pattern Chips & Power/Rack Traits)"
+          shot: 'cuj20-typed-specs-edit',
+          caption:
+            'CUJ-20b Typed AV Specs Edit Mode (Selects, Multi-Select Pickup Pattern Chips & Power/Rack Traits)',
         },
         {
-          "shot": "cuj20-enrichment-cleanup",
-          "caption": "CUJ-20c Model Metadata Cleanup & Null Spec Key Deletion in Enrichment Queue"
-        }
-      ]
+          shot: 'cuj20-enrichment-cleanup',
+          caption: 'CUJ-20c Model Metadata Cleanup & Null Spec Key Deletion in Enrichment Queue',
+        },
+      ],
     },
     {
-      "id": "CUJ-21",
-      "title": "Numeric RF MHz Overlap Detection & Empty Bulk Pool / Model Deletion",
-      "routes": "`/rf`, `/models/:id`",
-      "steps": [
-        "**Numeric RF MHz Overlap Warnings (`/rf`, Light & Dark Mode):** Open **RF & Wireless Overview** with two wireless groups whose `rfMinMhz`–`rfMaxMhz` bounds intersect (`Q1-6` `470–526 MHz` and `R1-6` `520–576 MHz`); confirm numeric MHz range pills on each band header and the **Frequency Overlap Warnings (1)** card highlighting `520–526 MHz shared between Q1-6 (470–526 MHz) and R1-6 (520–576 MHz)` in both Light and Dark themes.",
-        "**Mixed-Qty Bulk Stock Pool Removal & Permanent Bulk Model Deletion (`/models/:id`):** Open a bulk model (`White Spike Tape 1/2\"`) with both an active pool (`4`) and an unreferenced `0`-qty pool; confirm aligned `Transfer` / `Remove Pool` rows, click **Remove Pool** to delete the empty pool cleanly, then zero the remaining pool and verify **Delete Model** opens the permanent delete confirmation dialog."
+      id: 'CUJ-21',
+      title: 'Numeric RF MHz Overlap Detection & Empty Bulk Pool / Model Deletion',
+      routes: '`/rf`, `/models/:id`',
+      steps: [
+        '**Numeric RF MHz Overlap Warnings (`/rf`, Light & Dark Mode):** Open **RF & Wireless Overview** with two wireless groups whose `rfMinMhz`–`rfMaxMhz` bounds intersect (`Q1-6` `470–526 MHz` and `R1-6` `520–576 MHz`); confirm numeric MHz range pills on each band header and the **Frequency Overlap Warnings (1)** card highlighting `520–526 MHz shared between Q1-6 (470–526 MHz) and R1-6 (520–576 MHz)` in both Light and Dark themes.',
+        '**Mixed-Qty Bulk Stock Pool Removal & Permanent Bulk Model Deletion (`/models/:id`):** Open a bulk model (`White Spike Tape 1/2"`) with both an active pool (`4`) and an unreferenced `0`-qty pool; confirm aligned `Transfer` / `Remove Pool` rows, click **Remove Pool** to delete the empty pool cleanly, then zero the remaining pool and verify **Delete Model** opens the permanent delete confirmation dialog.',
       ],
-      "shots": [
+      shots: [
         {
-          "shot": "cuj21-rf-overlaps",
-          "caption": "CUJ-21a RF Overview with Numeric MHz Bounds & Frequency Overlap Warnings"
+          shot: 'cuj21-rf-overlaps',
+          caption: 'CUJ-21a RF Overview with Numeric MHz Bounds & Frequency Overlap Warnings',
         },
         {
-          "shot": "cuj21-rf-overlaps-dark",
-          "caption": "CUJ-21b RF Overview Frequency Overlap Warnings in Dark Mode"
+          shot: 'cuj21-rf-overlaps-dark',
+          caption: 'CUJ-21b RF Overview Frequency Overlap Warnings in Dark Mode',
         },
         {
-          "shot": "cuj21-bulk-empty-pool-delete",
-          "caption": "CUJ-21c Bulk Model with Mixed Active & Empty 0-Qty Pools Showing Remove Pool"
-        }
-      ]
-    }
-  ]
+          shot: 'cuj21-bulk-empty-pool-delete',
+          caption: 'CUJ-21c Bulk Model with Mixed Active & Empty 0-Qty Pools Showing Remove Pool',
+        },
+      ],
+    },
+  ],
 };
 
 /** Runs Catalog Hygiene, Taxonomy, Enrichment, Sharing & RF Overlap CUJs (CUJ-15 through CUJ-21). */

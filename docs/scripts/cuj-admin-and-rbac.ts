@@ -20,142 +20,143 @@ import type { CujRunnerContext } from './cuj-inventory.js';
 
 /** Co-located CUJ documentation spec rendered to `docs/cujs/admin-and-rbac.md`. */
 export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
-  "slug": "admin-and-rbac",
-  "title": "RF Overview, Issues, Taxonomy, Valuation, Enrichment & Crew RBAC",
-  "summary": "RF coordination, maintenance issue resolution, taxonomy CRUD & hierarchical location merge, insurance valuation & missing-cost audit, AI enrichment selective approval, settings/tokens, crew RBAC redaction, mobile drawer, and dark mode.",
-  "scriptPath": "docs/scripts/cuj-admin-and-rbac.ts",
-  "journeys": [
+  slug: 'admin-and-rbac',
+  title: 'RF Overview, Issues, Taxonomy, Valuation, Enrichment & Crew RBAC',
+  summary:
+    'RF coordination, maintenance issue resolution, taxonomy CRUD & hierarchical location merge, insurance valuation & missing-cost audit, AI enrichment selective approval, settings/tokens, crew RBAC redaction, mobile drawer, and dark mode.',
+  scriptPath: 'docs/scripts/cuj-admin-and-rbac.ts',
+  journeys: [
     {
-      "id": "CUJ-10",
-      "title": "RF Coordination & Maintenance Issues Resolution Loop",
-      "routes": "`/rf`, `/issues`",
-      "steps": [
-        "**RF Overview** displays friendly family names (`Sennheiser EW-D`), `Unmatched Mic (RX 1 / TX 0)` warnings, standardized `ch` tallies, clickable asset/model/event links, and `Needs Repair` + `Blocking Issue` status badges.",
-        "**Maintenance & Issues** defaults to the **Open** tab (`Open (2)`) listing open blocking issues (`00002` created in CUJ-5 and seeded `00012`) with an **Affected Upcoming Events** column linking directly to impacted shows (`Courtyard Jazz Quartet`).",
-        "Clicking **Resolve** on `00002` opens the **Resolve Issue** modal with optional **Resolution Notes** and a pre-checked **Also mark unit Available** checkbox (since it is the last open blocking issue on a `Needs Repair` unit); submitting resolves the issue, restores `00002` to `Available`, and renders the recorded notes + **Reopen** button under **Resolved (1)**."
+      id: 'CUJ-10',
+      title: 'RF Coordination & Maintenance Issues Resolution Loop',
+      routes: '`/rf`, `/issues`',
+      steps: [
+        '**RF Overview** displays friendly family names (`Sennheiser EW-D`), `Unmatched Mic (RX 1 / TX 0)` warnings, standardized `ch` tallies, clickable asset/model/event links, and `Needs Repair` + `Blocking Issue` status badges.',
+        '**Maintenance & Issues** defaults to the **Open** tab (`Open (2)`) listing open blocking issues (`00002` created in CUJ-5 and seeded `00012`) with an **Affected Upcoming Events** column linking directly to impacted shows (`Courtyard Jazz Quartet`).',
+        'Clicking **Resolve** on `00002` opens the **Resolve Issue** modal with optional **Resolution Notes** and a pre-checked **Also mark unit Available** checkbox (since it is the last open blocking issue on a `Needs Repair` unit); submitting resolves the issue, restores `00002` to `Available`, and renders the recorded notes + **Reopen** button under **Resolved (1)**.',
       ],
-      "shots": [
+      shots: [
         {
-          "shot": "cuj10-rf",
-          "caption": "CUJ-10a RF & Wireless Overview"
+          shot: 'cuj10-rf',
+          caption: 'CUJ-10a RF & Wireless Overview',
         },
         {
-          "shot": "cuj10-issues",
-          "caption": "CUJ-10b Maintenance & Issues (Open Blocking Issues)"
+          shot: 'cuj10-issues',
+          caption: 'CUJ-10b Maintenance & Issues (Open Blocking Issues)',
         },
         {
-          "shot": "cuj10-issue-resolve-modal",
-          "caption": "CUJ-10c Resolve Issue Modal with Resolution Notes & Unit Recovery"
+          shot: 'cuj10-issue-resolve-modal',
+          caption: 'CUJ-10c Resolve Issue Modal with Resolution Notes & Unit Recovery',
         },
         {
-          "shot": "cuj10-issues-resolved",
-          "caption": "CUJ-10d Maintenance & Issues Resolved Tab (Post-Resolve)"
-        }
-      ]
+          shot: 'cuj10-issues-resolved',
+          caption: 'CUJ-10d Maintenance & Issues Resolved Tab (Post-Resolve)',
+        },
+      ],
     },
     {
-      "id": "CUJ-11",
-      "title": "Taxonomy CRUD, Insurance Valuation & AI Enrichment Review",
-      "routes": "`/taxonomy`, `/valuation`, `/enrichment`",
-      "steps": [
-        "**Taxonomy → Categories** displays `New category name`, spec schema bindings, humanized `Serialized` / `Bulk` / `Consumable` default tracking modes, configured default port count badges (`1 default port`), singular/plural model counts (`1 model`), and inline create/edit/delete controls. Clicking **Edit** on a non-cable category opens **Edit Category** with editable **Default Physical I/O Ports** (`<sm-port-list-editor>`, **Load schema defaults**, and **Apply to N models with no ports** to backfill unported existing models without overwriting customized ones).",
-        "**Taxonomy → Locations** supports creating/editing **Parent Location**, displays hierarchical parent/child indentation (`↳ Cable Bin A` under `Main Warehouse`), and executes **Merge & Delete** live — displaying the count of moved units, bulk pools, and sub-locations and safely reparenting child locations before deleting the old location.",
-        "**Taxonomy → Connector Types** provides search & family filtering, humanized `Male`/`Female` genders, an inline `warn` compatibility legend, and an **Edit Connector** modal (`trs-6.35-m`) powered by `<sm-connector-multi-picker>`.",
-        "**Insurance & Valuation** displays updated post-write-off totals, right-aligned financials with a **Total** footer row, and an inline **Missing Cost Audit** table listing every unpriced unit/model with direct clickable links matching the KPI count 100%.",
-        "**AI Enrichment Review Queue** provides Select-All checkboxes, formats null values as `—`, renders **Physical I/O Ports** diffs as a stacked list (`1× Output · Mic Out · XLR 3-pin Male (xlr-3m)`), lists staged **Proposed Attachments** (`Shure-SM58-User-Guide.pdf` with `Manual PDF` badge, size, source URL, **Preview ↗**, and per-file checkboxes), submits **Approve Selected (2 of 3)** live on Shure SM58, and confirms **Reject** via a single `<sm-confirm-dialog>` on Allen & Heath SQ-5."
+      id: 'CUJ-11',
+      title: 'Taxonomy CRUD, Insurance Valuation & AI Enrichment Review',
+      routes: '`/taxonomy`, `/valuation`, `/enrichment`',
+      steps: [
+        '**Taxonomy → Categories** displays `New category name`, spec schema bindings, humanized `Serialized` / `Bulk` / `Consumable` default tracking modes, configured default port count badges (`1 default port`), singular/plural model counts (`1 model`), and inline create/edit/delete controls. Clicking **Edit** on a non-cable category opens **Edit Category** with editable **Default Physical I/O Ports** (`<sm-port-list-editor>`, **Load schema defaults**, and **Apply to N models with no ports** to backfill unported existing models without overwriting customized ones).',
+        '**Taxonomy → Locations** supports creating/editing **Parent Location**, displays hierarchical parent/child indentation (`↳ Cable Bin A` under `Main Warehouse`), and executes **Merge & Delete** live — displaying the count of moved units, bulk pools, and sub-locations and safely reparenting child locations before deleting the old location.',
+        '**Taxonomy → Connector Types** provides search & family filtering, humanized `Male`/`Female` genders, an inline `warn` compatibility legend, and an **Edit Connector** modal (`trs-6.35-m`) powered by `<sm-connector-multi-picker>`.',
+        '**Insurance & Valuation** displays updated post-write-off totals, right-aligned financials with a **Total** footer row, and an inline **Missing Cost Audit** table listing every unpriced unit/model with direct clickable links matching the KPI count 100%.',
+        '**AI Enrichment Review Queue** provides Select-All checkboxes, formats null values as `—`, renders **Physical I/O Ports** diffs as a stacked list (`1× Output · Mic Out · XLR 3-pin Male (xlr-3m)`), lists staged **Proposed Attachments** (`Shure-SM58-User-Guide.pdf` with `Manual PDF` badge, size, source URL, **Preview ↗**, and per-file checkboxes), submits **Approve Selected (2 of 3)** live on Shure SM58, and confirms **Reject** via a single `<sm-confirm-dialog>` on Allen & Heath SQ-5.',
       ],
-      "shots": [
+      shots: [
         {
-          "shot": "cuj11-taxonomy-categories",
-          "caption": "CUJ-11a Taxonomy Categories"
+          shot: 'cuj11-taxonomy-categories',
+          caption: 'CUJ-11a Taxonomy Categories',
         },
         {
-          "shot": "cuj11-taxonomy-category-edit",
-          "caption": "CUJ-11b Taxonomy Edit Category & Default Physical I/O Ports"
+          shot: 'cuj11-taxonomy-category-edit',
+          caption: 'CUJ-11b Taxonomy Edit Category & Default Physical I/O Ports',
         },
         {
-          "shot": "cuj11-taxonomy-location-merge",
-          "caption": "CUJ-11c Taxonomy Location Hierarchy & Merge/Delete Modal"
+          shot: 'cuj11-taxonomy-location-merge',
+          caption: 'CUJ-11c Taxonomy Location Hierarchy & Merge/Delete Modal',
         },
         {
-          "shot": "cuj11-taxonomy-connectors",
-          "caption": "CUJ-11d Taxonomy Connector Types"
+          shot: 'cuj11-taxonomy-connectors',
+          caption: 'CUJ-11d Taxonomy Connector Types',
         },
         {
-          "shot": "cuj11-taxonomy-connector-edit",
-          "caption": "CUJ-11e Taxonomy Edit Connector Modal (trs-6.35-m)"
+          shot: 'cuj11-taxonomy-connector-edit',
+          caption: 'CUJ-11e Taxonomy Edit Connector Modal (trs-6.35-m)',
         },
         {
-          "shot": "cuj11-valuation",
-          "caption": "CUJ-11f Insurance & Valuation"
+          shot: 'cuj11-valuation',
+          caption: 'CUJ-11f Insurance & Valuation',
         },
         {
-          "shot": "cuj11-enrichment",
-          "caption": "CUJ-11g AI Enrichment Review Queue (Partial Selection)"
-        }
-      ]
+          shot: 'cuj11-enrichment',
+          caption: 'CUJ-11g AI Enrichment Review Queue (Partial Selection)',
+        },
+      ],
     },
     {
-      "id": "CUJ-12",
-      "title": "Settings, Real Sign-Out → Crew RBAC, Mobile Drawer & Dark Theme",
-      "routes": "`/settings`, `crew`",
-      "steps": [
-        "**Settings** (Admin) persists **Theme** and **Measurement Units** (`Metric (kg, m)` verified across reload), supports **Change Password**, and manages scoped/expiring **MCP / CLI API Tokens** with humanized scope pills (`Catalog Read`, `Enrichment Propose`, `Events Read`), an explicit amber warning banner when **Full Admin** is selected, **Dismiss**, and confirmed **Revoke**.",
-        "Clicking **Sign out** from `/settings` revokes the server session, clears toasts and offline caches, and resets the route to `/`; signing in as `crew` lands cleanly on the **Crew Dashboard** (hiding `Taxonomy`, `Valuation`, `Enrichment`, and costs; routing `Categories` to `/catalog`) and enforces deep-link route guards (`/valuation` redirects to `/`).",
-        "**Crew Unit Detail** (`/u/00001`) allows live issue reporting (`Minor scuff on grill corner`, `Info`) and photo upload while hiding `Edit Unit`, `Delete Unit`, `Purchase Cost`, `Order #`, `Purchase Date`, and `receipt` attachments.",
-        "**Crew Settings** (`/settings`) renders a clean single-column layout (`560px` max-width) for Display Preferences and verified live **Change Password** while hiding admin-only **MCP / CLI API Tokens**.",
-        "**Crew Event Pack Mode** (`Courtyard Jazz Quartet`) hides admin-only controls (`Edit Event`, `Export WSS`, `Back to Planned`, `Cancel Event`), surfaces `Needs Repair` / `Blocking Issue` and `Open issue: Loose BNC antenna jack` inline on `00012`, and triggers + verifies the server-enforced `409` **Unit Has Blocking Issue / Needs Repair** (`Override & Pack`) flow when scanning `00012`.",
-        "**Mobile (`390×844`)** renders a compact 1-row sticky topbar (`☰ Menu`, `StageManifest`, expandable `🔍` search/scan toggle), a native `<dialog>` slide-over navigation drawer with user identity & `Sign out` pinned to the bottom, `>= 44px` touch targets, and responsive 2-column **Unit Detail** and **Pack Mode** layouts.",
-        "**Dark Theme** verifies WCAG AA contrast (`>= 4.5:1` filled primary buttons and distinct input/card borders) across both **Dashboard** and **Pack Mode**."
+      id: 'CUJ-12',
+      title: 'Settings, Real Sign-Out → Crew RBAC, Mobile Drawer & Dark Theme',
+      routes: '`/settings`, `crew`',
+      steps: [
+        '**Settings** (Admin) persists **Theme** and **Measurement Units** (`Metric (kg, m)` verified across reload), supports **Change Password**, and manages scoped/expiring **MCP / CLI API Tokens** with humanized scope pills (`Catalog Read`, `Enrichment Propose`, `Events Read`), an explicit amber warning banner when **Full Admin** is selected, **Dismiss**, and confirmed **Revoke**.',
+        'Clicking **Sign out** from `/settings` revokes the server session, clears toasts and offline caches, and resets the route to `/`; signing in as `crew` lands cleanly on the **Crew Dashboard** (hiding `Taxonomy`, `Valuation`, `Enrichment`, and costs; routing `Categories` to `/catalog`) and enforces deep-link route guards (`/valuation` redirects to `/`).',
+        '**Crew Unit Detail** (`/u/00001`) allows live issue reporting (`Minor scuff on grill corner`, `Info`) and photo upload while hiding `Edit Unit`, `Delete Unit`, `Purchase Cost`, `Order #`, `Purchase Date`, and `receipt` attachments.',
+        '**Crew Settings** (`/settings`) renders a clean single-column layout (`560px` max-width) for Display Preferences and verified live **Change Password** while hiding admin-only **MCP / CLI API Tokens**.',
+        '**Crew Event Pack Mode** (`Courtyard Jazz Quartet`) hides admin-only controls (`Edit Event`, `Export WSS`, `Back to Planned`, `Cancel Event`), surfaces `Needs Repair` / `Blocking Issue` and `Open issue: Loose BNC antenna jack` inline on `00012`, and triggers + verifies the server-enforced `409` **Unit Has Blocking Issue / Needs Repair** (`Override & Pack`) flow when scanning `00012`.',
+        '**Mobile (`390×844`)** renders a compact 1-row sticky topbar (`☰ Menu`, `StageManifest`, expandable `🔍` search/scan toggle), a native `<dialog>` slide-over navigation drawer with user identity & `Sign out` pinned to the bottom, `>= 44px` touch targets, and responsive 2-column **Unit Detail** and **Pack Mode** layouts.',
+        '**Dark Theme** verifies WCAG AA contrast (`>= 4.5:1` filled primary buttons and distinct input/card borders) across both **Dashboard** and **Pack Mode**.',
       ],
-      "shots": [
+      shots: [
         {
-          "shot": "cuj12-settings",
-          "caption": "CUJ-12a Admin Settings, Scoped API Token Mint & Full Admin Warning"
+          shot: 'cuj12-settings',
+          caption: 'CUJ-12a Admin Settings, Scoped API Token Mint & Full Admin Warning',
         },
         {
-          "shot": "cuj12-crew-dashboard",
-          "caption": "CUJ-12b Crew Role Dashboard (Post Real Sign-Out)"
+          shot: 'cuj12-crew-dashboard',
+          caption: 'CUJ-12b Crew Role Dashboard (Post Real Sign-Out)',
         },
         {
-          "shot": "cuj12-crew-unit-detail",
-          "caption": "CUJ-12c Crew Role Unit Detail with Live Reported Issue"
+          shot: 'cuj12-crew-unit-detail',
+          caption: 'CUJ-12c Crew Role Unit Detail with Live Reported Issue',
         },
         {
-          "shot": "cuj12-crew-settings",
-          "caption": "CUJ-12d Crew Role Settings (No API Tokens)"
+          shot: 'cuj12-crew-settings',
+          caption: 'CUJ-12d Crew Role Settings (No API Tokens)',
         },
         {
-          "shot": "cuj12-crew-pack",
-          "caption": "CUJ-12e Crew Event Pack Mode with Inline Blocking Warning"
+          shot: 'cuj12-crew-pack',
+          caption: 'CUJ-12e Crew Event Pack Mode with Inline Blocking Warning',
         },
         {
-          "shot": "cuj12-crew-override-modal",
-          "caption": "CUJ-12f Crew Pack Mode 409 Blocking Issue Override Modal"
+          shot: 'cuj12-crew-override-modal',
+          caption: 'CUJ-12f Crew Pack Mode 409 Blocking Issue Override Modal',
         },
         {
-          "shot": "cuj12-mobile-pack",
-          "caption": "CUJ-12g Mobile Viewport (390×844) Pack Mode"
+          shot: 'cuj12-mobile-pack',
+          caption: 'CUJ-12g Mobile Viewport (390×844) Pack Mode',
         },
         {
-          "shot": "cuj12-mobile-drawer",
-          "caption": "CUJ-12h Mobile Native Slide-Over Navigation Drawer"
+          shot: 'cuj12-mobile-drawer',
+          caption: 'CUJ-12h Mobile Native Slide-Over Navigation Drawer',
         },
         {
-          "shot": "cuj12-mobile-unit",
-          "caption": "CUJ-12i Mobile Unit Detail (390×844)"
+          shot: 'cuj12-mobile-unit',
+          caption: 'CUJ-12i Mobile Unit Detail (390×844)',
         },
         {
-          "shot": "cuj12-dark-mode",
-          "caption": "CUJ-12j Dark Theme Dashboard"
+          shot: 'cuj12-dark-mode',
+          caption: 'CUJ-12j Dark Theme Dashboard',
         },
         {
-          "shot": "cuj12-dark-pack",
-          "caption": "CUJ-12k Dark Theme Event Pack Mode"
-        }
-      ]
-    }
-  ]
+          shot: 'cuj12-dark-pack',
+          caption: 'CUJ-12k Dark Theme Event Pack Mode',
+        },
+      ],
+    },
+  ],
 };
 
 /** Executes CUJ-10 through CUJ-12 with real mutating UI interactions. */

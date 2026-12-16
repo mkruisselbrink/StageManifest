@@ -102,8 +102,7 @@ export interface AuditModelSpecsInput {
 export function auditModelSpecsHygiene(input: AuditModelSpecsInput): SpecHygieneWarning[] {
   const warnings: SpecHygieneWarning[] = [];
   const allowedFields = getAllowedFieldMapForSchema(input.schemaKey);
-  const standTypeIds =
-    input.standTypeIds ?? new Set(DEFAULT_STAND_TYPES.map((s) => s.id));
+  const standTypeIds = input.standTypeIds ?? new Set(DEFAULT_STAND_TYPES.map((s) => s.id));
 
   const obj = input.specs as unknown as Record<string, unknown>;
   for (const [key, value] of Object.entries(obj)) {
@@ -173,8 +172,7 @@ export interface ValidateSpecsForWriteInput {
 export function validateModelSpecsForWrite(input: ValidateSpecsForWriteInput): string[] {
   const errors: string[] = [];
   const allowedFields = getAllowedFieldMapForSchema(input.schemaKey);
-  const standTypeIds =
-    input.standTypeIds ?? new Set(DEFAULT_STAND_TYPES.map((s) => s.id));
+  const standTypeIds = input.standTypeIds ?? new Set(DEFAULT_STAND_TYPES.map((s) => s.id));
   const existingObj = (input.existingSpecs ?? null) as unknown as Record<string, unknown> | null;
 
   for (const [key, value] of Object.entries(input.specs)) {

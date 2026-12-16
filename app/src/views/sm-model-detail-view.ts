@@ -218,7 +218,10 @@ export class SmModelDetailView extends LitElement {
       await this.store.client.updateModel(this.detail.model.id, { specs: nextSpecs });
       await this.store.refreshAll();
       await this.loadModel();
-      this.emitToast(moveToCustom ? 'Moved unknown keys to Custom' : 'Removed stale keys', 'success');
+      this.emitToast(
+        moveToCustom ? 'Moved unknown keys to Custom' : 'Removed stale keys',
+        'success',
+      );
     } catch (err) {
       this.emitToast(err instanceof Error ? err.message : 'Cleanup failed', 'error');
     }
@@ -282,7 +285,6 @@ export class SmModelDetailView extends LitElement {
         onAddUnit: () => (this.showAddUnit = true),
         onDelete: () => (this.confirmDelete = true),
       })}
-
       ${renderModelHygieneBanner({
         warnings: this.detail.hygieneWarnings ?? [],
         isAdmin: this.isAdmin,

@@ -25,10 +25,7 @@ export function renderSpecFieldControl(p: {
   if (f.valueType === 'string[]' && f.allowedValues?.length) {
     const selected = new Set(Array.isArray(val) ? (val as string[]) : []);
     return html`
-      <fieldset
-        class="field"
-        style="grid-column:1 / -1;border:none;padding:0;margin:0"
-      >
+      <fieldset class="field" style="grid-column:1 / -1;border:none;padding:0;margin:0">
         <legend
           style="font-size:0.82rem;font-weight:600;color:var(--sm-text-muted);padding:0;margin-bottom:0.35rem"
         >
@@ -65,8 +62,8 @@ export function renderSpecFieldControl(p: {
   const opts =
     f.key === 'standType'
       ? p.standTypes.map((st) => ({ value: st.id, label: st.label }))
-      : numOpts ??
-        f.allowedValues?.map((ev) => ({ value: ev, label: formatSpecValue(f.key, ev) }));
+      : (numOpts ??
+        f.allowedValues?.map((ev) => ({ value: ev, label: formatSpecValue(f.key, ev) })));
 
   if (opts && opts.length > 0) {
     return html`
@@ -120,11 +117,7 @@ export function renderSpecFieldControl(p: {
         step="any"
         list=${ifDefined(f.suggestedValues?.length ? `dl-spec-${f.key}` : undefined)}
         .value=${
-          val === undefined || val === null
-            ? ''
-            : Array.isArray(val)
-              ? val.join(', ')
-              : String(val)
+          val === undefined || val === null ? '' : Array.isArray(val) ? val.join(', ') : String(val)
         }
         @input=${(e: Event) => {
           const raw = (e.target as HTMLInputElement).value;

@@ -68,14 +68,7 @@ export const WIRELESS_TYPES: readonly WirelessType[] = [
 ];
 
 /** Allowed values for `ModelSpecs.micType` (Microphones and Wireless handhelds). */
-export const MIC_TYPES: readonly string[] = [
-  'Dynamic',
-  'SDC',
-  'LDC',
-  'Electret',
-  'Ribbon',
-  'MEMS',
-];
+export const MIC_TYPES: readonly string[] = ['Dynamic', 'SDC', 'LDC', 'Electret', 'Ribbon', 'MEMS'];
 
 /** Allowed values for `ModelSpecs.pickupPatterns` (Microphones and Wireless handhelds). */
 export const PICKUP_PATTERNS: readonly string[] = [
@@ -142,7 +135,12 @@ export function normalizeBatteryType(raw: string | null | undefined): string | n
 export const UNIVERSAL_SPEC_FIELDS: readonly SpecFieldDefinition[] = [
   { key: 'powerDrawWatts', label: 'Power Draw (W)', valueType: 'number', facetable: false },
   { key: 'acPowerAmps', label: 'AC Current Draw (A)', valueType: 'number', facetable: false },
-  { key: 'acMaxAmps', label: 'Max Pass-Through / Strip (A)', valueType: 'number', facetable: false },
+  {
+    key: 'acMaxAmps',
+    label: 'Max Pass-Through / Strip (A)',
+    valueType: 'number',
+    facetable: false,
+  },
   { key: 'rackUnits', label: 'Rack Units (U)', valueType: 'number', facetable: true },
 ];
 
@@ -152,7 +150,13 @@ export const CATEGORY_SPEC_SCHEMAS: Readonly<Record<SpecSchemaKey, CategorySpecS
     key: 'microphone',
     label: 'Microphone',
     fields: [
-      { key: 'micType', label: 'Mic Type', valueType: 'string', facetable: true, allowedValues: MIC_TYPES },
+      {
+        key: 'micType',
+        label: 'Mic Type',
+        valueType: 'string',
+        facetable: true,
+        allowedValues: MIC_TYPES,
+      },
       {
         key: 'pickupPatterns',
         label: 'Pickup Pattern',
@@ -170,7 +174,12 @@ export const CATEGORY_SPEC_SCHEMAS: Readonly<Record<SpecSchemaKey, CategorySpecS
         allowedValues: MIC_FORM_FACTORS,
       },
       { key: 'useCases', label: 'Use Cases', valueType: 'string[]', facetable: true },
-      { key: 'phantomPowerRequired', label: 'Phantom Power (48V)', valueType: 'boolean', facetable: true },
+      {
+        key: 'phantomPowerRequired',
+        label: 'Phantom Power (48V)',
+        valueType: 'boolean',
+        facetable: true,
+      },
     ],
     defaultPorts: [
       {
@@ -186,13 +195,39 @@ export const CATEGORY_SPEC_SCHEMAS: Readonly<Record<SpecSchemaKey, CategorySpecS
     key: 'speaker',
     label: 'Speaker',
     fields: [
-      { key: 'role', label: 'Acoustic Role', valueType: 'string', facetable: true, allowedValues: SPEAKER_ROLES },
+      {
+        key: 'role',
+        label: 'Acoustic Role',
+        valueType: 'string',
+        facetable: true,
+        allowedValues: SPEAKER_ROLES,
+      },
       { key: 'powered', label: 'Active / Powered', valueType: 'boolean', facetable: true },
       { key: 'drivers', label: 'Drivers', valueType: 'string', facetable: false },
-      { key: 'coverageHorizontalDeg', label: 'Coverage H (°)', valueType: 'number', facetable: false },
-      { key: 'coverageVerticalDeg', label: 'Coverage V (°)', valueType: 'number', facetable: false },
-      { key: 'ampPowerWattsRms', label: 'Amp Power RMS (W)', valueType: 'number', facetable: false },
-      { key: 'ampPowerWattsPeak', label: 'Amp Power Peak (W)', valueType: 'number', facetable: false },
+      {
+        key: 'coverageHorizontalDeg',
+        label: 'Coverage H (°)',
+        valueType: 'number',
+        facetable: false,
+      },
+      {
+        key: 'coverageVerticalDeg',
+        label: 'Coverage V (°)',
+        valueType: 'number',
+        facetable: false,
+      },
+      {
+        key: 'ampPowerWattsRms',
+        label: 'Amp Power RMS (W)',
+        valueType: 'number',
+        facetable: false,
+      },
+      {
+        key: 'ampPowerWattsPeak',
+        label: 'Amp Power Peak (W)',
+        valueType: 'number',
+        facetable: false,
+      },
       { key: 'maxSplDb', label: 'Max SPL (dB)', valueType: 'number', facetable: false },
       { key: 'freqMinHz', label: 'Freq Min (Hz)', valueType: 'number', facetable: false },
       { key: 'freqMaxHz', label: 'Freq Max (Hz)', valueType: 'number', facetable: false },
@@ -225,7 +260,13 @@ export const CATEGORY_SPEC_SCHEMAS: Readonly<Record<SpecSchemaKey, CategorySpecS
       { key: 'batteryCount', label: 'Battery Count', valueType: 'number', facetable: false },
       { key: 'capsuleMount', label: 'Capsule Mount', valueType: 'string', facetable: true },
       { key: 'capsuleModel', label: 'Fitted Capsule', valueType: 'string', facetable: true },
-      { key: 'micType', label: 'Capsule Mic Type', valueType: 'string', facetable: true, allowedValues: MIC_TYPES },
+      {
+        key: 'micType',
+        label: 'Capsule Mic Type',
+        valueType: 'string',
+        facetable: true,
+        allowedValues: MIC_TYPES,
+      },
       {
         key: 'pickupPatterns',
         label: 'Capsule Pickup Pattern',
@@ -245,7 +286,12 @@ export const CATEGORY_SPEC_SCHEMAS: Readonly<Record<SpecSchemaKey, CategorySpecS
       { key: 'outputCount', label: 'Outputs', valueType: 'number', facetable: true },
       { key: 'usbCaptures', label: 'USB Captures', valueType: 'number', facetable: false },
       { key: 'usbPlaybacks', label: 'USB Playbacks', valueType: 'number', facetable: false },
-      { key: 'maxUsbSampleRateKhz', label: 'Max USB Sample Rate (kHz)', valueType: 'number', facetable: false },
+      {
+        key: 'maxUsbSampleRateKhz',
+        label: 'Max USB Sample Rate (kHz)',
+        valueType: 'number',
+        facetable: false,
+      },
       {
         key: 'usbBitDepth',
         label: 'USB Bit Depth',
@@ -254,7 +300,12 @@ export const CATEGORY_SPEC_SCHEMAS: Readonly<Record<SpecSchemaKey, CategorySpecS
         allowedNumbers: AUDIO_BIT_DEPTHS,
       },
       { key: 'recorderTracks', label: 'Recorder Tracks', valueType: 'number', facetable: false },
-      { key: 'maxRecordSampleRateKhz', label: 'Max Record Sample Rate (kHz)', valueType: 'number', facetable: false },
+      {
+        key: 'maxRecordSampleRateKhz',
+        label: 'Max Record Sample Rate (kHz)',
+        valueType: 'number',
+        facetable: false,
+      },
       {
         key: 'recordBitDepth',
         label: 'Record Bit Depth',
@@ -317,10 +368,20 @@ export const CATEGORY_SPEC_SCHEMAS: Readonly<Record<SpecSchemaKey, CategorySpecS
     fields: [
       { key: 'channels', label: 'Channels', valueType: 'number', facetable: true },
       { key: 'active', label: 'Active', valueType: 'boolean', facetable: true },
-      { key: 'phantomPowerRequired', label: 'Phantom Power (48V)', valueType: 'boolean', facetable: true },
+      {
+        key: 'phantomPowerRequired',
+        label: 'Phantom Power (48V)',
+        valueType: 'boolean',
+        facetable: true,
+      },
       { key: 'padDb', label: 'Pad (dB)', valueType: 'number', facetable: false },
       { key: 'groundLift', label: 'Ground Lift', valueType: 'boolean', facetable: true },
-      { key: 'transformerIsolated', label: 'Transformer Isolated', valueType: 'boolean', facetable: true },
+      {
+        key: 'transformerIsolated',
+        label: 'Transformer Isolated',
+        valueType: 'boolean',
+        facetable: true,
+      },
     ],
   },
   headphone: {
@@ -350,7 +411,12 @@ export const CATEGORY_SPEC_SCHEMAS: Readonly<Record<SpecSchemaKey, CategorySpecS
     label: 'Case / Rack',
     fields: [
       { key: 'rackUnits', label: 'Rack Units (U)', valueType: 'number', facetable: true },
-      { key: 'internalDepthCm', label: 'Internal Depth (cm)', valueType: 'number', facetable: false },
+      {
+        key: 'internalDepthCm',
+        label: 'Internal Depth (cm)',
+        valueType: 'number',
+        facetable: false,
+      },
     ],
   },
   power_battery: {
@@ -361,7 +427,12 @@ export const CATEGORY_SPEC_SCHEMAS: Readonly<Record<SpecSchemaKey, CategorySpecS
       { key: 'maxOutputWatts', label: 'Max Output (W)', valueType: 'number', facetable: false },
       { key: 'batteryChemistry', label: 'Battery Chemistry', valueType: 'string', facetable: true },
       { key: 'bayCount', label: 'Charger Bays', valueType: 'number', facetable: false },
-      { key: 'compatibleBatteryTypes', label: 'Compatible Batteries', valueType: 'string[]', facetable: true },
+      {
+        key: 'compatibleBatteryTypes',
+        label: 'Compatible Batteries',
+        valueType: 'string[]',
+        facetable: true,
+      },
     ],
   },
 };

@@ -249,9 +249,7 @@ export function applyApprovedEnrichment(
   return {
     ...model,
     name:
-      approved.has('name') && proposal.proposedName != null
-        ? proposal.proposedName
-        : model.name,
+      approved.has('name') && proposal.proposedName != null ? proposal.proposedName : model.name,
     modelNumber:
       approved.has('modelNumber') && proposal.proposedModelNumber != null
         ? proposal.proposedModelNumber

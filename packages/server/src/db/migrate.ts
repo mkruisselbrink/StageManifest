@@ -68,21 +68,18 @@ function bridgeLegacyMigrationsIfNeeded(db: DatabaseAdapter): boolean {
  * Idempotently upgrades legacy free-text spec strings and `acPowerWatts` on existing
  * `item_models.specs_json` and `asset_units.spec_overrides_json` rows without losing data.
  */
-export function backfillTypedSpecs(db: DatabaseAdapter): { modelsUpdated: number; unitsUpdated: number } {
+export function backfillTypedSpecs(db: DatabaseAdapter): {
+  modelsUpdated: number;
+  unitsUpdated: number;
+} {
   let modelsUpdated = 0;
   let unitsUpdated = 0;
   db.orm.transaction((tx) => {
-    const models = tx
-      .select({ id: itemModels.id, specs: itemModels.specs })
-      .from(itemModels)
-      .all();
+    const models = tx.select({ id: itemModels.id, specs: itemModels.specs }).from(itemModels).all();
     for (const row of models) {
       const res = migrateLegacyModelSpecs(row.specs);
       if (res.changed) {
-        tx.update(itemModels)
-          .set({ specs: res.specs })
-          .where(eq(itemModels.id, row.id))
-          .run();
+        tx.update(itemModels).set({ specs: res.specs }).where(eq(itemModels.id, row.id)).run();
         modelsUpdated++;
       }
     }

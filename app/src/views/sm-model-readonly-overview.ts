@@ -439,7 +439,11 @@ export function renderModelAcRatingsCard(p: {
 
 /** Renders a non-blocking Spec & Port Hygiene Warnings banner on `/models/:id` with one-click cleanup actions. */
 export function renderModelHygieneBanner(p: {
-  readonly warnings: readonly { readonly code: string; readonly key: string; readonly message: string }[];
+  readonly warnings: readonly {
+    readonly code: string;
+    readonly key: string;
+    readonly message: string;
+  }[];
   readonly isAdmin: boolean;
   readonly onMoveUnknownToCustom: () => void;
   readonly onRemoveUnknown: () => void;
@@ -461,18 +465,10 @@ export function renderModelHygieneBanner(p: {
         ${
           p.isAdmin && hasUnknown
             ? html`<div style="display:flex;gap:0.45rem;flex-wrap:wrap">
-                <button
-                  type="button"
-                  class="btn btn-sm"
-                  @click=${p.onMoveUnknownToCustom}
-                >
+                <button type="button" class="btn btn-sm" @click=${p.onMoveUnknownToCustom}>
                   Move unknown keys to Custom
                 </button>
-                <button
-                  type="button"
-                  class="btn btn-sm btn-danger"
-                  @click=${p.onRemoveUnknown}
-                >
+                <button type="button" class="btn btn-sm btn-danger" @click=${p.onRemoveUnknown}>
                   Remove unknown keys
                 </button>
               </div>`

@@ -185,11 +185,13 @@ export function getCategorySpecColumns(
         },
         {
           header: 'Active',
-          renderValue: (m) => (m.specs.active == null ? '—' : m.specs.active ? 'Active' : 'Passive'),
+          renderValue: (m) =>
+            m.specs.active == null ? '—' : m.specs.active ? 'Active' : 'Passive',
         },
         {
           header: 'Ground Lift',
-          renderValue: (m) => (m.specs.groundLift == null ? '—' : m.specs.groundLift ? 'Yes' : 'No'),
+          renderValue: (m) =>
+            m.specs.groundLift == null ? '—' : m.specs.groundLift ? 'Yes' : 'No',
         },
       ];
     case 'headphone':
