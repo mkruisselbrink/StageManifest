@@ -12,9 +12,126 @@
  * On-Site -> Return check-off -> 409 Unreturned & Bulk Write-Off -> Returned DB check).
  */
 
+import type { CujDomainSuiteDoc } from './cuj-spec.js';
 import fs from 'node:fs';
 import { expect, type BrowserContext } from '@playwright/test';
-import type { CujRunnerContext } from './cuj-journeys-inventory.js';
+import type { CujRunnerContext } from './cuj-inventory.js';
+
+/** Co-located CUJ documentation spec rendered to `docs/cujs/events-and-packing.md`. */
+export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
+  "slug": "events-and-packing",
+  "title": "Kits, Event Planning, Pack/Return & Offline Mode",
+  "summary": "Reusable gear kits, event creation/planning, WSS import/export round-trip, cable/RF readiness waivers, container child exclusions, active packing, print pack sheets, offline venue mode, and 409 lifecycle/return gates.",
+  "scriptPath": "docs/scripts/cuj-events-and-packing.ts",
+  "journeys": [
+    {
+      "id": "CUJ-7",
+      "title": "Building & Managing Reusable Kits",
+      "routes": "`/kits`",
+      "steps": [
+        "Displays saved gear templates with clickable model links, pinned-unit badges (`Pin: 00005`), item notes (`FOH`, `Mains`, `Main + mic runs`), **Edit**, and confirmed **Delete** (`<sm-confirm-dialog>`).",
+        "Clicking **Edit** opens the **Edit Gear Kit** modal preserving and editing `pinnedUnitId` and item notes (verified across save), alongside live **+ New Kit** creation and confirmed deletion."
+      ],
+      "shots": [
+        {
+          "shot": "cuj07-kits",
+          "caption": "CUJ-7a Reusable Gear Kits List"
+        },
+        {
+          "shot": "cuj07-kit-edit-modal",
+          "caption": "CUJ-7b Edit Gear Kit Modal"
+        }
+      ]
+    },
+    {
+      "id": "CUJ-8",
+      "title": "Event Planning, Creation, Readiness, Waivers & Container Exclusions",
+      "routes": "`/events`, `/events/:id`",
+      "steps": [
+        "**Events & Pack Lists** (`/events`) groups events into **Upcoming & Active** and **Past & Closed**, displays full `Start – End` windows, surfaces `Overlaps: Courtyard Jazz Quartet` warning pills on overlapping shows, and provides **Duplicate** and **+ New Event**.",
+        "Submitting **+ New Event** creates `Repair Bench: EW-D Ch 2` (`Repair` kind) live; applying `Small Acoustic PA` via the searchable `<sm-kit-picker>` merges kit items with pinned `00005`; **Back to Planned** confirmation and duplicating + confirmed **Cancel Event** (enforcing closed-event notes-only immutability) populate **Past & Closed**.",
+        "Opening **Civic Center Summer Gala** shows the formatted window with timezone abbreviation (`PDT`), venue, address, client, contact, crew notes, verified **Export WSS** / **Import WSS** round-trip, humanized `Manual` source pills, inline unit pinning & line notes, unified inline `▸ Contains 2 units + 1 bulk pool` container disclosure with health badges, **Cable & RF Readiness**, and **Availability & Conflicts**.",
+        "Clicking **Edit Event** opens the unified timezone-consistent event metadata & crew notes editor.",
+        "Clicking **Waive (House)** on `Speaker Stand` shows `2 needed · 2 waived (house)` + **Clear Waiver**, and expanding `▾ Contains 2 units + 1 bulk pool` directly under the Gear List lets admins **Exclude** broken `00012 (EW-D Ch 2)` (`Needs Repair`, `Blocking Issue`) cleanly without a duplicate side panel."
+      ],
+      "shots": [
+        {
+          "shot": "cuj08-events-list",
+          "caption": "CUJ-8a Events & Pack Lists Directory with Overlap Warnings"
+        },
+        {
+          "shot": "cuj08-new-event-modal",
+          "caption": "CUJ-8b New Event Modal"
+        },
+        {
+          "shot": "cuj08-repair-event",
+          "caption": "CUJ-8c Live Repair Event with Applied Gear Kit"
+        },
+        {
+          "shot": "cuj08-event-plan",
+          "caption": "CUJ-8d Event Plan & Readiness"
+        },
+        {
+          "shot": "cuj08-event-edit-modal",
+          "caption": "CUJ-8e Edit Event Modal"
+        },
+        {
+          "shot": "cuj08-event-overrides-waiver",
+          "caption": "CUJ-8f House Waiver Applied & Container Child Excluded"
+        }
+      ]
+    },
+    {
+      "id": "CUJ-9",
+      "title": "Packing, Print Pack Sheet, Offline Mode, `409` Gates & Return Lifecycle",
+      "routes": "`/events/:id` → `Pack & Return`",
+      "steps": [
+        "While an event is `planned`, **Pack & Return** presents **Start Packing** alongside an expanded **Planned Gear Preview** showing mounted/contained children (`00011`, excluded `00012`, and `Container Bulk` XLRs) and consumables (`Black Gaffer Tape 2\"`).",
+        "Clicking **Start Packing** materializes the pack snapshot: scanning unplanned `00020` triggers the `409` **Unplanned Gear — Add to Event?** gate; scanning `00001` assigns & packs it (auto-nesting `↳ 00003`), then **`Pack + Contents`** on `00001` packs `00003` in one batch; `00010` offers both individual `Pack` and **`Pack + Contents`** (packed individually so `00011` stays unpacked); green `✓ Packed` states highlight progress while hiding dead `Return` buttons during Packing; and **Bulk & Consumable Items** distinguishes bound warehouse pools (`From Main Warehouse › Cable Bin A`, `Packed: 1/2`) from container contents (`In 00010 · RF Rack A`) with stock-capped quantities.",
+        "Switching to `@media print` renders the full-page 3-section fixed-column **Pack Sheet** (`<sm-event-pack-sheet>`): **1. Serialized Gear & Containers** (nested child units, container bulk, and struck-through `EXCLUDED` mounted children), **2. Unassigned Serialized Gear** (write-in blanks), and **3. Loose Bulk & Consumables** (resolved storage bin, `—` IN for consumables), plus effective unit weight, replacement value, and print timestamp.",
+        "Clicking **Pin Offline** caches the read-only venue bundle so switching offline displays the **Offline — Read-Only Venue Mode** banner while preserving accurate pack/return status badges.",
+        "Attempting **Mark Packed** with unchecked items triggers the server `409` **Incomplete Pack — Confirm Transition** modal enumerating both unpacked units (`00011`: `Not packed`) and unassigned serialized models (`EV Everse 8`: `1 of 2 assigned`, `SQ-5`: `0 of 1 assigned`) plus provenance-labeled bulk items.",
+        "Advancing to **Load Out (On Site)** shows static `Packed` badges on packed units, hides `Return` on never-packed units (`00011`, labeled `Not packed`), and provides individual `Return` plus **`Return + Contents`** shortcuts (`00001` + attached `00003` returned together via **`Return + Contents`**; `00010` and `1×` loose XLR left unreturned).",
+        "Attempting **Mark Returned** triggers the server `409` **Unreturned Items — Confirm Return** modal listing **only** packed-and-unreturned items (`00010` + `1× XLR Cable 25 ft`; already-returned `00003` and never-packed `00011` are programmatically verified absent), offering both **Mark unreturned serialized units as Missing** and **Deduct unreturned bulk items from stock (write off loss)**.",
+        "Confirming transitions the event to `Returned`: DB assertions verify `00010` is `Missing`, unpacked `00011` remains `Available`, consumable `Black Gaffer Tape 2\"` auto-decremented `10 → 8`, and written-off `XLR Cable 25 ft` decremented `12 → 11` (sidebar total `26 → 23`)."
+      ],
+      "shots": [
+        {
+          "shot": "cuj09-event-pack-planned",
+          "caption": "CUJ-9a Pack & Return in Planned State with Container Preview"
+        },
+        {
+          "shot": "cuj09-event-pack-active",
+          "caption": "CUJ-9b Active Packing Mode with Serialized & Bulk Check-Off"
+        },
+        {
+          "shot": "cuj09-event-pack-sheet-print",
+          "caption": "CUJ-9c Dedicated Printable Pack Sheet (@media print)"
+        },
+        {
+          "shot": "cuj09-event-offline",
+          "caption": "CUJ-9d Offline Venue Mode"
+        },
+        {
+          "shot": "cuj09-event-pack-confirm409",
+          "caption": "CUJ-9e 409 Incomplete Pack Confirmation Modal"
+        },
+        {
+          "shot": "cuj09-event-return-active",
+          "caption": "CUJ-9f On-Site Active Return Check-Off"
+        },
+        {
+          "shot": "cuj09-event-return-confirm409",
+          "caption": "CUJ-9g 409 Unreturned Items Confirmation Modal"
+        },
+        {
+          "shot": "cuj09-event-returned",
+          "caption": "CUJ-9h Completed Returned Event State"
+        }
+      ]
+    }
+  ]
+};
 
 /** Executes CUJ-8 and CUJ-9 with real mutating UI interactions and DB assertions. */
 export async function runEventLifecycleJourneys(

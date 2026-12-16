@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Integration tests for Sub-Milestone 5C:
+ * Integration tests for Unit-Level & Batch AI Enrichment:
  * - Unit-level AI Enrichment proposals (`/api/unit-enrichment-proposals*`)
  * - Staged unit attachments (preview, promotion, blob cleanup)
  * - Batch submit (`/api/enrichment-proposals/batch`) & Batch review (`/api/enrichment-proposals/batch-review`)
@@ -19,7 +19,7 @@ const TINY_PNG = Buffer.from(
   'hex',
 );
 
-describe('Unit-Level & Batch AI Enrichment (5C)', () => {
+describe('Unit-Level & Batch AI Enrichment', () => {
   it('proposes unit enrichment with staged photo, enforces stale check, selectively approves, and cleans up rejected blobs', async () => {
     const { handle, adminHeaders, crewHeaders } = await setupServer();
 

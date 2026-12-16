@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Integration tests for Milestone 5E server hardening:
+ * Integration tests for catalog schema hardening, bulk stock/model deletion,
+ * spec write validation, metadata cleanup enrichment, and RF MHz overlaps:
  * - Bulk stock pool deletion (`DELETE /api/bulk-stock/:id`) and permanent bulk model deletion
  * - Strict write spec validation + non-blocking hygiene warnings
  * - Enriched `GET /api/models` (`attachmentKinds` + audit filters)
@@ -15,7 +16,7 @@ import { dispatch, useTestServer } from './test-helpers.js';
 
 const setupServer = useTestServer('sm-hardening-');
 
-describe('Milestone 5E server hardening', () => {
+describe('Catalog schema hardening, bulk delete, metadata enrichment & RF overlaps', () => {
   it('supports DELETE /api/bulk-stock/:id and permanent deletion of bulk models with only 0-qty pools', async () => {
     const { handle, adminHeaders } = await setupServer();
 

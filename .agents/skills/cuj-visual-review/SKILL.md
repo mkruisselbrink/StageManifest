@@ -44,7 +44,7 @@ Do **not** read `.ts` or `.css.ts` source files until the visual pass is written
 
 ## Step 3 — Audit CUJ Fixture Realism
 
-A clean screenshot can still hide bugs if the CUJ seed only exercises the complex showcase path. Check whether the CUJ script (`docs/scripts/cuj-journeys-*.ts`) captures:
+A clean screenshot can still hide bugs if the CUJ seed only exercises the complex showcase path. Check whether the CUJ script (`docs/scripts/cuj-*.ts`) captures:
 
 - **Simple common case AND complex case** (e.g., direct 1-hop routing _and_ multi-hop subsnake/stagebox routing; single-item _and_ multi-item lists).
 - **Mixed states in the same table** (rows _with_ warnings/errors adjacent to rows _without_ them, populated notes next to empty notes, long realistic hardware names alongside short ones) so alignment drift and row-height jumps cannot hide.

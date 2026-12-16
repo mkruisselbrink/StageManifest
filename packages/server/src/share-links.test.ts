@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Integration tests for Sub-Milestone 5D:
+ * Integration tests for Shareable & Revocable Read-Only Links:
  * - Admin CRUD & RBAC on `/api/share-links*`
  * - Public unauthenticated `GET /api/share/:token` with `Cache-Control: no-store`
  * - Strict server-side redaction (costs, serials, notes, single-act isolation)
@@ -14,7 +14,7 @@ import { dispatch, useTestServer } from './test-helpers.js';
 
 const setupServer = useTestServer('sm-share-links-');
 
-describe('Shareable & Revocable Read-Only Links (5D)', () => {
+describe('Shareable & Revocable Read-Only Links', () => {
   it('enforces redaction, single-act isolation, Cache-Control: no-store, bot-aware usage tracking, and 410 on revoke', async () => {
     const { handle, adminHeaders, crewHeaders } = await setupServer();
 

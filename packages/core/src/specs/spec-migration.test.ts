@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Unit tests for Milestone 5E core additions: legacy Snipe-IT spec backfill,
- * schema/enum write validation, non-blocking hygiene auditing, numeric RF MHz
- * overlap detection, and enrichment metadata cleanup + `null` key deletion.
+ * Unit tests for typed AV spec migration, schema/enum write validation,
+ * non-blocking hygiene auditing, numeric RF MHz overlap detection, and
+ * enrichment metadata cleanup + `null` key deletion.
  */
 
 import { describe, expect, it } from 'vitest';

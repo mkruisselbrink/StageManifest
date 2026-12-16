@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Integration tests for Sub-Milestone 5B:
+ * Integration tests for Transactional Model Merge & Targeted Bulk Edit:
  * - Transactional Model Merge (`GET /api/models/:id/merge-preview`, `POST /api/models/:id/merge`)
  * - Targeted Bulk Edit (`POST /api/units/bulk-edit`, `POST /api/models/bulk-edit`)
  */
@@ -12,7 +12,7 @@ import { dispatch, useTestServer } from './test-helpers.js';
 
 const setupServer = useTestServer('sm-merge-bulk-');
 
-describe('Transactional Model Merge & Targeted Bulk Edit (5B)', () => {
+describe('Transactional Model Merge & Targeted Bulk Edit', () => {
   it('previews and atomically merges serialized models, repoints all references, fills blank specs, and deletes source', async () => {
     const { handle, adminHeaders, crewHeaders } = await setupServer();
 
