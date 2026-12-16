@@ -34,11 +34,7 @@ function renderDiffCell(
   categoryLabels?: ReadonlyMap<string, string>,
 ) {
   if (emphasize && val === null) {
-    return html`<span
-      class="badge badge-danger"
-      style="text-decoration:line-through;font-weight:600"
-      >Remove key</span
-    >`;
+    return html`<span class="badge badge-danger" style="font-weight:600">Remove key</span>`;
   }
   if (fieldPath === 'manufacturerId' && typeof val === 'string') {
     const label = manufacturerLabels?.get(val) ?? val;
@@ -54,7 +50,7 @@ function renderDiffCell(
       if (lines.length === 0) return html`—`;
       return html`
         <ul
-          style=${`margin:0;padding-left:1.1rem;display:flex;flex-direction:column;gap:0.2rem;${emphasize ? 'font-weight:500;' : ''}`}
+          style=${`margin:0;padding-left:1.1rem;display:flex;flex-direction:column;gap:0.2rem;${emphasize ? 'font-weight:600;' : ''}`}
         >
           ${lines.map((line) => html`<li>${line}</li>`)}
         </ul>
@@ -171,11 +167,17 @@ export function renderModelProposalCard(p: {
                           </td>
                           <td>
                             <strong>${humanFieldPath(c.fieldPath)}</strong>
-                            <div class="mono" style="font-size:0.74rem;color:var(--sm-text-muted)">
-                              ${c.fieldPath}
-                            </div>
+                            ${
+                              c.fieldPath.startsWith('specs.custom.')
+                                ? html`<div style="font-size:0.74rem;color:var(--sm-text-muted)">
+                                    Custom attribute
+                                  </div>`
+                                : ''
+                            }
                           </td>
-                          <td>
+                          <td
+                            style=${c.proposedValue === null ? 'text-decoration:line-through;color:var(--sm-text-muted)' : ''}
+                          >
                             ${renderDiffCell(
                               c.fieldPath,
                               c.currentValue,

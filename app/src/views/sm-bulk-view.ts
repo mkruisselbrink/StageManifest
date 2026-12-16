@@ -23,10 +23,18 @@ const bulkCss = css`
     text-align: right;
   }
   .qty-inline {
-    width: 72px;
-    text-align: right;
-    padding: 0.2rem 0.45rem;
+    width: 68px;
+    text-align: center;
+    padding: 0.2rem 0.35rem;
     min-height: 30px;
+    height: 30px;
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+  .qty-inline::-webkit-outer-spin-button,
+  .qty-inline::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
   }
   .inline-error {
     color: var(--sm-danger);

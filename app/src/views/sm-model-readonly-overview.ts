@@ -450,7 +450,7 @@ export function renderModelHygieneBanner(p: {
     <section
       class="card"
       data-testid="spec-hygiene-banner"
-      style="margin-bottom:0.85rem;padding:0.75rem 1rem;border-left:4px solid var(--sm-warn,#b45309)"
+      style="margin-bottom:0.85rem;padding:0.75rem 1rem;border-left:4px solid var(--sm-warning)"
     >
       <div
         style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.35rem"
@@ -473,7 +473,7 @@ export function renderModelHygieneBanner(p: {
                   class="btn btn-sm btn-danger"
                   @click=${p.onRemoveUnknown}
                 >
-                  Remove stale keys
+                  Remove unknown keys
                 </button>
               </div>`
             : ''

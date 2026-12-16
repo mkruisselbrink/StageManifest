@@ -18,9 +18,39 @@ import './sm-bulk-pool-modal.js';
 
 const unitsTabCss = css`
   .qty-inline {
-    width: 72px;
-    text-align: right;
-    padding: 0.25rem 0.45rem;
+    width: 68px;
+    min-height: 30px;
+    height: 30px;
+    text-align: center;
+    padding: 0.2rem 0.35rem;
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+  .qty-inline::-webkit-outer-spin-button,
+  .qty-inline::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  .pool-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--sm-border);
+  }
+  .pool-row:last-of-type {
+    border-bottom: none;
+    padding-bottom: 0.1rem;
+  }
+  .pool-action-slot {
+    min-width: 108px;
+    display: inline-flex;
+    justify-content: flex-end;
+  }
+  .pool-action-slot > button {
+    width: 100%;
+    justify-content: center;
   }
   .num-col {
     text-align: right;
@@ -154,9 +184,7 @@ export class SmModelUnitsTab extends LitElement {
           ${bulkPools.map((b) => {
             const c = b.containerUnitId ? unitById.get(b.containerUnitId) : null;
             return html`
-              <div
-                style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;padding:0.5rem 0;border-bottom:1px solid var(--sm-border)"
-              >
+              <div class="pool-row">
                 <span>
                   ${
                     b.locationId
@@ -204,28 +232,30 @@ export class SmModelUnitsTab extends LitElement {
                           >
                             +1
                           </button>
-                          ${
-                            b.quantity > 0
-                              ? html`<button
-                                  type="button"
-                                  class="btn btn-sm"
-                                  @click=${() => {
-                                    this.transferPool = b;
-                                    this.transferToMode = 'location';
-                                    this.transferToId = '';
-                                    this.transferQty = b.quantity;
-                                  }}
-                                >
-                                  Transfer
-                                </button>`
-                              : html`<button
-                                  type="button"
-                                  class="btn btn-sm btn-danger"
-                                  @click=${() => void this.handleDeletePool(b)}
-                                >
-                                  Remove Pool
-                                </button>`
-                          }
+                          <span class="pool-action-slot">
+                            ${
+                              b.quantity > 0
+                                ? html`<button
+                                    type="button"
+                                    class="btn btn-sm"
+                                    @click=${() => {
+                                      this.transferPool = b;
+                                      this.transferToMode = 'location';
+                                      this.transferToId = '';
+                                      this.transferQty = b.quantity;
+                                    }}
+                                  >
+                                    Transfer
+                                  </button>`
+                                : html`<button
+                                    type="button"
+                                    class="btn btn-sm btn-danger"
+                                    @click=${() => void this.handleDeletePool(b)}
+                                  >
+                                    Remove Pool
+                                  </button>`
+                            }
+                          </span>
                         `
                       : html`<strong class="tabular">${b.quantity} qty</strong>`
                   }

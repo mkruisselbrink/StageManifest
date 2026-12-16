@@ -120,10 +120,14 @@ export function auditModelSpecsHygiene(input: AuditModelSpecsInput): SpecHygiene
     }
     const def = allowedFields.get(key);
     if (!def) {
+      const schemaLabel =
+        input.schemaKey && CATEGORY_SPEC_SCHEMAS[input.schemaKey]
+          ? CATEGORY_SPEC_SCHEMAS[input.schemaKey].label
+          : 'uncategorized';
       warnings.push({
         code: 'unknown_spec_key',
         key,
-        message: `Spec key "${key}" is not part of the "${input.schemaKey ?? 'uncategorized'}" schema.`,
+        message: `Spec key "${key}" is not part of the "${schemaLabel}" schema.`,
       });
       continue;
     }
@@ -144,7 +148,7 @@ export function auditModelSpecsHygiene(input: AuditModelSpecsInput): SpecHygiene
     warnings.push({
       code: 'port_form_factor_mismatch',
       key: 'ports',
-      message: `Form factor "${input.specs.formFactor}" typically uses a miniature/locking connector rather than full-size XLR (xlr-3m). Verify Physical I/O Ports.`,
+      message: `Form factor "${input.specs.formFactor}" typically uses a miniature or locking connector rather than full-size XLR. Verify Physical I/O Ports.`,
     });
   }
 

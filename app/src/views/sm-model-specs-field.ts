@@ -10,6 +10,7 @@
 
 import type { SpecFieldDefinition, StandTypeRecord } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
+import { ifDefined } from 'lit/directives/if-defined.js';
 import { formatSpecValue } from '../formatters.js';
 
 /** Renders one typed spec input control inside `<sm-model-specs-tab>`. */
@@ -24,15 +25,22 @@ export function renderSpecFieldControl(p: {
   if (f.valueType === 'string[]' && f.allowedValues?.length) {
     const selected = new Set(Array.isArray(val) ? (val as string[]) : []);
     return html`
-      <div class="field" style="grid-column:1 / -1">
-        <label>${f.label}</label>
+      <fieldset
+        class="field"
+        style="grid-column:1 / -1;border:none;padding:0;margin:0"
+      >
+        <legend
+          style="font-size:0.82rem;font-weight:600;color:var(--sm-text-muted);padding:0;margin-bottom:0.35rem"
+        >
+          ${f.label}
+        </legend>
         <div style="display:flex;flex-wrap:wrap;gap:0.4rem">
           ${f.allowedValues.map((ev) => {
             const on = selected.has(ev);
             return html`
               <label
                 class="badge"
-                style="cursor:pointer;display:inline-flex;align-items:center;gap:0.3rem"
+                style="cursor:pointer;display:inline-flex;align-items:center;gap:0.35rem;min-height:30px;padding:0.2rem 0.55rem"
               >
                 <input
                   type="checkbox"
@@ -49,7 +57,7 @@ export function renderSpecFieldControl(p: {
             `;
           })}
         </div>
-      </div>
+      </fieldset>
     `;
   }
 
@@ -89,7 +97,9 @@ export function renderSpecFieldControl(p: {
 
   if (f.valueType === 'boolean') {
     return html`
-      <label style="display:flex;align-items:center;gap:0.5rem;padding-top:1.4rem;font-weight:500">
+      <label
+        style="display:flex;align-items:center;gap:0.5rem;align-self:end;min-height:36px;font-weight:500;cursor:pointer"
+      >
         <input
           type="checkbox"
           .checked=${Boolean(val)}
@@ -108,7 +118,7 @@ export function renderSpecFieldControl(p: {
         class="input ${f.valueType === 'number' ? 'tabular' : ''}"
         type=${f.valueType === 'number' ? 'number' : 'text'}
         step="any"
-        list=${f.suggestedValues?.length ? `dl-spec-${f.key}` : ''}
+        list=${ifDefined(f.suggestedValues?.length ? `dl-spec-${f.key}` : undefined)}
         .value=${
           val === undefined || val === null
             ? ''

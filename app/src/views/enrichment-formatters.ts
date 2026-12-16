@@ -82,7 +82,7 @@ export function formatPortListLines(
   return items.map((p) => {
     const dir = p.direction === 'in' ? 'Input' : p.direction === 'out' ? 'Output' : 'Bidirectional';
     const connName = connectorLabels.get(p.connector);
-    const conn = connName ? `${connName} (${p.connector})` : p.connector;
+    const conn = connName ?? p.connector;
     const sigs = getPortSignals(p)
       .map((id) => signalLabels.get(id) ?? id)
       .join(', ');
@@ -112,15 +112,14 @@ export function formatDiffValue(
       return `${formatWeight(val, unitSystem)} (${val} g)`;
     }
     if (fieldPath === 'defaultReplacementCostCents') return formatCents(val, currency);
-    return String(val);
+    return val.toLocaleString('en-US');
   }
   if (typeof val === 'string') {
     if (!val.trim()) return '—';
     if (fieldPath === 'specs.role' || fieldPath === 'specs.wirelessType') {
       return formatSpecValue(fieldPath.slice('specs.'.length), val);
     }
-    const connName = connectorLabels.get(val);
-    return connName ? `${connName} (${val})` : val;
+    return connectorLabels.get(val) ?? val;
   }
   if (Array.isArray(val)) {
     if (val.length === 0) return '—';

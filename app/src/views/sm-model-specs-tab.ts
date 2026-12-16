@@ -283,7 +283,14 @@ export class SmModelSpecsTab extends LitElement {
                         `
                       : html`
                           <div class="form-grid">
-                            ${schema.fields.map((f) =>
+                            ${[
+                              ...schema.fields.filter(
+                                (f) => !(f.valueType === 'string[]' && f.allowedValues?.length),
+                              ),
+                              ...schema.fields.filter(
+                                (f) => f.valueType === 'string[]' && f.allowedValues?.length,
+                              ),
+                            ].map((f) =>
                               renderSpecFieldControl({
                                 field: f,
                                 value: this.draftSpecs[f.key],

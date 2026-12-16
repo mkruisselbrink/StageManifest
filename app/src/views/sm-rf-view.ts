@@ -36,19 +36,19 @@ const rfCss = css`
       width: 10%;
     }
     .rf-table th:nth-child(2) {
-      width: 24%;
+      width: 23%;
     }
     .rf-table th:nth-child(3) {
-      width: 14%;
+      width: 12%;
     }
     .rf-table th:nth-child(4) {
-      width: 22%;
+      width: 21%;
     }
     .rf-table th:nth-child(5) {
       width: 14%;
     }
     .rf-table th:nth-child(6) {
-      width: 16%;
+      width: 20%;
     }
   }
   @media (max-width: 640px) {
@@ -198,19 +198,22 @@ export class SmRfView extends LitElement {
             </p>`
           : ''
       }
-      ${
-        !this.loading && this.overlaps.length > 0
+      ${(() => {
+        const visibleOverlaps = this.eventFilter
+          ? computeRfOverlaps(visibleGroups)
+          : this.overlaps;
+        return !this.loading && visibleOverlaps.length > 0
           ? html`
               <section
                 class="card"
                 data-testid="rf-overlap-warnings"
-                style="margin-bottom:0.9rem;padding:0.8rem 1rem;border-left:4px solid var(--sm-warn,#b45309)"
+                style="margin-bottom:0.9rem;padding:0.8rem 1rem;border-left:4px solid var(--sm-warning)"
               >
                 <strong style="display:block;margin-bottom:0.35rem;font-size:0.92rem">
-                  Frequency Overlap Warnings (${this.overlaps.length})
+                  Frequency Overlap Warnings (${visibleOverlaps.length})
                 </strong>
                 <ul style="margin:0;padding-left:1.2rem;font-size:0.85rem;display:flex;flex-direction:column;gap:0.25rem">
-                  ${this.overlaps.map(
+                  ${visibleOverlaps.map(
                     (ov) => html`
                       <li class="tabular">
                         <strong>${ov.overlapMinMhz}–${ov.overlapMaxMhz} MHz</strong> shared between
@@ -223,8 +226,8 @@ export class SmRfView extends LitElement {
                 </ul>
               </section>
             `
-          : ''
-      }
+          : '';
+      })()}
       ${
         this.loading
           ? html`<div class="card">Loading RF inventory…</div>`

@@ -489,7 +489,7 @@ export class SmModelDetailView extends LitElement {
       ${(() => {
         const isReferenced =
           units.length > 0 ||
-          bulkPools.length > 0 ||
+          bulkPools.some((b) => b.quantity > 0) ||
           s.kitItems.some((k) => k.modelId === model.id);
         return renderModelDetailDialogs({
           modelName: model.name,
