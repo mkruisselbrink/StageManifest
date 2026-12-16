@@ -1,6 +1,14 @@
-# Visual Craft & Micro-Geometry Checklist
+# Visual Craft, Micro-Geometry & Ergonomics Checklist
 
-Use this checklist during **Phase 1 (Pixels-First, Code-Blind)** inspection of every full screenshot and 1:1 zoomed slice.
+Use this checklist during **Phase 1 (Pixels & Flow First, Code-Blind)** inspection of every full screenshot and 1:1 zoomed slice.
+
+## 0. High-Level Workflow Coherence & User Ergonomics
+
+- [ ] **End-to-end journey logic:** Reading the CUJ screenshots in sequence, does the progression from entry → action → confirmation/result feel natural and predictable? Are there any confusing jumps, dead-ends, or "what do I click next?" moments?
+- [ ] **Information architecture & mental model:** Are controls, tabs, sections, and modals organized around how a real operator thinks about the job (rather than mirroring internal database tables or implementation details)?
+- [ ] **Task friction & sensible defaults:** Does the common 80% case take the minimum sensible number of clicks? Are primary actions visually prominent and positioned near the user's focus, with destructive actions clearly separated and safely guarded?
+- [ ] **Cognitive load & progressive disclosure:** Does each screen present the right amount of information at once—neither overwhelming the user with advanced/secondary controls nor hiding essential context behind extra clicks?
+- [ ] **Copy & domain clarity:** Are button labels, empty states, warnings, and headings written in plain, action-oriented domain language that immediately explains the consequence of clicking?
 
 ## 1. Column Axes & Spatial Alignment
 
