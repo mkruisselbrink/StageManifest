@@ -8,10 +8,10 @@
 
 import path from 'node:path';
 import { ALL_CUJ_SUITES } from './cuj-registry.js';
-import { writeCujDocs } from './cuj-spec.js';
+import { STAGEMANIFEST_CUJ_DOCS_OPTIONS, writeCujDocs } from './cuj-spec.js';
 
 const CUJS_DIR = path.resolve(process.cwd(), 'docs/cujs');
-writeCujDocs(ALL_CUJ_SUITES, CUJS_DIR);
+writeCujDocs(ALL_CUJ_SUITES, CUJS_DIR, STAGEMANIFEST_CUJ_DOCS_OPTIONS);
 const totalJourneys = ALL_CUJ_SUITES.reduce((acc, s) => acc + s.journeys.length, 0);
 const totalShots = ALL_CUJ_SUITES.reduce(
   (acc, s) => acc + s.journeys.reduce((sum, j) => sum + j.shots.length, 0),
