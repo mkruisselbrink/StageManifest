@@ -64,7 +64,7 @@ export interface SharedEventAdvancingPayload {
 }
 
 function downloadSvg(svgMarkup: string, filename: string): void {
-  downloadTextFile(filename, svgMarkup, 'image/svg+xml;charset=utf-8');
+  downloadTextFile(svgMarkup, filename, 'image/svg+xml;charset=utf-8');
 }
 
 /** Renders the Event / Single-Act Advancing sections for a public read-only share link. */

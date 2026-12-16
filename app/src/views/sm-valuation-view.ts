@@ -117,7 +117,7 @@ export class SmValuationView extends LitElement {
       ]),
     ];
     const csv = rows.map((r) => r.map((v) => `"${v.replace(/"/g, '""')}"`).join(',')).join('\n');
-    downloadTextFile('stagemanifest-valuation.csv', csv, 'text/csv');
+    downloadTextFile(csv, 'stagemanifest-valuation.csv', 'text/csv');
   }
 
   private scrollToAudit(): void {

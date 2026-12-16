@@ -26,8 +26,10 @@ const SCHEMA_FIELD_LABELS: ReadonlyMap<string, string> = (() => {
   }
   for (const schema of Object.values(CATEGORY_SPEC_SCHEMAS)) {
     for (const field of schema.fields) {
-      map.set(`specs.${field.key}`, field.label);
-      map.set(`specOverrides.${field.key}`, field.label);
+      if (!map.has(`specs.${field.key}`)) map.set(`specs.${field.key}`, field.label);
+      if (!map.has(`specOverrides.${field.key}`)) {
+        map.set(`specOverrides.${field.key}`, field.label);
+      }
     }
   }
   return map;

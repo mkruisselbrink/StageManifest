@@ -503,8 +503,8 @@ export async function exportEventWssFile(
 ): Promise<void> {
   const res = await store.client.exportWssProject(eventId);
   downloadTextFile(
-    `${eventName.replace(/\s+/g, '-') || 'event'}.wss-project.json`,
     res.json,
+    `${eventName.replace(/\s+/g, '-') || 'event'}.wss-project.json`,
     'application/json',
   );
 }

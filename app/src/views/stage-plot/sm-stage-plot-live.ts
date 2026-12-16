@@ -256,8 +256,8 @@ export function downloadStagePlotSvg(
     circuits: opts.circuits,
   });
   downloadTextFile(
-    `stage-plot-${eff.actName.toLowerCase().replace(/\s+/g, '-')}.svg`,
     svgText,
+    `stage-plot-${eff.actName.toLowerCase().replace(/\s+/g, '-')}.svg`,
     'image/svg+xml;charset=utf-8',
   );
 }
