@@ -272,13 +272,20 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
     .getByRole('region', { name: 'Notifications' })
     .getByText('Applied acoustic specs to model')
     .waitFor();
-  // Verify canonical acoustic spec keys persisted in DB
+  // Verify canonical typed acoustic spec keys persisted in DB
   const ev8Specs = JSON.parse(
     db.get<{ specs_json: string }>(`SELECT specs_json FROM item_models WHERE id = 'mod-ev8'`)!
       .specs_json,
-  ) as { coverage?: string; frequencyRange?: string };
-  expect(ev8Specs.coverage).toBe('100° × 100°');
-  expect(ev8Specs.frequencyRange).toMatch(/60–18500 Hz/);
+  ) as {
+    coverageHorizontalDeg?: number;
+    coverageVerticalDeg?: number;
+    freqMinHz?: number;
+    freqMaxHz?: number;
+  };
+  expect(ev8Specs.coverageHorizontalDeg).toBe(100);
+  expect(ev8Specs.coverageVerticalDeg).toBe(100);
+  expect(ev8Specs.freqMinHz).toBe(60);
+  expect(ev8Specs.freqMaxHz).toBe(18500);
   await snap('cuj03-model-files-acoustics');
 
   // CUJ-4b: Bulk & Consumables — REAL Add (+), Inline Qty Edit, and Transfer Stock verification!

@@ -342,7 +342,7 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
     page.getByRole('button', { name: 'Search or scan asset tag' }),
     page.getByRole('button', { name: 'Mark Packed' }),
     page.locator('sm-event-pack-units .item-row button.btn-sm').first(),
-    page.locator('sm-event-pack-units .combo-icon-btn').first(),
+    page.locator('sm-event-pack-units .sbus-combo-icon-btn').first(),
   ]) {
     const box = await locator.boundingBox();
     expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);

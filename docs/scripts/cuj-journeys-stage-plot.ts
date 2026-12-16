@@ -592,7 +592,7 @@ export async function runStagePlotJourneys(c: CujRunnerContext): Promise<void> {
   await page.goto(`${baseUrl}/models/mod-stringer-50?tab=specs&edit=1`);
   await page.getByRole('heading', { name: '50ft 5-Tap Stage Stringer' }).waitFor();
   await expect(page.getByText('AC Power Outlet (cap 5)')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'AC Electrical Ratings' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Power & Physical Traits' })).toBeVisible();
   await expect(page.getByText('5 AC outlets (from ports/ends)')).toBeVisible();
   await expect(page.getByLabel('Max Pass-Through / Strip (A)')).toHaveValue('15');
   await snapFull('cuj14-stringer-ac-editor');

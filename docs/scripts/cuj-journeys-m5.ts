@@ -232,4 +232,149 @@ export async function runMilestone5Journeys(ctx: CujRunnerContext): Promise<void
   await shareCard.getByRole('button', { name: 'Revoke' }).first().click();
   await shareCard.locator('sm-confirm-dialog').getByRole('button', { name: 'Revoke' }).click();
   await expect(shareCard.getByText('Revoked', { exact: true }).first()).toBeVisible();
+
+  // --- CUJ-20: Typed AV Specs, Hygiene Cleanup Banner & Metadata Cleanup Enrichment ---
+  const now20 = new Date().toISOString();
+  const micCat = db.get<{ id: string }>(
+    "SELECT id FROM categories WHERE spec_schema_key = 'microphone' LIMIT 1",
+  );
+  if (micCat) {
+    db.run(
+      `INSERT OR IGNORE INTO item_models
+        (id, slug, name, model_number, manufacturer_id, category_id, tracking_mode, is_container, is_public,
+         default_replacement_cost_cents, weight_grams, image_attachment_id, wss_builtin_speaker_id,
+         specs_json, ports_json, requirements_json, provides_json, provides_internally_json,
+         enrichment_status, archived_at, notes, created_at, updated_at)
+       VALUES
+        ('mod-cuj20-lav', 'mke2-legacy-cuj20', 'MKE 2 Gold (Legacy Import)', NULL, NULL, ?, 'serialized', 0, 0,
+         NULL, 15, NULL, NULL,
+         '{"schemaVersion":1,"custom":{},"formFactor":"Lavalier","monoInputs":2,"powerDrawWatts":2}',
+         '{"schemaVersion":1,"items":[{"direction":"out","connector":"xlr-3m","signal":"audio-analog-mic-line","count":1,"label":"Mic Out"}]}',
+         '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}',
+         'unreviewed', NULL, '', ?, ?)`,
+      micCat.id,
+      now20,
+      now20,
+    );
+
+    await page.goto(`${baseUrl}/models/mod-cuj20-lav?tab=specs`);
+    const hygieneBanner = page.locator('[data-testid="spec-hygiene-banner"]');
+    await expect(hygieneBanner).toBeVisible();
+    await expect(hygieneBanner.getByText('monoInputs')).toBeVisible();
+    await expect(hygieneBanner.getByText('Lavalier')).toBeVisible();
+    await snapFull('cuj20-hygiene-and-typed-specs');
+
+    await hygieneBanner.getByRole('button', { name: 'Move unknown keys to Custom' }).click();
+    await expect(hygieneBanner.getByText('monoInputs')).toHaveCount(0);
+
+    // Refresh updated_at and stage a metadata cleanup + null spec-key deletion enrichment proposal
+    const freshMod = db.get<{ updated_at: string }>(
+      "SELECT updated_at FROM item_models WHERE id = 'mod-cuj20-lav'",
+    );
+    db.run(
+      `INSERT OR IGNORE INTO enrichment_proposals
+        (id, model_id, base_updated_at, proposed_name, proposed_model_number, proposed_manufacturer_id, proposed_category_id,
+         proposed_specs_json, proposed_ports_json, proposed_requirements_json, proposed_provides_json, proposed_provides_internally_json,
+         proposed_weight_grams, proposed_notes, source_summary, created_by_token_id, status, created_at, reviewed_at)
+       VALUES
+        ('prop-cuj20-cleanup', 'mod-cuj20-lav', ?, 'Sennheiser MKE 2 Gold Lavalier', 'MKE 2-EW Gold', NULL, NULL,
+         '{"schemaVersion":1,"micType":"Electret","pickupPatterns":["Omni"],"freqMinHz":20,"freqMaxHz":20000,"custom":{"monoInputs":null}}',
+         '{"schemaVersion":1,"items":[{"direction":"out","connector":"lemo-3-m","signal":"audio-analog-mic-line","count":1,"label":"Mic Out"}]}',
+         NULL, NULL, NULL, NULL, NULL, 'Automated catalog hygiene & datasheet pass', NULL, 'pending', ?, NULL)`,
+      freshMod?.updated_at ?? now20,
+      now20,
+    );
+
+    await page.goto(`${baseUrl}/enrichment`);
+    await expect(page.getByText('Sennheiser MKE 2 Gold Lavalier')).toBeVisible();
+    await expect(page.getByText('Remove key')).toBeVisible();
+    await snapFull('cuj20-enrichment-cleanup');
+
+    await page.getByRole('button', { name: 'Approve All' }).first().click();
+    await expect(page.getByText('Sennheiser MKE 2 Gold Lavalier')).toHaveCount(0);
+  }
+
+  // --- CUJ-21: Numeric RF MHz Overlap Detection & Empty Bulk Stock Pool / Model Deletion ---
+  const rfCat = db.get<{ id: string }>(
+    "SELECT id FROM categories WHERE spec_schema_key = 'wireless' LIMIT 1",
+  );
+  if (rfCat) {
+    db.run(
+      `INSERT OR IGNORE INTO item_models
+        (id, slug, name, model_number, manufacturer_id, category_id, tracking_mode, is_container, is_public,
+         default_replacement_cost_cents, weight_grams, image_attachment_id, wss_builtin_speaker_id,
+         specs_json, ports_json, requirements_json, provides_json, provides_internally_json,
+         enrichment_status, archived_at, notes, created_at, updated_at)
+       VALUES
+        ('mod-cuj21-rf-q', 'ewd-em-q16-cuj21', 'Sennheiser EW-D EM (Q1-6)', 'EW-D EM', NULL, ?, 'serialized', 0, 0,
+         NULL, 1000, NULL, NULL,
+         '{"schemaVersion":1,"custom":{},"wirelessType":"mic-rx","systemFamily":"Sennheiser EW-D","band":"Q1-6","rfMinMhz":470,"rfMaxMhz":526,"rfChannelCount":1,"rackUnits":0.5,"powerDrawWatts":6}',
+         '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}',
+         'verified', NULL, '', ?, ?),
+        ('mod-cuj21-rf-r', 'ewd-em-r16-cuj21', 'Sennheiser EW-D EM (R1-6)', 'EW-D EM', NULL, ?, 'serialized', 0, 0,
+         NULL, 1000, NULL, NULL,
+         '{"schemaVersion":1,"custom":{},"wirelessType":"mic-rx","systemFamily":"Sennheiser EW-D","band":"R1-6","rfMinMhz":520,"rfMaxMhz":576,"rfChannelCount":1,"rackUnits":0.5,"powerDrawWatts":6}',
+         '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}',
+         'verified', NULL, '', ?, ?)`,
+      rfCat.id,
+      now20,
+      now20,
+      rfCat.id,
+      now20,
+      now20,
+    );
+    db.run(
+      `INSERT OR IGNORE INTO asset_units
+        (id, model_id, asset_tag, name, serial, order_number, parent_unit_id, mount_kind, home_location_id,
+         purchase_cost_cents, purchase_date, supplier_id, warranty_months, weight_grams_override,
+         spec_overrides_json, status, notes, created_at, updated_at)
+       VALUES
+        ('u-cuj21-q', 'mod-cuj21-rf-q', 'RF-Q16', 'EW-D RX Q1-6', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '{"schemaVersion":1,"custom":{}}', 'available', '', ?, ?),
+        ('u-cuj21-r', 'mod-cuj21-rf-r', 'RF-R16', 'EW-D RX R1-6', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '{"schemaVersion":1,"custom":{}}', 'available', '', ?, ?)`,
+      now20,
+      now20,
+      now20,
+      now20,
+    );
+
+    await page.goto(`${baseUrl}/rf`);
+    const overlapCard = page.locator('[data-testid="rf-overlap-warnings"]');
+    await expect(overlapCard).toBeVisible();
+    await expect(overlapCard.getByText('520–526 MHz')).toBeVisible();
+    await snapFull('cuj21-rf-overlaps');
+  }
+
+  // Empty bulk stock pool removal + permanent Delete button on bulk model
+  const anyCat = db.get<{ id: string }>('SELECT id FROM categories LIMIT 1');
+  if (anyCat) {
+    db.run(
+      `INSERT OR IGNORE INTO item_models
+        (id, slug, name, model_number, manufacturer_id, category_id, tracking_mode, is_container, is_public,
+         default_replacement_cost_cents, weight_grams, image_attachment_id, wss_builtin_speaker_id,
+         specs_json, ports_json, requirements_json, provides_json, provides_internally_json,
+         enrichment_status, archived_at, notes, created_at, updated_at)
+       VALUES
+        ('mod-cuj21-bulk', 'spike-tape-cuj21', 'White Spike Tape 1/2"', 'ST-05', NULL, ?, 'bulk', 0, 0,
+         NULL, 120, NULL, NULL,
+         '{"schemaVersion":1,"custom":{}}', '{"schemaVersion":1,"items":[]}',
+         '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}',
+         'verified', NULL, '', ?, ?)`,
+      anyCat.id,
+      now20,
+      now20,
+    );
+    db.run(
+      `INSERT OR IGNORE INTO bulk_stock (id, model_id, location_id, container_unit_id, quantity, notes, updated_at)
+       VALUES ('bs-cuj21-empty', 'mod-cuj21-bulk', NULL, NULL, 0, 'Empty pool', ?)`,
+      now20,
+    );
+
+    await page.goto(`${baseUrl}/models/mod-cuj21-bulk?tab=units`);
+    await expect(page.getByRole('button', { name: 'Remove Pool' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Delete Model', exact: true })).toBeVisible();
+    await snapFull('cuj21-bulk-empty-pool-delete');
+
+    await page.getByRole('button', { name: 'Remove Pool' }).click();
+    await expect(page.getByText('No stock pools recorded for this model yet.')).toBeVisible();
+  }
 }

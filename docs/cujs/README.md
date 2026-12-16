@@ -367,3 +367,25 @@ npm run build:app && npm run docs:cujs
 ![CUJ-19b Public Unauthenticated Single-Act Event Advancing Share View](images/cuj19-share-public-event.png)
 
 ![CUJ-19c Settings Shareable Read-Only Links Audit Table & Access Log](images/cuj19-share-settings.png)
+
+---
+
+## CUJ-20 — Typed AV Specs, Hygiene Cleanup & Metadata Enrichment (`/models/:id`, `/enrichment`)
+
+1. **Non-Blocking Spec & Port Hygiene Warnings (`/models/:id`):** Open a migrated microphone model (`MKE 2 Gold (Legacy Import)`) carrying a stale non-schema key (`monoInputs`) and a `Lavalier` vs. `xlr-3m` default-port mismatch; confirm the **Spec & Port Hygiene Warnings (2)** banner renders with one-click **Move unknown keys to Custom** and **Remove stale keys** actions, and verify **Power & Physical Traits** (`Power Draw (W): 2`) alongside the typed `Structured AV Specs` card. Clicking **Move unknown keys to Custom** clears the `monoInputs` warning live.
+2. **Metadata Cleanup & Key Deletion Enrichment (`/enrichment`):** Review a staged model cleanup proposal renaming the model (`Sennheiser MKE 2 Gold Lavalier`), populating `Model / Part Number` (`MKE 2-EW Gold`), updating typed acoustic fields (`Freq Min`/`Freq Max`, `Mic Type`, `Pickup Pattern`), swapping the port to `LEMO 3-pin Plug (Male)`, and proposing explicit deletion (`Remove key` red-strikethrough badge) of `specs.custom.monoInputs`; click **Approve All** to apply atomically.
+
+![CUJ-20a Model Spec & Port Hygiene Warnings Banner and Power & Physical Traits](images/cuj20-hygiene-and-typed-specs.png)
+
+![CUJ-20b Model Metadata Cleanup & Null Spec Key Deletion in Enrichment Queue](images/cuj20-enrichment-cleanup.png)
+
+---
+
+## CUJ-21 — Numeric RF MHz Overlap Detection & Empty Bulk Pool / Model Deletion (`/rf`, `/models/:id`)
+
+1. **Numeric RF MHz Overlap Warnings (`/rf`):** Open **RF & Wireless Overview** with two wireless groups whose `rfMinMhz`–`rfMaxMhz` bounds intersect (`Q1-6` `470–526 MHz` and `R1-6` `520–576 MHz`); confirm numeric MHz range pills on each band header and the **Frequency Overlap Warnings (1)** card highlighting `520–526 MHz shared between Q1-6 (470–526 MHz) and R1-6 (520–576 MHz)`.
+2. **Empty Bulk Stock Pool Removal & Permanent Bulk Model Deletion (`/models/:id`):** Open a bulk model (`White Spike Tape 1/2"`) with only an unreferenced `0`-qty stock pool; confirm **Remove Pool** appears next to the `0`-qty pool and the hero action shows **Delete Model** (not **Archive Model**), then click **Remove Pool** to delete the empty pool cleanly.
+
+![CUJ-21a RF Overview with Numeric MHz Bounds & Frequency Overlap Warnings](images/cuj21-rf-overlaps.png)
+
+![CUJ-21b Bulk Model with Empty 0-Qty Pool Showing Remove Pool & Delete Model](images/cuj21-bulk-empty-pool-delete.png)

@@ -465,7 +465,7 @@ export async function runPatchListJourneys(
   await expect(
     rollupModal.getByText(/Pack List Sync is available while the event is/),
   ).toBeVisible();
-  await rollupModal.getByRole('button', { name: 'Close', exact: true }).click();
+  await rollupModal.getByRole('button', { name: 'Close', exact: true }).first().click();
 
   // Sign out -> Sign in as Crew (crew-pass-456) -> Pin Offline -> Go Offline -> Verify Read-Only Patch List
   await nav()
@@ -501,7 +501,7 @@ export async function runPatchListJourneys(
   await header.getByRole('button', { name: /Peak Rollup/ }).click();
   await expect(rollupModal.getByText('Offline Venue Mode')).toBeVisible();
   await expect(rollupModal.getByRole('button', { name: /Sync Selected/ })).toHaveCount(0);
-  await rollupModal.getByRole('button', { name: 'Close', exact: true }).click();
+  await rollupModal.getByRole('button', { name: 'Close', exact: true }).first().click();
   await header.getByRole('tab', { name: /Act 2: Headliner/ }).click();
   await page.emulateMedia({ media: 'print' });
   await expect(

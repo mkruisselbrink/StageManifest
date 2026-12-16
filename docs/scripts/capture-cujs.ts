@@ -63,7 +63,7 @@ async function main(): Promise<void> {
       await runMilestone5Journeys(runnerCtx);
     });
 
-    console.log(`Verified all 19 CUJs and generated ${shotCount} Retina screenshots in ${OUT_DIR}`);
+    console.log(`Verified all 21 CUJs and generated ${shotCount} Retina screenshots in ${OUT_DIR}`);
   } finally {
     await handle.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });
