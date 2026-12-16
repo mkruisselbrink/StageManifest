@@ -19,13 +19,17 @@ export const STAGE_MANIFEST_MCP_TOOLS = [
   {
     name: 'search_models',
     description:
-      'Search StageManifest equipment models by keyword, categoryId, missingManual, or missingSpeakerRole.',
+      'Search StageManifest equipment models by keyword, categoryId, missingManual, missingDatasheet, missingPorts, missingWeight, hasNonSchemaSpecs, or missingSpeakerRole. Each returned model includes attachmentKinds.',
     inputSchema: {
       type: 'object',
       properties: {
         q: { type: 'string' },
         categoryId: { type: 'string' },
         missingManual: { type: 'boolean' },
+        missingDatasheet: { type: 'boolean' },
+        missingPorts: { type: 'boolean' },
+        missingWeight: { type: 'boolean' },
+        hasNonSchemaSpecs: { type: 'boolean' },
         missingSpeakerRole: { type: 'boolean' },
       },
     },
@@ -43,21 +47,26 @@ export const STAGE_MANIFEST_MCP_TOOLS = [
   {
     name: 'get_catalog_taxonomy',
     description:
-      'Fetch categories, manufacturers, valid signalTypes, valid connectorTypes, and canonical AV specSchemas (field keys and allowedValues) before submitting enrichment proposals.',
+      'Fetch categories, manufacturers, signalTypes, connectorTypes, standTypes, all 13 canonical AV specSchemas, universalSpecFields (powerDrawWatts, rackUnits, etc.), suggestedBatteryTypes, requirementVocabulary, and requirements/provides/providesInternally item schemas before submitting enrichment proposals.',
     inputSchema: { type: 'object', properties: {} },
   },
   {
     name: 'propose_model_enrichment',
     description:
-      'Submit a staged enrichment proposal for admin review in /enrichment. Call get_catalog_taxonomy first so proposedSpecs keys and proposedPorts connector/signal IDs match the registry. proposedPorts items use { direction: "in"|"out"|"bidirectional", connector, signal, signals?, count, label?, startNumber? }.',
+      'Submit a staged enrichment or metadata-cleanup proposal for admin review in /enrichment. Call get_catalog_taxonomy first so proposedSpecs keys, allowedValues, and proposedPorts connector/signal IDs match the registry. Set a key to null inside proposedSpecs or proposedSpecs.custom to propose removing a stale spec key.',
     inputSchema: {
       type: 'object',
       properties: {
         modelId: { type: 'string' },
+        proposedName: { type: 'string' },
+        proposedModelNumber: { type: 'string' },
+        proposedManufacturerId: { type: 'string' },
+        proposedCategoryId: { type: 'string' },
         proposedSpecs: { type: 'object' },
         proposedPorts: { type: 'object' },
         proposedRequirements: { type: 'object' },
         proposedProvides: { type: 'object' },
+        proposedProvidesInternally: { type: 'object' },
         proposedWeightGrams: { type: 'number' },
         proposedNotes: { type: 'string' },
         sourceSummary: { type: 'string' },
@@ -115,7 +124,8 @@ export const STAGE_MANIFEST_MCP_TOOLS = [
   },
   {
     name: 'get_rf_overview',
-    description: 'Group wireless microphones, receivers, and IEMs by system family and RF band.',
+    description:
+      'Group wireless microphones, receivers, and IEMs by system family and RF band with numeric MHz bounds and pairwise frequency overlap clusters.',
     inputSchema: { type: 'object', properties: {} },
   },
   {
@@ -222,6 +232,10 @@ export function createStageManifestMcpServer(
           q: typeof args.q === 'string' ? args.q : undefined,
           categoryId: typeof args.categoryId === 'string' ? args.categoryId : undefined,
           missingManual: args.missingManual === true,
+          missingDatasheet: args.missingDatasheet === true,
+          missingPorts: args.missingPorts === true,
+          missingWeight: args.missingWeight === true,
+          hasNonSchemaSpecs: args.hasNonSchemaSpecs === true,
           missingSpeakerRole: args.missingSpeakerRole === true,
         });
         break;
@@ -233,10 +247,20 @@ export function createStageManifestMcpServer(
         break;
       case 'propose_model_enrichment':
         result = await client.proposeEnrichment(String(args.modelId), {
+          proposedName: typeof args.proposedName === 'string' ? args.proposedName : undefined,
+          proposedModelNumber:
+            typeof args.proposedModelNumber === 'string' ? args.proposedModelNumber : undefined,
+          proposedManufacturerId:
+            typeof args.proposedManufacturerId === 'string'
+              ? args.proposedManufacturerId
+              : undefined,
+          proposedCategoryId:
+            typeof args.proposedCategoryId === 'string' ? args.proposedCategoryId : undefined,
           proposedSpecs: args.proposedSpecs,
           proposedPorts: args.proposedPorts,
           proposedRequirements: args.proposedRequirements,
           proposedProvides: args.proposedProvides,
+          proposedProvidesInternally: args.proposedProvidesInternally,
           proposedWeightGrams:
             typeof args.proposedWeightGrams === 'number' ? args.proposedWeightGrams : undefined,
           proposedNotes: typeof args.proposedNotes === 'string' ? args.proposedNotes : undefined,

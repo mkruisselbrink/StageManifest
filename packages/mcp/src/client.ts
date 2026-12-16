@@ -7,6 +7,11 @@
 
 import {
   CATEGORY_SPEC_SCHEMAS,
+  READINESS_LIST_SCHEMAS,
+  REQUIREMENT_VOCABULARY,
+  SUGGESTED_BATTERY_TYPES,
+  UNIVERSAL_SPEC_FIELDS,
+  type Attachment,
   type Category,
   type CategorySpecSchema,
   type ConnectorTypeRecord,
@@ -15,14 +20,18 @@ import {
   type EventReadinessReport,
   type ItemModel,
   type Manufacturer,
+  type ReadinessItemSchemaDoc,
+  type RequirementKindDefinition,
   type RfBandGroup,
+  type RfOverlapCluster,
   type SignalTypeRecord,
-  type StandTypeRecord,
+  type SpecFieldDefinition,
+  type SpecHygieneWarning,
   type SpecSchemaKey,
   type StagedProposalAttachment,
   type StagedProposalAttachmentKind,
   type StageEvent,
-  type Attachment,
+  type StandTypeRecord,
 } from '@stagemanifest/core';
 
 /** Configuration for connecting to a running StageManifest instance. */
@@ -40,6 +49,12 @@ export interface CatalogTaxonomyResponse {
   readonly connectorTypes: readonly ConnectorTypeRecord[];
   readonly standTypes: readonly StandTypeRecord[];
   readonly specSchemas: Readonly<Record<SpecSchemaKey, CategorySpecSchema>>;
+  readonly universalSpecFields: readonly SpecFieldDefinition[];
+  readonly suggestedBatteryTypes: readonly string[];
+  readonly requirementVocabulary: readonly RequirementKindDefinition[];
+  readonly requirementsSchema: ReadinessItemSchemaDoc;
+  readonly providesSchema: ReadinessItemSchemaDoc;
+  readonly providesInternallySchema: ReadinessItemSchemaDoc;
 }
 
 /** Loads `STAGEMANIFEST_URL` and `STAGEMANIFEST_TOKEN` from `env`. */
@@ -88,13 +103,21 @@ export class StageManifestBearerClient {
       readonly q?: string;
       readonly categoryId?: string;
       readonly missingManual?: boolean;
+      readonly missingDatasheet?: boolean;
+      readonly missingPorts?: boolean;
+      readonly missingWeight?: boolean;
+      readonly hasNonSchemaSpecs?: boolean;
       readonly missingSpeakerRole?: boolean;
     } = {},
-  ): Promise<{ readonly models: readonly ItemModel[] }> {
+  ): Promise<{ readonly models: readonly (ItemModel & { readonly attachmentKinds?: readonly string[] })[] }> {
     const qs = new URLSearchParams();
     if (params.q) qs.set('q', params.q);
     if (params.categoryId) qs.set('categoryId', params.categoryId);
     if (params.missingManual) qs.set('missingManual', 'true');
+    if (params.missingDatasheet) qs.set('missingDatasheet', 'true');
+    if (params.missingPorts) qs.set('missingPorts', 'true');
+    if (params.missingWeight) qs.set('missingWeight', 'true');
+    if (params.hasNonSchemaSpecs) qs.set('hasNonSchemaSpecs', 'true');
     if (params.missingSpeakerRole) qs.set('missingSpeakerRole', 'true');
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
     return this.call('GET', `/api/models${suffix}`);
@@ -104,6 +127,7 @@ export class StageManifestBearerClient {
     readonly model: ItemModel;
     readonly units?: readonly unknown[];
     readonly attachments?: readonly Attachment[];
+    readonly hygieneWarnings?: readonly SpecHygieneWarning[];
   }> {
     return this.call('GET', `/api/models/${encodeURIComponent(id)}`);
   }
@@ -126,16 +150,27 @@ export class StageManifestBearerClient {
       connectorTypes: conns.connectorTypes,
       standTypes: stands.standTypes,
       specSchemas: CATEGORY_SPEC_SCHEMAS,
+      universalSpecFields: UNIVERSAL_SPEC_FIELDS,
+      suggestedBatteryTypes: SUGGESTED_BATTERY_TYPES,
+      requirementVocabulary: REQUIREMENT_VOCABULARY,
+      requirementsSchema: READINESS_LIST_SCHEMAS.requirements,
+      providesSchema: READINESS_LIST_SCHEMAS.provides,
+      providesInternallySchema: READINESS_LIST_SCHEMAS.providesInternally,
     };
   }
 
   public proposeEnrichment(
     modelId: string,
     payload: {
+      readonly proposedName?: string | null;
+      readonly proposedModelNumber?: string | null;
+      readonly proposedManufacturerId?: string | null;
+      readonly proposedCategoryId?: string | null;
       readonly proposedSpecs?: unknown;
       readonly proposedPorts?: unknown;
       readonly proposedRequirements?: unknown;
       readonly proposedProvides?: unknown;
+      readonly proposedProvidesInternally?: unknown;
       readonly proposedWeightGrams?: number | null;
       readonly proposedNotes?: string | null;
       readonly sourceSummary?: string;
@@ -209,7 +244,10 @@ export class StageManifestBearerClient {
     return this.call('GET', `/api/events/${encodeURIComponent(eventId)}/patch-sheet`);
   }
 
-  public getRfOverview(): Promise<{ readonly groups: readonly RfBandGroup[] }> {
+  public getRfOverview(): Promise<{
+    readonly groups: readonly RfBandGroup[];
+    readonly overlaps?: readonly RfOverlapCluster[];
+  }> {
     return this.call('GET', '/api/rf/overview');
   }
 

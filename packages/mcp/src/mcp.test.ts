@@ -90,9 +90,32 @@ describe('@stagemanifest/mcp', () => {
     expect(taxonomy.categories).toHaveLength(1);
     expect(taxonomy.manufacturers).toHaveLength(1);
     expect(taxonomy.specSchemas.microphone.label).toBe('Microphone');
+    expect(taxonomy.specSchemas.di_signal_processor.label).toBe('DI / Signal Processor');
+    expect(taxonomy.specSchemas.headphone.label).toBe('Headphone');
+    expect(taxonomy.specSchemas.case_rack.label).toBe('Case / Rack');
+    expect(taxonomy.specSchemas.power_battery.label).toBe('Power / Battery');
+    expect(taxonomy.universalSpecFields.some((f) => f.key === 'powerDrawWatts')).toBe(true);
+    expect(taxonomy.universalSpecFields.some((f) => f.key === 'rackUnits')).toBe(true);
+    expect(taxonomy.requirementsSchema.wrapper).toBe('{ schemaVersion: 1, items: [...] }');
+    expect(taxonomy.providesSchema.wrapper).toBe('{ schemaVersion: 1, items: [...] }');
+    expect(taxonomy.providesInternallySchema.wrapper).toBe('{ schemaVersion: 1, items: [...] }');
     expect(taxonomy.specSchemas.mixer_interface.fields.some((f) => f.key === 'preampCount')).toBe(
       true,
     );
+
+    await client.searchModels({
+      missingDatasheet: true,
+      missingPorts: true,
+      missingWeight: true,
+      hasNonSchemaSpecs: true,
+    });
+    expect(
+      calls.some((c) =>
+        c.url.includes(
+          '/api/models?missingDatasheet=true&missingPorts=true&missingWeight=true&hasNonSchemaSpecs=true',
+        ),
+      ),
+    ).toBe(true);
 
     expect(await runSmCli(['rf'], client)).toBe(0);
     expect(await runSmCli(['models', 'list', '--missing-manual'], client)).toBe(0);
