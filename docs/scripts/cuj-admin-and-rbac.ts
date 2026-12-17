@@ -61,7 +61,7 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
       steps: [
         '**Taxonomy → Categories** displays `New category name`, spec schema bindings, humanized `Serialized` / `Bulk` / `Consumable` default tracking modes, configured default port count badges (`1 default port`), singular/plural model counts (`1 model`), and inline create/edit/delete controls. Clicking **Edit** on a non-cable category opens **Edit Category** with editable **Default Physical I/O Ports** (`<sm-port-list-editor>`, **Load schema defaults**, and **Apply to N models with no ports** to backfill unported existing models without overwriting customized ones).',
         '**Taxonomy → Locations** supports creating/editing **Parent Location**, displays hierarchical parent/child indentation (`↳ Cable Bin A` under `Main Warehouse`), and executes **Merge & Delete** live — displaying the count of moved units, bulk pools, and sub-locations and safely reparenting child locations before deleting the old location.',
-        '**Taxonomy → Connector Types** provides search & family filtering, humanized `Male`/`Female` genders, an inline `warn` compatibility legend, and an **Edit Connector** modal (`trs-6.35-m`) powered by `<sm-connector-multi-picker>`.',
+        '**Taxonomy → Connector Types** provides search & family filtering, humanized `Male`/`Female` genders, an inline `warn` compatibility legend, live creation of a matching connector pair (`lemo-5f` + `lemo-5m`) verifying automatic bidirectional **Mates With** syncing onto the existing counterpart row, and an **Edit Connector** modal (`trs-6.35-m`) powered by `<sm-connector-multi-picker>`.',
         '**Insurance & Valuation** displays updated post-write-off totals, right-aligned financials with a **Total** footer row, and an inline **Missing Cost Audit** table listing every unpriced unit/model with direct clickable links matching the KPI count 100%.',
         '**AI Enrichment Review Queue** provides Select-All checkboxes, formats null values as `—`, renders **Physical I/O Ports** diffs as a stacked list (`1× Output · Mic Out · XLR 3-pin Male (xlr-3m)`), lists staged **Proposed Attachments** (`Shure-SM58-User-Guide.pdf` with `Manual PDF` badge, size, source URL, **Preview ↗**, and per-file checkboxes), submits **Approve Selected (2 of 3)** live on Shure SM58, and confirms **Reject** via a single `<sm-confirm-dialog>` on Allen & Heath SQ-5.',
       ],
@@ -306,6 +306,28 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
   await expect(page.getByText('Staging Shelf', { exact: true })).toHaveCount(0);
 
   await page.getByRole('button', { name: /Connector Types/ }).click();
+  // Create a new matching pair (lemo-5f, then lemo-5m with Mates With = lemo-5f) and verify automatic reverse sync
+  await page.getByLabel('Connector Label').fill('LEMO 5-pin Female');
+  await page.getByLabel('ID (optional)').fill('lemo-5f');
+  await page.getByLabel('Family', { exact: true }).fill('Custom');
+  await page.getByLabel('Gender').selectOption('female');
+  await page.getByRole('button', { name: '+ Add', exact: true }).click();
+  const lemo5fRow = page.getByRole('row', { name: /LEMO 5-pin Female/ });
+  await expect(lemo5fRow).toBeVisible();
+
+  await page.getByLabel('Connector Label').fill('LEMO 5-pin Male');
+  await page.getByLabel('ID (optional)').fill('lemo-5m');
+  await page.getByLabel('Family', { exact: true }).fill('Custom');
+  await page.getByLabel('Gender').selectOption('male');
+  const matesPicker = page.locator('sm-connector-multi-picker');
+  await matesPicker.locator('input').fill('lemo-5f');
+  await matesPicker.getByRole('option', { name: /LEMO 5-pin Female/ }).click();
+  await page.getByRole('button', { name: '+ Add', exact: true }).click();
+  const lemo5mRow = page.getByRole('row', { name: /LEMO 5-pin Male/ });
+  await expect(lemo5mRow).toBeVisible();
+  await expect(lemo5mRow.getByRole('cell', { name: 'lemo-5f', exact: true })).toBeVisible();
+  await expect(lemo5fRow.getByRole('cell', { name: 'lemo-5m', exact: true })).toBeVisible();
+
   for (const btn of await page.getByRole('button', { name: 'Dismiss notification' }).all()) {
     await btn.click().catch(() => {});
   }
