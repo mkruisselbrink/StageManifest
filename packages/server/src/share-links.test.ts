@@ -189,5 +189,26 @@ describe('Shareable & Revocable Read-Only Links', () => {
     expect(actBody).not.toContain('Secret Headliner');
     expect(actBody).not.toContain('Headliner Secret Synth');
     expect(actBody).not.toContain('Internal promoter margin note');
+
+    // Deterministic server-side sort order (Category -> Name for models, Asset Tag for units)
+    await dispatch(handle, 'POST', '/api/models', {
+      headers: adminHeaders,
+      json: { name: 'Zeta Mic', categoryId: cat.id, trackingMode: 'serialized' },
+    });
+    await dispatch(handle, 'POST', '/api/models', {
+      headers: adminHeaders,
+      json: { name: 'Alpha Mic', categoryId: cat.id, trackingMode: 'serialized' },
+    });
+    const catShare = (
+      await dispatch(handle, 'POST', '/api/share-links', {
+        headers: adminHeaders,
+        json: { label: 'Sorted Catalog', targetKind: 'filtered_catalog', scope: {} },
+      })
+    ).json<{ shareLink: { token: string } }>().shareLink;
+    const catPub = (await dispatch(handle, 'GET', `/api/share/${catShare.token}`)).json<{
+      inventory: { models: Array<{ name: string }> };
+    }>();
+    const names = catPub.inventory.models.map((m) => m.name);
+    expect(names.indexOf('Alpha Mic')).toBeLessThan(names.indexOf('Zeta Mic'));
   });
 });

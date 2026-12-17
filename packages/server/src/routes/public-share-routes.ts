@@ -155,21 +155,31 @@ export function registerPublicShareRoutes(app: AppHono): void {
       const detailLevel =
         scope.detailLevel ?? (link.targetKind === 'filtered_assets' ? 'units' : 'models');
 
-      const modelsOut = filteredModels.map((m) => ({
-        id: m.id,
-        name: m.name,
-        modelNumber: m.modelNumber,
-        categoryName: catById.get(m.categoryId) ?? 'Uncategorized',
-        manufacturerName: m.manufacturerId ? (mfrById.get(m.manufacturerId) ?? null) : null,
-        trackingMode: m.trackingMode,
-        weightGrams: m.weightGrams,
-        quantity:
-          m.trackingMode === 'serialized'
-            ? (unitCountByModel.get(m.id) ?? 0)
-            : (bulkQtyByModel.get(m.id) ?? 0),
-        defaultReplacementCostCents: scope.includeCosts ? m.defaultReplacementCostCents : null,
-        notes: scope.includeNotes ? m.notes : '',
-      }));
+      const cmpNatural = (a: string, b: string) =>
+        a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+
+      const modelsOut = filteredModels
+        .map((m) => ({
+          id: m.id,
+          name: m.name,
+          modelNumber: m.modelNumber,
+          categoryName: catById.get(m.categoryId) ?? 'Uncategorized',
+          manufacturerName: m.manufacturerId ? (mfrById.get(m.manufacturerId) ?? null) : null,
+          trackingMode: m.trackingMode,
+          weightGrams: m.weightGrams,
+          quantity:
+            m.trackingMode === 'serialized'
+              ? (unitCountByModel.get(m.id) ?? 0)
+              : (bulkQtyByModel.get(m.id) ?? 0),
+          defaultReplacementCostCents: scope.includeCosts ? m.defaultReplacementCostCents : null,
+          notes: scope.includeNotes ? m.notes : '',
+        }))
+        .sort(
+          (a, b) =>
+            cmpNatural(a.categoryName, b.categoryName) ||
+            cmpNatural(a.name, b.name) ||
+            a.id.localeCompare(b.id),
+        );
 
       const modelById = new Map(allModels.map((m) => [m.id, m]));
       const unitsOut = allUnits
@@ -201,7 +211,13 @@ export function registerPublicShareRoutes(app: AppHono): void {
             purchaseCostCents: scope.includeCosts ? u.purchaseCostCents : null,
             notes: scope.includeNotes ? u.notes : '',
           };
-        });
+        })
+        .sort(
+          (a, b) =>
+            cmpNatural(a.assetTag, b.assetTag) ||
+            cmpNatural(a.modelName, b.modelName) ||
+            a.id.localeCompare(b.id),
+        );
 
       return c.json(
         {

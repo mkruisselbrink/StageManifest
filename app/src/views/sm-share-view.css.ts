@@ -106,6 +106,29 @@ export const shareViewStyles = css`
   .print-only-heading {
     display: none;
   }
+  .sort-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    margin: 0;
+    font: inherit;
+    font-weight: inherit;
+    color: inherit;
+    text-transform: inherit;
+    letter-spacing: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  .sort-btn:hover {
+    color: var(--sm-text);
+  }
+  .sort-btn:focus-visible {
+    outline: 2px solid var(--sm-accent);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
   @media print {
     .no-print {
       display: none !important;
