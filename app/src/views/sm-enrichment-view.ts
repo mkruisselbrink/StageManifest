@@ -87,6 +87,7 @@ export class SmEnrichmentView extends LitElement {
       ]);
       this.items = mRes.proposals;
       this.unitItems = uRes.proposals;
+      this.store.setPendingEnrichmentCount(mRes.proposals.length + uRes.proposals.length);
       const liveModelIds = new Set(mRes.proposals.map((p) => p.proposal.id));
       const liveUnitIds = new Set(uRes.proposals.map((p) => p.proposal.id));
       this.selectedBatchModelIds = new Set(

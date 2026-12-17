@@ -401,6 +401,57 @@ describe('@stagemanifest/state', () => {
     logoutStatus = 204;
     await store.logout();
     expect(store.getSnapshot().authenticated).toBe(false);
+    expect(store.getSnapshot().pendingEnrichmentCount).toBe(0);
     unsub();
+  });
+
+  it('tracks pendingEnrichmentCount for admins during refreshAll and via setPendingEnrichmentCount', async () => {
+    const fakeFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      const json = (body: unknown) =>
+        new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      if (url.endsWith('/api/auth/me')) {
+        return json({
+          authenticated: true,
+          hasUsers: true,
+          user: { id: 'u-admin', email: 'a@test.local', name: 'Admin', role: 'admin' },
+          instanceCurrency: 'USD',
+          instanceTimezone: 'UTC',
+          companyName: null,
+        });
+      }
+      if (url.includes('/api/enrichment/proposals')) {
+        return json({ proposals: [{ proposal: { id: 'p1' } }, { proposal: { id: 'p2' } }] });
+      }
+      if (url.includes('/api/unit-enrichment-proposals')) {
+        return json({ proposals: [{ proposal: { id: 'up1' } }] });
+      }
+      if (url.endsWith('/api/categories')) return json({ categories: [] });
+      if (url.endsWith('/api/manufacturers')) return json({ manufacturers: [] });
+      if (url.endsWith('/api/suppliers')) return json({ suppliers: [] });
+      if (url.endsWith('/api/locations')) return json({ locations: [] });
+      if (url.endsWith('/api/signal-types')) return json({ signalTypes: [] });
+      if (url.endsWith('/api/connector-types')) return json({ connectorTypes: [] });
+      if (url.endsWith('/api/stand-types')) return json({ standTypes: [] });
+      if (url.includes('/api/models')) return json({ models: [] });
+      if (url.endsWith('/api/units')) return json({ units: [] });
+      if (url.endsWith('/api/bulk-stock')) return json({ bulkStock: [] });
+      if (url.endsWith('/api/kits')) return json({ kits: [], kitItems: [] });
+      if (url.endsWith('/api/issues')) return json({ issues: [] });
+      if (url.endsWith('/api/events')) return json({ events: [] });
+      return json({});
+    };
+
+    const store = new AppStateStore({ fetchImpl: fakeFetch, offlineMode: 'memory' });
+    await store.init();
+    expect(store.getSnapshot().pendingEnrichmentCount).toBe(3);
+
+    store.setPendingEnrichmentCount(1);
+    expect(store.getSnapshot().pendingEnrichmentCount).toBe(1);
+    store.setPendingEnrichmentCount(-5);
+    expect(store.getSnapshot().pendingEnrichmentCount).toBe(0);
   });
 });

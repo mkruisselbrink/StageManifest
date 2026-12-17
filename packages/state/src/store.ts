@@ -61,6 +61,7 @@ export interface AppStateSnapshot {
   readonly kitItems: readonly KitItem[];
   readonly issues: readonly UnitIssue[];
   readonly events: readonly StageEvent[];
+  readonly pendingEnrichmentCount: number;
   readonly unitSystem: UnitSystem;
   readonly theme: ThemeMode;
   readonly lastSyncedAt: string | null;
@@ -114,6 +115,7 @@ export class AppStateStore {
       kitItems: [],
       issues: [],
       events: [],
+      pendingEnrichmentCount: 0,
       unitSystem: 'imperial',
       theme: 'system',
       lastSyncedAt: null,
@@ -165,6 +167,14 @@ export class AppStateStore {
   /** Updates UI theme preference (`system`, `light`, or `dark`). */
   public setTheme(theme: ThemeMode): void {
     this.setState({ theme });
+  }
+
+  /** Updates the cached count of pending model + unit enrichment proposals for the admin sidebar. */
+  public setPendingEnrichmentCount(pendingEnrichmentCount: number): void {
+    const clamped = Math.max(0, Math.floor(pendingEnrichmentCount));
+    if (clamped !== this.state.pendingEnrichmentCount) {
+      this.setState({ pendingEnrichmentCount: clamped });
+    }
   }
 
   /** Persists admin instance settings (such as Company / Organization Name) and updates local state. */
@@ -292,28 +302,51 @@ export class AppStateStore {
       kitItems: [],
       issues: [],
       events: [],
+      pendingEnrichmentCount: 0,
       lastSyncedAt: null,
     });
   }
 
   /** Refreshes catalog, taxonomy, kits, issues, and events from the server and updates offline mirror. */
   public async refreshAll(): Promise<void> {
-    const [cats, mfrs, sups, locs, sigs, conns, stands, mods, units, bulk, kits, issues, events] =
-      await Promise.all([
-        this.client.listCategories(),
-        this.client.listManufacturers(),
-        this.client.listSuppliers(),
-        this.client.listLocations(),
-        this.client.listSignalTypes(),
-        this.client.listConnectorTypes(),
-        this.client.listStandTypes(),
-        this.client.listModels('includeArchived=true'),
-        this.client.listUnits(),
-        this.client.listBulkStock(),
-        this.client.listKits(),
-        this.client.listIssues(),
-        this.client.listEvents(),
-      ]);
+    const isAdmin = this.state.user?.role === 'admin';
+    const [
+      cats,
+      mfrs,
+      sups,
+      locs,
+      sigs,
+      conns,
+      stands,
+      mods,
+      units,
+      bulk,
+      kits,
+      issues,
+      events,
+      modelProposals,
+      unitProposals,
+    ] = await Promise.all([
+      this.client.listCategories(),
+      this.client.listManufacturers(),
+      this.client.listSuppliers(),
+      this.client.listLocations(),
+      this.client.listSignalTypes(),
+      this.client.listConnectorTypes(),
+      this.client.listStandTypes(),
+      this.client.listModels('includeArchived=true'),
+      this.client.listUnits(),
+      this.client.listBulkStock(),
+      this.client.listKits(),
+      this.client.listIssues(),
+      this.client.listEvents(),
+      isAdmin
+        ? this.client.listEnrichmentProposals('pending').catch(() => ({ proposals: [] }))
+        : Promise.resolve({ proposals: [] }),
+      isAdmin
+        ? this.client.listUnitEnrichmentProposals('pending').catch(() => ({ proposals: [] }))
+        : Promise.resolve({ proposals: [] }),
+    ]);
     const syncedAt = new Date().toISOString();
     const activeModels = mods.models.filter((m) => m.archivedAt === null);
     this.setState({
@@ -332,6 +365,8 @@ export class AppStateStore {
       kitItems: kits.kitItems,
       issues: issues.issues,
       events: events.events,
+      pendingEnrichmentCount:
+        (modelProposals.proposals?.length ?? 0) + (unitProposals.proposals?.length ?? 0),
       lastSyncedAt: syncedAt,
     });
     await this.offline.saveCatalogSnapshot({

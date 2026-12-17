@@ -60,6 +60,13 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
   },
   { id: 'taxonomy', path: '/taxonomy', label: 'Taxonomy', group: 'Manage', adminOnly: true },
   { id: 'valuation', path: '/valuation', label: 'Valuation', group: 'Manage', adminOnly: true },
-  { id: 'enrichment', path: '/enrichment', label: 'Enrichment', group: 'Manage', adminOnly: true },
+  {
+    id: 'enrichment',
+    path: '/enrichment',
+    label: 'Enrichment',
+    group: 'Manage',
+    adminOnly: true,
+    count: (s) => s.pendingEnrichmentCount || null,
+  },
   { id: 'settings', path: '/settings', label: 'Settings', group: 'Manage' },
 ];
