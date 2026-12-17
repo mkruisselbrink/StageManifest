@@ -12,7 +12,12 @@ import { html, LitElement } from 'lit';
 import './sm-add-model-modal.js';
 import './sm-add-unit-modal.js';
 
-/** Modal dialogs for creating new `ItemModel` and `AssetUnit` records. */
+/**
+ * Modal dialogs for creating new `ItemModel` and `AssetUnit` records.
+ *
+ * @fires sm-modals-close
+ * @fires sm-unit-created
+ */
 export class SmCatalogModals extends LitElement {
   public static override properties = {
     store: { attribute: false },

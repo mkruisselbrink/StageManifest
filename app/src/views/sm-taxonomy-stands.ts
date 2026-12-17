@@ -428,7 +428,7 @@ export class SmTaxonomyStands extends LitElement {
             ? `Delete "${this.confirmDelete.label}" (${this.confirmDelete.id})? Deletion is blocked if any catalog model or Event Patch row currently uses this stand type.`
             : ''
         }
-        confirmLabel="Delete"
+        confirm-label="Delete"
         danger
         @sm-cancel=${() => (this.confirmDelete = null)}
         @sm-confirm=${() => void this.executeDelete()}

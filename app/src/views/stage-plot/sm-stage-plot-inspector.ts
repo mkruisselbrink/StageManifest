@@ -31,7 +31,13 @@ import { renderDropEditorForm, renderRunEditorForm } from './sm-stage-plot-inspe
 import { renderStageSettingsPanel, type HiddenBaseItemSummary } from './sm-stage-plot-settings.js';
 import { stagePlotStyles } from './sm-stage-plot.css.js';
 
-/** Contextual palette and property inspector (`<sm-stage-plot-inspector>`). */
+/**
+ * Contextual palette and property inspector (`<sm-stage-plot-inspector>`).
+ *
+ * @fires sm-update-drop
+ * @fires sm-update-run
+ * @fires sm-split-run
+ */
 export class SmStagePlotInspector extends LitElement {
   public static override styles = [baseControlStyles, stagePlotStyles];
 

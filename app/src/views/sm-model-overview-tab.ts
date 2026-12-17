@@ -19,7 +19,12 @@ import { html, LitElement } from 'lit';
 import { modelOverviewStyles } from './sm-model-overview-tab.css.js';
 import './sm-model-readonly-overview.js';
 
-/** Read-only overview and editable metadata form for one `ItemModel` (`<sm-model-overview-tab>`). */
+/**
+ * Read-only overview and editable metadata form for one `ItemModel` (`<sm-model-overview-tab>`).
+ *
+ * @fires sm-start-edit
+ * @fires sm-open-tab
+ */
 export class SmModelOverviewTab extends LitElement {
   public static override styles = [baseControlStyles, modelOverviewStyles];
 

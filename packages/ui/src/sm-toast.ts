@@ -30,7 +30,7 @@ export class SmToast extends LitElement {
         .variant=${this.variant}
         .seq=${this.seq}
         .durationMs=${this.durationMs}
-        @sbus-dismiss=${() => {
+        @dismiss-toast=${() => {
           this.message = '';
           this.dispatchEvent(new CustomEvent('sm-dismiss', { bubbles: true, composed: true }));
         }}

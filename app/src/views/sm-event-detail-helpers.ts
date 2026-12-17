@@ -434,7 +434,6 @@ export function renderEventTabPanel(p: {
         @sm-stage-plot-saved=${(e: CustomEvent<EventStagePlotsResponse>) =>
           p.onStagePlotSaved(e.detail)}
         @sm-stage-plot-reload=${() => p.onRefresh()}
-        @sm-open-advancing-print=${p.onOpenAdvancing}
       ></sm-event-stage-plot-tab>
     `;
   }

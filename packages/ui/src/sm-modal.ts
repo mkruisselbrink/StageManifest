@@ -47,6 +47,12 @@ export class SmModal extends LitElement {
     inner?.showInlineToast(message, variant);
   }
 
+  protected override updated(changed: Map<string, unknown>): void {
+    if (changed.has('open') && this.open && !changed.get('open')) {
+      this.dispatchEvent(new CustomEvent('sm-modal-open', { bubbles: true, composed: true }));
+    }
+  }
+
   protected override render() {
     return html`
       <sbus-modal
@@ -55,9 +61,7 @@ export class SmModal extends LitElement {
         .lightDismiss=${this.lightDismiss}
         .closedBy=${this.closedBy}
         ?focus-first-field=${this.focusFirstField}
-        @sbus-modal-open=${() =>
-          this.dispatchEvent(new CustomEvent('sm-modal-open', { bubbles: true, composed: true }))}
-        @sbus-close=${() => {
+        @close-modal=${() => {
           this.open = false;
           this.dispatchEvent(new CustomEvent('sm-close', { bubbles: true, composed: true }));
         }}

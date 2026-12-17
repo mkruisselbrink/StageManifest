@@ -83,7 +83,6 @@ export function renderPatchTabDialogs(p: PatchDialogsProps): TemplateResult {
       .devices=${p.sheet.devices}
       .models=${p.models}
       .categories=${p.categories}
-      .standTypes=${p.standTypes ?? []}
       .units=${p.units}
       @sm-close=${p.onCloseDevice}
       @sm-save-device=${(
