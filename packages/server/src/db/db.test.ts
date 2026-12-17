@@ -28,7 +28,7 @@ describe('SQLite schema, Drizzle ORM driver, migrations, Snipe-IT persistence & 
     const db = openDatabase(':memory:');
     try {
       const applied = runMigrations(db);
-      expect(applied).toHaveLength(13);
+      expect(applied).toHaveLength(14);
       expect(runMigrations(db)).toEqual([]); // idempotent
 
       // Built-in signal_types, connector_types & stand_types are seeded idempotently
@@ -202,9 +202,16 @@ describe('SQLite schema, Drizzle ORM driver, migrations, Snipe-IT persistence & 
       );
       db.run(`UPDATE item_models SET image_attachment_id = 'att-polar' WHERE id = 'legacy-mic-m1'`);
 
+      // Also seed an approved enrichment proposal on legacy-mic-m1 while leaving enrichment_status = 'unreviewed'
+      // to verify migration 0013 backfills it to 'verified'.
+      db.run(
+        `INSERT INTO enrichment_proposals (id, model_id, base_updated_at, source_summary, status, created_at, reviewed_at)
+         VALUES ('prop-legacy-approved', 'legacy-mic-m1', '2026-01-01T00:00:00.000Z', 'Batch weight pass', 'approved', '2026-01-01T00:00:00.000Z', '2026-01-01T00:01:00.000Z')`,
+      );
+
       // runMigrations detects schema_migrations v4, stamps __drizzle_migrations baseline,
-      // applies subsequent forward migrations (0001..0012), preserves rows, and backfills mic default ports
-      expect(runMigrations(db)).toHaveLength(12);
+      // applies subsequent forward migrations (0001..0013), preserves rows, and backfills mic default ports
+      expect(runMigrations(db)).toHaveLength(13);
       const backfilledKinds = db.all<{ id: string; kind: string }>(
         `SELECT id, kind FROM attachments WHERE entity_id = 'legacy-mic-m1' ORDER BY id ASC`,
       );
@@ -214,10 +221,11 @@ describe('SQLite schema, Drizzle ORM driver, migrations, Snipe-IT persistence & 
         { id: 'att-polar', kind: 'polar_pattern_chart' },
         { id: 'att-real-photo', kind: 'photo' },
       ]);
-      const fixedModel = db.get<{ image_attachment_id: string | null }>(
-        `SELECT image_attachment_id FROM item_models WHERE id = 'legacy-mic-m1'`,
+      const fixedModel = db.get<{ image_attachment_id: string | null; enrichment_status: string }>(
+        `SELECT image_attachment_id, enrichment_status FROM item_models WHERE id = 'legacy-mic-m1'`,
       );
       expect(fixedModel?.image_attachment_id).toBe('att-real-photo');
+      expect(fixedModel?.enrichment_status).toBe('verified');
       const legacyCat = db.orm
         .select()
         .from(categories)
@@ -244,7 +252,7 @@ describe('SQLite schema, Drizzle ORM driver, migrations, Snipe-IT persistence & 
       expect(db.orm.select().from(signalTypes).all().length).toBeGreaterThanOrEqual(20);
       expect(
         db.get<{ cnt: number }>('SELECT COUNT(*) AS cnt FROM "__drizzle_migrations"')?.cnt,
-      ).toBe(13);
+      ).toBe(14);
     } finally {
       db.close();
     }

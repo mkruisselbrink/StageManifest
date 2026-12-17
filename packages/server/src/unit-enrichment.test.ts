@@ -210,6 +210,13 @@ describe('Unit-Level & Batch AI Enrichment', () => {
     expect(revJson.approvedCount).toBe(2);
     expect(revJson.skippedStaleIds).toEqual([up2Id]);
 
+    // Verify batch-approved model has weightGrams applied AND enrichmentStatus flipped to 'verified'
+    const verifiedModel = (
+      await dispatch(handle, 'GET', `/api/models/${model.id}`, { headers: adminHeaders })
+    ).json<{ model: { weightGrams: number | null; enrichmentStatus: string } }>().model;
+    expect(verifiedModel.weightGrams).toBe(780);
+    expect(verifiedModel.enrichmentStatus).toBe('verified');
+
     // Reject remaining stale up2 cleanly
     const rejRes = await dispatch(
       handle,

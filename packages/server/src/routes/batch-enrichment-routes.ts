@@ -308,6 +308,7 @@ export function registerBatchEnrichmentRoutes(app: AppHono): void {
               providesInternally: updated.providesInternally,
               weightGrams: updated.weightGrams,
               notes: updated.notes,
+              enrichmentStatus: 'verified',
               updatedAt: now,
             })
             .where(eq(itemModels.id, model.id))
