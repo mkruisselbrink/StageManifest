@@ -849,11 +849,12 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.getByRole('heading', { name: /All Assets/ }).waitFor();
   await page.getByLabel('Select 00001').check();
   await page.getByLabel('Select 00002').check();
-  await page.getByRole('button', { name: 'Print Labels' }).waitFor();
+  const batchPrintBtn = page.locator('.batch-bar').getByRole('button', { name: 'Print Labels' });
+  await batchPrintBtn.waitFor();
   await snap('cuj05-assets');
 
   // Verify Assets -> Labels deep-link handoff preserves batch selection
-  await page.getByRole('button', { name: 'Print Labels' }).click();
+  await batchPrintBtn.click();
   await page.getByLabel('Label print layout').waitFor();
   await expect(page.getByRole('button', { name: 'Print 2 Labels' })).toBeEnabled();
 
