@@ -293,6 +293,41 @@ export const PatchIssueSchema = z.object({
   markUnitAvailable: z.boolean().optional(),
 });
 
+const AttachmentKindSchema = z.enum([
+  'photo',
+  'frequency_response_chart',
+  'polar_pattern_chart',
+  'gll_data',
+  'manual_pdf',
+  'datasheet_pdf',
+  'wss_speaker',
+  'wss_project',
+  'stage_underlay',
+  'receipt',
+  'import_dump',
+  'other',
+]);
+
+const StagedProposalAttachmentKindSchema = z.enum([
+  'manual_pdf',
+  'datasheet_pdf',
+  'photo',
+  'frequency_response_chart',
+  'polar_pattern_chart',
+  'gll_data',
+  'wss_speaker',
+  'other',
+]);
+
+export const PatchAttachmentSchema = z.object({
+  kind: AttachmentKindSchema,
+});
+
+const AttachmentReclassificationProposalSchema = z.object({
+  attachmentId: NonEmptyString,
+  proposedKind: StagedProposalAttachmentKindSchema,
+});
+
 export const CreateProposalSchema = z.object({
   proposedName: NullableString,
   proposedModelNumber: NullableString,
@@ -305,12 +340,18 @@ export const CreateProposalSchema = z.object({
   proposedProvidesInternally: z.unknown().optional(),
   proposedWeightGrams: NullableNonNegInt,
   proposedNotes: NullableString,
+  proposedAttachmentReclassifications: z
+    .array(AttachmentReclassificationProposalSchema)
+    .max(50)
+    .nullable()
+    .optional(),
   sourceSummary: z.string().default(''),
 });
 
 export const ApproveProposalSchema = z.object({
   approvedFields: z.array(z.string()).optional(),
   approvedAttachmentIds: z.array(z.string()).optional(),
+  approvedReclassificationIds: z.array(z.string()).optional(),
   forceStale: z.boolean().optional(),
 });
 
@@ -360,4 +401,5 @@ export const BatchReviewEnrichmentSchema = z.object({
   unitProposalIds: z.array(NonEmptyString).max(100).default([]),
   selectedFieldsByProposalId: z.record(z.string(), z.array(z.string())).optional(),
   selectedAttachmentIdsByProposalId: z.record(z.string(), z.array(z.string())).optional(),
+  selectedReclassificationIdsByProposalId: z.record(z.string(), z.array(z.string())).optional(),
 });

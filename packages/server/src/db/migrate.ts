@@ -107,7 +107,14 @@ export function backfillTypedSpecs(db: DatabaseAdapter): {
  */
 export function runMigrations(db: DatabaseAdapter): string[] {
   bridgeLegacyMigrationsIfNeeded(db);
-  const applied = migrateNodeSqlite(db.orm, { migrationsFolder: MIGRATIONS_DIR });
+  // SQLite requires foreign_keys = OFF outside any transaction for 12-step table rebuild migrations.
+  db.exec('PRAGMA foreign_keys = OFF;');
+  let applied: string[];
+  try {
+    applied = migrateNodeSqlite(db.orm, { migrationsFolder: MIGRATIONS_DIR });
+  } finally {
+    db.exec('PRAGMA foreign_keys = ON;');
+  }
   seedBuiltins(db.orm);
   backfillTypedSpecs(db);
   return applied;

@@ -10,8 +10,11 @@
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
-import type { StagedProposalAttachmentKind } from '@stagemanifest/core';
-import { loadAttachmentPayload } from './attachment-loader.js';
+import type {
+  AttachmentReclassificationProposal,
+  StagedProposalAttachmentKind,
+} from '@stagemanifest/core';
+import { formatAttachmentToolResult, loadAttachmentPayload } from './attachment-loader.js';
 import { loadMcpConfig, StageManifestBearerClient } from './client.js';
 
 /** Tool definitions exposed by the StageManifest MCP server. */
@@ -51,9 +54,22 @@ export const STAGE_MANIFEST_MCP_TOOLS = [
     inputSchema: { type: 'object', properties: {} },
   },
   {
+    name: 'get_attachment',
+    description:
+      'Fetch an existing attachment file by attachmentId (from get_model or get_unit). Returns native MCP image content for raster images (enabling visual inspection of photos vs. frequency response or polar pattern charts), UTF-8 text for JSON/text files, or base64 content for PDFs and GLL binaries (up to 8 MiB inline). Respects server RBAC (receipts and import dumps require elevated scopes).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        attachmentId: { type: 'string' },
+        includeContent: { type: 'boolean' },
+      },
+      required: ['attachmentId'],
+    },
+  },
+  {
     name: 'propose_model_enrichment',
     description:
-      'Submit a staged enrichment or metadata-cleanup proposal for admin review in /enrichment. Call get_catalog_taxonomy first so proposedSpecs keys, allowedValues, and proposedPorts connector/signal IDs match the registry. Set a key to null inside proposedSpecs or proposedSpecs.custom to propose removing a stale spec key.',
+      'Submit a staged enrichment or metadata-cleanup proposal for admin review in /enrichment. Call get_catalog_taxonomy first so proposedSpecs keys, allowedValues, and proposedPorts connector/signal IDs match the registry. Set a key to null inside proposedSpecs or proposedSpecs.custom to propose removing a stale spec key. Pass proposedAttachmentReclassifications to propose reclassifying existing model attachments (e.g., photo -> polar_pattern_chart or frequency_response_chart, or other -> gll_data).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -69,6 +85,29 @@ export const STAGE_MANIFEST_MCP_TOOLS = [
         proposedProvidesInternally: { type: 'object' },
         proposedWeightGrams: { type: 'number' },
         proposedNotes: { type: 'string' },
+        proposedAttachmentReclassifications: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              attachmentId: { type: 'string' },
+              proposedKind: {
+                type: 'string',
+                enum: [
+                  'manual_pdf',
+                  'datasheet_pdf',
+                  'photo',
+                  'frequency_response_chart',
+                  'polar_pattern_chart',
+                  'gll_data',
+                  'wss_speaker',
+                  'other',
+                ],
+              },
+            },
+            required: ['attachmentId', 'proposedKind'],
+          },
+        },
         sourceSummary: { type: 'string' },
       },
       required: ['modelId'],
@@ -77,14 +116,23 @@ export const STAGE_MANIFEST_MCP_TOOLS = [
   {
     name: 'propose_model_attachment',
     description:
-      'Stage a manual PDF, datasheet PDF, photo, .wss-speaker.json, or other reference file on a model enrichment proposal for admin preview & approval in /enrichment (requires only catalog:enrich scope). Attaches to the model’s active pending proposal or creates one automatically. Supply an https:// sourceUrl, local filePath, or contentBase64.',
+      'Stage a manual PDF, datasheet PDF, photo, frequency response chart PNG/JPG, polar pattern chart PNG/JPG, GLL loudspeaker file (.gll), .wss-speaker.json, or other reference file on a model enrichment proposal for admin preview & approval in /enrichment (requires only catalog:enrich scope). Attaches to the model’s active pending proposal or creates one automatically. Supply an https:// sourceUrl, local filePath, or contentBase64.',
     inputSchema: {
       type: 'object',
       properties: {
         modelId: { type: 'string' },
         kind: {
           type: 'string',
-          enum: ['manual_pdf', 'datasheet_pdf', 'wss_speaker', 'photo', 'other'],
+          enum: [
+            'manual_pdf',
+            'datasheet_pdf',
+            'photo',
+            'frequency_response_chart',
+            'polar_pattern_chart',
+            'gll_data',
+            'wss_speaker',
+            'other',
+          ],
         },
         filename: { type: 'string' },
         sourceUrl: { type: 'string' },
@@ -245,6 +293,10 @@ export function createStageManifestMcpServer(
       case 'get_catalog_taxonomy':
         result = await client.getTaxonomy();
         break;
+      case 'get_attachment': {
+        const file = await client.getAttachmentFile(String(args.attachmentId));
+        return formatAttachmentToolResult(file, args.includeContent !== false);
+      }
       case 'propose_model_enrichment':
         result = await client.proposeEnrichment(String(args.modelId), {
           proposedName: typeof args.proposedName === 'string' ? args.proposedName : undefined,
@@ -264,6 +316,11 @@ export function createStageManifestMcpServer(
           proposedWeightGrams:
             typeof args.proposedWeightGrams === 'number' ? args.proposedWeightGrams : undefined,
           proposedNotes: typeof args.proposedNotes === 'string' ? args.proposedNotes : undefined,
+          proposedAttachmentReclassifications: Array.isArray(
+            args.proposedAttachmentReclassifications,
+          )
+            ? (args.proposedAttachmentReclassifications as AttachmentReclassificationProposal[])
+            : undefined,
           sourceSummary: typeof args.sourceSummary === 'string' ? args.sourceSummary : undefined,
         });
         break;

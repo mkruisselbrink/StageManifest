@@ -56,10 +56,31 @@ function inferUploadedAttachmentKind(
   filename: string,
   mimeType: string,
   note: string,
+  bytes?: Uint8Array,
 ): AttachmentKind {
   const lower = filename.toLowerCase();
   const combined = `${filename} ${note}`.toLowerCase();
-  if (mimeType.startsWith('image/')) return 'photo';
+  if (mimeType.startsWith('image/')) {
+    if (/\b(polar|directivity|pickup[_\s-]*pattern|directional[_\s-]*pattern)\b/.test(combined)) {
+      return 'polar_pattern_chart';
+    }
+    if (
+      /\b(freq(?:uency)?[_\s-]*resp(?:onse)?|fr[_\s-]*(?:chart|plot|curve|graph)|response[_\s-]*curve)\b/.test(
+        combined,
+      )
+    ) {
+      return 'frequency_response_chart';
+    }
+    return 'photo';
+  }
+  const hasGllMagic =
+    bytes !== undefined &&
+    bytes.length >= 4 &&
+    bytes[0] === 0x45 &&
+    bytes[1] === 0x47 &&
+    bytes[2] === 0x4c &&
+    bytes[3] === 0x4c;
+  if (lower.endsWith('.gll') || hasGllMagic) return 'gll_data';
   if (lower.endsWith('.wss-speaker.json')) return 'wss_speaker';
   if (lower.endsWith('.wss-project.json')) return 'wss_project';
   if (mimeType === 'application/pdf' || lower.endsWith('.pdf')) {
@@ -148,7 +169,7 @@ export async function mapUploadedFilesFromActionLogs(
     const sha256 = await sha256Hex(blob);
     const mimeType = detectMimeFromMagicBytes(blob, base);
     const note = nullableStr(r.note) ?? '';
-    const kind = inferUploadedAttachmentKind(base, mimeType, note);
+    const kind = inferUploadedAttachmentKind(base, mimeType, note, blob);
     const createdAt = nullableStr(r.created_at)
       ? new Date(strVal(r.created_at).replace(' ', 'T') + 'Z').toISOString()
       : nowIso;

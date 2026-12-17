@@ -385,7 +385,17 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
     const bundleAttachments = db.orm
       .select()
       .from(attachments)
-      .where(inArray(attachments.kind, ['manual_pdf', 'datasheet_pdf', 'photo', 'other']))
+      .where(
+        inArray(attachments.kind, [
+          'manual_pdf',
+          'datasheet_pdf',
+          'photo',
+          'frequency_response_chart',
+          'polar_pattern_chart',
+          'gll_data',
+          'other',
+        ]),
+      )
       .all()
       .filter(
         (a) =>

@@ -140,4 +140,31 @@ INSERT INTO \`models\` VALUES (10,'Shure SM58','SM58',NULL,1,NULL,'',NULL),(11,'
     const everse8 = plan.models.find((m) => m.name === 'EV Everse 8')!;
     expect(everse8.ports.items).toEqual([]);
   });
+
+  it('classifies uploaded polar plots, frequency response PNGs, and .gll files into dedicated attachment kinds', async () => {
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+    const gllBytes = new Uint8Array([0x45, 0x47, 0x4c, 0x4c, 0x01, 0x00, 0x00, 0x00]);
+    const sql = `
+CREATE TABLE \`categories\` (\`id\` int, \`name\` varchar(191), \`category_type\` varchar(191), \`deleted_at\` timestamp NULL) ENGINE=InnoDB;
+INSERT INTO \`categories\` VALUES (1,'Microphones','asset',NULL);
+CREATE TABLE \`models\` (\`id\` int, \`name\` varchar(191), \`model_number\` varchar(191), \`manufacturer_id\` int, \`category_id\` int, \`image\` varchar(191), \`notes\` text, \`deleted_at\` timestamp NULL) ENGINE=InnoDB;
+INSERT INTO \`models\` VALUES (10,'Shure SM58','SM58',NULL,1,NULL,'',NULL);
+CREATE TABLE \`action_logs\` (\`id\` int, \`action_type\` varchar(191), \`item_type\` varchar(191), \`item_id\` int, \`filename\` varchar(191), \`note\` text, \`created_at\` timestamp NULL, \`deleted_at\` timestamp NULL) ENGINE=InnoDB;
+INSERT INTO \`action_logs\` VALUES
+  (1,'uploaded','App\\\\Models\\\\AssetModel',10,'sm58-polar-pattern.png','','2026-01-01 00:00:00',NULL),
+  (2,'uploaded','App\\\\Models\\\\AssetModel',10,'sm58-frequency-response.png','','2026-01-01 00:00:01',NULL),
+  (3,'uploaded','App\\\\Models\\\\AssetModel',10,'tt12a.gll','','2026-01-01 00:00:02',NULL);
+`;
+    const zip = buildTestZip([
+      { name: 'backup.sql', data: new TextEncoder().encode(sql) },
+      { name: 'private_uploads/assetmodels/sm58-polar-pattern.png', data: pngBytes },
+      { name: 'private_uploads/assetmodels/sm58-frequency-response.png', data: pngBytes },
+      { name: 'private_uploads/assetmodels/tt12a.gll', data: gllBytes },
+    ]);
+    const plan = await parseSnipeItBackupZip(zip, { nowIso: '2026-06-01T00:00:00.000Z' });
+    const byName = new Map(plan.attachments.map((a) => [a.attachment.filename, a.attachment.kind]));
+    expect(byName.get('sm58-polar-pattern.png')).toBe('polar_pattern_chart');
+    expect(byName.get('sm58-frequency-response.png')).toBe('frequency_response_chart');
+    expect(byName.get('tt12a.gll')).toBe('gll_data');
+  });
 });

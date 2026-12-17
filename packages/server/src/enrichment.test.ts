@@ -304,4 +304,135 @@ describe('Enrichment proposals and staged attachments', () => {
     expect(rejectRes.status).toBe(200);
     expect(fs.existsSync(rejectBlobPath)).toBe(false);
   });
+
+  it('supports staging acoustic charts/GLL and non-destructive attachment reclassification proposals', async () => {
+    const { handle, adminHeaders } = await setupServer();
+    const tokRes = await dispatch(handle, 'POST', '/api/tokens', {
+      headers: adminHeaders,
+      json: { name: 'enrich-reclass', scopes: ['catalog:read', 'catalog:enrich'] },
+    });
+    expect(tokRes.status).toBe(201);
+    const enrichHeaders = { Authorization: `Bearer ${tokRes.json<{ token: string }>().token}` };
+    const validGll = new Uint8Array([0x45, 0x47, 0x4c, 0x4c, 0x01, 0x00, 0x00, 0x00]);
+
+    const catId = (
+      await dispatch(handle, 'POST', '/api/categories', {
+        headers: adminHeaders,
+        json: { name: 'Microphones', specSchemaKey: 'microphone' },
+      })
+    ).json<{ category: { id: string } }>().category.id;
+    const modelId = (
+      await dispatch(handle, 'POST', '/api/models', {
+        headers: adminHeaders,
+        json: { name: 'Shure Beta 58A', categoryId: catId },
+      })
+    ).json<{ model: { id: string } }>().model.id;
+
+    // Upload a polar chart initially misclassified as photo (auto-promoted as hero)
+    const uploadRes = await dispatch(
+      handle,
+      'POST',
+      `/api/models/${modelId}/attachments?kind=photo&filename=beta58a-graph.png`,
+      {
+        headers: { ...adminHeaders, 'Content-Type': 'image/png' },
+        body: VALID_PNG,
+      },
+    );
+    expect(uploadRes.status).toBe(201);
+    const misclassifiedAttId = uploadRes.json<{ attachment: { id: string } }>().attachment.id;
+
+    // Enrichment agent can fetch the attachment bytes to inspect visually
+    const fetchFileRes = await dispatch(
+      handle,
+      'GET',
+      `/api/attachments/${misclassifiedAttId}/file`,
+      {
+        headers: enrichHeaders,
+      },
+    );
+    expect(fetchFileRes.status).toBe(200);
+    expect(fetchFileRes.headers['content-type']).toBe('image/png');
+
+    // Incompatible reclassification proposal fails fast with 400
+    const badProp = await dispatch(handle, 'POST', `/api/models/${modelId}/proposals`, {
+      headers: enrichHeaders,
+      json: {
+        proposedAttachmentReclassifications: [
+          { attachmentId: misclassifiedAttId, proposedKind: 'gll_data' },
+        ],
+        sourceSummary: 'Bad reclassification test',
+      },
+    });
+    expect(badProp.status).toBe(400);
+
+    // Valid reclassification proposal + staged GLL file
+    const propRes = await dispatch(handle, 'POST', `/api/models/${modelId}/proposals`, {
+      headers: enrichHeaders,
+      json: {
+        proposedAttachmentReclassifications: [
+          { attachmentId: misclassifiedAttId, proposedKind: 'polar_pattern_chart' },
+        ],
+        sourceSummary: 'Visually inspected PNG and confirmed polar plot',
+      },
+    });
+    expect(propRes.status).toBe(201);
+    const proposalId = propRes.json<{ proposal: { id: string } }>().proposal.id;
+
+    const stageGllRes = await dispatch(
+      handle,
+      'POST',
+      `/api/models/${modelId}/proposal-attachments?kind=gll_data&filename=beta58a.gll&proposalId=${proposalId}`,
+      {
+        headers: { ...enrichHeaders, 'Content-Type': 'application/octet-stream' },
+        body: validGll,
+      },
+    );
+    expect(stageGllRes.status).toBe(201);
+
+    // Queue hydrates reclassification with filename and currentKind
+    const queue = (
+      await dispatch(handle, 'GET', '/api/enrichment/proposals?status=pending', {
+        headers: adminHeaders,
+      })
+    ).json<{
+      proposals: Array<{
+        proposal: { id: string };
+        reclassifications: Array<{
+          attachmentId: string;
+          filename: string;
+          currentKind: string;
+          proposedKind: string;
+        }>;
+      }>;
+    }>();
+    const row = queue.proposals.find((p) => p.proposal.id === proposalId)!;
+    expect(row.reclassifications).toEqual([
+      expect.objectContaining({
+        attachmentId: misclassifiedAttId,
+        filename: 'beta58a-graph.png',
+        currentKind: 'photo',
+        proposedKind: 'polar_pattern_chart',
+      }),
+    ]);
+
+    // Approving applies reclassification, clears hijacked hero imageAttachmentId, and promotes GLL
+    const approveRes = await dispatch(
+      handle,
+      'POST',
+      `/api/enrichment/proposals/${proposalId}/approve`,
+      { headers: adminHeaders, json: {} },
+    );
+    expect(approveRes.status).toBe(200);
+    const detail = (
+      await dispatch(handle, 'GET', `/api/models/${modelId}`, { headers: adminHeaders })
+    ).json<{
+      model: { imageAttachmentId: string | null };
+      attachments: Array<{ id: string; kind: string }>;
+    }>();
+    expect(detail.model.imageAttachmentId).toBeNull();
+    expect(detail.attachments.find((a) => a.id === misclassifiedAttId)?.kind).toBe(
+      'polar_pattern_chart',
+    );
+    expect(detail.attachments.some((a) => a.kind === 'gll_data')).toBe(true);
+  });
 });

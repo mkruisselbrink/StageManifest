@@ -38,6 +38,10 @@ import {
 } from '../http/schemas-catalog.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import {
+  applyApprovedReclassificationsInTx,
+  validateProposedReclassifications,
+} from '../storage/attachment-reclassify.js';
+import {
   cleanupUnreferencedBlobs,
   promoteStagedProposalAttachment,
   promoteStagedUnitProposalAttachment,
@@ -109,6 +113,16 @@ export function registerBatchEnrichmentRoutes(app: AppHono): void {
             ),
           )
           .run();
+        const validatedReclassifications =
+          mp.proposedAttachmentReclassifications &&
+          mp.proposedAttachmentReclassifications.length > 0
+            ? validateProposedReclassifications(
+                db.orm,
+                c.get('config').uploadsDir,
+                model.id,
+                mp.proposedAttachmentReclassifications,
+              )
+            : null;
         const id = createId();
         db.orm
           .insert(enrichmentProposals)
@@ -137,6 +151,10 @@ export function registerBatchEnrichmentRoutes(app: AppHono): void {
                 : null,
             proposedWeightGrams: mp.proposedWeightGrams ?? null,
             proposedNotes: mp.proposedNotes ?? null,
+            proposedAttachmentReclassifications:
+              validatedReclassifications && validatedReclassifications.length > 0
+                ? validatedReclassifications
+                : null,
             sourceSummary: mp.sourceSummary,
             createdByTokenId: principal.tokenId,
             status: 'pending',
@@ -263,7 +281,18 @@ export function registerBatchEnrichmentRoutes(app: AppHono): void {
           const approvedAttIds = new Set(
             body.selectedAttachmentIdsByProposalId?.[proposal.id] ?? staged.map((s) => s.id),
           );
-          if (selectedFields.length === 0 && approvedAttIds.size === 0) continue;
+          const reclassList = proposal.proposedAttachmentReclassifications ?? [];
+          const approvedReclassIds = new Set(
+            body.selectedReclassificationIdsByProposalId?.[proposal.id] ??
+              reclassList.map((r) => r.attachmentId),
+          );
+          if (
+            selectedFields.length === 0 &&
+            approvedAttIds.size === 0 &&
+            approvedReclassIds.size === 0
+          ) {
+            continue;
+          }
           const updated = applyApprovedEnrichment(model, proposal, selectedFields, now);
           db.orm
             .update(itemModels)
@@ -293,6 +322,12 @@ export function registerBatchEnrichmentRoutes(app: AppHono): void {
                 .run();
             }
           }
+          applyApprovedReclassificationsInTx(
+            db.orm,
+            config.uploadsDir,
+            reclassList,
+            approvedReclassIds,
+          );
           db.orm
             .update(enrichmentProposals)
             .set({ status: 'approved', reviewedAt: now })

@@ -9,7 +9,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import type { AttachmentKind } from '@stagemanifest/core';
+import { isRasterImageAttachmentKind, type AttachmentKind } from '@stagemanifest/core';
 
 const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
 
@@ -81,19 +81,33 @@ function detectImageMime(bytes: Uint8Array): string | null {
   return null;
 }
 
+function isGllBytes(bytes: Uint8Array): boolean {
+  return (
+    bytes.length >= 4 &&
+    bytes[0] === 0x45 &&
+    bytes[1] === 0x47 &&
+    bytes[2] === 0x4c &&
+    bytes[3] === 0x4c
+  );
+}
+
 function inferFilenameFromUrl(url: URL, kind: AttachmentKind): string {
   const base = path.basename(decodeURIComponent(url.pathname)).trim();
   if (base && base !== '/' && base !== '.') return base;
   if (kind === 'manual_pdf') return 'manual.pdf';
   if (kind === 'datasheet_pdf') return 'datasheet.pdf';
   if (kind === 'wss_speaker') return 'speaker.wss-speaker.json';
+  if (kind === 'gll_data') return 'speaker.gll';
+  if (kind === 'frequency_response_chart') return 'frequency-response.png';
+  if (kind === 'polar_pattern_chart') return 'polar-pattern.png';
   return 'attachment.bin';
 }
 
 function inferMimeType(kind: AttachmentKind, filename: string, bytes: Uint8Array): string {
   if (kind === 'manual_pdf' || kind === 'datasheet_pdf') return 'application/pdf';
   if (kind === 'wss_speaker' || kind === 'wss_project') return 'application/json';
-  if (kind === 'photo') return detectImageMime(bytes) ?? 'image/png';
+  if (isRasterImageAttachmentKind(kind)) return detectImageMime(bytes) ?? 'image/png';
+  if (kind === 'gll_data') return 'application/octet-stream';
   const ext = path.extname(filename).toLowerCase();
   if (ext === '.pdf') return 'application/pdf';
   if (ext === '.json') return 'application/json';
@@ -153,8 +167,11 @@ export async function loadAttachmentPayload(
       `Expected valid PDF bytes (%PDF-) for ${input.kind}, but received non-PDF content (for example an HTML page).`,
     );
   }
-  if (input.kind === 'photo' && !detectImageMime(data)) {
-    throw new Error('Photo attachments must be valid JPEG, PNG, WebP, or GIF bytes.');
+  if (isRasterImageAttachmentKind(input.kind) && !detectImageMime(data)) {
+    throw new Error(`${input.kind} attachments must be valid JPEG, PNG, WebP, or GIF bytes.`);
+  }
+  if (input.kind === 'gll_data' && !isGllBytes(data)) {
+    throw new Error('GLL data attachments must begin with a valid EGLL binary header.');
   }
   if (input.kind === 'wss_speaker' || input.kind === 'wss_project') {
     try {
@@ -170,8 +187,99 @@ export async function loadAttachmentPayload(
         ? 'manual.pdf'
         : input.kind === 'datasheet_pdf'
           ? 'datasheet.pdf'
-          : 'attachment.bin';
+          : input.kind === 'gll_data'
+            ? 'speaker.gll'
+            : input.kind === 'frequency_response_chart'
+              ? 'frequency-response.png'
+              : input.kind === 'polar_pattern_chart'
+                ? 'polar-pattern.png'
+                : 'attachment.bin';
   }
   const mimeType = input.mimeType?.trim() || inferMimeType(input.kind, filename, data);
   return { filename, mimeType, data, ...(sourceUrl ? { sourceUrl } : {}) };
+}
+
+const MAX_INLINE_MCP_ATTACHMENT_BYTES = 8 * 1024 * 1024;
+const INLINE_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+
+/** Formats a fetched attachment payload into MCP tool response content blocks. */
+export function formatAttachmentToolResult(
+  file: {
+    readonly attachmentId: string;
+    readonly filename: string;
+    readonly mimeType: string;
+    readonly byteSize: number;
+    readonly data: Uint8Array;
+  },
+  includeContent: boolean,
+): {
+  content: Array<
+    { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string }
+  >;
+} {
+  const meta = {
+    attachmentId: file.attachmentId,
+    filename: file.filename,
+    mimeType: file.mimeType,
+    byteSize: file.byteSize,
+  };
+  if (!includeContent) {
+    return { content: [{ type: 'text', text: JSON.stringify(meta, null, 2) }] };
+  }
+  if (file.byteSize > MAX_INLINE_MCP_ATTACHMENT_BYTES) {
+    return {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify(
+            {
+              ...meta,
+              truncated: true,
+              reason: `Attachment exceeds ${MAX_INLINE_MCP_ATTACHMENT_BYTES} byte inline MCP limit.`,
+            },
+            null,
+            2,
+          ),
+        },
+      ],
+    };
+  }
+  if (INLINE_IMAGE_MIMES.has(file.mimeType)) {
+    return {
+      content: [
+        { type: 'text', text: JSON.stringify(meta, null, 2) },
+        {
+          type: 'image',
+          data: Buffer.from(file.data).toString('base64'),
+          mimeType: file.mimeType,
+        },
+      ],
+    };
+  }
+  if (file.mimeType === 'application/json' || file.mimeType.startsWith('text/')) {
+    return {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify(
+            { ...meta, textContent: new TextDecoder('utf-8').decode(file.data) },
+            null,
+            2,
+          ),
+        },
+      ],
+    };
+  }
+  return {
+    content: [
+      {
+        type: 'text',
+        text: JSON.stringify(
+          { ...meta, contentBase64: Buffer.from(file.data).toString('base64') },
+          null,
+          2,
+        ),
+      },
+    ],
+  };
 }

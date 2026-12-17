@@ -28,7 +28,7 @@ describe('SQLite schema, Drizzle ORM driver, migrations, Snipe-IT persistence & 
     const db = openDatabase(':memory:');
     try {
       const applied = runMigrations(db);
-      expect(applied).toHaveLength(12);
+      expect(applied).toHaveLength(13);
       expect(runMigrations(db)).toEqual([]); // idempotent
 
       // Built-in signal_types, connector_types & stand_types are seeded idempotently
@@ -186,9 +186,38 @@ describe('SQLite schema, Drizzle ORM driver, migrations, Snipe-IT persistence & 
          VALUES ('legacy-mic', 'legacy-mics', 'Legacy Microphones', 'microphone', 'serialized', 2)`,
       );
 
+      // Insert a pre-0012 style model with polar/FR chart PNGs as photo (with polar hijacking image_attachment_id)
+      // and a .gll file as other, then verify migration 0012 backfills them cleanly.
+      db.run(
+        `INSERT INTO item_models (id, slug, name, category_id, tracking_mode, created_at, updated_at)
+         VALUES ('legacy-mic-m1', 'sm58', 'Shure SM58', 'legacy-mic', 'serialized', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+      );
+      db.run(
+        `INSERT INTO attachments (id, entity_type, entity_id, kind, filename, mime_type, byte_size, sha256, storage_path, created_at)
+         VALUES
+         ('att-polar', 'model', 'legacy-mic-m1', 'photo', 'sm58-polar-pattern.png', 'image/png', 10, 's1', 'blobs/s1', '2026-01-01T00:00:00.000Z'),
+         ('att-fr', 'model', 'legacy-mic-m1', 'photo', 'sm58-frequency-response.png', 'image/png', 10, 's2', 'blobs/s2', '2026-01-01T00:00:01.000Z'),
+         ('att-real-photo', 'model', 'legacy-mic-m1', 'photo', 'sm58-product.jpg', 'image/jpeg', 10, 's3', 'blobs/s3', '2026-01-01T00:00:02.000Z'),
+         ('att-gll', 'model', 'legacy-mic-m1', 'other', 'speaker.gll', 'application/octet-stream', 10, 's4', 'blobs/s4', '2026-01-01T00:00:03.000Z')`,
+      );
+      db.run(`UPDATE item_models SET image_attachment_id = 'att-polar' WHERE id = 'legacy-mic-m1'`);
+
       // runMigrations detects schema_migrations v4, stamps __drizzle_migrations baseline,
-      // applies subsequent forward migrations (0001..0005), preserves rows, and backfills mic default ports
-      expect(runMigrations(db)).toHaveLength(11);
+      // applies subsequent forward migrations (0001..0012), preserves rows, and backfills mic default ports
+      expect(runMigrations(db)).toHaveLength(12);
+      const backfilledKinds = db.all<{ id: string; kind: string }>(
+        `SELECT id, kind FROM attachments WHERE entity_id = 'legacy-mic-m1' ORDER BY id ASC`,
+      );
+      expect(backfilledKinds).toEqual([
+        { id: 'att-fr', kind: 'frequency_response_chart' },
+        { id: 'att-gll', kind: 'gll_data' },
+        { id: 'att-polar', kind: 'polar_pattern_chart' },
+        { id: 'att-real-photo', kind: 'photo' },
+      ]);
+      const fixedModel = db.get<{ image_attachment_id: string | null }>(
+        `SELECT image_attachment_id FROM item_models WHERE id = 'legacy-mic-m1'`,
+      );
+      expect(fixedModel?.image_attachment_id).toBe('att-real-photo');
       const legacyCat = db.orm
         .select()
         .from(categories)
@@ -215,7 +244,7 @@ describe('SQLite schema, Drizzle ORM driver, migrations, Snipe-IT persistence & 
       expect(db.orm.select().from(signalTypes).all().length).toBeGreaterThanOrEqual(20);
       expect(
         db.get<{ cnt: number }>('SELECT COUNT(*) AS cnt FROM "__drizzle_migrations"')?.cnt,
-      ).toBe(12);
+      ).toBe(13);
     } finally {
       db.close();
     }

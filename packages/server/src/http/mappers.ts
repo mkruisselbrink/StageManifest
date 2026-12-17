@@ -91,6 +91,7 @@ export function normalizeEnrichmentProposal(
     ),
     proposedWeightGrams: row.proposedWeightGrams,
     proposedNotes: row.proposedNotes,
+    proposedAttachmentReclassifications: row.proposedAttachmentReclassifications ?? null,
     sourceSummary: row.sourceSummary,
     createdByTokenId: row.createdByTokenId,
     status: row.status,

@@ -4,18 +4,19 @@
 /** Unit tests for `@stagemanifest/mcp` Bearer client, attachment loader, tool registry, and `sm-cli`. */
 
 import { describe, expect, it } from 'vitest';
-import { loadAttachmentPayload } from './attachment-loader.js';
+import { formatAttachmentToolResult, loadAttachmentPayload } from './attachment-loader.js';
 import { StageManifestBearerClient } from './client.js';
 import { createStageManifestMcpServer, STAGE_MANIFEST_MCP_TOOLS } from './mcp-server.js';
 import { runSmCli } from './sm-cli.js';
 
 describe('@stagemanifest/mcp', () => {
-  it('registers all 14 core StageManifest MCP tools including patch sheets, taxonomy, unit & batch enrichment, and attachment upload', () => {
+  it('registers all 15 core StageManifest MCP tools including attachment retrieval, patch sheets, taxonomy, unit & batch enrichment, and attachment upload', () => {
     const names = STAGE_MANIFEST_MCP_TOOLS.map((t) => t.name);
     expect(names).toEqual([
       'search_models',
       'get_model',
       'get_catalog_taxonomy',
+      'get_attachment',
       'propose_model_enrichment',
       'propose_model_attachment',
       'list_events',
@@ -209,5 +210,80 @@ describe('@stagemanifest/mcp', () => {
     expect(uploadUrl).toContain(
       `sourceUrl=${encodeURIComponent('https://pubs.example.com/manuals/sm58-user-guide.pdf')}`,
     );
+  });
+
+  it('validates acoustic chart/GLL uploads and formats fetched attachments as native MCP image/text/base64 blocks', async () => {
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+    const gllBytes = new Uint8Array([0x45, 0x47, 0x4c, 0x4c, 0x01, 0x00, 0x00, 0x00]);
+
+    const loadedChart = await loadAttachmentPayload({
+      kind: 'polar_pattern_chart',
+      contentBase64: Buffer.from(pngBytes).toString('base64'),
+    });
+    expect(loadedChart.filename).toBe('polar-pattern.png');
+    expect(loadedChart.mimeType).toBe('image/png');
+
+    const loadedGll = await loadAttachmentPayload({
+      kind: 'gll_data',
+      contentBase64: Buffer.from(gllBytes).toString('base64'),
+    });
+    expect(loadedGll.filename).toBe('speaker.gll');
+    await expect(
+      loadAttachmentPayload({
+        kind: 'gll_data',
+        contentBase64: Buffer.from('NOT_GLL').toString('base64'),
+      }),
+    ).rejects.toThrow(/EGLL/);
+
+    const client = new StageManifestBearerClient({
+      baseUrl: 'http://127.0.0.1:8080',
+      token: 'smt_read',
+      fetchImpl: async () =>
+        new Response(pngBytes, {
+          status: 200,
+          headers: {
+            'Content-Type': 'image/png',
+            'Content-Disposition': 'inline; filename="sm58-polar.png"',
+          },
+        }),
+    });
+    const fetched = await client.getAttachmentFile('att-1');
+    expect(fetched.filename).toBe('sm58-polar.png');
+    expect(fetched.mimeType).toBe('image/png');
+    expect(fetched.byteSize).toBe(pngBytes.byteLength);
+
+    const imgResult = formatAttachmentToolResult(fetched, true);
+    expect(imgResult.content).toHaveLength(2);
+    expect(imgResult.content[1]).toEqual({
+      type: 'image',
+      data: Buffer.from(pngBytes).toString('base64'),
+      mimeType: 'image/png',
+    });
+
+    const jsonResult = formatAttachmentToolResult(
+      {
+        attachmentId: 'att-2',
+        filename: 'spk.wss-speaker.json',
+        mimeType: 'application/json',
+        byteSize: 10,
+        data: new TextEncoder().encode('{"id":"1"}'),
+      },
+      true,
+    );
+    expect(jsonResult.content).toHaveLength(1);
+    expect(jsonResult.content[0]?.type).toBe('text');
+    expect((jsonResult.content[0] as { text: string }).text).toContain('textContent');
+
+    const gllResult = formatAttachmentToolResult(
+      {
+        attachmentId: 'att-3',
+        filename: 'spk.gll',
+        mimeType: 'application/octet-stream',
+        byteSize: gllBytes.byteLength,
+        data: gllBytes,
+      },
+      true,
+    );
+    expect((gllResult.content[0] as { text: string }).text).toContain('contentBase64');
   });
 });

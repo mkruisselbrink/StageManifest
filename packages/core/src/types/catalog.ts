@@ -38,6 +38,9 @@ export type AttachmentEntityType = 'model' | 'unit' | 'event' | 'import';
 /** Supported attachment kinds. */
 export type AttachmentKind =
   | 'photo'
+  | 'frequency_response_chart'
+  | 'polar_pattern_chart'
+  | 'gll_data'
   | 'manual_pdf'
   | 'datasheet_pdf'
   | 'wss_speaker'
@@ -46,6 +49,24 @@ export type AttachmentKind =
   | 'receipt'
   | 'import_dump'
   | 'other';
+
+/** Raster image attachment kinds (PNG, JPEG, WebP, GIF). */
+export const RASTER_IMAGE_ATTACHMENT_KINDS = [
+  'photo',
+  'frequency_response_chart',
+  'polar_pattern_chart',
+] as const;
+
+/** Acoustic reference chart attachment kinds rendered inline in Files & Acoustics. */
+export const ACOUSTIC_CHART_ATTACHMENT_KINDS = [
+  'frequency_response_chart',
+  'polar_pattern_chart',
+] as const;
+
+/** Returns true when `kind` represents a raster image attachment. */
+export function isRasterImageAttachmentKind(kind: AttachmentKind | string): boolean {
+  return kind === 'photo' || kind === 'frequency_response_chart' || kind === 'polar_pattern_chart';
+}
 
 /** Entity types tracked in `activity_logs`. */
 export type ActivityEntityType = 'model' | 'unit' | 'event' | 'kit' | 'bulk_stock' | 'import';

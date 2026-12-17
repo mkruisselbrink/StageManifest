@@ -32,20 +32,28 @@ import {
 import { recordActivity, requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
 import { redactActivityLog } from '../http/mappers.js';
 import { HttpError, readRawBody, type AppContext, type AppHono } from '../http/router.js';
-import { CreateIssueSchema, PatchIssueSchema } from '../http/schemas-catalog.js';
+import {
+  CreateIssueSchema,
+  PatchAttachmentSchema,
+  PatchIssueSchema,
+} from '../http/schemas-catalog.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import {
-  buildAttachmentResponseHeaders,
-  isVerifiedImageBytes,
-  saveAttachment,
-} from '../storage/attachments.js';
+  reclassifyAttachmentInTx,
+  validateAttachmentPayloadForKind,
+} from '../storage/attachment-reclassify.js';
+import { buildAttachmentResponseHeaders, saveAttachment } from '../storage/attachments.js';
 
 const ALLOWED_ATTACHMENT_KINDS = new Set<AttachmentKind>([
   'photo',
+  'frequency_response_chart',
+  'polar_pattern_chart',
+  'gll_data',
   'manual_pdf',
   'datasheet_pdf',
   'wss_speaker',
   'wss_project',
+  'stage_underlay',
   'receipt',
   'import_dump',
   'other',
@@ -90,13 +98,7 @@ async function handleAttachmentUpload(
   if (data.byteLength === 0) {
     throw new HttpError(400, 'empty_upload', 'Upload body is empty.');
   }
-  if (kind === 'photo' && !isVerifiedImageBytes(data)) {
-    throw new HttpError(
-      400,
-      'invalid_image_file',
-      'Photo uploads must be a valid JPEG, PNG, WebP, or GIF image.',
-    );
-  }
+  validateAttachmentPayloadForKind(kind, data);
 
   const attachment = saveAttachment(db, config.uploadsDir, {
     entityType,
@@ -415,6 +417,32 @@ export function registerIssueAndAttachmentRoutes(app: AppHono): void {
       status: 200,
       headers,
     });
+  });
+
+  app.patch('/api/attachments/:id', async (c) => {
+    const principal = requireAuth(c, 'attachments:write_any');
+    const db = c.get('db');
+    const config = c.get('config');
+    const body = await readValidatedJsonBody(c, PatchAttachmentSchema);
+    const res = db.orm.transaction((tx) =>
+      reclassifyAttachmentInTx(tx, config.uploadsDir, c.req.param('id'), body.kind),
+    );
+    if (res.changed) {
+      recordActivity(db, {
+        entityType: res.attachment.entityType === 'import' ? 'import' : res.attachment.entityType,
+        entityId: res.attachment.entityId,
+        action: 'attachment_reclassified',
+        principal,
+        summary: `Reclassified ${res.attachment.filename} from ${res.previousKind} to ${res.attachment.kind}`,
+        details: {
+          attachmentId: res.attachment.id,
+          previousKind: res.previousKind,
+          kind: res.attachment.kind,
+          filename: res.attachment.filename,
+        },
+      });
+    }
+    return c.json({ attachment: res.attachment }, 200);
   });
 
   app.delete('/api/attachments/:id', requireAuthMiddleware('attachments:write_any'), (c) => {

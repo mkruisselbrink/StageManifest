@@ -198,4 +198,112 @@ describe('Attachments access control & upload validation', () => {
     );
     expect(badWss.status).toBe(400);
   });
+
+  it('validates frequency_response_chart, polar_pattern_chart, and gll_data uploads and supports PATCH reclassification with hero photo sync', async () => {
+    const { handle, adminHeaders, uploadHeaders } = await setupServer();
+    const validPng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01]);
+    const validJpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+    const validGll = new Uint8Array([0x45, 0x47, 0x4c, 0x4c, 0x01, 0x00, 0x00, 0x00]);
+
+    const catId = (
+      await dispatch(handle, 'POST', '/api/categories', {
+        headers: adminHeaders,
+        json: { name: 'Microphones' },
+      })
+    ).json<{ category: { id: string } }>().category.id;
+    const modelId = (
+      await dispatch(handle, 'POST', '/api/models', {
+        headers: adminHeaders,
+        json: { name: 'Shure SM58', categoryId: catId },
+      })
+    ).json<{ model: { id: string } }>().model.id;
+
+    // 1. Uploading polar_pattern_chart or frequency_response_chart does NOT hijack imageAttachmentId
+    const polarRes = await dispatch(
+      handle,
+      'POST',
+      `/api/models/${modelId}/attachments?kind=polar_pattern_chart&filename=sm58-polar.png`,
+      { headers: uploadHeaders('admin', 'image/png'), body: validPng },
+    );
+    expect(polarRes.status).toBe(201);
+    const polarAtt = polarRes.json<{ attachment: { id: string; kind: string } }>().attachment;
+    expect(polarAtt.kind).toBe('polar_pattern_chart');
+
+    const modelAfterPolar = (
+      await dispatch(handle, 'GET', `/api/models/${modelId}`, { headers: adminHeaders })
+    ).json<{ model: { imageAttachmentId: string | null } }>().model;
+    expect(modelAfterPolar.imageAttachmentId).toBeNull();
+
+    // 2. Non-image bytes rejected for frequency_response_chart; non-EGLL rejected for gll_data
+    const badFr = await dispatch(
+      handle,
+      'POST',
+      `/api/models/${modelId}/attachments?kind=frequency_response_chart&filename=bad.png`,
+      { headers: uploadHeaders('admin', 'image/png'), body: 'not-a-png' },
+    );
+    expect(badFr.status).toBe(400);
+    expect(badFr.json<{ error: { code: string } }>().error.code).toBe('invalid_image_file');
+
+    const badGll = await dispatch(
+      handle,
+      'POST',
+      `/api/models/${modelId}/attachments?kind=gll_data&filename=bad.gll`,
+      { headers: uploadHeaders('admin', 'application/octet-stream'), body: 'NOT_GLL_BYTES' },
+    );
+    expect(badGll.status).toBe(400);
+    expect(badGll.json<{ error: { code: string } }>().error.code).toBe('invalid_gll_file');
+
+    const goodGll = await dispatch(
+      handle,
+      'POST',
+      `/api/models/${modelId}/attachments?kind=gll_data&filename=speaker.gll`,
+      { headers: uploadHeaders('admin', 'application/octet-stream'), body: validGll },
+    );
+    expect(goodGll.status).toBe(201);
+
+    // 3. Upload a photo (becomes hero), then a second photo, then reclassify first photo to FR chart -> hero falls back to second photo
+    const p1 = (
+      await dispatch(
+        handle,
+        'POST',
+        `/api/models/${modelId}/attachments?kind=photo&filename=chart-misclassified.png`,
+        { headers: uploadHeaders('admin', 'image/png'), body: validPng },
+      )
+    ).json<{ attachment: { id: string } }>().attachment;
+    const p2 = (
+      await dispatch(
+        handle,
+        'POST',
+        `/api/models/${modelId}/attachments?kind=photo&filename=product.jpg`,
+        { headers: uploadHeaders('admin', 'image/jpeg'), body: validJpg },
+      )
+    ).json<{ attachment: { id: string } }>().attachment;
+
+    const beforeReclass = (
+      await dispatch(handle, 'GET', `/api/models/${modelId}`, { headers: adminHeaders })
+    ).json<{ model: { imageAttachmentId: string | null } }>().model;
+    expect(beforeReclass.imageAttachmentId).toBe(p1.id);
+
+    // Incompatible reclassification (PNG -> gll_data) is rejected with 400
+    const badPatch = await dispatch(handle, 'PATCH', `/api/attachments/${p1.id}`, {
+      headers: adminHeaders,
+      json: { kind: 'gll_data' },
+    });
+    expect(badPatch.status).toBe(400);
+    expect(badPatch.json<{ error: { code: string } }>().error.code).toBe('invalid_gll_file');
+
+    // Valid reclassification (PNG photo -> frequency_response_chart) succeeds and promotes p2 as hero
+    const goodPatch = await dispatch(handle, 'PATCH', `/api/attachments/${p1.id}`, {
+      headers: adminHeaders,
+      json: { kind: 'frequency_response_chart' },
+    });
+    expect(goodPatch.status).toBe(200);
+    expect(goodPatch.json<{ attachment: { kind: string } }>().attachment.kind).toBe(
+      'frequency_response_chart',
+    );
+    const afterReclass = (
+      await dispatch(handle, 'GET', `/api/models/${modelId}`, { headers: adminHeaders })
+    ).json<{ model: { imageAttachmentId: string | null } }>().model;
+    expect(afterReclass.imageAttachmentId).toBe(p2.id);
+  });
 });

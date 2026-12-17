@@ -229,7 +229,7 @@ export const attachments = sqliteTable(
     check('chk_attachments_entity_type', sql`entity_type IN ('model', 'unit', 'event', 'import')`),
     check(
       'chk_attachments_kind',
-      sql`kind IN ('photo', 'manual_pdf', 'datasheet_pdf', 'wss_speaker', 'wss_project', 'receipt', 'import_dump', 'other')`,
+      sql`kind IN ('photo', 'frequency_response_chart', 'polar_pattern_chart', 'gll_data', 'manual_pdf', 'datasheet_pdf', 'wss_speaker', 'wss_project', 'stage_underlay', 'receipt', 'import_dump', 'other')`,
     ),
     check('chk_attachments_byte_size', sql`byte_size >= 0`),
     index('idx_attachments_entity').on(t.entityType, t.entityId, t.kind),

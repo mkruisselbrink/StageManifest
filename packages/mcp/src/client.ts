@@ -12,6 +12,7 @@ import {
   SUGGESTED_BATTERY_TYPES,
   UNIVERSAL_SPEC_FIELDS,
   type Attachment,
+  type AttachmentReclassificationProposal,
   type Category,
   type CategorySpecSchema,
   type ConnectorTypeRecord,
@@ -175,6 +176,8 @@ export class StageManifestBearerClient {
       readonly proposedProvidesInternally?: unknown;
       readonly proposedWeightGrams?: number | null;
       readonly proposedNotes?: string | null;
+      readonly proposedAttachmentReclassifications?:
+        readonly AttachmentReclassificationProposal[] | null;
       readonly sourceSummary?: string;
     },
   ): Promise<{ readonly proposal: EnrichmentProposal }> {
@@ -221,6 +224,45 @@ export class StageManifestBearerClient {
     return parsed as {
       readonly proposalId: string;
       readonly stagedAttachment: StagedProposalAttachment;
+    };
+  }
+
+  public async getAttachmentFile(attachmentId: string): Promise<{
+    readonly attachmentId: string;
+    readonly filename: string;
+    readonly mimeType: string;
+    readonly byteSize: number;
+    readonly data: Uint8Array;
+  }> {
+    const headers: Record<string, string> = {};
+    if (this.token) headers.Authorization = `Bearer ${this.token}`;
+    const res = await this.fetchImpl(
+      `${this.baseUrl}/api/attachments/${encodeURIComponent(attachmentId)}/file`,
+      { method: 'GET', headers },
+    );
+    if (!res.ok) {
+      const text = await res.text();
+      let msg = `HTTP ${res.status} ${res.statusText}`;
+      try {
+        const parsed = text ? (JSON.parse(text) as { error?: { message?: string } }) : {};
+        if (parsed.error?.message) msg = parsed.error.message;
+      } catch {
+        // non-JSON error body
+      }
+      throw new Error(msg);
+    }
+    const data = new Uint8Array(await res.arrayBuffer());
+    const contentType =
+      res.headers.get('content-type')?.split(';')[0]?.trim() || 'application/octet-stream';
+    const disposition = res.headers.get('content-disposition') ?? '';
+    const nameMatch = /filename="([^"]+)"/i.exec(disposition);
+    const filename = nameMatch?.[1] ?? 'attachment.bin';
+    return {
+      attachmentId,
+      filename,
+      mimeType: contentType,
+      byteSize: data.byteLength,
+      data,
     };
   }
 

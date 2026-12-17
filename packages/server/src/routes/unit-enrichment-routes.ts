@@ -32,11 +32,10 @@ import { recordActivity, requireAuth, requireAuthMiddleware } from '../http/auth
 import { HttpError, readRawBody, type AppHono } from '../http/router.js';
 import { ApproveProposalSchema, CreateUnitProposalSchema } from '../http/schemas-catalog.js';
 import { readValidatedJsonBody } from '../http/validation.js';
+import { validateAttachmentPayloadForKind } from '../storage/attachment-reclassify.js';
 import {
   buildAttachmentResponseHeaders,
   cleanupUnreferencedBlobs,
-  isVerifiedImageBytes,
-  isVerifiedPdfBytes,
   promoteStagedUnitProposalAttachment,
   saveStagedUnitProposalAttachment,
 } from '../storage/attachments.js';
@@ -45,6 +44,9 @@ const ALLOWED_KINDS = new Set<StagedProposalAttachmentKind>([
   'manual_pdf',
   'datasheet_pdf',
   'photo',
+  'frequency_response_chart',
+  'polar_pattern_chart',
+  'gll_data',
   'wss_speaker',
   'other',
 ]);
@@ -209,12 +211,7 @@ export function registerUnitEnrichmentRoutes(app: AppHono): void {
     const sourceUrl = c.req.query('sourceUrl') ?? null;
     const data = await readRawBody(c, config.maxUploadBytes);
     if (data.byteLength === 0) throw new HttpError(400, 'empty_upload', 'Upload body is empty.');
-    if (kind === 'photo' && !isVerifiedImageBytes(data)) {
-      throw new HttpError(400, 'invalid_image_file', 'Photo uploads must be a valid image.');
-    }
-    if ((kind === 'manual_pdf' || kind === 'datasheet_pdf') && !isVerifiedPdfBytes(data)) {
-      throw new HttpError(400, 'invalid_pdf_file', 'PDF uploads must begin with %PDF- bytes.');
-    }
+    validateAttachmentPayloadForKind(kind, data);
 
     const staged = saveStagedUnitProposalAttachment(db, config.uploadsDir, {
       proposalId: proposal.id,

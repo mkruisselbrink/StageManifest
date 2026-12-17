@@ -43,6 +43,11 @@ import { HttpError, type AppHono } from '../http/router.js';
 import { ApproveProposalSchema, CreateProposalSchema } from '../http/schemas-catalog.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import {
+  applyApprovedReclassificationsInTx,
+  hydrateProposedReclassifications,
+  validateProposedReclassifications,
+} from '../storage/attachment-reclassify.js';
+import {
   cleanupUnreferencedBlobs,
   promoteStagedProposalAttachment,
 } from '../storage/attachments.js';
@@ -124,6 +129,10 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
         modelName: model?.name ?? null,
         diff: model ? computeEnrichmentDiff(model, p) : null,
         stagedAttachments: stagedByProposal.get(p.id) ?? [],
+        reclassifications: hydrateProposedReclassifications(
+          db.orm,
+          p.proposedAttachmentReclassifications,
+        ),
       };
     });
     return c.json({ proposals: enriched }, 200);
@@ -165,6 +174,17 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
         throw new HttpError(400, 'invalid_specs', specErrors.join(' '), { errors: specErrors });
       }
     }
+
+    const validatedReclassifications =
+      body.proposedAttachmentReclassifications &&
+      body.proposedAttachmentReclassifications.length > 0
+        ? validateProposedReclassifications(
+            db.orm,
+            c.get('config').uploadsDir,
+            modelRow.id,
+            body.proposedAttachmentReclassifications,
+          )
+        : null;
 
     const id = createId();
     const now = new Date().toISOString();
@@ -219,6 +239,10 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
               : null,
           proposedWeightGrams: body.proposedWeightGrams ?? null,
           proposedNotes: body.proposedNotes ?? null,
+          proposedAttachmentReclassifications:
+            validatedReclassifications && validatedReclassifications.length > 0
+              ? validatedReclassifications
+              : null,
           sourceSummary: body.sourceSummary,
           createdByTokenId: principal.tokenId,
           status: 'pending',
@@ -271,6 +295,10 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
 
     const approvedPaths = body.approvedFields ?? diff.changes.map((ch) => ch.fieldPath);
     const approvedAttIds = new Set(body.approvedAttachmentIds ?? stagedList.map((a) => a.id));
+    const reclassList = proposal.proposedAttachmentReclassifications ?? [];
+    const approvedReclassIds = new Set(
+      body.approvedReclassificationIds ?? reclassList.map((r) => r.attachmentId),
+    );
 
     if (diff.isStale && approvedPaths.length > 0 && !body.forceStale) {
       throw new HttpError(
@@ -318,6 +346,13 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
         }
       }
 
+      const reclassified = applyApprovedReclassificationsInTx(
+        tx,
+        config.uploadsDir,
+        reclassList,
+        approvedReclassIds,
+      );
+
       tx.update(enrichmentProposals)
         .set({ status: 'approved', reviewedAt: now })
         .where(eq(enrichmentProposals.id, proposal.id))
@@ -338,6 +373,7 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
             kind: a.kind,
             filename: a.filename,
           })),
+          reclassifiedAttachments: reclassified,
         },
       });
       return { updatedModel: nextModel, promotedAttachments: promoted };

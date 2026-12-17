@@ -14,10 +14,9 @@ import { and, desc, eq } from 'drizzle-orm';
 import { enrichmentProposalAttachments, enrichmentProposals, itemModels } from '../db/schema.js';
 import { requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
 import { HttpError, readRawBody, type AppHono } from '../http/router.js';
+import { validateAttachmentPayloadForKind } from '../storage/attachment-reclassify.js';
 import {
   buildAttachmentResponseHeaders,
-  isVerifiedImageBytes,
-  isVerifiedPdfBytes,
   saveStagedProposalAttachment,
 } from '../storage/attachments.js';
 
@@ -25,6 +24,9 @@ const ALLOWED_STAGED_ATTACHMENT_KINDS = new Set<StagedProposalAttachmentKind>([
   'manual_pdf',
   'datasheet_pdf',
   'photo',
+  'frequency_response_chart',
+  'polar_pattern_chart',
+  'gll_data',
   'wss_speaker',
   'other',
 ]);
@@ -47,7 +49,7 @@ export function registerEnrichmentAttachmentRoutes(app: AppHono): void {
       throw new HttpError(
         400,
         'invalid_input',
-        `Unsupported enrichment attachment kind "${kind}". Allowed: manual_pdf, datasheet_pdf, photo, wss_speaker, other.`,
+        `Unsupported enrichment attachment kind "${kind}". Allowed: manual_pdf, datasheet_pdf, photo, frequency_response_chart, polar_pattern_chart, gll_data, wss_speaker, other.`,
       );
     }
 
@@ -60,20 +62,7 @@ export function registerEnrichmentAttachmentRoutes(app: AppHono): void {
     if (data.byteLength === 0) {
       throw new HttpError(400, 'empty_upload', 'Upload body is empty.');
     }
-    if (kind === 'photo' && !isVerifiedImageBytes(data)) {
-      throw new HttpError(
-        400,
-        'invalid_image_file',
-        'Photo uploads must be a valid JPEG, PNG, WebP, or GIF image.',
-      );
-    }
-    if ((kind === 'manual_pdf' || kind === 'datasheet_pdf') && !isVerifiedPdfBytes(data)) {
-      throw new HttpError(
-        400,
-        'invalid_pdf_file',
-        'PDF uploads must begin with valid %PDF- bytes.',
-      );
-    }
+    validateAttachmentPayloadForKind(kind, data);
 
     let targetProposalId = requestedProposalId;
     if (targetProposalId) {

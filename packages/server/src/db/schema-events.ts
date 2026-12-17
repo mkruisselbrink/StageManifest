@@ -8,6 +8,7 @@
 
 import type {
   ActivityEntityType,
+  AttachmentReclassificationProposal,
   ContainerOverrideAction,
   EventItemSource,
   EventKind,
@@ -306,6 +307,9 @@ export const enrichmentProposals = sqliteTable(
     }).$type<VersionedList<InternalProvision> | null>(),
     proposedWeightGrams: integer('proposed_weight_grams'),
     proposedNotes: text('proposed_notes'),
+    proposedAttachmentReclassifications: text('proposed_attachment_reclassifications_json', {
+      mode: 'json',
+    }).$type<AttachmentReclassificationProposal[] | null>(),
     sourceSummary: text('source_summary').notNull().default(''),
     createdByTokenId: text('created_by_token_id').references(() => apiTokens.id, {
       onDelete: 'set null',
@@ -347,7 +351,7 @@ export const enrichmentProposalAttachments = sqliteTable(
   (t) => [
     check(
       'chk_epa_kind',
-      sql`kind IN ('manual_pdf', 'datasheet_pdf', 'photo', 'wss_speaker', 'other')`,
+      sql`kind IN ('manual_pdf', 'datasheet_pdf', 'photo', 'frequency_response_chart', 'polar_pattern_chart', 'gll_data', 'wss_speaker', 'other')`,
     ),
     check('chk_epa_byte_size', sql`byte_size >= 0`),
     index('idx_epa_proposal').on(t.proposalId),
@@ -414,7 +418,7 @@ export const unitEnrichmentProposalAttachments = sqliteTable(
   (t) => [
     check(
       'chk_uepa_kind',
-      sql`kind IN ('manual_pdf', 'datasheet_pdf', 'photo', 'wss_speaker', 'other')`,
+      sql`kind IN ('manual_pdf', 'datasheet_pdf', 'photo', 'frequency_response_chart', 'polar_pattern_chart', 'gll_data', 'wss_speaker', 'other')`,
     ),
     check('chk_uepa_byte_size', sql`byte_size >= 0`),
     index('idx_uepa_proposal').on(t.proposalId),

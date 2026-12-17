@@ -18,7 +18,20 @@ export type ProposalStatus = 'pending' | 'approved' | 'rejected' | 'superseded';
 
 /** Attachment kinds that external enrichment agents may propose for human approval. */
 export type StagedProposalAttachmentKind =
-  'manual_pdf' | 'datasheet_pdf' | 'photo' | 'wss_speaker' | 'other';
+  | 'manual_pdf'
+  | 'datasheet_pdf'
+  | 'photo'
+  | 'frequency_response_chart'
+  | 'polar_pattern_chart'
+  | 'gll_data'
+  | 'wss_speaker'
+  | 'other';
+
+/** Proposed reclassification of an existing model attachment's `kind`. */
+export interface AttachmentReclassificationProposal {
+  readonly attachmentId: string;
+  readonly proposedKind: StagedProposalAttachmentKind;
+}
 
 /** Content-addressed file attachment staged on an `EnrichmentProposal` pending admin review. */
 export interface StagedProposalAttachment {
@@ -52,6 +65,8 @@ export interface EnrichmentProposal {
   readonly proposedProvidesInternally: VersionedList<InternalProvision> | null;
   readonly proposedWeightGrams: number | null;
   readonly proposedNotes: string | null;
+  readonly proposedAttachmentReclassifications?:
+    readonly AttachmentReclassificationProposal[] | null;
   readonly sourceSummary: string;
   readonly createdByTokenId: string | null;
   readonly status: ProposalStatus;
