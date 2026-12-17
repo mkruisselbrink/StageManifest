@@ -374,12 +374,24 @@ export const BulkEditModelsSchema = z.object({
   applyCategoryDefaultPorts: z.boolean().optional(),
 });
 
+const NullableIsoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be an ISO date (YYYY-MM-DD)')
+  .nullable()
+  .optional();
+
 export const CreateUnitProposalSchema = z.object({
   unitId: NonEmptyString,
   proposedSpecOverrides: z.unknown().optional(),
   proposedSerialNumber: NullableString,
   proposedWeightGramsOverride: NullableNonNegInt,
   proposedNotes: NullableString,
+  proposedPurchaseDate: NullableIsoDate,
+  proposedPurchaseCostCents: NullableNonNegInt,
+  proposedSupplierId: NullableString,
+  proposedSupplierName: NullableString,
+  proposedOrderNumber: NullableString,
+  proposedWarrantyMonths: NullableNonNegInt,
   sourceSummary: z.string().default(''),
 });
 

@@ -31,8 +31,10 @@ import {
   type SpecSchemaKey,
   type StagedProposalAttachment,
   type StagedProposalAttachmentKind,
+  type StagedUnitProposalAttachmentKind,
   type StageEvent,
   type StandTypeRecord,
+  type Supplier,
 } from '@stagemanifest/core';
 
 /** Configuration for connecting to a running StageManifest instance. */
@@ -46,6 +48,7 @@ export interface McpClientConfig {
 export interface CatalogTaxonomyResponse {
   readonly categories: readonly Category[];
   readonly manufacturers: readonly Manufacturer[];
+  readonly suppliers: readonly Supplier[];
   readonly signalTypes: readonly SignalTypeRecord[];
   readonly connectorTypes: readonly ConnectorTypeRecord[];
   readonly standTypes: readonly StandTypeRecord[];
@@ -136,9 +139,10 @@ export class StageManifestBearerClient {
   }
 
   public async getTaxonomy(): Promise<CatalogTaxonomyResponse> {
-    const [cats, mfrs, sigs, conns, stands] = await Promise.all([
+    const [cats, mfrs, sups, sigs, conns, stands] = await Promise.all([
       this.call<{ readonly categories: readonly Category[] }>('GET', '/api/categories'),
       this.call<{ readonly manufacturers: readonly Manufacturer[] }>('GET', '/api/manufacturers'),
+      this.call<{ readonly suppliers: readonly Supplier[] }>('GET', '/api/suppliers'),
       this.call<{ readonly signalTypes: readonly SignalTypeRecord[] }>('GET', '/api/signal-types'),
       this.call<{ readonly connectorTypes: readonly ConnectorTypeRecord[] }>(
         'GET',
@@ -149,6 +153,7 @@ export class StageManifestBearerClient {
     return {
       categories: cats.categories,
       manufacturers: mfrs.manufacturers,
+      suppliers: sups.suppliers,
       signalTypes: sigs.signalTypes,
       connectorTypes: conns.connectorTypes,
       standTypes: stands.standTypes,
@@ -324,29 +329,44 @@ export class StageManifestBearerClient {
     readonly proposedSerialNumber?: string | null;
     readonly proposedWeightGramsOverride?: number | null;
     readonly proposedNotes?: string | null;
+    readonly proposedPurchaseDate?: string | null;
+    readonly proposedPurchaseCostCents?: number | null;
+    readonly proposedSupplierId?: string | null;
+    readonly proposedSupplierName?: string | null;
+    readonly proposedOrderNumber?: string | null;
+    readonly proposedWarrantyMonths?: number | null;
     readonly sourceSummary?: string;
   }): Promise<{ readonly proposal: unknown }> {
     return this.call('POST', '/api/unit-enrichment-proposals', payload);
   }
 
   public async proposeUnitAttachment(
-    proposalId: string,
+    target: string | { readonly proposalId?: string; readonly unitId?: string },
     payload: {
-      readonly kind: StagedProposalAttachmentKind;
+      readonly kind: StagedUnitProposalAttachmentKind;
       readonly filename: string;
       readonly mimeType: string;
       readonly data: Uint8Array;
       readonly sourceUrl?: string;
     },
-  ): Promise<{ readonly stagedAttachment: unknown }> {
+  ): Promise<{ readonly stagedAttachment: unknown; readonly proposalId?: string }> {
     const qs = new URLSearchParams({ kind: payload.kind, filename: payload.filename });
     if (payload.sourceUrl) qs.set('sourceUrl', payload.sourceUrl);
     const headers: Record<string, string> = { 'Content-Type': payload.mimeType };
     if (this.token) headers.Authorization = `Bearer ${this.token}`;
-    const res = await this.fetchImpl(
-      `${this.baseUrl}/api/unit-enrichment-proposals/${encodeURIComponent(proposalId)}/attachments?${qs.toString()}`,
-      { method: 'POST', headers, body: Buffer.from(payload.data) },
-    );
+    const proposalId = typeof target === 'string' ? target : target.proposalId;
+    const unitId = typeof target === 'string' ? undefined : target.unitId;
+    const endpoint = proposalId
+      ? `/api/unit-enrichment-proposals/${encodeURIComponent(proposalId)}/attachments`
+      : unitId
+        ? `/api/units/${encodeURIComponent(unitId)}/proposal-attachments`
+        : null;
+    if (!endpoint) throw new Error('proposeUnitAttachment requires either proposalId or unitId.');
+    const res = await this.fetchImpl(`${this.baseUrl}${endpoint}?${qs.toString()}`, {
+      method: 'POST',
+      headers,
+      body: Buffer.from(payload.data),
+    });
     const text = await res.text();
     const parsed = text ? (JSON.parse(text) as unknown) : {};
     if (!res.ok) {
@@ -355,7 +375,7 @@ export class StageManifestBearerClient {
         `HTTP ${res.status} ${res.statusText}`;
       throw new Error(msg);
     }
-    return parsed as { readonly stagedAttachment: unknown };
+    return parsed as { readonly stagedAttachment: unknown; readonly proposalId?: string };
   }
 
   public proposeBatchEnrichment(payload: {

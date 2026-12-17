@@ -21,6 +21,7 @@ import {
   type StagedProposalAttachment,
   type StagedProposalAttachmentKind,
   type StagedUnitProposalAttachment,
+  type StagedUnitProposalAttachmentKind,
 } from '@stagemanifest/core';
 import { eq, sql } from 'drizzle-orm';
 import type { DatabaseAdapter } from '../db/adapter.js';
@@ -329,7 +330,7 @@ export function saveStagedUnitProposalAttachment(
   input: {
     readonly proposalId: string;
     readonly unitId: string;
-    readonly kind: StagedProposalAttachmentKind;
+    readonly kind: StagedUnitProposalAttachmentKind;
     readonly filename: string;
     readonly data: Buffer;
     readonly sourceUrl?: string | null;

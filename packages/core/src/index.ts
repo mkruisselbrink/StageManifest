@@ -103,6 +103,7 @@ export type {
   StagedProposalAttachment,
   StagedProposalAttachmentKind,
   StagedUnitProposalAttachment,
+  StagedUnitProposalAttachmentKind,
   UnitEnrichmentDiffResult,
   UnitEnrichmentProposal,
   UnitFieldDiff,

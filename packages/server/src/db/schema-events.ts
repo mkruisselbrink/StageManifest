@@ -22,6 +22,7 @@ import type {
   ModelSpecs,
   ProposalStatus,
   StagedProposalAttachmentKind,
+  StagedUnitProposalAttachmentKind,
   UnitBindingMode,
   UnitSpecOverrides,
   VersionedList,
@@ -46,6 +47,7 @@ import {
   categories,
   itemModels,
   manufacturers,
+  suppliers,
   users,
 } from './schema-catalog.js';
 
@@ -374,6 +376,14 @@ export const unitEnrichmentProposals = sqliteTable(
     proposedSerialNumber: text('proposed_serial_number'),
     proposedWeightGramsOverride: integer('proposed_weight_grams_override'),
     proposedNotes: text('proposed_notes'),
+    proposedPurchaseDate: text('proposed_purchase_date'),
+    proposedPurchaseCostCents: integer('proposed_purchase_cost_cents'),
+    proposedSupplierId: text('proposed_supplier_id').references(() => suppliers.id, {
+      onDelete: 'set null',
+    }),
+    proposedSupplierName: text('proposed_supplier_name'),
+    proposedOrderNumber: text('proposed_order_number'),
+    proposedWarrantyMonths: integer('proposed_warranty_months'),
     sourceSummary: text('source_summary').notNull().default(''),
     createdByTokenId: text('created_by_token_id').references(() => apiTokens.id, {
       onDelete: 'set null',
@@ -402,7 +412,7 @@ export const unitEnrichmentProposalAttachments = sqliteTable(
     unitId: text('unit_id')
       .notNull()
       .references(() => assetUnits.id, { onDelete: 'cascade' }),
-    kind: text('kind').$type<StagedProposalAttachmentKind>().notNull(),
+    kind: text('kind').$type<StagedUnitProposalAttachmentKind>().notNull(),
     filename: text('filename').notNull(),
     mimeType: text('mime_type').notNull(),
     byteSize: integer('byte_size').notNull(),
@@ -418,7 +428,7 @@ export const unitEnrichmentProposalAttachments = sqliteTable(
   (t) => [
     check(
       'chk_uepa_kind',
-      sql`kind IN ('manual_pdf', 'datasheet_pdf', 'photo', 'frequency_response_chart', 'polar_pattern_chart', 'gll_data', 'wss_speaker', 'other')`,
+      sql`kind IN ('manual_pdf', 'datasheet_pdf', 'photo', 'frequency_response_chart', 'polar_pattern_chart', 'gll_data', 'wss_speaker', 'receipt', 'other')`,
     ),
     check('chk_uepa_byte_size', sql`byte_size >= 0`),
     index('idx_uepa_proposal').on(t.proposalId),

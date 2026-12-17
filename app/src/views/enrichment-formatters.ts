@@ -48,6 +48,11 @@ export function humanFieldPath(path: string): string {
     weightGramsOverride: 'Weight Override',
     serial: 'Serial Number',
     notes: 'Notes',
+    purchaseDate: 'Purchase Date',
+    purchaseCostCents: 'Purchase Cost',
+    supplierId: 'Supplier',
+    orderNumber: 'Order #',
+    warrantyMonths: 'Warranty',
     defaultReplacementCostCents: 'Default Replacement Cost',
     ports: 'Physical I/O Ports',
     'specs.rfBand': 'RF Band',
@@ -100,8 +105,18 @@ export function formatDiffValue(
   signalLabels: ReadonlyMap<string, string>,
   unitSystem: UnitSystem,
   currency: string,
+  supplierLabels?: ReadonlyMap<string, string>,
 ): string {
   if (val === null || val === undefined) return '—';
+  if (
+    fieldPath === 'supplierId' &&
+    typeof val === 'object' &&
+    val !== null &&
+    'newSupplierName' in val &&
+    typeof (val as { newSupplierName: unknown }).newSupplierName === 'string'
+  ) {
+    return `${(val as { newSupplierName: string }).newSupplierName} (new supplier)`;
+  }
   if (fieldPath === 'ports') {
     const lines = formatPortListLines(val, connectorLabels, signalLabels);
     if (lines !== null) return lines.length === 0 ? '—' : lines.join('; ');
@@ -111,11 +126,17 @@ export function formatDiffValue(
     if (fieldPath === 'weightGrams' || fieldPath === 'weightGramsOverride') {
       return `${formatWeight(val, unitSystem)} (${val} g)`;
     }
-    if (fieldPath === 'defaultReplacementCostCents') return formatCents(val, currency);
+    if (fieldPath === 'defaultReplacementCostCents' || fieldPath === 'purchaseCostCents') {
+      return formatCents(val, currency);
+    }
+    if (fieldPath === 'warrantyMonths') {
+      return `${val} ${val === 1 ? 'month' : 'months'}`;
+    }
     return val.toLocaleString('en-US');
   }
   if (typeof val === 'string') {
     if (!val.trim()) return '—';
+    if (fieldPath === 'supplierId') return supplierLabels?.get(val) ?? val;
     if (fieldPath === 'specs.role' || fieldPath === 'specs.wirelessType') {
       return formatSpecValue(fieldPath.slice('specs.'.length), val);
     }

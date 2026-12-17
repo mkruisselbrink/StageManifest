@@ -13,6 +13,7 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprot
 import type {
   AttachmentReclassificationProposal,
   StagedProposalAttachmentKind,
+  StagedUnitProposalAttachmentKind,
 } from '@stagemanifest/core';
 import { formatAttachmentToolResult, loadAttachmentPayload } from './attachment-loader.js';
 import { loadMcpConfig, StageManifestBearerClient } from './client.js';
@@ -204,7 +205,7 @@ export const STAGE_MANIFEST_MCP_TOOLS = [
   {
     name: 'propose_unit_enrichment',
     description:
-      'Submit a non-destructive unit-level enrichment proposal (specOverrides, serial, weight, notes) for admin approval.',
+      'Submit a non-destructive unit-level enrichment proposal (specOverrides, serial, weight, notes, purchaseDate, purchaseCostCents, supplierId/supplierName, orderNumber, warrantyMonths) for admin approval.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -213,6 +214,15 @@ export const STAGE_MANIFEST_MCP_TOOLS = [
         proposedSerialNumber: { type: 'string' },
         proposedWeightGramsOverride: { type: 'number' },
         proposedNotes: { type: 'string' },
+        proposedPurchaseDate: { type: 'string', description: 'ISO date YYYY-MM-DD' },
+        proposedPurchaseCostCents: { type: 'number', description: 'Integer cents (e.g. 84800)' },
+        proposedSupplierId: { type: 'string', description: 'Existing supplier UUID' },
+        proposedSupplierName: {
+          type: 'string',
+          description: 'Fallback supplier name (matched case-insensitively or created on approval)',
+        },
+        proposedOrderNumber: { type: 'string' },
+        proposedWarrantyMonths: { type: 'number', description: 'Integer months (e.g. 12, 24, 36)' },
         sourceSummary: { type: 'string' },
       },
       required: ['unitId'],
@@ -221,19 +231,45 @@ export const STAGE_MANIFEST_MCP_TOOLS = [
   {
     name: 'propose_unit_attachment',
     description:
-      'Stage a unit label photo, calibration doc, or datasheet on a pending unit enrichment proposal.',
+      'Stage a unit attachment (receipt PDF/image, label photo, calibration doc, datasheet, etc.) on a pending unit enrichment proposal. Pass either proposalId or unitId (auto-attaches to or creates the unit pending proposal).',
     inputSchema: {
       type: 'object',
       properties: {
         proposalId: { type: 'string' },
-        kind: { type: 'string' },
+        unitId: { type: 'string' },
+        kind: {
+          type: 'string',
+          enum: [
+            'receipt',
+            'photo',
+            'manual_pdf',
+            'datasheet_pdf',
+            'frequency_response_chart',
+            'polar_pattern_chart',
+            'gll_data',
+            'wss_speaker',
+            'other',
+          ],
+        },
         filename: { type: 'string' },
         sourceUrl: { type: 'string' },
         filePath: { type: 'string' },
         contentBase64: { type: 'string' },
         mimeType: { type: 'string' },
       },
-      required: ['proposalId', 'kind'],
+      required: ['kind'],
+    },
+  },
+  {
+    name: 'propose_batch_unit_enrichment',
+    description:
+      'Submit up to 50 unit-level enrichment proposals (including purchase metadata, serial, orderNumber, specOverrides) in a single batch for admin review.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        unitProposals: { type: 'array', items: { type: 'object' } },
+      },
+      required: ['unitProposals'],
     },
   },
   {
@@ -381,11 +417,32 @@ export function createStageManifestMcpServer(
               ? args.proposedWeightGramsOverride
               : undefined,
           proposedNotes: typeof args.proposedNotes === 'string' ? args.proposedNotes : undefined,
+          proposedPurchaseDate:
+            typeof args.proposedPurchaseDate === 'string' ? args.proposedPurchaseDate : undefined,
+          proposedPurchaseCostCents:
+            typeof args.proposedPurchaseCostCents === 'number'
+              ? args.proposedPurchaseCostCents
+              : undefined,
+          proposedSupplierId:
+            typeof args.proposedSupplierId === 'string' ? args.proposedSupplierId : undefined,
+          proposedSupplierName:
+            typeof args.proposedSupplierName === 'string' ? args.proposedSupplierName : undefined,
+          proposedOrderNumber:
+            typeof args.proposedOrderNumber === 'string' ? args.proposedOrderNumber : undefined,
+          proposedWarrantyMonths:
+            typeof args.proposedWarrantyMonths === 'number'
+              ? args.proposedWarrantyMonths
+              : undefined,
           sourceSummary: typeof args.sourceSummary === 'string' ? args.sourceSummary : undefined,
         });
         break;
       case 'propose_unit_attachment': {
-        const kind = String(args.kind) as StagedProposalAttachmentKind;
+        const kind = String(args.kind) as StagedUnitProposalAttachmentKind;
+        const proposalId = typeof args.proposalId === 'string' ? args.proposalId : undefined;
+        const unitId = typeof args.unitId === 'string' ? args.unitId : undefined;
+        if (!proposalId && !unitId) {
+          throw new Error('propose_unit_attachment requires either proposalId or unitId.');
+        }
         const loaded = await loadAttachmentPayload({
           kind,
           filename: typeof args.filename === 'string' ? args.filename : undefined,
@@ -395,15 +452,26 @@ export function createStageManifestMcpServer(
           mimeType: typeof args.mimeType === 'string' ? args.mimeType : undefined,
           fetchImpl: options.remoteFetchImpl,
         });
-        result = await client.proposeUnitAttachment(String(args.proposalId), {
-          kind,
-          filename: loaded.filename,
-          mimeType: loaded.mimeType,
-          data: loaded.data,
-          sourceUrl: loaded.sourceUrl,
-        });
+        result = await client.proposeUnitAttachment(
+          { proposalId, unitId },
+          {
+            kind,
+            filename: loaded.filename,
+            mimeType: loaded.mimeType,
+            data: loaded.data,
+            sourceUrl: loaded.sourceUrl,
+          },
+        );
         break;
       }
+      case 'propose_batch_unit_enrichment':
+        result = await client.proposeBatchEnrichment({
+          modelProposals: [],
+          unitProposals: Array.isArray(args.unitProposals)
+            ? (args.unitProposals as Record<string, unknown>[])
+            : [],
+        });
+        break;
       case 'propose_batch_enrichment':
         result = await client.proposeBatchEnrichment({
           modelProposals: Array.isArray(args.modelProposals)

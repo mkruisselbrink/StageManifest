@@ -161,24 +161,25 @@ All read routes require `events:read` (`admin` or `crew`). Patch-authoring mutat
 
 ## AI Enrichment, RF Overview & Valuation
 
-| Method | Path                                                            | Description                                                                                                                       |
-| ------ | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/enrichment/proposals`                                     | List AI enrichment proposals with live 3-way diffs and staged attachments (`admin`).                                              |
-| `POST` | `/api/models/:id/proposals`                                     | Submit an enrichment proposal for a model, superseding prior pending proposals.                                                   |
-| `POST` | `/api/models/:id/proposal-attachments`                          | Stage a model attachment (manual, datasheet, photo, speaker JSON, or other) for review (`catalog:enrich`).                        |
-| `GET`  | `/api/enrichment/attachments/:id/file`                          | Stream a staged enrichment attachment preview inline/download (`admin`).                                                          |
-| `GET`  | `/api/unit-enrichment-proposals`                                | List unit-level AI enrichment proposals with live 3-way diffs and staged unit attachments (`admin`).                              |
-| `POST` | `/api/unit-enrichment-proposals`                                | Submit a unit-level enrichment proposal (`specOverrides`, serial, weight, notes), superseding prior pending (`catalog:enrich`).   |
-| `POST` | `/api/unit-enrichment-proposals/:id/attachments`                | Stage a unit attachment (label photo, calibration doc, etc.) on a pending unit proposal (`catalog:enrich` + `attachments:write`). |
-| `GET`  | `/api/unit-enrichment-proposals/attachments/:attachmentId/file` | Stream a staged unit enrichment attachment preview (`admin`).                                                                     |
-| `POST` | `/api/unit-enrichment-proposals/:id/approve`                    | Selectively approve per-field unit overrides and staged attachments with 3-way stale check (`admin`).                             |
-| `POST` | `/api/unit-enrichment-proposals/:id/reject`                     | Reject a unit enrichment proposal and clean up its staged blobs (`admin`).                                                        |
-| `POST` | `/api/enrichment-proposals/batch`                               | Submit up to 50 model and/or unit enrichment proposals in one batch request (`catalog:enrich`).                                   |
-| `POST` | `/api/enrichment-proposals/batch-review`                        | Batch-approve or batch-reject selected non-stale model/unit proposals, skipping stale ones (`admin`).                             |
-| `POST` | `/api/enrichment/proposals/:id/approve`                         | Approve selected fields & staged attachments with 3-way `baseUpdatedAt` stale check (`admin`).                                    |
-| `POST` | `/api/enrichment/proposals/:id/reject`                          | Reject a pending enrichment proposal and delete its staged attachment blobs (`admin`).                                            |
-| `GET`  | `/api/rf/overview`                                              | Group wireless inventory by `(systemFamily, normalizedBand)` and active events.                                                   |
-| `GET`  | `/api/valuation`                                                | Compute exact integer-cent inventory and optional per-event valuation (`admin`).                                                  |
+| Method | Path                                                            | Description                                                                                                                                               |
+| ------ | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/enrichment/proposals`                                     | List AI enrichment proposals with live 3-way diffs and staged attachments (`admin`).                                                                      |
+| `POST` | `/api/models/:id/proposals`                                     | Submit an enrichment proposal for a model, superseding prior pending proposals.                                                                           |
+| `POST` | `/api/models/:id/proposal-attachments`                          | Stage a model attachment (manual, datasheet, photo, speaker JSON, or other) for review (`catalog:enrich`).                                                |
+| `GET`  | `/api/enrichment/attachments/:id/file`                          | Stream a staged enrichment attachment preview inline/download (`admin`).                                                                                  |
+| `GET`  | `/api/unit-enrichment-proposals`                                | List unit-level AI enrichment proposals with live 3-way diffs and staged unit attachments (`admin`).                                                      |
+| `POST` | `/api/unit-enrichment-proposals`                                | Submit a unit-level enrichment proposal (`specOverrides`, serial, weight, purchase metadata, notes), superseding prior pending (`catalog:enrich`).        |
+| `POST` | `/api/unit-enrichment-proposals/:id/attachments`                | Stage a unit attachment (label photo, receipt/invoice, calibration doc, etc.) on a pending unit proposal (`catalog:enrich` + `attachments:write`).        |
+| `POST` | `/api/units/:id/proposal-attachments`                           | Stage a unit attachment (including `receipt`) directly by `unitId`, attaching to or creating a pending proposal (`catalog:enrich` + `attachments:write`). |
+| `GET`  | `/api/unit-enrichment-proposals/attachments/:attachmentId/file` | Stream a staged unit enrichment attachment preview (`admin`).                                                                                             |
+| `POST` | `/api/unit-enrichment-proposals/:id/approve`                    | Selectively approve per-field unit overrides and staged attachments with 3-way stale check (`admin`).                                                     |
+| `POST` | `/api/unit-enrichment-proposals/:id/reject`                     | Reject a unit enrichment proposal and clean up its staged blobs (`admin`).                                                                                |
+| `POST` | `/api/enrichment-proposals/batch`                               | Submit up to 50 model and/or unit enrichment proposals in one batch request (`catalog:enrich`).                                                           |
+| `POST` | `/api/enrichment-proposals/batch-review`                        | Batch-approve or batch-reject selected non-stale model/unit proposals, skipping stale ones (`admin`).                                                     |
+| `POST` | `/api/enrichment/proposals/:id/approve`                         | Approve selected fields & staged attachments with 3-way `baseUpdatedAt` stale check (`admin`).                                                            |
+| `POST` | `/api/enrichment/proposals/:id/reject`                          | Reject a pending enrichment proposal and delete its staged attachment blobs (`admin`).                                                                    |
+| `GET`  | `/api/rf/overview`                                              | Group wireless inventory by `(systemFamily, normalizedBand)` and active events.                                                                           |
+| `GET`  | `/api/valuation`                                                | Compute exact integer-cent inventory and optional per-event valuation (`admin`).                                                                          |
 
 ## Shareable & Revocable Read-Only Links
 

@@ -16,10 +16,9 @@ import {
   createId,
   type Attachment,
   type ProposalStatus,
-  type StagedProposalAttachmentKind,
   type StagedUnitProposalAttachment,
+  type StagedUnitProposalAttachmentKind,
   type UnitEnrichmentProposal,
-  type UnitSpecOverrides,
 } from '@stagemanifest/core';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import {
@@ -39,8 +38,13 @@ import {
   promoteStagedUnitProposalAttachment,
   saveStagedUnitProposalAttachment,
 } from '../storage/attachments.js';
+import {
+  normalizeProposedSpecOverrides,
+  resolveOrCreateSupplierOnApprove,
+  resolveProposedSupplierOnSubmit,
+} from './unit-enrichment-helpers.js';
 
-const ALLOWED_KINDS = new Set<StagedProposalAttachmentKind>([
+const ALLOWED_KINDS = new Set<StagedUnitProposalAttachmentKind>([
   'manual_pdf',
   'datasheet_pdf',
   'photo',
@@ -48,21 +52,9 @@ const ALLOWED_KINDS = new Set<StagedProposalAttachmentKind>([
   'polar_pattern_chart',
   'gll_data',
   'wss_speaker',
+  'receipt',
   'other',
 ]);
-
-/** Normalizes raw `proposedSpecOverrides` JSON into a valid versioned `UnitSpecOverrides`. */
-export function normalizeProposedSpecOverrides(raw: unknown): UnitSpecOverrides {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return { schemaVersion: 1, custom: {} };
-  }
-  const obj = raw as Record<string, unknown>;
-  const custom =
-    obj.custom && typeof obj.custom === 'object' && !Array.isArray(obj.custom)
-      ? (obj.custom as Record<string, unknown>)
-      : {};
-  return { ...obj, schemaVersion: 1, custom } as UnitSpecOverrides;
-}
 
 function normalizeUnitProposal(
   row: typeof unitEnrichmentProposals.$inferSelect,
@@ -151,6 +143,11 @@ export function registerUnitEnrichmentRoutes(app: AppHono): void {
 
     const now = new Date().toISOString();
     const id = createId();
+    const resolvedSup = resolveProposedSupplierOnSubmit(
+      db.orm,
+      body.proposedSupplierId,
+      body.proposedSupplierName,
+    );
     const created = db.transaction(() => {
       db.orm
         .update(unitEnrichmentProposals)
@@ -176,6 +173,12 @@ export function registerUnitEnrichmentRoutes(app: AppHono): void {
           proposedSerialNumber: body.proposedSerialNumber ?? null,
           proposedWeightGramsOverride: body.proposedWeightGramsOverride ?? null,
           proposedNotes: body.proposedNotes ?? null,
+          proposedPurchaseDate: body.proposedPurchaseDate ?? null,
+          proposedPurchaseCostCents: body.proposedPurchaseCostCents ?? null,
+          proposedSupplierId: resolvedSup.supplierId,
+          proposedSupplierName: resolvedSup.supplierName,
+          proposedOrderNumber: body.proposedOrderNumber ?? null,
+          proposedWarrantyMonths: body.proposedWarrantyMonths ?? null,
           sourceSummary: body.sourceSummary,
           createdByTokenId: principal.tokenId,
           status: 'pending',
@@ -187,6 +190,78 @@ export function registerUnitEnrichmentRoutes(app: AppHono): void {
     });
 
     return c.json({ proposal: created }, 201);
+  });
+
+  app.post('/api/units/:id/proposal-attachments', async (c) => {
+    const principal = requireAuth(c, 'catalog:enrich_propose');
+    const db = c.get('db');
+    const config = c.get('config');
+    const unit = db.orm
+      .select()
+      .from(assetUnits)
+      .where(eq(assetUnits.id, c.req.param('id')))
+      .get();
+    if (!unit) throw new HttpError(404, 'not_found', 'Unit not found.');
+
+    const kind = (c.req.query('kind') ?? 'other') as StagedUnitProposalAttachmentKind;
+    if (!ALLOWED_KINDS.has(kind)) {
+      throw new HttpError(400, 'invalid_input', `Unsupported attachment kind "${kind}".`);
+    }
+    const filename = c.req.query('filename') ?? 'upload.bin';
+    const sourceUrl = c.req.query('sourceUrl') ?? null;
+    const data = await readRawBody(c, config.maxUploadBytes);
+    if (data.byteLength === 0) throw new HttpError(400, 'empty_upload', 'Upload body is empty.');
+    validateAttachmentPayloadForKind(kind, data);
+
+    let proposal = db.orm
+      .select()
+      .from(unitEnrichmentProposals)
+      .where(
+        and(
+          eq(unitEnrichmentProposals.unitId, unit.id),
+          eq(unitEnrichmentProposals.status, 'pending'),
+        ),
+      )
+      .orderBy(desc(unitEnrichmentProposals.createdAt))
+      .get();
+
+    if (!proposal) {
+      const now = new Date().toISOString();
+      proposal = db.orm
+        .insert(unitEnrichmentProposals)
+        .values({
+          id: createId(),
+          unitId: unit.id,
+          baseUpdatedAt: unit.updatedAt,
+          proposedSpecOverrides: null,
+          proposedSerialNumber: null,
+          proposedWeightGramsOverride: null,
+          proposedNotes: null,
+          proposedPurchaseDate: null,
+          proposedPurchaseCostCents: null,
+          proposedSupplierId: null,
+          proposedSupplierName: null,
+          proposedOrderNumber: null,
+          proposedWarrantyMonths: null,
+          sourceSummary: sourceUrl ?? filename,
+          createdByTokenId: principal.tokenId,
+          status: 'pending',
+          createdAt: now,
+          reviewedAt: null,
+        })
+        .returning()
+        .get()!;
+    }
+
+    const staged = saveStagedUnitProposalAttachment(db, config.uploadsDir, {
+      proposalId: proposal.id,
+      unitId: unit.id,
+      kind,
+      filename,
+      data: Buffer.from(data),
+      sourceUrl,
+    });
+    return c.json({ stagedAttachment: staged, proposalId: proposal.id }, 201);
   });
 
   app.post('/api/unit-enrichment-proposals/:id/attachments', async (c) => {
@@ -203,7 +278,7 @@ export function registerUnitEnrichmentRoutes(app: AppHono): void {
       throw new HttpError(409, 'not_pending', `Proposal is already "${proposal.status}".`);
     }
 
-    const kind = (c.req.query('kind') ?? 'other') as StagedProposalAttachmentKind;
+    const kind = (c.req.query('kind') ?? 'other') as StagedUnitProposalAttachmentKind;
     if (!ALLOWED_KINDS.has(kind)) {
       throw new HttpError(400, 'invalid_input', `Unsupported attachment kind "${kind}".`);
     }
@@ -276,16 +351,28 @@ export function registerUnitEnrichmentRoutes(app: AppHono): void {
       );
     }
     const now = new Date().toISOString();
-    const updatedUnit = applyApprovedUnitEnrichment(unit, proposal, approvedFields, now);
 
-    const { promotedAttachments, rejectedShas } = db.transaction(() => {
+    const { updatedUnit, promotedAttachments, rejectedShas } = db.transaction(() => {
+      const resolvedSupId = resolveOrCreateSupplierOnApprove(db.orm, proposal, approvedFields, now);
+      const nextUnit = applyApprovedUnitEnrichment(
+        unit,
+        proposal,
+        approvedFields,
+        now,
+        resolvedSupId,
+      );
       db.orm
         .update(assetUnits)
         .set({
-          serial: updatedUnit.serial,
-          weightGramsOverride: updatedUnit.weightGramsOverride,
-          notes: updatedUnit.notes,
-          specOverrides: updatedUnit.specOverrides,
+          serial: nextUnit.serial,
+          weightGramsOverride: nextUnit.weightGramsOverride,
+          notes: nextUnit.notes,
+          purchaseDate: nextUnit.purchaseDate,
+          purchaseCostCents: nextUnit.purchaseCostCents,
+          supplierId: nextUnit.supplierId,
+          orderNumber: nextUnit.orderNumber,
+          warrantyMonths: nextUnit.warrantyMonths,
+          specOverrides: nextUnit.specOverrides,
           updatedAt: now,
         })
         .where(eq(assetUnits.id, unit.id))
@@ -325,7 +412,7 @@ export function registerUnitEnrichmentRoutes(app: AppHono): void {
         nowIso: now,
       });
 
-      return { promotedAttachments: promoted, rejectedShas: discarded };
+      return { updatedUnit: nextUnit, promotedAttachments: promoted, rejectedShas: discarded };
     });
 
     if (rejectedShas.length > 0) cleanupUnreferencedBlobs(db, config.uploadsDir, rejectedShas);

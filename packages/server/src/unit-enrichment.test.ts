@@ -228,4 +228,102 @@ describe('Unit-Level & Batch AI Enrichment', () => {
     );
     expect(rejRes.status).toBe(204);
   });
+
+  it('supports unit purchase metadata, new supplier creation on approval, and unitId receipt staging', async () => {
+    const { handle, adminHeaders, crewHeaders } = await setupServer();
+    const cat = (
+      await dispatch(handle, 'POST', '/api/categories', {
+        headers: adminHeaders,
+        json: { name: 'Microphones', defaultTrackingMode: 'serialized' },
+      })
+    ).json<{ category: { id: string } }>().category;
+    const model = (
+      await dispatch(handle, 'POST', '/api/models', {
+        headers: adminHeaders,
+        json: { name: 'Shure SM58', categoryId: cat.id, trackingMode: 'serialized' },
+      })
+    ).json<{ model: { id: string } }>().model;
+    const unit = (
+      await dispatch(handle, 'POST', '/api/units', {
+        headers: adminHeaders,
+        json: { modelId: model.id, assetTag: '00201', serial: 'SN-201' },
+      })
+    ).json<{ unit: { id: string } }>().unit;
+
+    // 1. Propose purchase metadata with a new supplier name (must NOT create supplier yet!)
+    const propRes = await dispatch(handle, 'POST', '/api/unit-enrichment-proposals', {
+      headers: adminHeaders,
+      json: {
+        unitId: unit.id,
+        proposedPurchaseDate: '2025-11-15',
+        proposedPurchaseCostCents: 9900,
+        proposedSupplierName: 'Sweetwater',
+        proposedOrderNumber: 'SW-88412',
+        proposedWarrantyMonths: 24,
+        sourceSummary: 'Sweetwater invoice #SW-88412 (Gmail)',
+      },
+    });
+    expect(propRes.status).toBe(201);
+    const propId = propRes.json<{ proposal: { id: string } }>().proposal.id;
+
+    // Supplier should NOT exist yet before approval
+    const supsBefore = (
+      await dispatch(handle, 'GET', '/api/suppliers', { headers: adminHeaders })
+    ).json<{ suppliers: Array<{ name: string }> }>().suppliers;
+    expect(supsBefore.some((s) => s.name === 'Sweetwater')).toBe(false);
+
+    // 2. Stage a receipt PDF using the unitId endpoint (auto-attaches to open pending proposal)
+    const pdfBytes = Buffer.from('%PDF-1.7\n1 0 obj <<>> endobj\n%%EOF\n');
+    const receiptRes = await dispatch(
+      handle,
+      'POST',
+      `/api/units/${unit.id}/proposal-attachments?kind=receipt&filename=sw-88412.pdf`,
+      {
+        headers: { ...adminHeaders, 'Content-Type': 'application/pdf' },
+        body: pdfBytes,
+      },
+    );
+    expect(receiptRes.status).toBe(201);
+    const receiptJson = receiptRes.json<{
+      proposalId: string;
+      stagedAttachment: { id: string; kind: string };
+    }>();
+    expect(receiptJson.proposalId).toBe(propId);
+    expect(receiptJson.stagedAttachment.kind).toBe('receipt');
+
+    // 3. Approve proposal -> creates supplier, applies purchase fields, promotes receipt
+    const appRes = await dispatch(
+      handle,
+      'POST',
+      `/api/unit-enrichment-proposals/${propId}/approve`,
+      { headers: adminHeaders, json: {} },
+    );
+    expect(appRes.status).toBe(200);
+    const appJson = appRes.json<{
+      unit: {
+        purchaseDate: string | null;
+        purchaseCostCents: number | null;
+        supplierId: string | null;
+        orderNumber: string | null;
+        warrantyMonths: number | null;
+      };
+      attachments: Array<{ id: string; kind: string }>;
+    }>();
+    expect(appJson.unit.purchaseDate).toBe('2025-11-15');
+    expect(appJson.unit.purchaseCostCents).toBe(9900);
+    expect(appJson.unit.supplierId).toBeTruthy();
+    expect(appJson.unit.orderNumber).toBe('SW-88412');
+    expect(appJson.unit.warrantyMonths).toBe(24);
+    expect(appJson.attachments).toHaveLength(1);
+    expect(appJson.attachments[0]?.kind).toBe('receipt');
+
+    // Promoted receipt enforces admin-only RBAC on /file (crew gets 403)
+    const crewReceipt = await dispatch(
+      handle,
+      'GET',
+      `/api/attachments/${appJson.attachments[0]!.id}/file`,
+      { headers: crewHeaders },
+    );
+    expect(crewReceipt.status).toBe(403);
+  });
 });

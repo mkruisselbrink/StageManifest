@@ -10,7 +10,7 @@ import { createStageManifestMcpServer, STAGE_MANIFEST_MCP_TOOLS } from './mcp-se
 import { runSmCli } from './sm-cli.js';
 
 describe('@stagemanifest/mcp', () => {
-  it('registers all 15 core StageManifest MCP tools including attachment retrieval, patch sheets, taxonomy, unit & batch enrichment, and attachment upload', () => {
+  it('registers all 16 core StageManifest MCP tools including attachment retrieval, patch sheets, taxonomy, unit & batch enrichment, and attachment upload', () => {
     const names = STAGE_MANIFEST_MCP_TOOLS.map((t) => t.name);
     expect(names).toEqual([
       'search_models',
@@ -27,6 +27,7 @@ describe('@stagemanifest/mcp', () => {
       'get_unit',
       'propose_unit_enrichment',
       'propose_unit_attachment',
+      'propose_batch_unit_enrichment',
       'propose_batch_enrichment',
     ]);
     const client = new StageManifestBearerClient({
@@ -285,5 +286,53 @@ describe('@stagemanifest/mcp', () => {
       true,
     );
     expect((gllResult.content[0] as { text: string }).text).toContain('contentBase64');
+  });
+
+  it('exposes suppliers in getTaxonomy and supports unitId receipt staging in proposeUnitAttachment', async () => {
+    const calls: string[] = [];
+    const client = new StageManifestBearerClient({
+      baseUrl: 'http://127.0.0.1:8080',
+      token: 'smt_enrich',
+      fetchImpl: async (url, init) => {
+        const u = String(url);
+        calls.push(`${init?.method ?? 'GET'} ${u}`);
+        const json = (b: unknown) =>
+          new Response(JSON.stringify(b), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        if (u.endsWith('/api/categories')) return json({ categories: [] });
+        if (u.endsWith('/api/manufacturers')) return json({ manufacturers: [] });
+        if (u.endsWith('/api/suppliers')) {
+          return json({ suppliers: [{ id: 'sup-1', name: 'Sweetwater' }] });
+        }
+        if (u.endsWith('/api/signal-types')) return json({ signalTypes: [] });
+        if (u.endsWith('/api/connector-types')) return json({ connectorTypes: [] });
+        if (u.endsWith('/api/stand-types')) return json({ standTypes: [] });
+        if (u.includes('/api/units/u-1/proposal-attachments')) {
+          return json({ proposalId: 'p-1', stagedAttachment: { id: 'sa-1', kind: 'receipt' } });
+        }
+        return json({});
+      },
+    });
+
+    const tax = await client.getTaxonomy();
+    expect(tax.suppliers).toEqual([{ id: 'sup-1', name: 'Sweetwater' }]);
+
+    const staged = await client.proposeUnitAttachment(
+      { unitId: 'u-1' },
+      {
+        kind: 'receipt',
+        filename: 'invoice.pdf',
+        mimeType: 'application/pdf',
+        data: new TextEncoder().encode('%PDF-1.7\n%%EOF\n'),
+      },
+    );
+    expect(staged.proposalId).toBe('p-1');
+    expect(
+      calls.some((c) =>
+        c.includes('POST http://127.0.0.1:8080/api/units/u-1/proposal-attachments?kind=receipt'),
+      ),
+    ).toBe(true);
   });
 });

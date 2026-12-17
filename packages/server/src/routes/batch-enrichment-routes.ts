@@ -46,7 +46,11 @@ import {
   promoteStagedProposalAttachment,
   promoteStagedUnitProposalAttachment,
 } from '../storage/attachments.js';
-import { normalizeProposedSpecOverrides } from './unit-enrichment-routes.js';
+import {
+  normalizeProposedSpecOverrides,
+  resolveOrCreateSupplierOnApprove,
+  resolveProposedSupplierOnSubmit,
+} from './unit-enrichment-helpers.js';
 
 function normSpecs(raw: unknown): ModelSpecs {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -181,6 +185,11 @@ export function registerBatchEnrichmentRoutes(app: AppHono): void {
             ),
           )
           .run();
+        const resolvedSup = resolveProposedSupplierOnSubmit(
+          db.orm,
+          up.proposedSupplierId,
+          up.proposedSupplierName,
+        );
         const id = createId();
         db.orm
           .insert(unitEnrichmentProposals)
@@ -195,6 +204,12 @@ export function registerBatchEnrichmentRoutes(app: AppHono): void {
             proposedSerialNumber: up.proposedSerialNumber ?? null,
             proposedWeightGramsOverride: up.proposedWeightGramsOverride ?? null,
             proposedNotes: up.proposedNotes ?? null,
+            proposedPurchaseDate: up.proposedPurchaseDate ?? null,
+            proposedPurchaseCostCents: up.proposedPurchaseCostCents ?? null,
+            proposedSupplierId: resolvedSup.supplierId,
+            proposedSupplierName: resolvedSup.supplierName,
+            proposedOrderNumber: up.proposedOrderNumber ?? null,
+            proposedWarrantyMonths: up.proposedWarrantyMonths ?? null,
             sourceSummary: up.sourceSummary,
             createdByTokenId: principal.tokenId,
             status: 'pending',
@@ -406,13 +421,30 @@ export function registerBatchEnrichmentRoutes(app: AppHono): void {
             body.selectedAttachmentIdsByProposalId?.[proposal.id] ?? staged.map((s) => s.id),
           );
           if (selectedUnitFields.size === 0 && approvedUnitAttIds.size === 0) continue;
-          const updated = applyApprovedUnitEnrichment(unit, proposal, selectedUnitFields, now);
+          const resolvedSupId = resolveOrCreateSupplierOnApprove(
+            db.orm,
+            proposal,
+            selectedUnitFields,
+            now,
+          );
+          const updated = applyApprovedUnitEnrichment(
+            unit,
+            proposal,
+            selectedUnitFields,
+            now,
+            resolvedSupId,
+          );
           db.orm
             .update(assetUnits)
             .set({
               serial: updated.serial,
               weightGramsOverride: updated.weightGramsOverride,
               notes: updated.notes,
+              purchaseDate: updated.purchaseDate,
+              purchaseCostCents: updated.purchaseCostCents,
+              supplierId: updated.supplierId,
+              orderNumber: updated.orderNumber,
+              warrantyMonths: updated.warrantyMonths,
               specOverrides: updated.specOverrides,
               updatedAt: now,
             })

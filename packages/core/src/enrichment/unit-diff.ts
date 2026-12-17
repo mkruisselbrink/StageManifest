@@ -60,6 +60,61 @@ export function computeUnitEnrichmentDiff(
     });
   }
 
+  if (
+    proposal.proposedPurchaseDate != null &&
+    proposal.proposedPurchaseDate !== unit.purchaseDate
+  ) {
+    changes.push({
+      fieldPath: 'purchaseDate',
+      currentValue: unit.purchaseDate,
+      proposedValue: proposal.proposedPurchaseDate,
+    });
+  }
+
+  if (
+    proposal.proposedPurchaseCostCents != null &&
+    proposal.proposedPurchaseCostCents !== unit.purchaseCostCents
+  ) {
+    changes.push({
+      fieldPath: 'purchaseCostCents',
+      currentValue: unit.purchaseCostCents,
+      proposedValue: proposal.proposedPurchaseCostCents,
+    });
+  }
+
+  if (proposal.proposedSupplierId != null && proposal.proposedSupplierId !== unit.supplierId) {
+    changes.push({
+      fieldPath: 'supplierId',
+      currentValue: unit.supplierId,
+      proposedValue: proposal.proposedSupplierId,
+    });
+  } else if (proposal.proposedSupplierId == null && proposal.proposedSupplierName != null) {
+    changes.push({
+      fieldPath: 'supplierId',
+      currentValue: unit.supplierId,
+      proposedValue: { newSupplierName: proposal.proposedSupplierName },
+    });
+  }
+
+  if (proposal.proposedOrderNumber != null && proposal.proposedOrderNumber !== unit.orderNumber) {
+    changes.push({
+      fieldPath: 'orderNumber',
+      currentValue: unit.orderNumber,
+      proposedValue: proposal.proposedOrderNumber,
+    });
+  }
+
+  if (
+    proposal.proposedWarrantyMonths != null &&
+    proposal.proposedWarrantyMonths !== unit.warrantyMonths
+  ) {
+    changes.push({
+      fieldPath: 'warrantyMonths',
+      currentValue: unit.warrantyMonths,
+      proposedValue: proposal.proposedWarrantyMonths,
+    });
+  }
+
   if (proposal.proposedSpecOverrides !== null) {
     const curOverrides = (unit.specOverrides ?? {
       schemaVersion: JSON_SCHEMA_VERSION,
@@ -114,10 +169,16 @@ export function applyApprovedUnitEnrichment(
   proposal: UnitEnrichmentProposal,
   approvedFieldPaths: ReadonlySet<string>,
   nowIso: string,
+  resolvedSupplierId?: string | null,
 ): AssetUnit {
   let serial = unit.serial;
   let weightGramsOverride = unit.weightGramsOverride;
   let notes = unit.notes;
+  let purchaseDate = unit.purchaseDate;
+  let purchaseCostCents = unit.purchaseCostCents;
+  let supplierId = unit.supplierId;
+  let orderNumber = unit.orderNumber;
+  let warrantyMonths = unit.warrantyMonths;
 
   const nextOverrides: Record<string, unknown> = {
     ...(unit.specOverrides as unknown as Record<string, unknown>),
@@ -138,6 +199,22 @@ export function applyApprovedUnitEnrichment(
   }
   if (approvedFieldPaths.has('notes') && proposal.proposedNotes !== null) {
     notes = proposal.proposedNotes;
+  }
+  if (approvedFieldPaths.has('purchaseDate') && proposal.proposedPurchaseDate != null) {
+    purchaseDate = proposal.proposedPurchaseDate;
+  }
+  if (approvedFieldPaths.has('purchaseCostCents') && proposal.proposedPurchaseCostCents != null) {
+    purchaseCostCents = proposal.proposedPurchaseCostCents;
+  }
+  if (approvedFieldPaths.has('supplierId')) {
+    const nextSup = resolvedSupplierId ?? proposal.proposedSupplierId ?? null;
+    if (nextSup !== null) supplierId = nextSup;
+  }
+  if (approvedFieldPaths.has('orderNumber') && proposal.proposedOrderNumber != null) {
+    orderNumber = proposal.proposedOrderNumber;
+  }
+  if (approvedFieldPaths.has('warrantyMonths') && proposal.proposedWarrantyMonths != null) {
+    warrantyMonths = proposal.proposedWarrantyMonths;
   }
 
   if (proposal.proposedSpecOverrides !== null) {
@@ -162,6 +239,11 @@ export function applyApprovedUnitEnrichment(
     serial,
     weightGramsOverride,
     notes,
+    purchaseDate,
+    purchaseCostCents,
+    supplierId,
+    orderNumber,
+    warrantyMonths,
     specOverrides: nextOverrides as unknown as UnitSpecOverrides,
     updatedAt: nowIso,
   };

@@ -90,12 +90,15 @@ export interface EnrichmentDiffResult {
   readonly changes: readonly EnrichmentFieldDiff[];
 }
 
+/** Attachment kinds permitted for staged unit enrichment proposals (includes admin-gated `receipt`). */
+export type StagedUnitProposalAttachmentKind = StagedProposalAttachmentKind | 'receipt';
+
 /** Content-addressed file attachment staged on a `UnitEnrichmentProposal` pending admin review. */
 export interface StagedUnitProposalAttachment {
   readonly id: string;
   readonly proposalId: string;
   readonly unitId: string;
-  readonly kind: StagedProposalAttachmentKind;
+  readonly kind: StagedUnitProposalAttachmentKind;
   readonly filename: string;
   readonly mimeType: string;
   readonly byteSize: number;
@@ -115,6 +118,12 @@ export interface UnitEnrichmentProposal {
   readonly proposedSerialNumber: string | null;
   readonly proposedWeightGramsOverride: number | null;
   readonly proposedNotes: string | null;
+  readonly proposedPurchaseDate?: string | null;
+  readonly proposedPurchaseCostCents?: number | null;
+  readonly proposedSupplierId?: string | null;
+  readonly proposedSupplierName?: string | null;
+  readonly proposedOrderNumber?: string | null;
+  readonly proposedWarrantyMonths?: number | null;
   readonly sourceSummary: string;
   readonly createdByTokenId: string | null;
   readonly status: ProposalStatus;
