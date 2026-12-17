@@ -118,7 +118,7 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
       routes: '`/models/:id`, `/enrichment`',
       steps: [
         '**Non-Blocking Spec & Port Hygiene Warnings (`/models/:id`):** Open a migrated microphone model (`MKE 2 Gold (Legacy Import)`) carrying a stale non-schema key (`monoInputs`) and a `Lavalier` vs. `xlr-3m` default-port mismatch; confirm the **Spec & Port Hygiene Warnings (2)** banner renders with one-click **Move unknown keys to Custom** and **Remove stale keys** actions, and verify **Power & Physical Traits** (`Power Draw (W): 2`) alongside the typed `Structured AV Specs` card. Clicking **Move unknown keys to Custom** clears the `monoInputs` warning live.',
-        '**Metadata Cleanup & Key Deletion Enrichment (`/enrichment`):** Review a staged model cleanup proposal renaming the model (`Sennheiser MKE 2 Gold Lavalier`), populating `Model / Part Number` (`MKE 2-EW Gold`), updating typed acoustic fields (`Freq Min`/`Freq Max`, `Mic Type`, `Pickup Pattern`), swapping the port to `LEMO 3-pin Plug (Male)`, and proposing explicit deletion (`Remove key` red-strikethrough badge) of `specs.custom.monoInputs`; click **Approve All** to apply atomically.',
+        '**Metadata Cleanup, Key Deletion & Attachment Reclassification (`/enrichment`):** Review a staged model cleanup proposal renaming the model (`Sennheiser MKE 2 Gold Lavalier`), populating `Model / Part Number` (`MKE 2-EW Gold`), updating typed acoustic fields (`Freq Min`/`Freq Max`, `Mic Type`, `Pickup Pattern`), swapping the port to `LEMO 3-pin Plug (Male)`, proposing explicit deletion (`Remove key` red-strikethrough badge) of `specs.custom.monoInputs`, and proposing an attachment reclassification (`mke2-polar-plot.png`: `Photo → Polar Pattern` with inline thumbnail); click **Approve All** to apply atomically.',
       ],
       shots: [
         {
@@ -424,7 +424,41 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
     await snapFull('cuj20-typed-specs-edit');
     await page.getByRole('button', { name: 'Cancel' }).click();
 
-    // Refresh updated_at and stage a metadata cleanup + null spec-key deletion enrichment proposal
+    // Upload a misclassified polar plot PNG as `photo` on mod-cuj20-lav so the cleanup proposal can reclassify it
+    const lavPolarPng = Buffer.from(
+      await page.evaluate(() => {
+        const c = document.createElement('canvas');
+        c.width = 240;
+        c.height = 240;
+        const g = c.getContext('2d')!;
+        g.fillStyle = '#ffffff';
+        g.fillRect(0, 0, 240, 240);
+        g.strokeStyle = '#cbd5e1';
+        g.beginPath();
+        g.arc(120, 120, 90, 0, Math.PI * 2);
+        g.stroke();
+        g.strokeStyle = '#0f766e';
+        g.lineWidth = 4;
+        g.beginPath();
+        g.arc(120, 120, 72, 0, Math.PI * 2);
+        g.stroke();
+        return c.toDataURL('image/png').split(',')[1]!;
+      }),
+      'base64',
+    );
+    await page.getByRole('tab', { name: /Files & Acoustics/ }).click();
+    await page.getByLabel('Attachment kind').selectOption('photo');
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'mke2-polar-plot.png',
+      mimeType: 'image/png',
+      buffer: lavPolarPng,
+    });
+    await page.getByText('mke2-polar-plot.png', { exact: true }).waitFor();
+    const misclassifiedAtt = db.get<{ id: string }>(
+      "SELECT id FROM attachments WHERE entity_id = 'mod-cuj20-lav' AND filename = 'mke2-polar-plot.png' LIMIT 1",
+    );
+
+    // Refresh updated_at and stage a metadata cleanup + null spec-key deletion + attachment reclassification proposal
     const freshMod = db.get<{ updated_at: string }>(
       "SELECT updated_at FROM item_models WHERE id = 'mod-cuj20-lav'",
     );
@@ -432,23 +466,37 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
       `INSERT OR IGNORE INTO enrichment_proposals
         (id, model_id, base_updated_at, proposed_name, proposed_model_number, proposed_manufacturer_id, proposed_category_id,
          proposed_specs_json, proposed_ports_json, proposed_requirements_json, proposed_provides_json, proposed_provides_internally_json,
-         proposed_weight_grams, proposed_notes, source_summary, created_by_token_id, status, created_at, reviewed_at)
+         proposed_weight_grams, proposed_notes, proposed_attachment_reclassifications_json, source_summary, created_by_token_id, status, created_at, reviewed_at)
        VALUES
         ('prop-cuj20-cleanup', 'mod-cuj20-lav', ?, 'Sennheiser MKE 2 Gold Lavalier', 'MKE 2-EW Gold', NULL, NULL,
          '{"schemaVersion":1,"micType":"Electret","pickupPatterns":["Omni"],"freqMinHz":20,"freqMaxHz":20000,"custom":{"monoInputs":null}}',
          '{"schemaVersion":1,"items":[{"direction":"out","connector":"lemo-3-m","signal":"audio-analog-mic-line","count":1,"label":"Mic Out"}]}',
-         NULL, NULL, NULL, NULL, NULL, 'Automated catalog hygiene & datasheet pass', NULL, 'pending', ?, NULL)`,
+         NULL, NULL, NULL, NULL, NULL, ?, 'Automated catalog hygiene, visual chart audit & datasheet pass', NULL, 'pending', ?, NULL)`,
       freshMod?.updated_at ?? now20,
+      misclassifiedAtt
+        ? JSON.stringify([
+            { attachmentId: misclassifiedAtt.id, proposedKind: 'polar_pattern_chart' },
+          ])
+        : null,
       now20,
     );
 
     await page.goto(`${baseUrl}/enrichment`);
     await expect(page.getByText('Sennheiser MKE 2 Gold Lavalier')).toBeVisible();
     await expect(page.getByText('Remove key')).toBeVisible();
+    await expect(page.getByText('Proposed Attachment Reclassifications (1)')).toBeVisible();
+    await expect(page.getByText('mke2-polar-plot.png')).toBeVisible();
     await snapFull('cuj20-enrichment-cleanup');
 
     await page.getByRole('button', { name: 'Approve All' }).first().click();
     await expect(page.getByText('Sennheiser MKE 2 Gold Lavalier')).toHaveCount(0);
+    if (misclassifiedAtt) {
+      const updatedKind = db.get<{ kind: string }>(
+        'SELECT kind FROM attachments WHERE id = ?',
+        misclassifiedAtt.id,
+      )?.kind;
+      expect(updatedKind).toBe('polar_pattern_chart');
+    }
   }
 
   // --- CUJ-21: Numeric RF MHz Overlap Detection & Empty Bulk Stock Pool / Model Deletion ---

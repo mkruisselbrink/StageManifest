@@ -171,6 +171,12 @@ export const baseControlStyles = css`
     background-position: right 0.75rem center;
     background-size: 12px 12px;
   }
+  .select-sm {
+    min-height: 30px;
+    padding: 0.25rem 2rem 0.25rem 0.6rem;
+    font-size: 0.85rem;
+    background-position: right 0.6rem center;
+  }
   .input:focus,
   .select:focus,
   .textarea:focus {

@@ -309,9 +309,11 @@ export class SmModelDetailView extends LitElement {
         onRemoveUnknown: () => void this.handleCleanUnknownSpecs(false),
       })}
 
-      <div class="tabs">
+      <div class="tabs" role="tablist" aria-label="Model sections">
         <button
           type="button"
+          role="tab"
+          aria-selected=${String(this.tab === 'overview')}
           class="btn btn-sm ${this.tab === 'overview' ? 'btn-primary' : ''}"
           @click=${() =>
             this.guardDiscard(() => {
@@ -324,6 +326,8 @@ export class SmModelDetailView extends LitElement {
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected=${String(this.tab === 'units')}
           class="btn btn-sm ${this.tab === 'units' ? 'btn-primary' : ''}"
           @click=${() =>
             this.guardDiscard(() => {
@@ -340,6 +344,8 @@ export class SmModelDetailView extends LitElement {
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected=${String(this.tab === 'specs')}
           class="btn btn-sm ${this.tab === 'specs' ? 'btn-primary' : ''}"
           @click=${() =>
             this.guardDiscard(() => {
@@ -352,6 +358,8 @@ export class SmModelDetailView extends LitElement {
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected=${String(this.tab === 'files')}
           class="btn btn-sm ${this.tab === 'files' ? 'btn-primary' : ''}"
           @click=${() =>
             this.guardDiscard(() => {

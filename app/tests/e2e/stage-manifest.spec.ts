@@ -111,7 +111,7 @@ test('admin signs in to Dashboard, navigates Catalog, Model Editor, Assets, Unit
   // Open full Model Detail Editor
   await page.getByText('EV Everse 8', { exact: true }).click();
   await expect(page.getByRole('heading', { name: 'EV Everse 8' })).toBeVisible();
-  await page.getByRole('button', { name: 'AV Specs & Readiness' }).click();
+  await page.getByRole('tab', { name: 'AV Specs & Readiness' }).click();
   await expect(page.getByRole('heading', { name: /Structured AV Specs/ })).toBeVisible();
 
   // Navigate to Assets table and open Unit Detail (/u/00001)

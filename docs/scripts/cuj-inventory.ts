@@ -101,7 +101,7 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
         'Clicking any model opens a clean **Read-Only Overview** first (Model Summary, single Interconnect card, Event Readiness / Ports & Readiness—omitting hardware ports on cable models and auto-deriving cable capabilities from Interconnect—plus Manuals & Files) with unified **Edit Model** and modal-backed **+ Add Unit** actions in the hero header.',
         'Clicking **Edit Model** on Overview switches into the editable metadata form with a single **Cancel / Save Changes** action bar, searchable `<sm-manufacturer-picker>`, and locked **Tracking Mode** whenever units, bulk pools, or kits reference the model (saved live).',
         'Opening the **Units** tab lists serialized units (with inherited container/location paths) or bulk stock pools (with inline `−1`/`+1` and **+ Add / Adjust Stock Pool**).',
-        'Uploading both a PDF manual (`everse-8-user-manual.pdf`) and a `.wss-speaker.json` profile on **Files & Acoustics** renders the attachments manager **above the fold** alongside labeled frequency-response (Hz/dB ticks) and horizontal/vertical polar directivity plots (`<sm-speaker-acoustics-card>`), applying acoustic specs directly to the model via **Apply Specs to Model**.',
+        'Uploading a PDF manual (`everse-8-user-manual.pdf`), raster **Frequency Response** & **Polar Pattern** charts (with inline admin reclassification), a binary `.gll` file (`GLL Data (.gll)`), and a `.wss-speaker.json` profile on **Files & Acoustics** renders the attachments manager, inline **Acoustic Reference Charts** side-by-side preview card, and labeled `<sm-speaker-acoustics-card>` plots without hijacking the model hero photo, applying acoustic specs directly to the model via **Apply Specs to Model**.',
       ],
       shots: [
         {
@@ -375,7 +375,7 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await snap('cuj03-add-unit-modal');
   await page.getByRole('button', { name: 'Save Unit' }).click();
   await page.getByRole('heading', { name: 'Add Serialized Unit' }).waitFor({ state: 'hidden' });
-  await expect(page.getByRole('button', { name: 'Units (1)' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Units (1)' })).toBeVisible();
 
   // Verify destructive Archive Model confirmation dialog (model has 1 unit -> Archive)
   await page.getByRole('button', { name: 'Archive Model' }).click();
@@ -421,7 +421,7 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await expect(page.getByText('Ports (0)')).toHaveCount(0);
   await snap('cuj03-model-readonly');
 
-  await page.getByRole('button', { name: 'AV Specs & Readiness' }).click();
+  await page.getByRole('tab', { name: 'AV Specs & Readiness' }).click();
   await page.getByRole('button', { name: 'Edit Interconnect' }).click();
   // Verify cable models hide redundant Physical I/O Ports and use compact connector-filtered Signal Types token combobox
   await expect(page.getByRole('heading', { name: 'Physical I/O Ports' })).toHaveCount(0);
@@ -441,7 +441,7 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await snap('cuj04-interconnect-editor');
   await page.getByRole('button', { name: 'Save Specs & Rules' }).first().click();
   await page.getByRole('button', { name: 'Edit Interconnect' }).waitFor();
-  await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await page.getByRole('tab', { name: 'Overview', exact: true }).click();
   await expect(page.getByText(/30 ft coiled/)).toBeVisible();
   await snap('cuj04-interconnect-saved');
 
@@ -459,10 +459,104 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.getByRole('button', { name: 'Edit Overview' }).waitFor();
   await expect(page.getByText('Battery-powered portable PA speaker with Bluetooth.')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Units (2)' }).click();
+  await page.getByRole('tab', { name: 'Units (2)' }).click();
   await snap('cuj03-model-units-tab');
 
-  await page.getByRole('button', { name: /Files & Acoustics/ }).click();
+  await page.getByRole('tab', { name: /Files & Acoustics/ }).click();
+  // Generate realistic synthetic FR and polar chart PNGs via offscreen canvas for crisp visual verification
+  const frChartPng = Buffer.from(
+    await page.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = 480;
+      c.height = 260;
+      const g = c.getContext('2d')!;
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, 0, c.width, c.height);
+      g.strokeStyle = '#e2e8f0';
+      g.lineWidth = 1;
+      for (let x = 50; x <= 450; x += 50) {
+        g.beginPath();
+        g.moveTo(x, 28);
+        g.lineTo(x, 224);
+        g.stroke();
+      }
+      for (let y = 40; y <= 220; y += 36) {
+        g.beginPath();
+        g.moveTo(50, y);
+        g.lineTo(450, y);
+        g.stroke();
+      }
+      g.strokeStyle = '#2563eb';
+      g.lineWidth = 3;
+      g.beginPath();
+      const pts: [number, number][] = [
+        [50, 195],
+        [90, 130],
+        [140, 108],
+        [210, 104],
+        [290, 100],
+        [360, 94],
+        [410, 112],
+        [450, 185],
+      ];
+      pts.forEach(([x, y], i) => (i === 0 ? g.moveTo(x, y) : g.lineTo(x, y)));
+      g.stroke();
+      g.fillStyle = '#0f172a';
+      g.font = 'bold 14px sans-serif';
+      g.fillText('Frequency Response (60 Hz – 18.5 kHz, ±3 dB)', 50, 20);
+      g.font = '11px sans-serif';
+      g.fillStyle = '#475569';
+      g.fillText('50 Hz', 42, 244);
+      g.fillText('200 Hz', 130, 244);
+      g.fillText('1 kHz', 235, 244);
+      g.fillText('5 kHz', 338, 244);
+      g.fillText('20 kHz', 420, 244);
+      return c.toDataURL('image/png').split(',')[1]!;
+    }),
+    'base64',
+  );
+  const polarChartPng = Buffer.from(
+    await page.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = 480;
+      c.height = 260;
+      const g = c.getContext('2d')!;
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, 0, c.width, c.height);
+      const cx = 240;
+      const cy = 140;
+      g.strokeStyle = '#cbd5e1';
+      g.lineWidth = 1;
+      for (const r of [30, 60, 92]) {
+        g.beginPath();
+        g.arc(cx, cy, r, 0, Math.PI * 2);
+        g.stroke();
+      }
+      g.strokeStyle = '#0f766e';
+      g.lineWidth = 3;
+      g.beginPath();
+      for (let deg = 0; deg <= 360; deg += 5) {
+        const rad = (deg * Math.PI) / 180;
+        const r = 46 * (1 + Math.cos(rad - Math.PI / 2));
+        const x = cx + r * Math.cos(rad);
+        const y = cy + r * Math.sin(rad);
+        if (deg === 0) g.moveTo(x, y);
+        else g.lineTo(x, y);
+      }
+      g.closePath();
+      g.stroke();
+      g.fillStyle = '#0f172a';
+      g.font = 'bold 14px sans-serif';
+      g.fillText('Polar Directivity (1 kHz Cardioid / 100° × 100°)', 82, 22);
+      g.font = '11px sans-serif';
+      g.fillStyle = '#475569';
+      g.fillText('0°', cx - 6, 40);
+      g.fillText('180°', cx - 12, 248);
+      return c.toDataURL('image/png').split(',')[1]!;
+    }),
+    'base64',
+  );
+
   await page.getByLabel('Attachment kind').selectOption('manual_pdf');
   await page.locator('input[type="file"]').setInputFiles({
     name: 'everse-8-user-manual.pdf',
@@ -470,6 +564,37 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
     buffer: buildSampleManualPdf(),
   });
   await page.getByText('everse-8-user-manual.pdf', { exact: true }).waitFor();
+  // Upload FR chart initially as photo, then reclassify inline to frequency_response_chart
+  await page.getByLabel('Attachment kind').selectOption('photo');
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'everse-8-fr-plot.png',
+    mimeType: 'image/png',
+    buffer: frChartPng,
+  });
+  await page.getByText('everse-8-fr-plot.png', { exact: true }).waitFor();
+  await page.getByLabel('Reclassify everse-8-fr-plot.png').selectOption('frequency_response_chart');
+  await page
+    .getByRole('region', { name: 'Notifications' })
+    .getByText('Attachment type updated')
+    .waitFor();
+  await page.getByLabel('Attachment kind').selectOption('polar_pattern_chart');
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'everse-8-polar-pattern.png',
+    mimeType: 'image/png',
+    buffer: polarChartPng,
+  });
+  await page
+    .locator('sm-attachment-manager')
+    .getByText('everse-8-polar-pattern.png', { exact: true })
+    .waitFor();
+  await page.getByLabel('Attachment kind').selectOption('gll_data');
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'ev-everse-8.gll',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from([0x45, 0x47, 0x4c, 0x4c, 0x01, 0x00, 0x00, 0x00]),
+  });
+  await page.getByText('ev-everse-8.gll', { exact: true }).waitFor();
+  await expect(page.getByRole('region', { name: 'Acoustic Reference Charts' })).toBeVisible();
   await page.getByLabel('Attachment kind').selectOption('wss_speaker');
   await page.locator('input[type="file"]').setInputFiles({
     name: 'ev-everse-8.wss-speaker.json',
@@ -496,7 +621,9 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   expect(ev8Specs.coverageVerticalDeg).toBe(100);
   expect(ev8Specs.freqMinHz).toBe(60);
   expect(ev8Specs.freqMaxHz).toBe(18500);
-  await snap('cuj03-model-files-acoustics');
+  const dismissToast = page.getByRole('button', { name: 'Dismiss notification' });
+  if (await dismissToast.count()) await dismissToast.first().click();
+  await snapFull('cuj03-model-files-acoustics');
 
   // CUJ-4b: Bulk & Consumables — REAL Add (+), Inline Qty Edit, and Transfer Stock verification!
   await nav()

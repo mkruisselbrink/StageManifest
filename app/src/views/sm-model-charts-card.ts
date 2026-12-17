@@ -60,9 +60,12 @@ export function renderModelFilesTab(p: {
 
 /** Renders side-by-side frequency response and polar pattern chart previews when present. */
 export function renderAcousticChartsCard(attachments: readonly Attachment[]): TemplateResult | '' {
-  const charts = attachments.filter(
-    (a) => a.kind === 'frequency_response_chart' || a.kind === 'polar_pattern_chart',
-  );
+  const charts = attachments
+    .filter((a) => a.kind === 'frequency_response_chart' || a.kind === 'polar_pattern_chart')
+    .sort((a, b) => {
+      const rank = (k: AttachmentKind) => (k === 'frequency_response_chart' ? 0 : 1);
+      return rank(a.kind) - rank(b.kind);
+    });
   if (charts.length === 0) return '';
 
   return html`

@@ -62,6 +62,7 @@ export function renderModelStagedAttachments(p: {
                   type="checkbox"
                   aria-label="Select all attachments for ${p.modelLabel}"
                   .checked=${allChecked}
+                  .indeterminate=${p.selectedAtts.size > 0 && !allChecked}
                   @change=${(e: Event) => p.onSetAll((e.target as HTMLInputElement).checked)}
                 />
               </th>

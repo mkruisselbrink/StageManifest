@@ -265,6 +265,7 @@ export function renderModelProposalCard(p: {
                             type="checkbox"
                             aria-label="Select all attachment reclassifications for ${item.modelName ?? item.proposal.modelId}"
                             .checked=${allReclassChecked}
+                            .indeterminate=${selectedReclassifications.size > 0 && !allReclassChecked}
                             @change=${(e: Event) =>
                               p.onSetAllReclassifications(
                                 allReclassIds,
@@ -297,7 +298,7 @@ export function renderModelProposalCard(p: {
                                     ? html`<img
                                         src="/api/attachments/${encodeURIComponent(r.attachmentId)}/file"
                                         alt=""
-                                        style="width:36px;height:36px;object-fit:cover;border-radius:6px;border:1px solid var(--sm-border);flex-shrink:0"
+                                        style="width:44px;height:44px;object-fit:contain;background:#fff;border-radius:6px;border:1px solid var(--sm-border);flex-shrink:0"
                                       />`
                                     : ''
                                 }

@@ -8,6 +8,7 @@
 
 import type { Attachment, AttachmentKind } from '@stagemanifest/core';
 import { css, html, LitElement } from 'lit';
+import { repeat } from 'lit/directives/repeat.js';
 import { baseControlStyles } from './base-styles.css.js';
 
 const managerCss = css`
@@ -77,6 +78,14 @@ export function formatAttachmentKind(kind: AttachmentKind | string): string {
     default:
       return kind.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   }
+}
+
+function fileFormatMonogram(att: Attachment): string {
+  const lower = att.filename.toLowerCase();
+  if (att.mimeType === 'application/pdf' || lower.endsWith('.pdf')) return 'PDF';
+  if (lower.endsWith('.gll') || att.kind === 'gll_data') return 'GLL';
+  if (att.mimeType === 'application/json' || lower.endsWith('.json')) return 'JSON';
+  return 'FILE';
 }
 
 /** Returns format-compatible target kinds for reclassifying an existing attachment. */
@@ -251,85 +260,87 @@ export class SmAttachmentManager extends LitElement {
       }
 
       <div class="att-list">
-        ${this.attachments.map(
-          (a) => html`
-            <div class="att-row">
-              <div class="att-meta">
-                ${
-                  a.mimeType.startsWith('image/')
-                    ? html`<sm-thumbnail
-                        attachment-id=${a.id}
-                        label=${a.filename}
-                        size="sm"
-                      ></sm-thumbnail>`
-                    : html`<span class="badge">${formatAttachmentKind(a.kind)}</span>`
-                }
-                <div style="min-width:0">
-                  <div class="att-name">${a.filename}</div>
-                  <div class="tabular" style="font-size:0.78rem;color:var(--sm-text-muted)">
-                    ${formatAttachmentKind(a.kind)} · ${formatBytes(a.byteSize)}
+        ${repeat(
+          this.attachments,
+          (a) => a.id,
+          (a) => {
+            const reclassifyOpts = this.canReclassify
+              ? compatibleReclassifyKinds(a, this.allowedKinds)
+              : [];
+            const showReclassify = reclassifyOpts.length > 1;
+            return html`
+              <div class="att-row">
+                <div class="att-meta">
+                  ${
+                    a.mimeType.startsWith('image/')
+                      ? html`<sm-thumbnail
+                          attachment-id=${a.id}
+                          label=${a.filename}
+                          size="sm"
+                        ></sm-thumbnail>`
+                      : html`<span class="badge mono">${fileFormatMonogram(a)}</span>`
+                  }
+                  <div style="min-width:0">
+                    <div class="att-name">${a.filename}</div>
+                    <div class="tabular" style="font-size:0.78rem;color:var(--sm-text-muted)">
+                      ${showReclassify ? formatBytes(a.byteSize) : `${formatAttachmentKind(a.kind)} · ${formatBytes(a.byteSize)}`}
+                    </div>
                   </div>
                 </div>
+                <div style="display:flex;gap:0.4rem;flex-shrink:0;align-items:center">
+                  ${
+                    showReclassify
+                      ? html`<select
+                          class="select select-sm"
+                          style="width:auto"
+                          aria-label="Reclassify ${a.filename}"
+                          @change=${(e: Event) => {
+                            const nextKind = (e.target as HTMLSelectElement)
+                              .value as AttachmentKind;
+                            if (nextKind === a.kind) return;
+                            this.dispatchEvent(
+                              new CustomEvent('sm-reclassify', {
+                                detail: { attachmentId: a.id, kind: nextKind },
+                                bubbles: true,
+                                composed: true,
+                              }),
+                            );
+                          }}
+                        >
+                          ${reclassifyOpts.map(
+                            (k) =>
+                              html`<option value=${k} ?selected=${k === a.kind}>
+                                ${formatAttachmentKind(k)}
+                              </option>`,
+                          )}
+                        </select>`
+                      : ''
+                  }
+                  <a
+                    class="btn btn-sm"
+                    href="/api/attachments/${encodeURIComponent(a.id)}/file"
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    Open
+                  </a>
+                  ${
+                    this.canDelete
+                      ? html`<button
+                          type="button"
+                          class="btn btn-danger btn-sm"
+                          @click=${() => {
+                            this.confirmDeleteAttachment = a;
+                          }}
+                        >
+                          Delete
+                        </button>`
+                      : ''
+                  }
+                </div>
               </div>
-              <div style="display:flex;gap:0.4rem;flex-shrink:0;align-items:center">
-                ${
-                  this.canReclassify
-                    ? (() => {
-                        const opts = compatibleReclassifyKinds(a, this.allowedKinds);
-                        return opts.length > 1
-                          ? html`<select
-                              class="select"
-                              style="width:auto;font-size:0.8rem;padding:0.2rem 0.45rem"
-                              aria-label="Reclassify ${a.filename}"
-                              .value=${a.kind}
-                              @change=${(e: Event) => {
-                                const nextKind = (e.target as HTMLSelectElement)
-                                  .value as AttachmentKind;
-                                if (nextKind === a.kind) return;
-                                this.dispatchEvent(
-                                  new CustomEvent('sm-reclassify', {
-                                    detail: { attachmentId: a.id, kind: nextKind },
-                                    bubbles: true,
-                                    composed: true,
-                                  }),
-                                );
-                              }}
-                            >
-                              ${opts.map(
-                                (k) =>
-                                  html`<option value=${k} ?selected=${k === a.kind}>
-                                    ${formatAttachmentKind(k)}
-                                  </option>`,
-                              )}
-                            </select>`
-                          : '';
-                      })()
-                    : ''
-                }
-                <a
-                  class="btn btn-sm"
-                  href="/api/attachments/${encodeURIComponent(a.id)}/file"
-                  target="_blank"
-                  rel="noopener"
-                >
-                  Open
-                </a>
-                ${
-                  this.canDelete
-                    ? html`<button
-                        type="button"
-                        class="btn btn-danger btn-sm"
-                        @click=${() => {
-                          this.confirmDeleteAttachment = a;
-                        }}
-                      >
-                        Delete
-                      </button>`
-                    : ''
-                }
-              </div>
-            </div>
-          `,
+            `;
+          },
         )}
         ${
           this.attachments.length === 0
