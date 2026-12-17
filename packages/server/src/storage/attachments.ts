@@ -29,6 +29,8 @@ import {
   attachments,
   enrichmentProposalAttachments,
   itemModels,
+  modelCreationProposalAttachments,
+  unitCreationProposalAttachments,
   unitEnrichmentProposalAttachments,
 } from '../db/schema.js';
 import { HttpError } from '../http/router.js';
@@ -119,7 +121,8 @@ function sanitizeFilename(raw: string): string {
   return base || 'upload.bin';
 }
 
-function prepareAndWriteBlob(
+/** Validates magic bytes/MIME, parses acoustic JSON metadata, and writes content-addressed blob. */
+export function prepareAndWriteBlob(
   uploadsDir: string,
   input: {
     readonly kind: AttachmentKind;
@@ -478,6 +481,21 @@ export function gcOrphanBlobs(
     ...db.orm
       .selectDistinct({ sha256: enrichmentProposalAttachments.sha256 })
       .from(enrichmentProposalAttachments)
+      .all()
+      .map((r) => r.sha256),
+    ...db.orm
+      .selectDistinct({ sha256: unitEnrichmentProposalAttachments.sha256 })
+      .from(unitEnrichmentProposalAttachments)
+      .all()
+      .map((r) => r.sha256),
+    ...db.orm
+      .selectDistinct({ sha256: modelCreationProposalAttachments.sha256 })
+      .from(modelCreationProposalAttachments)
+      .all()
+      .map((r) => r.sha256),
+    ...db.orm
+      .selectDistinct({ sha256: unitCreationProposalAttachments.sha256 })
+      .from(unitCreationProposalAttachments)
       .all()
       .map((r) => r.sha256),
   ]);

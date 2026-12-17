@@ -10,19 +10,26 @@ import type {
   AssetUnit,
   Attachment,
   AttachmentKind,
+  BulkStock,
+  BulkStockProposal,
+  DuplicateModelMatch,
   EnrichmentDiffResult,
   EnrichmentProposal,
   InventoryValuationReport,
   ItemModel,
+  ModelCreationProposal,
   RfBandGroup,
   RfOverlapCluster,
   ShareLinkAccessLogRecord,
   ShareLinkRecord,
   ShareLinkScope,
   ShareLinkTargetKind,
+  StagedModelCreationAttachment,
   StagedProposalAttachment,
   StagedProposalAttachmentKind,
+  StagedUnitCreationAttachment,
   StagedUnitProposalAttachment,
+  UnitCreationProposal,
   UnitEnrichmentDiffResult,
   UnitEnrichmentProposal,
 } from '@stagemanifest/core';
@@ -154,6 +161,103 @@ export class ApiExtensionsBase extends ApiTransportBase {
     readonly skippedStaleIds: readonly string[];
   }> {
     return this.request('POST', '/api/enrichment-proposals/batch-review', body);
+  }
+  public listCreationProposals(status = 'pending'): Promise<{
+    readonly modelProposals: readonly {
+      readonly proposal: ModelCreationProposal;
+      readonly stagedAttachments: readonly StagedModelCreationAttachment[];
+      readonly possibleExistingModels: readonly DuplicateModelMatch[];
+      readonly linkedUnitCount: number;
+      readonly linkedBulkCount: number;
+    }[];
+    readonly unitProposals: readonly {
+      readonly proposal: UnitCreationProposal;
+      readonly model: {
+        readonly id: string;
+        readonly name: string;
+        readonly categoryId: string;
+      } | null;
+      readonly linkedModelProposal: { readonly id: string; readonly name: string } | null;
+      readonly stagedAttachments: readonly StagedUnitCreationAttachment[];
+      readonly duplicateAssetTag: boolean;
+      readonly duplicateSerial: boolean;
+    }[];
+    readonly bulkProposals: readonly {
+      readonly proposal: BulkStockProposal;
+      readonly model: {
+        readonly id: string;
+        readonly name: string;
+        readonly categoryId: string;
+      } | null;
+      readonly linkedModelProposal: { readonly id: string; readonly name: string } | null;
+    }[];
+  }> {
+    return this.request('GET', `/api/creation-proposals?status=${encodeURIComponent(status)}`);
+  }
+  public approveModelCreationProposal(
+    id: string,
+    body: Record<string, unknown> = {},
+  ): Promise<{
+    readonly model: ItemModel;
+    readonly attachments: readonly Attachment[];
+    readonly createdUnits: readonly AssetUnit[];
+    readonly updatedBulkStock: readonly BulkStock[];
+  }> {
+    return this.request(
+      'POST',
+      `/api/model-creation-proposals/${encodeURIComponent(id)}/approve`,
+      body,
+    );
+  }
+  public retargetModelCreationProposal(
+    id: string,
+    targetModelId: string,
+  ): Promise<{
+    readonly targetModelId: string;
+    readonly retargetedUnits: number;
+    readonly retargetedBulks: number;
+  }> {
+    return this.request(
+      'POST',
+      `/api/model-creation-proposals/${encodeURIComponent(id)}/retarget`,
+      {
+        targetModelId,
+      },
+    );
+  }
+  public rejectModelCreationProposal(id: string, cascadeReject = false): Promise<void> {
+    return this.request('POST', `/api/model-creation-proposals/${encodeURIComponent(id)}/reject`, {
+      cascadeReject,
+    });
+  }
+  public approveUnitCreationProposal(
+    id: string,
+    body: Record<string, unknown> = {},
+  ): Promise<{
+    readonly units: readonly AssetUnit[];
+    readonly attachments: readonly Attachment[];
+  }> {
+    return this.request(
+      'POST',
+      `/api/unit-creation-proposals/${encodeURIComponent(id)}/approve`,
+      body,
+    );
+  }
+  public rejectUnitCreationProposal(id: string): Promise<void> {
+    return this.request('POST', `/api/unit-creation-proposals/${encodeURIComponent(id)}/reject`);
+  }
+  public approveBulkStockProposal(
+    id: string,
+    body: Record<string, unknown> = {},
+  ): Promise<{ readonly bulkStock: BulkStock }> {
+    return this.request(
+      'POST',
+      `/api/bulk-stock-proposals/${encodeURIComponent(id)}/approve`,
+      body,
+    );
+  }
+  public rejectBulkStockProposal(id: string): Promise<void> {
+    return this.request('POST', `/api/bulk-stock-proposals/${encodeURIComponent(id)}/reject`);
   }
   public getRfOverview(): Promise<{
     readonly groups: readonly RfBandGroup[];

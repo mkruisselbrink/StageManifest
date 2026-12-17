@@ -159,6 +159,42 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
         },
       ],
     },
+    {
+      id: 'CUJ-22',
+      title: 'MCP Creation Proposals: New Models, Linked Units, Bulk Stock & Duplicate Retargeting',
+      routes: '`/enrichment`',
+      steps: [
+        '**Creation Proposals Queue (`/enrichment` → `New Creations`):** Stage a batch invoice containing a brand-new model (`Radial J48 Active DI`) with a linked `×2` unit creation proposal (cost `$0.00`, deferred new manufacturer & supplier), a duplicate model proposal (`Shure SM-58 Vocal Mic`) with a linked unit, and a bulk stock addition (`+10`); verify the **New Creations** tab, duplicate **Possible existing catalog match** banner, and inline pre-approval overrides.',
+        '**Duplicate Retargeting & Atomic `Approve Model + Linked`:** Click **Use Existing Model (& Re-link 1)** on the duplicate proposal to re-point its linked unit onto the existing `Shure SM58` model, then click **Approve Model + 1 Linked** on `Radial J48 Active DI` and verify the new model, deferred manufacturer/supplier, and 2 sequentially tagged `$0.00` units are created atomically.',
+      ],
+      shots: [
+        {
+          shot: 'cuj22-creation-proposals',
+          caption:
+            'CUJ-22a New Creations Queue with Duplicate Match Warning, Linked Units & Bulk Stock',
+        },
+      ],
+    },
+    {
+      id: 'CUJ-23',
+      title: 'Wireless Families Taxonomy & Cross-Family RF Role Grouping',
+      routes: '`/taxonomy?tab=wireless_families`, `/rf`',
+      steps: [
+        '**Wireless Families Registry (`/taxonomy` → `Wireless Families`):** Open the **Wireless Families** tab and verify seeded bidirectional compatibility pairs (`Sennheiser EW-D ↔ Sennheiser EW-DX`, `Sennheiser EW G3 ↔ EW G4`, `Shure PSM 900 ↔ PSM 1000`).',
+        '**Cross-Family Combined RF Band Card & Role Dividers (`/rf`):** With an `EW-DX` mic transmitter in `Q1-6` alongside existing `EW-D` receivers in `Q1-6`, open **RF & Wireless Overview** and confirm both families combine into one `Sennheiser EW-D / Sennheiser EW-DX` band card with **Mic Receivers** and **Mic Transmitters** divider rows.',
+      ],
+      shots: [
+        {
+          shot: 'cuj23-taxonomy-wireless',
+          caption: 'CUJ-23a Wireless Families Taxonomy with Bidirectional Compatibility Badges',
+        },
+        {
+          shot: 'cuj23-rf-combined-roles',
+          caption:
+            'CUJ-23b RF Overview Combining EW-D + EW-DX with Mic Receivers / Mic Transmitters Dividers',
+        },
+      ],
+    },
   ],
 };
 
@@ -604,5 +640,128 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
       await expect(page.getByRole('heading', { name: 'Permanently Delete Model?' })).toBeVisible();
       await page.getByRole('button', { name: 'Cancel' }).click();
     }
+  }
+
+  // --- CUJ-22: MCP Creation Proposals (New Model + Linked Unit + Bulk Stock + Duplicate Retargeting) ---
+  const micCat22 =
+    db.get<{ id: string }>("SELECT id FROM categories WHERE slug = 'microphones' LIMIT 1") ??
+    anyCat;
+  const sm58Row = db.get<{ id: string }>(
+    "SELECT id FROM item_models WHERE name LIKE '%SM58%' LIMIT 1",
+  );
+  if (micCat22 && anyLoc) {
+    const cNow = new Date().toISOString();
+    db.run(
+      `INSERT INTO model_creation_proposals
+        (id, name, model_number, category_id, manufacturer_id, manufacturer_name, tracking_mode, is_container,
+         default_replacement_cost_cents, weight_grams, specs_json, ports_json, requirements_json, provides_json,
+         provides_internally_json, notes, source_summary, status, created_at)
+       VALUES
+        ('mcp-cuj22-di', 'Radial J48 Active DI', 'J48', ?, NULL, 'Radial Engineering', 'serialized', 0,
+         24900, 720, '{"schemaVersion":1,"custom":{}}', '{"schemaVersion":1,"items":[]}',
+         '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}',
+         '', 'Sweetwater invoice #SW-500', 'pending', ?),
+        ('mcp-cuj22-dup', 'Shure SM-58 Vocal Mic', 'SM58-LC', ?, NULL, 'Shure', 'serialized', 0,
+         9900, 298, '{"schemaVersion":1,"custom":{}}', '{"schemaVersion":1,"items":[]}',
+         '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}',
+         '', 'Sweetwater invoice #SW-501', 'pending', ?)`,
+      micCat22.id,
+      cNow,
+      micCat22.id,
+      cNow,
+    );
+    db.run(
+      `INSERT INTO unit_creation_proposals
+        (id, model_id, model_creation_proposal_id, quantity, name, status, home_location_id,
+         spec_overrides_json, purchase_date, purchase_cost_cents, supplier_name, order_number,
+         warranty_months, notes, source_summary, proposal_status, created_unit_ids_json, created_at)
+       VALUES
+        ('ucp-cuj22-di', NULL, 'mcp-cuj22-di', 2, 'J48 DI', 'available', ?,
+         '{"schemaVersion":1,"custom":{}}', '2026-01-10', 0, 'Sweetwater', 'SW-500',
+         36, '', 'Sweetwater invoice #SW-500', 'pending', '[]', ?),
+        ('ucp-cuj22-dup', NULL, 'mcp-cuj22-dup', 1, 'SM58 Spare', 'available', ?,
+         '{"schemaVersion":1,"custom":{}}', '2026-01-11', 9900, 'Sweetwater', 'SW-501',
+         24, '', 'Sweetwater invoice #SW-501', 'pending', '[]', ?)`,
+      anyLoc.id,
+      cNow,
+      anyLoc.id,
+      cNow,
+    );
+    db.run(
+      `INSERT INTO bulk_stock_proposals
+        (id, model_id, model_creation_proposal_id, mode, quantity, location_id, notes, source_summary, status, created_at)
+       VALUES
+        ('bsp-cuj22-1', 'mod-cuj21-bulk', NULL, 'add', 10, ?, 'Restock order', 'B&H invoice #BH-99', 'pending', ?)`,
+      anyLoc.id,
+      cNow,
+    );
+
+    await page.goto(`${baseUrl}/enrichment`);
+    await page.getByRole('tab', { name: /New Creations \(/ }).click();
+    await expect(page.getByText('Radial J48 Active DI').first()).toBeVisible();
+    await expect(page.getByText('Possible existing catalog match')).toBeVisible();
+    await snapFull('cuj22-creation-proposals');
+
+    // Retarget duplicate SM-58 proposal onto existing SM58 model
+    if (sm58Row) {
+      await page
+        .getByRole('button', { name: /Use Existing Model/ })
+        .first()
+        .click();
+      await expect(page.getByText('Possible existing catalog match')).toHaveCount(0);
+    }
+
+    // Approve Radial J48 Active DI + its 2 linked units in one click
+    await page.getByRole('button', { name: /Approve Model \+ 1 Linked/ }).click();
+    await expect(
+      page.locator('sm-enrichment-creations').getByText('Radial J48 Active DI'),
+    ).toHaveCount(0);
+    const createdDiUnits = db.get<{ cnt: number }>(
+      `SELECT COUNT(*) AS cnt FROM asset_units u JOIN item_models m ON m.id = u.model_id WHERE m.name = 'Radial J48 Active DI' AND u.purchase_cost_cents = 0`,
+    )?.cnt;
+    expect(createdDiUnits).toBe(2);
+  }
+
+  // --- CUJ-23: Wireless Families Taxonomy & Cross-Family RF Role Grouping ---
+  await page.goto(`${baseUrl}/taxonomy?tab=wireless_families`);
+  await expect(page.getByRole('heading', { name: 'Taxonomy & Directory' })).toBeVisible();
+  await expect(page.getByText('Sennheiser EW-DX', { exact: true }).first()).toBeVisible();
+  await snapFull('cuj23-taxonomy-wireless');
+
+  const rfCat23 = db.get<{ id: string }>(
+    "SELECT id FROM categories WHERE spec_schema_key = 'wireless' LIMIT 1",
+  );
+  if (rfCat23) {
+    const rNow = new Date().toISOString();
+    db.run(
+      `INSERT OR IGNORE INTO item_models
+        (id, slug, name, model_number, manufacturer_id, category_id, tracking_mode, is_container, is_public,
+         default_replacement_cost_cents, weight_grams, image_attachment_id, wss_builtin_speaker_id,
+         specs_json, ports_json, requirements_json, provides_json, provides_internally_json,
+         enrichment_status, archived_at, notes, created_at, updated_at)
+       VALUES
+        ('mod-cuj23-ewdx', 'ew-dx-sk-q16', 'Sennheiser EW-DX SK (Q1-6)', 'EW-DX SK', NULL, ?, 'serialized', 0, 0,
+         59900, 145, NULL, NULL,
+         '{"schemaVersion":1,"systemFamily":"Sennheiser EW-DX","wirelessType":"mic-tx","band":"Q1-6","rfMinMhz":470,"rfMaxMhz":526,"custom":{}}',
+         '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}',
+         '{"schemaVersion":1,"items":[]}', 'verified', NULL, '', ?, ?)`,
+      rfCat23.id,
+      rNow,
+      rNow,
+    );
+    db.run(
+      `INSERT OR IGNORE INTO asset_units
+        (id, model_id, asset_tag, name, serial, status, spec_overrides_json, notes, created_at, updated_at)
+       VALUES
+        ('u-cuj23-ewdx-1', 'mod-cuj23-ewdx', 'RF-TX1', 'EW-DX Bodypack 1', 'EWDX-101', 'available', '{"schemaVersion":1,"custom":{}}', '', ?, ?)`,
+      rNow,
+      rNow,
+    );
+
+    await page.goto(`${baseUrl}/rf`);
+    await expect(page.getByText('Sennheiser EW-D / Sennheiser EW-DX')).toBeVisible();
+    await expect(page.getByText('Mic Receivers', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('Mic Transmitters', { exact: true }).first()).toBeVisible();
+    await snapFull('cuj23-rf-combined-roles');
   }
 }

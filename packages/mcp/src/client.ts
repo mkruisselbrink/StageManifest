@@ -20,6 +20,7 @@ import {
   type EventPatchSheetPayload,
   type EventReadinessReport,
   type ItemModel,
+  type Location,
   type Manufacturer,
   type ReadinessItemSchemaDoc,
   type RequirementKindDefinition,
@@ -50,6 +51,7 @@ export interface CatalogTaxonomyResponse {
   readonly categories: readonly Category[];
   readonly manufacturers: readonly Manufacturer[];
   readonly suppliers: readonly Supplier[];
+  readonly locations: readonly Location[];
   readonly signalTypes: readonly SignalTypeRecord[];
   readonly connectorTypes: readonly ConnectorTypeRecord[];
   readonly standTypes: readonly StandTypeRecord[];
@@ -141,10 +143,11 @@ export class StageManifestBearerClient {
   }
 
   public async getTaxonomy(): Promise<CatalogTaxonomyResponse> {
-    const [cats, mfrs, sups, sigs, conns, stands, wireless] = await Promise.all([
+    const [cats, mfrs, sups, locs, sigs, conns, stands, wireless] = await Promise.all([
       this.call<{ readonly categories: readonly Category[] }>('GET', '/api/categories'),
       this.call<{ readonly manufacturers: readonly Manufacturer[] }>('GET', '/api/manufacturers'),
       this.call<{ readonly suppliers: readonly Supplier[] }>('GET', '/api/suppliers'),
+      this.call<{ readonly locations: readonly Location[] }>('GET', '/api/locations'),
       this.call<{ readonly signalTypes: readonly SignalTypeRecord[] }>('GET', '/api/signal-types'),
       this.call<{ readonly connectorTypes: readonly ConnectorTypeRecord[] }>(
         'GET',
@@ -160,6 +163,7 @@ export class StageManifestBearerClient {
       categories: cats.categories,
       manufacturers: mfrs.manufacturers,
       suppliers: sups.suppliers,
+      locations: locs.locations,
       signalTypes: sigs.signalTypes,
       connectorTypes: conns.connectorTypes,
       standTypes: stands.standTypes,
@@ -393,5 +397,76 @@ export class StageManifestBearerClient {
     readonly unitResults: readonly unknown[];
   }> {
     return this.call('POST', '/api/enrichment-proposals/batch', payload);
+  }
+
+  public proposeNewModel(
+    payload: Record<string, unknown>,
+  ): Promise<{ readonly proposal: unknown }> {
+    return this.call('POST', '/api/model-creation-proposals', payload);
+  }
+
+  public proposeNewUnit(payload: Record<string, unknown>): Promise<{ readonly proposal: unknown }> {
+    return this.call('POST', '/api/unit-creation-proposals', payload);
+  }
+
+  public proposeBulkStock(
+    payload: Record<string, unknown>,
+  ): Promise<{ readonly proposal: unknown }> {
+    return this.call('POST', '/api/bulk-stock-proposals', payload);
+  }
+
+  public proposeBatchCreations(payload: {
+    readonly modelProposals?: readonly Record<string, unknown>[];
+    readonly unitProposals?: readonly Record<string, unknown>[];
+    readonly bulkProposals?: readonly Record<string, unknown>[];
+  }): Promise<{
+    readonly modelProposals: readonly unknown[];
+    readonly unitProposals: readonly unknown[];
+    readonly bulkProposals: readonly unknown[];
+  }> {
+    return this.call('POST', '/api/creation-proposals/batch', payload);
+  }
+
+  public async proposeCreationAttachment(
+    target: {
+      readonly modelCreationProposalId?: string;
+      readonly unitCreationProposalId?: string;
+    },
+    payload: {
+      readonly kind: StagedUnitProposalAttachmentKind;
+      readonly filename: string;
+      readonly mimeType: string;
+      readonly data: Uint8Array;
+      readonly sourceUrl?: string;
+    },
+  ): Promise<{ readonly stagedAttachment: unknown }> {
+    const qs = new URLSearchParams({ kind: payload.kind, filename: payload.filename });
+    if (payload.sourceUrl) qs.set('sourceUrl', payload.sourceUrl);
+    const headers: Record<string, string> = { 'Content-Type': payload.mimeType };
+    if (this.token) headers.Authorization = `Bearer ${this.token}`;
+    const endpoint = target.modelCreationProposalId
+      ? `/api/model-creation-proposals/${encodeURIComponent(target.modelCreationProposalId)}/attachments`
+      : target.unitCreationProposalId
+        ? `/api/unit-creation-proposals/${encodeURIComponent(target.unitCreationProposalId)}/attachments`
+        : null;
+    if (!endpoint) {
+      throw new Error(
+        'proposeCreationAttachment requires modelCreationProposalId or unitCreationProposalId.',
+      );
+    }
+    const res = await this.fetchImpl(`${this.baseUrl}${endpoint}?${qs.toString()}`, {
+      method: 'POST',
+      headers,
+      body: Buffer.from(payload.data),
+    });
+    const text = await res.text();
+    const parsed = text ? (JSON.parse(text) as unknown) : {};
+    if (!res.ok) {
+      const msg =
+        (parsed as { error?: { message?: string } }).error?.message ??
+        `HTTP ${res.status} ${res.statusText}`;
+      throw new Error(msg);
+    }
+    return parsed as { readonly stagedAttachment: unknown };
   }
 }

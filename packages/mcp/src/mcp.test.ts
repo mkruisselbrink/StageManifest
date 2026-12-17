@@ -10,7 +10,7 @@ import { createStageManifestMcpServer, STAGE_MANIFEST_MCP_TOOLS } from './mcp-se
 import { runSmCli } from './sm-cli.js';
 
 describe('@stagemanifest/mcp', () => {
-  it('registers all 16 core StageManifest MCP tools including attachment retrieval, patch sheets, taxonomy, unit & batch enrichment, and attachment upload', () => {
+  it('registers all 21 core StageManifest MCP tools including attachment retrieval, patch sheets, taxonomy, unit/batch enrichment, and creation proposals', () => {
     const names = STAGE_MANIFEST_MCP_TOOLS.map((t) => t.name);
     expect(names).toEqual([
       'search_models',
@@ -29,6 +29,11 @@ describe('@stagemanifest/mcp', () => {
       'propose_unit_attachment',
       'propose_batch_unit_enrichment',
       'propose_batch_enrichment',
+      'propose_new_model',
+      'propose_new_unit',
+      'propose_bulk_stock',
+      'propose_creation_attachment',
+      'propose_batch_creations',
     ]);
     const client = new StageManifestBearerClient({
       baseUrl: 'http://127.0.0.1:8080',
@@ -56,6 +61,12 @@ describe('@stagemanifest/mcp', () => {
           return new Response(JSON.stringify({ manufacturers: [{ id: 'm1', name: 'Shure' }] }), {
             status: 200,
           });
+        }
+        if (urlStr.endsWith('/api/suppliers')) {
+          return new Response(JSON.stringify({ suppliers: [] }), { status: 200 });
+        }
+        if (urlStr.endsWith('/api/locations')) {
+          return new Response(JSON.stringify({ locations: [] }), { status: 200 });
         }
         if (urlStr.endsWith('/api/signal-types')) {
           return new Response(JSON.stringify({ signalTypes: [] }), { status: 200 });
@@ -309,6 +320,7 @@ describe('@stagemanifest/mcp', () => {
         if (u.endsWith('/api/suppliers')) {
           return json({ suppliers: [{ id: 'sup-1', name: 'Sweetwater' }] });
         }
+        if (u.endsWith('/api/locations')) return json({ locations: [] });
         if (u.endsWith('/api/signal-types')) return json({ signalTypes: [] });
         if (u.endsWith('/api/connector-types')) return json({ connectorTypes: [] });
         if (u.endsWith('/api/stand-types')) return json({ standTypes: [] });

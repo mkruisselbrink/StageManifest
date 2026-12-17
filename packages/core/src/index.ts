@@ -75,6 +75,17 @@ export {
   type UnitIssue,
   type UnitStatus,
 } from './types/catalog.js';
+export {
+  findPossibleDuplicateModels,
+  type BulkStockProposal,
+  type BulkStockProposalMode,
+  type CreationProposalStatus,
+  type DuplicateModelMatch,
+  type ModelCreationProposal,
+  type StagedModelCreationAttachment,
+  type StagedUnitCreationAttachment,
+  type UnitCreationProposal,
+} from './types/creation-proposals.js';
 export type {
   ContainerOverrideAction,
   EventContainerOverride,

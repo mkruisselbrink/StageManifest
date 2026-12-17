@@ -6,7 +6,7 @@ User-editable Stand & Mount Types taxonomy, transactional Model Merge, targeted 
 
 - **Back to index:** [CUJ Index](README.md)
 - **Executable spec:** [`docs/scripts/cuj-catalog-hygiene-and-sharing.ts`](../../docs/scripts/cuj-catalog-hygiene-and-sharing.ts)
-- **Coverage:** 7 journeys · 14 Retina screenshots
+- **Coverage:** 9 journeys · 17 Retina screenshots
 
 ---
 
@@ -85,3 +85,23 @@ User-editable Stand & Mount Types taxonomy, transactional Model Merge, targeted 
 ![CUJ-21b RF Overview Frequency Overlap Warnings in Dark Mode](images/cuj21-rf-overlaps-dark.png)
 
 ![CUJ-21c Bulk Model with Mixed Active & Empty 0-Qty Pools Showing Remove Pool](images/cuj21-bulk-empty-pool-delete.png)
+
+---
+
+## CUJ-22 — MCP Creation Proposals: New Models, Linked Units, Bulk Stock & Duplicate Retargeting (`/enrichment`)
+
+1. **Creation Proposals Queue (`/enrichment` → `New Creations`):** Stage a batch invoice containing a brand-new model (`Radial J48 Active DI`) with a linked `×2` unit creation proposal (cost `$0.00`, deferred new manufacturer & supplier), a duplicate model proposal (`Shure SM-58 Vocal Mic`) with a linked unit, and a bulk stock addition (`+10`); verify the **New Creations** tab, duplicate **Possible existing catalog match** banner, and inline pre-approval overrides.
+2. **Duplicate Retargeting & Atomic `Approve Model + Linked`:** Click **Use Existing Model (& Re-link 1)** on the duplicate proposal to re-point its linked unit onto the existing `Shure SM58` model, then click **Approve Model + 1 Linked** on `Radial J48 Active DI` and verify the new model, deferred manufacturer/supplier, and 2 sequentially tagged `$0.00` units are created atomically.
+
+![CUJ-22a New Creations Queue with Duplicate Match Warning, Linked Units & Bulk Stock](images/cuj22-creation-proposals.png)
+
+---
+
+## CUJ-23 — Wireless Families Taxonomy & Cross-Family RF Role Grouping (`/taxonomy?tab=wireless_families`, `/rf`)
+
+1. **Wireless Families Registry (`/taxonomy` → `Wireless Families`):** Open the **Wireless Families** tab and verify seeded bidirectional compatibility pairs (`Sennheiser EW-D ↔ Sennheiser EW-DX`, `Sennheiser EW G3 ↔ EW G4`, `Shure PSM 900 ↔ PSM 1000`).
+2. **Cross-Family Combined RF Band Card & Role Dividers (`/rf`):** With an `EW-DX` mic transmitter in `Q1-6` alongside existing `EW-D` receivers in `Q1-6`, open **RF & Wireless Overview** and confirm both families combine into one `Sennheiser EW-D / Sennheiser EW-DX` band card with **Mic Receivers** and **Mic Transmitters** divider rows.
+
+![CUJ-23a Wireless Families Taxonomy with Bidirectional Compatibility Badges](images/cuj23-taxonomy-wireless.png)
+
+![CUJ-23b RF Overview Combining EW-D + EW-DX with Mic Receivers / Mic Transmitters Dividers](images/cuj23-rf-combined-roles.png)

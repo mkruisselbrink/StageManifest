@@ -17,6 +17,7 @@ import type {
 } from '@stagemanifest/core';
 import { formatAttachmentToolResult, loadAttachmentPayload } from './attachment-loader.js';
 import { loadMcpConfig, StageManifestBearerClient } from './client.js';
+import { CREATION_MCP_TOOLS, handleCreationToolCall } from './creation-tools.js';
 
 /** Tool definitions exposed by the StageManifest MCP server. */
 export const STAGE_MANIFEST_MCP_TOOLS = [
@@ -284,6 +285,7 @@ export const STAGE_MANIFEST_MCP_TOOLS = [
       },
     },
   },
+  ...CREATION_MCP_TOOLS,
 ] as const;
 
 /** Options for `createStageManifestMcpServer`. */
@@ -482,8 +484,19 @@ export function createStageManifestMcpServer(
             : [],
         });
         break;
-      default:
-        throw new Error(`Unknown tool: ${request.params.name}`);
+      default: {
+        const creationResult = await handleCreationToolCall(
+          request.params.name,
+          args,
+          client,
+          options.remoteFetchImpl,
+        );
+        if (creationResult === undefined) {
+          throw new Error(`Unknown tool: ${request.params.name}`);
+        }
+        result = creationResult;
+        break;
+      }
     }
 
     return {

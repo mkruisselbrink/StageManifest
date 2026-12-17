@@ -333,6 +333,7 @@ export class AppStateStore {
       events,
       modelProposals,
       unitProposals,
+      creationProposals,
     ] = await Promise.all([
       this.client.listCategories(),
       this.client.listManufacturers(),
@@ -354,6 +355,11 @@ export class AppStateStore {
       isAdmin
         ? this.client.listUnitEnrichmentProposals('pending').catch(() => ({ proposals: [] }))
         : Promise.resolve({ proposals: [] }),
+      isAdmin
+        ? this.client
+            .listCreationProposals('pending')
+            .catch(() => ({ modelProposals: [], unitProposals: [], bulkProposals: [] }))
+        : Promise.resolve({ modelProposals: [], unitProposals: [], bulkProposals: [] }),
     ]);
     const syncedAt = new Date().toISOString();
     const activeModels = mods.models.filter((m) => m.archivedAt === null);
@@ -375,7 +381,11 @@ export class AppStateStore {
       issues: issues.issues,
       events: events.events,
       pendingEnrichmentCount:
-        (modelProposals.proposals?.length ?? 0) + (unitProposals.proposals?.length ?? 0),
+        (modelProposals.proposals?.length ?? 0) +
+        (unitProposals.proposals?.length ?? 0) +
+        (creationProposals.modelProposals?.length ?? 0) +
+        (creationProposals.unitProposals?.length ?? 0) +
+        (creationProposals.bulkProposals?.length ?? 0),
       lastSyncedAt: syncedAt,
     });
     await this.offline.saveCatalogSnapshot({

@@ -140,22 +140,24 @@ export function renderModelStagedAttachments(p: {
   `;
 }
 
-/** Renders the All / Models / Units tabs and multi-proposal batch review toolbar. */
+/** Renders the All / Models / Units / New Creations tabs and multi-proposal batch review toolbar. */
 export function renderEnrichmentFilterAndBatchBar(p: {
-  readonly filterTab: 'all' | 'models' | 'units';
+  readonly filterTab: 'all' | 'models' | 'units' | 'creations';
   readonly modelCount: number;
   readonly unitCount: number;
+  readonly creationCount?: number;
   readonly visibleCount: number;
   readonly selectedBatchCount: number;
   readonly allVisibleSelected: boolean;
   readonly batchBusy: boolean;
-  readonly onFilterChange: (tab: 'all' | 'models' | 'units') => void;
+  readonly onFilterChange: (tab: 'all' | 'models' | 'units' | 'creations') => void;
   readonly onToggleAllVisible: (checked: boolean) => void;
   readonly onBatchApprove: () => void;
   readonly onBatchReject: () => void;
   readonly onClearBatch: () => void;
 }): TemplateResult {
-  const totalCount = p.modelCount + p.unitCount;
+  const creationCount = p.creationCount ?? 0;
+  const totalCount = p.modelCount + p.unitCount + creationCount;
   return html`
     <div
       style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.85rem"
@@ -187,6 +189,15 @@ export function renderEnrichmentFilterAndBatchBar(p: {
           @click=${() => p.onFilterChange('units')}
         >
           Units (${p.unitCount})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected=${String(p.filterTab === 'creations')}
+          class="btn btn-sm ${p.filterTab === 'creations' ? 'btn-primary' : ''}"
+          @click=${() => p.onFilterChange('creations')}
+        >
+          New Creations (${creationCount})
         </button>
       </div>
 

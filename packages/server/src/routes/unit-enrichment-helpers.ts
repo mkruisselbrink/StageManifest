@@ -12,7 +12,7 @@ import type { DatabaseAdapter } from '../db/adapter.js';
 import { suppliers } from '../db/schema.js';
 import { HttpError } from '../http/router.js';
 
-type Orm = DatabaseAdapter['orm'];
+type Orm = Pick<DatabaseAdapter['orm'], 'select' | 'insert'>;
 
 /** Normalizes raw `proposedSpecOverrides` JSON into a valid versioned `UnitSpecOverrides`. */
 export function normalizeProposedSpecOverrides(raw: unknown): UnitSpecOverrides {

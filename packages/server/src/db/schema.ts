@@ -4,6 +4,7 @@
 /** Barrel re-exporting all Drizzle ORM SQLite tables for `@stagemanifest/server`. */
 
 export * from './schema-catalog.js';
+export * from './schema-creation-proposals.js';
 export * from './schema-events.js';
 export * from './schema-patch.js';
 export * from './schema-share.js';
