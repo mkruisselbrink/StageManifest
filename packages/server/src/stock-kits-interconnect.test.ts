@@ -145,6 +145,48 @@ describe('Interconnect registries, bulk stock, kits & issue deletion', () => {
         })
       ).status,
     ).toBe(404);
+
+    // Bidirectional matesWith / warnMatesWith sync on POST, PATCH, and DELETE
+    const fetchConn = async (id: string) => {
+      const list = (
+        await dispatch(handle, 'GET', '/api/connector-types', { headers: adminHeaders })
+      ).json<{
+        connectorTypes: Array<{ id: string; matesWith: string[]; warnMatesWith: string[] }>;
+      }>().connectorTypes;
+      return list.find((c) => c.id === id);
+    };
+
+    const symCreate = await dispatch(handle, 'POST', '/api/connector-types', {
+      headers: adminHeaders,
+      json: {
+        id: 'custom-xlr-adapter-m',
+        label: 'Custom XLR Adapter Male',
+        family: 'Custom',
+        gender: 'male',
+        matesWith: ['xlr-3f'],
+        warnMatesWith: ['trs-6.35-f'],
+      },
+    });
+    expect(symCreate.status).toBe(201);
+    expect((await fetchConn('xlr-3f'))?.matesWith).toContain('custom-xlr-adapter-m');
+    expect((await fetchConn('trs-6.35-f'))?.warnMatesWith).toContain('custom-xlr-adapter-m');
+
+    // PATCH removes xlr-3f from matesWith and promotes trs-6.35-f from warn to clean mate
+    const symPatch = await dispatch(handle, 'PATCH', '/api/connector-types/custom-xlr-adapter-m', {
+      headers: adminHeaders,
+      json: { matesWith: ['trs-6.35-f'], warnMatesWith: [] },
+    });
+    expect(symPatch.status).toBe(200);
+    expect((await fetchConn('xlr-3f'))?.matesWith).not.toContain('custom-xlr-adapter-m');
+    expect((await fetchConn('trs-6.35-f'))?.matesWith).toContain('custom-xlr-adapter-m');
+    expect((await fetchConn('trs-6.35-f'))?.warnMatesWith).not.toContain('custom-xlr-adapter-m');
+
+    // DELETE scrubs dangling reverse references from counterpart connectors
+    const symDel = await dispatch(handle, 'DELETE', '/api/connector-types/custom-xlr-adapter-m', {
+      headers: adminHeaders,
+    });
+    expect(symDel.status).toBe(204);
+    expect((await fetchConn('trs-6.35-f'))?.matesWith).not.toContain('custom-xlr-adapter-m');
   });
 
   it('handles bulk stock upsert, transfer, and atomic POST /api/bulk-stock/merge repointing event refs', async () => {

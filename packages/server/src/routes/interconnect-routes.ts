@@ -6,7 +6,8 @@
  * and Connector Types (`/api/connector-types`).
  */
 
-import { asc, eq, sql } from 'drizzle-orm';
+import { asc, eq, inArray, sql } from 'drizzle-orm';
+import type { DatabaseAdapter } from '../db/adapter.js';
 import {
   assetUnits,
   connectorTypes,
@@ -33,6 +34,61 @@ function normalizeId(raw: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9.-]+/g, '-')
     .replace(/^-+|-+$/g, '');
+}
+
+function dedupeIds(ids: readonly string[]): string[] {
+  return [...new Set(ids.map((s) => s.trim()).filter(Boolean))];
+}
+
+/**
+ * Synchronizes reverse `matesWith` and `warnMatesWith` links on existing
+ * counterpart rows whenever connector `sourceId` is created or updated.
+ */
+function syncReverseConnectorMates(
+  tx: Pick<DatabaseAdapter['orm'], 'select' | 'update'>,
+  sourceId: string,
+  prevMates: readonly string[],
+  nextMates: readonly string[],
+  prevWarn: readonly string[],
+  nextWarn: readonly string[],
+): void {
+  const nextMateSet = new Set(nextMates);
+  const nextWarnSet = new Set(nextWarn);
+  const affectedIds = [...new Set([...prevMates, ...nextMates, ...prevWarn, ...nextWarn])].filter(
+    (id) => id !== sourceId,
+  );
+  if (affectedIds.length === 0) return;
+
+  const targets = tx
+    .select()
+    .from(connectorTypes)
+    .where(inArray(connectorTypes.id, affectedIds))
+    .all();
+
+  for (const target of targets) {
+    const wantMate = nextMateSet.has(target.id);
+    const wantWarn = !wantMate && nextWarnSet.has(target.id);
+    const nextTargetMates = wantMate
+      ? dedupeIds([...target.matesWith, sourceId])
+      : target.matesWith.filter((id) => id !== sourceId);
+    const nextTargetWarn = wantWarn
+      ? dedupeIds([...target.warnMatesWith, sourceId])
+      : target.warnMatesWith.filter((id) => id !== sourceId);
+
+    const matesChanged =
+      nextTargetMates.length !== target.matesWith.length ||
+      nextTargetMates.some((v, i) => v !== target.matesWith[i]);
+    const warnChanged =
+      nextTargetWarn.length !== target.warnMatesWith.length ||
+      nextTargetWarn.some((v, i) => v !== target.warnMatesWith[i]);
+
+    if (matesChanged || warnChanged) {
+      tx.update(connectorTypes)
+        .set({ matesWith: nextTargetMates, warnMatesWith: nextTargetWarn })
+        .where(eq(connectorTypes.id, target.id))
+        .run();
+    }
+  }
 }
 
 /** Registers `/api/signal-types` and `/api/connector-types` CRUD endpoints. */
@@ -118,20 +174,27 @@ export function registerInterconnectRoutes(app: AppHono): void {
     const body = await readValidatedJsonBody(c, CreateConnectorTypeSchema);
     const rawId = normalizeId(body.id || `${body.label}-${body.gender === 'male' ? 'm' : 'f'}`);
     if (!rawId) throw new HttpError(400, 'invalid_input', 'Invalid connector type id.');
-    const row = db.orm
-      .insert(connectorTypes)
-      .values({
-        id: rawId,
-        label: body.label,
-        family: (body.family ?? 'Other').trim() || 'Other',
-        gender: body.gender,
-        matesWith: body.matesWith,
-        warnMatesWith: body.warnMatesWith,
-        sortOrder: body.sortOrder,
-        isBuiltin: false,
-      })
-      .returning()
-      .get();
+    const matesWith = dedupeIds(body.matesWith);
+    const mateSet = new Set(matesWith);
+    const warnMatesWith = dedupeIds(body.warnMatesWith).filter((id) => !mateSet.has(id));
+    const row = db.orm.transaction((tx) => {
+      const inserted = tx
+        .insert(connectorTypes)
+        .values({
+          id: rawId,
+          label: body.label,
+          family: (body.family ?? 'Other').trim() || 'Other',
+          gender: body.gender,
+          matesWith,
+          warnMatesWith,
+          sortOrder: body.sortOrder,
+          isBuiltin: false,
+        })
+        .returning()
+        .get()!;
+      syncReverseConnectorMates(tx, rawId, [], matesWith, [], warnMatesWith);
+      return inserted;
+    });
     return c.json({ connectorType: row }, 201);
   });
 
@@ -144,30 +207,60 @@ export function registerInterconnectRoutes(app: AppHono): void {
       .get();
     if (!existing) throw new HttpError(404, 'not_found', 'Connector type not found.');
     const body = await readValidatedJsonBody(c, PatchConnectorTypeSchema);
-    const updated = db.orm
-      .update(connectorTypes)
-      .set({
-        label: body.label ?? existing.label,
-        family: body.family ?? existing.family,
-        gender: body.gender ?? existing.gender,
-        matesWith: body.matesWith !== undefined ? body.matesWith : existing.matesWith,
-        warnMatesWith:
-          body.warnMatesWith !== undefined ? body.warnMatesWith : existing.warnMatesWith,
-        sortOrder: body.sortOrder ?? existing.sortOrder,
-      })
-      .where(eq(connectorTypes.id, existing.id))
-      .returning()
-      .get();
+    const nextMates = body.matesWith !== undefined ? dedupeIds(body.matesWith) : existing.matesWith;
+    const nextMateSet = new Set(nextMates);
+    const nextWarn = (
+      body.warnMatesWith !== undefined ? dedupeIds(body.warnMatesWith) : existing.warnMatesWith
+    ).filter((id) => !nextMateSet.has(id));
+    const updated = db.orm.transaction((tx) => {
+      const row = tx
+        .update(connectorTypes)
+        .set({
+          label: body.label ?? existing.label,
+          family: body.family ?? existing.family,
+          gender: body.gender ?? existing.gender,
+          matesWith: nextMates,
+          warnMatesWith: nextWarn,
+          sortOrder: body.sortOrder ?? existing.sortOrder,
+        })
+        .where(eq(connectorTypes.id, existing.id))
+        .returning()
+        .get()!;
+      if (body.matesWith !== undefined || body.warnMatesWith !== undefined) {
+        syncReverseConnectorMates(
+          tx,
+          existing.id,
+          existing.matesWith,
+          nextMates,
+          existing.warnMatesWith,
+          nextWarn,
+        );
+      }
+      return row;
+    });
     return c.json({ connectorType: updated }, 200);
   });
 
   app.delete('/api/connector-types/:id', canWrite, (c) => {
-    const res = c
-      .get('db')
-      .orm.delete(connectorTypes)
-      .where(eq(connectorTypes.id, c.req.param('id')))
-      .run();
-    if (res.changes === 0) throw new HttpError(404, 'not_found', 'Connector type not found.');
+    const db = c.get('db');
+    const targetId = c.req.param('id');
+    db.orm.transaction((tx) => {
+      const res = tx.delete(connectorTypes).where(eq(connectorTypes.id, targetId)).run();
+      if (res.changes === 0) throw new HttpError(404, 'not_found', 'Connector type not found.');
+      const others = tx.select().from(connectorTypes).all();
+      for (const other of others) {
+        const hasMate = other.matesWith.includes(targetId);
+        const hasWarn = other.warnMatesWith.includes(targetId);
+        if (!hasMate && !hasWarn) continue;
+        tx.update(connectorTypes)
+          .set({
+            matesWith: other.matesWith.filter((id) => id !== targetId),
+            warnMatesWith: other.warnMatesWith.filter((id) => id !== targetId),
+          })
+          .where(eq(connectorTypes.id, other.id))
+          .run();
+      }
+    });
     return c.body(null, 204);
   });
 
