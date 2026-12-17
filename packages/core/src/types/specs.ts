@@ -113,6 +113,18 @@ export interface ModelSpecs {
   // Camera / Lens
   readonly lensMount?: string;
   readonly frameSize?: string;
+  readonly megapixels?: number;
+  readonly maxVideoResolution?: string;
+  readonly maxVideoFps?: number;
+  readonly dynamicRangeStops?: number;
+  readonly ibis?: boolean;
+  readonly mediaTypes?: readonly string[];
+  readonly focalLengthMinMm?: number;
+  readonly focalLengthMaxMm?: number;
+  readonly maxApertureWide?: number;
+  readonly maxApertureTele?: number;
+  readonly imageStabilized?: boolean;
+  readonly filterThreadMm?: number;
 
   // Cables & Interconnects (unified physical model)
   readonly interconnect?: InterconnectSpec;

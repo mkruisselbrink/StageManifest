@@ -13,6 +13,7 @@ import {
   validateModelSpecs,
   validateVersionedList,
 } from './schema-registry.js';
+import { validateModelSpecsForWrite } from './spec-validation.js';
 
 function makeModel(overrides: Partial<ItemModel> = {}): ItemModel {
   return {
@@ -176,5 +177,53 @@ describe('specs registry, normalization & facet filtering', () => {
     ]);
     expect(getDefaultPortsForSchema('speaker').items).toEqual([]);
     expect(getDefaultPortsForSchema(null).items).toEqual([]);
+  });
+
+  it('validates structured optical and sensor fields on lens and camera spec schemas', () => {
+    expect(
+      validateModelSpecsForWrite({
+        schemaKey: 'lens',
+        specs: {
+          schemaVersion: 1,
+          custom: {},
+          lensMount: 'Canon EF',
+          frameSize: 'Full Frame',
+          focalLengthMinMm: 24,
+          focalLengthMaxMm: 105,
+          maxApertureWide: 4,
+          maxApertureTele: 4,
+          imageStabilized: true,
+          filterThreadMm: 77,
+        },
+      }),
+    ).toEqual([]);
+
+    expect(
+      validateModelSpecsForWrite({
+        schemaKey: 'camera',
+        specs: {
+          schemaVersion: 1,
+          custom: {},
+          lensMount: 'MFT',
+          frameSize: 'MFT',
+          megapixels: 8.3,
+          maxVideoResolution: '4K',
+          maxVideoFps: 60,
+          dynamicRangeStops: 13,
+          ibis: false,
+          mediaTypes: ['USB-C SSD'],
+        },
+      }),
+    ).toEqual([]);
+
+    const badRes = validateModelSpecsForWrite({
+      schemaKey: 'camera',
+      specs: {
+        schemaVersion: 1,
+        custom: {},
+        maxVideoResolution: '12K',
+      },
+    });
+    expect(badRes.length).toBeGreaterThan(0);
   });
 });

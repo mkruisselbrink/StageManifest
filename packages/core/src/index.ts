@@ -123,6 +123,7 @@ export {
   STAND_TYPE_LABELS,
   SUGGESTED_BATTERY_TYPES,
   UNIVERSAL_SPEC_FIELDS,
+  VIDEO_RESOLUTIONS,
   WIRELESS_TYPES,
   formatStandTypeLabel,
   getDefaultPortsForSchema,

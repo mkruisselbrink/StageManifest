@@ -17,6 +17,32 @@ import {
   type VersionedList,
   type WirelessType,
 } from '../types/specs.js';
+import {
+  AUDIO_BIT_DEPTHS,
+  HEADPHONE_BACK_TYPES,
+  HEADPHONE_FORM_FACTORS,
+  MIC_FORM_FACTORS,
+  MIC_TYPES,
+  PICKUP_PATTERNS,
+  SPEAKER_ROLES,
+  SUGGESTED_BATTERY_TYPES,
+  VIDEO_RESOLUTIONS,
+  WIRELESS_TYPES,
+} from './spec-vocabularies.js';
+
+export {
+  AUDIO_BIT_DEPTHS,
+  HEADPHONE_BACK_TYPES,
+  HEADPHONE_FORM_FACTORS,
+  MIC_FORM_FACTORS,
+  MIC_TYPES,
+  normalizeBatteryType,
+  PICKUP_PATTERNS,
+  SPEAKER_ROLES,
+  SUGGESTED_BATTERY_TYPES,
+  VIDEO_RESOLUTIONS,
+  WIRELESS_TYPES,
+} from './spec-vocabularies.js';
 
 export {
   DEFAULT_STAND_TYPES,
@@ -50,85 +76,6 @@ export interface CategorySpecSchema {
   readonly fields: readonly SpecFieldDefinition[];
   /** Built-in starter Physical I/O Ports suggested for categories bound to this schema. */
   readonly defaultPorts?: readonly ModelPort[];
-}
-
-/** Allowed values for `ModelSpecs.role` (Speaker models). */
-export const SPEAKER_ROLES: readonly SpeakerRole[] = ['main', 'sub', 'monitor', 'fill'];
-
-/** Allowed values for `ModelSpecs.wirelessType`. */
-export const WIRELESS_TYPES: readonly WirelessType[] = [
-  'mic-tx',
-  'mic-rx',
-  'iem-tx',
-  'iem-rx',
-  'antenna',
-  'distro',
-  'capsule',
-  'other',
-];
-
-/** Allowed values for `ModelSpecs.micType` (Microphones and Wireless handhelds). */
-export const MIC_TYPES: readonly string[] = ['Dynamic', 'SDC', 'LDC', 'Electret', 'Ribbon', 'MEMS'];
-
-/** Allowed values for `ModelSpecs.pickupPatterns` (Microphones and Wireless handhelds). */
-export const PICKUP_PATTERNS: readonly string[] = [
-  'Cardioid',
-  'Supercardioid',
-  'Hypercardioid',
-  'Omni',
-  'Figure-8',
-  'Lobar',
-];
-
-/** Allowed values for `ModelSpecs.formFactor` on Microphone models. */
-export const MIC_FORM_FACTORS: readonly string[] = [
-  'Handheld',
-  'Pencil',
-  'Side Address',
-  'Boundary',
-  'Lavalier',
-  'Headworn',
-  'Miniature',
-  'Shotgun',
-];
-
-/** Allowed values for `ModelSpecs.formFactor` on Headphone models. */
-export const HEADPHONE_FORM_FACTORS: readonly string[] = ['over-ear', 'on-ear', 'in-ear'];
-
-/** Allowed values for `ModelSpecs.backType` on Headphone models. */
-export const HEADPHONE_BACK_TYPES: readonly string[] = ['closed', 'open', 'semi-open'];
-
-/** Allowed numeric bit depths for `usbBitDepth` and `recordBitDepth`. */
-export const AUDIO_BIT_DEPTHS: readonly number[] = [16, 24, 32];
-
-/** Canonical suggested battery types (open vocabulary — proprietary packs also permitted). */
-export const SUGGESTED_BATTERY_TYPES: readonly string[] = [
-  'AA',
-  'AAA',
-  '9V',
-  'BA 70',
-  'SB900',
-  'Internal Li-Ion',
-  'None',
-];
-
-/** Normalizes common battery type casing/spacing variants to canonical tokens while preserving custom packs. */
-export function normalizeBatteryType(raw: string | null | undefined): string | null {
-  if (!raw) return null;
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  const lower = trimmed.toLowerCase().replace(/\s+/g, ' ');
-  for (const canonical of SUGGESTED_BATTERY_TYPES) {
-    if (canonical.toLowerCase() === lower) return canonical;
-  }
-  if (lower === 'ba70' || lower === 'ba-70') return 'BA 70';
-  if (lower === 'sb-900' || lower === 'sb 900' || lower === 'sb900a' || lower === 'sb900b') {
-    return trimmed.toUpperCase().replace(/\s+/g, '');
-  }
-  if (lower === 'li-ion' || lower === 'lithium-ion' || lower === 'internal lithium-ion') {
-    return 'Internal Li-Ion';
-  }
-  return trimmed;
 }
 
 /** Universal electrical and physical traits applicable to any equipment model. */
@@ -322,6 +269,23 @@ export const CATEGORY_SPEC_SCHEMAS: Readonly<Record<SpecSchemaKey, CategorySpecS
     fields: [
       { key: 'lensMount', label: 'Lens Mount', valueType: 'string', facetable: true },
       { key: 'frameSize', label: 'Frame Size', valueType: 'string', facetable: true },
+      { key: 'megapixels', label: 'Megapixels (MP)', valueType: 'number', facetable: false },
+      {
+        key: 'maxVideoResolution',
+        label: 'Max Video Resolution',
+        valueType: 'string',
+        facetable: true,
+        allowedValues: VIDEO_RESOLUTIONS,
+      },
+      { key: 'maxVideoFps', label: 'Max Video FPS', valueType: 'number', facetable: false },
+      {
+        key: 'dynamicRangeStops',
+        label: 'Dynamic Range (Stops)',
+        valueType: 'number',
+        facetable: false,
+      },
+      { key: 'ibis', label: 'In-Body Stabilization (IBIS)', valueType: 'boolean', facetable: true },
+      { key: 'mediaTypes', label: 'Recording Media', valueType: 'string[]', facetable: true },
       { key: 'tags', label: 'Tags', valueType: 'string[]', facetable: true },
     ],
   },
@@ -331,6 +295,37 @@ export const CATEGORY_SPEC_SCHEMAS: Readonly<Record<SpecSchemaKey, CategorySpecS
     fields: [
       { key: 'lensMount', label: 'Lens Mount', valueType: 'string', facetable: true },
       { key: 'frameSize', label: 'Frame Size', valueType: 'string', facetable: true },
+      {
+        key: 'focalLengthMinMm',
+        label: 'Min Focal Length (mm)',
+        valueType: 'number',
+        facetable: true,
+      },
+      {
+        key: 'focalLengthMaxMm',
+        label: 'Max Focal Length (mm)',
+        valueType: 'number',
+        facetable: true,
+      },
+      {
+        key: 'maxApertureWide',
+        label: 'Max Aperture (Wide, f/)',
+        valueType: 'number',
+        facetable: true,
+      },
+      {
+        key: 'maxApertureTele',
+        label: 'Max Aperture (Tele, f/)',
+        valueType: 'number',
+        facetable: false,
+      },
+      { key: 'imageStabilized', label: 'Image Stabilized', valueType: 'boolean', facetable: true },
+      {
+        key: 'filterThreadMm',
+        label: 'Filter Thread (mm)',
+        valueType: 'number',
+        facetable: true,
+      },
       { key: 'tags', label: 'Tags', valueType: 'string[]', facetable: true },
     ],
   },
