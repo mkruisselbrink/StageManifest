@@ -6,7 +6,7 @@ Interactive SVG stage plot canvas with Festival Base inheritance, 3D verticality
 
 - **Back to index:** [CUJ Index](README.md)
 - **Executable spec:** [`docs/scripts/cuj-stage-plots.ts`](../../docs/scripts/cuj-stage-plots.ts)
-- **Coverage:** 1 journey · 8 Retina screenshots
+- **Coverage:** 1 journey · 9 Retina screenshots
 
 ---
 
@@ -17,7 +17,7 @@ Interactive SVG stage plot canvas with Festival Base inheritance, 3D verticality
 3. **Venue Power Drop Inspector & Multi-Act Festival Base Inheritance:** Select `SR 20A` to inspect voltage (`120V`), breaker rating (`20A`), and NEMA receptacle slots; switch to an individual act verifying inherited Festival Base nodes, place an unplaced channel from **Place from Patch List**, and save the updated Stage Plot.
 4. **AC Power Schedule & Cable Verification:** Verify the **AC Power Schedule & Cable Verification** panel showing `SL 20A` (`36%`, green bar, `7.2A · 860W`), `SR 20A` (`83%`, amber bar, `16.7A · 2000W`), errors sorted before warnings (`Mains L XLR`, `SLink Trunk`, `SR 20A` >80% continuous load warning, and unpowered `FOH SQ-5` warning).
 5. **Unified Advancing Packet Modal, `@media print`, Mobile (`390×844`) & Dark Mode:** Open **Advancing Packet**, select Stage Plot + AC Power Circuit Schedule + Patch Sheet, capture the modal and US Letter Portrait `@media print` confirming crisp vector SVG, circuit panel sub-labels, `83% ⚠ >80%` amber highlight, and clean section breaks into the full Patch Sheet & Festival Changeover Matrix; verify zero horizontal page overflow at `390×844` mobile and accessible dark-mode contrast on the Stage Plot canvas and power schedule.
-6. **Multi-Tap Stringer & AC Electrical Ratings Editor:** Open `50ft 5-Tap Stage Stringer` → **AV Specs & Readiness** → **Edit Model** to verify intermediate stringer taps (`10 ft`, `20 ft`, `30 ft`, `40 ft`) and the context-gated **AC Electrical Ratings** card (`5 AC outlets (from ports/ends)`, `Max Pass-Through / Strip (A): 15`) positioned below ports/interconnect.
+6. **Multi-Tap Stringer Read-Only Overview & AC Electrical Ratings Editor:** Open `50ft 5-Tap Stage Stringer` in read-only **Overview** to verify `Mid-cable taps:` (`@ 10 ft`, `@ 20 ft`, `@ 30 ft`, `@ 40 ft`), then open **AV Specs & Readiness** → **Edit Model** to verify editable intermediate stringer taps and the context-gated **AC Electrical Ratings** card (`5 AC outlets (from ports/ends)`, `Max Pass-Through / Strip (A): 15`) positioned below ports/interconnect.
 
 ![CUJ-14a Interactive 2D Stage Plot Canvas & AC Power Schedule (Light Mode)](images/cuj14-stage-plot-canvas.png)
 
@@ -33,4 +33,6 @@ Interactive SVG stage plot canvas with Festival Base inheritance, 3D verticality
 
 ![CUJ-14g Interactive 2D Stage Plot Canvas & AC Power Schedule (Dark Mode)](images/cuj14-stage-plot-dark.png)
 
-![CUJ-14h Multi-Tap Stringer Interconnect & AC Electrical Ratings Editor](images/cuj14-stringer-ac-editor.png)
+![CUJ-14h Multi-Tap Stringer Read-Only Overview with Mid-Cable Taps](images/cuj14-stringer-readonly.png)
+
+![CUJ-14i Multi-Tap Stringer Interconnect & AC Electrical Ratings Editor](images/cuj14-stringer-ac-editor.png)

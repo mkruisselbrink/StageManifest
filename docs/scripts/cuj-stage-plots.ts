@@ -480,7 +480,7 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
         '**Venue Power Drop Inspector & Multi-Act Festival Base Inheritance:** Select `SR 20A` to inspect voltage (`120V`), breaker rating (`20A`), and NEMA receptacle slots; switch to an individual act verifying inherited Festival Base nodes, place an unplaced channel from **Place from Patch List**, and save the updated Stage Plot.',
         '**AC Power Schedule & Cable Verification:** Verify the **AC Power Schedule & Cable Verification** panel showing `SL 20A` (`36%`, green bar, `7.2A · 860W`), `SR 20A` (`83%`, amber bar, `16.7A · 2000W`), errors sorted before warnings (`Mains L XLR`, `SLink Trunk`, `SR 20A` >80% continuous load warning, and unpowered `FOH SQ-5` warning).',
         '**Unified Advancing Packet Modal, `@media print`, Mobile (`390×844`) & Dark Mode:** Open **Advancing Packet**, select Stage Plot + AC Power Circuit Schedule + Patch Sheet, capture the modal and US Letter Portrait `@media print` confirming crisp vector SVG, circuit panel sub-labels, `83% ⚠ >80%` amber highlight, and clean section breaks into the full Patch Sheet & Festival Changeover Matrix; verify zero horizontal page overflow at `390×844` mobile and accessible dark-mode contrast on the Stage Plot canvas and power schedule.',
-        '**Multi-Tap Stringer & AC Electrical Ratings Editor:** Open `50ft 5-Tap Stage Stringer` → **AV Specs & Readiness** → **Edit Model** to verify intermediate stringer taps (`10 ft`, `20 ft`, `30 ft`, `40 ft`) and the context-gated **AC Electrical Ratings** card (`5 AC outlets (from ports/ends)`, `Max Pass-Through / Strip (A): 15`) positioned below ports/interconnect.',
+        '**Multi-Tap Stringer Read-Only Overview & AC Electrical Ratings Editor:** Open `50ft 5-Tap Stage Stringer` in read-only **Overview** to verify `Mid-cable taps:` (`@ 10 ft`, `@ 20 ft`, `@ 30 ft`, `@ 40 ft`), then open **AV Specs & Readiness** → **Edit Model** to verify editable intermediate stringer taps and the context-gated **AC Electrical Ratings** card (`5 AC outlets (from ports/ends)`, `Max Pass-Through / Strip (A): 15`) positioned below ports/interconnect.',
       ],
       shots: [
         {
@@ -514,8 +514,12 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
           caption: 'CUJ-14g Interactive 2D Stage Plot Canvas & AC Power Schedule (Dark Mode)',
         },
         {
+          shot: 'cuj14-stringer-readonly',
+          caption: 'CUJ-14h Multi-Tap Stringer Read-Only Overview with Mid-Cable Taps',
+        },
+        {
           shot: 'cuj14-stringer-ac-editor',
-          caption: 'CUJ-14h Multi-Tap Stringer Interconnect & AC Electrical Ratings Editor',
+          caption: 'CUJ-14i Multi-Tap Stringer Interconnect & AC Electrical Ratings Editor',
         },
       ],
     },
@@ -648,6 +652,13 @@ export async function runStagePlotJourneys(c: CujRunnerContext): Promise<void> {
   await snapFull('cuj14-stage-plot-dark');
   await page.getByLabel('Primary navigation').getByRole('button', { name: 'Settings' }).click();
   await page.getByLabel('Theme').selectOption('light');
+
+  // Verify Multi-Tap Stringer read-only Overview shows mid-cable taps
+  await page.goto(`${baseUrl}/models/mod-stringer-50`);
+  await page.getByRole('heading', { name: '50ft 5-Tap Stage Stringer' }).waitFor();
+  await expect(page.getByText('Mid-cable taps:')).toBeVisible();
+  await expect(page.getByText(/@ 10 ft \(1× NEMA 5-15/)).toBeVisible();
+  await snap('cuj14-stringer-readonly');
 
   // Verify Multi-Tap Stringer interconnect editor & gated AC Electrical Ratings card on an AC power model
   await page.goto(`${baseUrl}/models/mod-stringer-50?tab=specs&edit=1`);
