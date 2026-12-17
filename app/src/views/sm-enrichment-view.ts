@@ -11,7 +11,11 @@ import { ApiError, type AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import './sm-enrichment-creations.js';
-import { enrichmentViewCss, renderEnrichmentConfirmDialogs } from './sm-enrichment-dialogs.js';
+import {
+  enrichmentViewCss,
+  executeChunkedBatchReview,
+  renderEnrichmentConfirmDialogs,
+} from './sm-enrichment-dialogs.js';
 import { renderModelProposalCard, type ProposalRowItem } from './sm-enrichment-model-card.js';
 import {
   renderEnrichmentFilterAndBatchBar,
@@ -252,33 +256,26 @@ export class SmEnrichmentView extends LitElement {
     if (modelProposalIds.length === 0 && unitProposalIds.length === 0) return;
     this.batchBusy = true;
     try {
-      const toArr = (m: Record<string, Set<string>>) =>
-        Object.fromEntries(
-          [...modelProposalIds, ...unitProposalIds]
-            .filter((id) => m[id])
-            .map((id) => [id, [...m[id]!]]),
-        );
-      const res = await this.store.client.batchReviewEnrichmentProposals({
-        action,
-        modelProposalIds,
-        unitProposalIds,
-        ...(action === 'approve'
-          ? {
-              selectedFieldsByProposalId: toArr(this.selectedFieldsById),
-              selectedAttachmentIdsByProposalId: toArr(this.selectedAttachmentsById),
-              selectedReclassificationIdsByProposalId: toArr(this.selectedReclassificationsById),
-            }
-          : {}),
-      });
+      const { approvedCount, rejectedCount, skippedStaleIds } = await executeChunkedBatchReview(
+        this.store,
+        {
+          action,
+          modelProposalIds,
+          unitProposalIds,
+          selectedFieldsById: this.selectedFieldsById,
+          selectedAttachmentsById: this.selectedAttachmentsById,
+          selectedReclassificationsById: this.selectedReclassificationsById,
+        },
+      );
       await this.store.refreshAll();
       await this.load();
-      const staleNote = res.skippedStaleIds.length
-        ? ` (${res.skippedStaleIds.length} stale skipped — review individually)`
+      const staleNote = skippedStaleIds.length
+        ? ` (${skippedStaleIds.length} stale skipped — review individually)`
         : '';
-      const count = action === 'approve' ? res.approvedCount : res.rejectedCount;
+      const count = action === 'approve' ? approvedCount : rejectedCount;
       this.emitToast(
         `${action === 'approve' ? 'Approved' : 'Rejected'} ${count} proposal${count === 1 ? '' : 's'}${staleNote}.`,
-        res.skippedStaleIds.length > 0 ? 'info' : 'success',
+        skippedStaleIds.length > 0 ? 'info' : 'success',
       );
     } catch (err) {
       this.emitToast(err instanceof Error ? err.message : 'Batch review failed', 'error');

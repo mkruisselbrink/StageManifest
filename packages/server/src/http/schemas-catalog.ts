@@ -424,8 +424,8 @@ export const BatchEnrichmentProposalsSchema = z.object({
 
 export const BatchReviewEnrichmentSchema = z.object({
   action: z.enum(['approve', 'reject']),
-  modelProposalIds: z.array(NonEmptyString).max(100).default([]),
-  unitProposalIds: z.array(NonEmptyString).max(100).default([]),
+  modelProposalIds: z.array(NonEmptyString).max(500).default([]),
+  unitProposalIds: z.array(NonEmptyString).max(500).default([]),
   selectedFieldsByProposalId: z.record(z.string(), z.array(z.string())).optional(),
   selectedAttachmentIdsByProposalId: z.record(z.string(), z.array(z.string())).optional(),
   selectedReclassificationIdsByProposalId: z.record(z.string(), z.array(z.string())).optional(),
