@@ -44,7 +44,7 @@ const labelCss = css`
   }
   .label-card {
     box-sizing: border-box;
-    border: 1px dashed var(--sm-border-strong);
+    border: 1.5px solid var(--sm-accent);
     border-radius: var(--sm-radius-sm);
     padding: 0.45rem 0.5rem;
     background: #ffffff;
@@ -53,8 +53,8 @@ const labelCss = css`
     flex-direction: column;
     align-items: center;
     justify-content: space-between;
-    min-height: 118px;
-    gap: 0.2rem;
+    min-height: 124px;
+    gap: 0.25rem;
     break-inside: avoid;
     position: relative;
     cursor: pointer;
@@ -67,11 +67,19 @@ const labelCss = css`
   .label-card.hidden-selected {
     display: none;
   }
+  .label-header {
+    min-height: 2.85rem;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+  }
   .label-title {
     font-size: 0.74rem;
     font-weight: 700;
     text-align: center;
-    padding: 0 1.4rem;
+    padding: 0 1.65rem;
     line-height: 1.25;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -80,7 +88,7 @@ const labelCss = css`
   }
   .label-subtitle {
     font-size: 0.68rem;
-    color: #4b5563;
+    color: #374151;
     text-align: center;
     padding: 0 1rem;
     line-height: 1.2;
@@ -94,7 +102,11 @@ const labelCss = css`
     font-weight: 600;
   }
   .label-card.unselected {
-    opacity: 0.4;
+    border: 1px dashed #cbd5e1;
+    background: #f8fafc;
+  }
+  .label-card.unselected svg {
+    opacity: 0.3;
   }
   .label-pick {
     position: absolute;
@@ -314,7 +326,7 @@ export class SmLabelSheetPanel extends LitElement {
             .checked=${isPicked}
             @change=${() => this.toggleUnit(u.id)}
           />
-          <div>
+          <div class="label-header">
             <div class="label-title">${modelName}</div>
             ${subtitle ? html`<div class="label-subtitle">${subtitle}</div>` : ''}
           </div>
@@ -354,9 +366,9 @@ export class SmLabelSheetPanel extends LitElement {
             @change=${(e: Event) =>
               (this.layout = (e.target as HTMLSelectElement).value as LabelLayout)}
           >
-            <option value="grid">Standard Grid (Letter / A4)</option>
-            <option value="avery5160">Avery 5160 (3×10 — 2.625″ × 1″)</option>
-            <option value="thermal">Thermal Roll (2.25″ × 1.25″)</option>
+            <option value="grid">Layout: Standard Grid (Letter / A4)</option>
+            <option value="avery5160">Layout: Avery 5160 (3×10 — 2.625″ × 1″)</option>
+            <option value="thermal">Layout: Thermal Roll (2.25″ × 1.25″)</option>
           </select>
           <label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.84rem">
             <input

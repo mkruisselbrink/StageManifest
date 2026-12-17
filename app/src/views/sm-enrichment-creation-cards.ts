@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Pure Lit card renderers for AI/MCP Creation Proposals (`New Model`, `New Unit`,
- * and `Bulk Stock`) inside `<sm-enrichment-creations>`, with duplicate-model
- * retargeting banners and lightweight inline pre-approval overrides.
+ * Pure Lit card renderers for AI/MCP Creation Proposals (`New Model`, `New Unit`)
+ * inside `<sm-enrichment-creations>`, with consistent right-aligned actions,
+ * duplicate-model primary CTA promotion, and lightweight inline overrides.
  */
 
 import {
   formatCents,
   formatWeight,
+  type AssetUnit,
   type BulkStockProposal,
   type BulkStockProposalMode,
   type Category,
@@ -22,11 +23,15 @@ import {
   type Supplier,
   type TrackingMode,
   type UnitCreationProposal,
-  type UnitSystem,
 } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
 import { formatAttachmentKind, formatTrackingMode } from '../formatters.js';
 import { formatByteSize } from './enrichment-formatters.js';
+import {
+  renderModelCreationDetails,
+  renderUnitCreationDetails,
+  type CreationFieldFormatContext,
+} from './sm-enrichment-creation-details.js';
 
 /** Hydrated model creation proposal item from `GET /api/creation-proposals`. */
 export interface ModelCreationRow {
@@ -88,10 +93,10 @@ export interface BulkCreationDraft {
 export function renderModelCreationCard(p: {
   readonly row: ModelCreationRow;
   readonly draft: ModelCreationDraft;
+  readonly linkedUnitQty: number;
   readonly categories: readonly Category[];
   readonly manufacturers: readonly Manufacturer[];
-  readonly unitSystem: UnitSystem;
-  readonly currency: string;
+  readonly fieldCtx: CreationFieldFormatContext;
   readonly busy: boolean;
   readonly onDraftChange: (patch: Partial<ModelCreationDraft>) => void;
   readonly onApprove: (approveLinked: boolean) => void;
@@ -101,34 +106,27 @@ export function renderModelCreationCard(p: {
   const { proposal, stagedAttachments, possibleExistingModels, linkedUnitCount, linkedBulkCount } =
     p.row;
   const linkedTotal = linkedUnitCount + linkedBulkCount;
-  const specCount = Object.keys(proposal.specs).filter(
-    (k) => k !== 'schemaVersion' && k !== 'custom',
-  ).length;
+  const hasDuplicates = possibleExistingModels.length > 0;
+  const linkedSummary = [
+    p.linkedUnitQty > 0 ? `${p.linkedUnitQty} unit${p.linkedUnitQty === 1 ? '' : 's'}` : '',
+    linkedBulkCount > 0 ? `${linkedBulkCount} bulk` : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
 
   return html`
     <section class="card" data-testid="creation-model-card">
       <div
         style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.65rem"
       >
-        <div>
+        <div style="flex:1 1 300px;min-width:0">
           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
             <span class="badge badge-ok">New Model</span>
             <strong>${proposal.name}</strong>
             ${proposal.modelNumber ? html`<span class="badge mono">${proposal.modelNumber}</span>` : ''}
             ${
-              proposal.manufacturerName && !proposal.manufacturerId
-                ? html`<span class="badge">${proposal.manufacturerName} (new manufacturer)</span>`
-                : ''
-            }
-            ${
               linkedTotal > 0
-                ? html`<span class="badge badge-warn">
-                    +${linkedUnitCount}
-                    unit${linkedUnitCount === 1 ? '' : 's'}${
-                      linkedBulkCount > 0 ? `, ${linkedBulkCount} bulk` : ''
-                    }
-                    linked
-                  </span>`
+                ? html`<span class="badge badge-warn">+${linkedSummary} linked</span>`
                 : ''
             }
           </div>
@@ -140,22 +138,22 @@ export function renderModelCreationCard(p: {
               : ''
           }
         </div>
-        <div style="display:flex;gap:0.4rem;flex-wrap:wrap">
+        <div style="display:flex;gap:0.4rem;flex-wrap:wrap;flex-shrink:0;margin-left:auto">
           ${
             linkedTotal > 0
               ? html`<button
                   type="button"
-                  class="btn btn-primary btn-sm"
+                  class="btn ${hasDuplicates ? '' : 'btn-primary'} btn-sm"
                   ?disabled=${p.busy}
                   @click=${() => p.onApprove(true)}
                 >
-                  Approve Model + ${linkedTotal} Linked
+                  Approve Model + ${linkedSummary}
                 </button>`
               : ''
           }
           <button
             type="button"
-            class="btn ${linkedTotal > 0 ? '' : 'btn-primary'} btn-sm"
+            class="btn ${linkedTotal > 0 || hasDuplicates ? '' : 'btn-primary'} btn-sm"
             ?disabled=${p.busy}
             @click=${() => p.onApprove(false)}
           >
@@ -173,17 +171,17 @@ export function renderModelCreationCard(p: {
       </div>
 
       ${
-        possibleExistingModels.length > 0
+        hasDuplicates
           ? html`
               <div
-                style="padding:0.6rem 0.75rem;margin-bottom:0.75rem;border-radius:var(--sm-radius-sm);border:1px solid var(--sm-warning);background:var(--sm-surface-2, var(--sm-surface-raised))"
+                style="padding:0.6rem 0.75rem;margin-bottom:0.75rem;border-radius:var(--sm-radius-sm);border:1px solid var(--sm-border);border-left:4px solid var(--sm-warning);background:var(--sm-surface-2, var(--sm-surface-raised))"
               >
                 <div style="font-size:0.84rem;font-weight:600;margin-bottom:0.35rem">
                   Possible existing catalog match${possibleExistingModels.length === 1 ? '' : 'es'}
                 </div>
                 <div style="display:flex;flex-direction:column;gap:0.35rem">
                   ${possibleExistingModels.map(
-                    (m) => html`
+                    (m, idx) => html`
                       <div
                         style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;font-size:0.84rem"
                       >
@@ -194,11 +192,12 @@ export function renderModelCreationCard(p: {
                         </span>
                         <button
                           type="button"
-                          class="btn btn-sm"
+                          class="btn ${idx === 0 ? 'btn-primary' : ''} btn-sm"
                           ?disabled=${p.busy}
                           @click=${() => p.onRetarget(m.modelId)}
                         >
-                          Use Existing Model${linkedTotal > 0 ? ` (& Re-link ${linkedTotal})` : ''}
+                          Use Existing
+                          Model${linkedTotal > 0 ? ` (& Re-link ${linkedSummary})` : ''}
                         </button>
                       </div>
                     `,
@@ -285,21 +284,16 @@ export function renderModelCreationCard(p: {
         ${
           proposal.defaultReplacementCostCents !== null
             ? html`<span class="badge tabular">
-                Replacement: ${formatCents(proposal.defaultReplacementCostCents, p.currency)}
+                Replacement:
+                ${formatCents(proposal.defaultReplacementCostCents, p.fieldCtx.currency)}
               </span>`
             : ''
         }
         ${
           proposal.weightGrams !== null
             ? html`<span class="badge tabular">
-                Weight: ${formatWeight(proposal.weightGrams, p.unitSystem)}
+                Weight: ${formatWeight(proposal.weightGrams, p.fieldCtx.unitSystem)}
               </span>`
-            : ''
-        }
-        ${specCount > 0 ? html`<span class="badge">${specCount} spec fields</span>` : ''}
-        ${
-          proposal.ports.items.length > 0
-            ? html`<span class="badge">${proposal.ports.items.length} I/O ports</span>`
             : ''
         }
         ${
@@ -320,6 +314,7 @@ export function renderModelCreationCard(p: {
             : ''
         }
       </div>
+      ${renderModelCreationDetails(proposal, p.fieldCtx)}
     </section>
   `;
 }
@@ -330,8 +325,10 @@ export function renderUnitCreationCard(p: {
   readonly draft: UnitCreationDraft;
   readonly locations: readonly Location[];
   readonly suppliers: readonly Supplier[];
-  readonly currency: string;
+  readonly unitsById: ReadonlyMap<string, AssetUnit>;
+  readonly fieldCtx: CreationFieldFormatContext;
   readonly busy: boolean;
+  readonly nested?: boolean;
   readonly onDraftChange: (patch: Partial<UnitCreationDraft>) => void;
   readonly onApprove: () => void;
   readonly onReject: () => void;
@@ -352,19 +349,21 @@ export function renderUnitCreationCard(p: {
       : null;
 
   return html`
-    <section class="card" data-testid="creation-unit-card">
+    <section class="card ${p.nested ? 'linked-child-card' : ''}" data-testid="creation-unit-card">
       <div
         style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.65rem"
       >
-        <div>
+        <div style="flex:1 1 300px;min-width:0">
           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
-            <span class="badge badge-ok"
-              >New Unit${p.draft.quantity > 1 ? ` ×${p.draft.quantity}` : ''}</span
-            >
+            <span class="badge badge-ok">
+              New Unit${p.draft.quantity > 1 ? ` ×${p.draft.quantity}` : ''}
+            </span>
             <strong>${model?.name ?? linkedModelProposal?.name ?? 'Unknown Model'}</strong>
             ${
               waitingForParent
-                ? html`<span class="badge badge-warn">Waiting on New Model approval</span>`
+                ? html`<span class="badge badge-warn">
+                    Linked to New Model above (approve parent first to customize)
+                  </span>`
                 : ''
             }
             ${duplicateAssetTag ? html`<span class="badge badge-danger">Duplicate Asset Tag</span>` : ''}
@@ -378,7 +377,7 @@ export function renderUnitCreationCard(p: {
               : ''
           }
         </div>
-        <div style="display:flex;gap:0.4rem">
+        <div style="display:flex;gap:0.4rem;flex-shrink:0;margin-left:auto">
           <button
             type="button"
             class="btn btn-primary btn-sm"
@@ -399,16 +398,14 @@ export function renderUnitCreationCard(p: {
         </div>
       </div>
 
-      <div
-        style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:0.6rem;margin-bottom:0.65rem"
-      >
+      <div class="creation-unit-grid">
         <div class="field">
           <label for="cu-tag-${proposal.id}">Asset Tag (blank = auto)</label>
           <input
             id="cu-tag-${proposal.id}"
             class="input mono"
-            placeholder="Auto-allocate on approve"
-            ?disabled=${p.draft.quantity > 1}
+            placeholder=${p.draft.quantity > 1 ? 'Auto-assigned (Qty > 1)' : 'Auto-allocate on approve'}
+            ?disabled=${waitingForParent || p.draft.quantity > 1}
             .value=${p.draft.assetTag}
             @input=${(e: Event) => p.onDraftChange({ assetTag: (e.target as HTMLInputElement).value })}
           />
@@ -421,7 +418,7 @@ export function renderUnitCreationCard(p: {
             type="number"
             min="1"
             max="50"
-            ?disabled=${Boolean(proposal.serial || p.draft.assetTag.trim())}
+            ?disabled=${waitingForParent || Boolean(proposal.serial || p.draft.assetTag.trim())}
             .value=${String(p.draft.quantity)}
             @input=${(e: Event) =>
               p.onDraftChange({
@@ -437,6 +434,7 @@ export function renderUnitCreationCard(p: {
           <select
             id="cu-loc-${proposal.id}"
             class="select"
+            ?disabled=${waitingForParent}
             .value=${p.draft.homeLocationId}
             @change=${(e: Event) =>
               p.onDraftChange({ homeLocationId: (e.target as HTMLSelectElement).value })}
@@ -455,17 +453,17 @@ export function renderUnitCreationCard(p: {
       <div
         style="display:flex;gap:0.45rem;flex-wrap:wrap;font-size:0.82rem;color:var(--sm-text-muted)"
       >
-        ${proposal.serial ? html`<span class="badge mono">Serial: ${proposal.serial}</span>` : ''}
+        ${proposal.serial ? html`<span class="badge">Serial: <span class="mono">${proposal.serial}</span></span>` : ''}
         ${
           proposal.purchaseCostCents !== null
             ? html`<span class="badge tabular">
-                Cost: ${formatCents(proposal.purchaseCostCents, p.currency)}
+                Cost: ${formatCents(proposal.purchaseCostCents, p.fieldCtx.currency)}
               </span>`
             : ''
         }
         ${proposal.purchaseDate ? html`<span class="badge">Purchased: ${proposal.purchaseDate}</span>` : ''}
         ${supplierLabel ? html`<span class="badge">Supplier: ${supplierLabel}</span>` : ''}
-        ${proposal.orderNumber ? html`<span class="badge mono">Order: ${proposal.orderNumber}</span>` : ''}
+        ${proposal.orderNumber ? html`<span class="badge">Order: <span class="mono">${proposal.orderNumber}</span></span>` : ''}
         ${
           stagedAttachments.length > 0
             ? stagedAttachments.map(
@@ -484,6 +482,7 @@ export function renderUnitCreationCard(p: {
             : ''
         }
       </div>
+      ${renderUnitCreationDetails(proposal, p.unitsById, p.fieldCtx)}
     </section>
   `;
 }

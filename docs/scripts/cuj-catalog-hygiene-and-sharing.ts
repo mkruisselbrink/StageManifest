@@ -644,12 +644,16 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
 
   // --- CUJ-22: MCP Creation Proposals (New Model + Linked Unit + Bulk Stock + Duplicate Retargeting) ---
   const micCat22 =
-    db.get<{ id: string }>("SELECT id FROM categories WHERE slug = 'microphones' LIMIT 1") ??
-    anyCat;
+    db.get<{ id: string }>(
+      "SELECT id FROM categories WHERE spec_schema_key = 'microphone' LIMIT 1",
+    ) ?? anyCat;
+  const mainLoc22 =
+    db.get<{ id: string }>('SELECT id FROM locations WHERE parent_location_id IS NULL LIMIT 1') ??
+    anyLoc;
   const sm58Row = db.get<{ id: string }>(
     "SELECT id FROM item_models WHERE name LIKE '%SM58%' LIMIT 1",
   );
-  if (micCat22 && anyLoc) {
+  if (micCat22 && mainLoc22) {
     const cNow = new Date().toISOString();
     db.run(
       `INSERT INTO model_creation_proposals
@@ -658,9 +662,10 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
          provides_internally_json, notes, source_summary, status, created_at)
        VALUES
         ('mcp-cuj22-di', 'Radial J48 Active DI', 'J48', ?, NULL, 'Radial Engineering', 'serialized', 0,
-         24900, 720, '{"schemaVersion":1,"custom":{}}', '{"schemaVersion":1,"items":[]}',
-         '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}',
-         '', 'Sweetwater invoice #SW-500', 'pending', ?),
+         24900, 720, '{"schemaVersion":1,"phantomPower":true,"custom":{"pad":"-15 dB","groundLift":"Yes"}}',
+         '{"schemaVersion":1,"items":[{"id":"p-in","label":"Instrument In","direction":"in","connector":"ts-1-4","signals":["instrument"],"count":1},{"id":"p-out","label":"Balanced Out","direction":"out","connector":"xlr-m","signals":["mic-line"],"count":1}]}',
+         '{"schemaVersion":1,"items":[{"kind":"xlr-cable","quantity":1}]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}',
+         '48V phantom-powered active direct box with merge & high-pass filter.', 'Sweetwater invoice #SW-500', 'pending', ?),
         ('mcp-cuj22-dup', 'Shure SM-58 Vocal Mic', 'SM58-LC', ?, NULL, 'Shure', 'serialized', 0,
          9900, 298, '{"schemaVersion":1,"custom":{}}', '{"schemaVersion":1,"items":[]}',
          '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}',
@@ -682,9 +687,9 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
         ('ucp-cuj22-dup', NULL, 'mcp-cuj22-dup', 1, 'SM58 Spare', 'available', ?,
          '{"schemaVersion":1,"custom":{}}', '2026-01-11', 9900, 'Sweetwater', 'SW-501',
          24, '', 'Sweetwater invoice #SW-501', 'pending', '[]', ?)`,
-      anyLoc.id,
+      mainLoc22.id,
       cNow,
-      anyLoc.id,
+      mainLoc22.id,
       cNow,
     );
     db.run(
@@ -692,7 +697,7 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
         (id, model_id, model_creation_proposal_id, mode, quantity, location_id, notes, source_summary, status, created_at)
        VALUES
         ('bsp-cuj22-1', 'mod-cuj21-bulk', NULL, 'add', 10, ?, 'Restock order', 'B&H invoice #BH-99', 'pending', ?)`,
-      anyLoc.id,
+      mainLoc22.id,
       cNow,
     );
 
@@ -712,7 +717,7 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
     }
 
     // Approve Radial J48 Active DI + its 2 linked units in one click
-    await page.getByRole('button', { name: /Approve Model \+ 1 Linked/ }).click();
+    await page.getByRole('button', { name: /Approve Model \+ 2 units/ }).click();
     await expect(
       page.locator('sm-enrichment-creations').getByText('Radial J48 Active DI'),
     ).toHaveCount(0);
@@ -759,7 +764,9 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
     );
 
     await page.goto(`${baseUrl}/rf`);
-    await expect(page.getByText('Sennheiser EW-D / Sennheiser EW-DX')).toBeVisible();
+    await expect(
+      page.getByText('Sennheiser EW-D / Sennheiser EW-DX', { exact: true }),
+    ).toBeVisible();
     await expect(page.getByText('Mic Receivers', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Mic Transmitters', { exact: true }).first()).toBeVisible();
     await snapFull('cuj23-rf-combined-roles');

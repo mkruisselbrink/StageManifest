@@ -10,6 +10,7 @@ export const settingsStyles = css`
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
     gap: 1rem;
+    align-items: start;
   }
   .settings-grid.single-col {
     grid-template-columns: minmax(0, 560px);
@@ -31,8 +32,8 @@ export const settingsStyles = css`
   }
   .scope-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 0.4rem 0.75rem;
+    grid-template-columns: repeat(2, minmax(140px, 1fr));
+    gap: 0.45rem 0.9rem;
     font-size: 0.84rem;
   }
   .scope-grid label {

@@ -20,10 +20,10 @@ import {
 import { navigateTo } from '../router.js';
 import {
   ALL_TOKEN_SCOPES,
+  renderApiTokenList,
   renderDisplayPreferencesCard,
   renderOfflineSyncCard,
   renderOrganizationBrandingCard,
-  SCOPE_LABELS,
 } from './sm-settings-branding.js';
 import './sm-settings-share-links.js';
 import { settingsStyles } from './sm-settings-view.css.js';
@@ -111,15 +111,22 @@ export class SmSettingsView extends LitElement {
 
   private toggleScope(scope: TokenScope): void {
     const next = new Set(this.selectedScopes);
-    if (next.has(scope)) next.delete(scope);
-    else next.add(scope);
+    if (scope === 'admin') {
+      if (next.has('admin')) next.delete('admin');
+      else next.add('admin');
+    } else if (!next.has('admin')) {
+      if (next.has(scope)) next.delete(scope);
+      else next.add(scope);
+    }
     this.selectedScopes = next;
   }
 
   private async handleCreateToken(e: Event): Promise<void> {
     e.preventDefault();
     if (!this.newTokenName.trim()) return;
-    const scopes = [...this.selectedScopes];
+    const scopes: TokenScope[] = this.selectedScopes.has('admin')
+      ? ['admin']
+      : [...this.selectedScopes];
     if (scopes.length === 0) {
       this.emitToast('Select at least one token scope.', 'error');
       return;
@@ -367,19 +374,33 @@ export class SmSettingsView extends LitElement {
                     <div class="field">
                       <span id="tok-scopes-lbl" class="field-label">Token Scopes</span>
                       <div class="scope-grid" role="group" aria-labelledby="tok-scopes-lbl">
-                        ${ALL_TOKEN_SCOPES.map(
-                          ({ scope, label }) => html`
-                            <label>
-                              <input
-                                type="checkbox"
-                                .checked=${this.selectedScopes.has(scope)}
-                                @change=${() => this.toggleScope(scope)}
-                              />
-                              ${label}
-                            </label>
-                          `,
+                        ${ALL_TOKEN_SCOPES.filter((s) => s.scope !== 'admin').map(
+                          ({ scope, label }) => {
+                            const isAdminChecked = this.selectedScopes.has('admin');
+                            return html`
+                              <label style=${isAdminChecked ? 'opacity:0.6' : ''}>
+                                <input
+                                  type="checkbox"
+                                  .checked=${isAdminChecked || this.selectedScopes.has(scope)}
+                                  ?disabled=${isAdminChecked}
+                                  @change=${() => this.toggleScope(scope)}
+                                />
+                                ${label}
+                              </label>
+                            `;
+                          },
                         )}
                       </div>
+                      <label
+                        style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.84rem;font-weight:600;margin-top:0.45rem;padding-top:0.4rem;border-top:1px solid var(--sm-border);cursor:pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          .checked=${this.selectedScopes.has('admin')}
+                          @change=${() => this.toggleScope('admin')}
+                        />
+                        Full Admin
+                      </label>
                       ${
                         this.selectedScopes.has('admin')
                           ? html`<div class="admin-warn" role="note">
@@ -438,61 +459,11 @@ export class SmSettingsView extends LitElement {
                         `
                       : ''
                   }
-
-                  <div>
-                    ${this.tokens.map((t) => {
-                      const isExpired = Boolean(
-                        !t.revokedAt && t.expiresAt && Date.parse(t.expiresAt) < Date.now(),
-                      );
-                      return html`
-                        <div class="tok-row">
-                          <div style="min-width:0">
-                            <div>
-                              <strong>${t.name}</strong>
-                              <span
-                                class="mono"
-                                style="font-size:0.8rem;color:var(--sm-text-muted);margin-left:0.35rem"
-                              >
-                                ${t.tokenPrefix}…
-                              </span>
-                              ${isExpired ? html`<span class="badge badge-warn">Expired</span>` : ''}
-                            </div>
-                            <div style="display:flex;gap:0.25rem;flex-wrap:wrap;margin-top:0.25rem">
-                              ${t.scopes.map(
-                                (sc) =>
-                                  html`<span class="badge ${sc === 'admin' ? 'badge-warn' : ''}"
-                                    >${SCOPE_LABELS.get(sc) ?? sc}</span
-                                  >`,
-                              )}
-                            </div>
-                            <div
-                              style="font-size:0.76rem;color:var(--sm-text-muted);margin-top:0.2rem"
-                            >
-                              Expires: ${fmtDate(t.expiresAt)} · Last used: ${fmtDate(t.lastUsedAt)}
-                            </div>
-                          </div>
-                          ${
-                            t.revokedAt
-                              ? html`<span class="badge badge-danger">Revoked</span>`
-                              : html`<button
-                                  type="button"
-                                  class="btn btn-danger btn-sm"
-                                  @click=${() => (this.confirmRevokeId = t.id)}
-                                >
-                                  Revoke
-                                </button>`
-                          }
-                        </div>
-                      `;
-                    })}
-                    ${
-                      this.tokens.length === 0
-                        ? html`<p style="margin:0;font-size:0.86rem;color:var(--sm-text-muted)">
-                            No API tokens minted yet.
-                          </p>`
-                        : ''
-                    }
-                  </div>
+                  ${renderApiTokenList({
+                    tokens: this.tokens,
+                    formatDate: fmtDate,
+                    onRequestRevoke: (id) => (this.confirmRevokeId = id),
+                  })}
                 </section>
               `
             : ''

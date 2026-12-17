@@ -72,7 +72,7 @@ export class SmAssetsView extends LitElement {
   private sortKey: AssetSortKey = 'tag';
   private sortDir: 'asc' | 'desc' = 'asc';
   private selectedIds = new Set<string>();
-  private batchStatus: UnitStatus = 'available';
+  private batchStatus: UnitStatus | '' = '';
   private batchMoveOpen = false;
   private batchEditOpen = false;
   private showShareModal = false;
@@ -147,7 +147,7 @@ export class SmAssetsView extends LitElement {
   }
 
   private async handleBatchStatus(): Promise<void> {
-    if (this.selectedIds.size === 0) return;
+    if (this.selectedIds.size === 0 || !this.batchStatus) return;
     let updated = 0;
     try {
       for (const id of this.selectedIds) {
@@ -304,7 +304,7 @@ export class SmAssetsView extends LitElement {
           : ''
       }
 
-      <div class="table-wrap" tabindex="0">
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Assets table">
         <table>
           <thead>
             <tr>
@@ -424,7 +424,30 @@ export class SmAssetsView extends LitElement {
                       >${formatUnitStatus(u.status)}</span
                     >
                   </td>
-                  <td style="font-size:0.86rem">${locationLabel(u)}</td>
+                  <td style="font-size:0.86rem">
+                    ${(() => {
+                      const parent = u.parentUnitId ? unitById.get(u.parentUnitId) : undefined;
+                      if (!parent) return locationLabel(u);
+                      const mountLabel = u.mountKind
+                        ? formatMountKind(u.mountKind)
+                        : 'In Container';
+                      return html`↳
+                        <a
+                          href=${`/u/${encodeURIComponent(parent.assetTag)}`}
+                          class="link-btn"
+                          style="font-size:inherit"
+                          @click=${(e: MouseEvent) => {
+                            e.stopPropagation();
+                            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                              e.preventDefault();
+                              navigateTo(`/u/${encodeURIComponent(parent.assetTag)}`);
+                            }
+                          }}
+                          >${parent.name ?? parent.assetTag}</a
+                        >
+                        (${mountLabel})`;
+                    })()}
+                  </td>
                   ${
                     showCosts
                       ? html`<td class="tabular" style="text-align:right">

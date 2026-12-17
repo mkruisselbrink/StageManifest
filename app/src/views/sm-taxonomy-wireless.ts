@@ -254,8 +254,8 @@ export class SmTaxonomyWireless extends LitElement {
           @input=${(e: Event) => (this.searchQuery = (e.target as HTMLInputElement).value)}
         />
         <span style="font-size:0.82rem;color:var(--sm-text-muted)">
-          ${visible.length} of ${families.length} wireless families · Compatible families are
-          combined in RF Overview &amp; Event Readiness
+          ${visible.length} of ${families.length} wireless families · Click <strong>Edit</strong> on
+          any family to configure bidirectional compatibility
         </span>
       </div>
 
@@ -264,7 +264,6 @@ export class SmTaxonomyWireless extends LitElement {
           <thead>
             <tr>
               <th scope="col">Family</th>
-              <th scope="col">ID</th>
               <th scope="col">Compatible With</th>
               <th scope="col">Models</th>
               <th scope="col">Notes</th>
@@ -275,7 +274,7 @@ export class SmTaxonomyWireless extends LitElement {
             ${
               visible.length === 0
                 ? html`<tr>
-                    <td colspan=${this.isAdmin ? 6 : 5} style="color:var(--sm-text-muted)">
+                    <td colspan=${this.isAdmin ? 5 : 4} style="color:var(--sm-text-muted)">
                       No wireless families match your filter.
                     </td>
                   </tr>`
@@ -284,7 +283,7 @@ export class SmTaxonomyWireless extends LitElement {
                     const catalogHref = `/catalog?q=${encodeURIComponent(wf.label)}`;
                     return html`
                       <tr>
-                        <td>
+                        <td style="white-space:nowrap">
                           <a
                             href=${catalogHref}
                             class="link-btn"
@@ -293,8 +292,7 @@ export class SmTaxonomyWireless extends LitElement {
                             ${wf.label}
                           </a>
                         </td>
-                        <td class="mono" style="font-size:0.82rem">${wf.id}</td>
-                        <td>
+                        <td style="white-space:nowrap">
                           ${
                             wf.compatibleWith.length === 0
                               ? html`<span style="color:var(--sm-text-muted)">—</span>`

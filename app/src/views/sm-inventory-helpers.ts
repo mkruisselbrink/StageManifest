@@ -294,8 +294,8 @@ export function filterAndSortBulkPools(opts: {
 /** Renders the `/assets` batch selection action bar. */
 export function renderAssetsBatchBar(p: {
   readonly count: number;
-  readonly batchStatus: UnitStatus;
-  readonly onBatchStatusChange: (s: UnitStatus) => void;
+  readonly batchStatus: UnitStatus | '';
+  readonly onBatchStatusChange: (s: UnitStatus | '') => void;
   readonly onApplyStatus: () => void;
   readonly onOpenMove: () => void;
   readonly onOpenBulkEdit: () => void;
@@ -311,21 +311,29 @@ export function renderAssetsBatchBar(p: {
         aria-label="Batch status"
         .value=${p.batchStatus}
         @change=${(e: Event) =>
-          p.onBatchStatusChange((e.target as HTMLSelectElement).value as UnitStatus)}
+          p.onBatchStatusChange((e.target as HTMLSelectElement).value as UnitStatus | '')}
       >
+        <option value="">Set status…</option>
         <option value="available">Set Available</option>
         <option value="needs_repair">Set Needs Repair</option>
         <option value="missing">Set Missing</option>
         <option value="retired">Set Retired</option>
       </select>
-      <button type="button" class="btn btn-primary btn-sm" @click=${p.onApplyStatus}>
+      <button
+        type="button"
+        class="btn ${p.batchStatus ? 'btn-primary' : ''} btn-sm"
+        ?disabled=${!p.batchStatus}
+        @click=${p.onApplyStatus}
+      >
         Apply Status
       </button>
       <button type="button" class="btn btn-sm" @click=${p.onOpenMove}>
         Move to Location / Container
       </button>
       <button type="button" class="btn btn-sm" @click=${p.onOpenBulkEdit}>Bulk Edit…</button>
-      <button type="button" class="btn btn-sm" @click=${p.onPrintLabels}>Print Labels</button>
+      <button type="button" class="btn btn-sm" @click=${p.onPrintLabels}>
+        Print ${p.count} Label${p.count === 1 ? '' : 's'}
+      </button>
       <button type="button" class="btn btn-sm" @click=${p.onClear}>Clear</button>
     </div>
   `;

@@ -45,11 +45,4 @@ export const assetsStyles = css`
     align-items: center;
     gap: 0.6rem;
   }
-  th.sortable {
-    cursor: pointer;
-    user-select: none;
-  }
-  th.sortable:hover {
-    color: var(--sm-text);
-  }
 `;

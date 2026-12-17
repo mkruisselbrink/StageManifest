@@ -6,7 +6,7 @@
  * inside `<sm-settings-view>`.
  */
 
-import type { TokenScope, UnitSystem } from '@stagemanifest/core';
+import type { ApiTokenSummary, TokenScope, UnitSystem } from '@stagemanifest/core';
 import type { ThemeMode } from '@stagemanifest/state';
 import { html, type TemplateResult } from 'lit';
 import { formatUserRole } from '../formatters.js';
@@ -63,14 +63,14 @@ export function renderDisplayPreferencesCard(p: {
   `;
 }
 
-/** Supported API token scopes for the admin token minting form. */
+/** Supported API token scopes ordered in paired domain rows for the admin token minting form. */
 export const ALL_TOKEN_SCOPES: readonly { readonly scope: TokenScope; readonly label: string }[] = [
   { scope: 'catalog:read', label: 'Catalog Read' },
   { scope: 'catalog:write', label: 'Catalog Write' },
-  { scope: 'catalog:enrich', label: 'Enrichment Propose' },
-  { scope: 'attachments:write', label: 'Attachments Write' },
   { scope: 'events:read', label: 'Events Read' },
   { scope: 'events:write', label: 'Events Write' },
+  { scope: 'catalog:enrich', label: 'Enrichment Propose' },
+  { scope: 'attachments:write', label: 'Attachments Write' },
   { scope: 'admin', label: 'Full Admin' },
 ];
 
@@ -154,5 +154,66 @@ export function renderOfflineSyncCard(props: {
         </button>
       </div>
     </section>
+  `;
+}
+
+/** Renders the minted API token list inside the Admin API Tokens card. */
+export function renderApiTokenList(props: {
+  readonly tokens: readonly ApiTokenSummary[];
+  readonly formatDate: (iso: string | null) => string;
+  readonly onRequestRevoke: (id: string) => void;
+}): TemplateResult {
+  if (props.tokens.length === 0) {
+    return html`<p style="margin:0;font-size:0.86rem;color:var(--sm-text-muted)">
+      No API tokens minted yet.
+    </p>`;
+  }
+  return html`
+    <div>
+      ${props.tokens.map((t) => {
+        const isExpired = Boolean(
+          !t.revokedAt && t.expiresAt && Date.parse(t.expiresAt) < Date.now(),
+        );
+        return html`
+          <div class="tok-row">
+            <div style="min-width:0">
+              <div>
+                <strong>${t.name}</strong>
+                <span
+                  class="mono"
+                  style="font-size:0.8rem;color:var(--sm-text-muted);margin-left:0.35rem"
+                >
+                  ${t.tokenPrefix}…
+                </span>
+                ${isExpired ? html`<span class="badge badge-warn">Expired</span>` : ''}
+              </div>
+              <div style="display:flex;gap:0.25rem;flex-wrap:wrap;margin-top:0.25rem">
+                ${t.scopes.map(
+                  (sc) =>
+                    html`<span class="badge ${sc === 'admin' ? 'badge-warn' : ''}"
+                      >${SCOPE_LABELS.get(sc) ?? sc}</span
+                    >`,
+                )}
+              </div>
+              <div style="font-size:0.76rem;color:var(--sm-text-muted);margin-top:0.2rem">
+                Expires: ${props.formatDate(t.expiresAt)} · Last used:
+                ${props.formatDate(t.lastUsedAt)}
+              </div>
+            </div>
+            ${
+              t.revokedAt
+                ? html`<span class="badge badge-danger">Revoked</span>`
+                : html`<button
+                    type="button"
+                    class="btn btn-danger btn-sm"
+                    @click=${() => props.onRequestRevoke(t.id)}
+                  >
+                    Revoke
+                  </button>`
+            }
+          </div>
+        `;
+      })}
+    </div>
   `;
 }

@@ -849,7 +849,7 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.getByRole('heading', { name: /All Assets/ }).waitFor();
   await page.getByLabel('Select 00001').check();
   await page.getByLabel('Select 00002').check();
-  const batchPrintBtn = page.locator('.batch-bar').getByRole('button', { name: 'Print Labels' });
+  const batchPrintBtn = page.locator('.batch-bar').getByRole('button', { name: /Print 2 Labels/ });
   await batchPrintBtn.waitFor();
   await snap('cuj05-assets');
 

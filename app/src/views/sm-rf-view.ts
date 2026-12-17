@@ -20,7 +20,7 @@ import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
 import { formatSpecValue, formatUnitStatus, unitStatusBadgeClass } from '../formatters.js';
-import { navigateTo } from '../router.js';
+import { handleSpaLinkClick } from '../router.js';
 
 const ROLE_SECTION_LABELS: Readonly<Record<WirelessType, string>> = {
   'mic-rx': 'Mic Receivers',
@@ -98,9 +98,23 @@ const rfCss = css`
       padding: 0.6rem;
       border-bottom: 1px solid var(--sm-border);
     }
+    .rf-table tr.rf-role-divider {
+      padding: 0;
+    }
     .rf-table td {
       border: none;
       padding: 0.1rem 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .rf-table td[data-label]::before {
+      content: attr(data-label);
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      color: var(--sm-text-muted);
     }
   }
 `;
@@ -194,14 +208,56 @@ export class SmRfView extends LitElement {
         for (const ev of u.assignedEvents) eventOptions.set(ev.id, ev.name);
       }
     }
-    const visibleGroups = this.eventFilter
+    const visibleGroups: readonly RfBandGroup[] = this.eventFilter
       ? this.groups
-          .map((g) => ({
-            ...g,
-            units: g.units.filter((u) => u.assignedEvents.some((e) => e.id === this.eventFilter)),
-          }))
+          .map((g) => {
+            const units = g.units.filter((u) =>
+              u.assignedEvents.some((e) => e.id === this.eventFilter),
+            );
+            let micRxChannels = 0;
+            let micTxCount = 0;
+            let iemTxChannels = 0;
+            let iemRxCount = 0;
+            let accessoryCount = 0;
+            let rfMinMhz: number | null = null;
+            let rfMaxMhz: number | null = null;
+            for (const u of units) {
+              if (u.wirelessType === 'mic-rx') micRxChannels += u.rfChannelCount;
+              else if (u.wirelessType === 'mic-tx') micTxCount += 1;
+              else if (u.wirelessType === 'iem-tx') iemTxChannels += u.rfChannelCount;
+              else if (u.wirelessType === 'iem-rx') iemRxCount += 1;
+              else accessoryCount += 1;
+              if (u.rfMinMhz !== null) {
+                rfMinMhz = rfMinMhz === null ? u.rfMinMhz : Math.min(rfMinMhz, u.rfMinMhz);
+              }
+              if (u.rfMaxMhz !== null) {
+                rfMaxMhz = rfMaxMhz === null ? u.rfMaxMhz : Math.max(rfMaxMhz, u.rfMaxMhz);
+              }
+            }
+            return {
+              ...g,
+              units,
+              micRxChannels,
+              micTxCount,
+              iemTxChannels,
+              iemRxCount,
+              accessoryCount,
+              rfMinMhz,
+              rfMaxMhz,
+            };
+          })
           .filter((g) => g.units.length > 0)
       : this.groups;
+    const visibleOverlaps = this.eventFilter ? computeRfOverlaps(visibleGroups) : this.overlaps;
+    const overlapBandKeys = new Set(
+      visibleOverlaps.flatMap((ov) => ov.groups.map((gr) => `${gr.systemFamily}::${gr.band}`)),
+    );
+    const groupLabelByKey = new Map(
+      visibleGroups.map((g) => [
+        `${g.systemFamily}::${g.band}`,
+        formatFamilyName(g, this.state?.wirelessFamilies),
+      ]),
+    );
 
     return html`
       <div
@@ -235,9 +291,8 @@ export class SmRfView extends LitElement {
             </p>`
           : ''
       }
-      ${(() => {
-        const visibleOverlaps = this.eventFilter ? computeRfOverlaps(visibleGroups) : this.overlaps;
-        return !this.loading && visibleOverlaps.length > 0
+      ${
+        !this.loading && visibleOverlaps.length > 0
           ? html`
               <section
                 class="card"
@@ -255,7 +310,10 @@ export class SmRfView extends LitElement {
                       <li class="tabular">
                         <strong>${ov.overlapMinMhz}–${ov.overlapMaxMhz} MHz</strong> shared between
                         ${ov.groups
-                          .map((gr) => `${gr.band} (${gr.rfMinMhz}–${gr.rfMaxMhz} MHz)`)
+                          .map((gr) => {
+                            const fam = groupLabelByKey.get(`${gr.systemFamily}::${gr.band}`);
+                            return `${fam ? `${fam} ` : ''}${gr.band} (${gr.rfMinMhz}–${gr.rfMaxMhz} MHz)`;
+                          })
                           .join(' and ')}
                       </li>
                     `,
@@ -263,8 +321,8 @@ export class SmRfView extends LitElement {
                 </ul>
               </section>
             `
-          : '';
-      })()}
+          : ''
+      }
       ${
         this.loading
           ? html`<div class="card">Loading RF inventory…</div>`
@@ -301,6 +359,11 @@ export class SmRfView extends LitElement {
                                 : ''
                             }
                             ${
+                              overlapBandKeys.has(`${g.systemFamily}::${g.band}`)
+                                ? html`<span class="badge badge-warn">RF Overlap</span>`
+                                : ''
+                            }
+                            ${
                               unmatchedMic
                                 ? html`<span class="badge badge-warning">
                                     Unmatched Mic (RX ${g.micRxChannels} / TX ${g.micTxCount})
@@ -316,10 +379,18 @@ export class SmRfView extends LitElement {
                             }
                           </div>
                           <div style="display:flex;gap:0.4rem;flex-wrap:wrap" class="tabular">
-                            <span class="badge">Mic RX: ${g.micRxChannels} ch</span>
-                            <span class="badge">Mic TX: ${g.micTxCount} ch</span>
-                            <span class="badge">IEM TX: ${g.iemTxChannels} ch</span>
-                            <span class="badge">IEM RX: ${g.iemRxCount} ch</span>
+                            ${
+                              g.micRxChannels > 0 || g.micTxCount > 0
+                                ? html`<span class="badge">Mic RX: ${g.micRxChannels} ch</span>
+                                    <span class="badge">Mic TX: ${g.micTxCount} ch</span>`
+                                : ''
+                            }
+                            ${
+                              g.iemTxChannels > 0 || g.iemRxCount > 0
+                                ? html`<span class="badge">IEM TX: ${g.iemTxChannels} ch</span>
+                                    <span class="badge">IEM RX: ${g.iemRxCount} ch</span>`
+                                : ''
+                            }
                           </div>
                         </div>
                         <div class="table-wrap" tabindex="0">
@@ -354,32 +425,38 @@ export class SmRfView extends LitElement {
                                   return html`
                                     ${divider}
                                     <tr>
-                                      <td class="mono">
-                                        <button
-                                          type="button"
+                                      <td class="mono" data-label="Tag">
+                                        <a
+                                          href=${`/u/${encodeURIComponent(u.unit.assetTag)}`}
                                           class="link-btn mono"
-                                          @click=${() =>
-                                            navigateTo(`/u/${encodeURIComponent(u.unit.assetTag)}`)}
+                                          @click=${(e: MouseEvent) =>
+                                            handleSpaLinkClick(
+                                              e,
+                                              `/u/${encodeURIComponent(u.unit.assetTag)}`,
+                                            )}
                                         >
                                           ${u.unit.assetTag}
-                                        </button>
+                                        </a>
                                       </td>
-                                      <td>
-                                        <button
-                                          type="button"
+                                      <td data-label="Model">
+                                        <a
+                                          href=${`/models/${encodeURIComponent(u.model.id)}`}
                                           class="link-btn"
-                                          @click=${() =>
-                                            navigateTo(`/models/${encodeURIComponent(u.model.id)}`)}
+                                          @click=${(e: MouseEvent) =>
+                                            handleSpaLinkClick(
+                                              e,
+                                              `/models/${encodeURIComponent(u.model.id)}`,
+                                            )}
                                         >
                                           ${u.model.name}
-                                        </button>
+                                        </a>
                                       </td>
-                                      <td>
+                                      <td data-label="Type">
                                         <span class="badge"
                                           >${formatSpecValue('wirelessType', u.wirelessType)}</span
                                         >
                                       </td>
-                                      <td>
+                                      <td data-label="Status">
                                         <span class="badge ${unitStatusBadgeClass(u.unit.status)}">
                                           ${formatUnitStatus(u.unit.status)}
                                         </span>
@@ -391,24 +468,27 @@ export class SmRfView extends LitElement {
                                             : ''
                                         }
                                       </td>
-                                      <td class="tabular">${u.radioFrequencyRange ?? '—'}</td>
-                                      <td>
+                                      <td class="tabular" data-label="Freq Range">
+                                        ${u.radioFrequencyRange ?? '—'}
+                                      </td>
+                                      <td data-label="Assigned Events">
                                         ${
                                           u.assignedEvents.length === 0
                                             ? '—'
                                             : u.assignedEvents.map(
-                                                (e) => html`
-                                                  <button
-                                                    type="button"
+                                                (ev) => html`
+                                                  <a
+                                                    href=${`/events/${encodeURIComponent(ev.id)}`}
                                                     class="link-btn"
                                                     style="margin-right:0.4rem;font-size:0.84rem"
-                                                    @click=${() =>
-                                                      navigateTo(
-                                                        `/events/${encodeURIComponent(e.id)}`,
+                                                    @click=${(e: MouseEvent) =>
+                                                      handleSpaLinkClick(
+                                                        e,
+                                                        `/events/${encodeURIComponent(ev.id)}`,
                                                       )}
                                                   >
-                                                    ${e.name}
-                                                  </button>
+                                                    ${ev.name}
+                                                  </a>
                                                 `,
                                               )
                                         }

@@ -211,7 +211,8 @@ export class SmContainersView extends LitElement {
                   ? html`<button
                       type="button"
                       class="btn btn-sm"
-                      style="padding:0.1rem 0.55rem;min-height:24px;border-radius:999px;font-size:0.75rem"
+                      aria-expanded=${bulkExpanded ? 'true' : 'false'}
+                      style="padding:0.15rem 0.5rem;min-height:26px;font-size:0.78rem"
                       @click=${() => this.toggleBulk(node.unit.id)}
                     >
                       ${bulkExpanded ? '▾' : '▸'} ${node.rollups.bulkItemCount} bulk
@@ -241,29 +242,34 @@ export class SmContainersView extends LitElement {
                 : ''
             }
             ${
-              this.isAdmin && node.model?.isContainer
-                ? html`<button
-                    type="button"
-                    class="btn btn-sm no-print"
-                    @click=${() => {
-                      this.addGearTarget = node.unit;
-                      this.addGearUnitId = '';
-                      this.addGearMountKind = 'stored';
-                    }}
-                  >
-                    + Add Gear
-                  </button>`
-                : ''
-            }
-            ${
               this.isAdmin
-                ? html`<button
-                    type="button"
-                    class="btn btn-sm no-print"
-                    @click=${() => this.openMoveModal(node.unit)}
+                ? html`<div
+                    class="no-print"
+                    style="display:flex;gap:0.4rem;min-width:160px;justify-content:flex-end"
                   >
-                    Move
-                  </button>`
+                    ${
+                      node.model?.isContainer
+                        ? html`<button
+                            type="button"
+                            class="btn btn-sm"
+                            @click=${() => {
+                              this.addGearTarget = node.unit;
+                              this.addGearUnitId = '';
+                              this.addGearMountKind = 'stored';
+                            }}
+                          >
+                            + Add Gear
+                          </button>`
+                        : ''
+                    }
+                    <button
+                      type="button"
+                      class="btn btn-sm"
+                      @click=${() => this.openMoveModal(node.unit)}
+                    >
+                      Move
+                    </button>
+                  </div>`
                 : ''
             }
           </div>
@@ -280,6 +286,7 @@ export class SmContainersView extends LitElement {
                         <button
                           type="button"
                           class="link-btn"
+                          style="color:var(--sm-text)"
                           @click=${() => navigateTo(`/models/${encodeURIComponent(b.modelId)}`)}
                         >
                           ${bm?.name ?? b.modelId}
@@ -288,7 +295,25 @@ export class SmContainersView extends LitElement {
                           ${bm?.trackingMode === 'consumable' ? 'Consumable' : 'Bulk'}
                         </span>
                       </div>
-                      <strong class="tabular">${b.quantity} qty</strong>
+                      <div style="display:flex;align-items:center;gap:0.65rem">
+                        <strong class="tabular">${b.quantity} qty</strong>
+                        ${
+                          this.isAdmin
+                            ? html`<div
+                                class="no-print"
+                                style="display:flex;min-width:160px;justify-content:flex-end"
+                              >
+                                <button
+                                  type="button"
+                                  class="btn btn-sm"
+                                  @click=${() => navigateTo('/bulk')}
+                                >
+                                  Manage
+                                </button>
+                              </div>`
+                            : ''
+                        }
+                      </div>
                     </div>
                   </div>
                 `;

@@ -161,7 +161,7 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
 
 /** Executes CUJ-10 through CUJ-12 with real mutating UI interactions. */
 export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void> {
-  const { page, baseUrl, db, snap } = c;
+  const { page, baseUrl, db, snap, snapFull } = c;
   const nav = () => page.getByLabel('Primary navigation');
 
   // CUJ-10: RF Overview + Maintenance Issues (Open default -> Resolve Issue modal -> Resolved tab)
@@ -171,7 +171,7 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
   await page.getByRole('heading', { name: /RF/ }).waitFor();
   await expect(page.getByText('Sennheiser EW-D', { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/Unmatched Mic \(RX 1 \/ TX 0\)/).first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Courtyard Jazz Quartet' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Courtyard Jazz Quartet' })).toBeVisible();
   await snap('cuj10-rf');
 
   await nav()
@@ -408,7 +408,7 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
   await expect(page.getByText('Enrichment Propose').first()).toBeVisible();
   await page.getByLabel('Full Admin').check();
   await expect(page.getByText(/unrestricted access/i)).toBeVisible();
-  await snap('cuj12-settings');
+  await snapFull('cuj12-settings');
   await page.getByLabel('Full Admin').uncheck();
   await page.getByRole('button', { name: 'Dismiss', exact: true }).click();
   await page.getByRole('button', { name: 'Revoke' }).first().click();
