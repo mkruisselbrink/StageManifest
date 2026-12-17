@@ -9,7 +9,8 @@
 
 import { ApiError, type AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
+import { enrichmentViewCss, renderEnrichmentConfirmDialogs } from './sm-enrichment-dialogs.js';
 import { renderModelProposalCard, type ProposalRowItem } from './sm-enrichment-model-card.js';
 import {
   renderEnrichmentFilterAndBatchBar,
@@ -17,28 +18,9 @@ import {
   type UnitProposalRowItem,
 } from './sm-enrichment-unit-card.js';
 
-const enrichCss = css`
-  @media (max-width: 640px) {
-    .diff-table thead {
-      display: none;
-    }
-    .diff-table tr {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-      padding: 0.6rem;
-      border-bottom: 1px solid var(--sm-border);
-    }
-    .diff-table td {
-      border: none;
-      padding: 0.1rem 0;
-    }
-  }
-`;
-
 /** AI enrichment proposal review queue (`<sm-enrichment-view>`). */
 export class SmEnrichmentView extends LitElement {
-  public static override styles = [baseControlStyles, enrichCss];
+  public static override styles = [baseControlStyles, enrichmentViewCss];
 
   public static override properties = {
     store: { attribute: false },
@@ -51,6 +33,7 @@ export class SmEnrichmentView extends LitElement {
     selectedBatchUnitIds: { state: true },
     selectedFieldsById: { state: true },
     selectedAttachmentsById: { state: true },
+    selectedReclassificationsById: { state: true },
     confirmRejectItem: { state: true },
     confirmRejectUnit: { state: true },
     confirmBatchReject: { state: true },
@@ -68,6 +51,7 @@ export class SmEnrichmentView extends LitElement {
   private selectedBatchUnitIds = new Set<string>();
   private selectedFieldsById: Record<string, Set<string>> = {};
   private selectedAttachmentsById: Record<string, Set<string>> = {};
+  private selectedReclassificationsById: Record<string, Set<string>> = {};
   private confirmRejectItem: ProposalRowItem | null = null;
   private confirmRejectUnit: UnitProposalRowItem | null = null;
   private confirmBatchReject = false;
@@ -75,6 +59,7 @@ export class SmEnrichmentView extends LitElement {
     readonly item: ProposalRowItem;
     readonly fields: ReadonlySet<string>;
     readonly attachments: ReadonlySet<string>;
+    readonly reclassifications: ReadonlySet<string>;
   } | null = null;
   private confirmStaleUnitApprove: {
     readonly item: UnitProposalRowItem;
@@ -112,6 +97,7 @@ export class SmEnrichmentView extends LitElement {
       );
       const selFields: Record<string, Set<string>> = {};
       const selAtts: Record<string, Set<string>> = {};
+      const selReclass: Record<string, Set<string>> = {};
       for (const item of [...mRes.proposals, ...uRes.proposals]) {
         const pid = item.proposal.id;
         const validFields = new Set(item.diff?.changes.map((c) => c.fieldPath) ?? []);
@@ -125,8 +111,15 @@ export class SmEnrichmentView extends LitElement {
           ? new Set([...prevAtts].filter((a) => validAtts.has(a)))
           : validAtts;
       }
+      for (const item of mRes.proposals) {
+        const pid = item.proposal.id;
+        const validRec = new Set((item.reclassifications ?? []).map((r) => r.attachmentId));
+        const prevRec = this.selectedReclassificationsById[pid];
+        selReclass[pid] = prevRec ? new Set([...prevRec].filter((a) => validRec.has(a))) : validRec;
+      }
       this.selectedFieldsById = selFields;
       this.selectedAttachmentsById = selAtts;
+      this.selectedReclassificationsById = selReclass;
     } catch {
       this.items = [];
       this.unitItems = [];
@@ -135,42 +128,40 @@ export class SmEnrichmentView extends LitElement {
     }
   }
 
-  private toggleField(proposalId: string, fieldPath: string): void {
-    const cur = new Set(this.selectedFieldsById[proposalId] ?? []);
-    if (cur.has(fieldPath)) cur.delete(fieldPath);
-    else cur.add(fieldPath);
-    this.selectedFieldsById = { ...this.selectedFieldsById, [proposalId]: cur };
+  private toggleInMap(
+    prop: 'selectedFieldsById' | 'selectedAttachmentsById' | 'selectedReclassificationsById',
+    proposalId: string,
+    key: string,
+  ): void {
+    const cur = new Set(this[prop][proposalId] ?? []);
+    if (cur.has(key)) cur.delete(key);
+    else cur.add(key);
+    this[prop] = { ...this[prop], [proposalId]: cur };
   }
 
-  private setAllFields(proposalId: string, fields: readonly string[], checked: boolean): void {
-    this.selectedFieldsById = {
-      ...this.selectedFieldsById,
-      [proposalId]: checked ? new Set(fields) : new Set(),
-    };
-  }
-
-  private toggleAttachment(proposalId: string, attachmentId: string): void {
-    const cur = new Set(this.selectedAttachmentsById[proposalId] ?? []);
-    if (cur.has(attachmentId)) cur.delete(attachmentId);
-    else cur.add(attachmentId);
-    this.selectedAttachmentsById = { ...this.selectedAttachmentsById, [proposalId]: cur };
-  }
-
-  private setAllAttachments(proposalId: string, ids: readonly string[], checked: boolean): void {
-    this.selectedAttachmentsById = {
-      ...this.selectedAttachmentsById,
-      [proposalId]: checked ? new Set(ids) : new Set(),
-    };
+  private setAllInMap(
+    prop: 'selectedFieldsById' | 'selectedAttachmentsById' | 'selectedReclassificationsById',
+    proposalId: string,
+    keys: readonly string[],
+    checked: boolean,
+  ): void {
+    this[prop] = { ...this[prop], [proposalId]: checked ? new Set(keys) : new Set() };
   }
 
   private async handleApprove(
     item: ProposalRowItem,
     selectedFields: ReadonlySet<string>,
     selectedAttachments: ReadonlySet<string>,
+    selectedReclassifications: ReadonlySet<string>,
     confirmedStale = false,
   ): Promise<void> {
     if (item.diff?.isStale && selectedFields.size > 0 && !confirmedStale) {
-      this.confirmStaleApprove = { item, fields: selectedFields, attachments: selectedAttachments };
+      this.confirmStaleApprove = {
+        item,
+        fields: selectedFields,
+        attachments: selectedAttachments,
+        reclassifications: selectedReclassifications,
+      };
       return;
     }
     try {
@@ -179,12 +170,16 @@ export class SmEnrichmentView extends LitElement {
         [...selectedFields],
         Boolean(item.diff?.isStale && confirmedStale),
         [...selectedAttachments],
+        [...selectedReclassifications],
       );
       await this.store.refreshAll();
       await this.load();
       const parts: string[] = [];
       if (selectedFields.size > 0) parts.push(`${selectedFields.size} field(s)`);
       if (selectedAttachments.size > 0) parts.push(`${selectedAttachments.size} attachment(s)`);
+      if (selectedReclassifications.size > 0) {
+        parts.push(`${selectedReclassifications.size} reclassification(s)`);
+      }
       this.emitToast(
         `Approved ${parts.join(' and ') || 'proposal'} for ${item.modelName ?? 'model'}`,
         'success',
@@ -263,6 +258,7 @@ export class SmEnrichmentView extends LitElement {
     try {
       const selectedFieldsByProposalId: Record<string, string[]> = {};
       const selectedAttachmentIdsByProposalId: Record<string, string[]> = {};
+      const selectedReclassificationIdsByProposalId: Record<string, string[]> = {};
       if (action === 'approve') {
         for (const id of [...modelProposalIds, ...unitProposalIds]) {
           if (this.selectedFieldsById[id]) {
@@ -271,6 +267,11 @@ export class SmEnrichmentView extends LitElement {
           if (this.selectedAttachmentsById[id]) {
             selectedAttachmentIdsByProposalId[id] = [...this.selectedAttachmentsById[id]];
           }
+          if (this.selectedReclassificationsById[id]) {
+            selectedReclassificationIdsByProposalId[id] = [
+              ...this.selectedReclassificationsById[id],
+            ];
+          }
         }
       }
       const res = await this.store.client.batchReviewEnrichmentProposals({
@@ -278,7 +279,11 @@ export class SmEnrichmentView extends LitElement {
         modelProposalIds,
         unitProposalIds,
         ...(action === 'approve'
-          ? { selectedFieldsByProposalId, selectedAttachmentIdsByProposalId }
+          ? {
+              selectedFieldsByProposalId,
+              selectedAttachmentIdsByProposalId,
+              selectedReclassificationIdsByProposalId,
+            }
           : {}),
       });
       await this.store.refreshAll();
@@ -380,9 +385,11 @@ export class SmEnrichmentView extends LitElement {
                         this.selectedBatchUnitIds = next;
                       },
                       onSetAllFields: (fields, checked) =>
-                        this.setAllFields(item.proposal.id, fields, checked),
-                      onToggleField: (fp) => this.toggleField(item.proposal.id, fp),
-                      onToggleAttachment: (aid) => this.toggleAttachment(item.proposal.id, aid),
+                        this.setAllInMap('selectedFieldsById', item.proposal.id, fields, checked),
+                      onToggleField: (fp) =>
+                        this.toggleInMap('selectedFieldsById', item.proposal.id, fp),
+                      onToggleAttachment: (aid) =>
+                        this.toggleInMap('selectedAttachmentsById', item.proposal.id, aid),
                       onApprove: () =>
                         void this.handleApproveUnit(item, selectedFields, selectedAtts),
                       onReject: () => (this.confirmRejectUnit = item),
@@ -395,12 +402,17 @@ export class SmEnrichmentView extends LitElement {
                     const allAttIds = item.stagedAttachments.map((a) => a.id);
                     const selectedAtts =
                       this.selectedAttachmentsById[item.proposal.id] ?? new Set(allAttIds);
+                    const allReclassIds = (item.reclassifications ?? []).map((r) => r.attachmentId);
+                    const selectedReclass =
+                      this.selectedReclassificationsById[item.proposal.id] ??
+                      new Set(allReclassIds);
                     const snap = this.store.getSnapshot();
                     return renderModelProposalCard({
                       item,
                       batchChecked: this.selectedBatchModelIds.has(item.proposal.id),
                       selectedFields,
                       selectedAttachments: selectedAtts,
+                      selectedReclassifications: selectedReclass,
                       connectorLabels,
                       signalLabels,
                       manufacturerLabels: new Map(snap.manufacturers.map((m) => [m.id, m.name])),
@@ -415,102 +427,82 @@ export class SmEnrichmentView extends LitElement {
                         this.selectedBatchModelIds = next;
                       },
                       onSetAllFields: (fields, checked) =>
-                        this.setAllFields(item.proposal.id, fields, checked),
-                      onToggleField: (fp) => this.toggleField(item.proposal.id, fp),
+                        this.setAllInMap('selectedFieldsById', item.proposal.id, fields, checked),
+                      onToggleField: (fp) =>
+                        this.toggleInMap('selectedFieldsById', item.proposal.id, fp),
                       onSetAllAttachments: (ids, checked) =>
-                        this.setAllAttachments(item.proposal.id, ids, checked),
-                      onToggleAttachment: (aid) => this.toggleAttachment(item.proposal.id, aid),
-                      onApprove: () => void this.handleApprove(item, selectedFields, selectedAtts),
+                        this.setAllInMap('selectedAttachmentsById', item.proposal.id, ids, checked),
+                      onToggleAttachment: (aid) =>
+                        this.toggleInMap('selectedAttachmentsById', item.proposal.id, aid),
+                      onSetAllReclassifications: (ids, checked) =>
+                        this.setAllInMap(
+                          'selectedReclassificationsById',
+                          item.proposal.id,
+                          ids,
+                          checked,
+                        ),
+                      onToggleReclassification: (aid) =>
+                        this.toggleInMap('selectedReclassificationsById', item.proposal.id, aid),
+                      onApprove: () =>
+                        void this.handleApprove(
+                          item,
+                          selectedFields,
+                          selectedAtts,
+                          selectedReclass,
+                        ),
                       onReject: () => (this.confirmRejectItem = item),
                     });
                   })}
                 </div>
               `
       }
-      <sm-confirm-dialog
-        heading="Overwrite Newer Manual Edits?"
-        message=${
-          this.confirmStaleApprove
-            ? `"${this.confirmStaleApprove.item.modelName ?? this.confirmStaleApprove.item.proposal.modelId}" was edited after this AI proposal was generated. Force-apply the selected fields anyway?`
-            : ''
-        }
-        confirm-label="Force Approve"
-        danger
-        ?open=${this.confirmStaleApprove !== null}
-        @sm-cancel=${() => (this.confirmStaleApprove = null)}
-        @sm-confirm=${() => {
+      ${renderEnrichmentConfirmDialogs({
+        confirmStaleApprove: this.confirmStaleApprove,
+        confirmRejectItem: this.confirmRejectItem,
+        confirmStaleUnitApprove: this.confirmStaleUnitApprove,
+        confirmRejectUnit: this.confirmRejectUnit,
+        confirmBatchReject: this.confirmBatchReject,
+        selectedBatchCount,
+        onCancelStale: () => (this.confirmStaleApprove = null),
+        onConfirmStale: () => {
           const pending = this.confirmStaleApprove;
           this.confirmStaleApprove = null;
           if (pending) {
-            void this.handleApprove(pending.item, pending.fields, pending.attachments, true);
+            void this.handleApprove(
+              pending.item,
+              pending.fields,
+              pending.attachments,
+              pending.reclassifications,
+              true,
+            );
           }
-        }}
-      ></sm-confirm-dialog>
-      <sm-confirm-dialog
-        heading="Reject Enrichment Proposal?"
-        message=${
-          this.confirmRejectItem
-            ? `Reject proposed updates for "${this.confirmRejectItem.modelName ?? this.confirmRejectItem.proposal.modelId}"?`
-            : ''
-        }
-        confirm-label="Reject"
-        danger
-        ?open=${this.confirmRejectItem !== null}
-        @sm-cancel=${() => (this.confirmRejectItem = null)}
-        @sm-confirm=${() => {
+        },
+        onCancelReject: () => (this.confirmRejectItem = null),
+        onConfirmReject: () => {
           const id = this.confirmRejectItem?.proposal.id;
           this.confirmRejectItem = null;
           if (id) void this.handleReject(id);
-        }}
-      ></sm-confirm-dialog>
-      <sm-confirm-dialog
-        heading="Overwrite Newer Manual Unit Edits?"
-        message=${
-          this.confirmStaleUnitApprove
-            ? `Unit "${this.confirmStaleUnitApprove.item.unitAssetTag ?? this.confirmStaleUnitApprove.item.proposal.unitId}" was edited after this AI proposal was generated. Force-apply the selected overrides anyway?`
-            : ''
-        }
-        confirm-label="Force Approve"
-        danger
-        ?open=${this.confirmStaleUnitApprove !== null}
-        @sm-cancel=${() => (this.confirmStaleUnitApprove = null)}
-        @sm-confirm=${() => {
+        },
+        onCancelStaleUnit: () => (this.confirmStaleUnitApprove = null),
+        onConfirmStaleUnit: () => {
           const pending = this.confirmStaleUnitApprove;
           this.confirmStaleUnitApprove = null;
           if (pending) {
             void this.handleApproveUnit(pending.item, pending.fields, pending.attachments, true);
           }
-        }}
-      ></sm-confirm-dialog>
-      <sm-confirm-dialog
-        heading="Reject Unit Enrichment Proposal?"
-        message=${
-          this.confirmRejectUnit
-            ? `Reject proposed updates for unit "${this.confirmRejectUnit.unitAssetTag ?? this.confirmRejectUnit.proposal.unitId}"?`
-            : ''
-        }
-        confirm-label="Reject"
-        danger
-        ?open=${this.confirmRejectUnit !== null}
-        @sm-cancel=${() => (this.confirmRejectUnit = null)}
-        @sm-confirm=${() => {
+        },
+        onCancelRejectUnit: () => (this.confirmRejectUnit = null),
+        onConfirmRejectUnit: () => {
           const id = this.confirmRejectUnit?.proposal.id;
           this.confirmRejectUnit = null;
           if (id) void this.handleRejectUnit(id);
-        }}
-      ></sm-confirm-dialog>
-      <sm-confirm-dialog
-        heading="Reject Selected Proposals?"
-        message=${`Reject ${selectedBatchCount} selected enrichment proposal${selectedBatchCount === 1 ? '' : 's'} and discard any staged attachments?`}
-        confirm-label="Reject Selected"
-        danger
-        ?open=${this.confirmBatchReject}
-        @sm-cancel=${() => (this.confirmBatchReject = false)}
-        @sm-confirm=${() => {
+        },
+        onCancelBatchReject: () => (this.confirmBatchReject = false),
+        onConfirmBatchReject: () => {
           this.confirmBatchReject = false;
           void this.handleBatchReview('reject');
-        }}
-      ></sm-confirm-dialog>
+        },
+      })}
     `;
   }
 }

@@ -58,6 +58,12 @@ export function formatAttachmentKind(kind: AttachmentKind | string): string {
   switch (kind) {
     case 'photo':
       return 'Photo';
+    case 'frequency_response_chart':
+      return 'Frequency Response';
+    case 'polar_pattern_chart':
+      return 'Polar Pattern';
+    case 'gll_data':
+      return 'GLL Data (.gll)';
     case 'manual_pdf':
       return 'Manual (PDF)';
     case 'datasheet_pdf':
@@ -73,6 +79,32 @@ export function formatAttachmentKind(kind: AttachmentKind | string): string {
   }
 }
 
+/** Returns format-compatible target kinds for reclassifying an existing attachment. */
+function compatibleReclassifyKinds(
+  att: Attachment,
+  allowedKinds: readonly AttachmentKind[],
+): AttachmentKind[] {
+  const lower = att.filename.toLowerCase();
+  const isImage = att.mimeType.startsWith('image/');
+  const isPdf = att.mimeType === 'application/pdf' || lower.endsWith('.pdf');
+  const isGll = lower.endsWith('.gll') || att.kind === 'gll_data';
+  const isJson = att.mimeType === 'application/json' || lower.endsWith('.json');
+  const candidates = allowedKinds.filter((k) => {
+    if (k === att.kind) return true;
+    if (k === 'other') return true;
+    if (k === 'photo' || k === 'frequency_response_chart' || k === 'polar_pattern_chart') {
+      return isImage;
+    }
+    if (k === 'manual_pdf' || k === 'datasheet_pdf' || k === 'receipt') {
+      return isPdf;
+    }
+    if (k === 'gll_data') return isGll;
+    if (k === 'wss_speaker') return isJson;
+    return false;
+  });
+  return candidates.includes(att.kind) ? candidates : [att.kind, ...candidates];
+}
+
 /** Attachment uploader and viewer emitting `sm-upload` and `sm-delete`. */
 export class SmAttachmentManager extends LitElement {
   public static override styles = [baseControlStyles, managerCss];
@@ -81,6 +113,7 @@ export class SmAttachmentManager extends LitElement {
     attachments: { attribute: false },
     canUpload: { type: Boolean, attribute: 'can-upload' },
     canDelete: { type: Boolean, attribute: 'can-delete' },
+    canReclassify: { type: Boolean, attribute: 'can-reclassify' },
     allowedKinds: { attribute: false },
     selectedKind: { state: true },
     confirmDeleteAttachment: { state: true },
@@ -90,10 +123,14 @@ export class SmAttachmentManager extends LitElement {
   public attachments: readonly Attachment[] = [];
   public canUpload = false;
   public canDelete = false;
+  public canReclassify = false;
   public allowedKinds: readonly AttachmentKind[] = [
     'photo',
+    'frequency_response_chart',
+    'polar_pattern_chart',
     'manual_pdf',
     'datasheet_pdf',
+    'gll_data',
     'wss_speaker',
     'other',
   ];
@@ -115,6 +152,9 @@ export class SmAttachmentManager extends LitElement {
     if (this.allowedKinds.length === 1) return this.allowedKinds[0]!;
     if (this.kindManuallyChosen) return this.selectedKind;
     const lower = file.name.toLowerCase();
+    if (lower.endsWith('.gll') && this.allowedKinds.includes('gll_data')) {
+      return 'gll_data';
+    }
     if (lower.endsWith('.wss-speaker.json') && this.allowedKinds.includes('wss_speaker')) {
       return 'wss_speaker';
     }
@@ -124,8 +164,22 @@ export class SmAttachmentManager extends LitElement {
     ) {
       return 'manual_pdf';
     }
-    if (file.type.startsWith('image/') && this.allowedKinds.includes('photo')) {
-      return 'photo';
+    if (file.type.startsWith('image/')) {
+      if (
+        /\b(polar|directivity|pickup[_\s-]*pattern|directional[_\s-]*pattern)\b/.test(lower) &&
+        this.allowedKinds.includes('polar_pattern_chart')
+      ) {
+        return 'polar_pattern_chart';
+      }
+      if (
+        /\b(freq(?:uency)?[_\s-]*resp(?:onse)?|fr[_\s-]*(?:chart|plot|curve|graph)|response[_\s-]*curve)\b/.test(
+          lower,
+        ) &&
+        this.allowedKinds.includes('frequency_response_chart')
+      ) {
+        return 'frequency_response_chart';
+      }
+      if (this.allowedKinds.includes('photo')) return 'photo';
     }
     return this.selectedKind;
   }
@@ -217,7 +271,41 @@ export class SmAttachmentManager extends LitElement {
                   </div>
                 </div>
               </div>
-              <div style="display:flex;gap:0.4rem;flex-shrink:0">
+              <div style="display:flex;gap:0.4rem;flex-shrink:0;align-items:center">
+                ${
+                  this.canReclassify
+                    ? (() => {
+                        const opts = compatibleReclassifyKinds(a, this.allowedKinds);
+                        return opts.length > 1
+                          ? html`<select
+                              class="select"
+                              style="width:auto;font-size:0.8rem;padding:0.2rem 0.45rem"
+                              aria-label="Reclassify ${a.filename}"
+                              .value=${a.kind}
+                              @change=${(e: Event) => {
+                                const nextKind = (e.target as HTMLSelectElement)
+                                  .value as AttachmentKind;
+                                if (nextKind === a.kind) return;
+                                this.dispatchEvent(
+                                  new CustomEvent('sm-reclassify', {
+                                    detail: { attachmentId: a.id, kind: nextKind },
+                                    bubbles: true,
+                                    composed: true,
+                                  }),
+                                );
+                              }}
+                            >
+                              ${opts.map(
+                                (k) =>
+                                  html`<option value=${k} ?selected=${k === a.kind}>
+                                    ${formatAttachmentKind(k)}
+                                  </option>`,
+                              )}
+                            </select>`
+                          : '';
+                      })()
+                    : ''
+                }
                 <a
                   class="btn btn-sm"
                   href="/api/attachments/${encodeURIComponent(a.id)}/file"

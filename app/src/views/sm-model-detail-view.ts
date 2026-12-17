@@ -24,6 +24,7 @@ import { navigateTo } from '../router.js';
 import './sm-catalog-modals.js';
 import { duplicateCatalogModel, renderModelDetailDialogs } from './sm-inventory-helpers.js';
 import { renderModelDetailHero } from './sm-model-merge-modal.js';
+import { renderModelFilesTab } from './sm-model-charts-card.js';
 import './sm-model-overview-tab.js';
 import { renderModelHygieneBanner } from './sm-model-readonly-overview.js';
 import './sm-model-specs-tab.js';
@@ -175,6 +176,22 @@ export class SmModelDetailView extends LitElement {
       this.emitToast(err instanceof Error ? err.message : 'Upload failed', 'error');
     } finally {
       this.uploading = false;
+    }
+  }
+
+  private async handleReclassifyAttachment(
+    e: CustomEvent<{ attachmentId: string; kind: AttachmentKind }>,
+  ): Promise<void> {
+    try {
+      await this.store.client.reclassifyAttachment(e.detail.attachmentId, e.detail.kind);
+      await this.store.refreshAll();
+      await this.loadModel();
+      this.emitToast('Attachment type updated', 'success');
+    } catch (err) {
+      this.emitToast(
+        err instanceof Error ? err.message : 'Failed to reclassify attachment',
+        'error',
+      );
     }
   }
 
@@ -420,55 +437,36 @@ export class SmModelDetailView extends LitElement {
                     }}
                   ></sm-model-specs-tab>
                 `
-              : html`
-                  <div style="display:flex;flex-direction:column;gap:1rem">
-                    <div class="card">
-                      <sm-attachment-manager
-                        .attachments=${attachments}
-                        ?can-upload=${this.isAdmin}
-                        ?can-delete=${this.isAdmin}
-                        ?uploading=${this.uploading}
-                        @sm-upload=${this.handleUpload}
-                        @sm-delete=${this.handleDeleteAttachment}
-                      ></sm-attachment-manager>
-                    </div>
-                    ${
-                      acousticSummary
-                        ? html`
-                            <sm-speaker-acoustics-card
-                              .summary=${acousticSummary}
-                              ?can-apply=${this.isAdmin}
-                              @sm-apply-specs=${async (e: CustomEvent<AcousticProfileSummary>) => {
-                                const sum = e.detail;
-                                try {
-                                  await this.store.client.updateModel(model.id, {
-                                    specs: {
-                                      ...model.specs,
-                                      maxSplDb: Math.round(sum.maxContinuousSpl1mDb),
-                                      coverageHorizontalDeg: Math.round(
-                                        sum.nominalDispersionDeg.horizontal,
-                                      ),
-                                      coverageVerticalDeg: Math.round(
-                                        sum.nominalDispersionDeg.vertical,
-                                      ),
-                                      freqMinHz: Math.round(sum.passbandHz.low3dB),
-                                      freqMaxHz: Math.round(sum.passbandHz.high3dB),
-                                    },
-                                  });
-                                  await this.store.refreshAll();
-                                  await this.loadModel();
-                                  this.emitToast('Applied acoustic specs to model', 'success');
-                                } catch (err) {
-                                  const msg = err instanceof Error ? err.message : 'Apply failed';
-                                  this.emitToast(msg, 'error');
-                                }
-                              }}
-                            ></sm-speaker-acoustics-card>
-                          `
-                        : ''
+              : renderModelFilesTab({
+                  attachments,
+                  acousticSummary,
+                  isAdmin: this.isAdmin,
+                  uploading: this.uploading,
+                  onUpload: (e) => void this.handleUpload(e),
+                  onReclassify: (e) => void this.handleReclassifyAttachment(e),
+                  onDelete: (e) => void this.handleDeleteAttachment(e),
+                  onApplyAcousticSpecs: async (e: CustomEvent<AcousticProfileSummary>) => {
+                    const sum = e.detail;
+                    try {
+                      await this.store.client.updateModel(model.id, {
+                        specs: {
+                          ...model.specs,
+                          maxSplDb: Math.round(sum.maxContinuousSpl1mDb),
+                          coverageHorizontalDeg: Math.round(sum.nominalDispersionDeg.horizontal),
+                          coverageVerticalDeg: Math.round(sum.nominalDispersionDeg.vertical),
+                          freqMinHz: Math.round(sum.passbandHz.low3dB),
+                          freqMaxHz: Math.round(sum.passbandHz.high3dB),
+                        },
+                      });
+                      await this.store.refreshAll();
+                      await this.loadModel();
+                      this.emitToast('Applied acoustic specs to model', 'success');
+                    } catch (err) {
+                      const msg = err instanceof Error ? err.message : 'Apply failed';
+                      this.emitToast(msg, 'error');
                     }
-                  </div>
-                `
+                  },
+                })
       }
 
       <sm-model-merge-modal

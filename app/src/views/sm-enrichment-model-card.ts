@@ -4,15 +4,33 @@
 /** Model-level AI Enrichment Proposal diff card renderer for `<sm-enrichment-view>`. */
 
 import type {
+  AttachmentKind,
   EnrichmentDiffResult,
   EnrichmentProposal,
   StagedProposalAttachment,
+  StagedProposalAttachmentKind,
   UnitSystem,
 } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
+import { formatAttachmentKind } from '../formatters.js';
 import { navigateTo } from '../router.js';
-import { formatDiffValue, formatPortListLines, humanFieldPath } from './enrichment-formatters.js';
+import {
+  formatByteSize,
+  formatDiffValue,
+  formatPortListLines,
+  humanFieldPath,
+} from './enrichment-formatters.js';
 import { renderModelStagedAttachments } from './sm-enrichment-unit-card.js';
+
+/** Hydrated attachment reclassification row returned by `GET /api/enrichment/proposals`. */
+export interface HydratedProposalReclassification {
+  readonly attachmentId: string;
+  readonly filename: string;
+  readonly currentKind: AttachmentKind;
+  readonly proposedKind: StagedProposalAttachmentKind;
+  readonly mimeType: string;
+  readonly byteSize: number;
+}
 
 /** Hydrated model proposal item returned by `GET /api/enrichment/proposals`. */
 export interface ProposalRowItem {
@@ -20,6 +38,7 @@ export interface ProposalRowItem {
   readonly modelName: string | null;
   readonly diff: EnrichmentDiffResult | null;
   readonly stagedAttachments: readonly StagedProposalAttachment[];
+  readonly reclassifications?: readonly HydratedProposalReclassification[];
 }
 
 function renderDiffCell(
@@ -67,6 +86,7 @@ export function renderModelProposalCard(p: {
   readonly batchChecked: boolean;
   readonly selectedFields: ReadonlySet<string>;
   readonly selectedAttachments: ReadonlySet<string>;
+  readonly selectedReclassifications: ReadonlySet<string>;
   readonly connectorLabels: ReadonlyMap<string, string>;
   readonly signalLabels: ReadonlyMap<string, string>;
   readonly manufacturerLabels?: ReadonlyMap<string, string>;
@@ -79,15 +99,22 @@ export function renderModelProposalCard(p: {
   readonly onToggleField: (fieldPath: string) => void;
   readonly onSetAllAttachments: (allIds: readonly string[], checked: boolean) => void;
   readonly onToggleAttachment: (attId: string) => void;
+  readonly onSetAllReclassifications: (allIds: readonly string[], checked: boolean) => void;
+  readonly onToggleReclassification: (attId: string) => void;
   readonly onApprove: () => void;
   readonly onReject: () => void;
 }): TemplateResult {
-  const { item, selectedFields, selectedAttachments } = p;
+  const { item, selectedFields, selectedAttachments, selectedReclassifications } = p;
   const allFields = item.diff?.changes.map((c) => c.fieldPath) ?? [];
   const allAttIds = item.stagedAttachments.map((a) => a.id);
+  const reclassifications = item.reclassifications ?? [];
+  const allReclassIds = reclassifications.map((r) => r.attachmentId);
   const allFieldsChecked = allFields.length > 0 && selectedFields.size === allFields.length;
-  const totalItems = allFields.length + allAttIds.length;
-  const selectedTotal = selectedFields.size + selectedAttachments.size;
+  const allReclassChecked =
+    allReclassIds.length > 0 && selectedReclassifications.size === allReclassIds.length;
+  const totalItems = allFields.length + allAttIds.length + allReclassIds.length;
+  const selectedTotal =
+    selectedFields.size + selectedAttachments.size + selectedReclassifications.size;
   const allSelected = totalItems > 0 && selectedTotal === totalItems;
 
   return html`
@@ -220,6 +247,89 @@ export function renderModelProposalCard(p: {
         onSetAll: (checked) => p.onSetAllAttachments(allAttIds, checked),
         onToggle: p.onToggleAttachment,
       })}
+      ${
+        reclassifications.length > 0
+          ? html`
+              <div style="margin-top:0.85rem">
+                <div
+                  style="font-size:0.82rem;font-weight:600;color:var(--sm-text-muted);margin-bottom:0.4rem"
+                >
+                  Proposed Attachment Reclassifications (${reclassifications.length})
+                </div>
+                <div class="table-wrap" tabindex="0">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col" style="width:42px">
+                          <input
+                            type="checkbox"
+                            aria-label="Select all attachment reclassifications for ${item.modelName ?? item.proposal.modelId}"
+                            .checked=${allReclassChecked}
+                            @change=${(e: Event) =>
+                              p.onSetAllReclassifications(
+                                allReclassIds,
+                                (e.target as HTMLInputElement).checked,
+                              )}
+                          />
+                        </th>
+                        <th scope="col">File</th>
+                        <th scope="col">Current Type</th>
+                        <th scope="col">Proposed Type</th>
+                        <th scope="col">Size</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${reclassifications.map(
+                        (r) => html`
+                          <tr>
+                            <td>
+                              <input
+                                type="checkbox"
+                                aria-label="Reclassify ${r.filename}"
+                                .checked=${selectedReclassifications.has(r.attachmentId)}
+                                @change=${() => p.onToggleReclassification(r.attachmentId)}
+                              />
+                            </td>
+                            <td>
+                              <div style="display:flex;align-items:center;gap:0.55rem">
+                                ${
+                                  r.mimeType.startsWith('image/')
+                                    ? html`<img
+                                        src="/api/attachments/${encodeURIComponent(r.attachmentId)}/file"
+                                        alt=""
+                                        style="width:36px;height:36px;object-fit:cover;border-radius:6px;border:1px solid var(--sm-border);flex-shrink:0"
+                                      />`
+                                    : ''
+                                }
+                                <a
+                                  href="/api/attachments/${encodeURIComponent(r.attachmentId)}/file"
+                                  target="_blank"
+                                  rel="noopener"
+                                  style="color:var(--sm-accent);text-decoration:none;font-weight:600"
+                                >
+                                  ${r.filename}
+                                </a>
+                              </div>
+                            </td>
+                            <td>
+                              <span class="badge">${formatAttachmentKind(r.currentKind)}</span>
+                            </td>
+                            <td>
+                              <span class="badge badge-info" style="font-weight:600">
+                                ${formatAttachmentKind(r.proposedKind)}
+                              </span>
+                            </td>
+                            <td class="tabular">${formatByteSize(r.byteSize)}</td>
+                          </tr>
+                        `,
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            `
+          : ''
+      }
     </section>
   `;
 }

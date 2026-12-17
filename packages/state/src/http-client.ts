@@ -273,6 +273,12 @@ export class StageManifestClient extends ApiExtensionsBase {
       { data, contentType },
     );
   }
+  public reclassifyAttachment(
+    id: string,
+    kind: AttachmentKind,
+  ): Promise<{ readonly attachment: Attachment }> {
+    return this.request('PATCH', `/api/attachments/${encodeURIComponent(id)}`, { kind });
+  }
   public deleteAttachment(id: string): Promise<void> {
     return this.request('DELETE', `/api/attachments/${encodeURIComponent(id)}`);
   }

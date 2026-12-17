@@ -6,12 +6,13 @@
  * renderers for `<sm-enrichment-view>`.
  */
 
-import type {
-  StagedProposalAttachment,
-  StagedUnitProposalAttachment,
-  UnitEnrichmentDiffResult,
-  UnitEnrichmentProposal,
-  UnitSystem,
+import {
+  isRasterImageAttachmentKind,
+  type StagedProposalAttachment,
+  type StagedUnitProposalAttachment,
+  type UnitEnrichmentDiffResult,
+  type UnitEnrichmentProposal,
+  type UnitSystem,
 } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
 import { formatAttachmentKind } from '../formatters.js';
@@ -87,7 +88,7 @@ export function renderModelStagedAttachments(p: {
                   <td>
                     <div style="display:flex;align-items:center;gap:0.55rem">
                       ${
-                        att.kind === 'photo'
+                        isRasterImageAttachmentKind(att.kind)
                           ? html`<img
                               src=${previewUrl}
                               alt=""

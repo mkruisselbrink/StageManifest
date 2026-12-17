@@ -9,6 +9,7 @@
 import type {
   AssetUnit,
   Attachment,
+  AttachmentKind,
   EnrichmentDiffResult,
   EnrichmentProposal,
   InventoryValuationReport,
@@ -20,6 +21,7 @@ import type {
   ShareLinkScope,
   ShareLinkTargetKind,
   StagedProposalAttachment,
+  StagedProposalAttachmentKind,
   StagedUnitProposalAttachment,
   UnitEnrichmentDiffResult,
   UnitEnrichmentProposal,
@@ -75,6 +77,14 @@ export class ApiExtensionsBase extends ApiTransportBase {
       readonly modelName: string | null;
       readonly diff: EnrichmentDiffResult | null;
       readonly stagedAttachments: readonly StagedProposalAttachment[];
+      readonly reclassifications?: readonly {
+        readonly attachmentId: string;
+        readonly filename: string;
+        readonly currentKind: AttachmentKind;
+        readonly proposedKind: StagedProposalAttachmentKind;
+        readonly mimeType: string;
+        readonly byteSize: number;
+      }[];
     }[];
   }> {
     return this.request('GET', `/api/enrichment/proposals?status=${encodeURIComponent(status)}`);
@@ -84,10 +94,12 @@ export class ApiExtensionsBase extends ApiTransportBase {
     approvedFields: readonly string[],
     forceStale = false,
     approvedAttachmentIds?: readonly string[],
+    approvedReclassificationIds?: readonly string[],
   ): Promise<{ readonly model: ItemModel; readonly attachments: readonly Attachment[] }> {
     return this.request('POST', `/api/enrichment/proposals/${encodeURIComponent(id)}/approve`, {
       approvedFields,
       ...(approvedAttachmentIds !== undefined ? { approvedAttachmentIds } : {}),
+      ...(approvedReclassificationIds !== undefined ? { approvedReclassificationIds } : {}),
       forceStale,
     });
   }
@@ -135,6 +147,7 @@ export class ApiExtensionsBase extends ApiTransportBase {
     readonly unitProposalIds: readonly string[];
     readonly selectedFieldsByProposalId?: Readonly<Record<string, readonly string[]>>;
     readonly selectedAttachmentIdsByProposalId?: Readonly<Record<string, readonly string[]>>;
+    readonly selectedReclassificationIdsByProposalId?: Readonly<Record<string, readonly string[]>>;
   }): Promise<{
     readonly approvedCount: number;
     readonly rejectedCount: number;
