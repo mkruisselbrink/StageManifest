@@ -2,7 +2,7 @@
 
 # StageManifest Critical User Journeys (CUJ-1 – CUJ-21)
 
-Reproducible end-to-end **mutating** verification and visual walkthrough of all **21** Critical User Journeys (**99** Retina screenshots). Each domain guide below is generated directly from its co-located Playwright runner in `docs/scripts/` so descriptions, shot lists, and assertions stay 1:1 synchronized.
+Reproducible end-to-end **mutating** verification and visual walkthrough of all **21** Critical User Journeys (**101** Retina screenshots). Each domain guide below is generated directly from its co-located Playwright runner in `docs/scripts/` so descriptions, shot lists, and assertions stay 1:1 synchronized.
 
 Regenerate all Retina screenshots and Markdown guides locally at any time (`docs/cujs/images/` is gitignored):
 
@@ -20,7 +20,7 @@ npm run docs:cujs:render
 
 | Domain Guide                                                                                      | Journeys        | Screenshots | Executable Script                                                                                          |
 | ------------------------------------------------------------------------------------------------- | --------------- | ----------: | ---------------------------------------------------------------------------------------------------------- |
-| [Inventory, Catalog, Cables, Assets & Containers](inventory.md)                                   | CUJ-1 – CUJ-6   |          30 | [`docs/scripts/cuj-inventory.ts`](../../docs/scripts/cuj-inventory.ts)                                     |
+| [Inventory, Catalog, Cables, Assets & Containers](inventory.md)                                   | CUJ-1 – CUJ-6   |          32 | [`docs/scripts/cuj-inventory.ts`](../../docs/scripts/cuj-inventory.ts)                                     |
 | [Kits, Event Planning, Pack/Return & Offline Mode](events-and-packing.md)                         | CUJ-7 – CUJ-9   |          16 | [`docs/scripts/cuj-events-and-packing.ts`](../../docs/scripts/cuj-events-and-packing.ts)                   |
 | [RF Overview, Issues, Taxonomy, Valuation, Enrichment & Crew RBAC](admin-and-rbac.md)             | CUJ-10 – CUJ-12 |          22 | [`docs/scripts/cuj-admin-and-rbac.ts`](../../docs/scripts/cuj-admin-and-rbac.ts)                           |
 | [Event Patch Lists, Multi-Act Festival Base & Changeover Matrix](patch-lists.md)                  | CUJ-13          |           9 | [`docs/scripts/cuj-patch-lists.ts`](../../docs/scripts/cuj-patch-lists.ts)                                 |
@@ -32,7 +32,7 @@ npm run docs:cujs:render
 ### [Inventory, Catalog, Cables, Assets & Containers](inventory.md)
 
 - **CUJ-1** — First-Run Bootstrap, Sign-In & Dashboard Triage (`/`) · 3 shots
-- **CUJ-2** — Browsing, Filtering & Comparing Gear in Catalog (`/catalog`) · 4 shots
+- **CUJ-2** — Browsing, Filtering & Comparing Gear in Catalog (`/catalog`) · 6 shots
 - **CUJ-3** — Onboarding, Inspecting & Documenting a Model (`/models/:id`) · 7 shots
 - **CUJ-4** — Defining & Stocking Cables, Snakes & Bulk/Consumable Stock (`/models/:id`, `/bulk`) · 6 shots
 - **CUJ-5** — Barcode Jump, Assets Power Table, Unit Detail, Report Issue & Spec Overrides (`/assets`, `/u/:tag`) · 6 shots

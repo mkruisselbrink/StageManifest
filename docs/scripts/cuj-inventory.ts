@@ -70,7 +70,8 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
         'Drilling into **Mixers & Interfaces** hides the redundant `CATEGORY` column, swaps generic `Specs` for `Preamps`, `Inputs` (`16 Mono / 3 Stereo`), `Outputs`, and `USB / Rec`, and surfaces `<sm-spec-filter-bar>` facets.',
         'Switching to **Cables** facets directly on `specs.interconnect` (**Signal**, **Connector**, **Length**) with clean `Signal` and `Interconnect` columns and proper singular/plural counts (`1 unit`).',
         'Applying a **Length** facet (`30 ft`) filters the Cables table live to `Little Bro 6x2 30ft Snake` and surfaces a `Clear (1)` reset control.',
-        'Switching to **Grid** mode displays all catalog models as scannable equipment cards with unit/bulk totals and weights, and entering free text (`Everse`) in the top header bar filters the catalog live (`/catalog?q=Everse`).',
+        'Filtering to **Lenses** swaps the spec columns to `Mount`, `Focal Length` (`50 mm` primes & `24–105 mm` zooms), `Aperture` (`f/1.4`, `f/4`, `f/3.5–5.6`), and `Filter / IS` (`77 mm · IS`); filtering to **Cameras** shows `Mount`, `Sensor` (`Full Frame · 30.4 MP`, `MFT · 8.3 MP`), `Video` (`4K · 60 fps`), and `Media` (`CF, SD`, `USB-C SSD`).',
+        'Switching to **Grid** mode displays catalog models as scannable equipment cards with unit/bulk totals, weights, and optical/video spec chips, and entering free text (`Everse`) in the top header bar filters the catalog live (`/catalog?q=Everse`).',
       ],
       shots: [
         {
@@ -86,8 +87,16 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
           caption: 'CUJ-2c Catalog with Applied Length Facet (30 ft)',
         },
         {
+          shot: 'cuj02-catalog-lenses',
+          caption: 'CUJ-2d Catalog Filtered to Lenses (Focal Length, Aperture & Filter/IS)',
+        },
+        {
+          shot: 'cuj02-catalog-cameras',
+          caption: 'CUJ-2e Catalog Filtered to Cameras (Sensor, Video & Media)',
+        },
+        {
           shot: 'cuj02-catalog-grid',
-          caption: 'CUJ-2d Catalog Grid View',
+          caption: 'CUJ-2f Catalog Grid View',
         },
       ],
     },
@@ -278,6 +287,84 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await snap('cuj02-catalog-facet-applied');
 
   await page.getByRole('button', { name: 'Reset filters' }).click();
+
+  // Seed representative Lens and Camera models to verify dedicated optical/sensor columns & chips
+  const nowCuj2 = '2026-06-01T00:00:00.000Z';
+  db.run(
+    `INSERT OR IGNORE INTO categories (id, slug, name, spec_schema_key, default_tracking_mode, sort_order)
+     VALUES
+       ('cat-cuj02-lens', 'lenses', 'Lenses', 'lens', 'serialized', 80),
+       ('cat-cuj02-cam', 'cameras', 'Cameras', 'camera', 'serialized', 81)`,
+  );
+  db.run(
+    `INSERT OR IGNORE INTO item_models
+       (id, slug, name, model_number, manufacturer_id, category_id, tracking_mode, is_container, is_public,
+        default_replacement_cost_cents, weight_grams, image_attachment_id, wss_builtin_speaker_id,
+        specs_json, ports_json, requirements_json, provides_json, provides_internally_json,
+        enrichment_status, archived_at, notes, created_at, updated_at)
+     VALUES
+       ('mod-cuj02-lens-prime', 'canon-ef-50-14', 'Canon EF 50mm f/1.4 USM', 'EF 50mm f/1.4', NULL, 'cat-cuj02-lens', 'serialized', 0, 0,
+        39900, 290, NULL, NULL,
+        '{"schemaVersion":1,"custom":{},"lensMount":"Canon EF","frameSize":"Full Frame","focalLengthMinMm":50,"focalLengthMaxMm":50,"maxApertureWide":1.4,"maxApertureTele":1.4,"imageStabilized":false,"filterThreadMm":58}',
+        '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}',
+        'verified', NULL, '', ?, ?),
+       ('mod-cuj02-lens-zoom', 'canon-ef-24-105-4l', 'Canon EF 24-105mm f/4L IS USM', 'EF 24-105mm f/4L', NULL, 'cat-cuj02-lens', 'serialized', 0, 0,
+        109900, 670, NULL, NULL,
+        '{"schemaVersion":1,"custom":{},"lensMount":"Canon EF","frameSize":"Full Frame","focalLengthMinMm":24,"focalLengthMaxMm":105,"maxApertureWide":4,"maxApertureTele":4,"imageStabilized":true,"filterThreadMm":77}',
+        '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}',
+        'verified', NULL, '', ?, ?),
+       ('mod-cuj02-lens-var', 'canon-efm-18-55', 'Canon EF-M 18-55mm f/3.5-5.6 IS STM', 'EF-M 18-55mm', NULL, 'cat-cuj02-lens', 'serialized', 0, 0,
+        29900, 210, NULL, NULL,
+        '{"schemaVersion":1,"custom":{},"lensMount":"Canon EF-M","frameSize":"APS-C","focalLengthMinMm":18,"focalLengthMaxMm":55,"maxApertureWide":3.5,"maxApertureTele":5.6,"imageStabilized":true,"filterThreadMm":52}',
+        '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}',
+        'verified', NULL, '', ?, ?),
+       ('mod-cuj02-cam-cinema', 'bmd-micro-studio-4k-g2', 'Blackmagic Micro Studio Camera 4K G2', 'CINSTUDMFT/UHD/MRG2', NULL, 'cat-cuj02-cam', 'serialized', 0, 0,
+        99500, 300, NULL, NULL,
+        '{"schemaVersion":1,"custom":{},"lensMount":"MFT","frameSize":"MFT","megapixels":8.3,"maxVideoResolution":"4K","maxVideoFps":60,"dynamicRangeStops":13,"ibis":false,"mediaTypes":["USB-C SSD"]}',
+        '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}',
+        'verified', NULL, '', ?, ?),
+       ('mod-cuj02-cam-stills', 'canon-eos-5d-iv', 'Canon EOS 5D Mark IV', 'EOS 5D Mark IV', NULL, 'cat-cuj02-cam', 'serialized', 0, 0,
+        249900, 890, NULL, NULL,
+        '{"schemaVersion":1,"custom":{},"lensMount":"Canon EF","frameSize":"Full Frame","megapixels":30.4,"maxVideoResolution":"4K","maxVideoFps":30,"dynamicRangeStops":13.6,"ibis":false,"mediaTypes":["CF","SD"]}',
+        '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}',
+        'verified', NULL, '', ?, ?)`,
+    nowCuj2,
+    nowCuj2,
+    nowCuj2,
+    nowCuj2,
+    nowCuj2,
+    nowCuj2,
+    nowCuj2,
+    nowCuj2,
+    nowCuj2,
+    nowCuj2,
+  );
+  await page.reload();
+  await page.getByRole('heading', { name: 'Equipment Catalog' }).waitFor();
+
+  await page.getByLabel('Filter by category').selectOption('cat-cuj02-lens');
+  await expect(page.getByRole('columnheader', { name: 'Focal Length' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Aperture' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Filter / IS' })).toBeVisible();
+  await expect(page.locator('table').getByText('24–105 mm')).toBeVisible();
+  await expect(page.locator('table').getByText('f/3.5–5.6')).toBeVisible();
+  await expect(page.locator('table').getByText('77 mm · IS')).toBeVisible();
+  await snap('cuj02-catalog-lenses');
+
+  await page.getByLabel('Filter by category').selectOption('cat-cuj02-cam');
+  await expect(page.getByRole('columnheader', { name: 'Sensor' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Video' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Media' })).toBeVisible();
+  await expect(page.locator('table').getByText('Full Frame · 30.4 MP')).toBeVisible();
+  await expect(page.locator('table').getByText('4K · 60 fps')).toBeVisible();
+  await expect(page.locator('table').getByText('USB-C SSD')).toBeVisible();
+  await snap('cuj02-catalog-cameras');
+
+  // Clean up temporary lens/camera rows so downstream CUJ counts remain unchanged
+  db.run(`DELETE FROM item_models WHERE id LIKE 'mod-cuj02-%'`);
+  db.run(`DELETE FROM categories WHERE id IN ('cat-cuj02-lens', 'cat-cuj02-cam')`);
+  await page.reload();
+  await page.getByRole('heading', { name: 'Equipment Catalog' }).waitFor();
   await page.getByRole('button', { name: 'Grid', exact: true }).click();
   await snap('cuj02-catalog-grid');
   await page.getByRole('button', { name: 'Table', exact: true }).click();

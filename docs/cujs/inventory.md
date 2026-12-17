@@ -6,7 +6,7 @@ First-run bootstrap, sign-in, dashboard triage, category-aware catalog browsing,
 
 - **Back to index:** [CUJ Index](README.md)
 - **Executable spec:** [`docs/scripts/cuj-inventory.ts`](../../docs/scripts/cuj-inventory.ts)
-- **Coverage:** 6 journeys · 30 Retina screenshots
+- **Coverage:** 6 journeys · 32 Retina screenshots
 
 ---
 
@@ -29,7 +29,8 @@ First-run bootstrap, sign-in, dashboard triage, category-aware catalog browsing,
 1. Drilling into **Mixers & Interfaces** hides the redundant `CATEGORY` column, swaps generic `Specs` for `Preamps`, `Inputs` (`16 Mono / 3 Stereo`), `Outputs`, and `USB / Rec`, and surfaces `<sm-spec-filter-bar>` facets.
 2. Switching to **Cables** facets directly on `specs.interconnect` (**Signal**, **Connector**, **Length**) with clean `Signal` and `Interconnect` columns and proper singular/plural counts (`1 unit`).
 3. Applying a **Length** facet (`30 ft`) filters the Cables table live to `Little Bro 6x2 30ft Snake` and surfaces a `Clear (1)` reset control.
-4. Switching to **Grid** mode displays all catalog models as scannable equipment cards with unit/bulk totals and weights, and entering free text (`Everse`) in the top header bar filters the catalog live (`/catalog?q=Everse`).
+4. Filtering to **Lenses** swaps the spec columns to `Mount`, `Focal Length` (`50 mm` primes & `24–105 mm` zooms), `Aperture` (`f/1.4`, `f/4`, `f/3.5–5.6`), and `Filter / IS` (`77 mm · IS`); filtering to **Cameras** shows `Mount`, `Sensor` (`Full Frame · 30.4 MP`, `MFT · 8.3 MP`), `Video` (`4K · 60 fps`), and `Media` (`CF, SD`, `USB-C SSD`).
+5. Switching to **Grid** mode displays catalog models as scannable equipment cards with unit/bulk totals, weights, and optical/video spec chips, and entering free text (`Everse`) in the top header bar filters the catalog live (`/catalog?q=Everse`).
 
 ![CUJ-2a Catalog Filtered to Mixers & Interfaces](images/cuj02-catalog-mixers.png)
 
@@ -37,7 +38,11 @@ First-run bootstrap, sign-in, dashboard triage, category-aware catalog browsing,
 
 ![CUJ-2c Catalog with Applied Length Facet (30 ft)](images/cuj02-catalog-facet-applied.png)
 
-![CUJ-2d Catalog Grid View](images/cuj02-catalog-grid.png)
+![CUJ-2d Catalog Filtered to Lenses (Focal Length, Aperture & Filter/IS)](images/cuj02-catalog-lenses.png)
+
+![CUJ-2e Catalog Filtered to Cameras (Sensor, Video & Media)](images/cuj02-catalog-cameras.png)
+
+![CUJ-2f Catalog Grid View](images/cuj02-catalog-grid.png)
 
 ---
 

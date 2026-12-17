@@ -29,6 +29,20 @@ export interface CatalogSpecColumn {
   ) => string;
 }
 
+function formatFocalRange(min?: number, max?: number): string | null {
+  if (min != null && max != null) return min === max ? `${min} mm` : `${min}–${max} mm`;
+  if (min != null) return `${min} mm`;
+  if (max != null) return `${max} mm`;
+  return null;
+}
+
+function formatApertureRange(wide?: number, tele?: number): string | null {
+  if (wide != null && tele != null) return wide === tele ? `f/${wide}` : `f/${wide}–${tele}`;
+  if (wide != null) return `f/${wide}`;
+  if (tele != null) return `f/${tele}`;
+  return null;
+}
+
 /** Returns category-specific table columns for `schemaKey`, or `null` for generic view. */
 export function getCategorySpecColumns(
   schemaKey: SpecSchemaKey | null | undefined,
@@ -141,11 +155,56 @@ export function getCategorySpecColumns(
         },
       ];
     case 'camera':
+      return [
+        { header: 'Mount', renderValue: (m) => m.specs.lensMount ?? '—' },
+        {
+          header: 'Sensor',
+          tabular: true,
+          renderValue: (m) => {
+            const parts: string[] = [];
+            if (m.specs.frameSize) parts.push(m.specs.frameSize);
+            if (m.specs.megapixels != null) parts.push(`${m.specs.megapixels} MP`);
+            return parts.join(' · ') || '—';
+          },
+        },
+        {
+          header: 'Video',
+          tabular: true,
+          renderValue: (m) => {
+            const res = m.specs.maxVideoResolution;
+            const fps = m.specs.maxVideoFps;
+            if (!res) return fps != null ? `${fps} fps` : '—';
+            if (res === 'None') return 'None';
+            return fps != null ? `${res} · ${fps} fps` : res;
+          },
+        },
+        { header: 'Media', renderValue: (m) => m.specs.mediaTypes?.join(', ') || '—' },
+      ];
     case 'lens':
       return [
         { header: 'Mount', renderValue: (m) => m.specs.lensMount ?? '—' },
-        { header: 'Frame', renderValue: (m) => m.specs.frameSize ?? '—' },
-        { header: 'Tags', renderValue: (m) => m.specs.tags?.join(', ') || '—' },
+        {
+          header: 'Focal Length',
+          tabular: true,
+          renderValue: (m) =>
+            formatFocalRange(m.specs.focalLengthMinMm, m.specs.focalLengthMaxMm) ?? '—',
+        },
+        {
+          header: 'Aperture',
+          tabular: true,
+          renderValue: (m) =>
+            formatApertureRange(m.specs.maxApertureWide, m.specs.maxApertureTele) ?? '—',
+        },
+        {
+          header: 'Filter / IS',
+          tabular: true,
+          renderValue: (m) => {
+            const parts: string[] = [];
+            if (m.specs.filterThreadMm != null) parts.push(`${m.specs.filterThreadMm} mm`);
+            if (m.specs.imageStabilized) parts.push('IS');
+            return parts.join(' · ') || '—';
+          },
+        },
       ];
     case 'headphone_amp':
       return [
@@ -260,6 +319,21 @@ export function formatModelSpecChips(m: ItemModel): string[] {
     const ft = s.interconnect.lengthFt;
     if (ft === 0) chips.push(deriveInterconnectKindLabel(s.interconnect));
     else if (ft != null) chips.push(s.interconnect.coiled ? `${ft} ft coiled` : `${ft} ft`);
+  }
+  const focal = formatFocalRange(s.focalLengthMinMm, s.focalLengthMaxMm);
+  const aperture = formatApertureRange(s.maxApertureWide, s.maxApertureTele);
+  if (s.lensMount) chips.push(s.lensMount);
+  if (focal || aperture) {
+    chips.push([focal, aperture].filter(Boolean).join(' '));
+  } else if (s.frameSize) {
+    chips.push(s.frameSize);
+  }
+  if (s.filterThreadMm != null) {
+    chips.push(`Ø${s.filterThreadMm} mm`);
+  } else if (s.maxVideoResolution && s.maxVideoResolution !== 'None') {
+    chips.push(
+      s.maxVideoFps != null ? `${s.maxVideoResolution} ${s.maxVideoFps}fps` : s.maxVideoResolution,
+    );
   }
   return chips.slice(0, 3);
 }
