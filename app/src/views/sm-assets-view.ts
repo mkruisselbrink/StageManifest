@@ -23,7 +23,8 @@ import { assetsStyles } from './sm-assets-view.css.js';
 import { renderAssetsFilterBar } from './sm-assets-bulk-edit-modal.js';
 import './sm-catalog-modals.js';
 import './sm-share-link-modal.js';
-import { renderAssetsBatchBar, renderAssetsBatchMoveModal } from './sm-inventory-helpers.js';
+import { renderAssetsModals } from './sm-assets-modals.js';
+import { renderAssetsBatchBar } from './sm-inventory-helpers.js';
 
 type AssetSortKey = 'tag' | 'model' | 'status' | 'location' | 'cost';
 
@@ -54,6 +55,7 @@ export class SmAssetsView extends LitElement {
     batchMoveMode: { state: true },
     batchMoveTargetId: { state: true },
     showAddUnit: { state: true },
+    confirmBatchRetire: { state: true },
   };
 
   public store!: AppStateStore;
@@ -79,6 +81,7 @@ export class SmAssetsView extends LitElement {
   private batchMoveMode: 'location' | 'container' = 'location';
   private batchMoveTargetId = '';
   private showAddUnit = false;
+  private confirmBatchRetire = false;
 
   protected override willUpdate(changed: Map<string, unknown>): void {
     if (changed.has('initialCategoryId')) {
@@ -146,8 +149,12 @@ export class SmAssetsView extends LitElement {
     }
   }
 
-  private async handleBatchStatus(): Promise<void> {
+  private async handleBatchStatus(confirmed = false): Promise<void> {
     if (this.selectedIds.size === 0 || !this.batchStatus) return;
+    if (this.batchStatus === 'retired' && !confirmed) {
+      this.confirmBatchRetire = true;
+      return;
+    }
     let updated = 0;
     try {
       for (const id of this.selectedIds) {
@@ -317,6 +324,10 @@ export class SmAssetsView extends LitElement {
                         .checked=${
                           filtered.length > 0 && filtered.every((u) => this.selectedIds.has(u.id))
                         }
+                        .indeterminate=${
+                          filtered.some((u) => this.selectedIds.has(u.id)) &&
+                          !filtered.every((u) => this.selectedIds.has(u.id))
+                        }
                         @change=${(e: Event) => {
                           const checked = (e.target as HTMLInputElement).checked;
                           this.selectedIds = checked
@@ -478,51 +489,37 @@ export class SmAssetsView extends LitElement {
         </table>
       </div>
 
-      <sm-share-link-modal
-        ?open=${this.showShareModal}
-        .store=${this.store}
-        targetKind="filtered_assets"
-        defaultLabel="Shared Assets List"
-        .initialScope=${{
-          categoryId: this.categoryFilter || null,
-          status: this.statusFilter || null,
-          locationId: this.locationFilter || null,
-          q: this.searchQuery || null,
-        }}
-        @sm-close=${() => (this.showShareModal = false)}
-      ></sm-share-link-modal>
-
-      <sm-assets-bulk-edit-modal
-        ?open=${this.batchEditOpen}
-        .store=${this.store}
-        .unitIds=${[...this.selectedIds]}
-        .selectedTags=${s.units
-          .filter((u) => this.selectedIds.has(u.id))
-          .map((u) => (u.name ? `${u.assetTag} (${u.name})` : u.assetTag))}
-        @sm-applied=${() => (this.selectedIds = new Set())}
-        @sm-close=${() => (this.batchEditOpen = false)}
-      ></sm-assets-bulk-edit-modal>
-
-      <sm-catalog-modals
-        .store=${this.store}
-        .state=${s}
-        ?openUnit=${this.showAddUnit}
-        @sm-modals-close=${() => (this.showAddUnit = false)}
-      ></sm-catalog-modals>
-
-      ${renderAssetsBatchMoveModal({
+      ${renderAssetsModals({
+        store: this.store,
         state: s,
-        open: this.batchMoveOpen,
-        selectedCount: this.selectedIds.size,
-        mode: this.batchMoveMode,
-        targetId: this.batchMoveTargetId,
-        onModeChange: (mode) => {
+        selectedIds: this.selectedIds,
+        categoryFilter: this.categoryFilter,
+        statusFilter: this.statusFilter,
+        locationFilter: this.locationFilter,
+        searchQuery: this.searchQuery,
+        showShareModal: this.showShareModal,
+        batchEditOpen: this.batchEditOpen,
+        showAddUnit: this.showAddUnit,
+        batchMoveOpen: this.batchMoveOpen,
+        batchMoveMode: this.batchMoveMode,
+        batchMoveTargetId: this.batchMoveTargetId,
+        confirmBatchRetire: this.confirmBatchRetire,
+        onCloseShare: () => (this.showShareModal = false),
+        onClearSelection: () => (this.selectedIds = new Set()),
+        onCloseBatchEdit: () => (this.batchEditOpen = false),
+        onCloseAddUnit: () => (this.showAddUnit = false),
+        onBatchMoveModeChange: (mode) => {
           this.batchMoveMode = mode;
           this.batchMoveTargetId = '';
         },
-        onTargetChange: (id) => (this.batchMoveTargetId = id),
-        onClose: () => (this.batchMoveOpen = false),
-        onSubmit: (e) => void this.handleBatchMove(e),
+        onBatchMoveTargetChange: (id) => (this.batchMoveTargetId = id),
+        onCloseBatchMove: () => (this.batchMoveOpen = false),
+        onSubmitBatchMove: (e) => void this.handleBatchMove(e),
+        onCancelRetire: () => (this.confirmBatchRetire = false),
+        onConfirmRetire: () => {
+          this.confirmBatchRetire = false;
+          void this.handleBatchStatus(true);
+        },
       })}
     `;
   }

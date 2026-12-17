@@ -254,8 +254,13 @@ export class SmTaxonomyWireless extends LitElement {
           @input=${(e: Event) => (this.searchQuery = (e.target as HTMLInputElement).value)}
         />
         <span style="font-size:0.82rem;color:var(--sm-text-muted)">
-          ${visible.length} of ${families.length} wireless families · Click <strong>Edit</strong> on
-          any family to configure bidirectional compatibility
+          ${visible.length} of ${families.length} wireless
+          families${
+            this.isAdmin
+              ? html` · Click <strong>Edit</strong> on any family to configure bidirectional
+                  compatibility`
+              : ''
+          }
         </span>
       </div>
 
@@ -418,7 +423,11 @@ export class SmTaxonomyWireless extends LitElement {
                     <button type="button" class="btn btn-sm" @click=${() => (this.editing = null)}>
                       Cancel
                     </button>
-                    <button type="submit" class="btn btn-primary btn-sm" ?disabled=${this.busy}>
+                    <button
+                      type="submit"
+                      class="btn btn-primary btn-sm"
+                      ?disabled=${this.busy || this.state.offlineMode}
+                    >
                       Save Changes
                     </button>
                   </div>

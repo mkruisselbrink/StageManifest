@@ -101,6 +101,9 @@ const rfCss = css`
     .rf-table tr.rf-role-divider {
       padding: 0;
     }
+    .rf-table tr.rf-role-divider td {
+      padding: 0.3rem 0.65rem;
+    }
     .rf-table td {
       border: none;
       padding: 0.1rem 0;
@@ -208,11 +211,13 @@ export class SmRfView extends LitElement {
         for (const ev of u.assignedEvents) eventOptions.set(ev.id, ev.name);
       }
     }
-    const visibleGroups: readonly RfBandGroup[] = this.eventFilter
+    const activeEventFilter =
+      this.eventFilter && eventOptions.has(this.eventFilter) ? this.eventFilter : '';
+    const visibleGroups: readonly RfBandGroup[] = activeEventFilter
       ? this.groups
           .map((g) => {
             const units = g.units.filter((u) =>
-              u.assignedEvents.some((e) => e.id === this.eventFilter),
+              u.assignedEvents.some((e) => e.id === activeEventFilter),
             );
             let micRxChannels = 0;
             let micTxCount = 0;
@@ -248,7 +253,7 @@ export class SmRfView extends LitElement {
           })
           .filter((g) => g.units.length > 0)
       : this.groups;
-    const visibleOverlaps = this.eventFilter ? computeRfOverlaps(visibleGroups) : this.overlaps;
+    const visibleOverlaps = activeEventFilter ? computeRfOverlaps(visibleGroups) : this.overlaps;
     const overlapBandKeys = new Set(
       visibleOverlaps.flatMap((ov) => ov.groups.map((gr) => `${gr.systemFamily}::${gr.band}`)),
     );
@@ -365,14 +370,14 @@ export class SmRfView extends LitElement {
                             }
                             ${
                               unmatchedMic
-                                ? html`<span class="badge badge-warning">
+                                ? html`<span class="badge badge-warn">
                                     Unmatched Mic (RX ${g.micRxChannels} / TX ${g.micTxCount})
                                   </span>`
                                 : ''
                             }
                             ${
                               unmatchedIem
-                                ? html`<span class="badge badge-warning">
+                                ? html`<span class="badge badge-warn">
                                     Unmatched IEM (TX ${g.iemTxChannels} / RX ${g.iemRxCount})
                                   </span>`
                                 : ''
@@ -475,22 +480,26 @@ export class SmRfView extends LitElement {
                                         ${
                                           u.assignedEvents.length === 0
                                             ? '—'
-                                            : u.assignedEvents.map(
-                                                (ev) => html`
-                                                  <a
-                                                    href=${`/events/${encodeURIComponent(ev.id)}`}
-                                                    class="link-btn"
-                                                    style="margin-right:0.4rem;font-size:0.84rem"
-                                                    @click=${(e: MouseEvent) =>
-                                                      handleSpaLinkClick(
-                                                        e,
-                                                        `/events/${encodeURIComponent(ev.id)}`,
-                                                      )}
-                                                  >
-                                                    ${ev.name}
-                                                  </a>
-                                                `,
-                                              )
+                                            : html`<span
+                                                style="display:inline-flex;flex-wrap:wrap;gap:0.35rem;justify-content:flex-end"
+                                              >
+                                                ${u.assignedEvents.map(
+                                                  (ev) => html`
+                                                    <a
+                                                      href=${`/events/${encodeURIComponent(ev.id)}`}
+                                                      class="link-btn"
+                                                      style="font-size:0.84rem"
+                                                      @click=${(e: MouseEvent) =>
+                                                        handleSpaLinkClick(
+                                                          e,
+                                                          `/events/${encodeURIComponent(ev.id)}`,
+                                                        )}
+                                                    >
+                                                      ${ev.name}
+                                                    </a>
+                                                  `,
+                                                )}
+                                              </span>`
                                         }
                                       </td>
                                     </tr>

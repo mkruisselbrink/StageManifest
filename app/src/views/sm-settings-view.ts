@@ -70,18 +70,23 @@ export class SmSettingsView extends LitElement {
   private changingPassword = false;
   private companyNameDraft = '';
   private savingCompanyName = false;
-  private companyLoaded = false;
+  private companyDirty = false;
   private wasOffline = false;
 
   public override connectedCallback(): void {
     super.connectedCallback();
     this.wasOffline = Boolean(this.state?.offlineMode);
-    if (!this.companyLoaded) {
+    if (!this.companyDirty) {
       this.companyNameDraft = this.state?.companyName ?? '';
-      this.companyLoaded = true;
     }
     if (this.state?.user?.role === 'admin' && !this.wasOffline) {
       void this.loadTokens();
+    }
+  }
+
+  protected override willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has('state') && !this.companyDirty) {
+      this.companyNameDraft = this.state?.companyName ?? '';
     }
   }
 
@@ -123,7 +128,11 @@ export class SmSettingsView extends LitElement {
 
   private async handleCreateToken(e: Event): Promise<void> {
     e.preventDefault();
-    if (!this.newTokenName.trim()) return;
+    const trimmedName = this.newTokenName.trim();
+    if (!trimmedName) {
+      this.emitToast('Enter a token name.', 'error');
+      return;
+    }
     const scopes: TokenScope[] = this.selectedScopes.has('admin')
       ? ['admin']
       : [...this.selectedScopes];
@@ -204,6 +213,7 @@ export class SmSettingsView extends LitElement {
     try {
       const saved = await this.store.updateCompanyName(this.companyNameDraft.trim() || null);
       this.companyNameDraft = saved ?? '';
+      this.companyDirty = false;
       this.emitToast(
         saved ? `Saved company name "${saved}"` : 'Reset print branding to StageManifest',
         'success',
@@ -221,6 +231,67 @@ export class SmSettingsView extends LitElement {
     const todayMin = todayDateInTimeZone(s.instanceTimezone);
     const fmtDate = (iso: string | null) =>
       iso ? formatShortDate(iso, s.instanceTimezone) : 'Never';
+    const changePasswordCard = !s.offlineMode
+      ? html`
+          <section class="card">
+            <h2 style="margin:0 0 0.75rem;font-size:1.05rem">Change Password</h2>
+            <form
+              style="display:flex;flex-direction:column;gap:0.75rem"
+              @submit=${this.handleChangePassword}
+            >
+              <div class="field">
+                <label for="pw-cur">Current Password</label>
+                <input
+                  id="pw-cur"
+                  type="password"
+                  class="input"
+                  autocomplete="current-password"
+                  required
+                  .value=${this.currentPassword}
+                  @input=${(e: Event) =>
+                    (this.currentPassword = (e.target as HTMLInputElement).value)}
+                />
+              </div>
+              <div class="field">
+                <label for="pw-new">New Password (min 8 characters)</label>
+                <input
+                  id="pw-new"
+                  type="password"
+                  class="input"
+                  autocomplete="new-password"
+                  minlength="8"
+                  required
+                  .value=${this.newPassword}
+                  @input=${(e: Event) => (this.newPassword = (e.target as HTMLInputElement).value)}
+                />
+              </div>
+              <div class="field">
+                <label for="pw-confirm">Confirm New Password</label>
+                <input
+                  id="pw-confirm"
+                  type="password"
+                  class="input"
+                  autocomplete="new-password"
+                  minlength="8"
+                  required
+                  .value=${this.confirmPassword}
+                  @input=${(e: Event) =>
+                    (this.confirmPassword = (e.target as HTMLInputElement).value)}
+                />
+              </div>
+              <div>
+                <button
+                  type="submit"
+                  class="btn btn-primary btn-sm"
+                  ?disabled=${this.changingPassword}
+                >
+                  ${this.changingPassword ? 'Updating…' : 'Update Password'}
+                </button>
+              </div>
+            </form>
+          </section>
+        `
+      : '';
 
     return html`
       <h1 style="margin:0 0 1rem;font-size:1.35rem">Settings &amp; Preferences</h1>
@@ -263,208 +334,149 @@ export class SmSettingsView extends LitElement {
                   saving: this.savingCompanyName,
                   onInput: (val) => {
                     this.companyNameDraft = val;
+                    this.companyDirty = true;
                   },
                   onSubmit: (e) => void this.handleSaveCompanyName(e),
                   onOpenLabels: () => navigateTo('/labels'),
                 })
               : ''
           }
-          ${
-            !s.offlineMode
-              ? html`
-                  <section class="card">
-                    <h2 style="margin:0 0 0.75rem;font-size:1.05rem">Change Password</h2>
-                    <form
-                      style="display:flex;flex-direction:column;gap:0.75rem"
-                      @submit=${this.handleChangePassword}
-                    >
-                      <div class="field">
-                        <label for="pw-cur">Current Password</label>
-                        <input
-                          id="pw-cur"
-                          type="password"
-                          class="input"
-                          autocomplete="current-password"
-                          required
-                          .value=${this.currentPassword}
-                          @input=${(e: Event) =>
-                            (this.currentPassword = (e.target as HTMLInputElement).value)}
-                        />
-                      </div>
-                      <div class="field">
-                        <label for="pw-new">New Password (min 8 characters)</label>
-                        <input
-                          id="pw-new"
-                          type="password"
-                          class="input"
-                          autocomplete="new-password"
-                          minlength="8"
-                          required
-                          .value=${this.newPassword}
-                          @input=${(e: Event) =>
-                            (this.newPassword = (e.target as HTMLInputElement).value)}
-                        />
-                      </div>
-                      <div class="field">
-                        <label for="pw-confirm">Confirm New Password</label>
-                        <input
-                          id="pw-confirm"
-                          type="password"
-                          class="input"
-                          autocomplete="new-password"
-                          minlength="8"
-                          required
-                          .value=${this.confirmPassword}
-                          @input=${(e: Event) =>
-                            (this.confirmPassword = (e.target as HTMLInputElement).value)}
-                        />
-                      </div>
-                      <div>
-                        <button
-                          type="submit"
-                          class="btn btn-primary btn-sm"
-                          ?disabled=${this.changingPassword}
-                        >
-                          ${this.changingPassword ? 'Updating…' : 'Update Password'}
-                        </button>
-                      </div>
-                    </form>
-                  </section>
-                `
-              : ''
-          }
+          ${isAdmin ? '' : changePasswordCard}
         </div>
 
         ${
           isAdmin
             ? html`
-                <section class="card" style="display:flex;flex-direction:column;gap:0.85rem">
-                  <h2 style="margin:0;font-size:1.05rem">MCP / CLI API Tokens</h2>
-                  <form
-                    style="display:flex;flex-direction:column;gap:0.65rem"
-                    @submit=${this.handleCreateToken}
-                  >
-                    <div class="tok-form-row">
+                <div style="display:flex;flex-direction:column;gap:1rem">
+                  <section class="card" style="display:flex;flex-direction:column;gap:0.85rem">
+                    <h2 style="margin:0;font-size:1.05rem">MCP / CLI API Tokens</h2>
+                    <form
+                      style="display:flex;flex-direction:column;gap:0.65rem"
+                      @submit=${this.handleCreateToken}
+                    >
+                      <div class="tok-form-row">
+                        <div class="field">
+                          <label for="tok-name">Token Name</label>
+                          <input
+                            id="tok-name"
+                            class="input"
+                            required
+                            placeholder="e.g. Claude MCP or Backup Script"
+                            .value=${this.newTokenName}
+                            @input=${(e: Event) =>
+                              (this.newTokenName = (e.target as HTMLInputElement).value)}
+                          />
+                        </div>
+                        <div class="field">
+                          <label for="tok-exp">Expires (optional)</label>
+                          <input
+                            id="tok-exp"
+                            type="date"
+                            class="input"
+                            min=${todayMin}
+                            .value=${this.newTokenExpiresDate}
+                            @input=${(e: Event) =>
+                              (this.newTokenExpiresDate = (e.target as HTMLInputElement).value)}
+                          />
+                        </div>
+                      </div>
+
                       <div class="field">
-                        <label for="tok-name">Token Name</label>
-                        <input
-                          id="tok-name"
-                          class="input"
-                          required
-                          placeholder="e.g. Claude MCP or Backup Script"
-                          .value=${this.newTokenName}
-                          @input=${(e: Event) =>
-                            (this.newTokenName = (e.target as HTMLInputElement).value)}
-                        />
+                        <span id="tok-scopes-lbl" class="field-label">Token Scopes</span>
+                        <div class="scope-grid" role="group" aria-labelledby="tok-scopes-lbl">
+                          ${ALL_TOKEN_SCOPES.filter((s) => s.scope !== 'admin').map(
+                            ({ scope, label }) => {
+                              const isAdminChecked = this.selectedScopes.has('admin');
+                              return html`
+                                <label style=${isAdminChecked ? 'opacity:0.6' : ''}>
+                                  <input
+                                    type="checkbox"
+                                    .checked=${isAdminChecked || this.selectedScopes.has(scope)}
+                                    ?disabled=${isAdminChecked}
+                                    @change=${() => this.toggleScope(scope)}
+                                  />
+                                  ${label}
+                                </label>
+                              `;
+                            },
+                          )}
+                        </div>
+                        <label
+                          style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.84rem;font-weight:600;margin-top:0.45rem;padding-top:0.4rem;border-top:1px solid var(--sm-border);cursor:pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            .checked=${this.selectedScopes.has('admin')}
+                            @change=${() => this.toggleScope('admin')}
+                          />
+                          Full Admin
+                        </label>
+                        ${
+                          this.selectedScopes.has('admin')
+                            ? html`<div class="admin-warn" role="note">
+                                <strong>Full Admin</strong> grants unrestricted access to all
+                                catalog, event, user, and token endpoints. Prefer scoped permissions
+                                for MCP or automation clients.
+                              </div>`
+                            : ''
+                        }
                       </div>
-                      <div class="field">
-                        <label for="tok-exp">Expires (optional)</label>
-                        <input
-                          id="tok-exp"
-                          type="date"
-                          class="input"
-                          min=${todayMin}
-                          .value=${this.newTokenExpiresDate}
-                          @input=${(e: Event) =>
-                            (this.newTokenExpiresDate = (e.target as HTMLInputElement).value)}
-                        />
+
+                      <div>
+                        <button
+                          type="submit"
+                          class="btn btn-primary btn-sm"
+                          ?disabled=${this.minting}
+                        >
+                          ${this.minting ? 'Minting…' : 'Mint Token'}
+                        </button>
                       </div>
-                    </div>
+                    </form>
 
-                    <div class="field">
-                      <span id="tok-scopes-lbl" class="field-label">Token Scopes</span>
-                      <div class="scope-grid" role="group" aria-labelledby="tok-scopes-lbl">
-                        ${ALL_TOKEN_SCOPES.filter((s) => s.scope !== 'admin').map(
-                          ({ scope, label }) => {
-                            const isAdminChecked = this.selectedScopes.has('admin');
-                            return html`
-                              <label style=${isAdminChecked ? 'opacity:0.6' : ''}>
-                                <input
-                                  type="checkbox"
-                                  .checked=${isAdminChecked || this.selectedScopes.has(scope)}
-                                  ?disabled=${isAdminChecked}
-                                  @change=${() => this.toggleScope(scope)}
-                                />
-                                ${label}
-                              </label>
-                            `;
-                          },
-                        )}
-                      </div>
-                      <label
-                        style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.84rem;font-weight:600;margin-top:0.45rem;padding-top:0.4rem;border-top:1px solid var(--sm-border);cursor:pointer"
-                      >
-                        <input
-                          type="checkbox"
-                          .checked=${this.selectedScopes.has('admin')}
-                          @change=${() => this.toggleScope('admin')}
-                        />
-                        Full Admin
-                      </label>
-                      ${
-                        this.selectedScopes.has('admin')
-                          ? html`<div class="admin-warn" role="note">
-                              <strong>Full Admin</strong> grants unrestricted access to all catalog,
-                              event, user, and token endpoints. Prefer scoped permissions for MCP or
-                              automation clients.
-                            </div>`
-                          : ''
-                      }
-                    </div>
-
-                    <div>
-                      <button
-                        type="submit"
-                        class="btn btn-primary btn-sm"
-                        ?disabled=${this.minting}
-                      >
-                        ${this.minting ? 'Minting…' : 'Mint Token'}
-                      </button>
-                    </div>
-                  </form>
-
-                  ${
-                    this.mintedToken
-                      ? html`
-                          <div
-                            style="padding:0.7rem;border-radius:var(--sm-radius-sm);background:var(--sm-success-bg);border:1px solid var(--sm-success)"
-                          >
+                    ${
+                      this.mintedToken
+                        ? html`
                             <div
-                              style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.3rem"
+                              style="padding:0.7rem;border-radius:var(--sm-radius-sm);background:var(--sm-success-bg);border:1px solid var(--sm-success)"
                             >
-                              <span style="font-size:0.8rem;font-weight:600">
-                                Copy now (shown once):
-                              </span>
-                              <div style="display:flex;gap:0.35rem">
-                                <button
-                                  type="button"
-                                  class="btn btn-sm"
-                                  @click=${() => void this.handleCopyMinted()}
-                                >
-                                  Copy
-                                </button>
-                                <button
-                                  type="button"
-                                  class="btn btn-sm"
-                                  @click=${() => (this.mintedToken = '')}
-                                >
-                                  Dismiss
-                                </button>
+                              <div
+                                style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.3rem"
+                              >
+                                <span style="font-size:0.8rem;font-weight:600">
+                                  Copy now (shown once):
+                                </span>
+                                <div style="display:flex;gap:0.35rem">
+                                  <button
+                                    type="button"
+                                    class="btn btn-sm"
+                                    @click=${() => void this.handleCopyMinted()}
+                                  >
+                                    Copy
+                                  </button>
+                                  <button
+                                    type="button"
+                                    class="btn btn-sm"
+                                    @click=${() => (this.mintedToken = '')}
+                                  >
+                                    Dismiss
+                                  </button>
+                                </div>
                               </div>
+                              <code class="mono" style="word-break:break-all;font-size:0.82rem"
+                                >${this.mintedToken}</code
+                              >
                             </div>
-                            <code class="mono" style="word-break:break-all;font-size:0.82rem"
-                              >${this.mintedToken}</code
-                            >
-                          </div>
-                        `
-                      : ''
-                  }
-                  ${renderApiTokenList({
-                    tokens: this.tokens,
-                    formatDate: fmtDate,
-                    onRequestRevoke: (id) => (this.confirmRevokeId = id),
-                  })}
-                </section>
+                          `
+                        : ''
+                    }
+                    ${renderApiTokenList({
+                      tokens: this.tokens,
+                      formatDate: fmtDate,
+                      onRequestRevoke: (id) => (this.confirmRevokeId = id),
+                    })}
+                  </section>
+                  ${changePasswordCard}
+                </div>
               `
             : ''
         }

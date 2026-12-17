@@ -144,6 +144,10 @@ const labelCss = css`
       gap: 0.08rem;
       justify-content: center;
     }
+    .label-grid.avery5160 .label-header,
+    .label-grid.thermal .label-header {
+      min-height: 0;
+    }
     .label-grid.avery5160 .label-title {
       font-size: 0.68rem;
       line-height: 1.12;
@@ -421,10 +425,32 @@ export class SmLabelSheetPanel extends LitElement {
         </div>
       </div>
 
-      <div class="label-grid ${this.layout}">
-        ${visibleUnits.map((u) => renderLabelCard(u, false))}
-        ${hiddenSelectedUnits.map((u) => renderLabelCard(u, true))}
-      </div>
+      ${
+        visibleUnits.length === 0
+          ? html`
+              <section class="card" style="text-align:center;padding:1.5rem">
+                <p style="margin:0 0 0.65rem;color:var(--sm-text-muted)">
+                  No active units match the current filters.
+                </p>
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  @click=${() => {
+                    this.searchQuery = '';
+                    this.categoryFilter = '';
+                  }}
+                >
+                  Reset Filters
+                </button>
+              </section>
+            `
+          : html`
+              <div class="label-grid ${this.layout}">
+                ${visibleUnits.map((u) => renderLabelCard(u, false))}
+                ${hiddenSelectedUnits.map((u) => renderLabelCard(u, true))}
+              </div>
+            `
+      }
     `;
   }
 }

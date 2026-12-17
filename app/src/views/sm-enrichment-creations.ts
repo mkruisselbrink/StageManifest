@@ -238,6 +238,13 @@ export class SmEnrichmentCreations extends LitElement {
       this.modelRows = [];
       this.unitRows = [];
       this.bulkRows = [];
+      this.dispatchEvent(
+        new CustomEvent('sm-creations-loaded', {
+          detail: { count: 0 },
+          bubbles: true,
+          composed: true,
+        }),
+      );
     }
   }
 

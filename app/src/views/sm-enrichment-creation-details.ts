@@ -118,7 +118,6 @@ export interface CreationFieldFormatContext {
 interface FieldEntry {
   readonly label: string;
   readonly value: string;
-  readonly wide?: boolean;
 }
 
 function collectSpecEntries(
@@ -221,7 +220,7 @@ export function renderModelCreationDetails(
                 <dl class="creation-kv-grid">
                   ${entries.map(
                     (e) => html`
-                      <div class="creation-kv-item ${e.wide ? 'wide' : ''}">
+                      <div class="creation-kv-item">
                         <dt>${e.label}</dt>
                         <dd>${e.value}</dd>
                       </div>

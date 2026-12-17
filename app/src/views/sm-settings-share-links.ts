@@ -237,7 +237,12 @@ export class SmSettingsShareLinks extends LitElement {
                   Catalog, or Assets view to generate one.
                 </div>`
               : html`
-                  <div class="table-wrap" tabindex="0">
+                  <div
+                    class="table-wrap"
+                    tabindex="0"
+                    role="region"
+                    aria-label="Shareable read-only links"
+                  >
                     <table>
                       <thead>
                         <tr>
@@ -300,6 +305,7 @@ export class SmSettingsShareLinks extends LitElement {
                                   <button
                                     type="button"
                                     class="btn btn-sm"
+                                    aria-expanded=${expanded ? 'true' : 'false'}
                                     @click=${() => void this.toggleLogs(link.id)}
                                   >
                                     ${expanded ? 'Hide Log' : 'Access Log'}
@@ -330,7 +336,7 @@ export class SmSettingsShareLinks extends LitElement {
                                     <tr>
                                       <td
                                         colspan="6"
-                                        style="background:var(--sm-surface-2);padding:0.65rem 0.65rem 0.65rem 0.9rem;border-left:3px solid var(--sm-accent)"
+                                        style="background:var(--sm-surface-raised);padding:0.65rem 0.65rem 0.65rem 0.9rem;border-left:3px solid var(--sm-accent)"
                                       >
                                         ${
                                           loadingLogs

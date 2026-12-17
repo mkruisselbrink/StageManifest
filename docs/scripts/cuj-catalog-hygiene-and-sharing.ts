@@ -663,7 +663,7 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
        VALUES
         ('mcp-cuj22-di', 'Radial J48 Active DI', 'J48', ?, NULL, 'Radial Engineering', 'serialized', 0,
          24900, 720, '{"schemaVersion":1,"phantomPower":true,"custom":{"pad":"-15 dB","groundLift":"Yes"}}',
-         '{"schemaVersion":1,"items":[{"id":"p-in","label":"Instrument In","direction":"in","connector":"ts-1-4","signals":["instrument"],"count":1},{"id":"p-out","label":"Balanced Out","direction":"out","connector":"xlr-m","signals":["mic-line"],"count":1}]}',
+         '{"schemaVersion":1,"items":[{"id":"p-in","label":"Instrument In","direction":"in","connector":"ts-6.35-f","signals":["audio-analog-inst"],"count":1},{"id":"p-out","label":"Balanced Out","direction":"out","connector":"xlr-3m","signals":["audio-analog-mic-line"],"count":1}]}',
          '{"schemaVersion":1,"items":[{"kind":"xlr-cable","quantity":1}]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}',
          '48V phantom-powered active direct box with merge & high-pass filter.', 'Sweetwater invoice #SW-500', 'pending', ?),
         ('mcp-cuj22-dup', 'Shure SM-58 Vocal Mic', 'SM58-LC', ?, NULL, 'Shure', 'serialized', 0,

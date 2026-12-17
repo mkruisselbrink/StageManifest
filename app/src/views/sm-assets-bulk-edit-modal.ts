@@ -43,7 +43,7 @@ const styles = css`
     padding: 0.45rem 0.65rem;
     border-radius: var(--sm-radius-sm);
     border: 1px solid var(--sm-border);
-    background: var(--sm-surface-2);
+    background: var(--sm-surface-raised);
     font-size: 0.8rem;
     color: var(--sm-text-muted);
   }
