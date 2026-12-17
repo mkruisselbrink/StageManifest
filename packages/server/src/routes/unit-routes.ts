@@ -28,6 +28,7 @@ import {
   unitIssues,
 } from '../db/schema.js';
 import { recordActivity, requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
+import { loadAutoTagFormat } from './settings-helpers.js';
 import { redactAssetUnit } from '../http/mappers.js';
 import { HttpError, type AppHono } from '../http/router.js';
 import { CreateUnitSchema, PatchUnitSchema } from '../http/schemas-catalog.js';
@@ -45,13 +46,14 @@ function normalizeSpecOverrides(raw: Record<string, unknown> | undefined): UnitS
 /** Registers `/api/units*` routes on `app`. */
 export function registerUnitRoutes(app: AppHono): void {
   app.get('/api/units/next-tag', requireAuthMiddleware('catalog:read'), (c) => {
-    const tags = c
-      .get('db')
-      .orm.select({ assetTag: assetUnits.assetTag })
+    const db = c.get('db');
+    const tags = db.orm
+      .select({ assetTag: assetUnits.assetTag })
       .from(assetUnits)
       .all()
       .map((r) => r.assetTag);
-    return c.json({ nextAssetTag: allocateNextAssetTag(tags) }, 200);
+    const autoTagFormat = loadAutoTagFormat(db.orm);
+    return c.json({ nextAssetTag: allocateNextAssetTag(tags, autoTagFormat) }, 200);
   });
 
   app.get('/api/units', (c) => {
@@ -184,7 +186,8 @@ export function registerUnitRoutes(app: AppHono): void {
         .from(assetUnits)
         .all()
         .map((r) => r.assetTag);
-      const assetTag = body.assetTag?.trim() || allocateNextAssetTag(existingTags);
+      const autoTagFormat = loadAutoTagFormat(tx);
+      const assetTag = body.assetTag?.trim() || allocateNextAssetTag(existingTags, autoTagFormat);
 
       const inserted = tx
         .insert(assetUnits)

@@ -115,6 +115,7 @@ export interface UnitEnrichmentProposal {
   readonly unitId: string;
   readonly baseUpdatedAt: string;
   readonly proposedSpecOverrides: UnitSpecOverrides | null;
+  readonly proposedAssetTag?: string | null;
   readonly proposedSerialNumber: string | null;
   readonly proposedWeightGramsOverride: number | null;
   readonly proposedNotes: string | null;

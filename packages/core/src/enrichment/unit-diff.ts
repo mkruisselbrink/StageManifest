@@ -33,6 +33,14 @@ export function computeUnitEnrichmentDiff(
 ): UnitEnrichmentDiffResult {
   const changes: UnitFieldDiff[] = [];
 
+  if (proposal.proposedAssetTag != null && proposal.proposedAssetTag !== unit.assetTag) {
+    changes.push({
+      fieldPath: 'assetTag',
+      currentValue: unit.assetTag,
+      proposedValue: proposal.proposedAssetTag,
+    });
+  }
+
   if (proposal.proposedSerialNumber !== null && proposal.proposedSerialNumber !== unit.serial) {
     changes.push({
       fieldPath: 'serial',
@@ -171,6 +179,7 @@ export function applyApprovedUnitEnrichment(
   nowIso: string,
   resolvedSupplierId?: string | null,
 ): AssetUnit {
+  let assetTag = unit.assetTag;
   let serial = unit.serial;
   let weightGramsOverride = unit.weightGramsOverride;
   let notes = unit.notes;
@@ -188,6 +197,9 @@ export function applyApprovedUnitEnrichment(
     ...(unit.specOverrides?.custom ?? {}),
   };
 
+  if (approvedFieldPaths.has('assetTag') && proposal.proposedAssetTag != null) {
+    assetTag = proposal.proposedAssetTag;
+  }
   if (approvedFieldPaths.has('serial') && proposal.proposedSerialNumber !== null) {
     serial = proposal.proposedSerialNumber;
   }
@@ -236,6 +248,7 @@ export function applyApprovedUnitEnrichment(
 
   return {
     ...unit,
+    assetTag,
     serial,
     weightGramsOverride,
     notes,

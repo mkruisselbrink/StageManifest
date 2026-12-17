@@ -23,9 +23,17 @@ import { requireAuth } from '../http/auth-context.js';
 import { HttpError, type AppHono } from '../http/router.js';
 import { ChangePasswordSchema, CreateTokenSchema, LoginSchema } from '../http/schemas-catalog.js';
 import { readValidatedJsonBody } from '../http/validation.js';
+import { loadAutoTagFormat, saveAutoTagFormat } from './settings-helpers.js';
 
 const UpdateSettingsSchema = z.object({
   companyName: z.string().trim().max(120).nullable().optional(),
+  autoTagFormat: z
+    .object({
+      prefix: z.string().trim().max(24).optional(),
+      start: z.number().int().min(1).max(999_999_999).optional(),
+      width: z.number().int().min(1).max(10).optional(),
+    })
+    .optional(),
 });
 
 /** Registers `/healthz`, `/api/auth/*`, `/api/settings`, and `/api/tokens*` routes on `app`. */
@@ -131,6 +139,7 @@ export function registerAuthRoutes(app: AppHono, rateLimiter: LoginRateLimiter):
       .where(eq(instanceSettings.key, 'company_name'))
       .get();
     const companyName = companyRow?.value.trim() || null;
+    const autoTagFormat = loadAutoTagFormat(db.orm);
     if (!principal) {
       return c.json(
         {
@@ -139,6 +148,7 @@ export function registerAuthRoutes(app: AppHono, rateLimiter: LoginRateLimiter):
           instanceCurrency: config.instanceCurrency,
           instanceTimezone: config.instanceTimezone,
           companyName,
+          autoTagFormat,
         },
         200,
       );
@@ -156,6 +166,7 @@ export function registerAuthRoutes(app: AppHono, rateLimiter: LoginRateLimiter):
         instanceCurrency: config.instanceCurrency,
         instanceTimezone: config.instanceTimezone,
         companyName,
+        autoTagFormat,
       },
       200,
     );
@@ -191,7 +202,11 @@ export function registerAuthRoutes(app: AppHono, rateLimiter: LoginRateLimiter):
         .get();
       companyName = existing?.value.trim() || null;
     }
-    return c.json({ companyName }, 200);
+    const autoTagFormat =
+      body.autoTagFormat !== undefined
+        ? saveAutoTagFormat(db.orm, body.autoTagFormat, nowIso)
+        : loadAutoTagFormat(db.orm);
+    return c.json({ companyName, autoTagFormat }, 200);
   });
 
   app.post('/api/auth/password', async (c) => {

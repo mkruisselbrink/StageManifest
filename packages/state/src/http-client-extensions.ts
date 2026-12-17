@@ -10,6 +10,7 @@ import type {
   AssetUnit,
   Attachment,
   AttachmentKind,
+  AutoTagFormat,
   BulkStock,
   BulkStockProposal,
   DuplicateModelMatch,
@@ -279,7 +280,8 @@ export class ApiExtensionsBase extends ApiTransportBase {
   }
   public updateSettings(input: {
     readonly companyName?: string | null;
-  }): Promise<{ readonly companyName: string | null }> {
+    readonly autoTagFormat?: Partial<AutoTagFormat>;
+  }): Promise<{ readonly companyName: string | null; readonly autoTagFormat: AutoTagFormat }> {
     return this.request('PATCH', '/api/settings', input);
   }
 

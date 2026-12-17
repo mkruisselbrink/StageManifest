@@ -32,6 +32,7 @@ import {
 import { recordActivity, requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
 import { normalizeEnrichmentProposal } from '../http/mappers.js';
 import { HttpError, type AppHono } from '../http/router.js';
+import { assertAssetTagAvailable } from './settings-helpers.js';
 import {
   BatchEnrichmentProposalsSchema,
   BatchReviewEnrichmentSchema,
@@ -169,11 +170,24 @@ export function registerBatchEnrichmentRoutes(app: AppHono): void {
         modelResults.push({ modelId: model.id, proposalId: id });
       }
 
+      const claimedBatchTags = new Set<string>();
       for (const up of body.unitProposals) {
         const unit = db.orm.select().from(assetUnits).where(eq(assetUnits.id, up.unitId)).get();
         if (!unit) {
           unitResults.push({ unitId: up.unitId, proposalId: null, error: 'Unit not found.' });
           continue;
+        }
+        const proposedAssetTag = up.proposedAssetTag?.trim() || null;
+        if (proposedAssetTag) {
+          if (claimedBatchTags.has(proposedAssetTag)) {
+            throw new HttpError(
+              409,
+              'duplicate_asset_tag',
+              `Duplicate proposedAssetTag "${proposedAssetTag}" within batch.`,
+            );
+          }
+          assertAssetTagAvailable(db.orm, proposedAssetTag, unit.id);
+          claimedBatchTags.add(proposedAssetTag);
         }
         db.orm
           .update(unitEnrichmentProposals)
@@ -201,6 +215,7 @@ export function registerBatchEnrichmentRoutes(app: AppHono): void {
               up.proposedSpecOverrides !== undefined
                 ? normalizeProposedSpecOverrides(up.proposedSpecOverrides)
                 : null,
+            proposedAssetTag,
             proposedSerialNumber: up.proposedSerialNumber ?? null,
             proposedWeightGramsOverride: up.proposedWeightGramsOverride ?? null,
             proposedNotes: up.proposedNotes ?? null,
@@ -434,9 +449,13 @@ export function registerBatchEnrichmentRoutes(app: AppHono): void {
             now,
             resolvedSupId,
           );
+          if (updated.assetTag !== unit.assetTag) {
+            assertAssetTagAvailable(db.orm, updated.assetTag, unit.id);
+          }
           db.orm
             .update(assetUnits)
             .set({
+              assetTag: updated.assetTag,
               serial: updated.serial,
               weightGramsOverride: updated.weightGramsOverride,
               notes: updated.notes,

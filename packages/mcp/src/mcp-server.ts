@@ -206,11 +206,12 @@ export const STAGE_MANIFEST_MCP_TOOLS = [
   {
     name: 'propose_unit_enrichment',
     description:
-      'Submit a non-destructive unit-level enrichment proposal (specOverrides, serial, weight, notes, purchaseDate, purchaseCostCents, supplierId/supplierName, orderNumber, warrantyMonths) for admin approval.',
+      'Submit a non-destructive unit-level enrichment proposal (assetTag, specOverrides, serial, weight, notes, purchaseDate, purchaseCostCents, supplierId/supplierName, orderNumber, warrantyMonths) for admin approval.',
     inputSchema: {
       type: 'object',
       properties: {
         unitId: { type: 'string' },
+        proposedAssetTag: { type: 'string', description: 'New unique asset tag on approval' },
         proposedSpecOverrides: { type: 'object' },
         proposedSerialNumber: { type: 'string' },
         proposedWeightGramsOverride: { type: 'number' },
@@ -264,7 +265,7 @@ export const STAGE_MANIFEST_MCP_TOOLS = [
   {
     name: 'propose_batch_unit_enrichment',
     description:
-      'Submit up to 50 unit-level enrichment proposals (including purchase metadata, serial, orderNumber, specOverrides) in a single batch for admin review.',
+      'Submit up to 50 unit-level enrichment proposals (including proposedAssetTag, purchase metadata, serial, orderNumber, specOverrides) in a single batch for admin review.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -411,6 +412,8 @@ export function createStageManifestMcpServer(
       case 'propose_unit_enrichment':
         result = await client.proposeUnitEnrichment({
           unitId: String(args.unitId),
+          proposedAssetTag:
+            typeof args.proposedAssetTag === 'string' ? args.proposedAssetTag : undefined,
           proposedSpecOverrides: args.proposedSpecOverrides,
           proposedSerialNumber:
             typeof args.proposedSerialNumber === 'string' ? args.proposedSerialNumber : undefined,

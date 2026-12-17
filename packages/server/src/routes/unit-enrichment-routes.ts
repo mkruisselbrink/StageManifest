@@ -32,6 +32,7 @@ import { HttpError, readRawBody, type AppHono } from '../http/router.js';
 import { ApproveProposalSchema, CreateUnitProposalSchema } from '../http/schemas-catalog.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import { validateAttachmentPayloadForKind } from '../storage/attachment-reclassify.js';
+import { assertAssetTagAvailable } from './settings-helpers.js';
 import {
   buildAttachmentResponseHeaders,
   cleanupUnreferencedBlobs,
@@ -140,6 +141,10 @@ export function registerUnitEnrichmentRoutes(app: AppHono): void {
     const body = await readValidatedJsonBody(c, CreateUnitProposalSchema);
     const unit = db.orm.select().from(assetUnits).where(eq(assetUnits.id, body.unitId)).get();
     if (!unit) throw new HttpError(404, 'not_found', 'Unit not found.');
+    const proposedAssetTag = body.proposedAssetTag?.trim() || null;
+    if (proposedAssetTag) {
+      assertAssetTagAvailable(db.orm, proposedAssetTag, unit.id);
+    }
 
     const now = new Date().toISOString();
     const id = createId();
@@ -170,6 +175,7 @@ export function registerUnitEnrichmentRoutes(app: AppHono): void {
             body.proposedSpecOverrides !== undefined
               ? normalizeProposedSpecOverrides(body.proposedSpecOverrides)
               : null,
+          proposedAssetTag,
           proposedSerialNumber: body.proposedSerialNumber ?? null,
           proposedWeightGramsOverride: body.proposedWeightGramsOverride ?? null,
           proposedNotes: body.proposedNotes ?? null,
@@ -234,6 +240,7 @@ export function registerUnitEnrichmentRoutes(app: AppHono): void {
           unitId: unit.id,
           baseUpdatedAt: unit.updatedAt,
           proposedSpecOverrides: null,
+          proposedAssetTag: null,
           proposedSerialNumber: null,
           proposedWeightGramsOverride: null,
           proposedNotes: null,
@@ -361,9 +368,13 @@ export function registerUnitEnrichmentRoutes(app: AppHono): void {
         now,
         resolvedSupId,
       );
+      if (nextUnit.assetTag !== unit.assetTag) {
+        assertAssetTagAvailable(db.orm, nextUnit.assetTag, unit.id);
+      }
       db.orm
         .update(assetUnits)
         .set({
+          assetTag: nextUnit.assetTag,
           serial: nextUnit.serial,
           weightGramsOverride: nextUnit.weightGramsOverride,
           notes: nextUnit.notes,

@@ -7,11 +7,13 @@
  */
 
 import {
+  DEFAULT_AUTO_TAG_FORMAT,
   DEFAULT_CONNECTOR_TYPES,
   DEFAULT_SIGNAL_TYPES,
   DEFAULT_STAND_TYPES,
   DEFAULT_WIRELESS_FAMILIES,
   type AssetUnit,
+  type AutoTagFormat,
   type BulkStock,
   type Category,
   type ConnectorTypeRecord,
@@ -44,6 +46,7 @@ export interface AppStateSnapshot {
   readonly instanceCurrency: string;
   readonly instanceTimezone: string;
   readonly companyName: string | null;
+  readonly autoTagFormat: AutoTagFormat;
   readonly offlineMode: boolean;
   readonly pinnedEventIds: readonly string[];
   readonly categories: readonly Category[];
@@ -101,6 +104,7 @@ export class AppStateStore {
       instanceCurrency: 'USD',
       instanceTimezone: 'UTC',
       companyName: null,
+      autoTagFormat: DEFAULT_AUTO_TAG_FORMAT,
       offlineMode: false,
       pinnedEventIds: [],
       categories: [],
@@ -184,8 +188,15 @@ export class AppStateStore {
   /** Persists admin instance settings (such as Company / Organization Name) and updates local state. */
   public async updateCompanyName(companyName: string | null): Promise<string | null> {
     const res = await this.client.updateSettings({ companyName });
-    this.setState({ companyName: res.companyName });
+    this.setState({ companyName: res.companyName, autoTagFormat: res.autoTagFormat });
     return res.companyName;
+  }
+
+  /** Persists the admin auto-allocated asset tag format (prefix, start, width) and updates local state. */
+  public async updateAutoTagFormat(autoTagFormat: Partial<AutoTagFormat>): Promise<AutoTagFormat> {
+    const res = await this.client.updateSettings({ autoTagFormat });
+    this.setState({ autoTagFormat: res.autoTagFormat });
+    return res.autoTagFormat;
   }
 
   /**
@@ -215,6 +226,7 @@ export class AppStateStore {
         instanceCurrency: me.instanceCurrency,
         instanceTimezone: me.instanceTimezone,
         companyName: me.companyName ?? null,
+        autoTagFormat: me.autoTagFormat ?? DEFAULT_AUTO_TAG_FORMAT,
         offlineMode: false,
       });
       if (me.authenticated) {

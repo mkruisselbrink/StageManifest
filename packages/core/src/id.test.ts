@@ -22,16 +22,24 @@ describe('createId (UUIDv7)', () => {
 });
 
 describe('allocateNextAssetTag', () => {
-  it('preserves existing zero-padding width and increments highest numeric tag', () => {
-    expect(allocateNextAssetTag(['00131', '01035', '02042'])).toBe('02043');
+  it('defaults to TMP-0001 and ignores numeric sticker sheets', () => {
+    expect(allocateNextAssetTag([])).toBe('TMP-0001');
+    expect(allocateNextAssetTag(['00131', '01035', '02042'])).toBe('TMP-0001');
+    expect(allocateNextAssetTag(['02042', 'TMP-0001', 'tmp-0009'])).toBe('TMP-0010');
   });
 
-  it('ignores non-numeric tags and defaults to width 5 on empty input', () => {
-    expect(allocateNextAssetTag([])).toBe('00001');
-    expect(allocateNextAssetTag(['RACK-A', '00099'])).toBe('00100');
+  it('supports numeric-only format with custom start and width', () => {
+    expect(
+      allocateNextAssetTag(['00131', '01035', '02042'], { prefix: '', start: 1, width: 5 }),
+    ).toBe('02043');
+    expect(allocateNextAssetTag(['02042'], { prefix: '', start: 90001, width: 5 })).toBe('90001');
+    expect(allocateNextAssetTag(['02042', '90005'], { prefix: '', start: 90001, width: 5 })).toBe(
+      '90006',
+    );
   });
 
   it('expands width naturally when max+1 overflows existing digits', () => {
-    expect(allocateNextAssetTag(['99999'])).toBe('100000');
+    expect(allocateNextAssetTag(['99999'], { prefix: '', start: 1, width: 5 })).toBe('100000');
+    expect(allocateNextAssetTag(['TMP-9999'])).toBe('TMP-10000');
   });
 });

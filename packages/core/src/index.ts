@@ -3,7 +3,12 @@
 
 /** Public entrypoint for `@stagemanifest/core`. */
 
-export { allocateNextAssetTag, createId } from './id.js';
+export {
+  allocateNextAssetTag,
+  createId,
+  DEFAULT_AUTO_TAG_FORMAT,
+  type AutoTagFormat,
+} from './id.js';
 export { slugify } from './slug.js';
 export { formatCents, parseDecimalToCents, sumCents } from './money.js';
 export {

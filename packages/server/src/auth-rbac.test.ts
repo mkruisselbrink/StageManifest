@@ -207,5 +207,21 @@ describe('Auth, RBAC, cost redaction & activity filtering', () => {
     });
     expect(cleared.status).toBe(200);
     expect(cleared.json<{ companyName: string | null }>().companyName).toBeNull();
+
+    // Auto-tag format defaults to TMP-0001 and persists admin overrides
+    const defaultNext = (
+      await dispatch(handle, 'GET', '/api/units/next-tag', { headers: adminHeaders })
+    ).json<{ nextAssetTag: string }>().nextAssetTag;
+    expect(defaultNext).toBe('TMP-0001');
+
+    const customFmt = await dispatch(handle, 'PATCH', '/api/settings', {
+      headers: adminHeaders,
+      json: { autoTagFormat: { prefix: '', start: 90001, width: 5 } },
+    });
+    expect(customFmt.status).toBe(200);
+    const customNext = (
+      await dispatch(handle, 'GET', '/api/units/next-tag', { headers: adminHeaders })
+    ).json<{ nextAssetTag: string }>().nextAssetTag;
+    expect(customNext).toBe('90001');
   });
 });

@@ -398,6 +398,7 @@ const NullableIsoDate = z
 export const CreateUnitProposalSchema = z.object({
   unitId: NonEmptyString,
   proposedSpecOverrides: z.unknown().optional(),
+  proposedAssetTag: z.string().trim().min(1).max(64).nullable().optional(),
   proposedSerialNumber: NullableString,
   proposedWeightGramsOverride: NullableNonNegInt,
   proposedNotes: NullableString,

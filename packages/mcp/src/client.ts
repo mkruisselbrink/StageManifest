@@ -336,6 +336,7 @@ export class StageManifestBearerClient {
 
   public proposeUnitEnrichment(payload: {
     readonly unitId: string;
+    readonly proposedAssetTag?: string | null;
     readonly proposedSpecOverrides?: unknown;
     readonly proposedSerialNumber?: string | null;
     readonly proposedWeightGramsOverride?: number | null;

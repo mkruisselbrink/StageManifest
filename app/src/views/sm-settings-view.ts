@@ -6,7 +6,12 @@
  * password change form (all roles), and scoped/expiring admin API token management.
  */
 
-import type { ApiTokenSummary, TokenScope } from '@stagemanifest/core';
+import {
+  DEFAULT_AUTO_TAG_FORMAT,
+  type ApiTokenSummary,
+  type AutoTagFormat,
+  type TokenScope,
+} from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
@@ -21,6 +26,8 @@ import { navigateTo } from '../router.js';
 import {
   ALL_TOKEN_SCOPES,
   renderApiTokenList,
+  renderAutoTagFormatCard,
+  renderChangePasswordCard,
   renderDisplayPreferencesCard,
   renderOfflineSyncCard,
   renderOrganizationBrandingCard,
@@ -48,6 +55,8 @@ export class SmSettingsView extends LitElement {
     changingPassword: { state: true },
     companyNameDraft: { state: true },
     savingCompanyName: { state: true },
+    autoTagDraft: { state: true },
+    savingAutoTag: { state: true },
   };
 
   public store!: AppStateStore;
@@ -71,6 +80,9 @@ export class SmSettingsView extends LitElement {
   private companyNameDraft = '';
   private savingCompanyName = false;
   private companyDirty = false;
+  private autoTagDraft: AutoTagFormat = DEFAULT_AUTO_TAG_FORMAT;
+  private savingAutoTag = false;
+  private autoTagDirty = false;
   private wasOffline = false;
 
   public override connectedCallback(): void {
@@ -79,14 +91,22 @@ export class SmSettingsView extends LitElement {
     if (!this.companyDirty) {
       this.companyNameDraft = this.state?.companyName ?? '';
     }
+    if (!this.autoTagDirty && this.state?.autoTagFormat) {
+      this.autoTagDraft = this.state.autoTagFormat;
+    }
     if (this.state?.user?.role === 'admin' && !this.wasOffline) {
       void this.loadTokens();
     }
   }
 
   protected override willUpdate(changed: Map<string, unknown>): void {
-    if (changed.has('state') && !this.companyDirty) {
-      this.companyNameDraft = this.state?.companyName ?? '';
+    if (changed.has('state')) {
+      if (!this.companyDirty) {
+        this.companyNameDraft = this.state?.companyName ?? '';
+      }
+      if (!this.autoTagDirty && this.state?.autoTagFormat) {
+        this.autoTagDraft = this.state.autoTagFormat;
+      }
     }
   }
 
@@ -225,6 +245,21 @@ export class SmSettingsView extends LitElement {
     }
   }
 
+  private async handleSaveAutoTagFormat(e: Event): Promise<void> {
+    e.preventDefault();
+    this.savingAutoTag = true;
+    try {
+      const saved = await this.store.updateAutoTagFormat(this.autoTagDraft);
+      this.autoTagDraft = saved;
+      this.autoTagDirty = false;
+      this.emitToast('Saved asset tag auto-allocation format', 'success');
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Failed to save tag format', 'error');
+    } finally {
+      this.savingAutoTag = false;
+    }
+  }
+
   protected override render() {
     const s = this.state;
     const isAdmin = s.user?.role === 'admin' && !s.offlineMode;
@@ -232,65 +267,16 @@ export class SmSettingsView extends LitElement {
     const fmtDate = (iso: string | null) =>
       iso ? formatShortDate(iso, s.instanceTimezone) : 'Never';
     const changePasswordCard = !s.offlineMode
-      ? html`
-          <section class="card">
-            <h2 style="margin:0 0 0.75rem;font-size:1.05rem">Change Password</h2>
-            <form
-              style="display:flex;flex-direction:column;gap:0.75rem"
-              @submit=${this.handleChangePassword}
-            >
-              <div class="field">
-                <label for="pw-cur">Current Password</label>
-                <input
-                  id="pw-cur"
-                  type="password"
-                  class="input"
-                  autocomplete="current-password"
-                  required
-                  .value=${this.currentPassword}
-                  @input=${(e: Event) =>
-                    (this.currentPassword = (e.target as HTMLInputElement).value)}
-                />
-              </div>
-              <div class="field">
-                <label for="pw-new">New Password (min 8 characters)</label>
-                <input
-                  id="pw-new"
-                  type="password"
-                  class="input"
-                  autocomplete="new-password"
-                  minlength="8"
-                  required
-                  .value=${this.newPassword}
-                  @input=${(e: Event) => (this.newPassword = (e.target as HTMLInputElement).value)}
-                />
-              </div>
-              <div class="field">
-                <label for="pw-confirm">Confirm New Password</label>
-                <input
-                  id="pw-confirm"
-                  type="password"
-                  class="input"
-                  autocomplete="new-password"
-                  minlength="8"
-                  required
-                  .value=${this.confirmPassword}
-                  @input=${(e: Event) =>
-                    (this.confirmPassword = (e.target as HTMLInputElement).value)}
-                />
-              </div>
-              <div>
-                <button
-                  type="submit"
-                  class="btn btn-primary btn-sm"
-                  ?disabled=${this.changingPassword}
-                >
-                  ${this.changingPassword ? 'Updating…' : 'Update Password'}
-                </button>
-              </div>
-            </form>
-          </section>
-        `
+      ? renderChangePasswordCard({
+          currentPassword: this.currentPassword,
+          newPassword: this.newPassword,
+          confirmPassword: this.confirmPassword,
+          changingPassword: this.changingPassword,
+          onCurrentChange: (v) => (this.currentPassword = v),
+          onNewChange: (v) => (this.newPassword = v),
+          onConfirmChange: (v) => (this.confirmPassword = v),
+          onSubmit: (e) => void this.handleChangePassword(e),
+        })
       : '';
 
     return html`
@@ -329,16 +315,28 @@ export class SmSettingsView extends LitElement {
           })}
           ${
             isAdmin
-              ? renderOrganizationBrandingCard({
-                  companyNameDraft: this.companyNameDraft,
-                  saving: this.savingCompanyName,
-                  onInput: (val) => {
-                    this.companyNameDraft = val;
-                    this.companyDirty = true;
-                  },
-                  onSubmit: (e) => void this.handleSaveCompanyName(e),
-                  onOpenLabels: () => navigateTo('/labels'),
-                })
+              ? html`
+                  ${renderOrganizationBrandingCard({
+                    companyNameDraft: this.companyNameDraft,
+                    saving: this.savingCompanyName,
+                    onInput: (val) => {
+                      this.companyNameDraft = val;
+                      this.companyDirty = true;
+                    },
+                    onSubmit: (e) => void this.handleSaveCompanyName(e),
+                    onOpenLabels: () => navigateTo('/labels'),
+                  })}
+                  ${renderAutoTagFormatCard({
+                    draft: this.autoTagDraft,
+                    existingTags: s.units.map((u) => u.assetTag),
+                    saving: this.savingAutoTag,
+                    onChange: (patch) => {
+                      this.autoTagDraft = { ...this.autoTagDraft, ...patch };
+                      this.autoTagDirty = true;
+                    },
+                    onSubmit: (e) => void this.handleSaveAutoTagFormat(e),
+                  })}
+                `
               : ''
           }
           ${isAdmin ? '' : changePasswordCard}

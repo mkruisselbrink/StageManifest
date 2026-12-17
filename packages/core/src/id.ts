@@ -69,29 +69,62 @@ export function createId(nowMs: number = Date.now()): string {
   );
 }
 
+/** Configurable auto-allocation format for newly created serialized asset tags. */
+export interface AutoTagFormat {
+  /** Optional prefix prepended to auto-allocated tags (e.g. `'TMP-'`, or `''` for numeric-only). */
+  readonly prefix: string;
+  /** First sequence number to allocate when no matching tags exist (minimum `1`). */
+  readonly start: number;
+  /** Minimum zero-padding digit width (e.g. `4` -> `TMP-0001`). */
+  readonly width: number;
+}
+
+/** Default auto-allocation format (`TMP-0001`, `TMP-0002`, ...) so auto-tags never collide with numeric sticker sheets. */
+export const DEFAULT_AUTO_TAG_FORMAT: AutoTagFormat = {
+  prefix: 'TMP-',
+  start: 1,
+  width: 4,
+};
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /**
- * Allocates the next sequential numeric asset tag, preserving the maximum zero-padding
- * width observed among existing purely numeric tags (default width `5`, e.g. `'02043'`).
+ * Allocates the next sequential asset tag matching the configured `AutoTagFormat`
+ * (defaults to `TMP-0001`, `TMP-0002`, ...). Preserves wider zero-padding if an
+ * existing matching tag has more digits than `width`, and starts at `start` when
+ * no matching tags exist yet.
  */
 export function allocateNextAssetTag(
   existingTags: readonly string[],
-  defaultWidth: number = 5,
+  options: Partial<AutoTagFormat> = DEFAULT_AUTO_TAG_FORMAT,
 ): string {
+  const prefix = (options.prefix ?? DEFAULT_AUTO_TAG_FORMAT.prefix).trim();
+  const start = Math.max(1, Math.floor(options.start ?? DEFAULT_AUTO_TAG_FORMAT.start));
+  let width = Math.max(1, Math.min(10, Math.floor(options.width ?? DEFAULT_AUTO_TAG_FORMAT.width)));
+
+  const pattern = prefix ? new RegExp(`^${escapeRegExp(prefix)}(\\d+)$`, 'i') : /^(\d+)$/;
+
   let maxVal = 0;
-  let width = Math.max(1, Math.floor(defaultWidth));
+  let foundMatch = false;
 
   for (const raw of existingTags) {
     const trimmed = raw.trim();
-    if (/^\d+$/.test(trimmed)) {
-      if (trimmed.length > width) {
-        width = trimmed.length;
+    const match = pattern.exec(trimmed);
+    if (match?.[1]) {
+      foundMatch = true;
+      const digits = match[1];
+      if (digits.length > width) {
+        width = digits.length;
       }
-      const parsed = Number.parseInt(trimmed, 10);
+      const parsed = Number.parseInt(digits, 10);
       if (Number.isSafeInteger(parsed) && parsed > maxVal) {
         maxVal = parsed;
       }
     }
   }
 
-  return String(maxVal + 1).padStart(width, '0');
+  const nextVal = foundMatch ? Math.max(maxVal + 1, start) : start;
+  return `${prefix}${String(nextVal).padStart(width, '0')}`;
 }

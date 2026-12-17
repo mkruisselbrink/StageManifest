@@ -6,7 +6,13 @@
  * inside `<sm-settings-view>`.
  */
 
-import type { ApiTokenSummary, TokenScope, UnitSystem } from '@stagemanifest/core';
+import {
+  allocateNextAssetTag,
+  type ApiTokenSummary,
+  type AutoTagFormat,
+  type TokenScope,
+  type UnitSystem,
+} from '@stagemanifest/core';
 import type { ThemeMode } from '@stagemanifest/state';
 import { html, type TemplateResult } from 'lit';
 import { formatUserRole } from '../formatters.js';
@@ -125,6 +131,150 @@ export function renderOrganizationBrandingCard(props: {
           Printable Code128 Labels →
         </button>
       </div>
+    </section>
+  `;
+}
+
+/** Renders the admin Asset Tag Auto-Allocation card (prefix, starting number, min digits + live preview). */
+export function renderAutoTagFormatCard(props: {
+  readonly draft: AutoTagFormat;
+  readonly existingTags: readonly string[];
+  readonly saving: boolean;
+  readonly onChange: (patch: Partial<AutoTagFormat>) => void;
+  readonly onSubmit: (e: Event) => void;
+}): TemplateResult {
+  const preview = allocateNextAssetTag(props.existingTags, props.draft);
+  return html`
+    <section class="card">
+      <h2 style="margin:0 0 0.4rem;font-size:1.05rem">Asset Tag Auto-Allocation</h2>
+      <p style="margin:0 0 0.75rem;font-size:0.84rem;color:var(--sm-text-muted)">
+        Format used when creating units without an explicit asset tag (manual or MCP proposals). Use
+        a prefix like <code class="mono">TMP-</code> to avoid colliding with pre-printed numeric
+        sticker sheets.
+      </p>
+      <form style="display:flex;flex-direction:column;gap:0.65rem" @submit=${props.onSubmit}>
+        <div style="display:grid;grid-template-columns:1fr 110px 90px;gap:0.5rem;align-items:end">
+          <div class="field">
+            <label for="autotag-prefix">Prefix</label>
+            <input
+              id="autotag-prefix"
+              class="input mono"
+              type="text"
+              maxlength="24"
+              placeholder="e.g. TMP- (blank = numeric)"
+              .value=${props.draft.prefix}
+              @input=${(e: Event) =>
+                props.onChange({ prefix: (e.target as HTMLInputElement).value })}
+            />
+          </div>
+          <div class="field">
+            <label for="autotag-start">Start #</label>
+            <input
+              id="autotag-start"
+              class="input tabular"
+              type="number"
+              min="1"
+              max="999999999"
+              .value=${String(props.draft.start)}
+              @input=${(e: Event) =>
+                props.onChange({
+                  start: Math.max(1, Math.floor(Number((e.target as HTMLInputElement).value) || 1)),
+                })}
+            />
+          </div>
+          <div class="field">
+            <label for="autotag-width">Min Digits</label>
+            <input
+              id="autotag-width"
+              class="input tabular"
+              type="number"
+              min="1"
+              max="10"
+              .value=${String(props.draft.width)}
+              @input=${(e: Event) =>
+                props.onChange({
+                  width: Math.max(
+                    1,
+                    Math.min(10, Math.floor(Number((e.target as HTMLInputElement).value) || 4)),
+                  ),
+                })}
+            />
+          </div>
+        </div>
+        <div
+          style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap"
+        >
+          <span style="font-size:0.82rem;color:var(--sm-text-muted)">
+            Next auto-assigned tag: <strong class="mono">${preview}</strong>
+          </span>
+          <button type="submit" class="btn btn-primary btn-sm" ?disabled=${props.saving}>
+            ${props.saving ? 'Saving…' : 'Save Format'}
+          </button>
+        </div>
+      </form>
+    </section>
+  `;
+}
+
+/** Renders the Change Password card for authenticated sessions. */
+export function renderChangePasswordCard(props: {
+  readonly currentPassword: string;
+  readonly newPassword: string;
+  readonly confirmPassword: string;
+  readonly changingPassword: boolean;
+  readonly onCurrentChange: (v: string) => void;
+  readonly onNewChange: (v: string) => void;
+  readonly onConfirmChange: (v: string) => void;
+  readonly onSubmit: (e: Event) => void;
+}): TemplateResult {
+  return html`
+    <section class="card">
+      <h2 style="margin:0 0 0.75rem;font-size:1.05rem">Change Password</h2>
+      <form style="display:flex;flex-direction:column;gap:0.75rem" @submit=${props.onSubmit}>
+        <div class="field">
+          <label for="pw-cur">Current Password</label>
+          <input
+            id="pw-cur"
+            type="password"
+            class="input"
+            autocomplete="current-password"
+            required
+            .value=${props.currentPassword}
+            @input=${(e: Event) => props.onCurrentChange((e.target as HTMLInputElement).value)}
+          />
+        </div>
+        <div class="field">
+          <label for="pw-new">New Password (min 8 characters)</label>
+          <input
+            id="pw-new"
+            type="password"
+            class="input"
+            autocomplete="new-password"
+            minlength="8"
+            required
+            .value=${props.newPassword}
+            @input=${(e: Event) => props.onNewChange((e.target as HTMLInputElement).value)}
+          />
+        </div>
+        <div class="field">
+          <label for="pw-confirm">Confirm New Password</label>
+          <input
+            id="pw-confirm"
+            type="password"
+            class="input"
+            autocomplete="new-password"
+            minlength="8"
+            required
+            .value=${props.confirmPassword}
+            @input=${(e: Event) => props.onConfirmChange((e.target as HTMLInputElement).value)}
+          />
+        </div>
+        <div>
+          <button type="submit" class="btn btn-primary btn-sm" ?disabled=${props.changingPassword}>
+            ${props.changingPassword ? 'Updating…' : 'Update Password'}
+          </button>
+        </div>
+      </form>
     </section>
   `;
 }

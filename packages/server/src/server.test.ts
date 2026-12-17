@@ -149,7 +149,7 @@ describe('@stagemanifest/server HTTP integration', () => {
     });
     expect(unitRes.status).toBe(201);
     const { unit } = unitRes.json<{ unit: { id: string; assetTag: string } }>();
-    expect(unit.assetTag).toBe('00001');
+    expect(unit.assetTag).toBe('TMP-0001');
 
     // Crew sees model & unit with costs redacted to null, and gets 403 on valuation
     const crewModels = (

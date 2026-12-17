@@ -49,6 +49,7 @@ export function humanFieldPath(path: string): string {
     categoryId: 'Category',
     weightGrams: 'Weight',
     weightGramsOverride: 'Weight Override',
+    assetTag: 'Asset Tag',
     serial: 'Serial Number',
     notes: 'Notes',
     purchaseDate: 'Purchase Date',

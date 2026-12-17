@@ -8,6 +8,7 @@
 import type {
   AssetUnit,
   Attachment,
+  AutoTagFormat,
   BulkStock,
   Category,
   DerivedUnitLocation,
@@ -52,6 +53,7 @@ export interface AuthMeResponse {
   readonly instanceCurrency: string;
   readonly instanceTimezone: string;
   readonly companyName?: string | null;
+  readonly autoTagFormat?: AutoTagFormat;
 }
 
 /** Cost-free read-only venue event bundle returned by `GET /api/offline/event-bundle/:eventId`. */

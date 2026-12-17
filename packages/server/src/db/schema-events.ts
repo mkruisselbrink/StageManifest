@@ -373,6 +373,7 @@ export const unitEnrichmentProposals = sqliteTable(
     proposedSpecOverrides: text('proposed_spec_overrides_json', {
       mode: 'json',
     }).$type<UnitSpecOverrides | null>(),
+    proposedAssetTag: text('proposed_asset_tag'),
     proposedSerialNumber: text('proposed_serial_number'),
     proposedWeightGramsOverride: integer('proposed_weight_grams_override'),
     proposedNotes: text('proposed_notes'),

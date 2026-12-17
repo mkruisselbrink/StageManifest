@@ -374,5 +374,27 @@ describe('Unit-Level & Batch AI Enrichment', () => {
     expect(
       zeroAppRes.json<{ unit: { purchaseCostCents: number | null } }>().unit.purchaseCostCents,
     ).toBe(0);
+
+    // proposedAssetTag: rejects collision with existing tag, accepts unique retag, and applies on approval
+    const collideRes = await dispatch(handle, 'POST', '/api/unit-enrichment-proposals', {
+      headers: adminHeaders,
+      json: { unitId: freeUnit.id, proposedAssetTag: '00201', sourceSummary: 'Collide check' },
+    });
+    expect(collideRes.status).toBe(409);
+
+    const retagRes = await dispatch(handle, 'POST', '/api/unit-enrichment-proposals', {
+      headers: adminHeaders,
+      json: { unitId: freeUnit.id, proposedAssetTag: 'TMP-0099', sourceSummary: 'Retag unit' },
+    });
+    expect(retagRes.status).toBe(201);
+    const retagId = retagRes.json<{ proposal: { id: string } }>().proposal.id;
+    const retagApp = await dispatch(
+      handle,
+      'POST',
+      `/api/unit-enrichment-proposals/${retagId}/approve`,
+      { headers: adminHeaders, json: {} },
+    );
+    expect(retagApp.status).toBe(200);
+    expect(retagApp.json<{ unit: { assetTag: string } }>().unit.assetTag).toBe('TMP-0099');
   });
 });

@@ -23,6 +23,7 @@ import {
 } from '@stagemanifest/core';
 import { and, eq } from 'drizzle-orm';
 import type { DatabaseAdapter } from '../db/adapter.js';
+import { loadAutoTagFormat } from './settings-helpers.js';
 import {
   assetUnits,
   bulkStockProposals,
@@ -420,10 +421,11 @@ export function approveUnitCreationInTx(
     .from(assetUnits)
     .all()
     .map((r) => r.assetTag);
+  const autoTagFormat = loadAutoTagFormat(tx);
   const createdUnits: AssetUnit[] = [];
 
   for (let i = 0; i < quantity; i++) {
-    const tag = explicitTag ?? allocateNextAssetTag(existingTags);
+    const tag = explicitTag ?? allocateNextAssetTag(existingTags, autoTagFormat);
     if (existingTags.includes(tag)) {
       throw new HttpError(409, 'duplicate_asset_tag', `Asset tag "${tag}" already exists.`);
     }
