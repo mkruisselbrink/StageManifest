@@ -9,10 +9,13 @@
 import {
   CATEGORY_SPEC_SCHEMAS,
   formatCents,
+  formatInterconnectSummary,
   formatPortLabel,
   formatWeight,
   getPortSignals,
   UNIVERSAL_SPEC_FIELDS,
+  type ConnectorTypeRecord,
+  type InterconnectSpec,
   type ModelPort,
   type UnitSystem,
 } from '@stagemanifest/core';
@@ -97,6 +100,40 @@ export function formatPortListLines(
   });
 }
 
+/** Structured human-readable breakdown of an `InterconnectSpec`. */
+export interface FormattedInterconnect {
+  readonly summary: string;
+  readonly signals: readonly string[];
+  readonly midTapLines: readonly string[];
+}
+
+/** Formats an `InterconnectSpec` into a human-readable summary, signal labels, and mid-tap lines. */
+export function formatInterconnectDetails(
+  val: unknown,
+  connectorLabels: ReadonlyMap<string, string>,
+  signalLabels: ReadonlyMap<string, string>,
+): FormattedInterconnect | null {
+  if (!val || typeof val !== 'object' || Array.isArray(val)) return null;
+  const raw = val as Partial<InterconnectSpec>;
+  if (!raw.endA || !raw.endB) return null;
+  const spec = raw as InterconnectSpec;
+  const registry = [...connectorLabels.entries()].map(
+    ([id, label]) => ({ id, label }) as ConnectorTypeRecord,
+  );
+  const summary = formatInterconnectSummary(spec, registry);
+  const signals = (spec.signalTypes ?? []).map((id) => signalLabels.get(id) ?? id);
+  const midTapLines = (spec.midTaps ?? []).map((tap) => {
+    const conns = (tap.connectors ?? [])
+      .map((c) => {
+        const label = connectorLabels.get(c.connectorType) ?? c.connectorType;
+        return c.count > 1 ? `${c.count}× ${label}` : label;
+      })
+      .join(' + ');
+    return `@ ${tap.offsetFt} ft: ${conns}`;
+  });
+  return { summary, signals, midTapLines };
+}
+
 /** Formats an enrichment diff cell value cleanly according to field path and user unit preferences. */
 export function formatDiffValue(
   fieldPath: string,
@@ -120,6 +157,15 @@ export function formatDiffValue(
   if (fieldPath === 'ports') {
     const lines = formatPortListLines(val, connectorLabels, signalLabels);
     if (lines !== null) return lines.length === 0 ? '—' : lines.join('; ');
+  }
+  if (fieldPath === 'specs.interconnect' || fieldPath === 'specOverrides.interconnect') {
+    const ic = formatInterconnectDetails(val, connectorLabels, signalLabels);
+    if (ic) {
+      const parts = [ic.summary];
+      if (ic.signals.length > 0) parts.push(`Signals: ${ic.signals.join(', ')}`);
+      if (ic.midTapLines.length > 0) parts.push(`Mid-taps: ${ic.midTapLines.join(', ')}`);
+      return parts.join(' · ');
+    }
   }
   if (typeof val === 'boolean') return val ? 'Yes' : 'No';
   if (typeof val === 'number') {

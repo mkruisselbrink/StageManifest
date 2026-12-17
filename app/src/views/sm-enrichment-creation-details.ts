@@ -17,7 +17,12 @@ import {
 } from '@stagemanifest/core';
 import { css, html, type TemplateResult } from 'lit';
 import { formatMountKind, formatUnitStatus } from '../formatters.js';
-import { formatDiffValue, formatPortListLines, humanFieldPath } from './enrichment-formatters.js';
+import {
+  formatDiffValue,
+  formatInterconnectDetails,
+  formatPortListLines,
+  humanFieldPath,
+} from './enrichment-formatters.js';
 
 /** Shared styles for `<sm-enrichment-creations>` layout grids and proposed field detail panels. */
 export const creationsCss = css`
@@ -124,10 +129,12 @@ function collectSpecEntries(
   specs: Readonly<Record<string, unknown>>,
   prefix: 'specs' | 'specOverrides',
   ctx: CreationFieldFormatContext,
+  skipInterconnect = false,
 ): FieldEntry[] {
   const entries: FieldEntry[] = [];
   for (const [key, val] of Object.entries(specs)) {
     if (key === 'schemaVersion' || key === 'custom') continue;
+    if (skipInterconnect && key === 'interconnect') continue;
     if (val === null || val === undefined || val === '') continue;
     if (Array.isArray(val) && val.length === 0) continue;
     const fieldPath = `${prefix}.${key}`;
@@ -178,7 +185,13 @@ export function renderModelCreationDetails(
       proposal.specs as unknown as Readonly<Record<string, unknown>>,
       'specs',
       ctx,
+      true,
     ),
+  );
+  const interconnect = formatInterconnectDetails(
+    proposal.specs.interconnect,
+    ctx.connectorLabels,
+    ctx.signalLabels,
   );
   const portLines =
     formatPortListLines(proposal.ports, ctx.connectorLabels, ctx.signalLabels) ?? [];
@@ -189,6 +202,7 @@ export function renderModelCreationDetails(
 
   if (
     entries.length === 0 &&
+    !interconnect &&
     portLines.length === 0 &&
     reqItems.length === 0 &&
     provItems.length === 0 &&
@@ -199,6 +213,7 @@ export function renderModelCreationDetails(
   }
 
   const summaryParts = [
+    interconnect ? 'interconnect' : '',
     entries.length > 0 ? `${entries.length} spec${entries.length === 1 ? '' : 's'}` : '',
     portLines.length > 0 ? `${portLines.length} port${portLines.length === 1 ? '' : 's'}` : '',
     reqItems.length > 0 ? `${reqItems.length} req${reqItems.length === 1 ? '' : 's'}` : '',
@@ -227,6 +242,35 @@ export function renderModelCreationDetails(
                     `,
                   )}
                 </dl>
+              `
+            : ''
+        }
+        ${
+          interconnect
+            ? html`
+                <div
+                  class="creation-subblock"
+                  style=${entries.length === 0 ? 'border-top:none;padding-top:0' : ''}
+                >
+                  <div class="creation-subblock-label">Interconnect Spec</div>
+                  <div style="font-size:0.85rem;font-weight:600">${interconnect.summary}</div>
+                  ${
+                    interconnect.signals.length > 0
+                      ? html`<div class="creation-chip-row" style="margin-top:0.3rem">
+                          ${interconnect.signals.map(
+                            (sig) => html`<span class="badge">${sig}</span>`,
+                          )}
+                        </div>`
+                      : ''
+                  }
+                  ${
+                    interconnect.midTapLines.length > 0
+                      ? html`<ul class="creation-plain-list" style="margin-top:0.3rem">
+                          ${interconnect.midTapLines.map((line) => html`<li>${line}</li>`)}
+                        </ul>`
+                      : ''
+                  }
+                </div>
               `
             : ''
         }
