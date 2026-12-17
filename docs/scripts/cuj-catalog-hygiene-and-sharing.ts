@@ -647,13 +647,16 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
     db.get<{ id: string }>(
       "SELECT id FROM categories WHERE spec_schema_key = 'microphone' LIMIT 1",
     ) ?? anyCat;
+  const cableCat22 =
+    db.get<{ id: string }>("SELECT id FROM categories WHERE spec_schema_key = 'cable' LIMIT 1") ??
+    micCat22;
   const mainLoc22 =
     db.get<{ id: string }>('SELECT id FROM locations WHERE parent_location_id IS NULL LIMIT 1') ??
     anyLoc;
   const sm58Row = db.get<{ id: string }>(
     "SELECT id FROM item_models WHERE name LIKE '%SM58%' LIMIT 1",
   );
-  if (micCat22 && mainLoc22) {
+  if (micCat22 && cableCat22 && mainLoc22) {
     const cNow = new Date().toISOString();
     db.run(
       `INSERT INTO model_creation_proposals
@@ -666,11 +669,17 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
          '{"schemaVersion":1,"items":[{"id":"p-in","label":"Instrument In","direction":"in","connector":"ts-6.35-f","signals":["audio-analog-inst"],"count":1},{"id":"p-out","label":"Balanced Out","direction":"out","connector":"xlr-3m","signals":["audio-analog-mic-line"],"count":1}]}',
          '{"schemaVersion":1,"items":[{"kind":"xlr-cable","quantity":1}]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}',
          '48V phantom-powered active direct box with merge & high-pass filter.', 'Sweetwater invoice #SW-500', 'pending', ?),
+        ('mcp-cuj22-cable', 'Mogami Gold Stage 50 ft', 'GOLD-STAGE-50', ?, NULL, 'Mogami', 'bulk', 0,
+         11900, 840, '{"schemaVersion":1,"interconnect":{"signalTypes":["audio-analog-mic-line"],"lengthFt":50,"lengthM":null,"coiled":false,"endA":{"form":"flying","connectors":[{"connectorType":"xlr-3f","count":1}]},"endB":{"form":"flying","connectors":[{"connectorType":"xlr-3m","count":1}]}},"custom":{}}',
+         '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}',
+         'Quad balanced mic cable with Neutrik gold XLR ends.', 'Sweetwater invoice #SW-502', 'pending', ?),
         ('mcp-cuj22-dup', 'Shure SM-58 Vocal Mic', 'SM58-LC', ?, NULL, 'Shure', 'serialized', 0,
          9900, 298, '{"schemaVersion":1,"custom":{}}', '{"schemaVersion":1,"items":[]}',
          '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}', '{"schemaVersion":1,"items":[]}',
          '', 'Sweetwater invoice #SW-501', 'pending', ?)`,
       micCat22.id,
+      cNow,
+      cableCat22.id,
       cNow,
       micCat22.id,
       cNow,
@@ -704,6 +713,7 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
     await page.goto(`${baseUrl}/enrichment`);
     await page.getByRole('tab', { name: /New Creations \(/ }).click();
     await expect(page.getByText('Radial J48 Active DI').first()).toBeVisible();
+    await expect(page.getByText('XLR 3-pin Female ── 50 ft ── XLR 3-pin Male')).toBeVisible();
     await expect(page.getByText('Possible existing catalog match')).toBeVisible();
     await snapFull('cuj22-creation-proposals');
 
