@@ -362,11 +362,23 @@ export function renderModelDetailHero(p: {
   return html`
     <div class="hero">
       <div class="hero-left">
-        <sm-thumbnail
-          attachment-id=${model.imageAttachmentId ?? ''}
-          label=${model.name}
-          size="lg"
-        ></sm-thumbnail>
+        ${
+          model.imageAttachmentId
+            ? html`<a
+                href="/api/attachments/${encodeURIComponent(model.imageAttachmentId)}/file"
+                target="_blank"
+                rel="noopener"
+                title="Open full-size photo"
+                style="display:inline-flex;border-radius:var(--sm-radius,10px)"
+              >
+                <sm-thumbnail
+                  attachment-id=${model.imageAttachmentId}
+                  label=${model.name}
+                  size="lg"
+                ></sm-thumbnail>
+              </a>`
+            : html`<sm-thumbnail attachment-id="" label=${model.name} size="lg"></sm-thumbnail>`
+        }
         <div>
           <h1 style="margin:0;font-size:1.4rem">${model.name}</h1>
           <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.35rem">

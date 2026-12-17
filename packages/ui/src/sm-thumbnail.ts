@@ -18,6 +18,7 @@ const thumbCss = css`
     align-items: center;
     justify-content: center;
     overflow: hidden;
+    box-sizing: border-box;
     border-radius: var(--sm-radius-sm, 6px);
     border: 1px solid var(--sm-border, #cbd5e1);
     background: var(--sm-surface-raised, #f1f5f9);
@@ -25,15 +26,24 @@ const thumbCss = css`
     font-weight: 700;
     user-select: none;
   }
+  .box.has-image {
+    background: #ffffff;
+  }
   .sm {
     width: 38px;
     height: 38px;
     font-size: 0.72rem;
   }
+  .sm.has-image.fit-contain {
+    padding: 2px;
+  }
   .md {
     width: 60px;
     height: 60px;
     font-size: 0.9rem;
+  }
+  .md.has-image.fit-contain {
+    padding: 3px;
   }
   .lg {
     width: 112px;
@@ -41,11 +51,17 @@ const thumbCss = css`
     font-size: 1.25rem;
     border-radius: var(--sm-radius, 10px);
   }
+  .lg.has-image.fit-contain {
+    padding: 4px;
+  }
   img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
     display: block;
+  }
+  .fit-cover img {
+    object-fit: cover;
   }
 `;
 
@@ -57,12 +73,14 @@ export class SmThumbnail extends LitElement {
     attachmentId: { type: String, attribute: 'attachment-id' },
     label: { type: String },
     size: { type: String },
+    fit: { type: String },
     failed: { state: true },
   };
 
   public attachmentId = '';
   public label = '';
   public size: 'sm' | 'md' | 'lg' = 'sm';
+  public fit: 'contain' | 'cover' = 'contain';
   private failed = false;
 
   protected override willUpdate(changed: Map<string, unknown>): void {
@@ -90,17 +108,23 @@ export class SmThumbnail extends LitElement {
   }
 
   protected override render() {
+    const dim = this.size === 'lg' ? 112 : this.size === 'md' ? 60 : 38;
     const url = this.attachmentId
-      ? `/api/attachments/${encodeURIComponent(this.attachmentId)}/file`
+      ? `/api/attachments/${encodeURIComponent(this.attachmentId)}/thumbnail?size=${this.size}`
       : '';
+    const showImage = Boolean(url && !this.failed);
+    const fitClass = this.fit === 'cover' ? 'fit-cover' : 'fit-contain';
     return html`
-      <div class="box ${this.size}" title=${this.label}>
+      <div class="box ${this.size} ${showImage ? 'has-image' : ''} ${fitClass}" title=${this.label}>
         ${
-          url && !this.failed
+          showImage
             ? html`<img
                 src=${url}
                 alt=${this.label}
+                width=${dim}
+                height=${dim}
                 loading="lazy"
+                decoding="async"
                 @error=${() => {
                   this.failed = true;
                 }}

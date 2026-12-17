@@ -72,30 +72,31 @@ All API endpoints return JSON with `Cache-Control: private, no-store` and `X-Con
 
 ## Bulk Stock, Kits, Issues, Activity, Attachments & Legacy Redirects
 
-| Method   | Path                          | Description                                                                                    |
-| -------- | ----------------------------- | ---------------------------------------------------------------------------------------------- |
-| `GET`    | `/api/bulk-stock`             | List bulk and consumable stock pools.                                                          |
-| `PUT`    | `/api/bulk-stock`             | Upsert a bulk stock pool quantity (`admin`).                                                   |
-| `DELETE` | `/api/bulk-stock/:id`         | Delete an unreferenced bulk stock pool (`admin`, returns `409` if referenced by events).       |
-| `POST`   | `/api/bulk-stock/transfer`    | Transfer bulk stock quantity between locations or containers (`admin`).                        |
-| `POST`   | `/api/bulk-stock/merge`       | Merge two bulk stock pools of the same model, repointing historical event refs (`admin`).      |
-| `GET`    | `/api/kits`                   | List reusable gear kits and kit items.                                                         |
-| `GET`    | `/api/kits/:id`               | Get a single kit and its items.                                                                |
-| `POST`   | `/api/kits`                   | Create a kit (`admin`).                                                                        |
-| `PATCH`  | `/api/kits/:id`               | Update a kit and its items (`admin`).                                                          |
-| `DELETE` | `/api/kits/:id`               | Delete a kit (`admin`).                                                                        |
-| `GET`    | `/api/issues`                 | List maintenance/repair issues (`status`, `unitId`).                                           |
-| `POST`   | `/api/issues`                 | Report a unit issue (`admin` or `crew`).                                                       |
-| `PATCH`  | `/api/issues/:id`             | Update or resolve a unit issue (`admin` or `crew`).                                            |
-| `DELETE` | `/api/issues/:id`             | Delete an issue record (`admin`).                                                              |
-| `GET`    | `/api/activity`               | Query audit activity logs (`sensitiveDetails` omitted for `crew`).                             |
-| `POST`   | `/api/models/:id/attachments` | Upload raw-binary attachment on a model (`admin`).                                             |
-| `POST`   | `/api/units/:id/attachments`  | Upload raw-binary attachment on a unit (`crew` permitted for `kind=photo`).                    |
-| `POST`   | `/api/events/:id/attachments` | Upload raw-binary attachment on an event (`admin`).                                            |
-| `GET`    | `/api/attachments/:id/file`   | Download or inline-view an attachment with safe MIME/CSP headers.                              |
-| `PATCH`  | `/api/attachments/:id`        | Reclassify an attachment's `kind` with magic-byte re-validation and hero photo sync (`admin`). |
-| `DELETE` | `/api/attachments/:id`        | Delete an attachment metadata row (`admin`).                                                   |
-| `GET`    | `/hardware/:snipeitId`        | Legacy Snipe-IT QR code `302` redirect to `/u/:assetTag`.                                      |
+| Method   | Path                             | Description                                                                                    |
+| -------- | -------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/bulk-stock`                | List bulk and consumable stock pools.                                                          |
+| `PUT`    | `/api/bulk-stock`                | Upsert a bulk stock pool quantity (`admin`).                                                   |
+| `DELETE` | `/api/bulk-stock/:id`            | Delete an unreferenced bulk stock pool (`admin`, returns `409` if referenced by events).       |
+| `POST`   | `/api/bulk-stock/transfer`       | Transfer bulk stock quantity between locations or containers (`admin`).                        |
+| `POST`   | `/api/bulk-stock/merge`          | Merge two bulk stock pools of the same model, repointing historical event refs (`admin`).      |
+| `GET`    | `/api/kits`                      | List reusable gear kits and kit items.                                                         |
+| `GET`    | `/api/kits/:id`                  | Get a single kit and its items.                                                                |
+| `POST`   | `/api/kits`                      | Create a kit (`admin`).                                                                        |
+| `PATCH`  | `/api/kits/:id`                  | Update a kit and its items (`admin`).                                                          |
+| `DELETE` | `/api/kits/:id`                  | Delete a kit (`admin`).                                                                        |
+| `GET`    | `/api/issues`                    | List maintenance/repair issues (`status`, `unitId`).                                           |
+| `POST`   | `/api/issues`                    | Report a unit issue (`admin` or `crew`).                                                       |
+| `PATCH`  | `/api/issues/:id`                | Update or resolve a unit issue (`admin` or `crew`).                                            |
+| `DELETE` | `/api/issues/:id`                | Delete an issue record (`admin`).                                                              |
+| `GET`    | `/api/activity`                  | Query audit activity logs (`sensitiveDetails` omitted for `crew`).                             |
+| `POST`   | `/api/models/:id/attachments`    | Upload raw-binary attachment on a model (`admin`).                                             |
+| `POST`   | `/api/units/:id/attachments`     | Upload raw-binary attachment on a unit (`crew` permitted for `kind=photo`).                    |
+| `POST`   | `/api/events/:id/attachments`    | Upload raw-binary attachment on an event (`admin`).                                            |
+| `GET`    | `/api/attachments/:id/file`      | Download or inline-view an attachment with safe MIME/CSP headers.                              |
+| `GET`    | `/api/attachments/:id/thumbnail` | Serve a cached aspect-ratio-preserving WebP thumbnail (`?size=sm\|md\|lg`, `ETag`, `304`).     |
+| `PATCH`  | `/api/attachments/:id`           | Reclassify an attachment's `kind` with magic-byte re-validation and hero photo sync (`admin`). |
+| `DELETE` | `/api/attachments/:id`           | Delete an attachment metadata row (`admin`).                                                   |
+| `GET`    | `/hardware/:snipeitId`           | Legacy Snipe-IT QR code `302` redirect to `/u/:assetTag`.                                      |
 
 ## Events, Packing, Readiness, Conflicts, WebSpeakerSim & Offline Bundles
 

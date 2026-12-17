@@ -9,6 +9,11 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
+    "@jsquash/avif": "^2.1.1",
+    "@jsquash/jpeg": "^1.6.0",
+    "@jsquash/png": "^3.1.1",
+    "@jsquash/resize": "^2.1.1",
+    "@jsquash/webp": "^1.5.0",
     "@stagemanifest/core": "*",
     "@stagemanifest/snipeit-import": "*",
     "drizzle-orm": "^0.45.4",

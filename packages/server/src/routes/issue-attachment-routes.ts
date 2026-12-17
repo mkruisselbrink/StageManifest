@@ -43,6 +43,13 @@ import {
   validateAttachmentPayloadForKind,
 } from '../storage/attachment-reclassify.js';
 import { buildAttachmentResponseHeaders, saveAttachment } from '../storage/attachments.js';
+import {
+  buildThumbnailEtag,
+  buildThumbnailResponseHeaders,
+  getOrGenerateThumbnail,
+  isThumbnailableAttachment,
+  isThumbnailSize,
+} from '../storage/thumbnails.js';
 
 const ALLOWED_ATTACHMENT_KINDS = new Set<AttachmentKind>([
   'photo',
@@ -393,13 +400,13 @@ export function registerIssueAndAttachmentRoutes(app: AppHono): void {
     handleAttachmentUpload(c, 'event', c.req.param('id')),
   );
 
-  app.get('/api/attachments/:id/file', (c) => {
+  const loadReadableAttachment = (c: AppContext, attachmentId: string) => {
     const principal = requireAuth(c, 'catalog:read');
-    const db = c.get('db');
-    const att = db.orm
-      .select()
+    const att = c
+      .get('db')
+      .orm.select()
       .from(attachments)
-      .where(eq(attachments.id, c.req.param('id')))
+      .where(eq(attachments.id, attachmentId))
       .get();
     if (!att) throw new HttpError(404, 'not_found', 'Attachment not found.');
     if (att.kind === 'receipt' && !canViewCosts(principal)) {
@@ -408,14 +415,47 @@ export function registerIssueAndAttachmentRoutes(app: AppHono): void {
     if (att.kind === 'import_dump' && !authorize('admin:manage', principal)) {
       throw new HttpError(403, 'forbidden', 'Import dumps require full admin access.');
     }
-    const fullPath = path.join(c.get('config').uploadsDir, att.storagePath);
+    const uploadsDir = c.get('config').uploadsDir;
+    const fullPath = path.join(uploadsDir, att.storagePath);
     if (!fs.existsSync(fullPath)) {
       throw new HttpError(404, 'blob_missing', 'Attachment file is missing on disk.');
     }
+    return { att, uploadsDir, fullPath };
+  };
+
+  app.get('/api/attachments/:id/file', (c) => {
+    const { att, fullPath } = loadReadableAttachment(c, c.req.param('id'));
     const headers = buildAttachmentResponseHeaders(att);
     return new Response(Readable.toWeb(fs.createReadStream(fullPath)) as ReadableStream, {
       status: 200,
       headers,
+    });
+  });
+
+  app.get('/api/attachments/:id/thumbnail', async (c) => {
+    const sizeParam = c.req.query('size') ?? 'sm';
+    if (!isThumbnailSize(sizeParam)) {
+      throw new HttpError(400, 'invalid_input', 'Thumbnail size must be sm, md, or lg.');
+    }
+    const { att, uploadsDir } = loadReadableAttachment(c, c.req.param('id'));
+    if (!isThumbnailableAttachment(att)) {
+      throw new HttpError(
+        400,
+        'not_an_image',
+        'Thumbnails are only available for image attachments.',
+      );
+    }
+    const etag = buildThumbnailEtag(att.sha256, sizeParam);
+    if (c.req.header('if-none-match') === etag) {
+      return new Response(null, {
+        status: 304,
+        headers: { ETag: etag, 'Cache-Control': 'private, max-age=86400' },
+      });
+    }
+    const thumb = await getOrGenerateThumbnail(uploadsDir, att, sizeParam);
+    return new Response(Buffer.from(thumb.data), {
+      status: 200,
+      headers: buildThumbnailResponseHeaders(thumb, att.filename),
     });
   });
 

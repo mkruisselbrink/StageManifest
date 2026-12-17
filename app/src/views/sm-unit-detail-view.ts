@@ -238,11 +238,27 @@ export class SmUnitDetailView extends LitElement {
 
       <div class="hero">
         <div style="display:flex;gap:0.9rem;align-items:center">
-          <sm-thumbnail
-            attachment-id=${model?.imageAttachmentId ?? ''}
-            label=${model?.name ?? unit.assetTag}
-            size="md"
-          ></sm-thumbnail>
+          ${
+            model?.imageAttachmentId
+              ? html`<a
+                  href="/api/attachments/${encodeURIComponent(model.imageAttachmentId)}/file"
+                  target="_blank"
+                  rel="noopener"
+                  title="Open full-size photo"
+                  style="display:inline-flex;border-radius:var(--sm-radius-sm,6px)"
+                >
+                  <sm-thumbnail
+                    attachment-id=${model.imageAttachmentId}
+                    label=${model.name}
+                    size="md"
+                  ></sm-thumbnail>
+                </a>`
+              : html`<sm-thumbnail
+                  attachment-id=""
+                  label=${model?.name ?? unit.assetTag}
+                  size="md"
+                ></sm-thumbnail>`
+          }
           <div>
             <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap">
               <h1 style="margin:0;font-size:1.35rem" class="mono">${unit.assetTag}</h1>

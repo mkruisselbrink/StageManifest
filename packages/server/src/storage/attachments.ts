@@ -31,6 +31,7 @@ import {
   unitEnrichmentProposalAttachments,
 } from '../db/schema.js';
 import { HttpError } from '../http/router.js';
+import { deleteThumbnailsForSha, gcOrphanThumbnails } from './thumbnails.js';
 
 const INLINE_ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
 const PHOTO_ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
@@ -422,6 +423,7 @@ export function cleanupUnreferencedBlobs(
       fs.unlinkSync(fullPath);
       deleted++;
     }
+    deleteThumbnailsForSha(uploadsDir, sha);
   }
   return deleted;
 }
@@ -497,6 +499,8 @@ export function gcOrphanBlobs(
       }
     }
   }
+
+  deleted += gcOrphanThumbnails(uploadsDir, liveShas, minAgeMs, nowMs);
 
   return { scanned, deleted };
 }
