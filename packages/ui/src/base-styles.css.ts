@@ -239,6 +239,41 @@ export const baseControlStyles = css`
     border-color: var(--sm-info);
     color: var(--sm-info);
   }
+  a.badge-link {
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      border-color 120ms ease,
+      color 120ms ease,
+      background 120ms ease;
+  }
+  a.badge-link:hover,
+  a.badge-link:focus-visible {
+    border-color: var(--sm-accent);
+    color: var(--sm-accent);
+    outline: none;
+  }
+
+  .entity-link {
+    color: var(--sm-accent);
+    text-decoration: none;
+    font-weight: 500;
+  }
+  .entity-link:hover,
+  .entity-link:focus-visible {
+    text-decoration: underline;
+    outline: none;
+  }
+  .entity-link-subtle {
+    color: inherit;
+    text-decoration: none;
+  }
+  .entity-link-subtle:hover,
+  .entity-link-subtle:focus-visible {
+    color: var(--sm-accent);
+    text-decoration: underline;
+    outline: none;
+  }
 
   .table-wrap {
     width: 100%;

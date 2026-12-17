@@ -10,6 +10,7 @@ import type { AssetUnit, BulkStock, ItemModel, MountKind, UnitStatus } from '@st
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { html, type TemplateResult } from 'lit';
 import { formatLocationPath } from '../location-helpers.js';
+import { handleSpaLinkClick, safeExternalHttpUrl } from '../router.js';
 
 /** Renders the Assets batch "Move to Location / Container" modal. */
 export function renderAssetsBatchMoveModal(p: {
@@ -447,6 +448,28 @@ export function renderKitsConfirmDialogs(p: {
       @sm-confirm=${p.onConfirmDelete}
     ></sm-confirm-dialog>
   `;
+}
+
+/** Renders a subtle clickable table-row SPA link for Taxonomy entity names. */
+export function renderTaxonomyRowLink(href: string, label: string, title: string): TemplateResult {
+  return html`<a
+    class="entity-link-subtle"
+    href=${href}
+    title=${title}
+    @click=${(e: MouseEvent) => handleSpaLinkClick(e, href)}
+    ><strong>${label}</strong></a
+  >`;
+}
+
+/** Renders an `http(s)://` URL as a clickable external link, or falls back to plain text. */
+export function renderExternalUrl(
+  raw: string | null | undefined,
+  fallback: string,
+): TemplateResult | string {
+  const safe = safeExternalHttpUrl(raw);
+  return safe
+    ? html`<a class="entity-link" href=${safe} target="_blank" rel="noopener">${safe}</a>`
+    : fallback;
 }
 
 /** Renders the taxonomy search input and Categories default-ports hint. */

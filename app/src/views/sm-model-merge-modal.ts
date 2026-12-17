@@ -17,7 +17,7 @@ import {
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement, type TemplateResult } from 'lit';
 import { formatTrackingMode } from '../formatters.js';
-import { navigateTo } from '../router.js';
+import { handleSpaLinkClick, navigateTo } from '../router.js';
 
 const styles = css`
   .stack {
@@ -382,7 +382,18 @@ export function renderModelDetailHero(p: {
         <div>
           <h1 style="margin:0;font-size:1.4rem">${model.name}</h1>
           <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.35rem">
-            <span class="badge">${cat?.name ?? 'Uncategorized'}</span>
+            ${
+              cat
+                ? html`<a
+                    class="badge badge-link"
+                    href="/catalog?category=${encodeURIComponent(cat.id)}"
+                    title="View models in ${cat.name}"
+                    @click=${(e: MouseEvent) =>
+                      handleSpaLinkClick(e, `/catalog?category=${encodeURIComponent(cat.id)}`)}
+                    >${cat.name}</a
+                  >`
+                : html`<span class="badge">Uncategorized</span>`
+            }
             <span class="badge">${formatTrackingMode(model.trackingMode)}</span>
             ${model.archivedAt ? html`<span class="badge badge-warn">Archived</span>` : ''}
             ${model.isContainer ? html`<span class="badge">Container</span>` : ''}

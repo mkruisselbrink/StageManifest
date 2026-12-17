@@ -8,7 +8,7 @@
  * appends a shop note across selected units in one atomic API call.
  */
 
-import type { Category, Location } from '@stagemanifest/core';
+import type { Category, Location, Supplier } from '@stagemanifest/core';
 import { ApiError, type AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement, type TemplateResult } from 'lit';
@@ -334,15 +334,18 @@ if (!customElements.get('sm-assets-bulk-edit-modal')) {
 export function renderAssetsFilterBar(p: {
   readonly categories: readonly Category[];
   readonly locations: readonly Location[];
+  readonly suppliers: readonly Supplier[];
   readonly searchQuery: string;
   readonly categoryFilter: string;
   readonly statusFilter: string;
   readonly locationFilter: string;
+  readonly supplierFilter: string;
   readonly nestingFilter: 'all' | 'top' | 'nested';
   readonly onSearch: (v: string) => void;
   readonly onCategory: (v: string) => void;
   readonly onStatus: (v: string) => void;
   readonly onLocation: (v: string) => void;
+  readonly onSupplier: (v: string) => void;
   readonly onNesting: (v: 'all' | 'top' | 'nested') => void;
   readonly onReset: () => void;
 }): TemplateResult {
@@ -351,6 +354,7 @@ export function renderAssetsFilterBar(p: {
     p.categoryFilter ||
     p.statusFilter ||
     p.locationFilter ||
+    p.supplierFilter ||
     p.nestingFilter !== 'all',
   );
   return html`
@@ -403,6 +407,24 @@ export function renderAssetsFilterBar(p: {
             </option>`,
         )}
       </select>
+      ${
+        p.suppliers.length > 0
+          ? html`<select
+              class="select"
+              aria-label="Filter by supplier"
+              .value=${p.supplierFilter}
+              @change=${(e: Event) => p.onSupplier((e.target as HTMLSelectElement).value)}
+            >
+              <option value="" ?selected=${p.supplierFilter === ''}>All suppliers</option>
+              ${p.suppliers.map(
+                (sup) =>
+                  html`<option value=${sup.id} ?selected=${sup.id === p.supplierFilter}>
+                    ${sup.name}
+                  </option>`,
+              )}
+            </select>`
+          : ''
+      }
       <select
         class="select"
         aria-label="Filter by nesting"

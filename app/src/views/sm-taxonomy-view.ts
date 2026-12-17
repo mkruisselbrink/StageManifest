@@ -15,13 +15,18 @@ import {
 } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import { formatTrackingMode } from '../formatters.js';
-import { renderTaxonomyFilterBar } from './sm-inventory-helpers.js';
+import {
+  renderExternalUrl,
+  renderTaxonomyFilterBar,
+  renderTaxonomyRowLink,
+} from './sm-inventory-helpers.js';
 import './sm-taxonomy-interconnect.js';
 import './sm-taxonomy-modals.js';
 import { renderTaxonomyLocationRows } from './sm-taxonomy-stands.js';
 import type { TaxonomyEditTarget } from './sm-taxonomy-modals.js';
+import { taxonomyViewCss } from './sm-taxonomy-view.css.js';
 
 type TaxTab =
   | 'categories'
@@ -32,24 +37,6 @@ type TaxTab =
   | 'connector_types'
   | 'stand_types';
 
-const taxCss = css`
-  .tabs {
-    display: flex;
-    gap: 0.45rem;
-    flex-wrap: wrap;
-    border-bottom: 1px solid var(--sm-border);
-    padding-bottom: 0.55rem;
-    margin-bottom: 1rem;
-  }
-  .inline-form {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: end;
-    margin-bottom: 1rem;
-  }
-`;
-
 const TAX_TABS = new Set<TaxTab>([
   'categories',
   'manufacturers',
@@ -57,11 +44,12 @@ const TAX_TABS = new Set<TaxTab>([
   'locations',
   'signal_types',
   'connector_types',
+  'stand_types',
 ]);
 
 /** Admin CRUD workspace for Categories, Manufacturers, Suppliers, Locations & Interconnects. */
 export class SmTaxonomyView extends LitElement {
-  public static override styles = [baseControlStyles, taxCss];
+  public static override styles = [baseControlStyles, taxonomyViewCss];
 
   public static override properties = {
     store: { attribute: false },
@@ -369,7 +357,13 @@ export class SmTaxonomyView extends LitElement {
                                 ).length;
                                 return html`
                                   <tr>
-                                    <td><strong>${c.name}</strong></td>
+                                    <td>
+                                      ${renderTaxonomyRowLink(
+                                        `/catalog?category=${encodeURIComponent(c.id)}`,
+                                        c.name,
+                                        `View models in ${c.name}`,
+                                      )}
+                                    </td>
                                     <td>
                                       ${
                                         c.specSchemaKey
@@ -415,8 +409,14 @@ export class SmTaxonomyView extends LitElement {
                                   ).length;
                                   return html`
                                     <tr>
-                                      <td><strong>${m.name}</strong></td>
-                                      <td>${m.url ?? '—'}</td>
+                                      <td>
+                                        ${renderTaxonomyRowLink(
+                                          `/catalog?manufacturer=${encodeURIComponent(m.id)}`,
+                                          m.name,
+                                          `View models by ${m.name}`,
+                                        )}
+                                      </td>
+                                      <td>${renderExternalUrl(m.url, m.url ?? '—')}</td>
                                       <td class="tabular">
                                         ${count} ${count === 1 ? 'model' : 'models'}
                                       </td>
@@ -443,8 +443,16 @@ export class SmTaxonomyView extends LitElement {
                                     ).length;
                                     return html`
                                       <tr>
-                                        <td><strong>${sup.name}</strong></td>
-                                        <td>${sup.url ?? (sup.contactInfo || '—')}</td>
+                                        <td>
+                                          ${renderTaxonomyRowLink(
+                                            `/assets?supplier=${encodeURIComponent(sup.id)}`,
+                                            sup.name,
+                                            `View units from ${sup.name}`,
+                                          )}
+                                        </td>
+                                        <td>
+                                          ${renderExternalUrl(sup.url, sup.url ?? (sup.contactInfo || '—'))}
+                                        </td>
                                         <td class="tabular">
                                           ${count} ${count === 1 ? 'unit' : 'units'}
                                         </td>

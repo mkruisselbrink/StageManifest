@@ -22,6 +22,7 @@ import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import { formatAttachmentKind, formatSpecValue, formatTrackingMode } from '../formatters.js';
+import { handleSpaLinkClick } from '../router.js';
 import { modelOverviewStyles } from './sm-model-overview-tab.css.js';
 
 /** Read-only summary layout for one `ItemModel` (`<sm-model-readonly-overview>`). */
@@ -64,12 +65,16 @@ export class SmModelReadonlyOverview extends LitElement {
         .map((cap) => ({ kind: cap.kind, capacity: cap.capacity, auto: true })),
     ];
 
-    const specEntries: Array<{ label: string; value: string }> = [];
+    const specEntries: Array<{ label: string; value: string; href?: string }> = [];
     if (schema) {
       for (const f of schema.fields) {
         const raw = (m.specs as unknown as Record<string, unknown>)[f.key];
         if (raw === undefined || raw === null || raw === '') continue;
-        specEntries.push({ label: f.label, value: formatSpecValue(f.key, raw) });
+        const href =
+          f.key === 'standType' && typeof raw === 'string'
+            ? `/catalog?standType=${encodeURIComponent(raw)}`
+            : undefined;
+        specEntries.push({ label: f.label, value: formatSpecValue(f.key, raw), href });
       }
     }
     for (const [k, v] of Object.entries(m.specs.custom ?? {})) {
@@ -77,6 +82,14 @@ export class SmModelReadonlyOverview extends LitElement {
     }
 
     const docs = this.attachments.filter((a) => a.id !== m.imageAttachmentId);
+
+    const entityLink = (href: string, label: string) =>
+      html`<a
+        class="entity-link"
+        href=${href}
+        @click=${(ev: MouseEvent) => handleSpaLinkClick(ev, href)}
+        >${label}</a
+      >`;
 
     return html`
       <div class="ro-layout">
@@ -104,7 +117,9 @@ export class SmModelReadonlyOverview extends LitElement {
             <div class="kv-grid">
               <div>
                 <div class="kv-label">Manufacturer</div>
-                <div class="kv-val">${mfr?.name ?? '—'}</div>
+                <div class="kv-val">
+                  ${mfr ? entityLink(`/catalog?manufacturer=${encodeURIComponent(mfr.id)}`, mfr.name) : '—'}
+                </div>
               </div>
               <div>
                 <div class="kv-label">Model / Part #</div>
@@ -112,7 +127,9 @@ export class SmModelReadonlyOverview extends LitElement {
               </div>
               <div>
                 <div class="kv-label">Category</div>
-                <div class="kv-val">${cat?.name ?? '—'}</div>
+                <div class="kv-val">
+                  ${cat ? entityLink(`/catalog?category=${encodeURIComponent(cat.id)}`, cat.name) : '—'}
+                </div>
               </div>
               <div>
                 <div class="kv-label">Tracking Mode</div>
@@ -224,7 +241,9 @@ export class SmModelReadonlyOverview extends LitElement {
                                 (e) => html`
                                   <div>
                                     <div class="kv-label">${e.label}</div>
-                                    <div class="kv-val">${e.value}</div>
+                                    <div class="kv-val">
+                                      ${e.href ? entityLink(e.href, e.value) : e.value}
+                                    </div>
                                   </div>
                                 `,
                               )}

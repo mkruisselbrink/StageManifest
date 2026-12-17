@@ -16,6 +16,7 @@ import { ariaSortValue } from '../formatters.js';
 import {
   getCategorySpecColumns,
   matchesSpecFacets,
+  matchesTaxonomyFilters,
   sortCatalogModels,
   type CatalogSortKey,
 } from './catalog-columns.js';
@@ -34,12 +35,19 @@ export class SmCatalogView extends LitElement {
     store: { attribute: false },
     state: { attribute: false },
     initialCategoryId: { type: String },
+    initialManufacturerId: { type: String },
+    initialStandType: { type: String },
+    initialSignalType: { type: String },
+    initialConnectorType: { type: String },
     initialQuery: { type: String },
     initialMissingCost: { type: Boolean },
     viewMode: { state: true },
     searchQuery: { state: true },
     categoryFilter: { state: true },
     manufacturerFilter: { state: true },
+    standTypeFilter: { state: true },
+    signalTypeFilter: { state: true },
+    connectorTypeFilter: { state: true },
     trackingFilter: { state: true },
     missingWeightOnly: { state: true },
     missingCostOnly: { state: true },
@@ -57,6 +65,10 @@ export class SmCatalogView extends LitElement {
   public store!: AppStateStore;
   public state!: AppStateSnapshot;
   public initialCategoryId = '';
+  public initialManufacturerId = '';
+  public initialStandType = '';
+  public initialSignalType = '';
+  public initialConnectorType = '';
   public initialQuery = '';
   public initialMissingCost = false;
 
@@ -82,6 +94,9 @@ export class SmCatalogView extends LitElement {
   private searchQuery = '';
   private categoryFilter = '';
   private manufacturerFilter = '';
+  private standTypeFilter = '';
+  private signalTypeFilter = '';
+  private connectorTypeFilter = '';
   private trackingFilter = '';
   private missingWeightOnly = false;
   private missingCostOnly = false;
@@ -100,6 +115,10 @@ export class SmCatalogView extends LitElement {
       this.categoryFilter = this.initialCategoryId;
       this.specFacets = {};
     }
+    if (changed.has('initialManufacturerId')) this.manufacturerFilter = this.initialManufacturerId;
+    if (changed.has('initialStandType')) this.standTypeFilter = this.initialStandType;
+    if (changed.has('initialSignalType')) this.signalTypeFilter = this.initialSignalType;
+    if (changed.has('initialConnectorType')) this.connectorTypeFilter = this.initialConnectorType;
     if (changed.has('initialQuery')) this.searchQuery = this.initialQuery;
     if (changed.has('initialMissingCost')) this.missingCostOnly = this.initialMissingCost;
   }
@@ -111,6 +130,7 @@ export class SmCatalogView extends LitElement {
 
   private resetFilters(): void {
     this.searchQuery = this.categoryFilter = this.manufacturerFilter = this.trackingFilter = '';
+    this.standTypeFilter = this.signalTypeFilter = this.connectorTypeFilter = '';
     this.missingWeightOnly = this.missingCostOnly = this.containersOnly = false;
     this.specFacets = {};
   }
@@ -169,6 +189,16 @@ export class SmCatalogView extends LitElement {
       if (this.missingWeightOnly && m.weightGrams !== null) return false;
       if (this.missingCostOnly && m.defaultReplacementCostCents !== null) return false;
       if (this.containersOnly && !m.isContainer) return false;
+      if (
+        !matchesTaxonomyFilters(
+          m,
+          this.standTypeFilter,
+          this.signalTypeFilter,
+          this.connectorTypeFilter,
+        )
+      ) {
+        return false;
+      }
       if (!matchesSpecFacets(m, this.specFacets)) return false;
       if (q) {
         const mfrName = m.manufacturerId ? (mfrById.get(m.manufacturerId)?.name ?? '') : '';
@@ -287,8 +317,13 @@ export class SmCatalogView extends LitElement {
             this.manufacturerFilter = (e.target as HTMLSelectElement).value;
           }}
         >
-          <option value="">All manufacturers</option>
-          ${s.manufacturers.map((m) => html`<option value=${m.id}>${m.name}</option>`)}
+          <option value="" ?selected=${this.manufacturerFilter === ''}>All manufacturers</option>
+          ${s.manufacturers.map(
+            (m) =>
+              html`<option value=${m.id} ?selected=${m.id === this.manufacturerFilter}>
+                ${m.name}
+              </option>`,
+          )}
         </select>
         <select
           class="select"
@@ -336,29 +371,52 @@ export class SmCatalogView extends LitElement {
               `
             : ''
         }
+        ${(
+          [
+            this.standTypeFilter && [
+              'Stand',
+              s.standTypes.find((x) => x.id === this.standTypeFilter)?.label ??
+                this.standTypeFilter,
+              () => (this.standTypeFilter = ''),
+            ],
+            this.signalTypeFilter && [
+              'Signal',
+              s.signalTypes.find((x) => x.id === this.signalTypeFilter)?.label ??
+                this.signalTypeFilter,
+              () => (this.signalTypeFilter = ''),
+            ],
+            this.connectorTypeFilter && [
+              'Connector',
+              s.connectorTypes.find((x) => x.id === this.connectorTypeFilter)?.label ??
+                this.connectorTypeFilter,
+              () => (this.connectorTypeFilter = ''),
+            ],
+          ].filter(Boolean) as Array<[string, string, () => void]>
+        ).map(
+          ([kind, label, clear]) =>
+            html`<button
+              type="button"
+              class="pill"
+              aria-pressed="true"
+              title="Clear ${kind.toLowerCase()} filter"
+              @click=${clear}
+            >
+              ${kind}: ${label} ×
+            </button>`,
+        )}
         ${
           this.categoryFilter ||
           this.manufacturerFilter ||
+          this.standTypeFilter ||
+          this.signalTypeFilter ||
+          this.connectorTypeFilter ||
           this.trackingFilter ||
           this.searchQuery ||
           this.containersOnly ||
           this.missingWeightOnly ||
           this.missingCostOnly
             ? html`
-                <button
-                  type="button"
-                  class="btn btn-sm"
-                  @click=${() => {
-                    this.categoryFilter = '';
-                    this.manufacturerFilter = '';
-                    this.trackingFilter = '';
-                    this.searchQuery = '';
-                    this.containersOnly = false;
-                    this.missingWeightOnly = false;
-                    this.missingCostOnly = false;
-                    this.specFacets = {};
-                  }}
-                >
+                <button type="button" class="btn btn-sm" @click=${() => this.resetFilters()}>
                   Reset filters
                 </button>
               `

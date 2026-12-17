@@ -37,10 +37,12 @@ export class SmAssetsView extends LitElement {
     initialCategoryId: { type: String },
     initialStatus: { type: String },
     initialLocationId: { type: String },
+    initialSupplierId: { type: String },
     searchQuery: { state: true },
     categoryFilter: { state: true },
     statusFilter: { state: true },
     locationFilter: { state: true },
+    supplierFilter: { state: true },
     nestingFilter: { state: true },
     sortKey: { state: true },
     sortDir: { state: true },
@@ -59,11 +61,13 @@ export class SmAssetsView extends LitElement {
   public initialCategoryId = '';
   public initialStatus = '';
   public initialLocationId = '';
+  public initialSupplierId = '';
 
   private searchQuery = '';
   private categoryFilter = '';
   private statusFilter = '';
   private locationFilter = '';
+  private supplierFilter = '';
   private nestingFilter: 'all' | 'top' | 'nested' = 'all';
   private sortKey: AssetSortKey = 'tag';
   private sortDir: 'asc' | 'desc' = 'asc';
@@ -85,6 +89,9 @@ export class SmAssetsView extends LitElement {
     }
     if (changed.has('initialLocationId')) {
       this.locationFilter = this.initialLocationId;
+    }
+    if (changed.has('initialSupplierId')) {
+      this.supplierFilter = this.initialSupplierId;
     }
   }
 
@@ -182,6 +189,7 @@ export class SmAssetsView extends LitElement {
           : u.homeLocationId;
         if (effLoc !== this.locationFilter) return false;
       }
+      if (this.supplierFilter && u.supplierId !== this.supplierFilter) return false;
       if (this.nestingFilter === 'top' && u.parentUnitId !== null) return false;
       if (this.nestingFilter === 'nested' && u.parentUnitId === null) return false;
       if (q) {
@@ -251,21 +259,25 @@ export class SmAssetsView extends LitElement {
       ${renderAssetsFilterBar({
         categories: s.categories,
         locations: s.locations,
+        suppliers: s.suppliers,
         searchQuery: this.searchQuery,
         categoryFilter: this.categoryFilter,
         statusFilter: this.statusFilter,
         locationFilter: this.locationFilter,
+        supplierFilter: this.supplierFilter,
         nestingFilter: this.nestingFilter,
         onSearch: (v) => (this.searchQuery = v),
         onCategory: (v) => (this.categoryFilter = v),
         onStatus: (v) => (this.statusFilter = v),
         onLocation: (v) => (this.locationFilter = v),
+        onSupplier: (v) => (this.supplierFilter = v),
         onNesting: (v) => (this.nestingFilter = v),
         onReset: () => {
           this.searchQuery = '';
           this.categoryFilter = '';
           this.statusFilter = '';
           this.locationFilter = '';
+          this.supplierFilter = '';
           this.nestingFilter = 'all';
         },
       })}

@@ -338,6 +338,38 @@ export function formatModelSpecChips(m: ItemModel): string[] {
   return chips.slice(0, 3);
 }
 
+/** Returns true when `m` matches active stand-type, signal-type, and connector-type URL filters. */
+export function matchesTaxonomyFilters(
+  m: ItemModel,
+  standType: string,
+  signalType: string,
+  connectorType: string,
+): boolean {
+  if (standType && m.specs.standType !== standType) return false;
+  if (signalType) {
+    const ic = m.specs.interconnect;
+    const hitIc = Boolean(ic?.signalTypes.includes(signalType));
+    const hitPort = m.ports.items.some(
+      (p) => p.signal === signalType || Boolean(p.signals?.includes(signalType)),
+    );
+    if (!hitIc && !hitPort) return false;
+  }
+  if (connectorType) {
+    const ic = m.specs.interconnect;
+    const icConns = ic
+      ? [
+          ...ic.endA.connectors,
+          ...ic.endB.connectors,
+          ...(ic.midTaps?.flatMap((t) => t.connectors) ?? []),
+        ]
+      : [];
+    const hitIc = icConns.some((c) => c.connectorType === connectorType);
+    const hitPort = m.ports.items.some((p) => p.connector === connectorType);
+    if (!hitIc && !hitPort) return false;
+  }
+  return true;
+}
+
 /** Sorts catalog models in-place according to the active sort key and direction. */
 export function sortCatalogModels(
   models: ItemModel[],

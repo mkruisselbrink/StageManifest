@@ -20,7 +20,7 @@ import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
 import { formatMountKind, formatShortDate, formatSpecValue } from '../formatters.js';
 import { formatLocationPath, resolveInheritedLocationId } from '../location-helpers.js';
-import { navigateTo } from '../router.js';
+import { handleSpaLinkClick, navigateTo } from '../router.js';
 
 const roCss = css`
   .kv-grid {
@@ -69,6 +69,7 @@ export class SmUnitReadonlyCard extends LitElement {
       : '';
     const effectiveLocId = u.parentUnitId ? inheritedLocId || null : u.homeLocationId;
     const cat = m ? s.categories.find((c) => c.id === m.categoryId) : null;
+    const mfr = m?.manufacturerId ? s.manufacturers.find((x) => x.id === m.manufacturerId) : null;
     const schema = cat?.specSchemaKey ? CATEGORY_SPEC_SCHEMAS[cat.specSchemaKey] : null;
     const effectiveSpecs = m ? getEffectiveUnitSpecs(m, u) : u.specOverrides;
     const effectiveWeight = m ? getEffectiveUnitWeightGrams(m, u) : u.weightGramsOverride;
@@ -113,9 +114,57 @@ export class SmUnitReadonlyCard extends LitElement {
               <div class="kv-val mono">${u.serial ?? '—'}</div>
             </div>
             <div>
+              <div class="kv-label">Category</div>
+              <div class="kv-val">
+                ${
+                  cat
+                    ? html`<a
+                        class="entity-link"
+                        href="/catalog?category=${encodeURIComponent(cat.id)}"
+                        @click=${(e: MouseEvent) =>
+                          handleSpaLinkClick(e, `/catalog?category=${encodeURIComponent(cat.id)}`)}
+                        >${cat.name}</a
+                      >`
+                    : '—'
+                }
+              </div>
+            </div>
+            <div>
+              <div class="kv-label">Manufacturer</div>
+              <div class="kv-val">
+                ${
+                  mfr
+                    ? html`<a
+                        class="entity-link"
+                        href="/catalog?manufacturer=${encodeURIComponent(mfr.id)}"
+                        @click=${(e: MouseEvent) =>
+                          handleSpaLinkClick(
+                            e,
+                            `/catalog?manufacturer=${encodeURIComponent(mfr.id)}`,
+                          )}
+                        >${mfr.name}</a
+                      >`
+                    : '—'
+                }
+              </div>
+            </div>
+            <div>
               <div class="kv-label">Home Location</div>
               <div class="kv-val">
-                ${formatLocationPath(effectiveLocId, s.locations)}
+                ${
+                  effectiveLocId
+                    ? html`<a
+                        class="entity-link"
+                        href="/assets?location=${encodeURIComponent(effectiveLocId)}"
+                        @click=${(e: MouseEvent) =>
+                          handleSpaLinkClick(
+                            e,
+                            `/assets?location=${encodeURIComponent(effectiveLocId)}`,
+                          )}
+                        >${formatLocationPath(effectiveLocId, s.locations)}</a
+                      >`
+                    : '—'
+                }
                 ${inheritedLocId ? html`<span class="badge">inherited</span>` : ''}
               </div>
             </div>
@@ -149,7 +198,19 @@ export class SmUnitReadonlyCard extends LitElement {
             </div>
             <div>
               <div class="kv-label">Supplier</div>
-              <div class="kv-val">${sup?.name ?? '—'}</div>
+              <div class="kv-val">
+                ${
+                  sup
+                    ? html`<a
+                        class="entity-link"
+                        href="/assets?supplier=${encodeURIComponent(sup.id)}"
+                        @click=${(e: MouseEvent) =>
+                          handleSpaLinkClick(e, `/assets?supplier=${encodeURIComponent(sup.id)}`)}
+                        >${sup.name}</a
+                      >`
+                    : '—'
+                }
+              </div>
             </div>
             ${
               this.isAdmin

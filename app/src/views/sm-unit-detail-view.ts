@@ -26,7 +26,7 @@ import { html, LitElement } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { formatLocationState, formatUnitStatus, unitStatusBadgeClass } from '../formatters.js';
 import { formatLocationPath } from '../location-helpers.js';
-import { navigateTo } from '../router.js';
+import { handleSpaLinkClick, navigateTo } from '../router.js';
 import { unitDetailStyles } from './sm-unit-detail-view.css.js';
 import './sm-unit-edit-form.js';
 import './sm-unit-readonly.js';
@@ -269,7 +269,19 @@ export class SmUnitDetailView extends LitElement {
               >
             </div>
             <div style="color:var(--sm-text-muted);font-size:0.9rem">
-              ${model?.name ?? 'Unknown Model'}${unit.name ? ` · ${unit.name}` : ''}
+              ${
+                model
+                  ? html`<a
+                      class="entity-link"
+                      href="/models/${encodeURIComponent(model.id)}"
+                      @click=${(e: MouseEvent) =>
+                        handleSpaLinkClick(e, `/models/${encodeURIComponent(model.id)}`, (fn) =>
+                          this.guardDiscard(fn),
+                        )}
+                      >${model.name}</a
+                    >`
+                  : 'Unknown Model'
+              }${unit.name ? ` · ${unit.name}` : ''}
             </div>
           </div>
         </div>
@@ -367,8 +379,18 @@ export class SmUnitDetailView extends LitElement {
               locationState.homeLocation
                 ? html`<span>
                     ${locationState.activeEvent || locationState.containerChain.length > 0 ? '· ' : ''}Home:
-                    <strong
-                      >${formatLocationPath(locationState.homeLocation.id, s.locations)}</strong
+                    <a
+                      class="entity-link"
+                      href="/assets?location=${encodeURIComponent(locationState.homeLocation.id)}"
+                      @click=${(e: MouseEvent) =>
+                        handleSpaLinkClick(
+                          e,
+                          `/assets?location=${encodeURIComponent(locationState.homeLocation!.id)}`,
+                          (fn) => this.guardDiscard(fn),
+                        )}
+                      ><strong
+                        >${formatLocationPath(locationState.homeLocation.id, s.locations)}</strong
+                      ></a
                     >
                   </span>`
                 : !locationState.activeEvent && locationState.containerChain.length === 0

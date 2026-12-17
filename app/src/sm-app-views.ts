@@ -49,6 +49,10 @@ export function renderAppRouteView(
         .store=${store}
         .state=${state}
         .initialCategoryId=${route.categoryId ?? ''}
+        .initialManufacturerId=${route.manufacturerId ?? ''}
+        .initialStandType=${route.standType ?? ''}
+        .initialSignalType=${route.signalType ?? ''}
+        .initialConnectorType=${route.connectorType ?? ''}
         .initialQuery=${route.q ?? ''}
         ?initialMissingCost=${Boolean(route.missingCost)}
       ></sm-catalog-view>`;
@@ -67,6 +71,7 @@ export function renderAppRouteView(
         .initialCategoryId=${route.categoryId ?? ''}
         .initialStatus=${route.status ?? ''}
         .initialLocationId=${route.locationId ?? ''}
+        .initialSupplierId=${route.supplierId ?? ''}
       ></sm-assets-view>`;
     case 'unit-detail':
       return html`<sm-unit-detail-view
@@ -75,7 +80,11 @@ export function renderAppRouteView(
         .idOrTag=${route.idOrTag}
       ></sm-unit-detail-view>`;
     case 'bulk':
-      return html`<sm-bulk-view .store=${store} .state=${state}></sm-bulk-view>`;
+      return html`<sm-bulk-view
+        .store=${store}
+        .state=${state}
+        .initialLocationId=${route.locationId ?? ''}
+      ></sm-bulk-view>`;
     case 'containers':
       return html`<sm-containers-view
         .store=${store}

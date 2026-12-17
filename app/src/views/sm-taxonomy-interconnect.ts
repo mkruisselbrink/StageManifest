@@ -13,6 +13,7 @@ import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
 import { formatConnectorGender } from '../formatters.js';
+import { handleSpaLinkClick } from '../router.js';
 import './sm-taxonomy-interconnect-modals.js';
 
 const icCss = css`
@@ -302,7 +303,17 @@ export class SmTaxonomyInterconnect extends LitElement {
                     (st) => html`
                       <tr>
                         <td class="mono">${st.id}</td>
-                        <td><strong>${st.label}</strong></td>
+                        <td>
+                          <a
+                            class="entity-link-subtle"
+                            href="/catalog?signal=${encodeURIComponent(st.id)}"
+                            title="View models using ${st.label}"
+                            @click=${(e: MouseEvent) =>
+                              handleSpaLinkClick(e, `/catalog?signal=${encodeURIComponent(st.id)}`)}
+                          >
+                            <strong>${st.label}</strong>
+                          </a>
+                        </td>
                         <td><span class="badge">${st.groupName}</span></td>
                         <td style="color:var(--sm-text-muted);font-size:0.84rem">
                           ${st.notes || '—'}
@@ -336,7 +347,20 @@ export class SmTaxonomyInterconnect extends LitElement {
                     (ct) => html`
                       <tr>
                         <td class="mono">${ct.id}</td>
-                        <td><strong>${ct.label}</strong></td>
+                        <td>
+                          <a
+                            class="entity-link-subtle"
+                            href="/catalog?connector=${encodeURIComponent(ct.id)}"
+                            title="View models with ${ct.label} connectors"
+                            @click=${(e: MouseEvent) =>
+                              handleSpaLinkClick(
+                                e,
+                                `/catalog?connector=${encodeURIComponent(ct.id)}`,
+                              )}
+                          >
+                            <strong>${ct.label}</strong>
+                          </a>
+                        </td>
                         <td>
                           <span class="badge">${ct.family}</span>
                           <span class="badge">${formatConnectorGender(ct.gender)}</span>

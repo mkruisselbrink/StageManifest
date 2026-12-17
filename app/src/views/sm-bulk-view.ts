@@ -49,6 +49,7 @@ export class SmBulkView extends LitElement {
   public static override properties = {
     store: { attribute: false },
     state: { attribute: false },
+    initialLocationId: { type: String },
     searchQuery: { state: true },
     typeFilter: { state: true },
     holderFilter: { state: true },
@@ -66,11 +67,18 @@ export class SmBulkView extends LitElement {
 
   public store!: AppStateStore;
   public state!: AppStateSnapshot;
+  public initialLocationId = '';
 
   private searchQuery = '';
   private typeFilter = '';
   private holderFilter = '';
   private hideZero = false;
+
+  protected override willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has('initialLocationId')) {
+      this.holderFilter = this.initialLocationId ? `loc:${this.initialLocationId}` : '';
+    }
+  }
   private sortKey: 'model' | 'holder' | 'qty' = 'model';
   private sortDir: 'asc' | 'desc' = 'asc';
   private showAdd = false;

@@ -12,6 +12,7 @@ import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement, type TemplateResult } from 'lit';
 import { sortLocationsHierarchically } from '../location-helpers.js';
+import { handleSpaLinkClick } from '../router.js';
 
 const standCss = css`
   .inline-form {
@@ -284,7 +285,18 @@ export class SmTaxonomyStands extends LitElement {
                       (st) => html`
                         <tr>
                           <td>
-                            <strong>${st.label}</strong>
+                            <a
+                              class="entity-link-subtle"
+                              href="/catalog?standType=${encodeURIComponent(st.id)}"
+                              title="View models with stand type ${st.label}"
+                              @click=${(e: MouseEvent) =>
+                                handleSpaLinkClick(
+                                  e,
+                                  `/catalog?standType=${encodeURIComponent(st.id)}`,
+                                )}
+                            >
+                              <strong>${st.label}</strong>
+                            </a>
                             ${
                               !st.isBuiltin
                                 ? html`<span
@@ -466,16 +478,35 @@ export function renderTaxonomyLocationRows(p: {
       const bC = s.bulkStock.filter((b) => b.locationId === loc.id).length;
       const cC = s.locations.filter((c) => c.parentLocationId === loc.id).length;
       const inUse = uC > 0 || bC > 0 || cC > 0;
+      const locAssetsHref = `/assets?location=${encodeURIComponent(loc.id)}`;
+      const locBulkHref = `/bulk?location=${encodeURIComponent(loc.id)}`;
       return html`
         <tr>
           <td style=${depth > 0 ? `padding-left:${0.75 + depth * 1.1}rem` : ''}>
             ${depth > 0 ? html`<span style="color:var(--sm-text-muted)">↳ </span>` : ''}
-            <strong>${loc.name}</strong>
+            <a
+              class="entity-link-subtle"
+              href=${locAssetsHref}
+              title="View serialized units in ${loc.name}"
+              @click=${(e: MouseEvent) => handleSpaLinkClick(e, locAssetsHref)}
+            >
+              <strong>${loc.name}</strong>
+            </a>
           </td>
           <td>${loc.notes || '—'}</td>
           <td class="tabular">
-            ${uC} ${uC === 1 ? 'unit' : 'units'} · ${bC} bulk
-            ${bC === 1 ? 'pool' : 'pools'}${cC > 0 ? ` · ${cC} ${cC === 1 ? 'sub-location' : 'sub-locations'}` : ''}
+            ${uC} ${uC === 1 ? 'unit' : 'units'} ·
+            ${
+              bC > 0
+                ? html`<a
+                    class="entity-link-subtle"
+                    href=${locBulkHref}
+                    title="View bulk stock pools in ${loc.name}"
+                    @click=${(e: MouseEvent) => handleSpaLinkClick(e, locBulkHref)}
+                    >${bC} bulk ${bC === 1 ? 'pool' : 'pools'}</a
+                  >`
+                : html`${bC} bulk pools`
+            }${cC > 0 ? ` · ${cC} ${cC === 1 ? 'sub-location' : 'sub-locations'}` : ''}
           </td>
           ${p.renderActions(
             p.isAdmin,

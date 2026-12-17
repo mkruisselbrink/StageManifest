@@ -13,6 +13,10 @@ export type AppRoute =
   | {
       readonly name: 'catalog';
       readonly categoryId?: string;
+      readonly manufacturerId?: string;
+      readonly standType?: string;
+      readonly signalType?: string;
+      readonly connectorType?: string;
       readonly q?: string;
       readonly missingCost?: boolean;
     }
@@ -27,9 +31,10 @@ export type AppRoute =
       readonly categoryId?: string;
       readonly status?: string;
       readonly locationId?: string;
+      readonly supplierId?: string;
     }
   | { readonly name: 'unit-detail'; readonly idOrTag: string }
-  | { readonly name: 'bulk' }
+  | { readonly name: 'bulk'; readonly locationId?: string }
   | {
       readonly name: 'containers';
       readonly labels?: boolean;
@@ -62,6 +67,10 @@ export function parseAppRoute(pathname: string, search = ''): AppRoute {
     return {
       name: 'catalog',
       categoryId: params.get('category') ?? undefined,
+      manufacturerId: params.get('manufacturer') ?? undefined,
+      standType: params.get('standType') ?? undefined,
+      signalType: params.get('signal') ?? undefined,
+      connectorType: params.get('connector') ?? undefined,
       q: params.get('q') ?? undefined,
       missingCost: params.get('missingCost') === '1',
     };
@@ -87,6 +96,7 @@ export function parseAppRoute(pathname: string, search = ''): AppRoute {
       categoryId: params.get('category') ?? undefined,
       status: params.get('status') ?? undefined,
       locationId: params.get('location') ?? undefined,
+      supplierId: params.get('supplier') ?? undefined,
     };
   }
   const unitTagMatch = /^\/u\/([^/]+)$/.exec(clean);
@@ -94,7 +104,9 @@ export function parseAppRoute(pathname: string, search = ''): AppRoute {
   const unitIdMatch = /^\/units\/([^/]+)$/.exec(clean);
   if (unitIdMatch) return { name: 'unit-detail', idOrTag: decodeURIComponent(unitIdMatch[1]) };
 
-  if (clean === '/bulk') return { name: 'bulk' };
+  if (clean === '/bulk') {
+    return { name: 'bulk', locationId: params.get('location') ?? undefined };
+  }
   if (clean === '/containers') {
     const unitsParam = params.get('units');
     const unitIds = unitsParam
@@ -137,4 +149,30 @@ export function navigateTo(path: string): void {
     window.history.pushState({}, '', path);
   }
   window.dispatchEvent(new CustomEvent('sm-navigate'));
+}
+
+/**
+ * Intercepts unmodified primary clicks on native `<a href="...">` SPA links to
+ * perform client-side navigation while allowing Cmd/Ctrl/middle-click to open
+ * a new browser tab natively.
+ */
+export function handleSpaLinkClick(
+  e: MouseEvent,
+  path: string,
+  guard?: (fn: () => void) => void,
+): void {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+    return;
+  }
+  e.preventDefault();
+  if (guard) guard(() => navigateTo(path));
+  else navigateTo(path);
+}
+
+/** Returns `raw` trimmed if it is a safe `http://` or `https://` URL, otherwise `null`. */
+export function safeExternalHttpUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!/^https?:\/\/\S+/i.test(trimmed)) return null;
+  return trimmed;
 }
