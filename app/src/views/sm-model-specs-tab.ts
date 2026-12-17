@@ -295,6 +295,7 @@ export class SmModelSpecsTab extends LitElement {
                                 field: f,
                                 value: this.draftSpecs[f.key],
                                 standTypes: this.state.standTypes,
+                                wirelessFamilies: this.state.wirelessFamilies,
                                 onChange: (nextVal) => {
                                   this.draftSpecs = { ...this.draftSpecs, [f.key]: nextVal };
                                   this.markDirty();

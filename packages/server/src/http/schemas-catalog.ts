@@ -154,6 +154,21 @@ export const PatchStandTypeSchema = z.object({
   sortOrder: z.number().int().optional(),
 });
 
+export const CreateWirelessFamilySchema = z.object({
+  id: z.string().optional(),
+  label: NonEmptyString,
+  compatibleWith: z.array(z.string()).default([]),
+  notes: z.string().default(''),
+  sortOrder: z.number().int().default(200),
+});
+
+export const PatchWirelessFamilySchema = z.object({
+  label: z.string().trim().min(1).optional(),
+  compatibleWith: z.array(z.string()).optional(),
+  notes: z.string().optional(),
+  sortOrder: z.number().int().optional(),
+});
+
 // Item Models & Serialized Asset Units
 export const CreateModelSchema = z.object({
   name: NonEmptyString,

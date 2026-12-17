@@ -258,6 +258,7 @@ export class SmSettingsView extends LitElement {
                     this.companyNameDraft = val;
                   },
                   onSubmit: (e) => void this.handleSaveCompanyName(e),
+                  onOpenLabels: () => navigateTo('/labels'),
                 })
               : ''
           }

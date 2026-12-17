@@ -36,6 +36,7 @@ import {
   eventUnitAssignments,
   itemModels,
   standTypes,
+  wirelessFamilies,
 } from '../db/schema.js';
 import { recordActivity, requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
 import { loadCatalogGraph, normalizeEnrichmentProposal } from '../http/mappers.js';
@@ -435,6 +436,7 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
     const allEventItems = db.orm.select().from(eventItems).all();
     const allAssignments = db.orm.select().from(eventUnitAssignments).all();
     const allOverrides = db.orm.select().from(eventContainerOverrides).all();
+    const allFamilies = db.orm.select().from(wirelessFamilies).all();
 
     const groups = buildRfOverview({
       models: graph.models,
@@ -444,6 +446,7 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
       eventItems: allEventItems,
       assignments: allAssignments,
       containerOverrides: allOverrides,
+      wirelessFamilies: allFamilies,
     });
     const overlaps = computeRfOverlaps(groups);
     return c.json({ groups, overlaps }, 200);

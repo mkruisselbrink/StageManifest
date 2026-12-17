@@ -13,6 +13,8 @@ import {
   formatRfRangeMhz,
   type RfBandGroup,
   type RfOverlapCluster,
+  type WirelessFamilyRecord,
+  type WirelessType,
 } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
@@ -20,10 +22,35 @@ import { css, html, LitElement } from 'lit';
 import { formatSpecValue, formatUnitStatus, unitStatusBadgeClass } from '../formatters.js';
 import { navigateTo } from '../router.js';
 
-function formatFamilyName(group: RfBandGroup): string {
-  const fromModel = group.units.find((u) => u.model.specs.systemFamily)?.model.specs.systemFamily;
-  if (fromModel) return fromModel;
-  return group.systemFamily.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+const ROLE_SECTION_LABELS: Readonly<Record<WirelessType, string>> = {
+  'mic-rx': 'Mic Receivers',
+  'mic-tx': 'Mic Transmitters',
+  'iem-tx': 'IEM Transmitters',
+  'iem-rx': 'IEM Receivers',
+  distro: 'Accessories & Distribution',
+  antenna: 'Accessories & Distribution',
+  capsule: 'Accessories & Distribution',
+  other: 'Accessories & Distribution',
+};
+
+function formatFamilyName(
+  group: RfBandGroup,
+  families: readonly WirelessFamilyRecord[] = [],
+): string {
+  const labelById = new Map(families.map((f) => [f.id, f.label]));
+  const ids =
+    group.systemFamilies && group.systemFamilies.length > 0
+      ? group.systemFamilies
+      : [group.systemFamily];
+  const labels = ids.map((id) => {
+    const known = labelById.get(id);
+    if (known) return known;
+    const fromModel = group.units.find((u) => u.systemFamily === id && u.model.specs.systemFamily)
+      ?.model.specs.systemFamily;
+    if (fromModel) return fromModel;
+    return id.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  });
+  return [...new Set(labels)].join(' / ');
 }
 
 const rfCss = css`
@@ -50,6 +77,15 @@ const rfCss = css`
     .rf-table th:nth-child(6) {
       width: 20%;
     }
+  }
+  .rf-role-divider td {
+    background: var(--sm-surface-2, var(--sm-surface-raised));
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--sm-text-muted);
+    padding: 0.3rem 0.65rem;
   }
   @media (max-width: 640px) {
     .rf-table thead {
@@ -117,6 +153,7 @@ export class SmRfView extends LitElement {
       wirelessCategoryIds,
       events: s.events,
       assignments: [],
+      wirelessFamilies: s.wirelessFamilies,
     });
   }
 
@@ -254,7 +291,7 @@ export class SmRfView extends LitElement {
                           style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.6rem"
                         >
                           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
-                            <strong>${formatFamilyName(g)}</strong>
+                            <strong>${formatFamilyName(g, this.state?.wirelessFamilies)}</strong>
                             <span class="badge mono">Band ${g.band}</span>
                             ${
                               formatRfRangeMhz(g.rfMinMhz, g.rfMaxMhz)
@@ -298,72 +335,88 @@ export class SmRfView extends LitElement {
                               </tr>
                             </thead>
                             <tbody>
-                              ${g.units.map((u) => {
-                                const hasBlocking = openBlockingByUnit.has(u.unit.id);
-                                return html`
-                                  <tr>
-                                    <td class="mono">
-                                      <button
-                                        type="button"
-                                        class="link-btn mono"
-                                        @click=${() =>
-                                          navigateTo(`/u/${encodeURIComponent(u.unit.assetTag)}`)}
-                                      >
-                                        ${u.unit.assetTag}
-                                      </button>
-                                    </td>
-                                    <td>
-                                      <button
-                                        type="button"
-                                        class="link-btn"
-                                        @click=${() =>
-                                          navigateTo(`/models/${encodeURIComponent(u.model.id)}`)}
-                                      >
-                                        ${u.model.name}
-                                      </button>
-                                    </td>
-                                    <td>
-                                      <span class="badge"
-                                        >${formatSpecValue('wirelessType', u.wirelessType)}</span
-                                      >
-                                    </td>
-                                    <td>
-                                      <span class="badge ${unitStatusBadgeClass(u.unit.status)}">
-                                        ${formatUnitStatus(u.unit.status)}
-                                      </span>
-                                      ${
-                                        hasBlocking
-                                          ? html`<span class="badge badge-danger"
-                                              >Blocking Issue</span
-                                            >`
-                                          : ''
-                                      }
-                                    </td>
-                                    <td class="tabular">${u.radioFrequencyRange ?? '—'}</td>
-                                    <td>
-                                      ${
-                                        u.assignedEvents.length === 0
-                                          ? '—'
-                                          : u.assignedEvents.map(
-                                              (e) => html`
-                                                <button
-                                                  type="button"
-                                                  class="link-btn"
-                                                  style="margin-right:0.4rem;font-size:0.84rem"
-                                                  @click=${() =>
-                                                    navigateTo(
-                                                      `/events/${encodeURIComponent(e.id)}`,
-                                                    )}
-                                                >
-                                                  ${e.name}
-                                                </button>
-                                              `,
-                                            )
-                                      }
-                                    </td>
-                                  </tr>
-                                `;
-                              })}
+                              ${(() => {
+                                const distinctSections = new Set(
+                                  g.units.map((u) => ROLE_SECTION_LABELS[u.wirelessType]),
+                                );
+                                const showDividers = distinctSections.size > 1;
+                                let lastSection: string | null = null;
+                                return g.units.map((u) => {
+                                  const hasBlocking = openBlockingByUnit.has(u.unit.id);
+                                  const section = ROLE_SECTION_LABELS[u.wirelessType];
+                                  const divider =
+                                    showDividers && section !== lastSection
+                                      ? html`<tr class="rf-role-divider">
+                                          <td colspan="6">${section}</td>
+                                        </tr>`
+                                      : '';
+                                  lastSection = section;
+                                  return html`
+                                    ${divider}
+                                    <tr>
+                                      <td class="mono">
+                                        <button
+                                          type="button"
+                                          class="link-btn mono"
+                                          @click=${() =>
+                                            navigateTo(`/u/${encodeURIComponent(u.unit.assetTag)}`)}
+                                        >
+                                          ${u.unit.assetTag}
+                                        </button>
+                                      </td>
+                                      <td>
+                                        <button
+                                          type="button"
+                                          class="link-btn"
+                                          @click=${() =>
+                                            navigateTo(`/models/${encodeURIComponent(u.model.id)}`)}
+                                        >
+                                          ${u.model.name}
+                                        </button>
+                                      </td>
+                                      <td>
+                                        <span class="badge"
+                                          >${formatSpecValue('wirelessType', u.wirelessType)}</span
+                                        >
+                                      </td>
+                                      <td>
+                                        <span class="badge ${unitStatusBadgeClass(u.unit.status)}">
+                                          ${formatUnitStatus(u.unit.status)}
+                                        </span>
+                                        ${
+                                          hasBlocking
+                                            ? html`<span class="badge badge-danger"
+                                                >Blocking Issue</span
+                                              >`
+                                            : ''
+                                        }
+                                      </td>
+                                      <td class="tabular">${u.radioFrequencyRange ?? '—'}</td>
+                                      <td>
+                                        ${
+                                          u.assignedEvents.length === 0
+                                            ? '—'
+                                            : u.assignedEvents.map(
+                                                (e) => html`
+                                                  <button
+                                                    type="button"
+                                                    class="link-btn"
+                                                    style="margin-right:0.4rem;font-size:0.84rem"
+                                                    @click=${() =>
+                                                      navigateTo(
+                                                        `/events/${encodeURIComponent(e.id)}`,
+                                                      )}
+                                                  >
+                                                    ${e.name}
+                                                  </button>
+                                                `,
+                                              )
+                                        }
+                                      </td>
+                                    </tr>
+                                  `;
+                                });
+                              })()}
                             </tbody>
                           </table>
                         </div>

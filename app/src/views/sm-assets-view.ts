@@ -234,26 +234,29 @@ export class SmAssetsView extends LitElement {
             ${filtered.length} of ${s.units.length} serialized units
           </span>
         </div>
-        ${
-          this.isAdmin
-            ? html`<div style="display:flex;gap:0.45rem;flex-wrap:wrap">
-                <button
-                  type="button"
-                  class="btn btn-sm"
-                  @click=${() => (this.showShareModal = true)}
-                >
-                  Share Link
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-primary btn-sm"
-                  @click=${() => (this.showAddUnit = true)}
-                >
-                  + Add Unit
-                </button>
-              </div>`
-            : ''
-        }
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap">
+          <button type="button" class="btn btn-sm" @click=${() => navigateTo('/labels')}>
+            Print Labels
+          </button>
+          ${
+            this.isAdmin
+              ? html`<button
+                    type="button"
+                    class="btn btn-sm"
+                    @click=${() => (this.showShareModal = true)}
+                  >
+                    Share Link
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    @click=${() => (this.showAddUnit = true)}
+                  >
+                    + Add Unit
+                  </button>`
+              : ''
+          }
+        </div>
       </div>
 
       ${renderAssetsFilterBar({
@@ -295,9 +298,7 @@ export class SmAssetsView extends LitElement {
               },
               onOpenBulkEdit: () => (this.batchEditOpen = true),
               onPrintLabels: () =>
-                navigateTo(
-                  `/containers?labels=1&units=${encodeURIComponent([...this.selectedIds].join(','))}`,
-                ),
+                navigateTo(`/labels?units=${encodeURIComponent([...this.selectedIds].join(','))}`),
               onClear: () => (this.selectedIds = new Set()),
             })
           : ''

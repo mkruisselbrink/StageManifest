@@ -18,6 +18,7 @@ import type {
   StandTypeRecord,
   TokenScope,
   UserSummary,
+  WirelessFamilyRecord,
 } from '@stagemanifest/core';
 import { ApiError, type AuthMeResponse, type ClientOptions } from './api-types.js';
 
@@ -123,6 +124,25 @@ export class ApiTransportBase {
   }
   public deleteStandType(id: string): Promise<void> {
     return this.request('DELETE', `/api/stand-types/${encodeURIComponent(id)}`);
+  }
+  public listWirelessFamilies(): Promise<{
+    readonly wirelessFamilies: readonly WirelessFamilyRecord[];
+  }> {
+    return this.request('GET', '/api/wireless-families');
+  }
+  public createWirelessFamily(
+    body: Record<string, unknown>,
+  ): Promise<{ readonly wirelessFamily: WirelessFamilyRecord }> {
+    return this.request('POST', '/api/wireless-families', body);
+  }
+  public updateWirelessFamily(
+    id: string,
+    body: Record<string, unknown>,
+  ): Promise<{ readonly wirelessFamily: WirelessFamilyRecord }> {
+    return this.request('PATCH', `/api/wireless-families/${encodeURIComponent(id)}`, body);
+  }
+  public deleteWirelessFamily(id: string): Promise<void> {
+    return this.request('DELETE', `/api/wireless-families/${encodeURIComponent(id)}`);
   }
 
   // Event Patch Lists (Acts, Multi-Hop Devices, Inputs, Outputs, Rollup & Sync)

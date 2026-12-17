@@ -80,12 +80,13 @@ export const SCOPE_LABELS: ReadonlyMap<string, string> = new Map([
   ['*', 'Full Admin'],
 ]);
 
-/** Renders the admin Company / Organization Name form for print sheet footers. */
+/** Renders the admin Company / Organization Name form and print utilities. */
 export function renderOrganizationBrandingCard(props: {
   readonly companyNameDraft: string;
   readonly saving: boolean;
   readonly onInput: (value: string) => void;
   readonly onSubmit: (e: Event) => void;
+  readonly onOpenLabels: () => void;
 }): TemplateResult {
   return html`
     <section class="card">
@@ -114,6 +115,16 @@ export function renderOrganizationBrandingCard(props: {
           ${props.saving ? 'Saving…' : 'Save'}
         </button>
       </form>
+      <div
+        style="margin-top:0.85rem;padding-top:0.75rem;border-top:1px solid var(--sm-border);display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap"
+      >
+        <span style="font-size:0.84rem;color:var(--sm-text-muted)">
+          Generate Standard Grid, Avery 5160, or Thermal Roll asset barcode sheets.
+        </span>
+        <button type="button" class="btn btn-sm" @click=${props.onOpenLabels}>
+          Printable Code128 Labels →
+        </button>
+      </div>
     </section>
   `;
 }

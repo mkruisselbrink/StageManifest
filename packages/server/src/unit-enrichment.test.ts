@@ -325,5 +325,54 @@ describe('Unit-Level & Batch AI Enrichment', () => {
       { headers: crewHeaders },
     );
     expect(crewReceipt.status).toBe(403);
+
+    // 4. Verify $0.00 (0 cents) is accepted, shown in diff, and applied distinctly from null
+    const freeUnit = (
+      await dispatch(handle, 'POST', '/api/units', {
+        headers: adminHeaders,
+        json: { modelId: model.id, assetTag: '00202' },
+      })
+    ).json<{ unit: { id: string } }>().unit;
+    const zeroPropRes = await dispatch(handle, 'POST', '/api/unit-enrichment-proposals', {
+      headers: adminHeaders,
+      json: {
+        unitId: freeUnit.id,
+        proposedPurchaseCostCents: 0,
+        sourceSummary: 'Included free in bundle',
+      },
+    });
+    expect(zeroPropRes.status).toBe(201);
+    const zeroProp = zeroPropRes.json<{
+      proposal: { id: string; proposedPurchaseCostCents: number | null };
+    }>();
+    expect(zeroProp.proposal.proposedPurchaseCostCents).toBe(0);
+    const pendingList = (
+      await dispatch(handle, 'GET', '/api/unit-enrichment-proposals?status=pending', {
+        headers: adminHeaders,
+      })
+    ).json<{
+      proposals: Array<{
+        proposal: { id: string };
+        diff: {
+          changes: Array<{ fieldPath: string; currentValue: unknown; proposedValue: unknown }>;
+        };
+      }>;
+    }>().proposals;
+    const zeroEntry = pendingList.find((p) => p.proposal.id === zeroProp.proposal.id);
+    expect(zeroEntry?.diff.changes).toContainEqual({
+      fieldPath: 'purchaseCostCents',
+      currentValue: null,
+      proposedValue: 0,
+    });
+    const zeroAppRes = await dispatch(
+      handle,
+      'POST',
+      `/api/unit-enrichment-proposals/${zeroProp.proposal.id}/approve`,
+      { headers: adminHeaders, json: {} },
+    );
+    expect(zeroAppRes.status).toBe(200);
+    expect(
+      zeroAppRes.json<{ unit: { purchaseCostCents: number | null } }>().unit.purchaseCostCents,
+    ).toBe(0);
   });
 });

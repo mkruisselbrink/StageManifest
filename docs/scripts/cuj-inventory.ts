@@ -887,11 +887,11 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.getByRole('button', { name: 'Edit Unit' }).waitFor();
   await expect(page.getByText('SW-2026-9910', { exact: true })).toBeVisible();
 
-  // CUJ-6: Containers (expand nested bulk + REAL Move submit + restore) & Code128 Labels + Avery 5160 print
+  // CUJ-6: Containers (expand nested bulk + REAL Move submit + restore) & standalone /labels Code128 sheet + Avery 5160 print
   await nav()
-    .getByRole('button', { name: /Containers & Labels/ })
+    .getByRole('button', { name: /^Containers/ })
     .click();
-  await page.getByRole('heading', { name: /Containers/ }).waitFor();
+  await page.getByRole('heading', { name: 'Containers & Racks' }).waitFor();
   await page.getByRole('button', { name: /4 bulk/ }).click();
   await snap('cuj06-containers');
 
@@ -926,7 +926,10 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.getByRole('button', { name: 'Save Placement' }).click();
   await page.getByRole('heading', { name: /Move 00003/ }).waitFor({ state: 'hidden' });
 
-  await page.getByRole('button', { name: 'Printable Code128 Labels' }).click();
+  await nav()
+    .getByRole('button', { name: /Assets \(Units\)/ })
+    .click();
+  await page.getByRole('button', { name: 'Print Labels' }).click();
   await page.getByLabel('Label print layout').waitFor();
   await expect(page.getByRole('button', { name: 'Print 0 Labels' })).toBeDisabled();
   await page.getByLabel('Include label for 00001').check();

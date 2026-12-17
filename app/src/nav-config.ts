@@ -40,7 +40,21 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
     group: 'Inventory',
     count: (s) => s.bulkStock.reduce((acc, b) => acc + b.quantity, 0),
   },
-  { id: 'containers', path: '/containers', label: 'Containers & Labels', group: 'Inventory' },
+  {
+    id: 'containers',
+    path: '/containers',
+    label: 'Containers',
+    group: 'Inventory',
+    count: (s) => {
+      const containerModelIds = new Set(s.allModels.filter((m) => m.isContainer).map((m) => m.id));
+      const parentIds = new Set<string>();
+      for (const u of s.units) if (u.parentUnitId) parentIds.add(u.parentUnitId);
+      for (const b of s.bulkStock) if (b.containerUnitId) parentIds.add(b.containerUnitId);
+      return s.units.filter(
+        (u) => !u.parentUnitId && (containerModelIds.has(u.modelId) || parentIds.has(u.id)),
+      ).length;
+    },
+  },
   { id: 'kits', path: '/kits', label: 'Kits', group: 'Inventory', count: (s) => s.kits.length },
   {
     id: 'events',

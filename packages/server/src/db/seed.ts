@@ -10,9 +10,10 @@ import {
   DEFAULT_CONNECTOR_TYPES,
   DEFAULT_SIGNAL_TYPES,
   DEFAULT_STAND_TYPES,
+  DEFAULT_WIRELESS_FAMILIES,
 } from '@stagemanifest/core';
 import type { StageManifestOrm } from './adapter.js';
-import { connectorTypes, signalTypes, standTypes } from './schema.js';
+import { connectorTypes, signalTypes, standTypes, wirelessFamilies } from './schema.js';
 
 /**
  * Ensures all built-in signal types and physical connector definitions exist in SQLite.
@@ -57,6 +58,19 @@ export function seedBuiltins(orm: StageManifestOrm): void {
           showInMicPatch: st.showInMicPatch,
           notes: st.notes,
           sortOrder: st.sortOrder,
+          isBuiltin: true,
+        })
+        .onConflictDoNothing()
+        .run();
+    }
+    for (const wf of DEFAULT_WIRELESS_FAMILIES) {
+      tx.insert(wirelessFamilies)
+        .values({
+          id: wf.id,
+          label: wf.label,
+          compatibleWith: [...wf.compatibleWith],
+          notes: wf.notes,
+          sortOrder: wf.sortOrder,
           isBuiltin: true,
         })
         .onConflictDoNothing()

@@ -10,6 +10,7 @@ import {
   DEFAULT_CONNECTOR_TYPES,
   DEFAULT_SIGNAL_TYPES,
   DEFAULT_STAND_TYPES,
+  DEFAULT_WIRELESS_FAMILIES,
   type AssetUnit,
   type BulkStock,
   type Category,
@@ -26,6 +27,7 @@ import {
   type UnitIssue,
   type UnitSystem,
   type UserSummary,
+  type WirelessFamilyRecord,
 } from '@stagemanifest/core';
 import { ApiError, StageManifestClient, type OfflineEventBundle } from './http-client.js';
 import { OfflineMirrorStore } from './offline-store.js';
@@ -51,6 +53,7 @@ export interface AppStateSnapshot {
   readonly signalTypes: readonly SignalTypeRecord[];
   readonly connectorTypes: readonly ConnectorTypeRecord[];
   readonly standTypes: readonly StandTypeRecord[];
+  readonly wirelessFamilies: readonly WirelessFamilyRecord[];
   /** Active (non-archived) catalog models for browsing and creation pickers. */
   readonly models: readonly ItemModel[];
   /** All models including archived records, for resolving existing unit/bulk/kit references. */
@@ -107,6 +110,7 @@ export class AppStateStore {
       signalTypes: DEFAULT_SIGNAL_TYPES,
       connectorTypes: DEFAULT_CONNECTOR_TYPES,
       standTypes: DEFAULT_STAND_TYPES,
+      wirelessFamilies: DEFAULT_WIRELESS_FAMILIES,
       models: [],
       allModels: [],
       units: [],
@@ -238,6 +242,7 @@ export class AppStateStore {
         signalTypes: cached?.signalTypes ?? this.state.signalTypes,
         connectorTypes: cached?.connectorTypes ?? this.state.connectorTypes,
         standTypes: cached?.standTypes ?? this.state.standTypes,
+        wirelessFamilies: cached?.wirelessFamilies ?? this.state.wirelessFamilies,
         models: cachedModels.filter((m) => m.archivedAt === null),
         allModels: cachedModels,
         units: cached?.units ?? firstBundle?.units ?? this.state.units,
@@ -294,6 +299,7 @@ export class AppStateStore {
       signalTypes: DEFAULT_SIGNAL_TYPES,
       connectorTypes: DEFAULT_CONNECTOR_TYPES,
       standTypes: DEFAULT_STAND_TYPES,
+      wirelessFamilies: DEFAULT_WIRELESS_FAMILIES,
       models: [],
       allModels: [],
       units: [],
@@ -318,6 +324,7 @@ export class AppStateStore {
       sigs,
       conns,
       stands,
+      wireless,
       mods,
       units,
       bulk,
@@ -334,6 +341,7 @@ export class AppStateStore {
       this.client.listSignalTypes(),
       this.client.listConnectorTypes(),
       this.client.listStandTypes(),
+      this.client.listWirelessFamilies(),
       this.client.listModels('includeArchived=true'),
       this.client.listUnits(),
       this.client.listBulkStock(),
@@ -357,6 +365,7 @@ export class AppStateStore {
       signalTypes: sigs.signalTypes,
       connectorTypes: conns.connectorTypes,
       standTypes: stands.standTypes,
+      wirelessFamilies: wireless.wirelessFamilies,
       models: activeModels,
       allModels: mods.models,
       units: units.units,
@@ -378,6 +387,7 @@ export class AppStateStore {
       signalTypes: sigs.signalTypes,
       connectorTypes: conns.connectorTypes,
       standTypes: stands.standTypes,
+      wirelessFamilies: wireless.wirelessFamilies,
       models: mods.models,
       units: units.units,
       locations: locs.locations,

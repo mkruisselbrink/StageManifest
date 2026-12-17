@@ -6,7 +6,11 @@
  * builders, and write validators shared across core, importer, UI, and MCP.
  */
 
-import { normalizeBand, normalizeSystemFamily } from '../specs/schema-registry.js';
+import {
+  resolveWirelessFamilyGroupKey,
+  type WirelessCompatibilityMap,
+} from '../rf/wireless-families.js';
+import { normalizeBand } from '../specs/schema-registry.js';
 
 /** Metadata for a registered static requirement kind. */
 export interface RequirementKindDefinition {
@@ -37,16 +41,17 @@ const STATIC_KIND_MAP = new Map<string, RequirementKindDefinition>(
   REQUIREMENT_VOCABULARY.map((def) => [def.kind, def]),
 );
 
-const DYNAMIC_WIRELESS_REGEX = /^wireless-(mic-rx|iem-tx):([a-z0-9-]+):([A-Z0-9-]+)$/;
+const DYNAMIC_WIRELESS_REGEX = /^wireless-(mic-rx|iem-tx):([a-z0-9+-]+):([A-Z0-9-]+)$/;
 
 /** Builds the canonical dynamic wireless mic-receiver channel kind for `(systemFamily, band)`. */
 export function wirelessMicRxKind(
   systemFamily: string | null | undefined,
   band: string | null | undefined,
+  compatMap?: WirelessCompatibilityMap,
 ): string | null {
   const normBand = normalizeBand(band);
   if (!normBand) return null;
-  const family = normalizeSystemFamily(systemFamily);
+  const family = resolveWirelessFamilyGroupKey(systemFamily, compatMap);
   return `wireless-mic-rx:${family}:${normBand}`;
 }
 
@@ -54,10 +59,11 @@ export function wirelessMicRxKind(
 export function wirelessIemTxKind(
   systemFamily: string | null | undefined,
   band: string | null | undefined,
+  compatMap?: WirelessCompatibilityMap,
 ): string | null {
   const normBand = normalizeBand(band);
   if (!normBand) return null;
-  const family = normalizeSystemFamily(systemFamily);
+  const family = resolveWirelessFamilyGroupKey(systemFamily, compatMap);
   return `wireless-iem-tx:${family}:${normBand}`;
 }
 

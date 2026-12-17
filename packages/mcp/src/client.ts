@@ -35,6 +35,7 @@ import {
   type StageEvent,
   type StandTypeRecord,
   type Supplier,
+  type WirelessFamilyRecord,
 } from '@stagemanifest/core';
 
 /** Configuration for connecting to a running StageManifest instance. */
@@ -52,6 +53,7 @@ export interface CatalogTaxonomyResponse {
   readonly signalTypes: readonly SignalTypeRecord[];
   readonly connectorTypes: readonly ConnectorTypeRecord[];
   readonly standTypes: readonly StandTypeRecord[];
+  readonly wirelessFamilies: readonly WirelessFamilyRecord[];
   readonly specSchemas: Readonly<Record<SpecSchemaKey, CategorySpecSchema>>;
   readonly universalSpecFields: readonly SpecFieldDefinition[];
   readonly suggestedBatteryTypes: readonly string[];
@@ -139,7 +141,7 @@ export class StageManifestBearerClient {
   }
 
   public async getTaxonomy(): Promise<CatalogTaxonomyResponse> {
-    const [cats, mfrs, sups, sigs, conns, stands] = await Promise.all([
+    const [cats, mfrs, sups, sigs, conns, stands, wireless] = await Promise.all([
       this.call<{ readonly categories: readonly Category[] }>('GET', '/api/categories'),
       this.call<{ readonly manufacturers: readonly Manufacturer[] }>('GET', '/api/manufacturers'),
       this.call<{ readonly suppliers: readonly Supplier[] }>('GET', '/api/suppliers'),
@@ -149,6 +151,10 @@ export class StageManifestBearerClient {
         '/api/connector-types',
       ),
       this.call<{ readonly standTypes: readonly StandTypeRecord[] }>('GET', '/api/stand-types'),
+      this.call<{ readonly wirelessFamilies: readonly WirelessFamilyRecord[] }>(
+        'GET',
+        '/api/wireless-families',
+      ),
     ]);
     return {
       categories: cats.categories,
@@ -157,6 +163,7 @@ export class StageManifestBearerClient {
       signalTypes: sigs.signalTypes,
       connectorTypes: conns.connectorTypes,
       standTypes: stands.standTypes,
+      wirelessFamilies: wireless.wirelessFamilies,
       specSchemas: CATEGORY_SPEC_SCHEMAS,
       universalSpecFields: UNIVERSAL_SPEC_FIELDS,
       suggestedBatteryTypes: SUGGESTED_BATTERY_TYPES,

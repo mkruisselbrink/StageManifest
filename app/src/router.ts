@@ -35,11 +35,8 @@ export type AppRoute =
     }
   | { readonly name: 'unit-detail'; readonly idOrTag: string }
   | { readonly name: 'bulk'; readonly locationId?: string }
-  | {
-      readonly name: 'containers';
-      readonly labels?: boolean;
-      readonly unitIds?: readonly string[];
-    }
+  | { readonly name: 'containers' }
+  | { readonly name: 'labels'; readonly unitIds?: readonly string[] }
   | { readonly name: 'kits' }
   | { readonly name: 'events' }
   | {
@@ -107,6 +104,16 @@ export function parseAppRoute(pathname: string, search = ''): AppRoute {
   if (clean === '/bulk') {
     return { name: 'bulk', locationId: params.get('location') ?? undefined };
   }
+  if (clean === '/labels') {
+    const unitsParam = params.get('units');
+    const unitIds = unitsParam
+      ? unitsParam
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : undefined;
+    return { name: 'labels', unitIds };
+  }
   if (clean === '/containers') {
     const unitsParam = params.get('units');
     const unitIds = unitsParam
@@ -115,11 +122,10 @@ export function parseAppRoute(pathname: string, search = ''): AppRoute {
           .map((s) => s.trim())
           .filter(Boolean)
       : undefined;
-    return {
-      name: 'containers',
-      labels: params.get('labels') === '1' || Boolean(unitIds?.length),
-      unitIds,
-    };
+    if (params.get('labels') === '1' || Boolean(unitIds?.length)) {
+      return { name: 'labels', unitIds };
+    }
+    return { name: 'containers' };
   }
   if (clean === '/kits') return { name: 'kits' };
   if (clean === '/events') return { name: 'events' };

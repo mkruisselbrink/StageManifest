@@ -20,6 +20,7 @@ import type {
   StandTypeRecord,
   Supplier,
   UnitIssue,
+  WirelessFamilyRecord,
 } from '@stagemanifest/core';
 import {
   IdbRepository,
@@ -43,6 +44,7 @@ export interface OfflineCatalogSnapshot {
   readonly signalTypes?: readonly SignalTypeRecord[];
   readonly connectorTypes?: readonly ConnectorTypeRecord[];
   readonly standTypes?: readonly StandTypeRecord[];
+  readonly wirelessFamilies?: readonly WirelessFamilyRecord[];
   readonly models: readonly ItemModel[];
   readonly units: readonly AssetUnit[];
   readonly locations?: readonly Location[];
@@ -119,6 +121,7 @@ export class OfflineMirrorStore {
       ...(snapshot.signalTypes ? { signalTypes: snapshot.signalTypes } : {}),
       ...(snapshot.connectorTypes ? { connectorTypes: snapshot.connectorTypes } : {}),
       ...(snapshot.standTypes ? { standTypes: snapshot.standTypes } : {}),
+      ...(snapshot.wirelessFamilies ? { wirelessFamilies: snapshot.wirelessFamilies } : {}),
       models: stripCostsFromModels(snapshot.models),
       units: stripCostsFromUnits(snapshot.units),
       ...(snapshot.locations ? { locations: snapshot.locations } : {}),

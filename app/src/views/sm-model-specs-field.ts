@@ -8,7 +8,11 @@
  * canonical suggestions (`batteryType`), booleans, and numeric/text inputs.
  */
 
-import type { SpecFieldDefinition, StandTypeRecord } from '@stagemanifest/core';
+import type {
+  SpecFieldDefinition,
+  StandTypeRecord,
+  WirelessFamilyRecord,
+} from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { formatSpecValue } from '../formatters.js';
@@ -18,6 +22,7 @@ export function renderSpecFieldControl(p: {
   readonly field: SpecFieldDefinition;
   readonly value: unknown;
   readonly standTypes: readonly StandTypeRecord[];
+  readonly wirelessFamilies?: readonly WirelessFamilyRecord[];
   readonly onChange: (nextVal: unknown) => void;
 }): TemplateResult {
   const { field: f, value: val, onChange } = p;
@@ -107,6 +112,11 @@ export function renderSpecFieldControl(p: {
     `;
   }
 
+  const suggestedValues =
+    f.key === 'systemFamily' && p.wirelessFamilies?.length
+      ? p.wirelessFamilies.map((wf) => wf.label)
+      : f.suggestedValues;
+
   return html`
     <div class="field">
       <label for="spec-${f.key}">${f.label}</label>
@@ -115,7 +125,7 @@ export function renderSpecFieldControl(p: {
         class="input ${f.valueType === 'number' ? 'tabular' : ''}"
         type=${f.valueType === 'number' ? 'number' : 'text'}
         step="any"
-        list=${ifDefined(f.suggestedValues?.length ? `dl-spec-${f.key}` : undefined)}
+        list=${ifDefined(suggestedValues?.length ? `dl-spec-${f.key}` : undefined)}
         .value=${
           val === undefined || val === null ? '' : Array.isArray(val) ? val.join(', ') : String(val)
         }
@@ -136,9 +146,9 @@ export function renderSpecFieldControl(p: {
         }}
       />
       ${
-        f.suggestedValues?.length
+        suggestedValues?.length
           ? html`<datalist id="dl-spec-${f.key}">
-              ${f.suggestedValues.map((sv) => html`<option value=${sv}></option>`)}
+              ${suggestedValues.map((sv) => html`<option value=${sv}></option>`)}
             </datalist>`
           : ''
       }

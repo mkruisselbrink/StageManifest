@@ -243,6 +243,14 @@ export {
   type RfUnitEntry,
 } from './rf/rf-overview.js';
 export {
+  buildWirelessCompatibilityMap,
+  DEFAULT_WIRELESS_FAMILIES,
+  resolveWirelessFamilyGroupKey,
+  type WirelessCompatibilityGroup,
+  type WirelessCompatibilityMap,
+  type WirelessFamilyRecord,
+} from './rf/wireless-families.js';
+export {
   computeEventValuation,
   computeInventoryValuation,
   type CategoryValuationRow,

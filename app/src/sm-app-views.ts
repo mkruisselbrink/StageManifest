@@ -18,6 +18,7 @@ import './views/sm-event-detail-view.js';
 import './views/sm-events-view.js';
 import './views/sm-issues-view.js';
 import './views/sm-kits-view.js';
+import './views/sm-labels-view.js';
 import './views/sm-model-detail-view.js';
 import './views/sm-rf-view.js';
 import './views/sm-settings-view.js';
@@ -86,12 +87,12 @@ export function renderAppRouteView(
         .initialLocationId=${route.locationId ?? ''}
       ></sm-bulk-view>`;
     case 'containers':
-      return html`<sm-containers-view
-        .store=${store}
+      return html`<sm-containers-view .store=${store} .state=${state}></sm-containers-view>`;
+    case 'labels':
+      return html`<sm-labels-view
         .state=${state}
-        ?initialLabels=${Boolean(route.labels)}
         .initialLabelUnitIds=${route.unitIds ?? []}
-      ></sm-containers-view>`;
+      ></sm-labels-view>`;
     case 'kits':
       return html`<sm-kits-view .store=${store} .state=${state}></sm-kits-view>`;
     case 'events':

@@ -255,7 +255,9 @@ export class SmApp extends LitElement {
   private isNavActive(id: AppRoute['name']): boolean {
     if (this.route.name === id) return true;
     if (id === 'catalog' && this.route.name === 'model-detail') return true;
-    if (id === 'assets' && this.route.name === 'unit-detail') return true;
+    if (id === 'assets' && (this.route.name === 'unit-detail' || this.route.name === 'labels')) {
+      return true;
+    }
     if (id === 'events' && this.route.name === 'event-detail') return true;
     return false;
   }

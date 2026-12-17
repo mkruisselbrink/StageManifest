@@ -294,9 +294,7 @@ export class SmUnitDetailView extends LitElement {
             type="button"
             class="btn btn-sm"
             @click=${() =>
-              this.guardDiscard(() =>
-                navigateTo(`/containers?labels=1&units=${encodeURIComponent(unit.id)}`),
-              )}
+              this.guardDiscard(() => navigateTo(`/labels?units=${encodeURIComponent(unit.id)}`))}
           >
             Print Label
           </button>

@@ -66,6 +66,9 @@ describe('@stagemanifest/mcp', () => {
         if (urlStr.endsWith('/api/stand-types')) {
           return new Response(JSON.stringify({ standTypes: [] }), { status: 200 });
         }
+        if (urlStr.endsWith('/api/wireless-families')) {
+          return new Response(JSON.stringify({ wirelessFamilies: [] }), { status: 200 });
+        }
         if (urlStr.includes('/api/models?missingManual=true')) {
           return new Response(JSON.stringify({ models: [{ id: 'mod-1', name: 'SM58' }] }), {
             status: 200,
@@ -309,6 +312,7 @@ describe('@stagemanifest/mcp', () => {
         if (u.endsWith('/api/signal-types')) return json({ signalTypes: [] });
         if (u.endsWith('/api/connector-types')) return json({ connectorTypes: [] });
         if (u.endsWith('/api/stand-types')) return json({ standTypes: [] });
+        if (u.endsWith('/api/wireless-families')) return json({ wirelessFamilies: [] });
         if (u.includes('/api/units/u-1/proposal-attachments')) {
           return json({ proposalId: 'p-1', stagedAttachment: { id: 'sa-1', kind: 'receipt' } });
         }

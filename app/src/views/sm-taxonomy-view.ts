@@ -24,6 +24,7 @@ import {
 } from './sm-inventory-helpers.js';
 import './sm-taxonomy-interconnect.js';
 import './sm-taxonomy-modals.js';
+import { renderTaxonomySupplierRows } from './sm-taxonomy-wireless.js';
 import { renderTaxonomyLocationRows } from './sm-taxonomy-stands.js';
 import type { TaxonomyEditTarget } from './sm-taxonomy-modals.js';
 import { taxonomyViewCss } from './sm-taxonomy-view.css.js';
@@ -35,7 +36,8 @@ type TaxTab =
   | 'locations'
   | 'signal_types'
   | 'connector_types'
-  | 'stand_types';
+  | 'stand_types'
+  | 'wireless_families';
 
 const TAX_TABS = new Set<TaxTab>([
   'categories',
@@ -45,6 +47,7 @@ const TAX_TABS = new Set<TaxTab>([
   'signal_types',
   'connector_types',
   'stand_types',
+  'wireless_families',
 ]);
 
 /** Admin CRUD workspace for Categories, Manufacturers, Suppliers, Locations & Interconnects. */
@@ -190,6 +193,7 @@ export class SmTaxonomyView extends LitElement {
             ['signal_types', `Signal Types (${s.signalTypes.length})`],
             ['connector_types', `Connector Types (${s.connectorTypes.length})`],
             ['stand_types', `Stand Types (${s.standTypes.length})`],
+            ['wireless_families', `Wireless Families (${s.wirelessFamilies.length})`],
           ] as const
         ).map(
           ([id, label]) => html`
@@ -225,267 +229,255 @@ export class SmTaxonomyView extends LitElement {
                   ?isAdmin=${isAdmin}
                 ></sm-taxonomy-stands>
               `
-            : html`
-                ${
-                  isAdmin
-                    ? html`
-                        <form class="card inline-form" @submit=${this.handleCreate}>
-                          <div class="field" style="flex:1 1 200px">
-                            <label for="tax-name">
-                              New ${this.tab === 'categories' ? 'category' : this.tab.slice(0, -1)}
-                              name
-                            </label>
-                            <input
-                              id="tax-name"
-                              class="input"
-                              required
-                              .value=${this.draftName}
-                              @input=${(e: Event) =>
-                                (this.draftName = (e.target as HTMLInputElement).value)}
-                            />
-                          </div>
-                          ${
-                            this.tab === 'categories'
-                              ? html`
-                                  <div class="field">
-                                    <label for="tax-schema">Spec Schema</label>
-                                    <select
-                                      id="tax-schema"
-                                      class="select"
-                                      .value=${this.draftSchemaKey}
-                                      @change=${(e: Event) =>
-                                        (this.draftSchemaKey = (e.target as HTMLSelectElement)
-                                          .value as SpecSchemaKey | '')}
-                                    >
-                                      <option value="">None</option>
-                                      ${schemaKeys.map(
-                                        (k) =>
-                                          html`<option value=${k}>
-                                            ${CATEGORY_SPEC_SCHEMAS[k].label}
-                                          </option>`,
-                                      )}
-                                    </select>
-                                  </div>
-                                  <div class="field">
-                                    <label for="tax-track">Default Mode</label>
-                                    <select
-                                      id="tax-track"
-                                      class="select"
-                                      .value=${this.draftTracking}
-                                      @change=${(e: Event) =>
-                                        (this.draftTracking = (e.target as HTMLSelectElement)
-                                          .value as TrackingMode)}
-                                    >
-                                      <option value="serialized">Serialized</option>
-                                      <option value="bulk">Bulk</option>
-                                      <option value="consumable">Consumable</option>
-                                    </select>
-                                  </div>
-                                `
-                              : this.tab === 'manufacturers' || this.tab === 'suppliers'
+            : this.tab === 'wireless_families'
+              ? html`
+                  <sm-taxonomy-wireless
+                    .store=${this.store}
+                    .state=${s}
+                    ?isAdmin=${isAdmin}
+                  ></sm-taxonomy-wireless>
+                `
+              : html`
+                  ${
+                    isAdmin
+                      ? html`
+                          <form class="card inline-form" @submit=${this.handleCreate}>
+                            <div class="field" style="flex:1 1 200px">
+                              <label for="tax-name">
+                                New
+                                ${this.tab === 'categories' ? 'category' : this.tab.slice(0, -1)}
+                                name
+                              </label>
+                              <input
+                                id="tax-name"
+                                class="input"
+                                required
+                                .value=${this.draftName}
+                                @input=${(e: Event) =>
+                                  (this.draftName = (e.target as HTMLInputElement).value)}
+                              />
+                            </div>
+                            ${
+                              this.tab === 'categories'
                                 ? html`
-                                    <div class="field" style="flex:1 1 180px">
-                                      <label for="tax-url">Website URL</label>
-                                      <input
-                                        id="tax-url"
-                                        class="input"
-                                        placeholder="https://..."
-                                        .value=${this.draftUrl}
-                                        @input=${(e: Event) =>
-                                          (this.draftUrl = (e.target as HTMLInputElement).value)}
-                                      />
+                                    <div class="field">
+                                      <label for="tax-schema">Spec Schema</label>
+                                      <select
+                                        id="tax-schema"
+                                        class="select"
+                                        .value=${this.draftSchemaKey}
+                                        @change=${(e: Event) =>
+                                          (this.draftSchemaKey = (e.target as HTMLSelectElement)
+                                            .value as SpecSchemaKey | '')}
+                                      >
+                                        <option value="">None</option>
+                                        ${schemaKeys.map(
+                                          (k) =>
+                                            html`<option value=${k}>
+                                              ${CATEGORY_SPEC_SCHEMAS[k].label}
+                                            </option>`,
+                                        )}
+                                      </select>
+                                    </div>
+                                    <div class="field">
+                                      <label for="tax-track">Default Mode</label>
+                                      <select
+                                        id="tax-track"
+                                        class="select"
+                                        .value=${this.draftTracking}
+                                        @change=${(e: Event) =>
+                                          (this.draftTracking = (e.target as HTMLSelectElement)
+                                            .value as TrackingMode)}
+                                      >
+                                        <option value="serialized">Serialized</option>
+                                        <option value="bulk">Bulk</option>
+                                        <option value="consumable">Consumable</option>
+                                      </select>
                                     </div>
                                   `
-                                : html`
-                                    <div style="flex:1 1 200px">
-                                      <sm-location-picker
-                                        label="Parent Location (optional)"
-                                        .locations=${s.locations}
-                                        .value=${this.draftParentLocationId}
-                                        empty-label="— Top-level —"
-                                        @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
-                                          this.draftParentLocationId = e.detail.value ?? '';
-                                        }}
-                                      ></sm-location-picker>
-                                    </div>
-                                    <div class="field" style="flex:1 1 180px">
-                                      <label for="tax-notes">Notes</label>
-                                      <input
-                                        id="tax-notes"
-                                        class="input"
-                                        placeholder="Optional description…"
-                                        .value=${this.draftNotes}
-                                        @input=${(e: Event) =>
-                                          (this.draftNotes = (e.target as HTMLInputElement).value)}
-                                      />
-                                    </div>
-                                  `
-                          }
-                          <button type="submit" class="btn btn-primary">+ Add</button>
-                        </form>
-                      `
-                    : ''
-                }
-                ${renderTaxonomyFilterBar({
-                  isCategories: this.tab === 'categories',
-                  searchQuery: this.searchQuery,
-                  onSearch: (v) => (this.searchQuery = v),
-                })}
+                                : this.tab === 'manufacturers' || this.tab === 'suppliers'
+                                  ? html`
+                                      <div class="field" style="flex:1 1 180px">
+                                        <label for="tax-url">Website URL</label>
+                                        <input
+                                          id="tax-url"
+                                          class="input"
+                                          placeholder="https://..."
+                                          .value=${this.draftUrl}
+                                          @input=${(e: Event) =>
+                                            (this.draftUrl = (e.target as HTMLInputElement).value)}
+                                        />
+                                      </div>
+                                    `
+                                  : html`
+                                      <div style="flex:1 1 200px">
+                                        <sm-location-picker
+                                          label="Parent Location (optional)"
+                                          .locations=${s.locations}
+                                          .value=${this.draftParentLocationId}
+                                          empty-label="— Top-level —"
+                                          @sm-change=${(
+                                            e: CustomEvent<{ value: string | null }>,
+                                          ) => {
+                                            this.draftParentLocationId = e.detail.value ?? '';
+                                          }}
+                                        ></sm-location-picker>
+                                      </div>
+                                      <div class="field" style="flex:1 1 180px">
+                                        <label for="tax-notes">Notes</label>
+                                        <input
+                                          id="tax-notes"
+                                          class="input"
+                                          placeholder="Optional description…"
+                                          .value=${this.draftNotes}
+                                          @input=${(e: Event) =>
+                                            (this.draftNotes = (
+                                              e.target as HTMLInputElement
+                                            ).value)}
+                                        />
+                                      </div>
+                                    `
+                            }
+                            <button type="submit" class="btn btn-primary">+ Add</button>
+                          </form>
+                        `
+                      : ''
+                  }
+                  ${renderTaxonomyFilterBar({
+                    isCategories: this.tab === 'categories',
+                    searchQuery: this.searchQuery,
+                    onSearch: (v) => (this.searchQuery = v),
+                  })}
 
-                <div class="table-wrap" tabindex="0">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th scope="col">Name</th>
-                        <th scope="col">Details</th>
-                        <th scope="col">Usage</th>
-                        ${isAdmin ? html`<th scope="col">Actions</th>` : ''}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      ${
-                        this.tab === 'categories'
-                          ? s.categories
-                              .filter((c) =>
-                                c.name
-                                  .toLowerCase()
-                                  .includes(this.searchQuery.trim().toLowerCase()),
-                              )
-                              .map((c) => {
-                                const count = s.allModels.filter(
-                                  (m) => m.categoryId === c.id,
-                                ).length;
-                                return html`
-                                  <tr>
-                                    <td>
-                                      ${renderTaxonomyRowLink(
-                                        `/catalog?category=${encodeURIComponent(c.id)}`,
-                                        c.name,
-                                        `View models in ${c.name}`,
-                                      )}
-                                    </td>
-                                    <td>
-                                      ${
-                                        c.specSchemaKey
-                                          ? html`<span class="badge">
-                                              ${CATEGORY_SPEC_SCHEMAS[c.specSchemaKey].label}
-                                            </span> `
-                                          : ''
-                                      }
-                                      <span class="badge">
-                                        ${formatTrackingMode(c.defaultTrackingMode)}
-                                      </span>
-                                      ${
-                                        c.defaultPorts.items.length > 0
-                                          ? html` <span class="badge">
-                                              ${c.defaultPorts.items.length} default
-                                              ${c.defaultPorts.items.length === 1 ? 'port' : 'ports'}
-                                            </span>`
-                                          : ''
-                                      }
-                                    </td>
-                                    <td class="tabular">
-                                      ${count} ${count === 1 ? 'model' : 'models'}
-                                    </td>
-                                    ${this.renderRowActions(
-                                      isAdmin,
-                                      () => (this.editTarget = { kind: 'category', item: c }),
-                                      () => (this.confirmDeleteEntry = { id: c.id, name: c.name }),
-                                      count > 0,
-                                    )}
-                                  </tr>
-                                `;
-                              })
-                          : this.tab === 'manufacturers'
-                            ? s.manufacturers
-                                .filter((m) =>
-                                  m.name
+                  <div class="table-wrap" tabindex="0">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th scope="col">Name</th>
+                          <th scope="col">Details</th>
+                          <th scope="col">Usage</th>
+                          ${isAdmin ? html`<th scope="col">Actions</th>` : ''}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        ${
+                          this.tab === 'categories'
+                            ? s.categories
+                                .filter((c) =>
+                                  c.name
                                     .toLowerCase()
                                     .includes(this.searchQuery.trim().toLowerCase()),
                                 )
-                                .map((m) => {
+                                .map((c) => {
                                   const count = s.allModels.filter(
-                                    (x) => x.manufacturerId === m.id,
+                                    (m) => m.categoryId === c.id,
                                   ).length;
                                   return html`
                                     <tr>
                                       <td>
                                         ${renderTaxonomyRowLink(
-                                          `/catalog?manufacturer=${encodeURIComponent(m.id)}`,
-                                          m.name,
-                                          `View models by ${m.name}`,
+                                          `/catalog?category=${encodeURIComponent(c.id)}`,
+                                          c.name,
+                                          `View models in ${c.name}`,
                                         )}
                                       </td>
-                                      <td>${renderExternalUrl(m.url, m.url ?? '—')}</td>
+                                      <td>
+                                        ${
+                                          c.specSchemaKey
+                                            ? html`<span class="badge">
+                                                ${CATEGORY_SPEC_SCHEMAS[c.specSchemaKey].label}
+                                              </span> `
+                                            : ''
+                                        }
+                                        <span class="badge">
+                                          ${formatTrackingMode(c.defaultTrackingMode)}
+                                        </span>
+                                        ${
+                                          c.defaultPorts.items.length > 0
+                                            ? html` <span class="badge">
+                                                ${c.defaultPorts.items.length} default
+                                                ${c.defaultPorts.items.length === 1 ? 'port' : 'ports'}
+                                              </span>`
+                                            : ''
+                                        }
+                                      </td>
                                       <td class="tabular">
                                         ${count} ${count === 1 ? 'model' : 'models'}
                                       </td>
                                       ${this.renderRowActions(
                                         isAdmin,
-                                        () => (this.editTarget = { kind: 'manufacturer', item: m }),
+                                        () => (this.editTarget = { kind: 'category', item: c }),
                                         () =>
-                                          (this.confirmDeleteEntry = { id: m.id, name: m.name }),
+                                          (this.confirmDeleteEntry = { id: c.id, name: c.name }),
                                         count > 0,
                                       )}
                                     </tr>
                                   `;
                                 })
-                            : this.tab === 'suppliers'
-                              ? s.suppliers
-                                  .filter((sup) =>
-                                    sup.name
+                            : this.tab === 'manufacturers'
+                              ? s.manufacturers
+                                  .filter((m) =>
+                                    m.name
                                       .toLowerCase()
                                       .includes(this.searchQuery.trim().toLowerCase()),
                                   )
-                                  .map((sup) => {
-                                    const count = s.units.filter(
-                                      (u) => u.supplierId === sup.id,
+                                  .map((m) => {
+                                    const count = s.allModels.filter(
+                                      (x) => x.manufacturerId === m.id,
                                     ).length;
                                     return html`
                                       <tr>
                                         <td>
                                           ${renderTaxonomyRowLink(
-                                            `/assets?supplier=${encodeURIComponent(sup.id)}`,
-                                            sup.name,
-                                            `View units from ${sup.name}`,
+                                            `/catalog?manufacturer=${encodeURIComponent(m.id)}`,
+                                            m.name,
+                                            `View models by ${m.name}`,
                                           )}
                                         </td>
-                                        <td>
-                                          ${renderExternalUrl(sup.url, sup.url ?? (sup.contactInfo || '—'))}
-                                        </td>
+                                        <td>${renderExternalUrl(m.url, m.url ?? '—')}</td>
                                         <td class="tabular">
-                                          ${count} ${count === 1 ? 'unit' : 'units'}
+                                          ${count} ${count === 1 ? 'model' : 'models'}
                                         </td>
                                         ${this.renderRowActions(
                                           isAdmin,
-                                          () => (this.editTarget = { kind: 'supplier', item: sup }),
                                           () =>
-                                            (this.confirmDeleteEntry = {
-                                              id: sup.id,
-                                              name: sup.name,
-                                            }),
+                                            (this.editTarget = { kind: 'manufacturer', item: m }),
+                                          () =>
+                                            (this.confirmDeleteEntry = { id: m.id, name: m.name }),
                                           count > 0,
                                         )}
                                       </tr>
                                     `;
                                   })
-                              : renderTaxonomyLocationRows({
-                                  state: s,
-                                  searchQuery: this.searchQuery,
-                                  isAdmin,
-                                  onEdit: (loc) =>
-                                    (this.editTarget = { kind: 'location', item: loc }),
-                                  onMergeDelete: (loc) => (this.mergeDeleteLocation = loc),
-                                  onDelete: (loc) =>
-                                    (this.confirmDeleteEntry = { id: loc.id, name: loc.name }),
-                                  renderActions: (a, e, d, dis, lbl) =>
-                                    this.renderRowActions(a, e, d, dis, lbl),
-                                })
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              `
+                              : this.tab === 'suppliers'
+                                ? renderTaxonomySupplierRows({
+                                    state: s,
+                                    searchQuery: this.searchQuery,
+                                    isAdmin,
+                                    onEdit: (sup) =>
+                                      (this.editTarget = { kind: 'supplier', item: sup }),
+                                    onDelete: (sup) =>
+                                      (this.confirmDeleteEntry = { id: sup.id, name: sup.name }),
+                                    renderActions: (a, e, d, dis) =>
+                                      this.renderRowActions(a, e, d, dis),
+                                  })
+                                : renderTaxonomyLocationRows({
+                                    state: s,
+                                    searchQuery: this.searchQuery,
+                                    isAdmin,
+                                    onEdit: (loc) =>
+                                      (this.editTarget = { kind: 'location', item: loc }),
+                                    onMergeDelete: (loc) => (this.mergeDeleteLocation = loc),
+                                    onDelete: (loc) =>
+                                      (this.confirmDeleteEntry = { id: loc.id, name: loc.name }),
+                                    renderActions: (a, e, d, dis, lbl) =>
+                                      this.renderRowActions(a, e, d, dis, lbl),
+                                  })
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                `
       }
 
       <sm-taxonomy-modals

@@ -195,8 +195,8 @@ try {
   await page.getByText('Current Location', { exact: true }).waitFor();
   await page.screenshot({ path: path.join(outDir, 'unit-detail.png') });
 
-  await page.getByRole('button', { name: 'Containers & Labels' }).click();
-  await page.getByRole('heading', { name: 'Containers, Racks & Labels' }).waitFor();
+  await page.getByRole('button', { name: /^Containers/ }).click();
+  await page.getByRole('heading', { name: 'Containers & Racks' }).waitFor();
   await page.screenshot({ path: path.join(outDir, 'containers.png') });
 
   await page.getByRole('button', { name: /Events/ }).click();

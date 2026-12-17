@@ -34,6 +34,7 @@ import { registerModelMergeRoutes } from './routes/model-merge-routes.js';
 import { registerShareLinkRoutes } from './routes/share-link-routes.js';
 import { registerStockKitIssueRoutes } from './routes/stock-kit-issue-routes.js';
 import { registerTaxonomyRoutes } from './routes/taxonomy-routes.js';
+import { registerWirelessFamiliesRoutes } from './routes/wireless-families-routes.js';
 
 const SPA_CSP =
   "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'";
@@ -52,6 +53,7 @@ function registerApiRoutes(app: AppHono, rateLimiter: LoginRateLimiter): void {
   registerAuthRoutes(app, rateLimiter);
   registerTaxonomyRoutes(app);
   registerInterconnectRoutes(app);
+  registerWirelessFamiliesRoutes(app);
   registerCatalogRoutes(app);
   registerModelMergeRoutes(app);
   registerStockKitIssueRoutes(app);

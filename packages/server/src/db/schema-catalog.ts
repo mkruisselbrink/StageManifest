@@ -205,6 +205,23 @@ export const standTypes = sqliteTable(
   ],
 );
 
+/** User-extensible wireless system families registry with bidirectional cross-compatibility links. */
+export const wirelessFamilies = sqliteTable(
+  'wireless_families',
+  {
+    id: text('id').primaryKey(),
+    label: text('label').notNull(),
+    compatibleWith: text('compatible_with_json', { mode: 'json' })
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    notes: text('notes').notNull().default(''),
+    sortOrder: integer('sort_order').notNull().default(0),
+    isBuiltin: integer('is_builtin', { mode: 'boolean' }).notNull().default(false),
+  },
+  () => [check('chk_wireless_families_builtin', sql`is_builtin IN (0, 1)`)],
+);
+
 /** Content-addressed file attachments linked to models, units, events, or imports. */
 export const attachments = sqliteTable(
   'attachments',

@@ -24,7 +24,7 @@ Start the server (`DATA_DIR=./data npm run server`) and sign in at `http://127.0
 ## Step 2: Organize Containers & Kits
 
 1. Open **Catalog (Models)** and verify your speakers, mixers, racks, and bulk cable pools.
-2. Open **Containers & Labels** to confirm mounted rack units and attached speaker bags roll up into their parent containers.
+2. Open **Containers** to confirm mounted rack units and attached speaker bags roll up into their parent containers.
 3. Open **Kits → + New Kit** and create a reusable _Acoustic Duo PA_ kit with your main tops, stands, and XLR cables.
 
 ## Step 3: Plan a Gig & Check Readiness

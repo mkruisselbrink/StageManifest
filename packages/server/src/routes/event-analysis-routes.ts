@@ -29,6 +29,7 @@ import {
   eventUnitAssignments,
   locations,
   signalTypes,
+  wirelessFamilies,
 } from '../db/schema.js';
 import { requireAuthMiddleware } from '../http/auth-context.js';
 import { loadCatalogGraph } from '../http/mappers.js';
@@ -105,6 +106,7 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
       ...stagePlotData.verification.supersededShortfalls,
     ]);
 
+    const allFamilies = db.orm.select().from(wirelessFamilies).all();
     const report = solveEventReadiness({
       event,
       eventItems: items,
@@ -116,6 +118,7 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
       bulkStock: graph.bulkStock,
       supersededRequirementKinds: supersededKinds.size > 0 ? supersededKinds : undefined,
       supersededShortfalls: supersededShortfalls.size > 0 ? supersededShortfalls : undefined,
+      wirelessFamilies: allFamilies,
     });
     const patchSummary = patchSheet
       ? {

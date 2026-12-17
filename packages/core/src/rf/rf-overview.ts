@@ -17,6 +17,22 @@ import type {
   StageEvent,
 } from '../types/events.js';
 import type { WirelessType } from '../types/specs.js';
+import {
+  buildWirelessCompatibilityMap,
+  resolveWirelessFamilyGroupKey,
+  type WirelessFamilyRecord,
+} from './wireless-families.js';
+
+const WIRELESS_ROLE_ORDER: Readonly<Record<WirelessType, number>> = {
+  'mic-rx': 0,
+  'mic-tx': 1,
+  'iem-tx': 2,
+  'iem-rx': 3,
+  distro: 4,
+  antenna: 5,
+  capsule: 6,
+  other: 7,
+};
 
 /** Single wireless unit entry inside an RF band group. */
 export interface RfUnitEntry {
@@ -32,9 +48,11 @@ export interface RfUnitEntry {
   readonly assignedEvents: readonly Pick<StageEvent, 'id' | 'name' | 'startAt' | 'status'>[];
 }
 
-/** Aggregated wireless inventory group for one `(systemFamily, band)` pair. */
+/** Aggregated wireless inventory group for one `(compatibilityGroup, band)` pair. */
 export interface RfBandGroup {
   readonly systemFamily: string;
+  /** Distinct normalized constituent family IDs represented by units in this group. */
+  readonly systemFamilies: readonly string[];
   readonly band: string;
   readonly rfMinMhz: number | null;
   readonly rfMaxMhz: number | null;
@@ -120,6 +138,8 @@ export interface BuildRfOverviewInput {
   readonly assignments: readonly EventUnitAssignment[];
   readonly eventItems?: readonly EventItem[];
   readonly containerOverrides?: readonly EventContainerOverride[];
+  /** Optional wireless family taxonomy records for combining cross-compatible families (e.g. EW-D + EW-DX). */
+  readonly wirelessFamilies?: readonly WirelessFamilyRecord[];
 }
 
 /**
@@ -128,6 +148,10 @@ export interface BuildRfOverviewInput {
 export function buildRfOverview(input: BuildRfOverviewInput): RfBandGroup[] {
   const modelsById = new Map<string, ItemModel>(input.models.map((m) => [m.id, m]));
   const eventsById = new Map<string, StageEvent>(input.events.map((e) => [e.id, e]));
+  const compatMap =
+    input.wirelessFamilies && input.wirelessFamilies.length > 0
+      ? buildWirelessCompatibilityMap(input.wirelessFamilies)
+      : undefined;
 
   const activeEventsByUnit = new Map<
     string,
@@ -167,6 +191,7 @@ export function buildRfOverview(input: BuildRfOverviewInput): RfBandGroup[] {
     string,
     {
       systemFamily: string;
+      systemFamilies: Set<string>;
       band: string;
       rfMinMhz: number | null;
       rfMaxMhz: number | null;
@@ -193,15 +218,17 @@ export function buildRfOverview(input: BuildRfOverviewInput): RfBandGroup[] {
     if (!isWireless) continue;
 
     const wirelessType: WirelessType = specs.wirelessType ?? 'other';
-    const systemFamily = normalizeSystemFamily(specs.systemFamily);
+    const unitFamily = normalizeSystemFamily(specs.systemFamily);
+    const groupFamilyKey = resolveWirelessFamilyGroupKey(specs.systemFamily, compatMap);
     const band = normalizeBand(specs.band) ?? 'UNSPECIFIED';
     const rfChannelCount = Math.max(1, specs.rfChannelCount ?? 1);
-    const key = `${systemFamily}::${band}`;
+    const key = `${groupFamilyKey}::${band}`;
 
     let group = groupMap.get(key);
     if (!group) {
       group = {
-        systemFamily,
+        systemFamily: groupFamilyKey,
+        systemFamilies: new Set<string>(),
         band,
         rfMinMhz: null,
         rfMaxMhz: null,
@@ -215,6 +242,7 @@ export function buildRfOverview(input: BuildRfOverviewInput): RfBandGroup[] {
       };
       groupMap.set(key, group);
     }
+    group.systemFamilies.add(unitFamily);
 
     const rfMinMhz = typeof specs.rfMinMhz === 'number' ? specs.rfMinMhz : null;
     const rfMaxMhz = typeof specs.rfMaxMhz === 'number' ? specs.rfMaxMhz : null;
@@ -255,7 +283,7 @@ export function buildRfOverview(input: BuildRfOverviewInput): RfBandGroup[] {
       unit,
       model,
       wirelessType,
-      systemFamily,
+      systemFamily: unitFamily,
       band,
       rfMinMhz,
       rfMaxMhz,
@@ -268,6 +296,7 @@ export function buildRfOverview(input: BuildRfOverviewInput): RfBandGroup[] {
   return Array.from(groupMap.values())
     .map((g) => ({
       systemFamily: g.systemFamily,
+      systemFamilies: Array.from(g.systemFamilies).sort((a, b) => a.localeCompare(b)),
       band: g.band,
       rfMinMhz: g.rfMinMhz,
       rfMaxMhz: g.rfMaxMhz,
@@ -277,7 +306,22 @@ export function buildRfOverview(input: BuildRfOverviewInput): RfBandGroup[] {
       iemTxChannels: g.iemTxChannels,
       iemRxCount: g.iemRxCount,
       accessoryCount: g.accessoryCount,
-      units: g.units.sort((a, b) => a.unit.assetTag.localeCompare(b.unit.assetTag)),
+      units: g.units.sort(
+        (a, b) =>
+          WIRELESS_ROLE_ORDER[a.wirelessType] - WIRELESS_ROLE_ORDER[b.wirelessType] ||
+          a.model.name.localeCompare(b.model.name) ||
+          a.unit.assetTag.localeCompare(b.unit.assetTag),
+      ),
     }))
-    .sort((a, b) => a.band.localeCompare(b.band) || a.systemFamily.localeCompare(b.systemFamily));
+    .sort((a, b) => {
+      const aUnspec = a.band === 'UNSPECIFIED' ? 1 : 0;
+      const bUnspec = b.band === 'UNSPECIFIED' ? 1 : 0;
+      if (aUnspec !== bUnspec) return aUnspec - bUnspec;
+      const famCmp = a.systemFamily.localeCompare(b.systemFamily);
+      if (famCmp !== 0) return famCmp;
+      const aMin = a.rfMinMhz ?? Number.POSITIVE_INFINITY;
+      const bMin = b.rfMinMhz ?? Number.POSITIVE_INFINITY;
+      if (aMin !== bMin) return aMin - bMin;
+      return a.band.localeCompare(b.band);
+    });
 }

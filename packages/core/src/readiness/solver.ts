@@ -8,6 +8,10 @@
 
 import { expandPlannedEventContainers } from '../containers/expand-event.js';
 import { deriveInterconnectCapabilities } from '../interconnect/readiness.js';
+import {
+  buildWirelessCompatibilityMap,
+  type WirelessFamilyRecord,
+} from '../rf/wireless-families.js';
 import { getEffectiveUnitSpecs } from '../specs/effective-specs.js';
 import type { AssetUnit, BulkStock, ItemModel } from '../types/catalog.js';
 import type {
@@ -79,6 +83,8 @@ export interface SolveEventReadinessInput {
   readonly supersededRequirementKinds?: ReadonlySet<string>;
   /** Cable requirement kinds (or raw signal types for non-legacy signals) with missing/too-short Patch List runs. */
   readonly supersededShortfalls?: ReadonlySet<string>;
+  /** Optional wireless family taxonomy records for cross-compatible family matching (e.g. EW-D + EW-DX). */
+  readonly wirelessFamilies?: readonly WirelessFamilyRecord[];
 }
 
 interface EffectiveGearEntry {
@@ -190,6 +196,11 @@ export function solveEventReadiness(input: SolveEventReadinessInput): EventReadi
 
   // Build remaining internal provision budgets per packed container unit (R4).
   const internalBudgetByContainer = new Map<string, Map<string, number>>();
+  const compatMap =
+    input.wirelessFamilies && input.wirelessFamilies.length > 0
+      ? buildWirelessCompatibilityMap(input.wirelessFamilies)
+      : undefined;
+
   for (const entry of gear) {
     if (!entry.unit || entry.model.providesInternally.items.length === 0) continue;
     const budget = new Map<string, number>();
@@ -284,10 +295,10 @@ export function solveEventReadiness(input: SolveEventReadinessInput): EventReadi
 
     // 4. Derived role- & family-aware wireless mic/IEM pairing
     if (specs.wirelessType === 'mic-tx') {
-      const kind = wirelessMicRxKind(specs.systemFamily, specs.band);
+      const kind = wirelessMicRxKind(specs.systemFamily, specs.band, compatMap);
       if (kind) addDemand(kind, entry.quantity, false, null);
     } else if (specs.wirelessType === 'mic-rx') {
-      const kind = wirelessMicRxKind(specs.systemFamily, specs.band);
+      const kind = wirelessMicRxKind(specs.systemFamily, specs.band, compatMap);
       if (kind) {
         const ch = Math.max(1, specs.rfChannelCount ?? 1);
         supplies.push({
@@ -297,10 +308,10 @@ export function solveEventReadiness(input: SolveEventReadinessInput): EventReadi
         });
       }
     } else if (specs.wirelessType === 'iem-rx') {
-      const kind = wirelessIemTxKind(specs.systemFamily, specs.band);
+      const kind = wirelessIemTxKind(specs.systemFamily, specs.band, compatMap);
       if (kind) addDemand(kind, entry.quantity, false, null);
     } else if (specs.wirelessType === 'iem-tx') {
-      const kind = wirelessIemTxKind(specs.systemFamily, specs.band);
+      const kind = wirelessIemTxKind(specs.systemFamily, specs.band, compatMap);
       if (kind) {
         const ch = Math.max(1, specs.rfChannelCount ?? 1);
         supplies.push({
@@ -378,12 +389,12 @@ export function solveEventReadiness(input: SolveEventReadinessInput): EventReadi
         // Also match wireless receivers/IEM transmitters by model specs
         if (
           model.specs.wirelessType === 'mic-rx' &&
-          wirelessMicRxKind(model.specs.systemFamily, model.specs.band) === dn.kind
+          wirelessMicRxKind(model.specs.systemFamily, model.specs.band, compatMap) === dn.kind
         ) {
           capacityPerUnit = Math.max(1, model.specs.rfChannelCount ?? 1);
         } else if (
           model.specs.wirelessType === 'iem-tx' &&
-          wirelessIemTxKind(model.specs.systemFamily, model.specs.band) === dn.kind
+          wirelessIemTxKind(model.specs.systemFamily, model.specs.band, compatMap) === dn.kind
         ) {
           capacityPerUnit = Math.max(1, model.specs.rfChannelCount ?? 1);
         }

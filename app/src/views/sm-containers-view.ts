@@ -3,8 +3,7 @@
 
 /**
  * Containers & Racks hierarchy view (`<sm-containers-view>`) with clickable unit
- * links, accurate child rollups, expandable bulk pool rows, quick unit move/unmount,
- * and configurable Code128 SVG Label Sheet (`<sm-label-sheet-panel>`).
+ * links, accurate child rollups, expandable bulk pool rows, and quick unit move/unmount.
  */
 
 import {
@@ -23,7 +22,6 @@ import { formatMountKind, formatUnitStatus, unitStatusBadgeClass } from '../form
 import { formatLocationPath } from '../location-helpers.js';
 import { navigateTo } from '../router.js';
 import { renderContainerAddGearModal } from './sm-inventory-helpers.js';
-import './sm-label-sheet-panel.js';
 
 const viewCss = css`
   .tree-node {
@@ -59,16 +57,13 @@ const viewCss = css`
   }
 `;
 
-/** Containers & Racks tree plus configurable printable 1D Code128 asset label sheet. */
+/** Containers & Racks hierarchy view (`<sm-containers-view>`). */
 export class SmContainersView extends LitElement {
   public static override styles = [baseControlStyles, viewCss];
 
   public static override properties = {
     store: { attribute: false },
     state: { attribute: false },
-    initialLabels: { type: Boolean },
-    initialLabelUnitIds: { attribute: false },
-    showLabelSheet: { state: true },
     expandedBulkIds: { state: true },
     searchQuery: { state: true },
     movingUnit: { state: true },
@@ -83,10 +78,7 @@ export class SmContainersView extends LitElement {
 
   public store!: AppStateStore;
   public state!: AppStateSnapshot;
-  public initialLabels = false;
-  public initialLabelUnitIds: readonly string[] = [];
 
-  private showLabelSheet = false;
   private expandedBulkIds = new Set<string>();
   private searchQuery = '';
   private movingUnit: AssetUnit | null = null;
@@ -97,12 +89,6 @@ export class SmContainersView extends LitElement {
   private addGearTarget: AssetUnit | null = null;
   private addGearUnitId = '';
   private addGearMountKind: MountKind = 'stored';
-
-  protected override willUpdate(changed: Map<string, unknown>): void {
-    if (changed.has('initialLabels')) {
-      this.showLabelSheet = this.initialLabels;
-    }
-  }
 
   private get isAdmin(): boolean {
     return this.state.user?.role === 'admin' && !this.state.offlineMode;
@@ -365,71 +351,43 @@ export class SmContainersView extends LitElement {
         style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;margin-bottom:1rem;flex-wrap:wrap"
       >
         <div>
-          <h1 style="margin:0;font-size:1.35rem">Containers, Racks &amp; Labels</h1>
+          <h1 style="margin:0;font-size:1.35rem">Containers &amp; Racks</h1>
           <span style="color:var(--sm-text-muted);font-size:0.86rem" class="tabular">
             ${visibleRoots.length} of ${containerRoots.length} top-level containers / assemblies
           </span>
         </div>
         <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center">
+          <input
+            type="search"
+            class="input"
+            style="width:240px;flex:0 1 240px;min-height:30px;padding:0.25rem 0.6rem"
+            aria-label="Search containers and contents"
+            placeholder="Search rack, case, or gear…"
+            .value=${this.searchQuery}
+            @input=${(e: Event) => (this.searchQuery = (e.target as HTMLInputElement).value)}
+          />
           ${
-            !this.showLabelSheet
-              ? html`
-                  <input
-                    type="search"
-                    class="input"
-                    style="width:240px;flex:0 1 240px;min-height:30px;padding:0.25rem 0.6rem"
-                    aria-label="Search containers and contents"
-                    placeholder="Search rack, case, or gear…"
-                    .value=${this.searchQuery}
-                    @input=${(e: Event) => (this.searchQuery = (e.target as HTMLInputElement).value)}
-                  />
-                  ${
-                    allBulkUnitIds.length > 0
-                      ? html`<button
-                          type="button"
-                          class="btn btn-sm"
-                          @click=${() => {
-                            this.expandedBulkIds = allExpanded
-                              ? new Set()
-                              : new Set(allBulkUnitIds);
-                          }}
-                        >
-                          ${allExpanded ? 'Collapse Bulk' : 'Expand All Bulk'}
-                        </button>`
-                      : ''
-                  }
-                `
+            allBulkUnitIds.length > 0
+              ? html`<button
+                  type="button"
+                  class="btn btn-sm"
+                  @click=${() => {
+                    this.expandedBulkIds = allExpanded ? new Set() : new Set(allBulkUnitIds);
+                  }}
+                >
+                  ${allExpanded ? 'Collapse Bulk' : 'Expand All Bulk'}
+                </button>`
               : ''
           }
-          <button
-            type="button"
-            class="btn btn-sm"
-            @click=${() => {
-              this.showLabelSheet = !this.showLabelSheet;
-            }}
-          >
-            ${this.showLabelSheet ? '← Back to Container Tree' : 'Printable Code128 Labels'}
-          </button>
         </div>
       </div>
 
       ${
-        this.showLabelSheet
-          ? html`
-              <sm-label-sheet-panel
-                .state=${s}
-                .initialSelectedUnitIds=${this.initialLabelUnitIds}
-              ></sm-label-sheet-panel>
-            `
-          : html`
-              ${
-                visibleRoots.length === 0
-                  ? html`<div class="card" style="color:var(--sm-text-muted)">
-                      ${q ? 'No containers match your search.' : 'No containers or mounted assemblies yet.'}
-                    </div>`
-                  : visibleRoots.map((n) => this.renderNode(n, true))
-              }
-            `
+        visibleRoots.length === 0
+          ? html`<div class="card" style="color:var(--sm-text-muted)">
+              ${q ? 'No containers match your search.' : 'No containers or mounted assemblies yet.'}
+            </div>`
+          : visibleRoots.map((n) => this.renderNode(n, true))
       }
       ${renderContainerAddGearModal({
         target: this.addGearTarget,
