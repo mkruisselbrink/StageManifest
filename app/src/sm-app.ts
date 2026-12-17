@@ -47,6 +47,7 @@ export class SmApp extends LitElement {
     mobileSearchOpen: { state: true },
     helpModalOpen: { state: true },
     applySwUpdate: { state: true },
+    updateBannerDismissed: { state: true },
   };
 
   public store!: AppStateStore;
@@ -62,6 +63,7 @@ export class SmApp extends LitElement {
   private helpModalOpen = false;
   private drawerPointerDownOnBackdrop = false;
   private applySwUpdate: (() => void) | null = null;
+  private updateBannerDismissed = false;
   private unsub: (() => void) | null = null;
   private unsubSwUpdate: (() => void) | null = null;
 
@@ -90,6 +92,7 @@ export class SmApp extends LitElement {
     window.addEventListener('keydown', this.onKeydown);
     this.unsubSwUpdate = observeServiceWorkerUpdate((apply) => {
       this.applySwUpdate = apply;
+      this.updateBannerDismissed = false;
     });
     const savedTheme = readStorageJson<ThemeMode>('sm-theme') ?? 'system';
     this.applyTheme(savedTheme);
@@ -335,15 +338,34 @@ export class SmApp extends LitElement {
               synced-at=${s.lastSyncedAt ? formatDateTime(s.lastSyncedAt, s.instanceTimezone) : ''}
             ></sm-offline-banner>
             ${
-              this.applySwUpdate
+              this.applySwUpdate && !this.updateBannerDismissed
                 ? html`<sbus-status-banner
-                    visible
+                    .open=${true}
                     tone="info"
-                    badge="UPDATE"
                     message="A newer version of StageManifest is ready."
-                    action-label="Reload"
-                    @sbus-action=${() => this.applySwUpdate?.()}
-                  ></sbus-status-banner>`
+                  >
+                    <button
+                      slot="actions"
+                      type="button"
+                      class="btn btn-sm btn-primary"
+                      data-testid="btn-sw-reload"
+                      @click=${() => this.applySwUpdate?.()}
+                    >
+                      Reload to update
+                    </button>
+                    <button
+                      slot="actions"
+                      type="button"
+                      class="btn btn-sm"
+                      data-testid="btn-sw-dismiss"
+                      aria-label="Dismiss update banner"
+                      @click=${() => {
+                        this.updateBannerDismissed = true;
+                      }}
+                    >
+                      Dismiss
+                    </button>
+                  </sbus-status-banner>`
                 : ''
             }
             <header class="topbar">
