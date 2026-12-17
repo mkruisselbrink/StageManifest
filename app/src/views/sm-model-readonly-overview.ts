@@ -205,6 +205,7 @@ export class SmModelReadonlyOverview extends LitElement {
                             .value=${m.specs.interconnect}
                             .signalTypes=${s.signalTypes}
                             .connectorTypes=${s.connectorTypes}
+                            .unitSystem=${s.unitSystem}
                           ></sm-interconnect-editor>`
                         : html`<p style="margin:0;color:var(--sm-text-muted);font-size:0.86rem">
                             No interconnect details configured yet.

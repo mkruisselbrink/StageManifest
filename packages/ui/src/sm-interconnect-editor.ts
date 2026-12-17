@@ -392,6 +392,13 @@ export class SmInterconnectEditor extends LitElement {
           <strong style="font-size:0.9rem">${summary}</strong>
           ${cur.signalTypes.map((id) => html`<span class="badge">${sigById.get(id) ?? id}</span>`)}
         </div>
+        ${renderMidTapsEditor({
+          midTaps: cur.midTaps ?? [],
+          connectorTypes: this.connectorTypes,
+          unitSystem: this.unitSystem,
+          readonly: true,
+          onChange: () => {},
+        })}
       `;
     }
 

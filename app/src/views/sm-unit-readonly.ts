@@ -261,6 +261,7 @@ export class SmUnitReadonlyCard extends LitElement {
                     .value=${effectiveSpecs.interconnect}
                     .signalTypes=${s.signalTypes}
                     .connectorTypes=${s.connectorTypes}
+                    .unitSystem=${s.unitSystem}
                   ></sm-interconnect-editor>
                 </section>
               `
