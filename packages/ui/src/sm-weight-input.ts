@@ -141,7 +141,3 @@ export class SmWeightInput extends LitElement {
     `;
   }
 }
-
-if (!customElements.get('sm-weight-input')) {
-  customElements.define('sm-weight-input', SmWeightInput);
-}

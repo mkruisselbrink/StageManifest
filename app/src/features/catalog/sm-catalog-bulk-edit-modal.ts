@@ -8,8 +8,9 @@
  */
 
 import { ApiError, type AppStateSnapshot, type AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement, type TemplateResult } from 'lit';
+import '@stagemanifest/ui/define/sm-modal';
 
 const styles = css`
   .stack {

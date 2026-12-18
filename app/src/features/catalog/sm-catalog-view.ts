@@ -9,7 +9,7 @@
 
 import type { ItemModel } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { readStorageJson, writeStorageJson } from 'stagebus/state';
 import { SortController } from '../../lib/sort-controller.js';
@@ -26,6 +26,7 @@ import '../../shared/sm-catalog-modals.js';
 import '../../shared/sm-share-link-modal.js';
 import { catalogStyles } from './sm-catalog-view.css.js';
 import { indexInventoryByModel } from './catalog-inventory.js';
+import '@stagemanifest/ui/define/sm-spec-filter-bar';
 
 /** Equipment Catalog (Models) view (`<sm-catalog-view>`). */
 export class SmCatalogView extends LitElement {

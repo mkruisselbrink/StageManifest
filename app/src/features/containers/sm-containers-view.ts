@@ -18,14 +18,17 @@ import {
   type MountKind,
 } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement, nothing, type TemplateResult } from 'lit';
 import { formatMountKind, formatUnitStatus, unitStatusBadgeClass } from '../../lib/formatters.js';
-import { formatLocationPath } from '../../lib/location-helpers.js';
+import { formatLocationPath } from '../../lib/location-tree.js';
 import { navigateTo } from '../../routing/router.js';
 import { containersViewStyles } from './sm-containers-view.css.js';
 import { renderContainerAddGearModal } from './container-add-gear-modal.js';
 import { emitToast } from '../../lib/toast.js';
+import '@stagemanifest/ui/define/sm-unit-picker';
+import '@stagemanifest/ui/define/sm-location-picker';
+import '@stagemanifest/ui/define/sm-modal';
 
 /** Containers & Racks hierarchy view (`<sm-containers-view>`). */
 export class SmContainersView extends LitElement {

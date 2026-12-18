@@ -16,16 +16,20 @@ import {
   type TrackingMode,
 } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
-import { getDefaultHomeLocationId, rememberLastLocationId } from '../lib/location-helpers.js';
+import { getDefaultHomeLocationId, rememberLastLocationId } from '../lib/location-tree.js';
 import { navigateTo } from '../routing/router.js';
 import { addModelCss } from './sm-add-model-modal.css.js';
 import {
   renderAddModelDetailsSection,
   renderAddModelInventorySection,
-} from './add-model-sections.js';
+} from './add-model-form-fields.js';
 import { emitToast } from '../lib/toast.js';
+import '@stagemanifest/ui/define/sm-manufacturer-picker';
+import '@stagemanifest/ui/define/sm-confirm-dialog';
+import '@stagemanifest/ui/define/sm-interconnect-editor';
+import '@stagemanifest/ui/define/sm-modal';
 
 /** Modal dialog for creating a new `ItemModel` with optional initial inventory. */
 export class SmAddModelModal extends LitElement {

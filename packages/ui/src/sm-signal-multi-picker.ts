@@ -273,7 +273,3 @@ export class SmSignalMultiPicker extends SmMultiComboboxBase<SignalTypeRecord> {
     `;
   }
 }
-
-if (!customElements.get('sm-signal-multi-picker')) {
-  customElements.define('sm-signal-multi-picker', SmSignalMultiPicker);
-}

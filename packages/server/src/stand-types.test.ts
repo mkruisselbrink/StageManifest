@@ -4,7 +4,7 @@
 /** Integration tests for user-editable `/api/stand-types` taxonomy and `409 in_use` protection. */
 
 import { describe, expect, it } from 'vitest';
-import { dispatch, useTestServer } from './test-helpers.js';
+import { dispatch, useTestServer } from './test-fixtures.js';
 
 const setupServer = useTestServer('sm-stand-types-');
 

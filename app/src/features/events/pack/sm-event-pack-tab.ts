@@ -22,7 +22,7 @@ import {
   type AppStateStore,
   type EventDetailResponse,
 } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { formatEventStatus } from '../../../lib/formatters.js';
 import './sm-event-pack-bulk.js';

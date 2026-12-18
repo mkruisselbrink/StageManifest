@@ -18,7 +18,7 @@ import type {
   StagePlotNode,
   StagePlotNodeKind,
 } from '@stagemanifest/core';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { formatPatchInputGroupLabel, groupUnplacedPatchInputs } from './stage-plot-auto.js';
 import type { StagePlotSelection } from './sm-stage-plot-canvas.js';
@@ -26,7 +26,7 @@ import {
   renderCoLocatedSpotSwitcher,
   renderLinkedInputsField,
   renderParallelRunsSwitcher,
-} from './stage-plot-spot-helpers.js';
+} from './stage-plot-spot-layout.js';
 import { renderDropEditorForm, renderRunEditorForm } from './stage-plot-inspector-forms.js';
 import {
   renderAddToStageSection,
@@ -34,6 +34,7 @@ import {
   type HiddenBaseItemSummary,
 } from './stage-plot-settings.js';
 import { stagePlotStyles } from './sm-stage-plot.css.js';
+import '@stagemanifest/ui/define/sm-model-picker';
 
 /**
  * Contextual palette and property inspector (`<sm-stage-plot-inspector>`).

@@ -92,7 +92,3 @@ export class SmMoneyInput extends LitElement {
     `;
   }
 }
-
-if (!customElements.get('sm-money-input')) {
-  customElements.define('sm-money-input', SmMoneyInput);
-}

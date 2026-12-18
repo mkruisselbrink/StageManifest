@@ -4,7 +4,6 @@
 /** Read-only offline venue mode banner (`<sm-offline-banner>`) built on `<sbus-status-banner>`. */
 
 import { html, LitElement, nothing } from 'lit';
-import 'stagebus/define/sbus-status-banner';
 
 /** Banner displayed when the app is operating in read-only offline venue mode. */
 export class SmOfflineBanner extends LitElement {
@@ -27,8 +26,4 @@ export class SmOfflineBanner extends LitElement {
       ></sbus-status-banner>
     `;
   }
-}
-
-if (!customElements.get('sm-offline-banner')) {
-  customElements.define('sm-offline-banner', SmOfflineBanner);
 }

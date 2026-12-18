@@ -22,7 +22,7 @@ import type {
   AppStateStore,
   EventStagePlotsResponse,
 } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { emitToast } from '../../../lib/toast.js';
 import { html, LitElement } from 'lit';
 import './sm-stage-plot-canvas.js';

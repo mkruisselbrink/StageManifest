@@ -14,10 +14,13 @@ import {
   type TrackingMode,
 } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { modelOverviewStyles } from './sm-model-overview-tab.css.js';
 import './sm-model-readonly-overview.js';
+import '@stagemanifest/ui/define/sm-manufacturer-picker';
+import '@stagemanifest/ui/define/sm-money-input';
+import '@stagemanifest/ui/define/sm-weight-input';
 
 /**
  * Read-only overview and editable metadata form for one `ItemModel` (`<sm-model-overview-tab>`).

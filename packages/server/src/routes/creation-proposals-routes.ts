@@ -44,7 +44,7 @@ import {
 import {
   approveModelCreationInTx,
   resolveProposedManufacturerOnSubmit,
-} from './creation-proposals-helpers.js';
+} from './creation-proposals-queries.js';
 import { loadEnrichedKitProposals } from './kit-proposals-routes.js';
 
 const MODEL_ATT_KINDS = new Set<StagedProposalAttachmentKind>([

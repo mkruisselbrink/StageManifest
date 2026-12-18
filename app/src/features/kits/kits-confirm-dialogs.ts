@@ -4,6 +4,7 @@
 /** Discard and delete confirmation dialogs for `<sm-kits-view>`. */
 
 import { html, type TemplateResult } from 'lit';
+import '@stagemanifest/ui/define/sm-confirm-dialog';
 
 /** Renders the discard + delete confirm dialogs for `<sm-kits-view>`. */
 export function renderKitsConfirmDialogs(p: {

@@ -4,8 +4,9 @@
 /** Modal dialog for choosing Advancing Packet print sections (`<sm-advancing-packet-modal>`). */
 
 import type { EventAct } from '@stagemanifest/core';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
+import '@stagemanifest/ui/define/sm-modal';
 
 /** Section-selection modal for the printable Advancing Packet. */
 export class SmAdvancingPacketModal extends LitElement {

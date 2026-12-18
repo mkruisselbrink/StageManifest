@@ -14,6 +14,7 @@ import {
 } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
 import { loadOnce } from 'stagebus/ui/lazy-load';
+import '@stagemanifest/ui/define/sm-attachment-manager';
 
 /** Dynamic loader wrapper for the `@stagemanifest/ui/acoustics` card chunk. */
 export const ACOUSTICS_CARD_LOADER = {

@@ -16,6 +16,7 @@ import {
   type ParsedScannedCode,
 } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
+import '@stagemanifest/ui/define/sm-modal';
 
 /** Human-friendly button label for an event lifecycle transition. */
 export function transitionLabel(from: EventStatus, to: EventStatus): string {

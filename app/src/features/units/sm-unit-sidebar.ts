@@ -16,12 +16,14 @@ import type {
   UnitIssue,
 } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
 import { formatDateTime, formatMountKind } from '../../lib/formatters.js';
 import { navigateTo } from '../../routing/router.js';
 import '../../shared/sm-issue-resolve-modal.js';
 import { emitToast } from '../../lib/toast.js';
+import '@stagemanifest/ui/define/sm-attachment-manager';
+import '@stagemanifest/ui/define/sm-modal';
 
 const sideCss = css`
   .act-row {

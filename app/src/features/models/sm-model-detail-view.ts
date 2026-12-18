@@ -18,7 +18,7 @@ import {
   type AppStateStore,
   type ModelDetailResponse,
 } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { LazyElementController } from 'stagebus/ui/lazy-load';
 import { navigateTo } from '../../routing/router.js';
@@ -32,6 +32,7 @@ import './sm-model-specs-tab.js';
 import './sm-model-units-tab.js';
 import { modelDetailViewStyles } from './sm-model-detail-view.css.js';
 import { emitToast } from '../../lib/toast.js';
+import '@stagemanifest/ui/define/sm-tabs';
 
 /** Full tabbed Model Detail & Editor workspace (`<sm-model-detail-view>`). */
 export class SmModelDetailView extends LitElement {

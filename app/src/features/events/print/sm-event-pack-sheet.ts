@@ -21,7 +21,7 @@ import {
   type EventUnitAssignment,
 } from '@stagemanifest/core';
 import type { AppStateSnapshot, EventDetailResponse } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import {
   formatDateRange,
@@ -30,7 +30,7 @@ import {
   formatEventStatus,
   formatTrackingMode,
 } from '../../../lib/formatters.js';
-import { formatLocationPath } from '../../../lib/location-helpers.js';
+import { formatLocationPath } from '../../../lib/location-tree.js';
 import { packSheetStyles } from './sm-event-pack-sheet.css.js';
 
 interface SheetUnitRow {

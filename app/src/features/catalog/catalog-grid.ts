@@ -22,6 +22,7 @@ import {
   type getCategorySpecColumns,
 } from './catalog-columns.js';
 import { renderCatalogEmptyActions } from './catalog-inventory.js';
+import '@stagemanifest/ui/define/sm-thumbnail';
 
 /** Renders the Equipment Catalog in responsive Card Grid mode. */
 export function renderCatalogCardGrid(params: {

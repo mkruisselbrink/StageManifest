@@ -25,7 +25,7 @@ import type {
   EventDetailResponse,
   OfflineEventBundle,
 } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import {
   buildBaseOverrideBody,
@@ -43,7 +43,7 @@ import {
   buildOfflinePatchSheet,
   getQuickImportDeviceCandidates,
   renderPatchEmptyState,
-} from './event-patch-helpers.js';
+} from './event-patch-mappers.js';
 import './sm-event-patch-inputs.js';
 import './sm-event-patch-matrix.js';
 import { type PatchModalMode } from './sm-event-patch-modals.js';

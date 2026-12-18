@@ -10,9 +10,9 @@
 
 import type { ConnectorTypeRecord, SignalTypeRecord } from '@stagemanifest/core';
 import { afterEach, describe, expect, it } from 'vitest';
-import './sm-connector-multi-picker.js';
+import './define/sm-connector-multi-picker.js';
 import type { SmConnectorMultiPicker } from './sm-connector-multi-picker.js';
-import './sm-signal-multi-picker.js';
+import './define/sm-signal-multi-picker.js';
 import type { SmSignalMultiPicker } from './sm-signal-multi-picker.js';
 
 const INTERLEAVED_SIGNALS: readonly SignalTypeRecord[] = [

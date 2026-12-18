@@ -17,7 +17,7 @@ import type {
   EventDetailResponse,
   EventReadinessPatchSummary,
 } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
 import { formatDateTime } from '../../../lib/formatters.js';
 import { navigateTo } from '../../../routing/router.js';

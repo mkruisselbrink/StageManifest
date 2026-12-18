@@ -118,7 +118,3 @@ export class SmTabs extends LitElement {
     `;
   }
 }
-
-if (!customElements.get('sm-tabs')) {
-  customElements.define('sm-tabs', SmTabs);
-}

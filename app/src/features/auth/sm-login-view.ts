@@ -6,7 +6,7 @@
  * `hasUsers` is false (no web first-boot setup endpoint).
  */
 
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
 
 const loginCss = css`

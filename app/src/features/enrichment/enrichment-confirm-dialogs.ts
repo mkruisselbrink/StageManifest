@@ -6,6 +6,7 @@
 import { html, type TemplateResult } from 'lit';
 import type { ProposalRowItem } from './enrichment-model-card.js';
 import type { UnitProposalRowItem } from './enrichment-unit-card.js';
+import '@stagemanifest/ui/define/sm-confirm-dialog';
 
 /** Renders stale-overwrite, reject, and batch-reject confirmation dialogs. */
 export function renderEnrichmentConfirmDialogs(p: {

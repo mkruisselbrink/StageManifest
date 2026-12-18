@@ -10,8 +10,10 @@
 
 import type { EventStatus, IncompleteCheckoffItem } from '@stagemanifest/core';
 import type { AppStateSnapshot, EventDetailResponse } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
+import '@stagemanifest/ui/define/sm-confirm-dialog';
+import '@stagemanifest/ui/define/sm-modal';
 
 /** Pending `409` assignment guard override awaiting explicit operator confirmation. */
 export interface PendingPackOverride {

@@ -9,6 +9,8 @@
 import type { Location } from '@stagemanifest/core';
 import type { AppStateSnapshot } from '@stagemanifest/state';
 import { html } from 'lit';
+import '@stagemanifest/ui/define/sm-location-picker';
+import '@stagemanifest/ui/define/sm-modal';
 
 /** Options passed to `renderLocationMergeModal`. */
 export interface LocationMergeModalProps {

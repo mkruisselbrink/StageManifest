@@ -9,7 +9,7 @@
 
 import type { EventKind, StageEvent } from '@stagemanifest/core';
 import type { AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
 import {
   formatEventStatus,
@@ -18,6 +18,7 @@ import {
   parseDatetimeInputInTimezone,
   todayDateInTimeZone,
 } from '../../lib/formatters.js';
+import '@stagemanifest/ui/define/sm-modal';
 
 const modalCss = css`
   .form-grid {

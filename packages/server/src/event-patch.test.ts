@@ -18,7 +18,7 @@ import type {
   EventReadinessReport,
 } from '@stagemanifest/core';
 import { describe, expect, it } from 'vitest';
-import { dispatch, useTestServer } from './test-helpers.js';
+import { dispatch, useTestServer } from './test-fixtures.js';
 
 describe('Event Patch Lists REST API & Integrations', () => {
   const getCtx = useTestServer();

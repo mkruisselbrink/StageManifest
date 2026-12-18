@@ -9,11 +9,12 @@
 
 import { DEFAULT_AUTO_TAG_FORMAT } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
-import type { SmToast } from '@stagemanifest/ui';
+import type { SmToast } from '@stagemanifest/ui/define/sm-toast';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emitToast } from '../lib/toast.js';
 import './sm-app.js';
 import type { SmApp } from './sm-app.js';
+import '@stagemanifest/ui/define/sm-toast';
 
 function createMockSnapshot(): AppStateSnapshot {
   return {

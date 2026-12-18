@@ -8,8 +8,10 @@
 
 import type { ConnectorGender, ConnectorTypeRecord, SignalTypeRecord } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
+import '@stagemanifest/ui/define/sm-connector-multi-picker';
+import '@stagemanifest/ui/define/sm-modal';
 
 /** Edit modals for Signal Types & Connector Types (`<sm-taxonomy-interconnect-modals>`). */
 export class SmTaxonomyInterconnectModals extends LitElement {

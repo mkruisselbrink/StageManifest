@@ -15,7 +15,7 @@ import {
   type EventPatchDevice,
   type ItemModel,
 } from '@stagemanifest/core';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { eventPatchMatrixStyles } from './sm-event-patch-matrix.css.js';
 import { eventPatchStyles } from './sm-event-patch-tab.css.js';

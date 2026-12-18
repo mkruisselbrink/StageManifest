@@ -14,6 +14,7 @@ import type { AppStateSnapshot, AppStateStore, EventDetailResponse } from '@stag
 import { html, type TemplateResult } from 'lit';
 import { renderPackFilterBar } from './event-pack-feedback.js';
 import type { PendingPackOverride } from './sm-event-pack-modals.js';
+import '@stagemanifest/ui/define/sm-tag-scanner-input';
 
 /** Renders the barcode scanner, last-scan status pill, shared Remaining filter, and serialized checklist. */
 export function renderPackActiveChecklist(p: {

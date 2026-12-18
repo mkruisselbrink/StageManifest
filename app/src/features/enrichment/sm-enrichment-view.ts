@@ -8,7 +8,7 @@
  */
 
 import { ApiError, type AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { StoreSubscriptionController } from 'stagebus/ui/controllers';
 import { buildEnrichmentLabelMaps } from './enrichment-formatters.js';

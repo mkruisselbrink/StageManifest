@@ -6,6 +6,7 @@
 import type { ItemModel } from '@stagemanifest/core';
 import type { AppStateStore } from '@stagemanifest/state';
 import { html, type TemplateResult } from 'lit';
+import '@stagemanifest/ui/define/sm-confirm-dialog';
 
 /** Clones an `ItemModel` via REST API and refreshes store state. */
 export async function duplicateCatalogModel(

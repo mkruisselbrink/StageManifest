@@ -13,6 +13,7 @@ import type {
   EventStagePlotsResponse,
 } from '@stagemanifest/state';
 import { html, type TemplateResult } from 'lit';
+import '@stagemanifest/ui/define/sm-confirm-dialog';
 
 /** Renders the three `@media print` sheet components for Pack, Patch, and Advancing Packet. */
 export function renderEventPrintOverlays(p: {

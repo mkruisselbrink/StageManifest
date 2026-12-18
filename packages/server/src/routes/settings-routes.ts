@@ -11,7 +11,7 @@ import { instanceSettings } from '../db/schema.js';
 import { requireAuth } from '../http/auth-context.js';
 import type { AppHono } from '../http/router.js';
 import { readValidatedJsonBody } from '../http/validation.js';
-import { loadAutoTagFormat, saveAutoTagFormat } from './settings-helpers.js';
+import { loadAutoTagFormat, saveAutoTagFormat } from './settings-queries.js';
 
 const UpdateSettingsSchema = z.object({
   companyName: z.string().trim().max(120).nullable().optional(),

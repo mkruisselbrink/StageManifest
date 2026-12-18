@@ -54,7 +54,3 @@ export class SmConfirmDialog extends LitElement {
     `;
   }
 }
-
-if (!customElements.get('sm-confirm-dialog')) {
-  customElements.define('sm-confirm-dialog', SmConfirmDialog);
-}

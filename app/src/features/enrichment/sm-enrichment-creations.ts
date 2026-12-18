@@ -8,7 +8,7 @@
  */
 
 import type { AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement, type TemplateResult } from 'lit';
 import { StoreSubscriptionController } from 'stagebus/ui/controllers';
 import { buildEnrichmentUnitLabels } from './enrichment-formatters.js';
@@ -29,6 +29,7 @@ import {
   type KitCreationRow,
 } from './enrichment-kit-card.js';
 import { emitToast } from '../../lib/toast.js';
+import '@stagemanifest/ui/define/sm-confirm-dialog';
 
 type ConfirmRejectTarget =
   | { readonly kind: 'model'; readonly row: ModelCreationRow; readonly cascade: boolean }

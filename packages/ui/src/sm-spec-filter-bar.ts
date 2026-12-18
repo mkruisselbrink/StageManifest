@@ -257,7 +257,3 @@ export class SmSpecFilterBar extends LitElement {
     `;
   }
 }
-
-if (!customElements.get('sm-spec-filter-bar')) {
-  customElements.define('sm-spec-filter-bar', SmSpecFilterBar);
-}

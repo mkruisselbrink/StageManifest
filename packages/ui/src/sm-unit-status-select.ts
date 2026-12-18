@@ -111,7 +111,3 @@ export class SmUnitStatusSelect extends LitElement {
     `;
   }
 }
-
-if (!customElements.get('sm-unit-status-select')) {
-  customElements.define('sm-unit-status-select', SmUnitStatusSelect);
-}

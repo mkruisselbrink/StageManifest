@@ -13,7 +13,7 @@ import {
   type AppStateStore,
   type EventDetailResponse,
 } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { formatItemSource } from '../../../lib/formatters.js';
 import { navigateTo } from '../../../routing/router.js';
@@ -25,6 +25,9 @@ import {
 } from './event-gear-children.js';
 import { gearListStyles } from './sm-event-gear-list.css.js';
 import { emitToast } from '../../../lib/toast.js';
+import '@stagemanifest/ui/define/sm-model-picker';
+import '@stagemanifest/ui/define/sm-kit-picker';
+import '@stagemanifest/ui/define/sm-confirm-dialog';
 
 /** Event Gear List card with unit pinning, notes, and inline container exclusions. */
 export class SmEventGearList extends LitElement {

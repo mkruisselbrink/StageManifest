@@ -25,7 +25,7 @@ import {
   strVal,
   type ExternalRefRecord,
   type TableAccountingRow,
-} from './mapper-helpers.js';
+} from './field-parsers.js';
 import type { SqlCellValue } from './mysql-dump-parser.js';
 
 /** Context required for mapping Snipe-IT accessories and components. */

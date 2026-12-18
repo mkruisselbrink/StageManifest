@@ -17,7 +17,7 @@ import {
   type WirelessType,
 } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
 import { formatSpecValue, formatUnitStatus, unitStatusBadgeClass } from '../../lib/formatters.js';
 import { handleSpaLinkClick } from '../../routing/router.js';

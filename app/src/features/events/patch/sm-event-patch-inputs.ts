@@ -19,7 +19,7 @@ import {
   type SpecSchemaKey,
   type StandTypeRecord,
 } from '@stagemanifest/core';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import {
   buildInputDeviceRouteBody,
@@ -29,9 +29,10 @@ import {
   renderStandTypeOptions,
   sortModelsForPatch,
   type PatchModelPickerData,
-} from './event-patch-helpers.js';
+} from './event-patch-mappers.js';
 import { eventPatchStyles } from './sm-event-patch-tab.css.js';
 import { eventPatchTableStyles } from './sm-event-patch-table.css.js';
+import '@stagemanifest/ui/define/sm-model-picker';
 
 const INPUT_PREFERRED_SCHEMAS: ReadonlySet<SpecSchemaKey> = new Set(['microphone', 'wireless']);
 

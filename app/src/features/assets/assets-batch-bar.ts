@@ -6,6 +6,10 @@
 import type { UnitStatus } from '@stagemanifest/core';
 import type { AppStateSnapshot } from '@stagemanifest/state';
 import { html, type TemplateResult } from 'lit';
+import '@stagemanifest/ui/define/sm-unit-picker';
+import '@stagemanifest/ui/define/sm-location-picker';
+import '@stagemanifest/ui/define/sm-unit-status-select';
+import '@stagemanifest/ui/define/sm-modal';
 
 /** Renders the Assets batch "Move to Location / Container" modal. */
 export function renderAssetsBatchMoveModal(p: {

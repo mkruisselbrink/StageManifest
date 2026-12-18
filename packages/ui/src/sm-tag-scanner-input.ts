@@ -291,7 +291,3 @@ export class SmTagScannerInput extends LitElement {
     `;
   }
 }
-
-if (!customElements.get('sm-tag-scanner-input')) {
-  customElements.define('sm-tag-scanner-input', SmTagScannerInput);
-}

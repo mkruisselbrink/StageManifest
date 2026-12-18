@@ -3,6 +3,7 @@
 
 /** Primary sidebar and mobile drawer navigation registry for `<sm-app>`. */
 
+import type { AssetUnit, ParsedScannedCode } from '@stagemanifest/core';
 import type { AppStateSnapshot } from '@stagemanifest/state';
 import type { AppRoute } from '../routing/router.js';
 
@@ -86,3 +87,28 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
   },
   { id: 'settings', path: '/settings', label: 'Settings', group: 'Manage' },
 ];
+
+/** Resolves a scanned barcode/tag into either an external hardware URL or an SPA path. */
+export function resolveGlobalScanTarget(
+  parsed: ParsedScannedCode,
+  units: readonly AssetUnit[],
+): { readonly external: boolean; readonly path: string } | null {
+  if (parsed.kind === 'snipeit_hardware_id') {
+    return { external: true, path: `/hardware/${encodeURIComponent(parsed.snipeitId)}` };
+  }
+  if (parsed.kind === 'asset_tag') {
+    const q = parsed.assetTag.toLowerCase();
+    const unit =
+      units.find((u) => u.assetTag.toLowerCase() === q) ??
+      units.find(
+        (u) => (u.serial && u.serial.toLowerCase() === q) || (u.name && u.name.toLowerCase() === q),
+      );
+    return {
+      external: false,
+      path: unit
+        ? `/u/${encodeURIComponent(unit.assetTag)}`
+        : `/catalog?q=${encodeURIComponent(parsed.assetTag)}`,
+    };
+  }
+  return null;
+}

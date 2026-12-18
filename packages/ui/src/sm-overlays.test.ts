@@ -10,13 +10,13 @@
 import type { AcousticProfileSummary } from '@stagemanifest/core';
 import type { SbusModal } from 'stagebus/ui/modal';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import './sm-modal.js';
+import './define/sm-modal.js';
 import type { SmModal } from './sm-modal.js';
-import './sm-offline-banner.js';
+import './define/sm-offline-banner.js';
 import type { SmOfflineBanner } from './sm-offline-banner.js';
-import './sm-speaker-acoustics-card.js';
+import './define/sm-speaker-acoustics-card.js';
 import type { SmSpeakerAcousticsCard } from './sm-speaker-acoustics-card.js';
-import './sm-toast.js';
+import './define/sm-toast.js';
 import type { SmToast } from './sm-toast.js';
 
 const SAMPLE_SUMMARY: AcousticProfileSummary = {

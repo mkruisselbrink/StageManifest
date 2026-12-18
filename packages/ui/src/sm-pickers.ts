@@ -3,9 +3,9 @@
 
 /**
  * First-class domain combobox pickers extending `SmComboboxBase`:
- * `<sm-model-picker>`, `<sm-unit-picker>`, `<sm-location-picker>`,
- * `<sm-manufacturer-picker>`, `<sm-supplier-picker>`, `<sm-kit-picker>`,
- * and `<sm-connector-picker>`.
+ * `<sm-category-picker>`, `<sm-model-picker>`, `<sm-unit-picker>`,
+ * `<sm-location-picker>`, `<sm-manufacturer-picker>`, `<sm-supplier-picker>`,
+ * `<sm-kit-picker>`, and `<sm-connector-picker>`.
  */
 
 import type {
@@ -198,23 +198,4 @@ export class SmCategoryPicker extends SmComboboxBase {
   protected override getOptions(): readonly ComboboxOption[] {
     return this.categories.map((c) => ({ id: c.id, label: c.name }));
   }
-}
-
-if (!customElements.get('sm-category-picker')) {
-  customElements.define('sm-category-picker', SmCategoryPicker);
-}
-if (!customElements.get('sm-model-picker')) customElements.define('sm-model-picker', SmModelPicker);
-if (!customElements.get('sm-unit-picker')) customElements.define('sm-unit-picker', SmUnitPicker);
-if (!customElements.get('sm-location-picker')) {
-  customElements.define('sm-location-picker', SmLocationPicker);
-}
-if (!customElements.get('sm-manufacturer-picker')) {
-  customElements.define('sm-manufacturer-picker', SmManufacturerPicker);
-}
-if (!customElements.get('sm-supplier-picker')) {
-  customElements.define('sm-supplier-picker', SmSupplierPicker);
-}
-if (!customElements.get('sm-kit-picker')) customElements.define('sm-kit-picker', SmKitPicker);
-if (!customElements.get('sm-connector-picker')) {
-  customElements.define('sm-connector-picker', SmConnectorPicker);
 }

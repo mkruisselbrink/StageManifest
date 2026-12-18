@@ -10,29 +10,26 @@
 import type { ParsedScannedCode } from '@stagemanifest/core';
 import { clearManualCache, observeServiceWorkerUpdate } from '@stagemanifest/pwa/client';
 import type { AppStateSnapshot, AppStateStore, ThemeMode } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { readStorageJson, writeStorageJson } from 'stagebus/state';
 import 'stagebus/define/sbus-status-banner';
-import 'stagebus/define/sbus-help-modal';
 import { ShellWindowController } from 'stagebus/ui/controllers';
 import { dispatchKeyboardShortcut } from 'stagebus/ui/keyboard';
+import { LAZY_LOAD_FALLBACK_MESSAGE, LazyElementController } from 'stagebus/ui/lazy-load';
 import { ToastController } from 'stagebus/ui/toast-controller';
 import { formatDateTime, formatUserRole } from '../lib/formatters.js';
 import type { ToastVariant } from '../lib/toast.js';
-import {
-  SM_GITHUB_REPO_URL,
-  SM_HELP_FOOTER_NOTE,
-  SM_HELP_RESOURCES,
-  SM_HELP_SHORTCUTS,
-  SM_HELP_SUMMARY,
-} from './help-content.js';
-import { NAV_ENTRIES, type NavEntry } from './nav-config.js';
+import { renderAppHelpModal } from './app-help-modal.js';
+import { NAV_ENTRIES, resolveGlobalScanTarget, type NavEntry } from './nav-config.js';
 import { navigateTo, type AppRoute } from '../routing/router.js';
 import { RouteLoaderController } from '../routing/route-controller.js';
 import { prefetchRoute, renderRouteView } from '../routing/routes.js';
 import { appShellStyles } from './sm-app.css.js';
 import '../features/auth/sm-login-view.js';
+import '@stagemanifest/ui/define/sm-offline-banner';
+import '@stagemanifest/ui/define/sm-toast';
+import '@stagemanifest/ui/define/sm-tag-scanner-input';
 
 /** Root StageManifest SPA element (`<sm-app>`). */
 export class SmApp extends LitElement {
@@ -52,6 +49,15 @@ export class SmApp extends LitElement {
   public store!: AppStateStore;
   private state: AppStateSnapshot | null = null;
   private readonly toast = new ToastController(this);
+  private readonly lazyHelp = new LazyElementController<'help-modal'>(this, {
+    loaders: {
+      'help-modal': () => import('stagebus/define/sbus-help-modal'),
+    },
+    onError: () => {
+      this.helpModalOpen = false;
+      this.toast.show(LAZY_LOAD_FALLBACK_MESSAGE, 'error');
+    },
+  });
   private readonly router = new RouteLoaderController(this, {
     getState: () => this.state,
     onNavigateReset: () => {
@@ -69,11 +75,21 @@ export class SmApp extends LitElement {
   private updateBannerDismissed = false;
   private unsub: (() => void) | null = null;
 
+  private openHelpModal(open = true): void {
+    this.helpModalOpen = open;
+    if (!open) return;
+    if (this.lazyHelp.hasError('help-modal')) {
+      void this.lazyHelp.retry('help-modal');
+    } else {
+      void this.lazyHelp.ensure('help-modal');
+    }
+  }
+
   private readonly onKeydown = (e: KeyboardEvent) => {
     dispatchKeyboardShortcut(e, {
       bindings: {
         '?': () => {
-          this.helpModalOpen = !this.helpModalOpen;
+          this.openHelpModal(!this.helpModalOpen);
         },
       },
     });
@@ -163,27 +179,11 @@ export class SmApp extends LitElement {
   }
 
   private handleGlobalScan(e: CustomEvent<ParsedScannedCode>): void {
-    const parsed = e.detail;
-    const s = this.state;
-    if (!s) return;
-    if (parsed.kind === 'snipeit_hardware_id') {
-      window.location.assign(`/hardware/${encodeURIComponent(parsed.snipeitId)}`);
-      return;
-    }
-    if (parsed.kind === 'asset_tag') {
-      const q = parsed.assetTag.toLowerCase();
-      const unit =
-        s.units.find((u) => u.assetTag.toLowerCase() === q) ??
-        s.units.find(
-          (u) =>
-            (u.serial && u.serial.toLowerCase() === q) || (u.name && u.name.toLowerCase() === q),
-        );
-      if (unit) {
-        navigateTo(`/u/${encodeURIComponent(unit.assetTag)}`);
-        return;
-      }
-      navigateTo(`/catalog?q=${encodeURIComponent(parsed.assetTag)}`);
-    }
+    if (!this.state) return;
+    const target = resolveGlobalScanTarget(e.detail, this.state.units);
+    if (!target) return;
+    if (target.external) window.location.assign(target.path);
+    else navigateTo(target.path);
   }
 
   private async handleLogout(): Promise<void> {
@@ -340,9 +340,8 @@ export class SmApp extends LitElement {
                   data-testid="btn-help"
                   title="Help, Shortcuts &amp; About (?)"
                   aria-label="Help, Shortcuts &amp; About"
-                  @click=${() => {
-                    this.helpModalOpen = true;
-                  }}
+                  @pointerenter=${() => this.lazyHelp.prefetchHover('help-modal')}
+                  @click=${() => this.openHelpModal(true)}
                 >
                   ?
                 </button>
@@ -489,9 +488,10 @@ export class SmApp extends LitElement {
                   class="btn btn-sm"
                   title="Help, Shortcuts &amp; About (?)"
                   aria-label="Help, Shortcuts &amp; About"
+                  @pointerenter=${() => this.lazyHelp.prefetchHover('help-modal')}
                   @click=${() => {
                     this.closeMobileNav();
-                    this.helpModalOpen = true;
+                    this.openHelpModal(true);
                   }}
                 >
                   ?
@@ -501,21 +501,14 @@ export class SmApp extends LitElement {
           </nav>
         </dialog>
 
-        <sbus-help-modal
-          .open=${this.helpModalOpen}
-          .updateReady=${this.shellWindow.swUpdateReady}
-          appName="StageManifest"
-          .appSummary=${SM_HELP_SUMMARY}
-          .resources=${SM_HELP_RESOURCES}
-          .shortcuts=${SM_HELP_SHORTCUTS}
-          .footerNote=${SM_HELP_FOOTER_NOTE}
-          .repoUrl=${SM_GITHUB_REPO_URL}
-          dialogTestId="help-modal"
-          @apply-app-update=${() => this.shellWindow.applyServiceWorkerUpdate()}
-          @close-modal=${() => {
+        ${renderAppHelpModal({
+          open: this.helpModalOpen,
+          updateReady: this.shellWindow.swUpdateReady,
+          onApplyUpdate: () => this.shellWindow.applyServiceWorkerUpdate(),
+          onClose: () => {
             this.helpModalOpen = false;
-          }}
-        ></sbus-help-modal>
+          },
+        })}
 
         <sm-toast
           .message=${this.toast.message}

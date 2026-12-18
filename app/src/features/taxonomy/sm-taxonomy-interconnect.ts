@@ -10,12 +10,14 @@
 
 import type { ConnectorGender, ConnectorTypeRecord, SignalTypeRecord } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
 import { formatConnectorGender } from '../../lib/formatters.js';
 import { handleSpaLinkClick } from '../../routing/router.js';
 import './sm-taxonomy-interconnect-modals.js';
 import { emitToast } from '../../lib/toast.js';
+import '@stagemanifest/ui/define/sm-confirm-dialog';
+import '@stagemanifest/ui/define/sm-connector-multi-picker';
 
 const icCss = css`
   .inline-form {

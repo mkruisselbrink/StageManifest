@@ -21,7 +21,7 @@ import {
   type AppStateStore,
   type UnitDetailResponse,
 } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import {
@@ -30,13 +30,15 @@ import {
   formatUnitStatus,
   unitStatusBadgeClass,
 } from '../../lib/formatters.js';
-import { formatLocationPath } from '../../lib/location-helpers.js';
+import { formatLocationPath } from '../../lib/location-tree.js';
 import { handleSpaLinkClick, navigateTo } from '../../routing/router.js';
 import { unitDetailStyles } from './sm-unit-detail-view.css.js';
 import './sm-unit-edit-form.js';
 import './sm-unit-readonly-card.js';
 import './sm-unit-sidebar.js';
 import { emitToast } from '../../lib/toast.js';
+import '@stagemanifest/ui/define/sm-confirm-dialog';
+import '@stagemanifest/ui/define/sm-thumbnail';
 
 /** Serialized Asset Unit Detail & Editor (`<sm-unit-detail-view>`). */
 export class SmUnitDetailView extends LitElement {

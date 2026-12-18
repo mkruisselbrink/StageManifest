@@ -24,7 +24,7 @@ import {
   type SpecCustomValue,
 } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { formatSpecValue } from '../../lib/formatters.js';
 import './sm-model-ports-panel.js';
@@ -33,6 +33,7 @@ import './sm-model-readiness-panel.js';
 import { renderSpecFieldControl } from './model-specs-field.js';
 import { modelSpecsStyles } from './sm-model-specs-tab.css.js';
 import { emitToast } from '../../lib/toast.js';
+import '@stagemanifest/ui/define/sm-interconnect-editor';
 
 /** Category-aware AV specs, interconnect, ports, and readiness tab (`<sm-model-specs-tab>`). */
 export class SmModelSpecsTab extends LitElement {

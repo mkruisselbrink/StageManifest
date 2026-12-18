@@ -9,8 +9,9 @@
 
 import type { ShareLinkAccessLogRecord, ShareLinkRecord } from '@stagemanifest/core';
 import { ApiError, type AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
+import '@stagemanifest/ui/define/sm-confirm-dialog';
 
 function formatKind(k: ShareLinkRecord['targetKind']): string {
   if (k === 'event_advancing') return 'Event Advancing';

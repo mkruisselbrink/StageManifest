@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { dispatch, useTestServer } from './test-helpers.js';
+import { dispatch, useTestServer } from './test-fixtures.js';
 
 const setupServer = useTestServer('sm-create-prop-');
 const TINY_PDF = Buffer.from('%PDF-1.7\n1 0 obj <<>> endobj\n%%EOF\n');

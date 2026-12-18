@@ -23,7 +23,7 @@ import {
 } from '@stagemanifest/core';
 import { and, eq } from 'drizzle-orm';
 import type { DatabaseAdapter } from '../db/adapter.js';
-import { loadAutoTagFormat } from './settings-helpers.js';
+import { loadAutoTagFormat } from './settings-queries.js';
 import {
   assetUnits,
   bulkStockProposals,

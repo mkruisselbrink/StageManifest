@@ -5,7 +5,10 @@
 
 import type { AssetUnit, BulkStock, ItemModel, Location } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
-import { formatLocationPath } from '../../lib/location-helpers.js';
+import { formatLocationPath } from '../../lib/location-tree.js';
+import '@stagemanifest/ui/define/sm-unit-picker';
+import '@stagemanifest/ui/define/sm-location-picker';
+import '@stagemanifest/ui/define/sm-modal';
 
 /** Props for `renderBulkTransferModal`. */
 export interface BulkTransferModalProps {

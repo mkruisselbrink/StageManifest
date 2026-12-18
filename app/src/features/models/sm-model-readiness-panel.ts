@@ -14,7 +14,7 @@ import {
   type ModelCapability,
   type ModelRequirement,
 } from '@stagemanifest/core';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
 
 const readinessPanelCss = css`

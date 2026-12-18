@@ -6,7 +6,7 @@
 import type { BulkStock, ItemModel } from '@stagemanifest/core';
 import type { AppStateSnapshot } from '@stagemanifest/state';
 import { html, type TemplateResult } from 'lit';
-import { formatLocationPath } from '../../lib/location-helpers.js';
+import { formatLocationPath } from '../../lib/location-tree.js';
 
 /** Renders the filter bar for `/bulk` (search, type, location/container, Hide 0 qty). */
 export function renderBulkFilterBar(p: {

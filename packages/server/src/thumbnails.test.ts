@@ -18,7 +18,7 @@ import {
   trimUniformBorder,
 } from './storage/thumbnail-codec.js';
 import { isThumbnailableAttachment } from './storage/thumbnails.js';
-import { dispatch, useTestServer } from './test-helpers.js';
+import { dispatch, useTestServer } from './test-fixtures.js';
 
 const require = createRequire(import.meta.url);
 const setupServer = useTestServer('sm-thumb-');

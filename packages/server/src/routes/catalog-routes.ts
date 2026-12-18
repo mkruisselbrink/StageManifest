@@ -41,7 +41,7 @@ import {
   loadAttachmentKindsByModel,
   normalizeSpecsInput,
   partitionBulkPoolsForModelDelete,
-} from './catalog-helpers.js';
+} from './catalog-queries.js';
 
 /** Registers `/api/models*` and `/api/units*` routes on `app`. */
 export function registerCatalogRoutes(app: AppHono): void {

@@ -14,10 +14,13 @@ import {
   type AppStateStore,
   type ModelMergePreview,
 } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement, type TemplateResult } from 'lit';
 import { formatTrackingMode } from '../../lib/formatters.js';
 import { handleSpaLinkClick, navigateTo } from '../../routing/router.js';
+import '@stagemanifest/ui/define/sm-model-picker';
+import '@stagemanifest/ui/define/sm-modal';
+import '@stagemanifest/ui/define/sm-thumbnail';
 
 const styles = css`
   .stack {

@@ -22,7 +22,7 @@ import { requireAuth } from '../http/auth-context.js';
 import { HttpError, type AppHono } from '../http/router.js';
 import { ChangePasswordSchema, CreateTokenSchema, LoginSchema } from '../http/schemas-catalog.js';
 import { readValidatedJsonBody } from '../http/validation.js';
-import { loadAutoTagFormat } from './settings-helpers.js';
+import { loadAutoTagFormat } from './settings-queries.js';
 
 /** Registers `/healthz`, `/api/auth/*`, and `/api/tokens*` routes on `app`. */
 export function registerAuthRoutes(app: AppHono, rateLimiter: LoginRateLimiter): void {

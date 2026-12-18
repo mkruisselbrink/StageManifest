@@ -25,6 +25,7 @@ import type {
 import { html, type TemplateResult } from 'lit';
 import { getPatchDeleteDialogCopy, type PendingPatchDelete } from './event-patch-actions.js';
 import type { PatchModalMode } from './sm-event-patch-modals.js';
+import '@stagemanifest/ui/define/sm-confirm-dialog';
 
 /** Props and callbacks for rendering all patch workspace modal dialogs. */
 export interface PatchDialogsProps {

@@ -10,8 +10,9 @@
 
 import type { UnitIssue } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
+import '@stagemanifest/ui/define/sm-modal';
 
 const resolveCss = css`
   .summary-box {

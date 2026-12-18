@@ -14,7 +14,7 @@ import {
   type TrackingMode,
 } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { formatTrackingMode } from '../../lib/formatters.js';
 import {
@@ -29,6 +29,8 @@ import { renderTaxonomyLocationRows } from './sm-taxonomy-stands.js';
 import type { TaxonomyEditTarget } from './sm-taxonomy-modals.js';
 import { taxonomyViewCss } from './sm-taxonomy-view.css.js';
 import { emitToast } from '../../lib/toast.js';
+import '@stagemanifest/ui/define/sm-location-picker';
+import '@stagemanifest/ui/define/sm-confirm-dialog';
 
 type TaxTab =
   | 'categories'

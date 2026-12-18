@@ -1,7 +1,7 @@
 // Copyright (C) 2026 StageManifest Contributors
 // SPDX-License-Identifier: MIT
 
-/** Root ESLint configuration built on `stagebus/eslint` plus StageManifest date and DAG rules. */
+/** Root ESLint configuration built on `stagebus/eslint` with resolved-path DAG, lazy-load, and pure-element rules. */
 
 import js from '@eslint/js';
 import prettierConfig from 'eslint-config-prettier';
@@ -42,30 +42,94 @@ const stagemanifestPlugin = {
   },
 };
 
-const UPWARD_IMPORT_PATTERN = {
-  group: ['**/app/**', '**/docs/**', '**/tools/**', '../../*', '../../**'],
-  message:
-    'Workspace packages must never import upward from app/, docs/, tools/, or sibling packages via relative paths.',
-};
-
-const NODE_BUILTIN_PATTERN = {
-  group: ['node:*'],
+const NODE_BUILTIN_BAN = {
+  pattern: 'node:*',
   message: 'Browser/zero-DOM packages must not import Node built-in modules (node:*).',
 };
 
-const SERVER_STACK_PATTERN = {
-  group: [
-    'zod',
-    'zod/*',
-    'hono',
-    'hono/*',
-    '@hono/*',
-    'drizzle-orm',
-    'drizzle-orm/*',
-    'drizzle-kit',
-  ],
+const LIT_BANS = [
+  { pattern: 'lit', message: 'Zero-DOM/Node packages must not import lit.' },
+  { pattern: 'lit/*', message: 'Zero-DOM/Node packages must not import lit/*.' },
+];
+
+const SERVER_STACK_BANS = [
+  'zod',
+  'zod/*',
+  'hono',
+  'hono/*',
+  '@hono/*',
+  'drizzle-orm',
+  'drizzle-orm/*',
+  'drizzle-kit',
+].map((pattern) => ({
+  pattern,
   message:
     'Server stack libraries (zod, hono, drizzle-orm) are restricted to @stagemanifest/server.',
+}));
+
+const STAGEBUS_BARREL_BANS = [
+  {
+    pattern: 'stagebus/ui',
+    message:
+      "Do not import the bare 'stagebus/ui' barrel; import scoped subpaths (stagebus/ui/* or stagebus/define/*).",
+  },
+  {
+    pattern: 'stagebus/audio-ui',
+    message:
+      "Do not import the bare 'stagebus/audio-ui' barrel; import scoped subpaths (stagebus/audio-ui/* or stagebus/define/*).",
+  },
+];
+
+const STAGEBUS_UI_SUBPATH_BANS = [
+  ...STAGEBUS_BARREL_BANS,
+  {
+    pattern: 'stagebus/ui/*',
+    message: 'Zero-DOM packages must not import stagebus/ui/*.',
+  },
+  {
+    pattern: 'stagebus/define/*',
+    message: 'Zero-DOM packages must not import stagebus/define/*.',
+  },
+  {
+    pattern: 'stagebus/audio-ui/*',
+    message: 'Zero-DOM packages must not import stagebus/audio-ui/*.',
+  },
+];
+
+const WORKSPACE_OUTSIDE_BANS = [
+  {
+    prefix: 'app/',
+    message: 'Workspace packages must never import from app/.',
+  },
+  {
+    prefix: 'docs/',
+    message: 'Workspace packages must never import from docs/.',
+  },
+  {
+    prefix: 'tools/',
+    message: 'Workspace packages must never import from tools/.',
+  },
+];
+
+const OTHER_PACKAGES_FOR = (allowedPackages) => {
+  const allPackages = [
+    'packages/core/',
+    'packages/snipeit-import/',
+    'packages/state/',
+    'packages/pwa/',
+    'packages/server/',
+    'packages/mcp/',
+    'packages/ui/',
+  ];
+  return [
+    ...WORKSPACE_OUTSIDE_BANS,
+    ...allPackages
+      .filter((pkg) => !allowedPackages.includes(pkg))
+      .map((prefix) => ({
+        prefix,
+        message: `Relative cross-package import into '${prefix}' is forbidden; use package exports allowed by the DAG.`,
+      })),
+  ];
 };
 
 export default createSbusEslintConfig({
@@ -101,6 +165,260 @@ export default createSbusEslintConfig({
     ],
   },
   consistentTypeImports: 'error',
+  boundaries: [
+    {
+      from: ['packages/core/src/'],
+      disallowPackages: [
+        ...LIT_BANS,
+        ...STAGEBUS_UI_SUBPATH_BANS,
+        {
+          pattern: '@stagemanifest/*',
+          message: '@stagemanifest/core must have zero workspace deps.',
+        },
+        NODE_BUILTIN_BAN,
+        ...SERVER_STACK_BANS,
+      ],
+      disallowResolved: OTHER_PACKAGES_FOR(['packages/core/']),
+    },
+    {
+      from: ['packages/snipeit-import/src/'],
+      disallowPackages: [
+        ...LIT_BANS,
+        ...STAGEBUS_UI_SUBPATH_BANS,
+        ...[
+          '@stagemanifest/state',
+          '@stagemanifest/pwa',
+          '@stagemanifest/server',
+          '@stagemanifest/mcp',
+          '@stagemanifest/ui',
+        ].map((pattern) => ({
+          pattern,
+          message: '@stagemanifest/snipeit-import may only depend on @stagemanifest/core.',
+        })),
+        NODE_BUILTIN_BAN,
+        ...SERVER_STACK_BANS,
+      ],
+      disallowResolved: OTHER_PACKAGES_FOR(['packages/snipeit-import/', 'packages/core/']),
+    },
+    {
+      from: ['packages/state/src/'],
+      disallowPackages: [
+        ...LIT_BANS,
+        ...STAGEBUS_UI_SUBPATH_BANS,
+        ...[
+          '@stagemanifest/snipeit-import',
+          '@stagemanifest/pwa',
+          '@stagemanifest/server',
+          '@stagemanifest/mcp',
+          '@stagemanifest/ui',
+        ].map((pattern) => ({
+          pattern,
+          message: '@stagemanifest/state may only depend on @stagemanifest/core.',
+        })),
+        NODE_BUILTIN_BAN,
+        ...SERVER_STACK_BANS,
+      ],
+      disallowResolved: OTHER_PACKAGES_FOR(['packages/state/', 'packages/core/']),
+    },
+    {
+      from: ['packages/pwa/src/'],
+      disallowPackages: [
+        ...LIT_BANS,
+        ...STAGEBUS_UI_SUBPATH_BANS,
+        {
+          pattern: '@stagemanifest/*',
+          message: '@stagemanifest/pwa must have zero workspace deps.',
+        },
+        ...SERVER_STACK_BANS,
+      ],
+      disallowResolved: OTHER_PACKAGES_FOR(['packages/pwa/']),
+    },
+    {
+      from: ['packages/server/src/'],
+      disallowPackages: [
+        ...LIT_BANS,
+        ...STAGEBUS_UI_SUBPATH_BANS,
+        ...[
+          '@stagemanifest/state',
+          '@stagemanifest/pwa',
+          '@stagemanifest/mcp',
+          '@stagemanifest/ui',
+        ].map((pattern) => ({
+          pattern,
+          message: '@stagemanifest/server may only depend on core and snipeit-import.',
+        })),
+      ],
+      disallowResolved: OTHER_PACKAGES_FOR([
+        'packages/server/',
+        'packages/core/',
+        'packages/snipeit-import/',
+      ]),
+    },
+    {
+      from: ['packages/mcp/src/'],
+      disallowPackages: [
+        ...LIT_BANS,
+        ...STAGEBUS_UI_SUBPATH_BANS,
+        ...[
+          '@stagemanifest/snipeit-import',
+          '@stagemanifest/state',
+          '@stagemanifest/pwa',
+          '@stagemanifest/server',
+          '@stagemanifest/ui',
+        ].map((pattern) => ({
+          pattern,
+          message: '@stagemanifest/mcp may only depend on @stagemanifest/core.',
+        })),
+      ],
+      disallowResolved: OTHER_PACKAGES_FOR(['packages/mcp/', 'packages/core/']),
+    },
+    {
+      from: ['packages/ui/src/'],
+      disallowPackages: [
+        ...STAGEBUS_BARREL_BANS,
+        ...[
+          '@stagemanifest/snipeit-import',
+          '@stagemanifest/state',
+          '@stagemanifest/pwa',
+          '@stagemanifest/server',
+          '@stagemanifest/mcp',
+        ].map((pattern) => ({
+          pattern,
+          message: '@stagemanifest/ui may only depend on lit, stagebus, and @stagemanifest/core.',
+        })),
+        NODE_BUILTIN_BAN,
+        ...SERVER_STACK_BANS,
+      ],
+      disallowResolved: OTHER_PACKAGES_FOR(['packages/ui/', 'packages/core/']),
+    },
+    {
+      from: ['app/src/'],
+      disallowPackages: [
+        ...['@stagemanifest/snipeit-import', '@stagemanifest/server', '@stagemanifest/mcp'].map(
+          (pattern) => ({
+            pattern,
+            message: 'Browser app must never import Node-only or importer packages.',
+          }),
+        ),
+        {
+          pattern: '@stagemanifest/ui',
+          message:
+            "Do not import the bare '@stagemanifest/ui' barrel in app/; import '@stagemanifest/ui/define/*', '@stagemanifest/ui/styles', or '@stagemanifest/ui/acoustics'.",
+        },
+        ...STAGEBUS_BARREL_BANS,
+        NODE_BUILTIN_BAN,
+        ...SERVER_STACK_BANS,
+      ],
+      disallowResolved: [
+        { prefix: 'docs/', message: 'Browser app must never import from docs/.' },
+        { prefix: 'tools/', message: 'Browser app must never import from tools/.' },
+        {
+          prefix: 'packages/',
+          message:
+            'Browser app must import workspace packages via @stagemanifest/*, not relative paths.',
+        },
+      ],
+    },
+    {
+      from: ['app/src/lib/'],
+      disallowResolved: [
+        {
+          prefix: 'app/src/features/',
+          message: 'app/src/lib must stay pure and independent of features/.',
+        },
+        {
+          prefix: 'app/src/shared/',
+          message: 'app/src/lib must stay pure and independent of shared/.',
+        },
+        {
+          prefix: 'app/src/shell/',
+          message: 'app/src/lib must stay pure and independent of shell/.',
+        },
+        {
+          prefix: 'app/src/routing/',
+          message: 'app/src/lib must stay pure and independent of routing/.',
+        },
+      ],
+    },
+    {
+      from: ['app/src/routing/'],
+      exceptFrom: ['app/src/routing/routes.ts'],
+      disallowResolved: [
+        {
+          prefix: 'app/src/features/',
+          message:
+            'app/src/routing must not import from features/ outside the lazy routes.ts table.',
+        },
+        {
+          prefix: 'app/src/shell/',
+          message: 'app/src/routing must not import from shell/.',
+        },
+      ],
+    },
+    {
+      from: ['app/src/routing/routes.ts'],
+      disallowResolved: [
+        {
+          prefix: 'app/src/shell/',
+          message: 'app/src/routing/routes.ts must not import from shell/.',
+        },
+      ],
+    },
+    {
+      from: ['app/src/shared/'],
+      disallowResolved: [
+        {
+          prefix: 'app/src/features/',
+          message: 'app/src/shared must not import from features/.',
+        },
+        {
+          prefix: 'app/src/shell/',
+          message: 'app/src/shared must not import from shell/.',
+        },
+      ],
+    },
+    {
+      from: ['app/src/features/'],
+      disallowResolved: [
+        {
+          prefix: 'app/src/shell/',
+          message: 'Feature modules must not import from shell/.',
+        },
+      ],
+      isolateSiblings: {
+        root: 'app/src/features',
+        message:
+          'Feature folders are isolated: a feature may only import from itself, shared/, lib/, and routing/.',
+      },
+    },
+  ],
+  disallowDynamicImports: {
+    files: ['packages/*/src/**/*.ts', 'app/src/**/*.ts'],
+    allowFiles: [
+      'app/src/main.ts',
+      'app/src/routing/routes.ts',
+      'app/src/features/events/detail/event-lazy.ts',
+      'app/src/shell/sm-app.ts',
+      'app/src/features/models/model-charts-card.ts',
+    ],
+  },
+  noDomGlobals: {
+    files: [
+      'packages/core/src/**/*.ts',
+      'packages/state/src/**/*.ts',
+      'packages/snipeit-import/src/**/*.ts',
+      'packages/server/src/**/*.ts',
+      'packages/mcp/src/**/*.ts',
+    ],
+    ignores: ['**/*.test.ts', '**/*.d.ts'],
+  },
+  pureElementFiles: {
+    files: ['packages/ui/src/sm-*.ts'],
+    ignores: ['**/*.test.ts', '**/*.d.ts', '**/*.css.ts'],
+  },
+  bannedFilenamePatterns: {
+    files: ['packages/*/src/**/*.ts', 'app/src/**/*.ts'],
+  },
   extraConfigs: [
     {
       plugins: {
@@ -110,313 +428,5 @@ export default createSbusEslintConfig({
         'stagemanifest/no-utc-iso-date-slice': 'error',
       },
     },
-
-    // Strict Package Dependency DAG
-    {
-      files: ['packages/core/src/**/*.ts'],
-      rules: {
-        'no-restricted-imports': [
-          'error',
-          {
-            patterns: [
-              {
-                group: ['lit', 'lit/*'],
-                message: '@stagemanifest/core must remain zero-DOM (no lit).',
-              },
-              {
-                group: ['@stagemanifest/*'],
-                message: '@stagemanifest/core must have zero workspace deps.',
-              },
-              NODE_BUILTIN_PATTERN,
-              SERVER_STACK_PATTERN,
-              UPWARD_IMPORT_PATTERN,
-            ],
-          },
-        ],
-      },
-    },
-    {
-      files: ['packages/snipeit-import/src/**/*.ts'],
-      rules: {
-        'no-restricted-imports': [
-          'error',
-          {
-            patterns: [
-              {
-                group: ['lit', 'lit/*'],
-                message: '@stagemanifest/snipeit-import must remain zero-DOM.',
-              },
-              {
-                group: [
-                  '@stagemanifest/state',
-                  '@stagemanifest/pwa',
-                  '@stagemanifest/server',
-                  '@stagemanifest/mcp',
-                  '@stagemanifest/ui',
-                ],
-                message: '@stagemanifest/snipeit-import may only depend on @stagemanifest/core.',
-              },
-              NODE_BUILTIN_PATTERN,
-              SERVER_STACK_PATTERN,
-              UPWARD_IMPORT_PATTERN,
-            ],
-          },
-        ],
-      },
-    },
-    {
-      files: ['packages/state/src/**/*.ts'],
-      rules: {
-        'no-restricted-imports': [
-          'error',
-          {
-            patterns: [
-              { group: ['lit', 'lit/*'], message: '@stagemanifest/state must remain zero-DOM.' },
-              {
-                group: [
-                  '@stagemanifest/snipeit-import',
-                  '@stagemanifest/pwa',
-                  '@stagemanifest/server',
-                  '@stagemanifest/mcp',
-                  '@stagemanifest/ui',
-                ],
-                message: '@stagemanifest/state may only depend on @stagemanifest/core.',
-              },
-              NODE_BUILTIN_PATTERN,
-              SERVER_STACK_PATTERN,
-              UPWARD_IMPORT_PATTERN,
-            ],
-          },
-        ],
-      },
-    },
-    {
-      files: ['packages/pwa/src/**/*.{ts,js}'],
-      rules: {
-        'no-restricted-imports': [
-          'error',
-          {
-            patterns: [
-              { group: ['lit', 'lit/*'], message: '@stagemanifest/pwa must have zero lit deps.' },
-              {
-                group: ['@stagemanifest/*'],
-                message: '@stagemanifest/pwa must have zero workspace deps.',
-              },
-              SERVER_STACK_PATTERN,
-              UPWARD_IMPORT_PATTERN,
-            ],
-          },
-        ],
-      },
-    },
-    {
-      files: ['packages/server/src/**/*.ts'],
-      rules: {
-        'no-restricted-imports': [
-          'error',
-          {
-            patterns: [
-              { group: ['lit', 'lit/*'], message: '@stagemanifest/server is Node-only (no lit).' },
-              {
-                group: [
-                  '@stagemanifest/state',
-                  '@stagemanifest/pwa',
-                  '@stagemanifest/mcp',
-                  '@stagemanifest/ui',
-                ],
-                message: '@stagemanifest/server may only depend on core and snipeit-import.',
-              },
-              UPWARD_IMPORT_PATTERN,
-            ],
-          },
-        ],
-      },
-    },
-    {
-      files: ['packages/mcp/src/**/*.ts'],
-      rules: {
-        'no-restricted-imports': [
-          'error',
-          {
-            patterns: [
-              { group: ['lit', 'lit/*'], message: '@stagemanifest/mcp is Node-only (no lit).' },
-              {
-                group: [
-                  '@stagemanifest/snipeit-import',
-                  '@stagemanifest/state',
-                  '@stagemanifest/pwa',
-                  '@stagemanifest/server',
-                  '@stagemanifest/ui',
-                ],
-                message: '@stagemanifest/mcp may only depend on @stagemanifest/core.',
-              },
-              UPWARD_IMPORT_PATTERN,
-            ],
-          },
-        ],
-      },
-    },
-    {
-      files: ['packages/ui/src/**/*.ts'],
-      rules: {
-        'no-restricted-imports': [
-          'error',
-          {
-            patterns: [
-              {
-                group: [
-                  '@stagemanifest/snipeit-import',
-                  '@stagemanifest/state',
-                  '@stagemanifest/pwa',
-                  '@stagemanifest/server',
-                  '@stagemanifest/mcp',
-                ],
-                message: '@stagemanifest/ui may only depend on lit and @stagemanifest/core.',
-              },
-              NODE_BUILTIN_PATTERN,
-              SERVER_STACK_PATTERN,
-              UPWARD_IMPORT_PATTERN,
-            ],
-          },
-        ],
-      },
-    },
-    {
-      files: ['app/src/**/*.ts'],
-      rules: {
-        'no-restricted-imports': [
-          'error',
-          {
-            patterns: [
-              {
-                group: [
-                  '@stagemanifest/snipeit-import',
-                  '@stagemanifest/server',
-                  '@stagemanifest/mcp',
-                ],
-                message: 'Browser app must never import Node-only or importer packages.',
-              },
-              NODE_BUILTIN_PATTERN,
-              SERVER_STACK_PATTERN,
-            ],
-          },
-        ],
-      },
-    },
-    {
-      files: ['app/src/lib/**/*.ts'],
-      rules: {
-        'no-restricted-imports': [
-          'error',
-          {
-            patterns: [
-              {
-                group: [
-                  '@stagemanifest/snipeit-import',
-                  '@stagemanifest/server',
-                  '@stagemanifest/mcp',
-                ],
-                message: 'Browser app must never import Node-only or importer packages.',
-              },
-              {
-                group: [
-                  '**/features/**',
-                  '../features/**',
-                  '**/shared/**',
-                  '../shared/**',
-                  '**/shell/**',
-                  '../shell/**',
-                ],
-                message:
-                  'app/src/lib must stay pure and independent of features, shared, and shell.',
-              },
-              NODE_BUILTIN_PATTERN,
-              SERVER_STACK_PATTERN,
-            ],
-          },
-        ],
-      },
-    },
-    {
-      files: ['app/src/shared/**/*.ts'],
-      rules: {
-        'no-restricted-imports': [
-          'error',
-          {
-            patterns: [
-              {
-                group: [
-                  '@stagemanifest/snipeit-import',
-                  '@stagemanifest/server',
-                  '@stagemanifest/mcp',
-                ],
-                message: 'Browser app must never import Node-only or importer packages.',
-              },
-              {
-                group: ['**/features/**', '../features/**', '**/shell/**', '../shell/**'],
-                message: 'app/src/shared must not import from features or shell.',
-              },
-              NODE_BUILTIN_PATTERN,
-              SERVER_STACK_PATTERN,
-            ],
-          },
-        ],
-      },
-    },
-    ...[
-      'auth',
-      'share',
-      'dashboard',
-      'catalog',
-      'models',
-      'assets',
-      'units',
-      'bulk',
-      'containers',
-      'labels',
-      'kits',
-      'rf',
-      'issues',
-      'valuation',
-      'events',
-      'taxonomy',
-      'enrichment',
-      'settings',
-    ].map((feature, _i, allFeatures) => {
-      const otherFeatures = allFeatures.filter((f) => f !== feature);
-      return {
-        files: [`app/src/features/${feature}/**/*.ts`],
-        rules: {
-          'no-restricted-imports': [
-            'error',
-            {
-              patterns: [
-                {
-                  group: [
-                    '@stagemanifest/snipeit-import',
-                    '@stagemanifest/server',
-                    '@stagemanifest/mcp',
-                  ],
-                  message: 'Browser app must never import Node-only or importer packages.',
-                },
-                {
-                  group: [
-                    '**/shell/**',
-                    ...otherFeatures.flatMap((other) => [
-                      `../${other}/**`,
-                      `../../${other}/**`,
-                      `**/features/${other}/**`,
-                    ]),
-                  ],
-                  message: `Feature '${feature}' may only import from itself, shared/, lib/, and routing/ (never sibling features or shell/).`,
-                },
-                NODE_BUILTIN_PATTERN,
-                SERVER_STACK_PATTERN,
-              ],
-            },
-          ],
-        },
-      };
-    }),
   ],
 });

@@ -16,7 +16,7 @@ import { runCli } from './cli.js';
 import { loadServerConfig } from './config.js';
 import { listAppRoutes } from './http/router.js';
 import { buildApiApp, createAppServer, type AppServerHandle } from './server.js';
-import { cookieFromSetCookie, dispatch } from './test-helpers.js';
+import { cookieFromSetCookie, dispatch } from './test-fixtures.js';
 
 const tempDirs: string[] = [];
 const handles: AppServerHandle[] = [];

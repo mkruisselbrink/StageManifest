@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { dispatch, useTestServer } from './test-helpers.js';
+import { dispatch, useTestServer } from './test-fixtures.js';
 
 const setupServer = useTestServer('sm-auth-rbac-');
 

@@ -10,9 +10,11 @@
 
 import type { Category, Location, Supplier } from '@stagemanifest/core';
 import { ApiError, type AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement, type TemplateResult } from 'lit';
-import { formatLocationPath } from '../../lib/location-helpers.js';
+import { formatLocationPath } from '../../lib/location-tree.js';
+import '@stagemanifest/ui/define/sm-unit-status-select';
+import '@stagemanifest/ui/define/sm-modal';
 
 const styles = css`
   .stack {

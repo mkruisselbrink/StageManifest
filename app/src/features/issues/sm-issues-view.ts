@@ -8,12 +8,14 @@
 
 import type { IssueSeverity, UnitIssue } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
 import { formatShortDate } from '../../lib/formatters.js';
 import { navigateTo } from '../../routing/router.js';
 import '../../shared/sm-issue-resolve-modal.js';
 import { emitToast } from '../../lib/toast.js';
+import '@stagemanifest/ui/define/sm-unit-picker';
+import '@stagemanifest/ui/define/sm-modal';
 
 interface AffectedEventRef {
   readonly id: string;

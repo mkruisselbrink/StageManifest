@@ -13,8 +13,9 @@ import type {
   SignalTypeRecord,
   SpecCustomValue,
 } from '@stagemanifest/core';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
+import '@stagemanifest/ui/define/sm-port-list-editor';
 
 const panelCss = css`
   .row {

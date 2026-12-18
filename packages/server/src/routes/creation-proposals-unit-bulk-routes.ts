@@ -42,11 +42,11 @@ import { approveBulkStockProposalInTx } from './creation-proposals-bulk.js';
 import {
   approveUnitCreationInTx,
   resolveProposedManufacturerOnSubmit,
-} from './creation-proposals-helpers.js';
+} from './creation-proposals-queries.js';
 import {
   normalizeProposedSpecOverrides,
   resolveProposedSupplierOnSubmit,
-} from './unit-enrichment-helpers.js';
+} from './unit-enrichment-queries.js';
 
 const UNIT_ATT_KINDS = new Set<StagedUnitProposalAttachmentKind>([
   'manual_pdf',

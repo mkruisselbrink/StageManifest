@@ -164,4 +164,32 @@ describe('bootAppShell & <sm-app> resilience', () => {
       });
     }
   });
+
+  it('lazy-loads stagebus/define/sbus-help-modal on Help button click', async () => {
+    const app = document.createElement('sm-app') as SmApp;
+    app.store = {
+      client: { listActivity: vi.fn().mockResolvedValue({ activity: [] }) },
+      getSnapshot: () => createMockSnapshot(),
+      subscribe: () => () => {},
+      setTheme: vi.fn(),
+      setUnitSystem: vi.fn(),
+      logout: vi.fn().mockResolvedValue(undefined),
+    } as unknown as AppStateStore;
+    document.body.append(app);
+    await app.updateComplete;
+
+    const helpBtn = app.renderRoot.querySelector<HTMLButtonElement>('[data-testid="btn-help"]')!;
+    expect(helpBtn).toBeTruthy();
+    helpBtn.click();
+    await app.updateComplete;
+
+    await vi.waitFor(() => {
+      expect(customElements.get('sbus-help-modal')).toBeDefined();
+    });
+    const helpModal = app.renderRoot.querySelector('sbus-help-modal') as HTMLElement & {
+      open: boolean;
+    };
+    expect(helpModal).toBeTruthy();
+    expect(helpModal.open).toBe(true);
+  });
 });

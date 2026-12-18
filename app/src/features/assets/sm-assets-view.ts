@@ -9,10 +9,10 @@
 
 import { formatCents, type AssetUnit, type UnitStatus } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { formatMountKind, formatUnitStatus, unitStatusBadgeClass } from '../../lib/formatters.js';
-import { formatLocationPath, resolveInheritedLocationId } from '../../lib/location-helpers.js';
+import { formatLocationPath, resolveInheritedLocationId } from '../../lib/location-tree.js';
 import { SortController } from '../../lib/sort-controller.js';
 import { navigateTo } from '../../routing/router.js';
 import { assetsStyles } from './sm-assets-view.css.js';
@@ -22,6 +22,7 @@ import '../../shared/sm-share-link-modal.js';
 import { renderAssetsModals } from './assets-modals.js';
 import { renderAssetsBatchBar } from './assets-batch-bar.js';
 import { emitToast } from '../../lib/toast.js';
+import '@stagemanifest/ui/define/sm-thumbnail';
 
 type AssetSortKey = 'tag' | 'model' | 'status' | 'location' | 'cost';
 

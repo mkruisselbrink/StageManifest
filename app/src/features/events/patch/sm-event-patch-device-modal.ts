@@ -18,10 +18,13 @@ import {
   type Kit,
   type KitItem,
 } from '@stagemanifest/core';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { buildPairedCatDevicePayloads, sortPatchDeviceModels } from './event-patch-actions.js';
 import { eventPatchStyles } from './sm-event-patch-tab.css.js';
+import '@stagemanifest/ui/define/sm-model-picker';
+import '@stagemanifest/ui/define/sm-unit-picker';
+import '@stagemanifest/ui/define/sm-modal';
 
 /** Named Patch Device create/edit modal (`<sm-event-patch-device-modal>`). */
 export class SmEventPatchDeviceModal extends LitElement {

@@ -28,8 +28,6 @@ import { html, LitElement } from 'lit';
 import { baseControlStyles } from './base-styles.css.js';
 import { interconnectCss } from './sm-interconnect-editor.css.js';
 import { renderMidTapsEditor } from './sm-interconnect-midtaps.js';
-import './sm-pickers.js';
-import './sm-signal-multi-picker.js';
 
 function emptyInterconnect(): InterconnectSpec {
   return {
@@ -518,8 +516,4 @@ export class SmInterconnectEditor extends LitElement {
       </div>
     `;
   }
-}
-
-if (!customElements.get('sm-interconnect-editor')) {
-  customElements.define('sm-interconnect-editor', SmInterconnectEditor);
 }

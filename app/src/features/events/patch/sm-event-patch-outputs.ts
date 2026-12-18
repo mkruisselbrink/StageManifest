@@ -18,15 +18,16 @@ import {
   type PatchValidationIssue,
   type SpecSchemaKey,
 } from '@stagemanifest/core';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import {
   renderRowIssuePill,
   sortModelsForPatch,
   type PatchModelPickerData,
-} from './event-patch-helpers.js';
+} from './event-patch-mappers.js';
 import { eventPatchStyles } from './sm-event-patch-tab.css.js';
 import { eventPatchTableStyles } from './sm-event-patch-table.css.js';
+import '@stagemanifest/ui/define/sm-model-picker';
 
 const OUTPUT_PREFERRED_SCHEMAS: ReadonlySet<SpecSchemaKey> = new Set(['speaker', 'wireless']);
 

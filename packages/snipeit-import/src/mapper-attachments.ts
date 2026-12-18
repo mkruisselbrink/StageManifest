@@ -14,7 +14,7 @@ import {
   nullableStr,
   strVal,
   type ImportedAttachmentBlob,
-} from './mapper-helpers.js';
+} from './field-parsers.js';
 import type { SqlCellValue } from './mysql-dump-parser.js';
 
 /** Indexes uploaded binary blobs by both subdir-scoped key and basename. */

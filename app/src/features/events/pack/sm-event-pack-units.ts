@@ -11,7 +11,7 @@
 
 import type { EventItem, EventUnitAssignment } from '@stagemanifest/core';
 import type { AppStateSnapshot } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
 import {
   formatBindingMode,
@@ -19,6 +19,7 @@ import {
   unitStatusBadgeClass,
 } from '../../../lib/formatters.js';
 import { navigateTo } from '../../../routing/router.js';
+import '@stagemanifest/ui/define/sm-unit-picker';
 
 const unitsPackCss = css`
   .section-head {

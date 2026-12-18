@@ -8,11 +8,14 @@
 
 import { formatWeight, type Kit } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
 import { navigateTo } from '../../routing/router.js';
 import { renderKitsConfirmDialogs } from './kits-confirm-dialogs.js';
 import { emitToast } from '../../lib/toast.js';
+import '@stagemanifest/ui/define/sm-model-picker';
+import '@stagemanifest/ui/define/sm-unit-picker';
+import '@stagemanifest/ui/define/sm-modal';
 
 const kitsCss = css`
   .kit-grid {

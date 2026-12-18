@@ -135,7 +135,3 @@ export class SmThumbnail extends LitElement {
     `;
   }
 }
-
-if (!customElements.get('sm-thumbnail')) {
-  customElements.define('sm-thumbnail', SmThumbnail);
-}

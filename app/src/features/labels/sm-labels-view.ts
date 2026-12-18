@@ -7,7 +7,7 @@
  */
 
 import type { AppStateSnapshot } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
 import { navigateTo } from '../../routing/router.js';
 import './sm-label-sheet-panel.js';

@@ -9,13 +9,16 @@
 
 import { formatCents, type AssetUnit, type BulkStock, type ItemModel } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
 import { formatUnitStatus, unitStatusBadgeClass } from '../../lib/formatters.js';
-import { formatLocationPath, resolveInheritedLocationId } from '../../lib/location-helpers.js';
+import { formatLocationPath, resolveInheritedLocationId } from '../../lib/location-tree.js';
 import { navigateTo } from '../../routing/router.js';
 import '../../shared/sm-bulk-pool-modal.js';
 import { emitToast } from '../../lib/toast.js';
+import '@stagemanifest/ui/define/sm-unit-picker';
+import '@stagemanifest/ui/define/sm-location-picker';
+import '@stagemanifest/ui/define/sm-modal';
 
 const unitsTabCss = css`
   .qty-inline {

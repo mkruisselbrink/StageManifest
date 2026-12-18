@@ -14,9 +14,10 @@ import type {
   ShareLinkTargetKind,
 } from '@stagemanifest/core';
 import { ApiError, type AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { shareLinkModalStyles } from './sm-share-link-modal.css.js';
+import '@stagemanifest/ui/define/sm-modal';
 
 /** Admin modal to create and copy a revocable read-only share link. */
 export class SmShareLinkModal extends LitElement {

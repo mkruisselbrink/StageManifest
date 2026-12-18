@@ -10,14 +10,20 @@
 
 import { formatCents, type MountKind } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
 import {
   getDefaultHomeLocationId,
   rememberLastLocationId,
   resolveInheritedLocationId,
-} from '../lib/location-helpers.js';
+} from '../lib/location-tree.js';
 import { emitToast } from '../lib/toast.js';
+import '@stagemanifest/ui/define/sm-model-picker';
+import '@stagemanifest/ui/define/sm-unit-picker';
+import '@stagemanifest/ui/define/sm-location-picker';
+import '@stagemanifest/ui/define/sm-supplier-picker';
+import '@stagemanifest/ui/define/sm-money-input';
+import '@stagemanifest/ui/define/sm-modal';
 
 const addUnitCss = css`
   .form-grid {

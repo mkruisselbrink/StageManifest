@@ -20,7 +20,7 @@ import {
   type StagePlotViewMode,
   type StagePointFt,
 } from '@stagemanifest/core';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import {
   buildStageGridSvg,

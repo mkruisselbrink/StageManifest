@@ -9,7 +9,7 @@
 
 import { formatCents, type InventoryValuationReport } from '@stagemanifest/core';
 import type { AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
 import { downloadTextFile } from 'stagebus/utils';
 import { navigateTo } from '../../routing/router.js';

@@ -8,6 +8,7 @@
 
 import type { EventStagePlot } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
+import '@stagemanifest/ui/define/sm-confirm-dialog';
 
 /** Hidden base item summary shown in the Restore list. */
 export interface HiddenBaseItemSummary {

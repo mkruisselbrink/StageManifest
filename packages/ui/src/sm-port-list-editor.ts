@@ -23,9 +23,7 @@ import {
 } from '@stagemanifest/core';
 import { html, LitElement } from 'lit';
 import { baseControlStyles } from './base-styles.css.js';
-import './sm-pickers.js';
 import { portListEditorCss } from './sm-port-list-editor.css.js';
-import './sm-signal-multi-picker.js';
 
 type EditorMode =
   | { readonly kind: 'closed' }
@@ -437,8 +435,4 @@ export class SmPortListEditor extends LitElement {
       </div>
     `;
   }
-}
-
-if (!customElements.get('sm-port-list-editor')) {
-  customElements.define('sm-port-list-editor', SmPortListEditor);
 }

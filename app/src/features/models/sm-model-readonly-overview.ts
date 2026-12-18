@@ -19,11 +19,12 @@ import {
   type ItemModel,
 } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { formatAttachmentKind, formatSpecValue, formatTrackingMode } from '../../lib/formatters.js';
 import { handleSpaLinkClick } from '../../routing/router.js';
 import { modelOverviewStyles } from './sm-model-overview-tab.css.js';
+import '@stagemanifest/ui/define/sm-interconnect-editor';
 
 /** Read-only summary layout for one `ItemModel` (`<sm-model-readonly-overview>`). */
 export class SmModelReadonlyOverview extends LitElement {

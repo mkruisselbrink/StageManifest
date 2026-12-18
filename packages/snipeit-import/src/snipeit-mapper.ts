@@ -38,7 +38,7 @@ import {
   type SnipeItImportOptions,
   type SnipeItImportPlan,
   type TableAccountingRow,
-} from './mapper-helpers.js';
+} from './field-parsers.js';
 import { parseMysqlDump, type SqlCellValue } from './mysql-dump-parser.js';
 import { buildModelAndUnitSpecs, type SnipeItCustomFieldDef } from './spec-mapper.js';
 import { readZipEntries } from './zip-reader.js';

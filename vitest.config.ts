@@ -7,7 +7,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
-    projects: ['packages/*', 'app'],
+    projects: ['packages/*', 'app', 'tools'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'json', 'json-summary', 'lcov'],
@@ -26,7 +26,7 @@ export default defineConfig({
         'packages/core/src/wss/wss-types.ts',
         'packages/state/src/api-types.ts',
         'packages/server/src/http/mappers.ts',
-        'packages/server/src/test-helpers.ts',
+        'packages/server/src/test-fixtures.ts',
       ],
       thresholds: {
         lines: 75,

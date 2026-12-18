@@ -10,14 +10,18 @@
 
 import type { BulkStock } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
 import {
   formatLocationPath,
   getDefaultHomeLocationId,
   rememberLastLocationId,
-} from '../lib/location-helpers.js';
+} from '../lib/location-tree.js';
 import { emitToast } from '../lib/toast.js';
+import '@stagemanifest/ui/define/sm-model-picker';
+import '@stagemanifest/ui/define/sm-unit-picker';
+import '@stagemanifest/ui/define/sm-location-picker';
+import '@stagemanifest/ui/define/sm-modal';
 
 const poolModalCss = css`
   .pool-callout {

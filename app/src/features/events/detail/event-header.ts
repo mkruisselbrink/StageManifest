@@ -9,6 +9,7 @@
 import type { StageEvent } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
 import { formatDateRange, formatEventKind } from '../../../lib/formatters.js';
+import '@stagemanifest/ui/define/sm-tabs';
 
 /** Props and callbacks required to render the Event Detail header and workspace tablist. */
 export interface EventDetailHeaderProps {

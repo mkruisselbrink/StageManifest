@@ -9,6 +9,10 @@
 import type { TrackingMode } from '@stagemanifest/core';
 import type { AppStateSnapshot } from '@stagemanifest/state';
 import { html, type TemplateResult } from 'lit';
+import '@stagemanifest/ui/define/sm-unit-picker';
+import '@stagemanifest/ui/define/sm-location-picker';
+import '@stagemanifest/ui/define/sm-money-input';
+import '@stagemanifest/ui/define/sm-weight-input';
 
 /** State and callbacks for the optional Additional Details section. */
 export interface AddModelDetailsProps {

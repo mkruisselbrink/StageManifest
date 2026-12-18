@@ -9,11 +9,13 @@
 
 import type { Location, StandTypeRecord } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement, type TemplateResult } from 'lit';
-import { sortLocationsHierarchically } from '../../lib/location-helpers.js';
+import { sortLocationsHierarchically } from '../../lib/location-tree.js';
 import { handleSpaLinkClick } from '../../routing/router.js';
 import { emitToast } from '../../lib/toast.js';
+import '@stagemanifest/ui/define/sm-confirm-dialog';
+import '@stagemanifest/ui/define/sm-modal';
 
 const standCss = css`
   .inline-form {

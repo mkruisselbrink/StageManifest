@@ -17,10 +17,16 @@ import {
   type UnitStatus,
 } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
 import { formatSpecValue } from '../../lib/formatters.js';
-import { rememberLastLocationId, resolveInheritedLocationId } from '../../lib/location-helpers.js';
+import { rememberLastLocationId, resolveInheritedLocationId } from '../../lib/location-tree.js';
+import '@stagemanifest/ui/define/sm-unit-picker';
+import '@stagemanifest/ui/define/sm-location-picker';
+import '@stagemanifest/ui/define/sm-supplier-picker';
+import '@stagemanifest/ui/define/sm-unit-status-select';
+import '@stagemanifest/ui/define/sm-money-input';
+import '@stagemanifest/ui/define/sm-weight-input';
 
 const formCss = css`
   .form-grid {

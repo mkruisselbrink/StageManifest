@@ -30,6 +30,7 @@ import type {
   OfflineEventBundle,
 } from '@stagemanifest/state';
 import { html, type TemplateResult } from 'lit';
+import '@stagemanifest/ui/define/sm-model-picker';
 
 /** Prepared catalog list, preferred-group IDs, and category map for `<sm-model-picker>`. */
 export interface PatchModelPickerData {

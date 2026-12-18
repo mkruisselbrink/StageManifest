@@ -16,7 +16,8 @@ import {
   type StagePowerDrop,
 } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
-import { renderRunPatchSyncField } from './stage-plot-spot-helpers.js';
+import { renderRunPatchSyncField } from './stage-plot-spot-layout.js';
+import '@stagemanifest/ui/define/sm-model-picker';
 
 /** Renders the Venue Power Drop inspector section. */
 export function renderDropEditorForm(props: {

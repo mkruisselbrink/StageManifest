@@ -19,10 +19,13 @@ import {
   type TrackingMode,
 } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { renderLocationMergeModal } from './taxonomy-merge-modal.js';
 import { taxonomyModalsCss } from './sm-taxonomy-modals.css.js';
+import '@stagemanifest/ui/define/sm-location-picker';
+import '@stagemanifest/ui/define/sm-port-list-editor';
+import '@stagemanifest/ui/define/sm-modal';
 
 /** Union describing an entity open for editing in `<sm-taxonomy-modals>`. */
 export type TaxonomyEditTarget =

@@ -23,6 +23,7 @@ import {
   formatSourceHost,
   humanFieldPath,
 } from './enrichment-formatters.js';
+import '@stagemanifest/ui/define/sm-tabs';
 
 /** Hydrated unit proposal item returned by `GET /api/unit-enrichment-proposals`. */
 export interface UnitProposalRowItem {

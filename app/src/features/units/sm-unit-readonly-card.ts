@@ -16,11 +16,12 @@ import {
   type ItemModel,
 } from '@stagemanifest/core';
 import type { AppStateSnapshot } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
 import { formatMountKind, formatShortDate, formatSpecValue } from '../../lib/formatters.js';
-import { formatLocationPath, resolveInheritedLocationId } from '../../lib/location-helpers.js';
+import { formatLocationPath, resolveInheritedLocationId } from '../../lib/location-tree.js';
 import { handleSpaLinkClick, navigateTo } from '../../routing/router.js';
+import '@stagemanifest/ui/define/sm-interconnect-editor';
 
 const roCss = css`
   .kv-grid {

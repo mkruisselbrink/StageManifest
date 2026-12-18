@@ -17,6 +17,7 @@ import type {
 import { html, type TemplateResult } from 'lit';
 import { formatUnitStatus, unitStatusBadgeClass } from '../../../lib/formatters.js';
 import { navigateTo } from '../../../routing/router.js';
+import '@stagemanifest/ui/define/sm-unit-picker';
 
 /**
  * Resolves container unit IDs to preview for a gear line: uses explicitly pinned units,

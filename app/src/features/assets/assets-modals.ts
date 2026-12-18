@@ -9,6 +9,7 @@
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { html, type TemplateResult } from 'lit';
 import { renderAssetsBatchMoveModal } from './assets-batch-bar.js';
+import '@stagemanifest/ui/define/sm-confirm-dialog';
 
 /** Renders all overlays/dialogs owned by `<sm-assets-view>`. */
 export function renderAssetsModals(p: {

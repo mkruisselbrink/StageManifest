@@ -10,9 +10,9 @@
 
 import type { EventItem } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
-import { formatLocationPath } from '../../../lib/location-helpers.js';
+import { formatLocationPath } from '../../../lib/location-tree.js';
 import { navigateTo } from '../../../routing/router.js';
 
 const bulkPackCss = css`

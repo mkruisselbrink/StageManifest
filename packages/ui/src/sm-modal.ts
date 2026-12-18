@@ -8,7 +8,6 @@
  */
 
 import { css, html, LitElement } from 'lit';
-import 'stagebus/define/sbus-modal';
 import type { SbusToastVariant } from 'stagebus/ui/announce';
 import { getTopOpenModal, type SbusModal, type SbusModalClosedBy } from 'stagebus/ui/modal';
 
@@ -68,8 +67,4 @@ export class SmModal extends LitElement {
       </sbus-modal>
     `;
   }
-}
-
-if (!customElements.get('sm-modal')) {
-  customElements.define('sm-modal', SmModal);
 }

@@ -5,6 +5,8 @@
 
 import type { AssetUnit, ItemModel, MountKind } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
+import '@stagemanifest/ui/define/sm-unit-picker';
+import '@stagemanifest/ui/define/sm-modal';
 
 /** Renders the Containers "+ Add Gear" placement modal. */
 export function renderContainerAddGearModal(p: {

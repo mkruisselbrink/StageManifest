@@ -354,7 +354,3 @@ export class SmAttachmentManager extends LitElement {
     `;
   }
 }
-
-if (!customElements.get('sm-attachment-manager')) {
-  customElements.define('sm-attachment-manager', SmAttachmentManager);
-}

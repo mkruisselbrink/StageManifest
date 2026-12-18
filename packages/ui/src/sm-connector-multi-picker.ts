@@ -292,7 +292,3 @@ export class SmConnectorMultiPicker extends SmMultiComboboxBase<ConnectorTypeRec
     `;
   }
 }
-
-if (!customElements.get('sm-connector-multi-picker')) {
-  customElements.define('sm-connector-multi-picker', SmConnectorMultiPicker);
-}

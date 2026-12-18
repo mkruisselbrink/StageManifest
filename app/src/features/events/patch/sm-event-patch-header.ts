@@ -13,7 +13,7 @@ import type {
   ItemModel,
   ResolvedActPatches,
 } from '@stagemanifest/core';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { eventPatchStyles } from './sm-event-patch-tab.css.js';
 

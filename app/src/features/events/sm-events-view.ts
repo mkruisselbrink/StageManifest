@@ -11,7 +11,7 @@
 import type { StageEvent } from '@stagemanifest/core';
 import { cacheManualUrls, requestPersistentStorage } from '@stagemanifest/pwa/client';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
 import {
   eventStatusBadgeClass,

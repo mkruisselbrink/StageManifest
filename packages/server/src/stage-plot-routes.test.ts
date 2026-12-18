@@ -5,7 +5,7 @@
 
 import { createGoldenWssProjectTemplate } from '@stagemanifest/core';
 import { describe, expect, it } from 'vitest';
-import { dispatch, useTestServer } from './test-helpers.js';
+import { dispatch, useTestServer } from './test-fixtures.js';
 
 describe('stage-plot REST routes & bi-directional Patch List sync', () => {
   const getCtx = useTestServer();

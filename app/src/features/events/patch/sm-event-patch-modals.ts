@@ -16,10 +16,12 @@ import type {
   SpecSchemaKey,
   StandTypeRecord,
 } from '@stagemanifest/core';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
-import { renderStandTypeOptions, sortModelsForPatch } from './event-patch-helpers.js';
+import { renderStandTypeOptions, sortModelsForPatch } from './event-patch-mappers.js';
 import { eventPatchStyles } from './sm-event-patch-tab.css.js';
+import '@stagemanifest/ui/define/sm-model-picker';
+import '@stagemanifest/ui/define/sm-modal';
 
 const STEREO_PREFERRED_SCHEMAS: ReadonlySet<SpecSchemaKey> = new Set(['microphone', 'wireless']);
 
