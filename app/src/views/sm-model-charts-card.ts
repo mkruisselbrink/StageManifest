@@ -6,9 +6,20 @@
  * `frequency_response_chart` and `polar_pattern_chart` attachments side-by-side.
  */
 
-import type { AcousticProfileSummary, Attachment, AttachmentKind } from '@stagemanifest/core';
-import { formatAttachmentKind } from '@stagemanifest/ui';
+import {
+  formatAttachmentKind,
+  type AcousticProfileSummary,
+  type Attachment,
+  type AttachmentKind,
+} from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
+
+let acousticsCardLoaded = false;
+function ensureAcousticsCardLoaded(): void {
+  if (acousticsCardLoaded) return;
+  acousticsCardLoaded = true;
+  void import('@stagemanifest/ui/acoustics');
+}
 
 /** Renders the complete `Files & Acoustics` tab for `<sm-model-detail-view>`. */
 export function renderModelFilesTab(p: {
@@ -28,6 +39,9 @@ export function renderModelFilesTab(p: {
   readonly onDelete: (e: CustomEvent<{ attachmentId: string }>) => void;
   readonly onApplyAcousticSpecs: (e: CustomEvent<AcousticProfileSummary>) => void;
 }): TemplateResult {
+  if (p.acousticSummary) {
+    ensureAcousticsCardLoaded();
+  }
   return html`
     <div style="display:flex;flex-direction:column;gap:1rem">
       <div class="card">

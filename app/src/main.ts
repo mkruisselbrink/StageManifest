@@ -1,13 +1,15 @@
 // Copyright (C) 2026 StageManifest Contributors
 // SPDX-License-Identifier: MIT
 
-/** Application bootstrap for the StageManifest PWA. */
+/**
+ * Lightweight StageManifest entry bootstrap.
+ * Branches on `/share/:token` before importing the authenticated PWA shell,
+ * `AppStateStore`, or service worker so public share links load minimal JS.
+ */
 
 import './styles.css';
-import { ROOT_TOKENS_CSS } from '@stagemanifest/ui';
-import { registerServiceWorker, subscribeOnlineStatus } from '@stagemanifest/pwa/client';
-import { AppStateStore } from '@stagemanifest/state';
-import { SmApp } from './sm-app.js';
+import { ROOT_TOKENS_CSS } from '@stagemanifest/ui/styles';
+import type { SmShareView } from './views/sm-share-view.js';
 
 if (!document.getElementById('sm-root-tokens')) {
   const styleEl = document.createElement('style');
@@ -16,16 +18,41 @@ if (!document.getElementById('sm-root-tokens')) {
   document.head.prepend(styleEl);
 }
 
-const store = new AppStateStore();
-subscribeOnlineStatus((online) => store.setOnline(online));
-void registerServiceWorker('/sw.js');
+function parseShareToken(pathname: string): string | null {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  const match = /^\/share\/([^/]+)$/.exec(clean);
+  return match ? decodeURIComponent(match[1]) : null;
+}
 
-const appEl = document.querySelector('sm-app') as SmApp | null;
-if (appEl) {
-  appEl.store = store;
-  if (appEl.isConnected) {
-    appEl.requestUpdate();
+async function mountPublicShare(token: string): Promise<void> {
+  await import('./views/sm-share-view.js');
+  const existing = document.querySelector('sm-share-view') as SmShareView | null;
+  if (existing) {
+    existing.token = token;
+    return;
+  }
+  const shareEl = document.createElement('sm-share-view') as SmShareView;
+  shareEl.token = token;
+  const host = document.querySelector('sm-app');
+  if (host) {
+    host.replaceWith(shareEl);
+  } else {
+    document.body.replaceChildren(shareEl);
   }
 }
 
-void store.init();
+const initialShareToken = parseShareToken(window.location.pathname);
+
+if (initialShareToken) {
+  void mountPublicShare(initialShareToken);
+  window.addEventListener('popstate', () => {
+    const nextToken = parseShareToken(window.location.pathname);
+    if (nextToken) {
+      void mountPublicShare(nextToken);
+    } else {
+      void import('./boot-app.js').then(({ bootAppShell }) => bootAppShell());
+    }
+  });
+} else {
+  void import('./boot-app.js').then(({ bootAppShell }) => bootAppShell());
+}

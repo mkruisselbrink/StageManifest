@@ -21,10 +21,10 @@ export {
   SmSupplierPicker,
   SmUnitPicker,
 } from './sm-pickers.js';
-export { SmSpeakerAcousticsCard } from './sm-speaker-acoustics-card.js';
 export { SmThumbnail } from './sm-thumbnail.js';
 export { SmConfirmDialog } from './sm-confirm-dialog.js';
-export { SmAttachmentManager, formatAttachmentKind } from './sm-attachment-manager.js';
+export { SmAttachmentManager } from './sm-attachment-manager.js';
+export { formatAttachmentKind } from '@stagemanifest/core';
 export { SmSpecFilterBar } from './sm-spec-filter-bar.js';
 export { SmInterconnectEditor } from './sm-interconnect-editor.js';
 export { SmConnectorMultiPicker } from './sm-connector-multi-picker.js';

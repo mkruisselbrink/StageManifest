@@ -8,7 +8,7 @@
  */
 
 import type { ShareLinkScope } from '@stagemanifest/core';
-import { baseControlStyles } from '@stagemanifest/ui';
+import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import {
   renderSharedEventAdvancing,

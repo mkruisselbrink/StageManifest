@@ -57,6 +57,7 @@ export {
 export {
   ACOUSTIC_CHART_ATTACHMENT_KINDS,
   RASTER_IMAGE_ATTACHMENT_KINDS,
+  formatAttachmentKind,
   isRasterImageAttachmentKind,
   type ActivityEntityType,
   type ActivityLog,

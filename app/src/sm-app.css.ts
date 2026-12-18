@@ -99,9 +99,39 @@ export const appShellStyles = css`
     gap: 0.4rem;
   }
   .content-col {
+    position: relative;
     display: flex;
     flex-direction: column;
     min-width: 0;
+  }
+  .route-progress-bar {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    height: 3px;
+    width: 100%;
+    background: linear-gradient(90deg, transparent 0%, var(--sm-accent) 50%, transparent 100%);
+    background-size: 200% 100%;
+    animation: sm-route-progress 1s linear infinite;
+  }
+  @keyframes sm-route-progress {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: -100% 0;
+    }
+  }
+  .route-error-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 1rem 1.15rem;
+    border: 1px solid var(--sm-border-strong);
+    border-radius: var(--sm-radius);
+    background: var(--sm-surface);
   }
   .topbar {
     display: flex;

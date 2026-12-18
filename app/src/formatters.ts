@@ -19,7 +19,7 @@ import {
   type UnitStatus,
   type UserRole,
 } from '@stagemanifest/core';
-export { formatAttachmentKind } from '@stagemanifest/ui';
+export { formatAttachmentKind } from '@stagemanifest/core';
 
 /** Formats a stored `UnitStatus` for display badges. */
 export function formatUnitStatus(status: UnitStatus | string): string {

@@ -68,6 +68,32 @@ export function isRasterImageAttachmentKind(kind: AttachmentKind | string): bool
   return kind === 'photo' || kind === 'frequency_response_chart' || kind === 'polar_pattern_chart';
 }
 
+/** Formats an `AttachmentKind` into a human-readable badge/select label. */
+export function formatAttachmentKind(kind: AttachmentKind | string): string {
+  switch (kind) {
+    case 'photo':
+      return 'Photo';
+    case 'frequency_response_chart':
+      return 'Frequency Response';
+    case 'polar_pattern_chart':
+      return 'Polar Pattern';
+    case 'gll_data':
+      return 'GLL Data (.gll)';
+    case 'manual_pdf':
+      return 'Manual (PDF)';
+    case 'datasheet_pdf':
+      return 'Datasheet (PDF)';
+    case 'receipt':
+      return 'Receipt';
+    case 'wss_speaker':
+      return 'WebSpeakerSim';
+    case 'other':
+      return 'Other';
+    default:
+      return kind.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+}
+
 /** Entity types tracked in `activity_logs`. */
 export type ActivityEntityType = 'model' | 'unit' | 'event' | 'kit' | 'bulk_stock' | 'import';
 

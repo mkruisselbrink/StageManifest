@@ -24,11 +24,11 @@ import {
   SM_HELP_SUMMARY,
 } from './help-content.js';
 import { NAV_ENTRIES, type NavEntry } from './nav-config.js';
-import { navigateTo, parseAppRoute, type AppRoute } from './router.js';
-import { renderAppRouteView } from './sm-app-views.js';
+import { navigateTo, type AppRoute } from './router.js';
+import { RouteLoaderController } from './route-controller.js';
+import { prefetchRoute, renderRouteView } from './routes.js';
 import { appShellStyles } from './sm-app.css.js';
 import './views/sm-login-view.js';
-import './views/sm-share-view.js';
 
 /** Root StageManifest SPA element (`<sm-app>`). */
 export class SmApp extends LitElement {
@@ -37,7 +37,6 @@ export class SmApp extends LitElement {
   public static override properties = {
     store: { attribute: false },
     state: { state: true },
-    route: { state: true },
     loginError: { state: true },
     loginSubmitting: { state: true },
     toastMessage: { state: true },
@@ -52,7 +51,14 @@ export class SmApp extends LitElement {
 
   public store!: AppStateStore;
   private state: AppStateSnapshot | null = null;
-  private route: AppRoute = parseAppRoute(window.location.pathname, window.location.search);
+  private readonly router = new RouteLoaderController(this, {
+    getState: () => this.state,
+    onNavigateReset: () => {
+      this.toastMessage = '';
+      this.mobileSearchOpen = false;
+      this.closeMobileNav();
+    },
+  });
   private loginError = '';
   private loginSubmitting = false;
   private toastMessage = '';
@@ -67,13 +73,6 @@ export class SmApp extends LitElement {
   private unsub: (() => void) | null = null;
   private unsubSwUpdate: (() => void) | null = null;
 
-  private readonly onRouteChange = () => {
-    this.route = parseAppRoute(window.location.pathname, window.location.search);
-    this.toastMessage = '';
-    this.mobileSearchOpen = false;
-    this.closeMobileNav();
-  };
-
   private readonly onKeydown = (e: KeyboardEvent) => {
     dispatchKeyboardShortcut(e, {
       bindings: {
@@ -87,8 +86,6 @@ export class SmApp extends LitElement {
   public override connectedCallback(): void {
     super.connectedCallback();
     this.bindStore();
-    window.addEventListener('popstate', this.onRouteChange);
-    window.addEventListener('sm-navigate', this.onRouteChange);
     window.addEventListener('keydown', this.onKeydown);
     this.unsubSwUpdate = observeServiceWorkerUpdate((apply) => {
       this.applySwUpdate = apply;
@@ -104,8 +101,6 @@ export class SmApp extends LitElement {
 
   public override disconnectedCallback(): void {
     super.disconnectedCallback();
-    window.removeEventListener('popstate', this.onRouteChange);
-    window.removeEventListener('sm-navigate', this.onRouteChange);
     window.removeEventListener('keydown', this.onKeydown);
     this.unsubSwUpdate?.();
     this.unsubSwUpdate = null;
@@ -126,8 +121,10 @@ export class SmApp extends LitElement {
       this.store.setUnitSystem(savedUnit);
     }
     this.state = this.store.getSnapshot();
+    this.router.handleStateChange(this.state);
     this.unsub = this.store.subscribe((next) => {
       this.state = next;
+      this.router.handleStateChange(next);
     });
   }
 
@@ -238,6 +235,7 @@ export class SmApp extends LitElement {
               type="button"
               class="nav-btn"
               aria-current=${this.isNavActive(n.id) ? 'page' : 'false'}
+              @pointerenter=${() => prefetchRoute(n.id)}
               @click=${() => {
                 this.closeMobileNav();
                 navigateTo(n.path);
@@ -253,24 +251,41 @@ export class SmApp extends LitElement {
   }
 
   private isNavActive(id: AppRoute['name']): boolean {
-    if (this.route.name === id) return true;
-    if (id === 'catalog' && this.route.name === 'model-detail') return true;
-    if (id === 'assets' && (this.route.name === 'unit-detail' || this.route.name === 'labels')) {
+    const name = this.router.route.name;
+    if (name === id) return true;
+    if (id === 'catalog' && name === 'model-detail') return true;
+    if (id === 'assets' && (name === 'unit-detail' || name === 'labels')) {
       return true;
     }
-    if (id === 'events' && this.route.name === 'event-detail') return true;
+    if (id === 'events' && name === 'event-detail') return true;
     return false;
   }
 
   private renderView() {
-    return renderAppRouteView(this.route, this.store, this.state!, (theme) =>
-      this.applyTheme(theme),
-    );
+    if (this.router.loadError) {
+      return html`
+        <div class="route-error-card" role="alert">
+          <span>${this.router.loadError}</span>
+          <button
+            type="button"
+            class="btn btn-sm btn-primary"
+            @click=${() => window.location.reload()}
+          >
+            Reload StageManifest
+          </button>
+        </div>
+      `;
+    }
+    return renderRouteView(this.router.route, {
+      store: this.store,
+      state: this.state!,
+      onThemeChange: (theme) => this.applyTheme(theme),
+    });
   }
 
   protected override render() {
-    if (this.route.name === 'share') {
-      return html`<sm-share-view .token=${this.route.token}></sm-share-view>`;
+    if (this.router.route.name === 'share') {
+      return html`<sm-share-view .token=${this.router.route.token}></sm-share-view>`;
     }
     const s = this.state;
     if (!s || s.authLoading) {
@@ -335,6 +350,7 @@ export class SmApp extends LitElement {
           </aside>
 
           <div class="content-col">
+            ${this.router.loading ? html`<div class="route-progress-bar" aria-hidden="true"></div>` : ''}
             <sm-offline-banner
               ?offline=${s.offlineMode}
               synced-at=${s.lastSyncedAt ? formatDateTime(s.lastSyncedAt, s.instanceTimezone) : ''}

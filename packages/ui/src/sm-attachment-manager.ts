@@ -6,7 +6,7 @@
  * supporting photos, PDF manuals/datasheets, `.wss-speaker.json`, and other files.
  */
 
-import type { Attachment, AttachmentKind } from '@stagemanifest/core';
+import { formatAttachmentKind, type Attachment, type AttachmentKind } from '@stagemanifest/core';
 import { css, html, LitElement } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { baseControlStyles } from './base-styles.css.js';
@@ -54,31 +54,7 @@ function formatBytes(n: number): string {
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/** Formats an `AttachmentKind` into a human-readable badge/select label. */
-export function formatAttachmentKind(kind: AttachmentKind | string): string {
-  switch (kind) {
-    case 'photo':
-      return 'Photo';
-    case 'frequency_response_chart':
-      return 'Frequency Response';
-    case 'polar_pattern_chart':
-      return 'Polar Pattern';
-    case 'gll_data':
-      return 'GLL Data (.gll)';
-    case 'manual_pdf':
-      return 'Manual (PDF)';
-    case 'datasheet_pdf':
-      return 'Datasheet (PDF)';
-    case 'receipt':
-      return 'Receipt';
-    case 'wss_speaker':
-      return 'WebSpeakerSim';
-    case 'other':
-      return 'Other';
-    default:
-      return kind.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-  }
-}
+export { formatAttachmentKind };
 
 function fileFormatMonogram(att: Attachment): string {
   const lower = att.filename.toLowerCase();

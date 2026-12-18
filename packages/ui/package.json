@@ -5,7 +5,9 @@
   "license": "MIT",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./styles": "./src/styles.ts",
+    "./acoustics": "./src/sm-speaker-acoustics-card.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
