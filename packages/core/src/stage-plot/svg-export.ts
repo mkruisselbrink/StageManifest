@@ -38,7 +38,17 @@ function esc(text: string): string {
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+const SAFE_SVG_COLOR_RE =
+  /^(?:#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:rgb|rgba|hsl|hsla)\(\s*[\d.,%\s/]+\s*\)|[a-zA-Z]{3,20})$/;
+
+function safeSvgColor(color: string | undefined, fallback: string): string {
+  if (!color) return fallback;
+  const trimmed = color.trim();
+  return SAFE_SVG_COLOR_RE.test(trimmed) ? trimmed : fallback;
 }
 
 function nodeFill(kind: StagePlotNodeKind): string {
@@ -370,10 +380,15 @@ export function renderStagePlotSvg(
     const cy = sy(node.yFt);
     const isUnlabeled = filtered.unlabeledNodeIds.has(node.id);
     const fill =
-      isUnlabeled && node.kind === 'device' ? '#f1f5f9' : node.color || nodeFill(node.kind);
+      isUnlabeled && node.kind === 'device'
+        ? '#f1f5f9'
+        : safeSvgColor(node.color, nodeFill(node.kind));
     const stroke = isUnlabeled && node.kind === 'device' ? '#64748b' : nodeStroke(node.kind);
     const dash = node.origin === 'inherited_base' ? ' stroke-dasharray="4 2"' : '';
-    const rotAttr = node.rotationDeg ? ` transform="rotate(${node.rotationDeg})"` : '';
+    const rotAttr =
+      node.rotationDeg && Number.isFinite(node.rotationDeg)
+        ? ` transform="rotate(${node.rotationDeg})"`
+        : '';
     const isMixer =
       node.kind === 'device' &&
       Boolean(

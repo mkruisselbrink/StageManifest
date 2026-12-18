@@ -474,6 +474,54 @@ describe('stage-plot Festival Base inheritance & AC power verification', () => {
     expect(svg).toContain('WING R');
   });
 
+  it('sanitizes untrusted node.color values and escapes labels in renderStagePlotSvg', () => {
+    const act: EventAct = {
+      id: 'act-xss',
+      eventId: 'ev-1',
+      name: 'Main',
+      actKind: 'act',
+      sortOrder: 0,
+      setStartAt: null,
+      setEndAt: null,
+      notes: '',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    const basePlot = createEmptyStagePlot('ev-1', 'act-xss');
+    const plot = {
+      ...basePlot,
+      nodes: {
+        schemaVersion: 1 as const,
+        items: [
+          {
+            id: 'n-xss',
+            kind: 'station' as const,
+            label: '<script>alert(1)</script>',
+            color: '"><script>alert(1)</script><rect fill="',
+            xFt: 5,
+            yFt: 5,
+            elevationFt: 0,
+            rotationDeg: 0,
+            widthFt: 4,
+            depthFt: 3,
+            modelId: null,
+            assignedUnitId: null,
+            patchDeviceId: null,
+            inputPatchIds: [],
+            outputPatchIds: [],
+            manualPowerWatts: null,
+            owner: 'ours' as const,
+            notes: '',
+          },
+        ],
+      },
+    };
+    const eff = resolveEffectiveStagePlot(act, plot, null);
+    const svg = renderStagePlotSvg(eff);
+    expect(svg).not.toContain('<script>');
+    expect(svg).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(svg).toContain('fill="#eef2ff"');
+  });
+
   it('infers EtherCON/CAT trunk connectors for CAT Box -> CAT Tails and skips built_in fanout demand', () => {
     const catBoxModel = makeModel({
       id: 'm-catbox',
