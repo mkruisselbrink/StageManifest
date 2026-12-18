@@ -17,6 +17,7 @@ import {
   getDefaultHomeLocationId,
   rememberLastLocationId,
 } from '../lib/location-helpers.js';
+import { emitToast } from '../lib/toast.js';
 
 const poolModalCss = css`
   .pool-callout {
@@ -110,19 +111,13 @@ export class SmBulkPoolModal extends LitElement {
     this.dispatchEvent(new CustomEvent('sm-close', { bubbles: true, composed: true }));
   }
 
-  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
-    );
-  }
-
   private async handleSubmit(e: Event): Promise<void> {
     e.preventDefault();
     if (this.saving) return;
     const modelId = this.effectiveModelId;
     if (!modelId) return;
     if (this.draftHolderMode === 'container' && !this.draftContainerId) {
-      this.emitToast('Select a container unit first.', 'error');
+      emitToast(this, 'Select a container unit first.', 'error');
       return;
     }
     const existing = this.findExistingPool();
@@ -145,14 +140,15 @@ export class SmBulkPoolModal extends LitElement {
       });
       await this.store.refreshAll();
       this.close();
-      this.emitToast(
+      emitToast(
+        this,
         existing
           ? `Updated stock pool (${existing.quantity} → ${nextQty})`
           : `Created stock pool (${nextQty})`,
         'success',
       );
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Save failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Save failed', 'error');
     } finally {
       this.saving = false;
     }

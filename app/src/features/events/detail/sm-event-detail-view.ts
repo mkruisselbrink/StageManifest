@@ -13,7 +13,7 @@ import type {
   EventPatchSheetPayload,
   EventReadinessReport,
 } from '@stagemanifest/core';
-import { cacheManualUrls, requestPersistentStorage } from '@stagemanifest/pwa/client';
+import { cacheManualUrls } from '@stagemanifest/pwa/client';
 import type {
   AppStateSnapshot,
   AppStateStore,
@@ -24,29 +24,31 @@ import type {
 } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
+import { handleTablistKeydown } from 'stagebus/ui';
 import {
   exportEventWssFile,
   importEventWssFile,
-  nextWorkspaceTabIndex,
   removeEventLineItem,
+  toggleEventOfflinePin,
+} from './event-detail.actions.js';
+import { renderEventDetailHeader, renderEventLoadFallback } from './event-header.js';
+import {
   renderEventDetailDialogs,
-  renderEventDetailHeader,
-  renderEventLoadFallback,
   renderEventPrintOverlays,
   renderEventTabPanel,
-} from './event-detail-helpers.js';
-import { eventDetailStyles } from './sm-event-detail-view.css.js';
-import '../sm-event-edit-modal.js';
-import '../gear/sm-event-gear-list.js';
-import '../print/sm-event-pack-sheet.js';
-import '../pack/sm-event-pack-tab.js';
-import '../print/sm-event-patch-sheet.js';
-import '../patch/sm-event-patch-tab.js';
-import '../gear/sm-event-readiness-panel.js';
+} from './event-tab-panel.js';
+import { emitToast } from '../../../lib/toast.js';
 import { renderEventShareModal } from '../../../shared/sm-share-link-modal.js';
-import '../stage-plot/sm-advancing-packet-modal.js';
-import { flushEventPrintSheets } from '../print/sm-event-advancing-packet.js';
-import '../stage-plot/sm-event-stage-plot-tab.js';
+import '../gear/sm-event-gear-list.js';
+import '../gear/sm-event-readiness-panel.js';
+import '../sm-event-edit-modal.js';
+import {
+  ensureAdvancingModalLoaded,
+  ensureEventTabLoaded,
+  getEventPrintTargetForTab,
+  printEventTarget,
+} from './event-lazy.js';
+import { eventDetailStyles } from './sm-event-detail-view.css.js';
 
 /** Event Plan & Pack/Return detail workspace (`<sm-event-detail-view>`). */
 export class SmEventDetailView extends LitElement {
@@ -144,8 +146,9 @@ export class SmEventDetailView extends LitElement {
       this.tabInitialized = false;
       if (this.initialTab) {
         this.tab = this.initialTab;
-        this.printTarget = this.printTargetForTab(this.initialTab);
+        this.printTarget = getEventPrintTargetForTab(this.initialTab);
         this.tabInitialized = true;
+        void ensureEventTabLoaded(this.initialTab);
       }
       void this.loadEvent();
     } else if (offlineToggled && this.eventId) {
@@ -159,18 +162,13 @@ export class SmEventDetailView extends LitElement {
     }
   }
 
+  private openAdvancing(): void {
+    void ensureAdvancingModalLoaded();
+    this.showAdvancingModal = true;
+  }
+
   private emitBack(): void {
     this.dispatchEvent(new CustomEvent('sm-back-events', { bubbles: true, composed: true }));
-  }
-
-  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
-    );
-  }
-
-  private printTargetForTab(t: 'plan' | 'patch' | 'stage-plot' | 'pack') {
-    return t === 'patch' ? 'patch' : t === 'stage-plot' ? 'stage-plot' : 'pack';
   }
 
   private clearReadiness(): void {
@@ -235,14 +233,14 @@ export class SmEventDetailView extends LitElement {
         if (seq !== this.loadSeq) return;
         if (cached) {
           this.applyOfflineBundle(cached);
-          this.emitToast('Server unreachable — displaying pinned offline venue bundle', 'info');
+          emitToast(this, 'Server unreachable — displaying pinned offline venue bundle', 'info');
           return;
         }
       }
       this.detail = null;
       this.clearReadiness();
       this.loadError = err instanceof Error ? err.message : 'Failed to load event.';
-      this.emitToast(this.loadError, 'error');
+      emitToast(this, this.loadError, 'error');
     }
   }
 
@@ -250,7 +248,7 @@ export class SmEventDetailView extends LitElement {
 
   private async handleRefreshPin(): Promise<void> {
     if (await this.store.pinEventOffline(this.eventId, this.cacheManuals)) {
-      this.emitToast('Refreshed offline venue bundle', 'success');
+      emitToast(this, 'Refreshed offline venue bundle', 'success');
     }
   }
 
@@ -261,6 +259,7 @@ export class SmEventDetailView extends LitElement {
       ['packing', 'packed', 'on_site'].includes(status) || this.state.user?.role === 'crew';
     this.tab = preferPack ? 'pack' : 'plan';
     this.printTarget = 'pack';
+    void ensureEventTabLoaded(this.tab);
   }
 
   private async refreshPackOnly(): Promise<void> {
@@ -275,7 +274,8 @@ export class SmEventDetailView extends LitElement {
 
   private commitTabSwitch(nextTab: 'plan' | 'patch' | 'stage-plot' | 'pack'): void {
     this.tab = nextTab;
-    this.printTarget = this.printTargetForTab(nextTab);
+    this.printTarget = getEventPrintTargetForTab(nextTab);
+    void ensureEventTabLoaded(nextTab);
     if (typeof window !== 'undefined' && window.location.pathname.startsWith('/events/')) {
       const url = `/events/${encodeURIComponent(this.eventId)}?tab=${nextTab}`;
       if (window.location.pathname + window.location.search !== url) {
@@ -320,34 +320,34 @@ export class SmEventDetailView extends LitElement {
     this.flushOrPromptLeave(nextTab, () => this.commitTabSwitch(nextTab));
   }
 
-  private handleWorkspaceTabKeydown(e: KeyboardEvent, idx: number): void {
-    const order = ['plan', 'patch', 'stage-plot', 'pack'] as const;
-    const next = nextWorkspaceTabIndex(e.key, idx);
-    if (next === undefined) return;
-    e.preventDefault();
-    this.requestTabSwitch(order[next]!);
-    if (this.pendingTabSwitch !== null) return;
-    void this.updateComplete.then(() =>
-      this.renderRoot.querySelectorAll<HTMLButtonElement>('.tabs [role="tab"]')[next]?.focus(),
-    );
+  private handleWorkspaceTabKeydown(e: KeyboardEvent, _idx: number): void {
+    const tabs = ['plan', 'patch', 'stage-plot', 'pack'] as const;
+    handleTablistKeydown(e, {
+      tabs,
+      activeTab: this.tab,
+      onSelect: (nextTab) => this.requestTabSwitch(nextTab),
+      focusTab: (_tab, nextIdx) => {
+        if (this.pendingTabSwitch !== null) return;
+        void this.updateComplete.then(() =>
+          this.renderRoot
+            .querySelectorAll<HTMLButtonElement>('.tabs [role="tab"]')
+            [nextIdx]?.focus(),
+        );
+      },
+    });
   }
 
   private async handleTogglePin(): Promise<void> {
-    if (this.state.pinnedEventIds.includes(this.eventId)) {
-      await this.store.unpinEventOffline(this.eventId);
-      this.emitToast('Unpinned event from offline storage', 'info');
-    } else {
-      await requestPersistentStorage();
-      await this.store.pinEventOffline(this.eventId, this.cacheManuals);
-      this.emitToast('Pinned read-only venue bundle offline', 'success');
-    }
+    const pinned = this.state.pinnedEventIds.includes(this.eventId);
+    const res = await toggleEventOfflinePin(this.store, this.eventId, pinned, this.cacheManuals);
+    emitToast(this, res.message, res.variant);
   }
 
   private async handleExportWss(): Promise<void> {
     await exportEventWssFile(this.store, this.eventId, this.detail?.event.name ?? 'event')
-      .then(() => this.emitToast('Exported WebSpeakerSim project', 'success'))
+      .then(() => emitToast(this, 'Exported WebSpeakerSim project', 'success'))
       .catch((err) =>
-        this.emitToast(err instanceof Error ? err.message : 'WSS export failed', 'error'),
+        emitToast(this, err instanceof Error ? err.message : 'WSS export failed', 'error'),
       );
   }
 
@@ -356,9 +356,9 @@ export class SmEventDetailView extends LitElement {
       const name = await importEventWssFile(this.store, this.eventId, e);
       if (!name) return;
       await this.loadEvent();
-      this.emitToast(`Imported speakers from ${name}`, 'success');
+      emitToast(this, `Imported speakers from ${name}`, 'success');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'WSS import failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'WSS import failed', 'error');
     }
   }
 
@@ -385,8 +385,7 @@ export class SmEventDetailView extends LitElement {
         .catch(() => this.patchSheet);
     }
     this.printTarget = 'advancing';
-    await flushEventPrintSheets(this);
-    window.print();
+    await printEventTarget(this, 'advancing');
   }
 
   protected override render() {
@@ -429,11 +428,10 @@ export class SmEventDetailView extends LitElement {
           onPrint: async () => {
             const sp = this.tab === 'stage-plot' ? this.getStagePlotTab() : null;
             if (sp?.hasUnsavedChanges?.() && sp.saveNow && !(await sp.saveNow())) return;
-            this.printTarget = this.printTargetForTab(this.tab);
-            await flushEventPrintSheets(this);
-            window.print();
+            this.printTarget = getEventPrintTargetForTab(this.tab);
+            await printEventTarget(this, this.printTarget);
           },
-          onOpenAdvancing: () => (this.showAdvancingModal = true),
+          onOpenAdvancing: () => this.openAdvancing(),
           onOpenShare: () => (this.showShareModal = true),
           onSelectTab: (nextTab) => this.requestTabSwitch(nextTab),
           onTabKeydown: (e, idx) => this.handleWorkspaceTabKeydown(e, idx),
@@ -474,7 +472,7 @@ export class SmEventDetailView extends LitElement {
                   .catch(() => {});
               }
             },
-            onOpenAdvancing: () => (this.showAdvancingModal = true),
+            onOpenAdvancing: () => this.openAdvancing(),
           })}
         </div>
       </div>
@@ -526,10 +524,10 @@ export class SmEventDetailView extends LitElement {
           this.confirmRemoveItemId = null;
           if (!id) return;
           void removeEventLineItem(this.store, this.eventId, id).then((err) => {
-            if (err) this.emitToast(err, 'error');
+            if (err) emitToast(this, err, 'error');
             else {
               void this.loadEvent();
-              this.emitToast('Removed item from event', 'info');
+              emitToast(this, 'Removed item from event', 'info');
             }
           });
         },

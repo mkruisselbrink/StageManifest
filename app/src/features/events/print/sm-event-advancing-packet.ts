@@ -409,15 +409,3 @@ export class SmEventAdvancingPacket extends LitElement {
 if (!customElements.get('sm-event-advancing-packet')) {
   customElements.define('sm-event-advancing-packet', SmEventAdvancingPacket);
 }
-
-/** Awaits Lit `updateComplete` on print overlays (and nested patch sheets) before `window.print()`. */
-export async function flushEventPrintSheets(host: LitElement): Promise<void> {
-  await host.updateComplete;
-  const sheets = host.renderRoot.querySelectorAll<LitElement>(
-    'sm-event-pack-sheet, sm-event-patch-sheet, sm-event-advancing-packet',
-  );
-  await Promise.all([...sheets].map((el) => el.updateComplete));
-  const adv = host.renderRoot.querySelector<LitElement>('sm-event-advancing-packet');
-  const nested = adv?.renderRoot.querySelector<LitElement>('sm-event-patch-sheet');
-  if (nested) await nested.updateComplete;
-}

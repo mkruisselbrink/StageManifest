@@ -12,17 +12,16 @@ import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import { buildEnrichmentLabelMaps } from './enrichment-formatters.js';
 import './sm-enrichment-creations.js';
-import {
-  enrichmentViewCss,
-  executeChunkedBatchReview,
-  renderEnrichmentConfirmDialogs,
-} from './enrichment-dialogs.js';
+import { renderEnrichmentConfirmDialogs } from './enrichment-confirm-dialogs.js';
+import { executeChunkedBatchReview } from './enrichment.actions.js';
+import { enrichmentViewCss } from './sm-enrichment-view.css.js';
 import { renderModelProposalCard, type ProposalRowItem } from './enrichment-model-card.js';
 import {
   renderEnrichmentFilterAndBatchBar,
   renderUnitProposalCard,
   type UnitProposalRowItem,
 } from './enrichment-unit-card.js';
+import { emitToast } from '../../lib/toast.js';
 
 /** AI enrichment proposal review queue (`<sm-enrichment-view>`). */
 export class SmEnrichmentView extends LitElement {
@@ -87,12 +86,6 @@ export class SmEnrichmentView extends LitElement {
     this.unsubStore?.();
     this.unsubStore = null;
     super.disconnectedCallback();
-  }
-
-  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
-    );
   }
 
   private async load(): Promise<void> {
@@ -199,7 +192,8 @@ export class SmEnrichmentView extends LitElement {
       if (selectedReclassifications.size > 0) {
         parts.push(`${selectedReclassifications.size} reclassification(s)`);
       }
-      this.emitToast(
+      emitToast(
+        this,
         `Approved ${parts.join(' and ') || 'proposal'} for ${item.modelName ?? 'model'}`,
         'success',
       );
@@ -207,7 +201,7 @@ export class SmEnrichmentView extends LitElement {
       if (err instanceof ApiError && err.code === 'proposal_stale') {
         await this.load();
       }
-      this.emitToast(err instanceof Error ? err.message : 'Approval failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Approval failed', 'error');
     }
   }
 
@@ -216,9 +210,9 @@ export class SmEnrichmentView extends LitElement {
       if (kind === 'model') await this.store.client.rejectEnrichmentProposal(proposalId);
       else await this.store.client.rejectUnitEnrichmentProposal(proposalId);
       await this.load();
-      this.emitToast(`Rejected ${kind === 'unit' ? 'unit ' : ''}proposal`, 'info');
+      emitToast(this, `Rejected ${kind === 'unit' ? 'unit ' : ''}proposal`, 'info');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Rejection failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Rejection failed', 'error');
     }
   }
 
@@ -248,7 +242,8 @@ export class SmEnrichmentView extends LitElement {
       const parts: string[] = [];
       if (selectedFields.size > 0) parts.push(`${selectedFields.size} field(s)`);
       if (selectedAttachments.size > 0) parts.push(`${selectedAttachments.size} attachment(s)`);
-      this.emitToast(
+      emitToast(
+        this,
         `Approved ${parts.join(' and ') || 'proposal'} for unit ${item.unitAssetTag ?? item.proposal.unitId}`,
         'success',
       );
@@ -256,7 +251,7 @@ export class SmEnrichmentView extends LitElement {
       if (err instanceof ApiError && err.code === 'proposal_stale') {
         await this.load();
       }
-      this.emitToast(err instanceof Error ? err.message : 'Unit approval failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Unit approval failed', 'error');
     }
   }
 
@@ -283,12 +278,13 @@ export class SmEnrichmentView extends LitElement {
         ? ` (${skippedStaleIds.length} stale skipped — review individually)`
         : '';
       const count = action === 'approve' ? approvedCount : rejectedCount;
-      this.emitToast(
+      emitToast(
+        this,
         `${action === 'approve' ? 'Approved' : 'Rejected'} ${count} proposal${count === 1 ? '' : 's'}${staleNote}.`,
         skippedStaleIds.length > 0 ? 'info' : 'success',
       );
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Batch review failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Batch review failed', 'error');
     } finally {
       this.batchBusy = false;
     }

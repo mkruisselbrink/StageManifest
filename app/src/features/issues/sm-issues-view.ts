@@ -13,6 +13,7 @@ import { css, html, LitElement } from 'lit';
 import { formatShortDate } from '../../lib/formatters.js';
 import { navigateTo } from '../../routing/router.js';
 import '../../shared/sm-issue-resolve-modal.js';
+import { emitToast } from '../../lib/toast.js';
 
 interface AffectedEventRef {
   readonly id: string;
@@ -102,12 +103,6 @@ export class SmIssuesView extends LitElement {
     }
   }
 
-  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
-    );
-  }
-
   private async loadAffectedEvents(): Promise<void> {
     if (this.state?.offlineMode) return;
     try {
@@ -134,9 +129,9 @@ export class SmIssuesView extends LitElement {
       this.draftDescription = '';
       await this.store.refreshAll();
       await this.loadAffectedEvents();
-      this.emitToast('Issue reported', 'success');
+      emitToast(this, 'Issue reported', 'success');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to report issue', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to report issue', 'error');
     }
   }
 
@@ -357,9 +352,10 @@ export class SmIssuesView extends LitElement {
                                   await this.store.client.updateIssue(iss.id, { status: 'open' });
                                   await this.store.refreshAll();
                                   await this.loadAffectedEvents();
-                                  this.emitToast('Issue reopened', 'info');
+                                  emitToast(this, 'Issue reopened', 'info');
                                 } catch (err) {
-                                  this.emitToast(
+                                  emitToast(
+                                    this,
                                     err instanceof Error ? err.message : 'Failed to reopen issue',
                                     'error',
                                   );

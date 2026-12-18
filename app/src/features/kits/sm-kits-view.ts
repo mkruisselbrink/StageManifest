@@ -11,7 +11,8 @@ import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
 import { navigateTo } from '../../routing/router.js';
-import { renderKitsConfirmDialogs } from '../../shared/inventory-helpers.js';
+import { renderKitsConfirmDialogs } from './kits-confirm-dialogs.js';
+import { emitToast } from '../../lib/toast.js';
 
 const kitsCss = css`
   .kit-grid {
@@ -76,12 +77,6 @@ export class SmKitsView extends LitElement {
     return this.state.user?.role === 'admin' && !this.state.offlineMode;
   }
 
-  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
-    );
-  }
-
   private mapKitItems(kitId: string) {
     return this.state.kitItems
       .filter((ki) => ki.kitId === kitId)
@@ -112,9 +107,9 @@ export class SmKitsView extends LitElement {
         items: this.mapKitItems(kit.id),
       });
       await this.store.refreshAll();
-      this.emitToast(`Duplicated "${kit.name}"`, 'success');
+      emitToast(this, `Duplicated "${kit.name}"`, 'success');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to duplicate kit', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to duplicate kit', 'error');
     }
   }
 
@@ -156,16 +151,16 @@ export class SmKitsView extends LitElement {
         await this.store.refreshAll();
         this.showModal = false;
         this.editingKitId = null;
-        this.emitToast(`Updated kit "${payload.name}"`, 'success');
+        emitToast(this, `Updated kit "${payload.name}"`, 'success');
       } else {
         await this.store.client.createKit(payload);
         await this.store.refreshAll();
         this.showModal = false;
         this.editingKitId = null;
-        this.emitToast(`Created kit "${payload.name}"`, 'success');
+        emitToast(this, `Created kit "${payload.name}"`, 'success');
       }
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to save kit', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to save kit', 'error');
     } finally {
       this.saving = false;
     }
@@ -175,9 +170,9 @@ export class SmKitsView extends LitElement {
     try {
       await this.store.client.deleteKit(id);
       await this.store.refreshAll();
-      this.emitToast('Deleted kit', 'info');
+      emitToast(this, 'Deleted kit', 'info');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to delete kit', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to delete kit', 'error');
     }
   }
 

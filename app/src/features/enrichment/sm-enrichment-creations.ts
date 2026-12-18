@@ -27,6 +27,7 @@ import {
   renderKitProposalCard,
   type KitCreationRow,
 } from './enrichment-kit-card.js';
+import { emitToast } from '../../lib/toast.js';
 
 type ConfirmRejectTarget =
   | { readonly kind: 'model'; readonly row: ModelCreationRow; readonly cascade: boolean }
@@ -77,12 +78,6 @@ export class SmEnrichmentCreations extends LitElement {
     this.unsubStore?.();
     this.unsubStore = null;
     super.disconnectedCallback();
-  }
-
-  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
-    );
   }
 
   /** Reloads pending creation proposals from `/api/creation-proposals` and notifies parent of total count. */
@@ -166,9 +161,9 @@ export class SmEnrichmentCreations extends LitElement {
         res.createdUnits.length > 0 || res.updatedBulkStock.length > 0
           ? ` (+ ${res.createdUnits.length} unit(s), ${res.updatedBulkStock.length} bulk pool(s))`
           : '';
-      this.emitToast(`Created model "${res.model.name}"${extra}`, 'success');
+      emitToast(this, `Created model "${res.model.name}"${extra}`, 'success');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Approval failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Approval failed', 'error');
     } finally {
       this.busy = false;
     }
@@ -183,12 +178,13 @@ export class SmEnrichmentCreations extends LitElement {
       );
       await this.store.refreshAll();
       await this.reload();
-      this.emitToast(
+      emitToast(
+        this,
         `Linked to existing model (re-pointed ${res.retargetedUnits} unit & ${res.retargetedBulks} bulk proposals)`,
         'success',
       );
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Retarget failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Retarget failed', 'error');
     } finally {
       this.busy = false;
     }
@@ -199,21 +195,21 @@ export class SmEnrichmentCreations extends LitElement {
     try {
       if (target.kind === 'model') {
         await this.store.client.rejectModelCreationProposal(target.row.proposal.id, target.cascade);
-        this.emitToast(`Rejected model proposal "${target.row.proposal.name}"`, 'info');
+        emitToast(this, `Rejected model proposal "${target.row.proposal.name}"`, 'info');
       } else if (target.kind === 'unit') {
         await this.store.client.rejectUnitCreationProposal(target.row.proposal.id);
-        this.emitToast('Rejected unit creation proposal', 'info');
+        emitToast(this, 'Rejected unit creation proposal', 'info');
       } else if (target.kind === 'kit') {
         await this.store.client.rejectKitProposal(target.row.proposal.id);
-        this.emitToast(`Rejected kit proposal "${target.row.proposal.name}"`, 'info');
+        emitToast(this, `Rejected kit proposal "${target.row.proposal.name}"`, 'info');
       } else {
         await this.store.client.rejectBulkStockProposal(target.row.proposal.id);
-        this.emitToast('Rejected bulk stock proposal', 'info');
+        emitToast(this, 'Rejected bulk stock proposal', 'info');
       }
       await this.store.refreshAll();
       await this.reload();
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Reject failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Reject failed', 'error');
     } finally {
       this.busy = false;
     }
@@ -231,9 +227,9 @@ export class SmEnrichmentCreations extends LitElement {
       await this.store.refreshAll();
       await this.reload();
       const tags = res.units.map((u) => u.assetTag).join(', ');
-      this.emitToast(`Created ${res.units.length} unit(s): ${tags}`, 'success');
+      emitToast(this, `Created ${res.units.length} unit(s): ${tags}`, 'success');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Unit approval failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Unit approval failed', 'error');
     } finally {
       this.busy = false;
     }
@@ -250,9 +246,9 @@ export class SmEnrichmentCreations extends LitElement {
       });
       await this.store.refreshAll();
       await this.reload();
-      this.emitToast(`Updated bulk stock pool (qty ${res.bulkStock.quantity})`, 'success');
+      emitToast(this, `Updated bulk stock pool (qty ${res.bulkStock.quantity})`, 'success');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Bulk approval failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Bulk approval failed', 'error');
     } finally {
       this.busy = false;
     }
@@ -264,12 +260,13 @@ export class SmEnrichmentCreations extends LitElement {
       const res = await this.store.client.approveKitProposal(row.proposal.id);
       await this.store.refreshAll();
       await this.reload();
-      this.emitToast(
+      emitToast(
+        this,
         row.proposal.kitId ? `Updated kit "${res.kit.name}"` : `Created kit "${res.kit.name}"`,
         'success',
       );
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Kit approval failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Kit approval failed', 'error');
     } finally {
       this.busy = false;
     }

@@ -16,7 +16,8 @@ import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement, type TemplateResult } from 'lit';
 import { handleSpaLinkClick } from '../../routing/router.js';
-import { renderExternalUrl, renderTaxonomyRowLink } from '../../shared/inventory-helpers.js';
+import { renderExternalUrl, renderTaxonomyRowLink } from './taxonomy-links.js';
+import { emitToast } from '../../lib/toast.js';
 
 const wirelessCss = css`
   .inline-form {
@@ -91,12 +92,6 @@ export class SmTaxonomyWireless extends LitElement {
   private confirmDelete: WirelessFamilyRecord | null = null;
   private busy = false;
 
-  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
-    );
-  }
-
   private async handleCreate(e: Event): Promise<void> {
     e.preventDefault();
     const label = this.draftLabel.trim();
@@ -112,9 +107,10 @@ export class SmTaxonomyWireless extends LitElement {
       this.draftId = '';
       this.draftNotes = '';
       await this.store.refreshAll();
-      this.emitToast(`Added wireless family "${label}"`, 'success');
+      emitToast(this, `Added wireless family "${label}"`, 'success');
     } catch (err) {
-      this.emitToast(
+      emitToast(
+        this,
         err instanceof Error ? err.message : 'Failed to create wireless family',
         'error',
       );
@@ -151,9 +147,10 @@ export class SmTaxonomyWireless extends LitElement {
       });
       this.editing = null;
       await this.store.refreshAll();
-      this.emitToast('Wireless family updated (reverse compatibility synced)', 'success');
+      emitToast(this, 'Wireless family updated (reverse compatibility synced)', 'success');
     } catch (err) {
-      this.emitToast(
+      emitToast(
+        this,
         err instanceof Error ? err.message : 'Failed to update wireless family',
         'error',
       );
@@ -170,9 +167,13 @@ export class SmTaxonomyWireless extends LitElement {
     try {
       await this.store.client.deleteWirelessFamily(target.id);
       await this.store.refreshAll();
-      this.emitToast(`Deleted wireless family "${target.label}"`, 'info');
+      emitToast(this, `Deleted wireless family "${target.label}"`, 'info');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Cannot delete wireless family', 'error');
+      emitToast(
+        this,
+        err instanceof Error ? err.message : 'Cannot delete wireless family',
+        'error',
+      );
     } finally {
       this.busy = false;
     }

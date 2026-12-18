@@ -21,13 +21,14 @@ import {
   renderExternalUrl,
   renderTaxonomyFilterBar,
   renderTaxonomyRowLink,
-} from '../../shared/inventory-helpers.js';
+} from './taxonomy-links.js';
 import './sm-taxonomy-interconnect.js';
 import './sm-taxonomy-modals.js';
 import { renderTaxonomySupplierRows } from './sm-taxonomy-wireless.js';
 import { renderTaxonomyLocationRows } from './sm-taxonomy-stands.js';
 import type { TaxonomyEditTarget } from './sm-taxonomy-modals.js';
 import { taxonomyViewCss } from './sm-taxonomy-view.css.js';
+import { emitToast } from '../../lib/toast.js';
 
 type TaxTab =
   | 'categories'
@@ -93,12 +94,6 @@ export class SmTaxonomyView extends LitElement {
     }
   }
 
-  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
-    );
-  }
-
   private async handleCreate(e: Event): Promise<void> {
     e.preventDefault();
     const name = this.draftName.trim();
@@ -131,9 +126,9 @@ export class SmTaxonomyView extends LitElement {
       }
       this.draftName = this.draftUrl = this.draftNotes = this.draftParentLocationId = '';
       await this.store.refreshAll();
-      this.emitToast(`Added ${name}`, 'success');
+      emitToast(this, `Added ${name}`, 'success');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Create failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Create failed', 'error');
     }
   }
 
@@ -145,9 +140,9 @@ export class SmTaxonomyView extends LitElement {
       else if (this.tab === 'suppliers') await c.deleteSupplier(id);
       else await c.deleteLocation(id);
       await this.store.refreshAll();
-      this.emitToast('Deleted entry', 'info');
+      emitToast(this, 'Deleted entry', 'info');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Delete failed (in use)', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Delete failed (in use)', 'error');
     }
   }
 

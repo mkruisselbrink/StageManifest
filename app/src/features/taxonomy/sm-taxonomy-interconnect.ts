@@ -15,6 +15,7 @@ import { css, html, LitElement } from 'lit';
 import { formatConnectorGender } from '../../lib/formatters.js';
 import { handleSpaLinkClick } from '../../routing/router.js';
 import './sm-taxonomy-interconnect-modals.js';
+import { emitToast } from '../../lib/toast.js';
 
 const icCss = css`
   .inline-form {
@@ -81,12 +82,6 @@ export class SmTaxonomyInterconnect extends LitElement {
     }
   }
 
-  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
-    );
-  }
-
   private async handleCreate(e: Event): Promise<void> {
     e.preventDefault();
     const label = this.draftLabel.trim();
@@ -116,9 +111,9 @@ export class SmTaxonomyInterconnect extends LitElement {
       this.draftMates = [];
       this.draftWarnMates = [];
       await this.store.refreshAll();
-      this.emitToast(`Added ${label}`, 'success');
+      emitToast(this, `Added ${label}`, 'success');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Create failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Create failed', 'error');
     }
   }
 
@@ -127,9 +122,9 @@ export class SmTaxonomyInterconnect extends LitElement {
       if (this.mode === 'signal_types') await this.store.client.deleteSignalType(id);
       else await this.store.client.deleteConnectorType(id);
       await this.store.refreshAll();
-      this.emitToast(`Deleted ${id}`, 'info');
+      emitToast(this, `Deleted ${id}`, 'info');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Delete failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Delete failed', 'error');
     }
   }
 

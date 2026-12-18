@@ -12,13 +12,13 @@ import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import {
-  ariaSortValue,
   eventStatusBadgeClass,
   formatDateTime,
   formatEventStatus,
   formatSchemaLabel,
   formatShortDate,
 } from '../../lib/formatters.js';
+import { SortController } from '../../lib/sort-controller.js';
 import { navigateTo } from '../../routing/router.js';
 import { dashboardViewStyles } from './sm-dashboard-view.css.js';
 
@@ -32,15 +32,14 @@ export class SmDashboardView extends LitElement {
     store: { attribute: false },
     state: { attribute: false },
     recentActivity: { state: true },
-    sortKey: { state: true },
-    sortDir: { state: true },
   };
 
   public store!: AppStateStore;
   public state!: AppStateSnapshot;
   private recentActivity: readonly ActivityLog[] = [];
-  private sortKey: CatSortKey = 'units';
-  private sortDir: 'asc' | 'desc' = 'desc';
+  private readonly sort = new SortController<CatSortKey>(this, 'units', 'desc', {
+    defaultDirForKey: (k) => (k === 'name' ? 'asc' : 'desc'),
+  });
   private wasOffline = false;
 
   public override connectedCallback(): void {
@@ -66,15 +65,6 @@ export class SmDashboardView extends LitElement {
       this.recentActivity = res.activity;
     } catch {
       this.recentActivity = [];
-    }
-  }
-
-  private toggleSort(key: CatSortKey): void {
-    if (this.sortKey === key) {
-      this.sortDir = this.sortDir === 'asc' ? 'desc' : 'asc';
-    } else {
-      this.sortKey = key;
-      this.sortDir = key === 'name' ? 'asc' : 'desc';
     }
   }
 
@@ -120,8 +110,8 @@ export class SmDashboardView extends LitElement {
     });
 
     catStats.sort((a, b) => {
-      const mult = this.sortDir === 'asc' ? 1 : -1;
-      switch (this.sortKey) {
+      const mult = this.sort.factor();
+      switch (this.sort.key) {
         case 'name':
           return a.cat.name.localeCompare(b.cat.name) * mult;
         case 'models':
@@ -135,8 +125,7 @@ export class SmDashboardView extends LitElement {
       }
     });
 
-    const arrow = (k: CatSortKey) =>
-      this.sortKey === k ? (this.sortDir === 'asc' ? ' ▲' : ' ▼') : '';
+    const arrow = (k: CatSortKey) => this.sort.arrow(k);
 
     return html`
       <div style="margin-bottom:1rem">
@@ -201,8 +190,8 @@ export class SmDashboardView extends LitElement {
             <table>
               <thead>
                 <tr>
-                  <th scope="col" aria-sort=${ariaSortValue(this.sortKey, 'name', this.sortDir)}>
-                    <button type="button" class="sort-btn" @click=${() => this.toggleSort('name')}>
+                  <th scope="col" aria-sort=${this.sort.ariaSort('name')}>
+                    <button type="button" class="sort-btn" @click=${() => this.sort.toggle('name')}>
                       Category${arrow('name')}
                     </button>
                   </th>
@@ -210,31 +199,27 @@ export class SmDashboardView extends LitElement {
                   <th
                     scope="col"
                     style="text-align:right"
-                    aria-sort=${ariaSortValue(this.sortKey, 'models', this.sortDir)}
+                    aria-sort=${this.sort.ariaSort('models')}
                   >
                     <button
                       type="button"
                       class="sort-btn"
-                      @click=${() => this.toggleSort('models')}
+                      @click=${() => this.sort.toggle('models')}
                     >
                       Models${arrow('models')}
                     </button>
                   </th>
-                  <th
-                    scope="col"
-                    style="text-align:right"
-                    aria-sort=${ariaSortValue(this.sortKey, 'units', this.sortDir)}
-                  >
-                    <button type="button" class="sort-btn" @click=${() => this.toggleSort('units')}>
+                  <th scope="col" style="text-align:right" aria-sort=${this.sort.ariaSort('units')}>
+                    <button
+                      type="button"
+                      class="sort-btn"
+                      @click=${() => this.sort.toggle('units')}
+                    >
                       Units${arrow('units')}
                     </button>
                   </th>
-                  <th
-                    scope="col"
-                    style="text-align:right"
-                    aria-sort=${ariaSortValue(this.sortKey, 'bulk', this.sortDir)}
-                  >
-                    <button type="button" class="sort-btn" @click=${() => this.toggleSort('bulk')}>
+                  <th scope="col" style="text-align:right" aria-sort=${this.sort.ariaSort('bulk')}>
+                    <button type="button" class="sort-btn" @click=${() => this.sort.toggle('bulk')}>
                       Bulk${arrow('bulk')}
                     </button>
                   </th>
@@ -243,12 +228,12 @@ export class SmDashboardView extends LitElement {
                       ? html`<th
                           scope="col"
                           style="text-align:right"
-                          aria-sort=${ariaSortValue(this.sortKey, 'value', this.sortDir)}
+                          aria-sort=${this.sort.ariaSort('value')}
                         >
                           <button
                             type="button"
                             class="sort-btn"
-                            @click=${() => this.toggleSort('value')}
+                            @click=${() => this.sort.toggle('value')}
                           >
                             Est. Value${arrow('value')}
                           </button>

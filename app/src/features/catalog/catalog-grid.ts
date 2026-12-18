@@ -21,7 +21,7 @@ import {
   type CatalogSortKey,
   type getCategorySpecColumns,
 } from './catalog-columns.js';
-import { renderCatalogEmptyActions } from '../../shared/inventory-helpers.js';
+import { renderCatalogEmptyActions } from './catalog-inventory.js';
 
 /** Renders the Equipment Catalog in responsive Card Grid mode. */
 export function renderCatalogCardGrid(params: {

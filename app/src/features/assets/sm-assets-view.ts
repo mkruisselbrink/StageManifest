@@ -11,20 +11,17 @@ import { formatCents, type AssetUnit, type UnitStatus } from '@stagemanifest/cor
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
-import {
-  ariaSortValue,
-  formatMountKind,
-  formatUnitStatus,
-  unitStatusBadgeClass,
-} from '../../lib/formatters.js';
+import { formatMountKind, formatUnitStatus, unitStatusBadgeClass } from '../../lib/formatters.js';
 import { formatLocationPath, resolveInheritedLocationId } from '../../lib/location-helpers.js';
+import { SortController } from '../../lib/sort-controller.js';
 import { navigateTo } from '../../routing/router.js';
 import { assetsStyles } from './sm-assets-view.css.js';
 import { renderAssetsFilterBar } from './sm-assets-bulk-edit-modal.js';
 import '../../shared/sm-catalog-modals.js';
 import '../../shared/sm-share-link-modal.js';
 import { renderAssetsModals } from './assets-modals.js';
-import { renderAssetsBatchBar } from '../../shared/inventory-helpers.js';
+import { renderAssetsBatchBar } from './assets-batch-bar.js';
+import { emitToast } from '../../lib/toast.js';
 
 type AssetSortKey = 'tag' | 'model' | 'status' | 'location' | 'cost';
 
@@ -45,8 +42,6 @@ export class SmAssetsView extends LitElement {
     locationFilter: { state: true },
     supplierFilter: { state: true },
     nestingFilter: { state: true },
-    sortKey: { state: true },
-    sortDir: { state: true },
     selectedIds: { state: true },
     batchStatus: { state: true },
     batchMoveOpen: { state: true },
@@ -71,8 +66,9 @@ export class SmAssetsView extends LitElement {
   private locationFilter = '';
   private supplierFilter = '';
   private nestingFilter: 'all' | 'top' | 'nested' = 'all';
-  private sortKey: AssetSortKey = 'tag';
-  private sortDir: 'asc' | 'desc' = 'asc';
+  private readonly sort = new SortController<AssetSortKey>(this, 'tag', 'asc', {
+    defaultDirForKey: (k) => (k === 'cost' ? 'desc' : 'asc'),
+  });
   private selectedIds = new Set<string>();
   private batchStatus: UnitStatus | '' = '';
   private batchMoveOpen = false;
@@ -102,21 +98,6 @@ export class SmAssetsView extends LitElement {
     return this.state.user?.role === 'admin' && !this.state.offlineMode;
   }
 
-  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
-    );
-  }
-
-  private toggleSort(key: AssetSortKey): void {
-    if (this.sortKey === key) {
-      this.sortDir = this.sortDir === 'asc' ? 'desc' : 'asc';
-    } else {
-      this.sortKey = key;
-      this.sortDir = key === 'cost' ? 'desc' : 'asc';
-    }
-  }
-
   private toggleRow(id: string): void {
     const next = new Set(this.selectedIds);
     if (next.has(id)) next.delete(id);
@@ -141,9 +122,9 @@ export class SmAssetsView extends LitElement {
       }
       this.batchMoveOpen = false;
       this.selectedIds = new Set();
-      this.emitToast(`Moved ${updated} unit(s)`, 'success');
+      emitToast(this, `Moved ${updated} unit(s)`, 'success');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Batch move failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Batch move failed', 'error');
     } finally {
       if (updated > 0) await this.store.refreshAll();
     }
@@ -162,9 +143,9 @@ export class SmAssetsView extends LitElement {
         updated++;
       }
       this.selectedIds = new Set();
-      this.emitToast(`Updated status on ${updated} unit(s)`, 'success');
+      emitToast(this, `Updated status on ${updated} unit(s)`, 'success');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Batch update failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Batch update failed', 'error');
     } finally {
       if (updated > 0) await this.store.refreshAll();
     }
@@ -211,8 +192,8 @@ export class SmAssetsView extends LitElement {
     });
 
     filtered.sort((a, b) => {
-      const mult = this.sortDir === 'asc' ? 1 : -1;
-      switch (this.sortKey) {
+      const mult = this.sort.factor();
+      switch (this.sort.key) {
         case 'tag':
           return a.assetTag.localeCompare(b.assetTag) * mult;
         case 'model':
@@ -230,8 +211,7 @@ export class SmAssetsView extends LitElement {
       }
     });
 
-    const arrow = (k: AssetSortKey) =>
-      this.sortKey === k ? (this.sortDir === 'asc' ? ' ▲' : ' ▼') : '';
+    const arrow = (k: AssetSortKey) => this.sort.arrow(k);
 
     return html`
       <div class="toolbar">
@@ -338,24 +318,24 @@ export class SmAssetsView extends LitElement {
                     </th>`
                   : ''
               }
-              <th scope="col" aria-sort=${ariaSortValue(this.sortKey, 'tag', this.sortDir)}>
-                <button type="button" class="sort-btn" @click=${() => this.toggleSort('tag')}>
+              <th scope="col" aria-sort=${this.sort.ariaSort('tag')}>
+                <button type="button" class="sort-btn" @click=${() => this.sort.toggle('tag')}>
                   Tag${arrow('tag')}
                 </button>
               </th>
-              <th scope="col" aria-sort=${ariaSortValue(this.sortKey, 'model', this.sortDir)}>
-                <button type="button" class="sort-btn" @click=${() => this.toggleSort('model')}>
+              <th scope="col" aria-sort=${this.sort.ariaSort('model')}>
+                <button type="button" class="sort-btn" @click=${() => this.sort.toggle('model')}>
                   Asset / Model${arrow('model')}
                 </button>
               </th>
               <th scope="col">Serial</th>
-              <th scope="col" aria-sort=${ariaSortValue(this.sortKey, 'status', this.sortDir)}>
-                <button type="button" class="sort-btn" @click=${() => this.toggleSort('status')}>
+              <th scope="col" aria-sort=${this.sort.ariaSort('status')}>
+                <button type="button" class="sort-btn" @click=${() => this.sort.toggle('status')}>
                   Status${arrow('status')}
                 </button>
               </th>
-              <th scope="col" aria-sort=${ariaSortValue(this.sortKey, 'location', this.sortDir)}>
-                <button type="button" class="sort-btn" @click=${() => this.toggleSort('location')}>
+              <th scope="col" aria-sort=${this.sort.ariaSort('location')}>
+                <button type="button" class="sort-btn" @click=${() => this.sort.toggle('location')}>
                   Location / Container${arrow('location')}
                 </button>
               </th>
@@ -364,12 +344,12 @@ export class SmAssetsView extends LitElement {
                   ? html`<th
                       scope="col"
                       style="text-align:right"
-                      aria-sort=${ariaSortValue(this.sortKey, 'cost', this.sortDir)}
+                      aria-sort=${this.sort.ariaSort('cost')}
                     >
                       <button
                         type="button"
                         class="sort-btn"
-                        @click=${() => this.toggleSort('cost')}
+                        @click=${() => this.sort.toggle('cost')}
                       >
                         Purchase Cost${arrow('cost')}
                       </button>

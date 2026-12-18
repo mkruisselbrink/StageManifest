@@ -13,6 +13,7 @@ import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement, type TemplateResult } from 'lit';
 import { sortLocationsHierarchically } from '../../lib/location-helpers.js';
 import { handleSpaLinkClick } from '../../routing/router.js';
+import { emitToast } from '../../lib/toast.js';
 
 const standCss = css`
   .inline-form {
@@ -82,12 +83,6 @@ export class SmTaxonomyStands extends LitElement {
   private confirmDelete: StandTypeRecord | null = null;
   private busy = false;
 
-  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
-    );
-  }
-
   private async handleCreate(e: Event): Promise<void> {
     e.preventDefault();
     const label = this.draftLabel.trim();
@@ -107,9 +102,9 @@ export class SmTaxonomyStands extends LitElement {
       this.draftShowInMic = true;
       this.draftNotes = '';
       await this.store.refreshAll();
-      this.emitToast(`Added stand type "${label}"`, 'success');
+      emitToast(this, `Added stand type "${label}"`, 'success');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to create stand type', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to create stand type', 'error');
     } finally {
       this.busy = false;
     }
@@ -138,9 +133,9 @@ export class SmTaxonomyStands extends LitElement {
       });
       this.editing = null;
       await this.store.refreshAll();
-      this.emitToast('Stand type updated', 'success');
+      emitToast(this, 'Stand type updated', 'success');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to update stand type', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to update stand type', 'error');
     } finally {
       this.busy = false;
     }
@@ -154,9 +149,9 @@ export class SmTaxonomyStands extends LitElement {
     try {
       await this.store.client.deleteStandType(target.id);
       await this.store.refreshAll();
-      this.emitToast(`Deleted stand type "${target.label}"`, 'info');
+      emitToast(this, `Deleted stand type "${target.label}"`, 'info');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Cannot delete stand type', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Cannot delete stand type', 'error');
     } finally {
       this.busy = false;
     }

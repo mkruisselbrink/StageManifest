@@ -21,6 +21,7 @@ import { css, html, LitElement } from 'lit';
 import { formatDateTime, formatMountKind } from '../../lib/formatters.js';
 import { navigateTo } from '../../routing/router.js';
 import '../../shared/sm-issue-resolve-modal.js';
+import { emitToast } from '../../lib/toast.js';
 
 const sideCss = css`
   .act-row {
@@ -99,12 +100,6 @@ export class SmUnitSidebar extends LitElement {
     }
   }
 
-  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
-    );
-  }
-
   private async loadActivity(): Promise<void> {
     if (this.state.offlineMode || !this.unitId) return;
     const seq = ++this.activitySeq;
@@ -149,9 +144,9 @@ export class SmUnitSidebar extends LitElement {
       this.dispatchEvent(new CustomEvent('sm-unit-refresh', { bubbles: true, composed: true }));
       const det = this.renderRoot.querySelector<HTMLDetailsElement>('details.activity-details');
       if (det?.open) void this.loadActivity();
-      this.emitToast('Issue reported', 'success');
+      emitToast(this, 'Issue reported', 'success');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to report issue', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to report issue', 'error');
     } finally {
       this.submittingIssue = false;
     }
@@ -176,9 +171,9 @@ export class SmUnitSidebar extends LitElement {
         e.detail.contentType,
       );
       this.dispatchEvent(new CustomEvent('sm-unit-refresh', { bubbles: true, composed: true }));
-      this.emitToast('File uploaded', 'success');
+      emitToast(this, 'File uploaded', 'success');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Upload failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Upload failed', 'error');
     } finally {
       this.uploading = false;
     }
@@ -328,9 +323,10 @@ export class SmUnitSidebar extends LitElement {
                 this.dispatchEvent(
                   new CustomEvent('sm-unit-refresh', { bubbles: true, composed: true }),
                 );
-                this.emitToast('Attachment removed', 'info');
+                emitToast(this, 'Attachment removed', 'info');
               } catch (err) {
-                this.emitToast(
+                emitToast(
+                  this,
                   err instanceof Error ? err.message : 'Failed to delete attachment',
                   'error',
                 );

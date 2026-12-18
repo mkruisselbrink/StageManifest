@@ -24,7 +24,8 @@ import { formatMountKind, formatUnitStatus, unitStatusBadgeClass } from '../../l
 import { formatLocationPath } from '../../lib/location-helpers.js';
 import { navigateTo } from '../../routing/router.js';
 import { containersViewStyles } from './sm-containers-view.css.js';
-import { renderContainerAddGearModal } from '../../shared/inventory-helpers.js';
+import { renderContainerAddGearModal } from './container-add-gear-modal.js';
+import { emitToast } from '../../lib/toast.js';
 
 /** Containers & Racks hierarchy view (`<sm-containers-view>`). */
 export class SmContainersView extends LitElement {
@@ -61,12 +62,6 @@ export class SmContainersView extends LitElement {
 
   private get isAdmin(): boolean {
     return this.state.user?.role === 'admin' && !this.state.offlineMode;
-  }
-
-  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
-    );
   }
 
   private toggleNode(unitId: string): void {
@@ -131,9 +126,9 @@ export class SmContainersView extends LitElement {
       this.addGearTarget = null;
       this.addGearUnitId = '';
       await this.store.refreshAll();
-      this.emitToast('Added unit to container', 'success');
+      emitToast(this, 'Added unit to container', 'success');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to add gear', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to add gear', 'error');
     } finally {
       this.savingMove = false;
     }
@@ -152,9 +147,9 @@ export class SmContainersView extends LitElement {
       const tag = this.movingUnit.assetTag;
       this.movingUnit = null;
       await this.store.refreshAll();
-      this.emitToast(`Updated placement for ${tag}`, 'success');
+      emitToast(this, `Updated placement for ${tag}`, 'success');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to move unit', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to move unit', 'error');
     } finally {
       this.savingMove = false;
     }

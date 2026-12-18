@@ -12,7 +12,7 @@ import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import { readStorageJson, writeStorageJson } from 'stagebus/state';
-import { ariaSortValue } from '../../lib/formatters.js';
+import { SortController } from '../../lib/sort-controller.js';
 import {
   getCategorySpecColumns,
   matchesSpecFacets,
@@ -25,7 +25,7 @@ import { renderCatalogCardGrid, renderCatalogTable } from './catalog-grid.js';
 import '../../shared/sm-catalog-modals.js';
 import '../../shared/sm-share-link-modal.js';
 import { catalogStyles } from './sm-catalog-view.css.js';
-import { indexInventoryByModel } from '../../shared/inventory-helpers.js';
+import { indexInventoryByModel } from './catalog-inventory.js';
 
 /** Equipment Catalog (Models) view (`<sm-catalog-view>`). */
 export class SmCatalogView extends LitElement {
@@ -53,8 +53,6 @@ export class SmCatalogView extends LitElement {
     missingCostOnly: { state: true },
     containersOnly: { state: true },
     specFacets: { state: true },
-    sortKey: { state: true },
-    sortDir: { state: true },
     showAddModel: { state: true },
     showAddUnit: { state: true },
     selectedModelIds: { state: true },
@@ -102,8 +100,9 @@ export class SmCatalogView extends LitElement {
   private missingCostOnly = false;
   private containersOnly = false;
   private specFacets: Record<string, string> = {};
-  private sortKey: CatalogSortKey = 'name';
-  private sortDir: 'asc' | 'desc' = 'asc';
+  private readonly sort = new SortController<CatalogSortKey>(this, 'name', 'asc', {
+    defaultDirForKey: (k) => (k === 'name' || k === 'category' ? 'asc' : 'desc'),
+  });
   private showAddModel = false;
   private showAddUnit = false;
   private selectedModelIds = new Set<string>();
@@ -139,27 +138,14 @@ export class SmCatalogView extends LitElement {
     return this.state.user?.role === 'admin' && !this.state.offlineMode;
   }
 
-  private toggleSort(key: CatalogSortKey): void {
-    this.sortDir =
-      this.sortKey === key
-        ? this.sortDir === 'asc'
-          ? 'desc'
-          : 'asc'
-        : key === 'name' || key === 'category'
-          ? 'asc'
-          : 'desc';
-    this.sortKey = key;
-  }
-
   private renderSortTh(key: CatalogSortKey, label: string, rightAlign = false) {
-    const arrow = this.sortKey === key ? (this.sortDir === 'asc' ? ' ▲' : ' ▼') : '';
     return html`<th
       scope="col"
       style=${rightAlign ? 'text-align:right' : ''}
-      aria-sort=${ariaSortValue(this.sortKey, key, this.sortDir)}
+      aria-sort=${this.sort.ariaSort(key)}
     >
-      <button type="button" class="sort-btn" @click=${() => this.toggleSort(key)}>
-        ${label}${arrow}
+      <button type="button" class="sort-btn" @click=${() => this.sort.toggle(key)}>
+        ${label}${this.sort.arrow(key)}
       </button>
     </th>`;
   }
@@ -212,7 +198,7 @@ export class SmCatalogView extends LitElement {
       return true;
     });
 
-    sortCatalogModels(filtered, this.sortKey, this.sortDir, catById, stockOf);
+    sortCatalogModels(filtered, this.sort.key, this.sort.dir, catById, stockOf);
 
     const showCosts = s.user?.role === 'admin' && !s.offlineMode;
     const filteredUnitCount = filtered.reduce(

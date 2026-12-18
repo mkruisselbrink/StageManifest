@@ -32,6 +32,7 @@ import { renderModelAcRatingsCard } from './sm-model-readonly-overview.js';
 import './sm-model-readiness-panel.js';
 import { renderSpecFieldControl } from './model-specs-field.js';
 import { modelSpecsStyles } from './sm-model-specs-tab.css.js';
+import { emitToast } from '../../lib/toast.js';
 
 /** Category-aware AV specs, interconnect, ports, and readiness tab (`<sm-model-specs-tab>`). */
 export class SmModelSpecsTab extends LitElement {
@@ -98,12 +99,6 @@ export class SmModelSpecsTab extends LitElement {
     this.dispatchEvent(new CustomEvent('sm-dirty', { bubbles: true, composed: true }));
   }
 
-  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
-    );
-  }
-
   private async handleSave(): Promise<void> {
     this.saving = true;
     try {
@@ -121,12 +116,13 @@ export class SmModelSpecsTab extends LitElement {
       });
       this.dispatchEvent(new CustomEvent('sm-model-saved', { bubbles: true, composed: true }));
       const isCable = this.category?.specSchemaKey === 'cable';
-      this.emitToast(
+      emitToast(
+        this,
         isCable ? 'Saved cable & interconnect settings' : 'Saved AV specs, ports & readiness rules',
         'success',
       );
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to save specs', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to save specs', 'error');
     } finally {
       this.saving = false;
     }

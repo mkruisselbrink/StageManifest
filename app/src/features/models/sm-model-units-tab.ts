@@ -15,6 +15,7 @@ import { formatUnitStatus, unitStatusBadgeClass } from '../../lib/formatters.js'
 import { formatLocationPath, resolveInheritedLocationId } from '../../lib/location-helpers.js';
 import { navigateTo } from '../../routing/router.js';
 import '../../shared/sm-bulk-pool-modal.js';
+import { emitToast } from '../../lib/toast.js';
 
 const unitsTabCss = css`
   .qty-inline {
@@ -88,12 +89,6 @@ export class SmModelUnitsTab extends LitElement {
   private transferQty = 1;
   private transferring = false;
 
-  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
-    );
-  }
-
   private async handleTransferSubmit(e: Event): Promise<void> {
     e.preventDefault();
     const src = this.transferPool;
@@ -108,9 +103,9 @@ export class SmModelUnitsTab extends LitElement {
       });
       await this.store.refreshAll();
       this.transferPool = null;
-      this.emitToast('Transferred bulk stock', 'success');
+      emitToast(this, 'Transferred bulk stock', 'success');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Transfer failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Transfer failed', 'error');
     } finally {
       this.transferring = false;
     }
@@ -120,9 +115,9 @@ export class SmModelUnitsTab extends LitElement {
     try {
       await this.store.client.deleteBulkStock(pool.id);
       await this.store.refreshAll();
-      this.emitToast('Removed empty bulk stock pool', 'info');
+      emitToast(this, 'Removed empty bulk stock pool', 'info');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Remove failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Remove failed', 'error');
     }
   }
 
@@ -146,7 +141,7 @@ export class SmModelUnitsTab extends LitElement {
       await this.store.refreshAll();
     } catch (err) {
       if (inputEl) inputEl.value = String(pool.quantity);
-      this.emitToast(err instanceof Error ? err.message : 'Failed to update stock pool', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to update stock pool', 'error');
     }
   }
 

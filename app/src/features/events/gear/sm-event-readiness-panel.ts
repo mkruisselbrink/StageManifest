@@ -21,6 +21,7 @@ import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
 import { formatDateTime } from '../../../lib/formatters.js';
 import { navigateTo } from '../../../routing/router.js';
+import { emitToast } from '../../../lib/toast.js';
 
 const panelCss = css`
   .item-row {
@@ -81,12 +82,6 @@ export class SmEventReadinessPanel extends LitElement {
 
   private emitRefresh(): void {
     this.dispatchEvent(new CustomEvent('sm-event-refresh', { bubbles: true, composed: true }));
-  }
-
-  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
-    );
   }
 
   private requirementSources(kind: string): string[] {
@@ -233,9 +228,10 @@ export class SmEventReadinessPanel extends LitElement {
                                                 source: 'requirement',
                                               });
                                               this.emitRefresh();
-                                              this.emitToast(`Added ${sug.modelName}`, 'success');
+                                              emitToast(this, `Added ${sug.modelName}`, 'success');
                                             } catch (err) {
-                                              this.emitToast(
+                                              emitToast(
+                                                this,
                                                 err instanceof Error
                                                   ? err.message
                                                   : 'Failed to add item',
@@ -278,9 +274,14 @@ export class SmEventReadinessPanel extends LitElement {
                                         'House / venue provided',
                                       );
                                       this.emitRefresh();
-                                      this.emitToast(`Waived ${ri.label} (house provided)`, 'info');
+                                      emitToast(
+                                        this,
+                                        `Waived ${ri.label} (house provided)`,
+                                        'info',
+                                      );
                                     } catch (err) {
-                                      this.emitToast(
+                                      emitToast(
+                                        this,
                                         err instanceof Error ? err.message : 'Failed to waive',
                                         'error',
                                       );
@@ -297,9 +298,10 @@ export class SmEventReadinessPanel extends LitElement {
                                       try {
                                         await this.store.client.deleteWaiver(eventId, ri.kind);
                                         this.emitRefresh();
-                                        this.emitToast(`Cleared waiver for ${ri.label}`, 'info');
+                                        emitToast(this, `Cleared waiver for ${ri.label}`, 'info');
                                       } catch (err) {
-                                        this.emitToast(
+                                        emitToast(
+                                          this,
                                           err instanceof Error
                                             ? err.message
                                             : 'Failed to clear waiver',

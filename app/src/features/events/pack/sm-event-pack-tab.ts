@@ -36,18 +36,18 @@ import {
 import './sm-event-pack-modals.js';
 import type { PendingPackOverride } from './sm-event-pack-modals.js';
 import { renderPlannedPackPreview } from './event-pack-planned.js';
+import { renderPackActiveChecklist, renderPackModalsOverlay } from './event-pack-checklist.js';
 import {
   executeReturnBatch,
   packBatchBulkItems,
   parsePackOverrideError,
-  renderPackActiveChecklist,
-  renderPackModalsOverlay,
   resolveSnipeitHardwareTag,
   sendPackAssignment,
   submitQuickPackIssue,
-} from './event-pack-sections.js';
+} from './event-pack.actions.js';
 import { eventPackTabStyles } from './sm-event-pack-tab.css.js';
 import './sm-event-pack-units.js';
+import { emitToast } from '../../../lib/toast.js';
 
 /** Pack & Return checklist tab for an active event (`<sm-event-pack-tab>`). */
 export class SmEventPackTab extends LitElement {
@@ -90,12 +90,6 @@ export class SmEventPackTab extends LitElement {
   private pendingBatchPackedCount = 0;
   private issueDraft: QuickPackIssueDraft | null = null;
 
-  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
-    );
-  }
-
   private emitRefresh(packOnly = false): void {
     this.dispatchEvent(
       new CustomEvent('sm-event-refresh', { detail: { packOnly }, bubbles: true, composed: true }),
@@ -134,7 +128,7 @@ export class SmEventPackTab extends LitElement {
       this.confirmCancelEvent = false;
       await this.store.refreshAll();
       this.emitRefresh();
-      this.emitToast(`Event moved to ${formatEventStatus(targetStatus)}`, 'success');
+      emitToast(this, `Event moved to ${formatEventStatus(targetStatus)}`, 'success');
     } catch (err) {
       if (err instanceof ApiError && err.status === 409 && err.code === 'confirmation_required') {
         const details = err.details as { incompleteItems?: IncompleteCheckoffItem[] } | undefined;
@@ -143,7 +137,7 @@ export class SmEventPackTab extends LitElement {
         this.confirmReason = err.message;
         return;
       }
-      this.emitToast(err instanceof Error ? err.message : 'Transition failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Transition failed', 'error');
     } finally {
       this.transitioning = false;
     }
@@ -169,7 +163,7 @@ export class SmEventPackTab extends LitElement {
       if (opts.packed && unit && !opts.silentToast) {
         const model = this.state.allModels.find((m) => m.id === unit.modelId);
         this.setScanStatus(`✓ Packed ${unit.assetTag}${model ? ` · ${model.name}` : ''}`, 'ok');
-        this.emitToast(`Packed ${unit.assetTag}`, 'success');
+        emitToast(this, `Packed ${unit.assetTag}`, 'success');
       }
       return true;
     } catch (err) {
@@ -180,7 +174,7 @@ export class SmEventPackTab extends LitElement {
         return false;
       }
       this.setScanStatus(err instanceof Error ? err.message : 'Pack check-off failed', 'error');
-      this.emitToast(err instanceof Error ? err.message : 'Pack check-off failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Pack check-off failed', 'error');
       return false;
     }
   }
@@ -239,7 +233,7 @@ export class SmEventPackTab extends LitElement {
       items: this.detail.items,
       assignments,
       containerUnitId,
-      onError: (msg) => this.emitToast(msg, 'error'),
+      onError: (msg) => emitToast(this, msg, 'error'),
     });
     if (count > 0) {
       this.emitRefresh(true);
@@ -251,9 +245,9 @@ export class SmEventPackTab extends LitElement {
     try {
       await this.store.client.deleteEventAssignment(this.detail.event.id, assignmentId);
       this.emitRefresh(true);
-      this.emitToast('Unassigned unit', 'info');
+      emitToast(this, 'Unassigned unit', 'info');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to unassign unit', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to unassign unit', 'error');
     }
   }
 
@@ -270,11 +264,11 @@ export class SmEventPackTab extends LitElement {
         severity: d.severity,
         description: d.desc,
       });
-      this.emitToast(`Reported issue on ${d.label}`, 'success');
+      emitToast(this, `Reported issue on ${d.label}`, 'success');
       this.issueDraft = null;
     } catch (err) {
       this.issueDraft = { ...d, saving: false };
-      this.emitToast(err instanceof Error ? err.message : 'Failed to report issue', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to report issue', 'error');
     }
   }
 
@@ -289,12 +283,12 @@ export class SmEventPackTab extends LitElement {
     if (decision.kind === 'ignore') return;
     if (decision.kind === 'error') {
       this.setScanStatus(decision.message, 'error');
-      this.emitToast(decision.message, 'error');
+      emitToast(this, decision.message, 'error');
       return;
     }
     if (decision.kind === 'warn') {
       this.setScanStatus(`⚠ ${decision.message}`, 'warn');
-      this.emitToast(decision.message, 'info');
+      emitToast(this, decision.message, 'info');
       return;
     }
     if (decision.kind === 'snipeit_lookup') {
@@ -307,7 +301,7 @@ export class SmEventPackTab extends LitElement {
       }
       const msg = `Could not resolve Snipe-IT hardware #${decision.snipeitId}`;
       this.setScanStatus(msg, 'error');
-      this.emitToast(msg, 'error');
+      emitToast(this, msg, 'error');
       return;
     }
     if (decision.kind === 'pack_batch') {
@@ -342,12 +336,12 @@ export class SmEventPackTab extends LitElement {
       });
       if (toastTag && returned) {
         this.setScanStatus(`✓ Returned ${toastTag}`, 'ok');
-        this.emitToast(`Returned ${toastTag}`, 'success');
+        emitToast(this, `Returned ${toastTag}`, 'success');
       }
       this.emitRefresh(true);
     } catch (err) {
       this.setScanStatus(err instanceof Error ? err.message : 'Return check-off failed', 'error');
-      this.emitToast(err instanceof Error ? err.message : 'Return check-off failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Return check-off failed', 'error');
     }
   }
 

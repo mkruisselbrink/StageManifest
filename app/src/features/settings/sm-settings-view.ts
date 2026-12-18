@@ -34,6 +34,7 @@ import {
 } from './settings-branding.js';
 import './sm-settings-share-links.js';
 import { settingsStyles } from './sm-settings-view.css.js';
+import { emitToast } from '../../lib/toast.js';
 
 /** Application preferences, password update, and admin API token management (`<sm-settings-view>`). */
 export class SmSettingsView extends LitElement {
@@ -119,12 +120,6 @@ export class SmSettingsView extends LitElement {
     }
   }
 
-  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
-    );
-  }
-
   private async loadTokens(): Promise<void> {
     try {
       const res = await this.store.client.listTokens();
@@ -150,14 +145,14 @@ export class SmSettingsView extends LitElement {
     e.preventDefault();
     const trimmedName = this.newTokenName.trim();
     if (!trimmedName) {
-      this.emitToast('Enter a token name.', 'error');
+      emitToast(this, 'Enter a token name.', 'error');
       return;
     }
     const scopes: TokenScope[] = this.selectedScopes.has('admin')
       ? ['admin']
       : [...this.selectedScopes];
     if (scopes.length === 0) {
-      this.emitToast('Select at least one token scope.', 'error');
+      emitToast(this, 'Select at least one token scope.', 'error');
       return;
     }
     this.minting = true;
@@ -178,7 +173,7 @@ export class SmSettingsView extends LitElement {
       this.newTokenExpiresDate = '';
       await this.loadTokens();
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to mint token', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to mint token', 'error');
     } finally {
       this.minting = false;
     }
@@ -187,9 +182,9 @@ export class SmSettingsView extends LitElement {
   private async handleCopyMinted(): Promise<void> {
     try {
       await navigator.clipboard.writeText(this.mintedToken);
-      this.emitToast('Token copied to clipboard', 'success');
+      emitToast(this, 'Token copied to clipboard', 'success');
     } catch {
-      this.emitToast('Clipboard unavailable — copy the token manually.', 'info');
+      emitToast(this, 'Clipboard unavailable — copy the token manually.', 'info');
     }
   }
 
@@ -197,20 +192,20 @@ export class SmSettingsView extends LitElement {
     try {
       await this.store.client.revokeToken(tokenId);
       await this.loadTokens();
-      this.emitToast('API token revoked', 'info');
+      emitToast(this, 'API token revoked', 'info');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to revoke token', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to revoke token', 'error');
     }
   }
 
   private async handleChangePassword(e: Event): Promise<void> {
     e.preventDefault();
     if (this.newPassword.length < 8) {
-      this.emitToast('New password must be at least 8 characters.', 'error');
+      emitToast(this, 'New password must be at least 8 characters.', 'error');
       return;
     }
     if (this.newPassword !== this.confirmPassword) {
-      this.emitToast('New password and confirmation do not match.', 'error');
+      emitToast(this, 'New password and confirmation do not match.', 'error');
       return;
     }
     this.changingPassword = true;
@@ -219,9 +214,9 @@ export class SmSettingsView extends LitElement {
       this.currentPassword = '';
       this.newPassword = '';
       this.confirmPassword = '';
-      this.emitToast('Password updated successfully', 'success');
+      emitToast(this, 'Password updated successfully', 'success');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to update password', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to update password', 'error');
     } finally {
       this.changingPassword = false;
     }
@@ -234,12 +229,13 @@ export class SmSettingsView extends LitElement {
       const saved = await this.store.updateCompanyName(this.companyNameDraft.trim() || null);
       this.companyNameDraft = saved ?? '';
       this.companyDirty = false;
-      this.emitToast(
+      emitToast(
+        this,
         saved ? `Saved company name "${saved}"` : 'Reset print branding to StageManifest',
         'success',
       );
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to save settings', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to save settings', 'error');
     } finally {
       this.savingCompanyName = false;
     }
@@ -252,9 +248,9 @@ export class SmSettingsView extends LitElement {
       const saved = await this.store.updateAutoTagFormat(this.autoTagDraft);
       this.autoTagDraft = saved;
       this.autoTagDirty = false;
-      this.emitToast('Saved asset tag auto-allocation format', 'success');
+      emitToast(this, 'Saved asset tag auto-allocation format', 'success');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to save tag format', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to save tag format', 'error');
     } finally {
       this.savingAutoTag = false;
     }

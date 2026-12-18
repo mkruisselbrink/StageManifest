@@ -36,6 +36,7 @@ import { unitDetailStyles } from './sm-unit-detail-view.css.js';
 import './sm-unit-edit-form.js';
 import './sm-unit-readonly-card.js';
 import './sm-unit-sidebar.js';
+import { emitToast } from '../../lib/toast.js';
 
 /** Serialized Asset Unit Detail & Editor (`<sm-unit-detail-view>`). */
 export class SmUnitDetailView extends LitElement {
@@ -102,12 +103,6 @@ export class SmUnitDetailView extends LitElement {
     return this.state.user?.role === 'admin' && !this.state.offlineMode;
   }
 
-  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
-    );
-  }
-
   private async buildOfflineDetail(seq: number): Promise<boolean> {
     const target = this.idOrTag.toLowerCase();
     const found = this.state.units.find(
@@ -171,7 +166,7 @@ export class SmUnitDetailView extends LitElement {
       if (seq !== this.loadSeq) return;
       this.detail = null;
       this.loadError = err instanceof Error ? err.message : 'Unit not found.';
-      this.emitToast(this.loadError, 'error');
+      emitToast(this, this.loadError, 'error');
     }
   }
 
@@ -180,10 +175,10 @@ export class SmUnitDetailView extends LitElement {
     try {
       await this.store.client.deleteUnit(this.detail.unit.id);
       await this.store.refreshAll();
-      this.emitToast('Unit deleted', 'info');
+      emitToast(this, 'Unit deleted', 'info');
       navigateTo('/assets');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Cannot delete unit', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Cannot delete unit', 'error');
     }
   }
 

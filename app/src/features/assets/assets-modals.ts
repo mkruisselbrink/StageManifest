@@ -8,7 +8,7 @@
 
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { html, type TemplateResult } from 'lit';
-import { renderAssetsBatchMoveModal } from '../../shared/inventory-helpers.js';
+import { renderAssetsBatchMoveModal } from './assets-batch-bar.js';
 
 /** Renders all overlays/dialogs owned by `<sm-assets-view>`. */
 export function renderAssetsModals(p: {

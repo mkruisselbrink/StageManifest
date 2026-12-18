@@ -24,6 +24,7 @@ import {
   resolvePreviewContainerIds,
 } from './event-gear-children.js';
 import { gearListStyles } from './sm-event-gear-list.css.js';
+import { emitToast } from '../../../lib/toast.js';
 
 /** Event Gear List card with unit pinning, notes, and inline container exclusions. */
 export class SmEventGearList extends LitElement {
@@ -66,12 +67,6 @@ export class SmEventGearList extends LitElement {
     this.dispatchEvent(new CustomEvent('sm-event-refresh', { bubbles: true, composed: true }));
   }
 
-  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
-    );
-  }
-
   private async handleAddItem(): Promise<void> {
     if (!this.pickModelId) return;
     try {
@@ -82,9 +77,9 @@ export class SmEventGearList extends LitElement {
       this.pickModelId = '';
       this.pickQty = 1;
       this.emitRefresh();
-      this.emitToast('Added item to event', 'success');
+      emitToast(this, 'Added item to event', 'success');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to add item', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to add item', 'error');
     }
   }
 
@@ -95,12 +90,13 @@ export class SmEventGearList extends LitElement {
       const res = await this.store.client.applyKitToEvent(this.detail.event.id, this.pickKitId);
       this.pickKitId = '';
       this.emitRefresh();
-      this.emitToast(
+      emitToast(
+        this,
         `Applied "${kitName}" (${res.appliedCount} ${res.appliedCount === 1 ? 'item' : 'items'})`,
         'success',
       );
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to apply kit', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to apply kit', 'error');
     }
   }
 
@@ -109,7 +105,7 @@ export class SmEventGearList extends LitElement {
       await this.store.client.updateEventItem(this.detail.event.id, itemId, { quantity });
       this.emitRefresh();
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to update quantity', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to update quantity', 'error');
     }
   }
 
@@ -121,7 +117,7 @@ export class SmEventGearList extends LitElement {
       this.editingNoteItemId = null;
       this.emitRefresh();
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to save note', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to save note', 'error');
     }
   }
 
@@ -141,7 +137,7 @@ export class SmEventGearList extends LitElement {
       this.pinningItemId = null;
       this.pendingPinOverride = null;
       this.emitRefresh();
-      this.emitToast('Pinned unit to gear line', 'success');
+      emitToast(this, 'Pinned unit to gear line', 'success');
     } catch (err) {
       if (
         err instanceof ApiError &&
@@ -161,7 +157,7 @@ export class SmEventGearList extends LitElement {
         };
         return;
       }
-      this.emitToast(err instanceof Error ? err.message : 'Failed to pin unit', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to pin unit', 'error');
     }
   }
 
@@ -169,9 +165,9 @@ export class SmEventGearList extends LitElement {
     try {
       await this.store.client.deleteEventAssignment(this.detail.event.id, assignmentId);
       this.emitRefresh();
-      this.emitToast('Unpinned unit', 'info');
+      emitToast(this, 'Unpinned unit', 'info');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to unpin unit', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to unpin unit', 'error');
     }
   }
 
@@ -183,18 +179,18 @@ export class SmEventGearList extends LitElement {
     try {
       if (existingOvId) {
         await this.store.client.deleteContainerOverride(this.detail.event.id, existingOvId);
-        this.emitToast(`Included ${assetTag} in pack list`, 'info');
+        emitToast(this, `Included ${assetTag} in pack list`, 'info');
       } else {
         await this.store.client.setContainerOverride(this.detail.event.id, {
           targetUnitId: unitId,
           action: 'exclude',
           reason: 'Excluded for this event',
         });
-        this.emitToast(`Excluded ${assetTag} for this event`, 'info');
+        emitToast(this, `Excluded ${assetTag} for this event`, 'info');
       }
       this.emitRefresh();
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to update exclusion', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to update exclusion', 'error');
     }
   }
 
@@ -206,18 +202,18 @@ export class SmEventGearList extends LitElement {
     try {
       if (existingOvId) {
         await this.store.client.deleteContainerOverride(this.detail.event.id, existingOvId);
-        this.emitToast(`Included ${label} in pack list`, 'info');
+        emitToast(this, `Included ${label} in pack list`, 'info');
       } else {
         await this.store.client.setContainerOverride(this.detail.event.id, {
           targetBulkStockId: bulkId,
           action: 'exclude',
           reason: 'Excluded for this event',
         });
-        this.emitToast(`Excluded ${label} for this event`, 'info');
+        emitToast(this, `Excluded ${label} for this event`, 'info');
       }
       this.emitRefresh();
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to update exclusion', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to update exclusion', 'error');
     }
   }
 

@@ -25,6 +25,7 @@ import {
   renderAddModelDetailsSection,
   renderAddModelInventorySection,
 } from './add-model-sections.js';
+import { emitToast } from '../lib/toast.js';
 
 /** Modal dialog for creating a new `ItemModel` with optional initial inventory. */
 export class SmAddModelModal extends LitElement {
@@ -112,12 +113,6 @@ export class SmAddModelModal extends LitElement {
     }
   }
 
-  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
-    );
-  }
-
   private isDirty(): boolean {
     return Boolean(
       this.draftName.trim() ||
@@ -151,9 +146,9 @@ export class SmAddModelModal extends LitElement {
       await this.store.refreshAll();
       if (kind === 'manufacturer') this.draftManufacturerId = created.id;
       else this.initialLocationId = created.id;
-      this.emitToast(`Created ${kind} "${created.name}"`, 'success');
+      emitToast(this, `Created ${kind} "${created.name}"`, 'success');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : `Failed to create ${kind}`, 'error');
+      emitToast(this, err instanceof Error ? err.message : `Failed to create ${kind}`, 'error');
     }
   }
 
@@ -190,7 +185,8 @@ export class SmAddModelModal extends LitElement {
     const isCable = cat?.specSchemaKey === 'cable';
     const effectiveName = this.draftName.trim() || this.getSuggestedModelName(isCable);
     if (!effectiveName) {
-      this.emitToast(
+      emitToast(
+        this,
         isCable
           ? 'Enter a Model Name, set Manufacturer + Part #, or choose cable details to auto-name.'
           : 'Enter a Model Name, or specify both Manufacturer and Model / Part Number.',
@@ -207,7 +203,8 @@ export class SmAddModelModal extends LitElement {
       this.initialHolderMode === 'container' &&
       !this.initialContainerId
     ) {
-      this.emitToast(
+      emitToast(
+        this,
         'Select a container unit for initial bulk stock, or switch to Storage Location.',
         'error',
       );
@@ -263,7 +260,8 @@ export class SmAddModelModal extends LitElement {
       }
 
       await this.store.refreshAll();
-      this.emitToast(
+      emitToast(
+        this,
         qty > 0
           ? `Created ${model.name} with ${qty} initial ${this.draftTrackingMode === 'serialized' ? (qty === 1 ? 'unit' : 'units') : 'qty'}`
           : `Created ${model.name}`,
@@ -285,12 +283,13 @@ export class SmAddModelModal extends LitElement {
       if (createdModel) {
         await this.store.refreshAll();
         this.close();
-        this.emitToast(
+        emitToast(
+          this,
           `Created ${createdModel.name}, but adding initial stock failed: ${err instanceof Error ? err.message : 'error'}`,
           'error',
         );
       } else {
-        this.emitToast(err instanceof Error ? err.message : 'Failed to create model', 'error');
+        emitToast(this, err instanceof Error ? err.message : 'Failed to create model', 'error');
       }
     } finally {
       this.saving = false;

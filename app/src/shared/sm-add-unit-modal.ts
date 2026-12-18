@@ -17,6 +17,7 @@ import {
   rememberLastLocationId,
   resolveInheritedLocationId,
 } from '../lib/location-helpers.js';
+import { emitToast } from '../lib/toast.js';
 
 const addUnitCss = css`
   .form-grid {
@@ -122,12 +123,6 @@ export class SmAddUnitModal extends LitElement {
     }
   }
 
-  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
-    );
-  }
-
   private close(): void {
     this.dispatchEvent(new CustomEvent('sm-modals-close', { bubbles: true, composed: true }));
   }
@@ -137,9 +132,9 @@ export class SmAddUnitModal extends LitElement {
       const res = await this.store.client.createLocation({ name });
       await this.store.refreshAll();
       this.draftLocationId = res.location.id;
-      this.emitToast(`Created location "${res.location.name}"`, 'success');
+      emitToast(this, `Created location "${res.location.name}"`, 'success');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to create location', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to create location', 'error');
     }
   }
 
@@ -148,9 +143,9 @@ export class SmAddUnitModal extends LitElement {
       const res = await this.store.client.createSupplier({ name });
       await this.store.refreshAll();
       this.draftSupplierId = res.supplier.id;
-      this.emitToast(`Created supplier "${res.supplier.name}"`, 'success');
+      emitToast(this, `Created supplier "${res.supplier.name}"`, 'success');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to create supplier', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to create supplier', 'error');
     }
   }
 
@@ -192,7 +187,8 @@ export class SmAddUnitModal extends LitElement {
       this.close();
       await this.store.refreshAll();
       this.dispatchEvent(new CustomEvent('sm-unit-created', { bubbles: true, composed: true }));
-      this.emitToast(
+      emitToast(
+        this,
         createdTags.length === 1
           ? `Created unit ${createdTags[0]}`
           : `Created ${createdTags.length} units (${createdTags[0]} – ${createdTags[createdTags.length - 1]})`,
@@ -203,7 +199,8 @@ export class SmAddUnitModal extends LitElement {
         await this.store.refreshAll();
         this.dispatchEvent(new CustomEvent('sm-unit-created', { bubbles: true, composed: true }));
       }
-      this.emitToast(
+      emitToast(
+        this,
         createdTags.length > 0
           ? `Created ${createdTags.length} unit(s), then failed: ${err instanceof Error ? err.message : 'error'}`
           : err instanceof Error

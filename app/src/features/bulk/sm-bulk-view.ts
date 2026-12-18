@@ -11,12 +11,13 @@ import type { BulkStock } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { css, html, LitElement } from 'lit';
-import { ariaSortValue } from '../../lib/formatters.js';
 import { formatLocationPath } from '../../lib/location-helpers.js';
+import { SortController } from '../../lib/sort-controller.js';
 import { navigateTo } from '../../routing/router.js';
 import '../../shared/sm-bulk-pool-modal.js';
 import { renderBulkTransferModal } from './bulk-transfer-modal.js';
-import { filterAndSortBulkPools, renderBulkFilterBar } from '../../shared/inventory-helpers.js';
+import { filterAndSortBulkPools, renderBulkFilterBar } from './bulk-filter-bar.js';
+import { emitToast } from '../../lib/toast.js';
 
 const bulkCss = css`
   .qty-cell {
@@ -54,8 +55,6 @@ export class SmBulkView extends LitElement {
     typeFilter: { state: true },
     holderFilter: { state: true },
     hideZero: { state: true },
-    sortKey: { state: true },
-    sortDir: { state: true },
     showAdd: { state: true },
     transferSource: { state: true },
     transferMode: { state: true },
@@ -79,8 +78,9 @@ export class SmBulkView extends LitElement {
       this.holderFilter = this.initialLocationId ? `loc:${this.initialLocationId}` : '';
     }
   }
-  private sortKey: 'model' | 'holder' | 'qty' = 'model';
-  private sortDir: 'asc' | 'desc' = 'asc';
+  private readonly sort = new SortController<'model' | 'holder' | 'qty'>(this, 'model', 'asc', {
+    defaultDirForKey: (k) => (k === 'qty' ? 'desc' : 'asc'),
+  });
   private showAdd = false;
   private transferSource: BulkStock | null = null;
   private transferMode: 'location' | 'container' = 'location';
@@ -89,22 +89,8 @@ export class SmBulkView extends LitElement {
   private transferQty = 1;
   private transferring = false;
 
-  private toggleSort(key: 'model' | 'holder' | 'qty'): void {
-    if (this.sortKey === key) this.sortDir = this.sortDir === 'asc' ? 'desc' : 'asc';
-    else {
-      this.sortKey = key;
-      this.sortDir = key === 'qty' ? 'desc' : 'asc';
-    }
-  }
-
   private get isAdmin(): boolean {
     return this.state.user?.role === 'admin' && !this.state.offlineMode;
-  }
-
-  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
-    );
   }
 
   private async setPoolQty(
@@ -127,7 +113,7 @@ export class SmBulkView extends LitElement {
       await this.store.refreshAll();
     } catch (err) {
       if (inputEl) inputEl.value = String(pool.quantity);
-      this.emitToast(err instanceof Error ? err.message : 'Update failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Update failed', 'error');
     }
   }
 
@@ -135,9 +121,9 @@ export class SmBulkView extends LitElement {
     try {
       await this.store.client.deleteBulkStock(pool.id);
       await this.store.refreshAll();
-      this.emitToast('Removed empty bulk stock pool', 'info');
+      emitToast(this, 'Removed empty bulk stock pool', 'info');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Remove failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Remove failed', 'error');
     }
   }
 
@@ -149,11 +135,11 @@ export class SmBulkView extends LitElement {
         ? Boolean(this.transferLocId)
         : Boolean(this.transferContainerId);
     if (!hasDest) {
-      this.emitToast('Select a destination location or container.', 'error');
+      emitToast(this, 'Select a destination location or container.', 'error');
       return;
     }
     if (this.transferQty < 1 || this.transferQty > this.transferSource.quantity) {
-      this.emitToast(`Enter a quantity between 1 and ${this.transferSource.quantity}.`, 'error');
+      emitToast(this, `Enter a quantity between 1 and ${this.transferSource.quantity}.`, 'error');
       return;
     }
     this.transferring = true;
@@ -167,9 +153,9 @@ export class SmBulkView extends LitElement {
       });
       this.transferSource = null;
       await this.store.refreshAll();
-      this.emitToast('Transferred stock', 'success');
+      emitToast(this, 'Transferred stock', 'success');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Transfer failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Transfer failed', 'error');
     } finally {
       this.transferring = false;
     }
@@ -201,11 +187,10 @@ export class SmBulkView extends LitElement {
       typeFilter: this.typeFilter,
       holderFilter: this.holderFilter,
       hideZero: this.hideZero,
-      sortKey: this.sortKey,
-      sortDir: this.sortDir,
+      sortKey: this.sort.key,
+      sortDir: this.sort.dir,
     });
-    const arrow = (k: 'model' | 'holder' | 'qty') =>
-      this.sortKey === k ? (this.sortDir === 'asc' ? ' ▲' : ' ▼') : '';
+    const arrow = (k: 'model' | 'holder' | 'qty') => this.sort.arrow(k);
     const transferDestValid =
       this.transferSource !== null &&
       this.transferQty >= 1 &&
@@ -268,23 +253,19 @@ export class SmBulkView extends LitElement {
         <table>
           <thead>
             <tr>
-              <th scope="col" aria-sort=${ariaSortValue(this.sortKey, 'model', this.sortDir)}>
-                <button type="button" class="sort-btn" @click=${() => this.toggleSort('model')}>
+              <th scope="col" aria-sort=${this.sort.ariaSort('model')}>
+                <button type="button" class="sort-btn" @click=${() => this.sort.toggle('model')}>
                   Model${arrow('model')}
                 </button>
               </th>
               <th scope="col">Type</th>
-              <th scope="col" aria-sort=${ariaSortValue(this.sortKey, 'holder', this.sortDir)}>
-                <button type="button" class="sort-btn" @click=${() => this.toggleSort('holder')}>
+              <th scope="col" aria-sort=${this.sort.ariaSort('holder')}>
+                <button type="button" class="sort-btn" @click=${() => this.sort.toggle('holder')}>
                   Location / Container${arrow('holder')}
                 </button>
               </th>
-              <th
-                scope="col"
-                class="qty-cell"
-                aria-sort=${ariaSortValue(this.sortKey, 'qty', this.sortDir)}
-              >
-                <button type="button" class="sort-btn" @click=${() => this.toggleSort('qty')}>
+              <th scope="col" class="qty-cell" aria-sort=${this.sort.ariaSort('qty')}>
+                <button type="button" class="sort-btn" @click=${() => this.sort.toggle('qty')}>
                   Quantity${arrow('qty')}
                 </button>
               </th>

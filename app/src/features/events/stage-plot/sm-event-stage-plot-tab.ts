@@ -23,6 +23,7 @@ import type {
   EventStagePlotsResponse,
 } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
+import { emitToast } from '../../../lib/toast.js';
 import { html, LitElement } from 'lit';
 import './sm-stage-plot-canvas.js';
 import type { StagePlotRouteMode, StagePlotSelection } from './sm-stage-plot-canvas.js';
@@ -207,7 +208,7 @@ export class SmEventStagePlotTab extends LitElement {
   }
 
   private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.emit('sm-toast', { message, variant });
+    emitToast(this, message, variant);
   }
 
   private getActs() {

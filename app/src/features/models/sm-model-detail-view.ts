@@ -22,7 +22,7 @@ import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import { navigateTo } from '../../routing/router.js';
 import '../../shared/sm-catalog-modals.js';
-import { duplicateCatalogModel, renderModelDetailDialogs } from '../../shared/inventory-helpers.js';
+import { duplicateCatalogModel, renderModelDetailDialogs } from './model-detail.actions.js';
 import { renderModelDetailHero } from './sm-model-merge-modal.js';
 import { renderModelFilesTab } from './model-charts-card.js';
 import './sm-model-overview-tab.js';
@@ -30,6 +30,7 @@ import { renderModelHygieneBanner } from './sm-model-readonly-overview.js';
 import './sm-model-specs-tab.js';
 import './sm-model-units-tab.js';
 import { modelDetailViewStyles } from './sm-model-detail-view.css.js';
+import { emitToast } from '../../lib/toast.js';
 
 /** Full tabbed Model Detail & Editor workspace (`<sm-model-detail-view>`). */
 export class SmModelDetailView extends LitElement {
@@ -101,12 +102,6 @@ export class SmModelDetailView extends LitElement {
     return this.state.user?.role === 'admin' && !this.state.offlineMode;
   }
 
-  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
-    );
-  }
-
   private async buildOfflineDetail(seq: number): Promise<boolean> {
     const m = this.state.allModels.find((x) => x.id === this.modelId);
     if (!m) return false;
@@ -146,7 +141,7 @@ export class SmModelDetailView extends LitElement {
       if (seq !== this.loadSeq) return;
       this.detail = null;
       this.loadError = err instanceof Error ? err.message : 'Failed to load model.';
-      this.emitToast(this.loadError, 'error');
+      emitToast(this, this.loadError, 'error');
     }
   }
 
@@ -171,9 +166,9 @@ export class SmModelDetailView extends LitElement {
       );
       await this.store.refreshAll();
       await this.loadModel();
-      this.emitToast(`Uploaded ${e.detail.filename}`, 'success');
+      emitToast(this, `Uploaded ${e.detail.filename}`, 'success');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Upload failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Upload failed', 'error');
     } finally {
       this.uploading = false;
     }
@@ -186,9 +181,10 @@ export class SmModelDetailView extends LitElement {
       await this.store.client.reclassifyAttachment(e.detail.attachmentId, e.detail.kind);
       await this.store.refreshAll();
       await this.loadModel();
-      this.emitToast('Attachment type updated', 'success');
+      emitToast(this, 'Attachment type updated', 'success');
     } catch (err) {
-      this.emitToast(
+      emitToast(
+        this,
         err instanceof Error ? err.message : 'Failed to reclassify attachment',
         'error',
       );
@@ -200,9 +196,9 @@ export class SmModelDetailView extends LitElement {
       await this.store.client.deleteAttachment(e.detail.attachmentId);
       await this.store.refreshAll();
       await this.loadModel();
-      this.emitToast('Attachment removed', 'info');
+      emitToast(this, 'Attachment removed', 'info');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to remove attachment', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to remove attachment', 'error');
     }
   }
 
@@ -210,10 +206,10 @@ export class SmModelDetailView extends LitElement {
     if (!this.detail) return;
     try {
       const model = await duplicateCatalogModel(this.store, this.detail.model);
-      this.emitToast(`Duplicated model as "${model.name}"`, 'success');
+      emitToast(this, `Duplicated model as "${model.name}"`, 'success');
       navigateTo(`/models/${encodeURIComponent(model.id)}?edit=1`);
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Failed to duplicate model', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to duplicate model', 'error');
     }
   }
 
@@ -235,12 +231,13 @@ export class SmModelDetailView extends LitElement {
       await this.store.client.updateModel(this.detail.model.id, { specs: nextSpecs });
       await this.store.refreshAll();
       await this.loadModel();
-      this.emitToast(
+      emitToast(
+        this,
         moveToCustom ? 'Moved unknown keys to Custom' : 'Removed stale keys',
         'success',
       );
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Cleanup failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Cleanup failed', 'error');
     }
   }
 
@@ -249,10 +246,10 @@ export class SmModelDetailView extends LitElement {
     try {
       await this.store.client.deleteModel(this.detail.model.id);
       await this.store.refreshAll();
-      this.emitToast(isReferenced ? 'Model archived' : 'Model permanently deleted', 'info');
+      emitToast(this, isReferenced ? 'Model archived' : 'Model permanently deleted', 'info');
       navigateTo('/catalog');
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : 'Delete failed', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Delete failed', 'error');
     }
   }
 
@@ -468,10 +465,10 @@ export class SmModelDetailView extends LitElement {
                       });
                       await this.store.refreshAll();
                       await this.loadModel();
-                      this.emitToast('Applied acoustic specs to model', 'success');
+                      emitToast(this, 'Applied acoustic specs to model', 'success');
                     } catch (err) {
                       const msg = err instanceof Error ? err.message : 'Apply failed';
-                      this.emitToast(msg, 'error');
+                      emitToast(this, msg, 'error');
                     }
                   },
                 })

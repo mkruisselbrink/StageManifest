@@ -52,6 +52,7 @@ import './sm-event-patch-outputs.js';
 import './sm-event-patch-rollup-modal.js';
 import './sm-event-patch-row-modal.js';
 import { eventPatchStyles } from './sm-event-patch-tab.css.js';
+import { emitToast } from '../../../lib/toast.js';
 
 /** Full Event Patch List tab component (`<sm-event-patch-tab>`). */
 export class SmEventPatchTab extends LitElement {
@@ -123,12 +124,6 @@ export class SmEventPatchTab extends LitElement {
     }
   }
 
-  private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-toast', { detail: { message, variant }, bubbles: true, composed: true }),
-    );
-  }
-
   private emitSheetChanged(sheet: EventPatchSheetPayload): void {
     this.dispatchEvent(
       new CustomEvent('sm-patch-sheet-loaded', {
@@ -150,7 +145,7 @@ export class SmEventPatchTab extends LitElement {
         });
       }
     } catch (err) {
-      this.emitToast(err instanceof Error ? err.message : fallbackErr, 'error');
+      emitToast(this, err instanceof Error ? err.message : fallbackErr, 'error');
     }
   }
 
@@ -179,11 +174,11 @@ export class SmEventPatchTab extends LitElement {
         if (cached) {
           this.resolvedOfflineBundle = cached;
           this.applyLoadedSheet(buildOfflinePatchSheet(this.detail, this.state, cached));
-          this.emitToast('Server unreachable — displaying pinned offline patch sheet', 'info');
+          emitToast(this, 'Server unreachable — displaying pinned offline patch sheet', 'info');
           return;
         }
       }
-      this.emitToast(err instanceof Error ? err.message : 'Failed to load patch list', 'error');
+      emitToast(this, err instanceof Error ? err.message : 'Failed to load patch list', 'error');
     } finally {
       if (seq === this.loadSeq) this.loading = false;
     }
@@ -224,7 +219,7 @@ export class SmEventPatchTab extends LitElement {
         actKind: 'festival_base',
       });
       this.selectedView = res.act.id;
-      this.emitToast('Enabled Festival House Base layer', 'success');
+      emitToast(this, 'Enabled Festival House Base layer', 'success');
     }, 'Failed to enable Festival Base');
   }
 
@@ -248,7 +243,7 @@ export class SmEventPatchTab extends LitElement {
     void this.runAction(async () => {
       const res = await executePatchDelete(this.store.client, this.detail.event.id, target);
       if (res.clearedAct) this.selectedView = '';
-      if (res.toast) this.emitToast(res.toast, 'info');
+      if (res.toast) emitToast(this, res.toast, 'info');
     }, `Failed to remove ${target.kind}`);
   }
 
@@ -412,7 +407,7 @@ export class SmEventPatchTab extends LitElement {
           ) =>
             void this.runAction(async () => {
               await quickImportPatchDevice(c, ev.id, sheet.devices, e.detail, s.allModels);
-              this.emitToast(`Added ${e.detail.model.name} as patch device`, 'success');
+              emitToast(this, `Added ${e.detail.model.name} as patch device`, 'success');
             }, 'Failed to add patch device')}
           @sm-open-rollup=${() => (this.showRollupModal = true)}
         ></sm-event-patch-header>
@@ -485,7 +480,7 @@ export class SmEventPatchTab extends LitElement {
           void this.runAction(async () => {
             const msg = await savePatchDevice(c, ev.id, deviceId, body, companionTailsBody);
             this.deviceModalOpen = false;
-            this.emitToast(msg, 'success');
+            emitToast(this, msg, 'success');
           }, 'Failed to save device'),
         onCloseModal: () => (this.modalMode = 'none'),
         onSaveStereoInput: (body) =>
@@ -493,14 +488,14 @@ export class SmEventPatchTab extends LitElement {
             const actId = await this.ensureActiveAct();
             await c.createInputPatch(ev.id, actId, body);
             this.modalMode = 'none';
-            this.emitToast('Added stereo input pair', 'success');
+            emitToast(this, 'Added stereo input pair', 'success');
           }, 'Failed to add stereo pair'),
         onSaveAct: (editingActId, cloningActId, body) =>
           void this.runAction(async () => {
             const res = await saveEventAct(c, ev.id, editingActId, cloningActId, body);
             if (res.selectedActId) this.selectedView = res.selectedActId;
             this.modalMode = 'none';
-            this.emitToast(res.toast, 'success');
+            emitToast(this, res.toast, 'success');
           }, 'Failed to save act'),
         onCloseRow: () => (this.rowModalOpen = false),
         onSaveRow: (kind, patchId, body) => {
@@ -508,7 +503,7 @@ export class SmEventPatchTab extends LitElement {
           void this.runAction(async () => {
             await savePatchRowDetails(c, ev.id, activeResolved.act.id, kind, patchId, body);
             this.rowModalOpen = false;
-            this.emitToast('Saved patch row details', 'success');
+            emitToast(this, 'Saved patch row details', 'success');
           }, 'Failed to save details');
         },
         onCloseRollup: () => (this.showRollupModal = false),
@@ -517,7 +512,7 @@ export class SmEventPatchTab extends LitElement {
           void this.runAction(async () => {
             const res = await c.syncEventPatchRollup(ev.id, items);
             this.showRollupModal = false;
-            this.emitToast(`Synced ${res.syncedCount} line(s) to Event Pack List`, 'success');
+            emitToast(this, `Synced ${res.syncedCount} line(s) to Event Pack List`, 'success');
             this.dispatchEvent(
               new CustomEvent('sm-event-refresh', { bubbles: true, composed: true }),
             );
