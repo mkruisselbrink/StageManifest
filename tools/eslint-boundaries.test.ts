@@ -36,12 +36,18 @@ function header(body: string): string {
 }
 
 describe('ESLint boundary & architecture probes', () => {
-  it('rejects depth-3 relative cross-feature imports', async () => {
-    const msgs = await lintSnippet(
+  it('rejects depth-3 and depth-4 relative cross-feature imports', async () => {
+    const depth3Msgs = await lintSnippet(
       'app/src/features/events/stage-plot/sub/probe.ts',
       header("import '../../../catalog/sm-catalog-view.js';"),
     );
-    expect(msgs.some((m) => m.ruleId === 'sbus/import-boundaries')).toBe(true);
+    expect(depth3Msgs.some((m) => m.ruleId === 'sbus/import-boundaries')).toBe(true);
+
+    const depth4Msgs = await lintSnippet(
+      'app/src/features/events/stage-plot/a/b/probe.ts',
+      header("import '../../../../catalog/sm-catalog-view.js';"),
+    );
+    expect(depth4Msgs.some((m) => m.ruleId === 'sbus/import-boundaries')).toBe(true);
   });
 
   it('rejects routing/ importing features/ outside routes.ts', async () => {
@@ -84,6 +90,20 @@ describe('ESLint boundary & architecture probes', () => {
     expect(msgs.some((m) => m.ruleId === 'sbus/import-boundaries')).toBe(true);
   });
 
+  it("rejects bare 'stagebus/ui' and 'stagebus/audio-ui' barrel imports in app/src/ and packages/ui/src/", async () => {
+    const appMsgs = await lintSnippet(
+      'app/src/features/catalog/probe.ts',
+      header("import { SbusModal } from 'stagebus/ui';\nexport { SbusModal };"),
+    );
+    expect(appMsgs.some((m) => m.ruleId === 'sbus/import-boundaries')).toBe(true);
+
+    const uiMsgs = await lintSnippet(
+      'packages/ui/src/sm-probe.ts',
+      header("import { SbusAudioMeter } from 'stagebus/audio-ui';\nexport { SbusAudioMeter };"),
+    );
+    expect(uiMsgs.some((m) => m.ruleId === 'sbus/import-boundaries')).toBe(true);
+  });
+
   it('rejects dynamic import() outside approved loader files', async () => {
     const msgs = await lintSnippet(
       'app/src/features/catalog/probe.ts',
@@ -92,15 +112,21 @@ describe('ESLint boundary & architecture probes', () => {
     expect(msgs.some((m) => m.ruleId === 'no-restricted-syntax')).toBe(true);
   });
 
-  it('rejects DOM/browser globals in packages/core/src/', async () => {
-    const msgs = await lintSnippet(
+  it('rejects DOM/browser globals in packages/core/src/, packages/state/src/, and packages/server/src/', async () => {
+    for (const file of [
       'packages/core/src/probe.ts',
-      header(
-        'export const x = window.location.href + document.title + (localStorage.getItem("k") ?? "");',
-      ),
-    );
-    const ruleIds = new Set(msgs.map((m) => m.ruleId));
-    expect(ruleIds.has('no-restricted-globals') || ruleIds.has('no-undef')).toBe(true);
+      'packages/state/src/probe.ts',
+      'packages/server/src/probe.ts',
+    ]) {
+      const msgs = await lintSnippet(
+        file,
+        header(
+          'export const x = window.location.href + document.title + (localStorage.getItem("k") ?? "");',
+        ),
+      );
+      const ruleIds = new Set(msgs.map((m) => m.ruleId));
+      expect(ruleIds.has('no-restricted-globals') || ruleIds.has('no-undef')).toBe(true);
+    }
   });
 
   it('rejects customElements.define() inside pure packages/ui/src/sm-*.ts modules', async () => {
@@ -111,12 +137,18 @@ describe('ESLint boundary & architecture probes', () => {
     expect(msgs.some((m) => m.ruleId === 'sbus/no-custom-element-define')).toBe(true);
   });
 
-  it('isolates internal features/events/ subfolders such as patch/ -> stage-plot/', async () => {
-    const msgs = await lintSnippet(
+  it('isolates internal features/events/ subfolders in both directions (patch/ <-> stage-plot/)', async () => {
+    const forwardMsgs = await lintSnippet(
       'app/src/features/events/patch/probe.ts',
       header("import '../stage-plot/stage-plot-live.js';"),
     );
-    expect(msgs.some((m) => m.ruleId === 'sbus/import-boundaries')).toBe(true);
+    expect(forwardMsgs.some((m) => m.ruleId === 'sbus/import-boundaries')).toBe(true);
+
+    const reverseMsgs = await lintSnippet(
+      'app/src/features/events/stage-plot/probe.ts',
+      header("import '../patch/event-patch-mappers.js';"),
+    );
+    expect(reverseMsgs.some((m) => m.ruleId === 'sbus/import-boundaries')).toBe(true);
   });
 
   it('allows valid scoped @stagemanifest/ui/styles and shared/ imports inside a feature', async () => {

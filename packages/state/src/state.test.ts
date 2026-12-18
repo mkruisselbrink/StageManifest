@@ -564,8 +564,50 @@ describe('@stagemanifest/state', () => {
       await store.refresh('kits');
       await vi.advanceTimersByTimeAsync(250);
       expect(bundleFetchCount).toBe(beforeCoalesced + 1);
+
+      // setOnline(false) cancels pending debounced pinned refresh and offlineMode suppresses new ones
+      const beforeOffline = bundleFetchCount;
+      await store.refresh('units');
+      store.setOnline(false);
+      await vi.advanceTimersByTimeAsync(250);
+      expect(bundleFetchCount).toBe(beforeOffline);
+
+      await store.refresh('events');
+      await vi.advanceTimersByTimeAsync(250);
+      expect(bundleFetchCount).toBe(beforeOffline);
+
+      // Reconnect online and verify logout() cancels pending debounced pinned refresh
+      store.setOnline(true);
+      await vi.advanceTimersByTimeAsync(50);
+      const beforeLogout = bundleFetchCount;
+      await store.refresh('kits');
+      await store.logout();
+      await vi.advanceTimersByTimeAsync(250);
+      expect(bundleFetchCount).toBe(beforeLogout);
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('exposes composed StageManifestClient modules and AppStateStore domain facades', () => {
+    const client = new StageManifestClient();
+    expect(client.auth).toBeDefined();
+    expect(client.taxonomy).toBeDefined();
+    expect(client.catalog).toBeDefined();
+    expect(client.units).toBeDefined();
+    expect(client.events).toBeDefined();
+    expect(client.patch).toBeDefined();
+    expect(client.enrichment).toBeDefined();
+    expect(client.shares).toBeDefined();
+
+    const store = new AppStateStore({ offlineMode: 'memory' });
+    expect(store.auth).toBeDefined();
+    expect(store.taxonomy).toBeDefined();
+    expect(store.catalog).toBeDefined();
+    expect(store.units).toBeDefined();
+    expect(store.events).toBeDefined();
+    expect(store.patch).toBeDefined();
+    expect(store.enrichment).toBeDefined();
+    expect(store.shares).toBeDefined();
   });
 });

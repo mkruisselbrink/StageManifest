@@ -172,4 +172,80 @@ describe('event-lazy and <sm-event-detail-view> failure handling', () => {
       expect(el.renderRoot.querySelector('sm-event-patch-tab')).toBeTruthy();
     });
   });
+
+  it('retries modal:advancing on a second Advancing Packet click after initial chunk failure', async () => {
+    const advSpy = vi
+      .spyOn(EVENT_LAZY_LOADERS, 'modal:advancing')
+      .mockRejectedValueOnce(new Error('Chunk 404'))
+      .mockRejectedValueOnce(new Error('Chunk 404'))
+      .mockRejectedValueOnce(new Error('Chunk 404'));
+
+    const snapshot = createSnapshot();
+    const store = {
+      getSnapshot: () => snapshot,
+      subscribe: () => () => {},
+      events: {
+        getEvent: vi.fn().mockResolvedValue(makeDetail()),
+        getEventReadiness: vi.fn().mockResolvedValue({
+          readiness: {
+            eventId: 'ev-1',
+            status: 'ready',
+            items: [],
+            totalRequired: 0,
+            totalAssigned: 0,
+            totalShortage: 0,
+          },
+          patchSummary: null,
+        }),
+        getEventConflicts: vi.fn().mockResolvedValue({ conflicts: [] }),
+        getEventStagePlots: vi.fn().mockResolvedValue({ acts: [], plots: [] }),
+      },
+      offline: { loadEventBundle: vi.fn().mockResolvedValue(null) },
+    } as unknown as AppStateStore;
+
+    const toasts: Array<{ message: string; variant: string }> = [];
+    const el = document.createElement('sm-event-detail-view') as SmEventDetailView;
+    el.addEventListener('sm-toast', (e) => {
+      toasts.push((e as CustomEvent<{ message: string; variant: string }>).detail);
+    });
+    el.store = store;
+    el.state = createSnapshot();
+    el.eventId = 'ev-1';
+    el.initialTab = 'plan';
+    document.body.append(el);
+
+    await vi.waitFor(() => {
+      expect(el.renderRoot.querySelector('sm-event-detail-header')).toBeTruthy();
+    });
+
+    const header = el.renderRoot.querySelector('sm-event-detail-header')!;
+    const getAdvBtn = () =>
+      Array.from(header.shadowRoot!.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+        b.textContent?.includes('Advancing Packet'),
+      )!;
+
+    // 1st click: fails after retries -> closes modal and emits toast
+    getAdvBtn().click();
+    await vi.waitFor(
+      () => {
+        expect(toasts).toContainEqual({ message: LAZY_LOAD_FALLBACK_MESSAGE, variant: 'error' });
+      },
+      { timeout: 3000 },
+    );
+    await el.updateComplete;
+    const modal1 = el.renderRoot.querySelector('sm-advancing-packet-modal') as HTMLElement & {
+      open?: boolean;
+    };
+    expect(Boolean(modal1?.hasAttribute('open') || modal1?.open)).toBe(false);
+
+    // 2nd click: should retry loading and upgrade/open the modal
+    getAdvBtn().click();
+    await vi.waitFor(
+      () => {
+        expect(advSpy).toHaveBeenCalledTimes(4);
+        expect(customElements.get('sm-advancing-packet-modal')).toBeDefined();
+      },
+      { timeout: 3000 },
+    );
+  });
 });

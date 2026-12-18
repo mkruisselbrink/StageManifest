@@ -33,6 +33,11 @@ import '@stagemanifest/ui/define/sm-offline-banner';
 import '@stagemanifest/ui/define/sm-toast';
 import '@stagemanifest/ui/define/sm-tag-scanner-input';
 
+/** Lazy chunk loaders owned by `<sm-app>` (exposed for unit tests). */
+export const SHELL_LAZY_LOADERS = {
+  'help-modal': () => import('stagebus/define/sbus-help-modal'),
+};
+
 /** Root StageManifest SPA element (`<sm-app>`). */
 export class SmApp extends LitElement {
   public static override styles = [baseControlStyles, appShellStyles];
@@ -53,7 +58,7 @@ export class SmApp extends LitElement {
   private readonly toast = new ToastController(this);
   private readonly lazyHelp = new LazyElementController<'help-modal'>(this, {
     loaders: {
-      'help-modal': () => import('stagebus/define/sbus-help-modal'),
+      'help-modal': () => SHELL_LAZY_LOADERS['help-modal'](),
     },
     onError: () => {
       this.helpModalOpen = false;
@@ -76,13 +81,20 @@ export class SmApp extends LitElement {
   private updateBannerDismissed = false;
   private unsub: (() => void) | null = null;
 
-  private openHelpModal(open = true): void {
+  private async openHelpModal(open = true): Promise<void> {
     this.helpModalOpen = open;
     if (!open) return;
+    const wasLoading = this.lazyHelp.isLoading('help-modal');
     if (this.lazyHelp.hasError('help-modal')) {
-      void this.lazyHelp.retry('help-modal');
+      await this.lazyHelp.retry('help-modal');
     } else {
-      void this.lazyHelp.ensure('help-modal');
+      await this.lazyHelp.ensure('help-modal');
+    }
+    if (this.helpModalOpen && !this.lazyHelp.isReady('help-modal')) {
+      this.helpModalOpen = false;
+      if (wasLoading && this.lazyHelp.hasError('help-modal')) {
+        this.toast.show(LAZY_LOAD_FALLBACK_MESSAGE, 'error');
+      }
     }
   }
 
@@ -90,7 +102,7 @@ export class SmApp extends LitElement {
     dispatchKeyboardShortcut(e, {
       bindings: {
         '?': () => {
-          this.openHelpModal(!this.helpModalOpen);
+          void this.openHelpModal(!this.helpModalOpen);
         },
       },
     });
@@ -262,7 +274,7 @@ export class SmApp extends LitElement {
               this.applyTheme(e.detail.theme)}
             @sm-logout=${() => void this.handleLogout()}
             @sm-help-hover=${() => this.lazyHelp.prefetchHover('help-modal')}
-            @sm-help-open=${() => this.openHelpModal(true)}
+            @sm-help-open=${() => void this.openHelpModal(true)}
             @sm-mobile-close=${() => this.closeMobileNav()}
           ></sm-app-nav>
 

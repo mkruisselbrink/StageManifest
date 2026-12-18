@@ -178,4 +178,41 @@ describe('EventDetailController race guards', () => {
     expect(controller.patchSheet).toBeNull();
     expect(onPatchSheetLoaded).not.toHaveBeenCalled();
   });
+
+  it('ignores rejected reloadPackOnly after reset() or eventId switch without calling reloadAll()', async () => {
+    const packA = deferred<EventDetailResponse>();
+    const getEvent = vi.fn(() => packA.promise);
+    const getEventReadiness = vi.fn();
+
+    const store = {
+      events: { getEvent, getEventReadiness },
+      patch: { getEventPatchSheet: vi.fn() },
+    } as unknown as AppStateStore;
+    const state = createSnapshot();
+    let currentEventId = 'ev-a';
+    const host: ReactiveControllerHost = {
+      addController: vi.fn(),
+      removeController: vi.fn(),
+      requestUpdate: vi.fn(),
+      updateComplete: Promise.resolve(true),
+    };
+    const controller = new EventDetailController(
+      host,
+      () => ({ store, state, eventId: currentEventId }),
+      {
+        onEventLoaded: vi.fn(),
+        onToast: vi.fn(),
+      },
+    );
+
+    const pendingPack = controller.reload('pack');
+    currentEventId = 'ev-b';
+    controller.reset();
+
+    packA.reject(new Error('Network error'));
+    await pendingPack;
+
+    expect(getEventReadiness).not.toHaveBeenCalled();
+    expect(controller.loadError).toBe('');
+  });
 });

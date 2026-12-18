@@ -161,9 +161,20 @@ export class SmEventDetailView extends LitElement {
     this.lazy.prefetchHover(getEventPrintLazyKey(getEventPrintTargetForTab(tab)));
   }
 
-  private openAdvancing(): void {
-    void this.lazy.ensure('modal:advancing');
+  private async openAdvancing(): Promise<void> {
     this.showAdvancingModal = true;
+    const wasLoading = this.lazy.isLoading('modal:advancing');
+    if (this.lazy.hasError('modal:advancing')) {
+      await this.lazy.retry('modal:advancing');
+    } else {
+      await this.lazy.ensure('modal:advancing');
+    }
+    if (!this.lazy.isReady('modal:advancing')) {
+      this.showAdvancingModal = false;
+      if (wasLoading && this.lazy.hasError('modal:advancing')) {
+        emitToast(this, LAZY_LOAD_FALLBACK_MESSAGE, 'error');
+      }
+    }
   }
 
   private emitBack(): void {
@@ -318,7 +329,7 @@ export class SmEventDetailView extends LitElement {
             this.printTarget = getEventPrintTargetForTab(this.tab);
             await printEventTarget(this, this.printTarget);
           }}
-          @sm-open-advancing=${() => this.openAdvancing()}
+          @sm-open-advancing=${() => void this.openAdvancing()}
           @sm-open-share=${() => (this.showShareModal = true)}
           @sm-tab-change=${(e: CustomEvent<{ tab: 'plan' | 'patch' | 'stage-plot' | 'pack' }>) =>
             this.requestTabSwitch(e.detail.tab)}
@@ -361,7 +372,7 @@ export class SmEventDetailView extends LitElement {
                 void this.data.reload('all');
                 void this.data.reload('patch');
               },
-              onOpenAdvancing: () => this.openAdvancing(),
+              onOpenAdvancing: () => void this.openAdvancing(),
             });
           })()}
         </div>
