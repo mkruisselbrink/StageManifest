@@ -297,5 +297,120 @@ export default createSbusEslintConfig({
         ],
       },
     },
+    {
+      files: ['app/src/lib/**/*.ts'],
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          {
+            patterns: [
+              {
+                group: [
+                  '@stagemanifest/snipeit-import',
+                  '@stagemanifest/server',
+                  '@stagemanifest/mcp',
+                ],
+                message: 'Browser app must never import Node-only or importer packages.',
+              },
+              {
+                group: [
+                  '**/features/**',
+                  '../features/**',
+                  '**/shared/**',
+                  '../shared/**',
+                  '**/shell/**',
+                  '../shell/**',
+                ],
+                message:
+                  'app/src/lib must stay pure and independent of features, shared, and shell.',
+              },
+              NODE_BUILTIN_PATTERN,
+              SERVER_STACK_PATTERN,
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: ['app/src/shared/**/*.ts'],
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          {
+            patterns: [
+              {
+                group: [
+                  '@stagemanifest/snipeit-import',
+                  '@stagemanifest/server',
+                  '@stagemanifest/mcp',
+                ],
+                message: 'Browser app must never import Node-only or importer packages.',
+              },
+              {
+                group: ['**/features/**', '../features/**', '**/shell/**', '../shell/**'],
+                message: 'app/src/shared must not import from features or shell.',
+              },
+              NODE_BUILTIN_PATTERN,
+              SERVER_STACK_PATTERN,
+            ],
+          },
+        ],
+      },
+    },
+    ...[
+      'auth',
+      'share',
+      'dashboard',
+      'catalog',
+      'models',
+      'assets',
+      'units',
+      'bulk',
+      'containers',
+      'labels',
+      'kits',
+      'rf',
+      'issues',
+      'valuation',
+      'events',
+      'taxonomy',
+      'enrichment',
+      'settings',
+    ].map((feature, _i, allFeatures) => {
+      const otherFeatures = allFeatures.filter((f) => f !== feature);
+      return {
+        files: [`app/src/features/${feature}/**/*.ts`],
+        rules: {
+          'no-restricted-imports': [
+            'error',
+            {
+              patterns: [
+                {
+                  group: [
+                    '@stagemanifest/snipeit-import',
+                    '@stagemanifest/server',
+                    '@stagemanifest/mcp',
+                  ],
+                  message: 'Browser app must never import Node-only or importer packages.',
+                },
+                {
+                  group: [
+                    '**/shell/**',
+                    ...otherFeatures.flatMap((other) => [
+                      `../${other}/**`,
+                      `../../${other}/**`,
+                      `**/features/${other}/**`,
+                    ]),
+                  ],
+                  message: `Feature '${feature}' may only import from itself, shared/, lib/, and routing/ (never sibling features or shell/).`,
+                },
+                NODE_BUILTIN_PATTERN,
+                SERVER_STACK_PATTERN,
+              ],
+            },
+          ],
+        },
+      };
+    }),
   ],
 });

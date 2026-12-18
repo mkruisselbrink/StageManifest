@@ -35,10 +35,10 @@ Imports flow strictly top-down with **zero circular dependencies**:
 
 ## Core Engineering Guardrails
 
-- **Node 26 Native TS Execution (`erasableSyntaxOnly` + `verbatimModuleSyntax`):** Never use `enum`, `const enum`, namespaces, or constructor parameter properties. Workspace packages export `./src/index.ts` directly (never `./src/*`); use `.js` extensions on relative intra-package imports and bare `@stagemanifest/*` specifiers across packages.
+- **Node 26 Native TS Execution (`erasableSyntaxOnly` + `verbatimModuleSyntax`):** Never use `enum`, `const enum`, namespaces, or constructor parameter properties. Workspace packages export `./src/index.ts` plus any explicitly documented subpath exports in `package.json` (never `./src/*`); use `.js` extensions on relative intra-package imports and bare `@stagemanifest/*` specifiers across packages.
 - **Exact Money, Weight & Canonical UTC Dates:** Store money as integer cents (`*_cents`), weight as integer grams (`weight_grams`), timestamps as canonical UTC ISO-8601 (`YYYY-MM-DDTHH:MM:SS.sssZ` via `normalizeInstant()`), and date-only values as `YYYY-MM-DD` (never `.toISOString().slice(0, 10)`).
 - **Uniform Versioned JSON Columns:** Object columns (`specs_json`, `spec_overrides_json`) use `{ schemaVersion: 1, custom: {}, ... }`; list columns (`ports_json`, `requirements_json`, `provides_json`, `provides_internally_json`) use `{ schemaVersion: 1, items: [] }`.
-- **Small, Focused Modules (`<= ~400` LOC target / `500` LOC ESLint cap):** Split domain logic cleanly into sub-domain modules and extract Shadow DOM CSS into `*.css.ts`.
+- **Small, Focused Modules (`<= ~400` LOC target / `500` LOC ESLint cap):** Split domain logic cleanly into sub-domain modules and extract Shadow DOM CSS into `*.css.ts`. When a UI component approaches the 500-LOC cap, split by extracting a child custom element (owning its own state) or a Lit `ReactiveController`—never a render function with a `>10`-field props bag or a grab-bag `*-helpers.ts` / `*-sections.ts` file.
 - **SPDX Headers & Doc Comments:** Every `.ts`/`.mjs` source file starts with:
   ```ts
   // Copyright (C) 2026 StageManifest Contributors

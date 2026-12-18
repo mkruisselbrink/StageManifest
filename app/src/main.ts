@@ -9,7 +9,7 @@
 
 import './styles.css';
 import { ROOT_TOKENS_CSS } from '@stagemanifest/ui/styles';
-import type { SmShareView } from './views/sm-share-view.js';
+import type { SmShareView } from './features/share/sm-share-view.js';
 
 if (!document.getElementById('sm-root-tokens')) {
   const styleEl = document.createElement('style');
@@ -25,7 +25,7 @@ function parseShareToken(pathname: string): string | null {
 }
 
 async function mountPublicShare(token: string): Promise<void> {
-  await import('./views/sm-share-view.js');
+  await import('./features/share/sm-share-view.js');
   const existing = document.querySelector('sm-share-view') as SmShareView | null;
   if (existing) {
     existing.token = token;
@@ -50,9 +50,9 @@ if (initialShareToken) {
     if (nextToken) {
       void mountPublicShare(nextToken);
     } else {
-      void import('./boot-app.js').then(({ bootAppShell }) => bootAppShell());
+      void import('./shell/boot-app.js').then(({ bootAppShell }) => bootAppShell());
     }
   });
 } else {
-  void import('./boot-app.js').then(({ bootAppShell }) => bootAppShell());
+  void import('./shell/boot-app.js').then(({ bootAppShell }) => bootAppShell());
 }
