@@ -98,7 +98,7 @@ export class SmModelUnitsTab extends LitElement {
     if (!src || !this.transferToId || this.transferring) return;
     this.transferring = true;
     try {
-      await this.store.client.transferBulkStock({
+      await this.store.client.units.transferBulkStock({
         sourceBulkStockId: src.id,
         targetLocationId: this.transferToMode === 'location' ? this.transferToId : null,
         targetContainerUnitId: this.transferToMode === 'container' ? this.transferToId : null,
@@ -116,7 +116,7 @@ export class SmModelUnitsTab extends LitElement {
 
   private async handleDeletePool(pool: BulkStock): Promise<void> {
     try {
-      await this.store.client.deleteBulkStock(pool.id);
+      await this.store.client.units.deleteBulkStock(pool.id);
       await this.store.refresh('units', 'bulkStock');
       emitToast(this, 'Removed empty bulk stock pool', 'info');
     } catch (err) {
@@ -135,7 +135,7 @@ export class SmModelUnitsTab extends LitElement {
       return;
     }
     try {
-      await this.store.client.upsertBulkStock({
+      await this.store.client.units.upsertBulkStock({
         modelId: pool.modelId,
         locationId: pool.locationId,
         containerUnitId: pool.containerUnitId,

@@ -15,7 +15,7 @@ import {
 import { eq, inArray } from 'drizzle-orm';
 import type { DatabaseAdapter } from '../db/adapter.js';
 import { assetUnits, instanceSettings } from '../db/schema.js';
-import { HttpError } from '../http/router.js';
+import { HttpError } from '../http/errors.js';
 
 type Orm = Pick<DatabaseAdapter['orm'], 'select' | 'insert'>;
 

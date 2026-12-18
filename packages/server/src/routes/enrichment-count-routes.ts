@@ -12,7 +12,7 @@ import {
   unitEnrichmentProposals,
 } from '../db/schema.js';
 import { requireAuthMiddleware } from '../http/auth-context.js';
-import type { AppHono } from '../http/router.js';
+import type { AppHono } from '../http/app-env.js';
 
 /** Registers `GET /api/enrichment/pending-count` on `app`. */
 export function registerEnrichmentCountRoutes(app: AppHono): void {

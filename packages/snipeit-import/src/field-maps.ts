@@ -6,7 +6,12 @@
  * wireless roles) plus magic-byte MIME detection and SHA-256 hashing.
  */
 
-import type { SpecSchemaKey, UnitStatus, WirelessType } from '@stagemanifest/core';
+import {
+  detectMagicByteMime,
+  type SpecSchemaKey,
+  type UnitStatus,
+  type WirelessType,
+} from '@stagemanifest/core';
 
 /** Category consolidation rule normalizing duplicate Snipe-IT categories. */
 export interface CategoryMergeRule {
@@ -178,31 +183,8 @@ export const SNIPEIT_CUSTOM_FIELD_MAP: Readonly<Record<string, string>> = {
 
 /** Inspects leading magic bytes to determine a safe MIME type for uploaded images/PDFs. */
 export function detectMimeFromMagicBytes(bytes: Uint8Array, filename: string): string {
-  if (bytes.length >= 4) {
-    if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
-    if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
-      return 'image/png';
-    }
-    if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) {
-      return 'image/gif';
-    }
-    if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) {
-      return 'application/pdf';
-    }
-    if (
-      bytes.length >= 12 &&
-      bytes[0] === 0x52 &&
-      bytes[1] === 0x49 &&
-      bytes[2] === 0x46 &&
-      bytes[3] === 0x46 &&
-      bytes[8] === 0x57 &&
-      bytes[9] === 0x45 &&
-      bytes[10] === 0x42 &&
-      bytes[11] === 0x50
-    ) {
-      return 'image/webp';
-    }
-  }
+  const detected = detectMagicByteMime(bytes);
+  if (detected) return detected;
   const lower = filename.toLowerCase();
   if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
   if (lower.endsWith('.png')) return 'image/png';

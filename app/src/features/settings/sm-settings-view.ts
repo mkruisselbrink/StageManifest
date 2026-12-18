@@ -123,7 +123,7 @@ export class SmSettingsView extends LitElement {
 
   private async loadTokens(): Promise<void> {
     try {
-      const res = await this.store.client.listTokens();
+      const res = await this.store.client.auth.listTokens();
       this.tokens = res.tokens;
     } catch {
       this.tokens = [];
@@ -164,7 +164,7 @@ export class SmSettingsView extends LitElement {
             this.state.instanceTimezone,
           )
         : null;
-      const res = await this.store.client.createToken({
+      const res = await this.store.client.auth.createToken({
         name: this.newTokenName.trim(),
         scopes,
         expiresAt,
@@ -191,7 +191,7 @@ export class SmSettingsView extends LitElement {
 
   private async handleRevokeToken(tokenId: string): Promise<void> {
     try {
-      await this.store.client.revokeToken(tokenId);
+      await this.store.client.auth.revokeToken(tokenId);
       await this.loadTokens();
       emitToast(this, 'API token revoked', 'info');
     } catch (err) {
@@ -211,7 +211,7 @@ export class SmSettingsView extends LitElement {
     }
     this.changingPassword = true;
     try {
-      await this.store.client.changePassword(this.currentPassword, this.newPassword);
+      await this.store.client.auth.changePassword(this.currentPassword, this.newPassword);
       this.currentPassword = '';
       this.newPassword = '';
       this.confirmPassword = '';

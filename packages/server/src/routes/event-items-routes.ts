@@ -10,7 +10,8 @@ import { canWritePackedCheckoffs, canWriteReturnCheckoffs, createId } from '@sta
 import { and, count, eq, isNotNull } from 'drizzle-orm';
 import { eventItems, events, eventUnitAssignments, kitItems } from '../db/schema.js';
 import { requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
-import { HttpError, type AppHono } from '../http/router.js';
+import { HttpError } from '../http/errors.js';
+import type { AppHono } from '../http/app-env.js';
 import {
   ApplyKitSchema,
   CreateEventItemSchema,

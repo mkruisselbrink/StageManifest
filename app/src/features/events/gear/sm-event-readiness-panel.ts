@@ -216,7 +216,7 @@ export class SmEventReadinessPanel extends LitElement {
                                             try {
                                               const cap = Math.max(1, sug.capacityPerUnit);
                                               const unitsNeeded = Math.ceil(ri.shortfall / cap);
-                                              await this.store.client.addEventItem(eventId, {
+                                              await this.store.client.events.addEventItem(eventId, {
                                                 modelId: sug.modelId,
                                                 quantity: Math.max(
                                                   1,
@@ -267,7 +267,7 @@ export class SmEventReadinessPanel extends LitElement {
                                   class="btn btn-sm no-print"
                                   @click=${async () => {
                                     try {
-                                      await this.store.client.setWaiver(
+                                      await this.store.client.events.setWaiver(
                                         eventId,
                                         ri.kind,
                                         ri.waived + ri.shortfall,
@@ -296,7 +296,10 @@ export class SmEventReadinessPanel extends LitElement {
                                     class="btn btn-sm no-print"
                                     @click=${async () => {
                                       try {
-                                        await this.store.client.deleteWaiver(eventId, ri.kind);
+                                        await this.store.client.events.deleteWaiver(
+                                          eventId,
+                                          ri.kind,
+                                        );
                                         this.emitRefresh();
                                         emitToast(this, `Cleared waiver for ${ri.label}`, 'info');
                                       } catch (err) {

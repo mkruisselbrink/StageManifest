@@ -105,7 +105,7 @@ export class SmBulkView extends LitElement {
       return;
     }
     try {
-      await this.store.client.upsertBulkStock({
+      await this.store.client.units.upsertBulkStock({
         modelId: pool.modelId,
         locationId: pool.locationId,
         containerUnitId: pool.containerUnitId,
@@ -120,7 +120,7 @@ export class SmBulkView extends LitElement {
 
   private async handleDeletePool(pool: BulkStock): Promise<void> {
     try {
-      await this.store.client.deleteBulkStock(pool.id);
+      await this.store.client.units.deleteBulkStock(pool.id);
       await this.store.refresh('bulkStock');
       emitToast(this, 'Removed empty bulk stock pool', 'info');
     } catch (err) {
@@ -145,7 +145,7 @@ export class SmBulkView extends LitElement {
     }
     this.transferring = true;
     try {
-      await this.store.client.transferBulkStock({
+      await this.store.client.units.transferBulkStock({
         sourceBulkStockId: this.transferSource.id,
         targetLocationId: this.transferMode === 'location' ? this.transferLocId || null : null,
         targetContainerUnitId:

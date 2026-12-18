@@ -175,7 +175,7 @@ export class SmShareLinkModal extends LitElement {
               includeSerials: this.includeSerials,
               includeNotes: this.includeNotes,
             };
-      const res = await this.store.client.createShareLink({
+      const res = await this.store.client.shares.createShareLink({
         label: this.label.trim(),
         targetKind: this.targetKind,
         eventId: this.targetKind === 'event_advancing' ? this.eventId : null,

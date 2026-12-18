@@ -137,7 +137,7 @@ export class SmModelDetailView extends LitElement {
       return;
     }
     try {
-      const res = await this.store.client.getModel(this.modelId);
+      const res = await this.store.client.catalog.getModel(this.modelId);
       if (seq !== this.loadSeq) return;
       this.detail = res;
     } catch (err) {
@@ -161,7 +161,7 @@ export class SmModelDetailView extends LitElement {
     if (!this.detail) return;
     this.uploading = true;
     try {
-      await this.store.client.uploadAttachment(
+      await this.store.client.units.uploadAttachment(
         'model',
         this.detail.model.id,
         e.detail.kind,
@@ -183,7 +183,7 @@ export class SmModelDetailView extends LitElement {
     e: CustomEvent<{ attachmentId: string; kind: AttachmentKind }>,
   ): Promise<void> {
     try {
-      await this.store.client.reclassifyAttachment(e.detail.attachmentId, e.detail.kind);
+      await this.store.client.units.reclassifyAttachment(e.detail.attachmentId, e.detail.kind);
       await this.store.refresh('models', 'units', 'bulkStock');
       await this.loadModel();
       emitToast(this, 'Attachment type updated', 'success');
@@ -198,7 +198,7 @@ export class SmModelDetailView extends LitElement {
 
   private async handleDeleteAttachment(e: CustomEvent<{ attachmentId: string }>): Promise<void> {
     try {
-      await this.store.client.deleteAttachment(e.detail.attachmentId);
+      await this.store.client.units.deleteAttachment(e.detail.attachmentId);
       await this.store.refresh('models', 'units', 'bulkStock');
       await this.loadModel();
       emitToast(this, 'Attachment removed', 'info');
@@ -233,7 +233,7 @@ export class SmModelDetailView extends LitElement {
     }
     nextSpecs.custom = nextCustom;
     try {
-      await this.store.client.updateModel(this.detail.model.id, { specs: nextSpecs });
+      await this.store.client.catalog.updateModel(this.detail.model.id, { specs: nextSpecs });
       await this.store.refresh('models', 'units', 'bulkStock');
       await this.loadModel();
       emitToast(
@@ -249,7 +249,7 @@ export class SmModelDetailView extends LitElement {
   private async handleDeleteModel(isReferenced: boolean): Promise<void> {
     if (!this.detail) return;
     try {
-      await this.store.client.deleteModel(this.detail.model.id);
+      await this.store.client.catalog.deleteModel(this.detail.model.id);
       await this.store.refresh('models', 'units', 'bulkStock');
       emitToast(this, isReferenced ? 'Model archived' : 'Model permanently deleted', 'info');
       navigateTo('/catalog');
@@ -426,7 +426,7 @@ export class SmModelDetailView extends LitElement {
                     onApplyAcousticSpecs: async (e: CustomEvent<AcousticProfileSummary>) => {
                       const sum = e.detail;
                       try {
-                        await this.store.client.updateModel(model.id, {
+                        await this.store.client.catalog.updateModel(model.id, {
                           specs: {
                             ...model.specs,
                             maxSplDb: Math.round(sum.maxContinuousSpl1mDb),

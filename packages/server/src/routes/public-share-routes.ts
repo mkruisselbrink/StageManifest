@@ -22,7 +22,8 @@ import {
   shareLinkAccessLogs,
   shareLinks,
 } from '../db/schema.js';
-import { HttpError, type AppHono } from '../http/router.js';
+import { HttpError } from '../http/errors.js';
+import type { AppHono } from '../http/app-env.js';
 import { loadEventPatchSheet } from './event-patch-loader.js';
 import { loadEventStagePlotsWithVerification } from './event-stage-plot-loader.js';
 

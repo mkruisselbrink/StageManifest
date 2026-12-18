@@ -185,7 +185,7 @@ export class SmRfView extends LitElement {
       return;
     }
     try {
-      const res = await this.store.client.getRfOverview();
+      const res = await this.store.client.catalog.getRfOverview();
       if (seq !== this.loadSeq) return;
       this.groups = res.groups;
       this.overlaps = res.overlaps ?? computeRfOverlaps(res.groups);

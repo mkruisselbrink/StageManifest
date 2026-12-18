@@ -34,8 +34,8 @@ export {
   saveAttachment,
   type SaveAttachmentInput,
 } from './storage/attachments.js';
+export { HttpError } from './http/errors.js';
 export {
-  HttpError,
   listAppRoutes,
   type AppContext,
   type AppEnv,
@@ -43,6 +43,6 @@ export {
   type AppMiddleware,
   type AppVariables,
   type RegisteredRouteInfo,
-} from './http/router.js';
+} from './http/app-env.js';
 export { buildApiApp, createAppServer, type AppServerHandle } from './server.js';
 export { runCli } from './cli.js';

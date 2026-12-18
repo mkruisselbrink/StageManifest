@@ -10,7 +10,8 @@ import type { UnitSpecOverrides } from '@stagemanifest/core';
 import { eq, inArray } from 'drizzle-orm';
 import { assetUnits, categories, itemModels, manufacturers } from '../db/schema.js';
 import { recordActivity, requireAuth } from '../http/auth-context.js';
-import { HttpError, type AppHono } from '../http/router.js';
+import { HttpError } from '../http/errors.js';
+import type { AppHono } from '../http/app-env.js';
 import { BulkEditModelsSchema, BulkEditUnitsSchema } from '../http/schemas-catalog.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 

@@ -116,7 +116,7 @@ export class SmEventPackTab extends LitElement {
     if (this.transitioning) return;
     this.transitioning = true;
     try {
-      await this.store.client.transitionEvent(this.detail.event.id, {
+      await this.store.client.events.transitionEvent(this.detail.event.id, {
         targetStatus,
         confirmIncomplete,
         markUnreturnedMissing,
@@ -243,7 +243,7 @@ export class SmEventPackTab extends LitElement {
 
   private async handleUnassign(assignmentId: string): Promise<void> {
     try {
-      await this.store.client.deleteEventAssignment(this.detail.event.id, assignmentId);
+      await this.store.client.events.deleteEventAssignment(this.detail.event.id, assignmentId);
       this.emitRefresh(true);
       emitToast(this, 'Unassigned unit', 'info');
     } catch (err) {
@@ -331,7 +331,7 @@ export class SmEventPackTab extends LitElement {
     toastTag?: string,
   ): Promise<void> {
     try {
-      await this.store.client.updateEventAssignment(this.detail.event.id, assignmentId, {
+      await this.store.client.events.updateEventAssignment(this.detail.event.id, assignmentId, {
         returned,
       });
       if (toastTag && returned) {

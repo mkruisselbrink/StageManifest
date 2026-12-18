@@ -12,7 +12,7 @@ import {
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { DatabaseAdapter } from '../db/adapter.js';
 import { bulkStock, bulkStockProposals, itemModels } from '../db/schema.js';
-import { HttpError } from '../http/router.js';
+import { HttpError } from '../http/errors.js';
 
 type TxOrm = Pick<DatabaseAdapter['orm'], 'select' | 'insert' | 'update' | 'delete'>;
 

@@ -35,7 +35,7 @@ export async function executeChunkedBatchReview(
     const mChunk = p.modelProposalIds.slice(i, i + CHUNK);
     const uChunk = p.unitProposalIds.slice(i, i + CHUNK);
     const ids = [...mChunk, ...uChunk];
-    const res = await store.client.batchReviewEnrichmentProposals({
+    const res = await store.client.enrichment.batchReviewEnrichmentProposals({
       action: p.action,
       modelProposalIds: mChunk,
       unitProposalIds: uChunk,

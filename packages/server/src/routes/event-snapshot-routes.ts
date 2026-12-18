@@ -21,7 +21,8 @@ import {
 } from '../db/schema.js';
 import { requireAuthMiddleware } from '../http/auth-context.js';
 import { loadCatalogGraph } from '../http/mappers.js';
-import { HttpError, type AppHono } from '../http/router.js';
+import { HttpError } from '../http/errors.js';
+import type { AppHono } from '../http/app-env.js';
 import { UpsertContainerOverrideSchema } from '../http/schemas-events.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import { assertEventPlanMutable } from './event-assignment-guards.js';

@@ -19,7 +19,7 @@ export async function executeReturnBatch(opts: {
   let count = 0;
   for (const a of opts.assignments) {
     try {
-      await opts.store.client.updateEventAssignment(opts.eventId, a.id, { returned: true });
+      await opts.store.client.events.updateEventAssignment(opts.eventId, a.id, { returned: true });
       count += 1;
     } catch (err) {
       opts.onError(err instanceof Error ? err.message : 'Return check-off failed');
@@ -34,7 +34,7 @@ export async function executeReturnBatch(opts: {
         it.returnedQuantity < it.packedQuantity
       ) {
         try {
-          await opts.store.client.updateEventItem(opts.eventId, it.id, {
+          await opts.store.client.events.updateEventItem(opts.eventId, it.id, {
             returnedQuantity: it.packedQuantity,
           });
           count += 1;
@@ -55,7 +55,7 @@ export async function submitQuickPackIssue(opts: {
   readonly severity: 'warning' | 'blocking';
   readonly description: string;
 }): Promise<void> {
-  await opts.store.client.createIssue({
+  await opts.store.client.units.createIssue({
     unitId: opts.unitId,
     title: opts.title.trim(),
     severity: opts.severity,
@@ -77,7 +77,7 @@ export async function packBatchBulkItems(opts: {
     const item = opts.items.find((it) => it.id === itemId);
     if (!item || item.packedQuantity >= item.quantity) continue;
     try {
-      await opts.store.client.updateEventItem(opts.eventId, item.id, {
+      await opts.store.client.events.updateEventItem(opts.eventId, item.id, {
         packedQuantity: item.quantity,
       });
       bulkPacked += 1;
@@ -103,13 +103,13 @@ export async function sendPackAssignment(
   },
 ): Promise<void> {
   if (opts.assignmentId) {
-    await store.client.updateEventAssignment(eventId, opts.assignmentId, {
+    await store.client.events.updateEventAssignment(eventId, opts.assignmentId, {
       packed: opts.packed,
       overrideBlockingIssue: opts.overrideBlockingIssue,
       overrideConflict: opts.overrideConflict,
     });
   } else {
-    await store.client.addEventAssignment(eventId, {
+    await store.client.events.addEventAssignment(eventId, {
       unitId: opts.unitId,
       eventItemId: opts.eventItemId,
       packed: opts.packed,

@@ -160,7 +160,7 @@ export class SmModelMergeModal extends LitElement {
     const seq = ++this.reqSeq;
     this.loadingPreview = true;
     try {
-      const res = await this.store.client.previewModelMerge(this.sourceModel.id, targetId);
+      const res = await this.store.client.catalog.previewModelMerge(this.sourceModel.id, targetId);
       if (seq !== this.reqSeq) return;
       this.preview = res.preview;
     } catch (err) {
@@ -175,7 +175,7 @@ export class SmModelMergeModal extends LitElement {
     if (!this.sourceModel || !this.targetModelId || !this.preview) return;
     this.busy = true;
     try {
-      const res = await this.store.client.mergeModel(this.sourceModel.id, {
+      const res = await this.store.client.catalog.mergeModel(this.sourceModel.id, {
         targetModelId: this.targetModelId,
         fillBlankSpecs: this.fillBlankSpecs,
       });

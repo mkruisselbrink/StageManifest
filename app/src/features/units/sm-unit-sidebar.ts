@@ -113,7 +113,7 @@ export class SmUnitSidebar extends LitElement {
         entityId: targetUnitId,
         limit: '25',
       }).toString();
-      const res = await this.store.client.listActivity(qs);
+      const res = await this.store.client.units.listActivity(qs);
       if (seq !== this.activitySeq || targetUnitId !== this.unitId) return;
       this.activity = res.activity;
       this.activityLoaded = true;
@@ -130,7 +130,7 @@ export class SmUnitSidebar extends LitElement {
     if (!this.issueTitle.trim() || !this.unitId) return;
     this.submittingIssue = true;
     try {
-      await this.store.client.createIssue({
+      await this.store.client.units.createIssue({
         unitId: this.unitId,
         title: this.issueTitle.trim(),
         severity: this.issueSeverity,
@@ -164,7 +164,7 @@ export class SmUnitSidebar extends LitElement {
   ): Promise<void> {
     this.uploading = true;
     try {
-      await this.store.client.uploadAttachment(
+      await this.store.client.units.uploadAttachment(
         'unit',
         this.unitId,
         e.detail.kind,
@@ -321,7 +321,7 @@ export class SmUnitSidebar extends LitElement {
             ) => void this.handleUpload(e)}
             @sm-delete=${async (e: CustomEvent<{ attachmentId: string }>) => {
               try {
-                await this.store.client.deleteAttachment(e.detail.attachmentId);
+                await this.store.client.units.deleteAttachment(e.detail.attachmentId);
                 this.dispatchEvent(
                   new CustomEvent('sm-unit-refresh', { bubbles: true, composed: true }),
                 );

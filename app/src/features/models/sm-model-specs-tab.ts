@@ -109,7 +109,7 @@ export class SmModelSpecsTab extends LitElement {
         schemaVersion: JSON_SCHEMA_VERSION,
         custom: this.draftCustom,
       };
-      await this.store.client.updateModel(this.model.id, {
+      await this.store.client.catalog.updateModel(this.model.id, {
         specs,
         ports: { schemaVersion: JSON_SCHEMA_VERSION, items: this.draftPorts },
         requirements: { schemaVersion: JSON_SCHEMA_VERSION, items: this.draftReqs },

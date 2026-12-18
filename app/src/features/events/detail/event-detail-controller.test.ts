@@ -121,8 +121,8 @@ describe('EventDetailController race guards', () => {
 
     const store = {
       client: {
-        getEvent,
-        getEventPatchSheet,
+        events: { getEvent },
+        patch: { getEventPatchSheet },
       },
     } as unknown as AppStateStore;
     const state = createSnapshot();

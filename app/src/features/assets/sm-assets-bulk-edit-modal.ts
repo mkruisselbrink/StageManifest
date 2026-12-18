@@ -12,7 +12,8 @@ import type { Category, Location, Supplier } from '@stagemanifest/core';
 import { ApiError, type AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement, type TemplateResult } from 'lit';
-import { formatLocationPath } from '../../lib/location-tree.js';
+import '@stagemanifest/ui/define/sm-category-picker';
+import '@stagemanifest/ui/define/sm-location-picker';
 import '@stagemanifest/ui/define/sm-unit-status-select';
 import '@stagemanifest/ui/define/sm-modal';
 
@@ -143,7 +144,7 @@ export class SmAssetsBulkEditModal extends LitElement {
           [this.customKey.trim()]: this.clearCustomKey ? null : this.customValue.trim(),
         };
       }
-      const res = await this.store.client.bulkEditUnits({
+      const res = await this.store.client.units.bulkEditUnits({
         unitIds: this.unitIds,
         ...(this.status ? { status: this.status } : {}),
         ...(Object.keys(patch).length > 0 ? { specOverridesPatch: patch } : {}),
@@ -361,38 +362,32 @@ export function renderAssetsFilterBar(p: {
         .value=${p.searchQuery}
         @input=${(e: Event) => p.onSearch((e.target as HTMLInputElement).value)}
       />
-      <select
-        class="select"
-        aria-label="Filter by category"
+      <sm-category-picker
+        accessible-label="Filter by category"
+        allow-empty
+        empty-label="All categories"
+        placeholder="All categories"
+        .categories=${p.categories}
         .value=${p.categoryFilter}
-        @change=${(e: Event) => p.onCategory((e.target as HTMLSelectElement).value)}
-      >
-        <option value="" ?selected=${p.categoryFilter === ''}>All categories</option>
-        ${p.categories.map(
-          (c) =>
-            html`<option value=${c.id} ?selected=${c.id === p.categoryFilter}>${c.name}</option>`,
-        )}
-      </select>
+        @sm-change=${(e: CustomEvent<{ value: string | null }>) =>
+          p.onCategory(e.detail.value ?? '')}
+      ></sm-category-picker>
       <sm-unit-status-select
         accessible-label="Filter by status"
         empty-label="All statuses"
         .value=${p.statusFilter}
         @sm-change=${(e: CustomEvent<{ value: string }>) => p.onStatus(e.detail.value)}
       ></sm-unit-status-select>
-      <select
-        class="select"
-        aria-label="Filter by location"
+      <sm-location-picker
+        accessible-label="Filter by location"
+        allow-empty
+        empty-label="All locations"
+        placeholder="All locations"
+        .locations=${p.locations}
         .value=${p.locationFilter}
-        @change=${(e: Event) => p.onLocation((e.target as HTMLSelectElement).value)}
-      >
-        <option value="" ?selected=${p.locationFilter === ''}>All locations</option>
-        ${p.locations.map(
-          (l) =>
-            html`<option value=${l.id} ?selected=${l.id === p.locationFilter}>
-              ${formatLocationPath(l.id, p.locations)}
-            </option>`,
-        )}
-      </select>
+        @sm-change=${(e: CustomEvent<{ value: string | null }>) =>
+          p.onLocation(e.detail.value ?? '')}
+      ></sm-location-picker>
       ${
         p.suppliers.length > 0
           ? html`<select

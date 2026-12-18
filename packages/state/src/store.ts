@@ -225,14 +225,14 @@ export class AppStateStore {
 
   /** Persists admin instance settings (such as Company / Organization Name) and updates local state. */
   public async updateCompanyName(companyName: string | null): Promise<string | null> {
-    const res = await this.client.updateSettings({ companyName });
+    const res = await this.client.auth.updateSettings({ companyName });
     this.setState({ companyName: res.companyName, autoTagFormat: res.autoTagFormat });
     return res.companyName;
   }
 
   /** Persists the admin auto-allocated asset tag format (prefix, start, width) and updates local state. */
   public async updateAutoTagFormat(autoTagFormat: Partial<AutoTagFormat>): Promise<AutoTagFormat> {
-    const res = await this.client.updateSettings({ autoTagFormat });
+    const res = await this.client.auth.updateSettings({ autoTagFormat });
     this.setState({ autoTagFormat: res.autoTagFormat });
     return res.autoTagFormat;
   }
@@ -255,7 +255,7 @@ export class AppStateStore {
     this.setState({ pinnedEventIds });
 
     try {
-      const me = await this.client.getMe();
+      const me = await this.client.auth.getMe();
       this.setState({
         authLoading: false,
         authenticated: me.authenticated,
@@ -309,7 +309,7 @@ export class AppStateStore {
 
   /** Logs in via email/password and immediately loads catalog and events. */
   public async login(email: string, password: string): Promise<void> {
-    const res = await this.client.login(email, password);
+    const res = await this.client.auth.login(email, password);
     this.setState({
       authLoading: false,
       authenticated: true,
@@ -328,7 +328,7 @@ export class AppStateStore {
   public async logout(onClearManualCache?: () => Promise<void>): Promise<void> {
     this.clearPinnedRefreshTimer();
     try {
-      await this.client.logout();
+      await this.client.auth.logout();
     } catch (err) {
       if (err instanceof ApiError && err.status !== 401) {
         throw err;
@@ -382,47 +382,47 @@ export class AppStateStore {
 
     run(
       'categories',
-      () => this.client.listCategories(),
+      () => this.client.taxonomy.listCategories(),
       (r) => (patch.categories = r.categories),
     );
     run(
       'manufacturers',
-      () => this.client.listManufacturers(),
+      () => this.client.taxonomy.listManufacturers(),
       (r) => (patch.manufacturers = r.manufacturers),
     );
     run(
       'suppliers',
-      () => this.client.listSuppliers(),
+      () => this.client.taxonomy.listSuppliers(),
       (r) => (patch.suppliers = r.suppliers),
     );
     run(
       'locations',
-      () => this.client.listLocations(),
+      () => this.client.taxonomy.listLocations(),
       (r) => (patch.locations = r.locations),
     );
     run(
       'signalTypes',
-      () => this.client.listSignalTypes(),
+      () => this.client.taxonomy.listSignalTypes(),
       (r) => (patch.signalTypes = r.signalTypes),
     );
     run(
       'connectorTypes',
-      () => this.client.listConnectorTypes(),
+      () => this.client.taxonomy.listConnectorTypes(),
       (r) => (patch.connectorTypes = r.connectorTypes),
     );
     run(
       'standTypes',
-      () => this.client.listStandTypes(),
+      () => this.client.taxonomy.listStandTypes(),
       (r) => (patch.standTypes = r.standTypes),
     );
     run(
       'wirelessFamilies',
-      () => this.client.listWirelessFamilies(),
+      () => this.client.taxonomy.listWirelessFamilies(),
       (r) => (patch.wirelessFamilies = r.wirelessFamilies),
     );
     run(
       'models',
-      () => this.client.listModels('includeArchived=true'),
+      () => this.client.catalog.listModels('includeArchived=true'),
       (r) => {
         patch.allModels = r.models;
         patch.models = r.models.filter((m) => m.archivedAt === null);
@@ -430,17 +430,17 @@ export class AppStateStore {
     );
     run(
       'units',
-      () => this.client.listUnits(),
+      () => this.client.units.listUnits(),
       (r) => (patch.units = r.units),
     );
     run(
       'bulkStock',
-      () => this.client.listBulkStock(),
+      () => this.client.units.listBulkStock(),
       (r) => (patch.bulkStock = r.bulkStock),
     );
     run(
       'kits',
-      () => this.client.listKits(),
+      () => this.client.units.listKits(),
       (r) => {
         patch.kits = r.kits;
         patch.kitItems = r.kitItems;
@@ -448,19 +448,19 @@ export class AppStateStore {
     );
     run(
       'issues',
-      () => this.client.listIssues(),
+      () => this.client.units.listIssues(),
       (r) => (patch.issues = r.issues),
     );
     run(
       'events',
-      () => this.client.listEvents(),
+      () => this.client.events.listEvents(),
       (r) => (patch.events = r.events),
     );
     run(
       'enrichmentCount',
       () =>
         isAdmin
-          ? this.client.getPendingEnrichmentCount().catch(() => ({ count: 0 }))
+          ? this.client.enrichment.getPendingEnrichmentCount().catch(() => ({ count: 0 }))
           : Promise.resolve({ count: 0 }),
       (r) => (patch.pendingEnrichmentCount = r.count),
     );
@@ -538,7 +538,7 @@ export class AppStateStore {
   ): Promise<OfflineEventBundle | null> {
     if (this.state.offlineMode || !this.state.pinnedEventIds.includes(eventId)) return null;
     try {
-      const bundle = await this.client.getOfflineEventBundle(eventId);
+      const bundle = await this.client.events.getOfflineEventBundle(eventId);
       await this.offline.saveEventBundle(bundle);
       if (onCacheAttachmentUrls) {
         const urls = bundle.attachments.map((a) => this.client.attachmentFileUrl(a.id));
@@ -555,7 +555,7 @@ export class AppStateStore {
     eventId: string,
     onCacheAttachmentUrls?: (urls: readonly string[]) => Promise<void>,
   ): Promise<OfflineEventBundle> {
-    const bundle = await this.client.getOfflineEventBundle(eventId);
+    const bundle = await this.client.events.getOfflineEventBundle(eventId);
     await this.offline.saveEventBundle(bundle);
     if (onCacheAttachmentUrls) {
       const urls = bundle.attachments.map((a) => this.client.attachmentFileUrl(a.id));

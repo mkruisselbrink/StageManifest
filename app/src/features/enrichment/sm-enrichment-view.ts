@@ -93,8 +93,8 @@ export class SmEnrichmentView extends LitElement {
     this.loading = true;
     try {
       const [mRes, uRes] = await Promise.all([
-        this.store.client.listEnrichmentProposals('pending'),
-        this.store.client.listUnitEnrichmentProposals('pending'),
+        this.store.client.enrichment.listEnrichmentProposals('pending'),
+        this.store.client.enrichment.listUnitEnrichmentProposals('pending'),
       ]);
       this.items = mRes.proposals;
       this.unitItems = uRes.proposals;
@@ -178,7 +178,7 @@ export class SmEnrichmentView extends LitElement {
       return;
     }
     try {
-      await this.store.client.approveEnrichmentProposal(
+      await this.store.client.enrichment.approveEnrichmentProposal(
         item.proposal.id,
         [...selectedFields],
         Boolean(item.diff?.isStale && confirmedStale),
@@ -208,8 +208,8 @@ export class SmEnrichmentView extends LitElement {
 
   private async handleReject(kind: 'model' | 'unit', proposalId: string): Promise<void> {
     try {
-      if (kind === 'model') await this.store.client.rejectEnrichmentProposal(proposalId);
-      else await this.store.client.rejectUnitEnrichmentProposal(proposalId);
+      if (kind === 'model') await this.store.client.enrichment.rejectEnrichmentProposal(proposalId);
+      else await this.store.client.enrichment.rejectUnitEnrichmentProposal(proposalId);
       await this.load();
       emitToast(this, `Rejected ${kind === 'unit' ? 'unit ' : ''}proposal`, 'info');
     } catch (err) {
@@ -232,7 +232,7 @@ export class SmEnrichmentView extends LitElement {
       return;
     }
     try {
-      await this.store.client.approveUnitEnrichmentProposal(
+      await this.store.client.enrichment.approveUnitEnrichmentProposal(
         item.proposal.id,
         [...selectedFields],
         Boolean(item.diff?.isStale && confirmedStale),

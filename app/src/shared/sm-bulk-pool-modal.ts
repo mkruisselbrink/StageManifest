@@ -135,7 +135,7 @@ export class SmBulkPoolModal extends LitElement {
       if (this.draftHolderMode === 'location' && this.draftLocationId) {
         rememberLastLocationId(this.draftLocationId);
       }
-      await this.store.client.upsertBulkStock({
+      await this.store.client.units.upsertBulkStock({
         modelId,
         locationId: this.draftHolderMode === 'location' ? this.draftLocationId || null : null,
         containerUnitId:

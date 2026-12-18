@@ -278,7 +278,15 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.getByRole('heading', { name: 'Equipment Catalog' }).waitFor();
   await snap('cuj02-catalog-mixers');
 
-  await page.getByLabel('Filter by category').selectOption('cat-cab');
+  const selectComboOption = async (label: string, optionName: string) => {
+    await page.getByRole('combobox', { name: label, exact: true }).click();
+    await page
+      .getByRole('listbox', { name: label })
+      .getByRole('option', { name: optionName, exact: true })
+      .click();
+  };
+
+  await selectComboOption('Filter by category', 'Cables');
   await snap('cuj02-catalog-cables');
 
   await page.getByLabel('Length', { exact: true }).selectOption('30');
@@ -342,7 +350,7 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.reload();
   await page.getByRole('heading', { name: 'Equipment Catalog' }).waitFor();
 
-  await page.getByLabel('Filter by category').selectOption('cat-cuj02-lens');
+  await selectComboOption('Filter by category', 'Lenses');
   await expect(page.getByRole('columnheader', { name: 'Focal Length' })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'Aperture' })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'Filter / IS' })).toBeVisible();
@@ -351,7 +359,7 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await expect(page.locator('table').getByText('77 mm · IS')).toBeVisible();
   await snap('cuj02-catalog-lenses');
 
-  await page.getByLabel('Filter by category').selectOption('cat-cuj02-cam');
+  await selectComboOption('Filter by category', 'Cameras');
   await expect(page.getByRole('columnheader', { name: 'Sensor' })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'Video' })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'Media' })).toBeVisible();
@@ -380,7 +388,7 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   // CUJ-3a: Add Model (combobox manufacturer, auto-name from Manufacturer + Part #, category default ports hint, Save & Configure ->)
   await page.getByRole('button', { name: '+ Add Model' }).click();
   await page.getByRole('heading', { name: 'Add Equipment Model' }).waitFor();
-  await page.getByLabel('Category', { exact: true }).selectOption('cat-mic');
+  await selectComboOption('Category', 'Microphones');
   await expect(page.locator('.default-ports-hint')).toContainText(
     'Default I/O ports from Microphones:',
   );
@@ -473,7 +481,7 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await nav()
     .getByRole('button', { name: /Catalog \(Models\)/ })
     .click();
-  await page.getByLabel('Filter by category').selectOption('cat-cab');
+  await selectComboOption('Filter by category', 'Cables');
 
   // Verify inline Cable Add Model: connector-first End A HDMI auto-mirrors End B, auto-fills HDMI signal, and auto-names
   await page.getByRole('button', { name: '+ Add Model' }).click();

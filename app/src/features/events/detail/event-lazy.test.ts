@@ -125,20 +125,22 @@ describe('event-lazy and <sm-event-detail-view> failure handling', () => {
       getSnapshot: () => snapshot,
       subscribe: () => () => {},
       client: {
-        getEvent: vi.fn().mockResolvedValue(makeDetail()),
-        getEventReadiness: vi.fn().mockResolvedValue({
-          readiness: {
-            eventId: 'ev-1',
-            status: 'ready',
-            items: [],
-            totalRequired: 0,
-            totalAssigned: 0,
-            totalShortage: 0,
-          },
-          patchSummary: null,
-        }),
-        getEventConflicts: vi.fn().mockResolvedValue({ conflicts: [] }),
-        getEventStagePlots: vi.fn().mockResolvedValue({ acts: [], plots: [] }),
+        events: {
+          getEvent: vi.fn().mockResolvedValue(makeDetail()),
+          getEventReadiness: vi.fn().mockResolvedValue({
+            readiness: {
+              eventId: 'ev-1',
+              status: 'ready',
+              items: [],
+              totalRequired: 0,
+              totalAssigned: 0,
+              totalShortage: 0,
+            },
+            patchSummary: null,
+          }),
+          getEventConflicts: vi.fn().mockResolvedValue({ conflicts: [] }),
+          getEventStagePlots: vi.fn().mockResolvedValue({ acts: [], plots: [] }),
+        },
       },
       offline: { loadEventBundle: vi.fn().mockResolvedValue(null) },
     } as unknown as AppStateStore;

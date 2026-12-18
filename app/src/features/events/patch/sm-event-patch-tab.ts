@@ -162,7 +162,7 @@ export class SmEventPatchTab extends LitElement {
     }
     this.loading = !this.sheet;
     try {
-      const data = await this.store.client.getEventPatchSheet(evId);
+      const data = await this.store.client.patch.getEventPatchSheet(evId);
       if (seq !== this.loadSeq) return;
       this.resolvedOfflineBundle = null;
       this.applyLoadedSheet(data);
@@ -204,7 +204,7 @@ export class SmEventPatchTab extends LitElement {
       this.selectedView = existing.id;
       return existing.id;
     }
-    const res = await this.store.client.createEventAct(this.detail.event.id, {
+    const res = await this.store.client.patch.createEventAct(this.detail.event.id, {
       name: 'Main Set',
       actKind: 'act',
     });
@@ -214,7 +214,7 @@ export class SmEventPatchTab extends LitElement {
 
   private enableBase(): void {
     void this.runAction(async () => {
-      const res = await this.store.client.createEventAct(this.detail.event.id, {
+      const res = await this.store.client.patch.createEventAct(this.detail.event.id, {
         name: 'Festival House Base',
         actKind: 'festival_base',
       });
@@ -265,8 +265,8 @@ export class SmEventPatchTab extends LitElement {
     void this.runAction(
       () =>
         kind === 'input'
-          ? c.deleteInputPatch(evId, actId, detail.patchId)
-          : c.deleteOutputPatch(evId, actId, detail.patchId),
+          ? c.patch.deleteInputPatch(evId, actId, detail.patchId)
+          : c.patch.deleteOutputPatch(evId, actId, detail.patchId),
       `Failed to remove ${kind}`,
     );
   }
@@ -300,11 +300,11 @@ export class SmEventPatchTab extends LitElement {
         .issues=${sheet.validation}
         .standTypes=${this.state.standTypes}
         ?canEdit=${canEditPatch}
-        @sm-add-input=${() => run(() => c.createInputPatch(evId, actId, { sourceName: '', cableLengthFt: 25 }), 'Failed to add channel')}
-        @sm-add-blank-inputs=${(e: CustomEvent<{ count: number }>) => run(() => c.createInputPatch(evId, actId, { count: e.detail.count, cableLengthFt: 25 }), 'Failed to add channels')}
+        @sm-add-input=${() => run(() => c.patch.createInputPatch(evId, actId, { sourceName: '', cableLengthFt: 25 }), 'Failed to add channel')}
+        @sm-add-blank-inputs=${(e: CustomEvent<{ count: number }>) => run(() => c.patch.createInputPatch(evId, actId, { count: e.detail.count, cableLengthFt: 25 }), 'Failed to add channels')}
         @sm-open-stereo-input=${() => (this.modalMode = 'stereo-input')}
-        @sm-update-input=${(e: CustomEvent<{ patchId: string; body: Record<string, unknown> }>) => run(() => c.updateInputPatch(evId, actId, e.detail.patchId, e.detail.body), 'Failed to update channel')}
-        @sm-override-input=${(e: CustomEvent<{ basePatch: EventInputPatch; action: 'replace' | 'unused' }>) => run(() => c.createInputPatch(evId, actId, buildBaseOverrideBody(e.detail.basePatch, e.detail.action)), 'Failed to override channel')}
+        @sm-update-input=${(e: CustomEvent<{ patchId: string; body: Record<string, unknown> }>) => run(() => c.patch.updateInputPatch(evId, actId, e.detail.patchId, e.detail.body), 'Failed to update channel')}
+        @sm-override-input=${(e: CustomEvent<{ basePatch: EventInputPatch; action: 'replace' | 'unused' }>) => run(() => c.patch.createInputPatch(evId, actId, buildBaseOverrideBody(e.detail.basePatch, e.detail.action)), 'Failed to override channel')}
         @sm-delete-input=${(e: CustomEvent<{ patchId: string; confirmRequired?: boolean; label?: string }>) => this.handleDeleteRow('input', actId, e.detail)}
         @sm-edit-input-details=${(e: CustomEvent<{ patch: EventInputPatch }>) => this.openRowModal('input', e.detail.patch)}
       ></sm-event-patch-inputs>
@@ -318,10 +318,10 @@ export class SmEventPatchTab extends LitElement {
         .eventModelIds=${eventModelIds}
         .issues=${sheet.validation}
         ?canEdit=${canEditPatch}
-        @sm-add-output=${() => run(() => c.createOutputPatch(evId, actId, { busName: '', mixerDeviceId: mixerId, cableLengthFt: 25 }), 'Failed to add output')}
-        @sm-add-stereo-output=${() => run(() => c.createOutputPatch(evId, actId, { busName: nextStereoOutName, mixerDeviceId: mixerId, cableLengthFt: 25, stereoPair: true }), 'Failed to add stereo output')}
-        @sm-update-output=${(e: CustomEvent<{ patchId: string; body: Record<string, unknown> }>) => run(() => c.updateOutputPatch(evId, actId, e.detail.patchId, e.detail.body), 'Failed to update output')}
-        @sm-override-output=${(e: CustomEvent<{ basePatch: EventOutputPatch; action: 'replace' | 'unused' }>) => run(() => c.createOutputPatch(evId, actId, buildBaseOverrideBody(e.detail.basePatch, e.detail.action)), 'Failed to override output')}
+        @sm-add-output=${() => run(() => c.patch.createOutputPatch(evId, actId, { busName: '', mixerDeviceId: mixerId, cableLengthFt: 25 }), 'Failed to add output')}
+        @sm-add-stereo-output=${() => run(() => c.patch.createOutputPatch(evId, actId, { busName: nextStereoOutName, mixerDeviceId: mixerId, cableLengthFt: 25, stereoPair: true }), 'Failed to add stereo output')}
+        @sm-update-output=${(e: CustomEvent<{ patchId: string; body: Record<string, unknown> }>) => run(() => c.patch.updateOutputPatch(evId, actId, e.detail.patchId, e.detail.body), 'Failed to update output')}
+        @sm-override-output=${(e: CustomEvent<{ basePatch: EventOutputPatch; action: 'replace' | 'unused' }>) => run(() => c.patch.createOutputPatch(evId, actId, buildBaseOverrideBody(e.detail.basePatch, e.detail.action)), 'Failed to override output')}
         @sm-delete-output=${(e: CustomEvent<{ patchId: string; confirmRequired?: boolean; label?: string }>) => this.handleDeleteRow('output', actId, e.detail)}
         @sm-edit-output-details=${(e: CustomEvent<{ patch: EventOutputPatch }>) => this.openRowModal('output', e.detail.patch)}
       ></sm-event-patch-outputs>
@@ -424,7 +424,10 @@ export class SmEventPatchTab extends LitElement {
                   onAddFirstChannel: () =>
                     void this.runAction(async () => {
                       const actId = await this.ensureActiveAct();
-                      await c.createInputPatch(ev.id, actId, { sourceName: '', cableLengthFt: 25 });
+                      await c.patch.createInputPatch(ev.id, actId, {
+                        sourceName: '',
+                        cableLengthFt: 25,
+                      });
                     }, 'Failed to add channel'),
                   onAddStereoPair: () =>
                     void this.runAction(async () => {
@@ -486,7 +489,7 @@ export class SmEventPatchTab extends LitElement {
         onSaveStereoInput: (body) =>
           void this.runAction(async () => {
             const actId = await this.ensureActiveAct();
-            await c.createInputPatch(ev.id, actId, body);
+            await c.patch.createInputPatch(ev.id, actId, body);
             this.modalMode = 'none';
             emitToast(this, 'Added stereo input pair', 'success');
           }, 'Failed to add stereo pair'),
@@ -510,7 +513,7 @@ export class SmEventPatchTab extends LitElement {
         onSyncRollup: (items) => {
           this.rollupSyncing = true;
           void this.runAction(async () => {
-            const res = await c.syncEventPatchRollup(ev.id, items);
+            const res = await c.patch.syncEventPatchRollup(ev.id, items);
             this.showRollupModal = false;
             emitToast(this, `Synced ${res.syncedCount} line(s) to Event Pack List`, 'success');
             this.dispatchEvent(

@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { hashPassword } from './auth/password.js';
 import { runCli } from './cli.js';
 import { loadServerConfig } from './config.js';
-import { listAppRoutes } from './http/router.js';
+import { listAppRoutes } from './http/app-env.js';
 import { buildApiApp, createAppServer, type AppServerHandle } from './server.js';
 import { cookieFromSetCookie, dispatch } from './test-fixtures.js';
 

@@ -37,7 +37,7 @@ import {
   unitCreationProposalAttachments,
   unitCreationProposals,
 } from '../db/schema.js';
-import { HttpError } from '../http/router.js';
+import { HttpError } from '../http/errors.js';
 import { promoteStagedCreationAttachments } from '../storage/creation-attachments.js';
 import { approveBulkStockProposalInTx } from './creation-proposals-bulk.js';
 

@@ -110,7 +110,9 @@ describe('@stagemanifest/state', () => {
     });
 
     // Triggering 401 marks unauthenticated but preserves offline snapshot
-    await expect(store.client.createCategory({ name: 'Test' })).rejects.toBeInstanceOf(ApiError);
+    await expect(store.client.taxonomy.createCategory({ name: 'Test' })).rejects.toBeInstanceOf(
+      ApiError,
+    );
     expect(store.getSnapshot().authenticated).toBe(false);
     expect(await store.offline.loadCatalogSnapshot()).not.toBeNull();
 
@@ -133,8 +135,8 @@ describe('@stagemanifest/state', () => {
       });
     };
     const client = new StageManifestClient({ fetchImpl: fakeFetch });
-    await client.listCategories();
-    await client.createCategory({ name: 'Microphones' });
+    await client.taxonomy.listCategories();
+    await client.taxonomy.createCategory({ name: 'Microphones' });
 
     expect(seenHeaders[0]['X-StageManifest-Request']).toBeUndefined();
     expect(seenHeaders[1]['X-StageManifest-Request']).toBe('1');
@@ -248,12 +250,12 @@ describe('@stagemanifest/state', () => {
         unauthorizedCount++;
       },
     });
-    await expect(client.changePassword('wrong', 'new-pass-123')).rejects.toThrow(
+    await expect(client.auth.changePassword('wrong', 'new-pass-123')).rejects.toThrow(
       'Current password is incorrect.',
     );
     expect(unauthorizedCount).toBe(0);
 
-    await expect(client.getMe()).rejects.toThrow('Expired');
+    await expect(client.auth.getMe()).rejects.toThrow('Expired');
     expect(unauthorizedCount).toBe(1);
   });
 

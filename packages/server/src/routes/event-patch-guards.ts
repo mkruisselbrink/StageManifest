@@ -24,7 +24,7 @@ import {
   eventOutputPatches,
   eventPatchDevices,
 } from '../db/schema.js';
-import { HttpError } from '../http/router.js';
+import { HttpError } from '../http/errors.js';
 
 /** Parses an optional ISO-8601 instant string, throwing HTTP 400 on malformed input. */
 export function parseOptionalPatchInstant(

@@ -17,7 +17,8 @@ import {
   standTypes,
 } from '../db/schema.js';
 import { requireAuthMiddleware } from '../http/auth-context.js';
-import { HttpError, type AppHono } from '../http/router.js';
+import { HttpError } from '../http/errors.js';
+import type { AppHono } from '../http/app-env.js';
 import {
   CreateConnectorTypeSchema,
   CreateSignalTypeSchema,

@@ -10,7 +10,7 @@ import { createId, type UnitEnrichmentProposal, type UnitSpecOverrides } from '@
 import { eq } from 'drizzle-orm';
 import type { DatabaseAdapter } from '../db/adapter.js';
 import { suppliers } from '../db/schema.js';
-import { HttpError } from '../http/router.js';
+import { HttpError } from '../http/errors.js';
 
 type Orm = Pick<DatabaseAdapter['orm'], 'select' | 'insert'>;
 

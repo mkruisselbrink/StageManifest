@@ -133,7 +133,7 @@ describe('bootAppShell & <sm-app> resilience', () => {
     try {
       const app = document.createElement('sm-app') as SmApp;
       app.store = {
-        client: { listActivity: vi.fn().mockResolvedValue({ activity: [] }) },
+        client: { units: { listActivity: vi.fn().mockResolvedValue({ activity: [] }) } },
         getSnapshot: () => createMockSnapshot(),
         subscribe: () => () => {},
         setTheme: vi.fn(),
@@ -168,7 +168,7 @@ describe('bootAppShell & <sm-app> resilience', () => {
   it('lazy-loads stagebus/define/sbus-help-modal on Help button click', async () => {
     const app = document.createElement('sm-app') as SmApp;
     app.store = {
-      client: { listActivity: vi.fn().mockResolvedValue({ activity: [] }) },
+      client: { units: { listActivity: vi.fn().mockResolvedValue({ activity: [] }) } },
       getSnapshot: () => createMockSnapshot(),
       subscribe: () => () => {},
       setTheme: vi.fn(),

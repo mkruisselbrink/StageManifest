@@ -102,25 +102,25 @@ export class SmTaxonomyView extends LitElement {
     if (!name) return;
     try {
       if (this.tab === 'categories') {
-        await this.store.client.createCategory({
+        await this.store.client.taxonomy.createCategory({
           name,
           specSchemaKey: this.draftSchemaKey || null,
           defaultTrackingMode: this.draftTracking,
         });
       } else if (this.tab === 'manufacturers') {
-        await this.store.client.createManufacturer({
+        await this.store.client.taxonomy.createManufacturer({
           name,
           url: this.draftUrl.trim() || null,
           notes: this.draftNotes.trim(),
         });
       } else if (this.tab === 'suppliers') {
-        await this.store.client.createSupplier({
+        await this.store.client.taxonomy.createSupplier({
           name,
           url: this.draftUrl.trim() || null,
           notes: this.draftNotes.trim(),
         });
       } else {
-        await this.store.client.createLocation({
+        await this.store.client.taxonomy.createLocation({
           name,
           parentLocationId: this.draftParentLocationId || null,
           notes: this.draftNotes.trim(),
@@ -137,10 +137,10 @@ export class SmTaxonomyView extends LitElement {
   private async handleDelete(id: string): Promise<void> {
     try {
       const c = this.store.client;
-      if (this.tab === 'categories') await c.deleteCategory(id);
-      else if (this.tab === 'manufacturers') await c.deleteManufacturer(id);
-      else if (this.tab === 'suppliers') await c.deleteSupplier(id);
-      else await c.deleteLocation(id);
+      if (this.tab === 'categories') await c.taxonomy.deleteCategory(id);
+      else if (this.tab === 'manufacturers') await c.taxonomy.deleteManufacturer(id);
+      else if (this.tab === 'suppliers') await c.taxonomy.deleteSupplier(id);
+      else await c.taxonomy.deleteLocation(id);
       await this.store.refresh('categories', 'manufacturers', 'suppliers', 'locations');
       emitToast(this, 'Deleted entry', 'info');
     } catch (err) {

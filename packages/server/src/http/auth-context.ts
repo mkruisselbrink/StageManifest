@@ -19,7 +19,8 @@ import {
 } from '../auth/security.js';
 import type { DatabaseAdapter } from '../db/adapter.js';
 import { activityLogs, apiTokens, sessions, users } from '../db/schema.js';
-import { HttpError, type AppContext, type AppMiddleware } from './router.js';
+import { HttpError } from './errors.js';
+import type { AppContext, AppMiddleware } from './app-env.js';
 
 /**
  * Resolves the authenticated principal from `Authorization: Bearer <token>` or

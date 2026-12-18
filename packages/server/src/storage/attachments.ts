@@ -35,7 +35,7 @@ import {
   unitCreationProposalAttachments,
   unitEnrichmentProposalAttachments,
 } from '../db/schema.js';
-import { HttpError } from '../http/router.js';
+import { HttpError } from '../http/errors.js';
 import { deleteThumbnailsForSha, gcOrphanThumbnails } from './thumbnails.js';
 
 const INLINE_ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);

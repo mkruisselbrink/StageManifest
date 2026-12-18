@@ -25,6 +25,9 @@ import {
   type UnitCreationProposal,
 } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
+import '@stagemanifest/ui/define/sm-category-picker';
+import '@stagemanifest/ui/define/sm-location-picker';
+import '@stagemanifest/ui/define/sm-manufacturer-picker';
 import { formatAttachmentKind, formatTrackingMode } from '../../lib/formatters.js';
 import { formatByteSize } from './enrichment-formatters.js';
 import {
@@ -220,43 +223,24 @@ export function renderModelCreationCard(p: {
             @input=${(e: Event) => p.onDraftChange({ name: (e.target as HTMLInputElement).value })}
           />
         </div>
-        <div class="field">
-          <label for="cm-cat-${proposal.id}">Category</label>
-          <select
-            id="cm-cat-${proposal.id}"
-            class="select"
-            .value=${p.draft.categoryId}
-            @change=${(e: Event) =>
-              p.onDraftChange({ categoryId: (e.target as HTMLSelectElement).value })}
-          >
-            ${p.categories.map(
-              (c) =>
-                html`<option value=${c.id} ?selected=${c.id === p.draft.categoryId}>
-                  ${c.name}
-                </option>`,
-            )}
-          </select>
-        </div>
-        <div class="field">
-          <label for="cm-mfr-${proposal.id}">Manufacturer</label>
-          <select
-            id="cm-mfr-${proposal.id}"
-            class="select"
-            .value=${p.draft.manufacturerId}
-            @change=${(e: Event) =>
-              p.onDraftChange({ manufacturerId: (e.target as HTMLSelectElement).value })}
-          >
-            <option value="">
-              ${proposal.manufacturerName ? `Create "${proposal.manufacturerName}"` : '— None —'}
-            </option>
-            ${p.manufacturers.map(
-              (m) =>
-                html`<option value=${m.id} ?selected=${m.id === p.draft.manufacturerId}>
-                  ${m.name}
-                </option>`,
-            )}
-          </select>
-        </div>
+        <sm-category-picker
+          label="Category"
+          .categories=${p.categories}
+          .value=${p.draft.categoryId}
+          @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+            if (e.detail.value) p.onDraftChange({ categoryId: e.detail.value });
+          }}
+        ></sm-category-picker>
+        <sm-manufacturer-picker
+          label="Manufacturer"
+          allow-empty
+          empty-label=${proposal.manufacturerName ? `Create "${proposal.manufacturerName}"` : '— None —'}
+          placeholder=${proposal.manufacturerName ? `Create "${proposal.manufacturerName}"` : '— None —'}
+          .manufacturers=${p.manufacturers}
+          .value=${p.draft.manufacturerId}
+          @sm-change=${(e: CustomEvent<{ value: string | null }>) =>
+            p.onDraftChange({ manufacturerId: e.detail.value ?? '' })}
+        ></sm-manufacturer-picker>
         <div class="field">
           <label for="cm-mode-${proposal.id}">Tracking Mode</label>
           <select
@@ -429,25 +413,17 @@ export function renderUnitCreationCard(p: {
               })}
           />
         </div>
-        <div class="field">
-          <label for="cu-loc-${proposal.id}">Home Location</label>
-          <select
-            id="cu-loc-${proposal.id}"
-            class="select"
-            ?disabled=${waitingForParent}
-            .value=${p.draft.homeLocationId}
-            @change=${(e: Event) =>
-              p.onDraftChange({ homeLocationId: (e.target as HTMLSelectElement).value })}
-          >
-            <option value="">— Unassigned —</option>
-            ${p.locations.map(
-              (l) =>
-                html`<option value=${l.id} ?selected=${l.id === p.draft.homeLocationId}>
-                  ${l.name}
-                </option>`,
-            )}
-          </select>
-        </div>
+        <sm-location-picker
+          label="Home Location"
+          allow-empty
+          empty-label="— Unassigned —"
+          placeholder="— Unassigned —"
+          ?disabled=${waitingForParent}
+          .locations=${p.locations}
+          .value=${p.draft.homeLocationId}
+          @sm-change=${(e: CustomEvent<{ value: string | null }>) =>
+            p.onDraftChange({ homeLocationId: e.detail.value ?? '' })}
+        ></sm-location-picker>
       </div>
 
       <div

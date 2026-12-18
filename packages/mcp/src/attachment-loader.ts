@@ -9,9 +9,15 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { isRasterImageAttachmentKind, type AttachmentKind } from '@stagemanifest/core';
+import {
+  detectMagicByteMime,
+  isRasterImageAttachmentKind,
+  isVerifiedPdfBytes,
+  type AttachmentKind,
+} from '@stagemanifest/core';
 
 const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
+const INLINE_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 
 /** Input options for resolving attachment bytes to upload to StageManifest. */
 export interface LoadAttachmentInput {
@@ -32,53 +38,9 @@ export interface LoadedAttachmentPayload {
   readonly sourceUrl?: string;
 }
 
-function isPdfBytes(bytes: Uint8Array): boolean {
-  return (
-    bytes.byteLength >= 5 &&
-    bytes[0] === 0x25 &&
-    bytes[1] === 0x50 &&
-    bytes[2] === 0x44 &&
-    bytes[3] === 0x46 &&
-    bytes[4] === 0x2d
-  );
-}
-
-function detectImageMime(bytes: Uint8Array): string | null {
-  if (bytes.byteLength >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-    return 'image/jpeg';
-  }
-  if (
-    bytes.byteLength >= 8 &&
-    bytes[0] === 0x89 &&
-    bytes[1] === 0x50 &&
-    bytes[2] === 0x4e &&
-    bytes[3] === 0x47
-  ) {
-    return 'image/png';
-  }
-  if (
-    bytes.byteLength >= 12 &&
-    bytes[0] === 0x52 &&
-    bytes[1] === 0x49 &&
-    bytes[2] === 0x46 &&
-    bytes[3] === 0x46 &&
-    bytes[8] === 0x57 &&
-    bytes[9] === 0x45 &&
-    bytes[10] === 0x42 &&
-    bytes[11] === 0x50
-  ) {
-    return 'image/webp';
-  }
-  if (
-    bytes.byteLength >= 6 &&
-    bytes[0] === 0x47 &&
-    bytes[1] === 0x49 &&
-    bytes[2] === 0x46 &&
-    bytes[3] === 0x38
-  ) {
-    return 'image/gif';
-  }
-  return null;
+function detectRasterImageMime(bytes: Uint8Array): string | null {
+  const mime = detectMagicByteMime(bytes);
+  return mime && INLINE_IMAGE_MIMES.has(mime) ? mime : null;
 }
 
 function isGllBytes(bytes: Uint8Array): boolean {
@@ -106,7 +68,7 @@ function inferFilenameFromUrl(url: URL, kind: AttachmentKind): string {
 function inferMimeType(kind: AttachmentKind, filename: string, bytes: Uint8Array): string {
   if (kind === 'manual_pdf' || kind === 'datasheet_pdf') return 'application/pdf';
   if (kind === 'wss_speaker' || kind === 'wss_project') return 'application/json';
-  if (isRasterImageAttachmentKind(kind)) return detectImageMime(bytes) ?? 'image/png';
+  if (isRasterImageAttachmentKind(kind)) return detectRasterImageMime(bytes) ?? 'image/png';
   if (kind === 'gll_data') return 'application/octet-stream';
   const ext = path.extname(filename).toLowerCase();
   if (ext === '.pdf') return 'application/pdf';
@@ -162,12 +124,15 @@ export async function loadAttachmentPayload(
     throw new Error(`Attachment exceeds ${MAX_ATTACHMENT_BYTES} byte limit.`);
   }
 
-  if ((input.kind === 'manual_pdf' || input.kind === 'datasheet_pdf') && !isPdfBytes(data)) {
+  if (
+    (input.kind === 'manual_pdf' || input.kind === 'datasheet_pdf') &&
+    !isVerifiedPdfBytes(data)
+  ) {
     throw new Error(
       `Expected valid PDF bytes (%PDF-) for ${input.kind}, but received non-PDF content (for example an HTML page).`,
     );
   }
-  if (isRasterImageAttachmentKind(input.kind) && !detectImageMime(data)) {
+  if (isRasterImageAttachmentKind(input.kind) && !detectRasterImageMime(data)) {
     throw new Error(`${input.kind} attachments must be valid JPEG, PNG, WebP, or GIF bytes.`);
   }
   if (input.kind === 'gll_data' && !isGllBytes(data)) {
@@ -200,7 +165,6 @@ export async function loadAttachmentPayload(
 }
 
 const MAX_INLINE_MCP_ATTACHMENT_BYTES = 8 * 1024 * 1024;
-const INLINE_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 
 /** Formats a fetched attachment payload into MCP tool response content blocks. */
 export function formatAttachmentToolResult(

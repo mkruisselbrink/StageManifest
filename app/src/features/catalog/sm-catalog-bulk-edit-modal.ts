@@ -10,6 +10,7 @@
 import { ApiError, type AppStateSnapshot, type AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement, type TemplateResult } from 'lit';
+import '@stagemanifest/ui/define/sm-category-picker';
 import '@stagemanifest/ui/define/sm-modal';
 
 const styles = css`
@@ -115,7 +116,7 @@ export class SmCatalogBulkEditModal extends LitElement {
     if (!this.hasChanges || this.modelIds.length === 0) return;
     this.busy = true;
     try {
-      const res = await this.store.client.bulkEditModels({
+      const res = await this.store.client.catalog.bulkEditModels({
         modelIds: this.modelIds,
         ...(this.categoryId ? { categoryId: this.categoryId } : {}),
         ...(this.manufacturerMode !== '__unchanged__'
@@ -199,18 +200,16 @@ export class SmCatalogBulkEditModal extends LitElement {
             Leave Category or Manufacturer unchanged to only modify the fields you select.
           </p>
 
-          <div class="field">
-            <label for="cbe-cat">Category</label>
-            <select
-              id="cbe-cat"
-              class="select"
-              .value=${this.categoryId}
-              @change=${(e: Event) => (this.categoryId = (e.target as HTMLSelectElement).value)}
-            >
-              <option value="">(No change)</option>
-              ${this.state.categories.map((c) => html`<option value=${c.id}>${c.name}</option>`)}
-            </select>
-          </div>
+          <sm-category-picker
+            label="Category"
+            allow-empty
+            empty-label="(No change)"
+            placeholder="(No change)"
+            .categories=${this.state.categories}
+            .value=${this.categoryId}
+            @sm-change=${(e: CustomEvent<{ value: string | null }>) =>
+              (this.categoryId = e.detail.value ?? '')}
+          ></sm-category-picker>
 
           <div class="field">
             <label for="cbe-mfr">Manufacturer</label>

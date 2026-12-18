@@ -27,7 +27,9 @@ import {
   unitIssues,
 } from '../db/schema.js';
 import { recordActivity, requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
-import { HttpError, readRawBody, type AppContext, type AppHono } from '../http/router.js';
+import { HttpError } from '../http/errors.js';
+import { readRawBody } from '../http/body.js';
+import type { AppContext, AppHono } from '../http/app-env.js';
 import {
   CreateIssueSchema,
   PatchAttachmentSchema,

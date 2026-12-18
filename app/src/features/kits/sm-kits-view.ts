@@ -104,7 +104,7 @@ export class SmKitsView extends LitElement {
 
   private async handleDuplicate(kit: Kit): Promise<void> {
     try {
-      await this.store.client.createKit({
+      await this.store.client.units.createKit({
         name: `${kit.name} (Copy)`,
         description: kit.description,
         items: this.mapKitItems(kit.id),
@@ -150,13 +150,13 @@ export class SmKitsView extends LitElement {
         items: this.draftItems,
       };
       if (this.editingKitId) {
-        await this.store.client.updateKit(this.editingKitId, payload);
+        await this.store.client.units.updateKit(this.editingKitId, payload);
         await this.store.refresh('kits');
         this.showModal = false;
         this.editingKitId = null;
         emitToast(this, `Updated kit "${payload.name}"`, 'success');
       } else {
-        await this.store.client.createKit(payload);
+        await this.store.client.units.createKit(payload);
         await this.store.refresh('kits');
         this.showModal = false;
         this.editingKitId = null;
@@ -171,7 +171,7 @@ export class SmKitsView extends LitElement {
 
   private async handleDelete(id: string): Promise<void> {
     try {
-      await this.store.client.deleteKit(id);
+      await this.store.client.units.deleteKit(id);
       await this.store.refresh('kits');
       emitToast(this, 'Deleted kit', 'info');
     } catch (err) {

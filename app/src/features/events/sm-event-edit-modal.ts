@@ -152,7 +152,7 @@ export class SmEventEditModal extends LitElement {
     this.saving = true;
     try {
       if (this.event && this.isClosedEvent) {
-        await this.store.client.updateEvent(this.event.id, {
+        await this.store.client.events.updateEvent(this.event.id, {
           notes: this.draftNotes,
           crewNotes: this.draftCrewNotes,
         });
@@ -166,7 +166,7 @@ export class SmEventEditModal extends LitElement {
           }),
         );
       } else if (this.event) {
-        await this.store.client.updateEvent(this.event.id, {
+        await this.store.client.events.updateEvent(this.event.id, {
           name: this.draftName.trim(),
           eventKind: this.draftKind,
           venue: this.draftVenue.trim(),
@@ -189,7 +189,7 @@ export class SmEventEditModal extends LitElement {
           }),
         );
       } else {
-        const res = await this.store.client.createEvent({
+        const res = await this.store.client.events.createEvent({
           name: this.draftName.trim(),
           eventKind: this.draftKind,
           venue: this.draftVenue.trim(),

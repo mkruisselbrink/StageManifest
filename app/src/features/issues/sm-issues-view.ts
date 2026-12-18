@@ -108,7 +108,7 @@ export class SmIssuesView extends LitElement {
   private async loadAffectedEvents(): Promise<void> {
     if (this.state?.offlineMode) return;
     try {
-      const res = await this.store.client.listIssues();
+      const res = await this.store.client.units.listIssues();
       this.affectedEventsByUnitId = res.affectedEventsByUnitId ?? {};
     } catch {
       this.affectedEventsByUnitId = {};
@@ -119,7 +119,7 @@ export class SmIssuesView extends LitElement {
     e.preventDefault();
     if (!this.draftUnitId || !this.draftTitle.trim()) return;
     try {
-      await this.store.client.createIssue({
+      await this.store.client.units.createIssue({
         unitId: this.draftUnitId,
         title: this.draftTitle.trim(),
         severity: this.draftSeverity,
@@ -351,7 +351,9 @@ export class SmIssuesView extends LitElement {
                               class="btn btn-sm"
                               @click=${async () => {
                                 try {
-                                  await this.store.client.updateIssue(iss.id, { status: 'open' });
+                                  await this.store.client.units.updateIssue(iss.id, {
+                                    status: 'open',
+                                  });
                                   await this.store.refresh('issues', 'units');
                                   await this.loadAffectedEvents();
                                   emitToast(this, 'Issue reopened', 'info');

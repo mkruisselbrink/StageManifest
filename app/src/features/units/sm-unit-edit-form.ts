@@ -117,7 +117,7 @@ export class SmUnitEditForm extends LitElement {
     e.preventDefault();
     this.saving = true;
     try {
-      const res = await this.store.client.updateUnit(this.unit.id, {
+      const res = await this.store.client.units.updateUnit(this.unit.id, {
         assetTag: this.draftTag.trim(),
         name: this.draftName.trim() || null,
         serial: this.draftSerial.trim() || null,

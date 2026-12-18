@@ -113,7 +113,7 @@ export class SmAssetsView extends LitElement {
     try {
       for (const id of this.selectedIds) {
         if (this.batchMoveMode === 'container' && id === this.batchMoveTargetId) continue;
-        await this.store.client.updateUnit(
+        await this.store.client.units.updateUnit(
           id,
           this.batchMoveMode === 'location'
             ? { parentUnitId: null, mountKind: null, homeLocationId: this.batchMoveTargetId }
@@ -140,7 +140,7 @@ export class SmAssetsView extends LitElement {
     let updated = 0;
     try {
       for (const id of this.selectedIds) {
-        await this.store.client.updateUnit(id, { status: this.batchStatus });
+        await this.store.client.units.updateUnit(id, { status: this.batchStatus });
         updated++;
       }
       this.selectedIds = new Set();

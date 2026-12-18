@@ -11,7 +11,8 @@ import { asc, eq, inArray } from 'drizzle-orm';
 import type { DatabaseAdapter } from '../db/adapter.js';
 import { itemModels, wirelessFamilies } from '../db/schema.js';
 import { requireAuthMiddleware } from '../http/auth-context.js';
-import { HttpError, type AppHono } from '../http/router.js';
+import { HttpError } from '../http/errors.js';
+import type { AppHono } from '../http/app-env.js';
 import { CreateWirelessFamilySchema, PatchWirelessFamilySchema } from '../http/schemas-catalog.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 

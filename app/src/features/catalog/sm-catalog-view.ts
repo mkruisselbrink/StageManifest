@@ -26,6 +26,8 @@ import '../../shared/sm-catalog-modals.js';
 import '../../shared/sm-share-link-modal.js';
 import { catalogStyles } from './sm-catalog-view.css.js';
 import { indexInventoryByModel } from './catalog-inventory.js';
+import '@stagemanifest/ui/define/sm-category-picker';
+import '@stagemanifest/ui/define/sm-manufacturer-picker';
 import '@stagemanifest/ui/define/sm-spec-filter-bar';
 
 /** Equipment Catalog (Models) view (`<sm-catalog-view>`). */
@@ -279,39 +281,29 @@ export class SmCatalogView extends LitElement {
             this.searchQuery = (e.target as HTMLInputElement).value;
           }}
         />
-        <select
-          class="select"
-          aria-label="Filter by category"
+        <sm-category-picker
+          accessible-label="Filter by category"
+          allow-empty
+          empty-label="All categories"
+          placeholder="All categories"
+          .categories=${s.categories}
           .value=${this.categoryFilter}
-          @change=${(e: Event) => {
-            this.categoryFilter = (e.target as HTMLSelectElement).value;
+          @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+            this.categoryFilter = e.detail.value ?? '';
             this.specFacets = {};
           }}
-        >
-          <option value="" ?selected=${this.categoryFilter === ''}>All categories</option>
-          ${s.categories.map(
-            (c) =>
-              html`<option value=${c.id} ?selected=${c.id === this.categoryFilter}>
-                ${c.name}
-              </option>`,
-          )}
-        </select>
-        <select
-          class="select"
-          aria-label="Filter by manufacturer"
+        ></sm-category-picker>
+        <sm-manufacturer-picker
+          accessible-label="Filter by manufacturer"
+          allow-empty
+          empty-label="All manufacturers"
+          placeholder="All manufacturers"
+          .manufacturers=${s.manufacturers}
           .value=${this.manufacturerFilter}
-          @change=${(e: Event) => {
-            this.manufacturerFilter = (e.target as HTMLSelectElement).value;
+          @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+            this.manufacturerFilter = e.detail.value ?? '';
           }}
-        >
-          <option value="" ?selected=${this.manufacturerFilter === ''}>All manufacturers</option>
-          ${s.manufacturers.map(
-            (m) =>
-              html`<option value=${m.id} ?selected=${m.id === this.manufacturerFilter}>
-                ${m.name}
-              </option>`,
-          )}
-        </select>
+        ></sm-manufacturer-picker>
         <select
           class="select"
           aria-label="Filter by tracking mode"

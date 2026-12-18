@@ -61,7 +61,7 @@ export class SmDashboardView extends LitElement {
 
   private async loadActivity(): Promise<void> {
     try {
-      const res = await this.store.client.listActivity('limit=8');
+      const res = await this.store.client.units.listActivity('limit=8');
       this.recentActivity = res.activity;
     } catch {
       this.recentActivity = [];

@@ -20,7 +20,8 @@ import {
 } from '../db/schema.js';
 import { recordActivity, requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
 import { loadCatalogGraph } from '../http/mappers.js';
-import { HttpError, type AppHono } from '../http/router.js';
+import { HttpError } from '../http/errors.js';
+import type { AppHono } from '../http/app-env.js';
 import {
   CreateEventSchema,
   DuplicateEventSchema,

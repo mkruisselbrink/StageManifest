@@ -13,7 +13,9 @@ import { createId, type StagedProposalAttachmentKind } from '@stagemanifest/core
 import { and, desc, eq } from 'drizzle-orm';
 import { enrichmentProposalAttachments, enrichmentProposals, itemModels } from '../db/schema.js';
 import { requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
-import { HttpError, readRawBody, type AppHono } from '../http/router.js';
+import { HttpError } from '../http/errors.js';
+import { readRawBody } from '../http/body.js';
+import type { AppHono } from '../http/app-env.js';
 import { validateAttachmentPayloadForKind } from '../storage/attachment-reclassify.js';
 import {
   buildAttachmentResponseHeaders,

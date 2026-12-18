@@ -22,7 +22,9 @@ import {
   UNIT_STATUSES,
 } from '@stagemanifest/core';
 import { z } from 'zod';
-import { HttpError, readJsonBody, type AppContext } from './router.js';
+import { HttpError } from './errors.js';
+import { readJsonBody } from './body.js';
+import type { AppContext } from './app-env.js';
 
 /** Formats Zod v4 validation issues into StageManifest's `HttpError(400, 'invalid_input')`. */
 function toValidationError(error: z.ZodError): HttpError {

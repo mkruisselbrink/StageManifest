@@ -9,7 +9,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { instanceSettings } from '../db/schema.js';
 import { requireAuth } from '../http/auth-context.js';
-import type { AppHono } from '../http/router.js';
+import type { AppHono } from '../http/app-env.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import { loadAutoTagFormat, saveAutoTagFormat } from './settings-queries.js';
 

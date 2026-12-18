@@ -18,7 +18,8 @@ import { desc, eq } from 'drizzle-orm';
 import type { DatabaseAdapter } from '../db/adapter.js';
 import { assetUnits, itemModels, kitItems, kitProposals, kits } from '../db/schema.js';
 import { recordActivity, requireAuth } from '../http/auth-context.js';
-import { HttpError, type AppHono } from '../http/router.js';
+import { HttpError } from '../http/errors.js';
+import type { AppHono } from '../http/app-env.js';
 import { CreateKitProposalSchema } from '../http/schemas-creation-proposals.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 

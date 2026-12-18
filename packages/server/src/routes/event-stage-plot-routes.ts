@@ -34,7 +34,8 @@ import {
 } from '../db/schema.js';
 import { requireAuthMiddleware } from '../http/auth-context.js';
 import { loadCatalogGraph } from '../http/mappers.js';
-import { HttpError, type AppHono } from '../http/router.js';
+import { HttpError } from '../http/errors.js';
+import type { AppHono } from '../http/app-env.js';
 import { ImportWssStagePlotSchema, UpsertStagePlotSchema } from '../http/schemas-stage-plot.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import { assertEventPatchMutable } from './event-assignment-guards.js';

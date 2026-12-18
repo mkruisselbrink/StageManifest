@@ -23,7 +23,7 @@ import {
   eventItems,
   standTypes,
 } from '../db/schema.js';
-import { HttpError } from '../http/router.js';
+import { HttpError } from '../http/errors.js';
 
 /** Normalizes incoming partial specs payload to `{ schemaVersion: 1, custom: {} }`. */
 export function normalizeSpecsInput(raw: Record<string, unknown> | undefined): ModelSpecs {

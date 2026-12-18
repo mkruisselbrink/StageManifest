@@ -157,7 +157,7 @@ export class SmUnitDetailView extends LitElement {
       return;
     }
     try {
-      const res = await this.store.client.getUnit(this.idOrTag);
+      const res = await this.store.client.units.getUnit(this.idOrTag);
       if (seq !== this.loadSeq) return;
       this.detail = res;
     } catch (err) {
@@ -175,7 +175,7 @@ export class SmUnitDetailView extends LitElement {
   private async handleDelete(): Promise<void> {
     if (!this.detail) return;
     try {
-      await this.store.client.deleteUnit(this.detail.unit.id);
+      await this.store.client.units.deleteUnit(this.detail.unit.id);
       await this.store.refresh('units', 'issues');
       emitToast(this, 'Unit deleted', 'info');
       navigateTo('/assets');

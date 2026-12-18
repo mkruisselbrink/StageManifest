@@ -11,7 +11,8 @@ import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { DatabaseAdapter } from '../db/adapter.js';
 import { bulkStock, eventContainerOverrides, eventItems, kitItems, kits } from '../db/schema.js';
 import { recordActivity, requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
-import { HttpError, type AppHono } from '../http/router.js';
+import { HttpError } from '../http/errors.js';
+import type { AppHono } from '../http/app-env.js';
 import {
   CreateKitSchema,
   MergeBulkStockSchema,

@@ -12,7 +12,7 @@ import type { StageEvent, UnitStatus } from '@stagemanifest/core';
 import { and, eq, gt, inArray, lt, ne } from 'drizzle-orm';
 import type { DatabaseAdapter } from '../db/adapter.js';
 import { assetUnits, events, eventUnitAssignments, unitIssues } from '../db/schema.js';
-import { HttpError } from '../http/router.js';
+import { HttpError } from '../http/errors.js';
 
 /** Minimal projected unit record returned by `assertUnitAssignableOrPackable`. */
 export interface UnitGuardRow {

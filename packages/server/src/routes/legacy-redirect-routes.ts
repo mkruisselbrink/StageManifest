@@ -7,7 +7,8 @@
 
 import { and, eq } from 'drizzle-orm';
 import { assetUnits, externalRefs } from '../db/schema.js';
-import { HttpError, type AppHono } from '../http/router.js';
+import { HttpError } from '../http/errors.js';
+import type { AppHono } from '../http/app-env.js';
 
 /** Registers `/hardware/:snipeitId` legacy QR redirect route on `app`. */
 export function registerLegacyRedirectRoutes(app: AppHono): void {

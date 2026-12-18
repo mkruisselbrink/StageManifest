@@ -8,6 +8,7 @@
 
 import type { BulkStockProposalMode, KitProposal, Location } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
+import '@stagemanifest/ui/define/sm-location-picker';
 import type { BulkCreationDraft, BulkCreationRow } from './enrichment-creation-cards.js';
 
 /** Resolved item inside a pending `KitProposal` or its target existing kit. */
@@ -124,25 +125,17 @@ export function renderBulkCreationCard(p: {
               })}
           />
         </div>
-        <div class="field">
-          <label for="cb-loc-${proposal.id}">Storage Location</label>
-          <select
-            id="cb-loc-${proposal.id}"
-            class="select"
-            ?disabled=${waitingForParent}
-            .value=${p.draft.locationId}
-            @change=${(e: Event) =>
-              p.onDraftChange({ locationId: (e.target as HTMLSelectElement).value })}
-          >
-            <option value="">— Unassigned —</option>
-            ${p.locations.map(
-              (l) =>
-                html`<option value=${l.id} ?selected=${l.id === p.draft.locationId}>
-                  ${l.name}
-                </option>`,
-            )}
-          </select>
-        </div>
+        <sm-location-picker
+          label="Storage Location"
+          allow-empty
+          empty-label="— Unassigned —"
+          placeholder="— Unassigned —"
+          ?disabled=${waitingForParent}
+          .locations=${p.locations}
+          .value=${p.draft.locationId}
+          @sm-change=${(e: CustomEvent<{ value: string | null }>) =>
+            p.onDraftChange({ locationId: e.detail.value ?? '' })}
+        ></sm-location-picker>
       </div>
       ${
         proposal.notes.trim()

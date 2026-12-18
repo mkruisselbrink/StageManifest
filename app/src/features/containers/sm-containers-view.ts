@@ -121,7 +121,7 @@ export class SmContainersView extends LitElement {
     if (!this.addGearTarget || !this.addGearUnitId) return;
     this.savingMove = true;
     try {
-      await this.store.client.updateUnit(this.addGearUnitId, {
+      await this.store.client.units.updateUnit(this.addGearUnitId, {
         parentUnitId: this.addGearTarget.id,
         mountKind: this.addGearMountKind,
         homeLocationId: null,
@@ -142,7 +142,7 @@ export class SmContainersView extends LitElement {
     if (!this.movingUnit) return;
     this.savingMove = true;
     try {
-      await this.store.client.updateUnit(this.movingUnit.id, {
+      await this.store.client.units.updateUnit(this.movingUnit.id, {
         parentUnitId: this.moveParentId || null,
         mountKind: this.moveParentId ? this.moveMountKind : null,
         homeLocationId: this.moveParentId ? null : this.moveLocationId || null,

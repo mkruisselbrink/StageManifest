@@ -90,14 +90,14 @@ export class SmTaxonomyInterconnect extends LitElement {
     if (!label) return;
     try {
       if (this.mode === 'signal_types') {
-        await this.store.client.createSignalType({
+        await this.store.client.taxonomy.createSignalType({
           id: this.draftId.trim() || undefined,
           label,
           groupName: this.draftGroup.trim() || 'Other',
           notes: this.draftNotes.trim(),
         });
       } else {
-        await this.store.client.createConnectorType({
+        await this.store.client.taxonomy.createConnectorType({
           id: this.draftId.trim() || undefined,
           label,
           family: this.draftGroup.trim() || 'Other',
@@ -121,8 +121,8 @@ export class SmTaxonomyInterconnect extends LitElement {
 
   private async handleDelete(id: string): Promise<void> {
     try {
-      if (this.mode === 'signal_types') await this.store.client.deleteSignalType(id);
-      else await this.store.client.deleteConnectorType(id);
+      if (this.mode === 'signal_types') await this.store.client.taxonomy.deleteSignalType(id);
+      else await this.store.client.taxonomy.deleteConnectorType(id);
       await this.store.refresh('signalTypes', 'connectorTypes');
       emitToast(this, `Deleted ${id}`, 'info');
     } catch (err) {

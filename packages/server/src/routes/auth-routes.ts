@@ -19,7 +19,8 @@ import {
 } from '../auth/security.js';
 import { apiTokens, instanceSettings, sessions, users } from '../db/schema.js';
 import { requireAuth } from '../http/auth-context.js';
-import { HttpError, type AppHono } from '../http/router.js';
+import { HttpError } from '../http/errors.js';
+import type { AppHono } from '../http/app-env.js';
 import { ChangePasswordSchema, CreateTokenSchema, LoginSchema } from '../http/schemas-catalog.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import { loadAutoTagFormat } from './settings-queries.js';

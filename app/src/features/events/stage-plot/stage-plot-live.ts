@@ -172,7 +172,7 @@ export function saveStagePlotDraft(
   actId: string,
   draft: EventStagePlot,
 ): Promise<EventStagePlotsResponse> {
-  return store.client.saveEventStagePlot(eventId, actId, {
+  return store.client.events.saveEventStagePlot(eventId, actId, {
     widthFt: draft.widthFt,
     depthFt: draft.depthFt,
     fohDepthFt: draft.fohDepthFt,
@@ -201,7 +201,7 @@ export async function uploadStagePlotUnderlay(
 ): Promise<Pick<EventStagePlot, 'underlayAttachmentId' | 'underlayConfig'>> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const kind = file.type === 'image/svg+xml' ? 'other' : 'photo';
-  const { attachment } = await store.client.uploadAttachment(
+  const { attachment } = await store.client.units.uploadAttachment(
     'event',
     eventId,
     kind,
@@ -230,7 +230,7 @@ export async function syncMissingPowerToPackList(
   items: readonly MissingPowerPackItem[],
 ): Promise<void> {
   for (const item of items) {
-    await store.client.addEventItem(eventId, {
+    await store.client.events.addEventItem(eventId, {
       modelId: item.modelId,
       quantity: item.deltaQty,
       source: 'manual',
@@ -368,7 +368,7 @@ export async function importWssSpeakersWithToast(
   emitToast: (msg: string, variant: 'info' | 'success' | 'error') => void,
 ) {
   try {
-    const res = await store.client.importWssToStagePlot(eventId, actId);
+    const res = await store.client.events.importWssToStagePlot(eventId, actId);
     emitToast(`Imported ${res.importedCount} speaker positions from WSS`, 'success');
     return res;
   } catch (err) {
@@ -384,7 +384,7 @@ export async function createDefaultActWithToast(
   emitToast: (msg: string, variant: 'info' | 'success' | 'error') => void,
 ): Promise<boolean> {
   try {
-    await store.client.createEventAct(eventId, { name: 'Main Set', actKind: 'act' });
+    await store.client.patch.createEventAct(eventId, { name: 'Main Set', actKind: 'act' });
     return true;
   } catch (err) {
     emitToast(err instanceof Error ? err.message : 'Failed to create act', 'error');

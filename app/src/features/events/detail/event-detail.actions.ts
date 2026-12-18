@@ -30,7 +30,7 @@ export async function removeEventLineItem(
   itemId: string,
 ): Promise<string | null> {
   try {
-    await store.client.deleteEventItem(eventId, itemId);
+    await store.client.events.deleteEventItem(eventId, itemId);
     return null;
   } catch (err) {
     return err instanceof Error ? err.message : 'Failed to remove item';
@@ -43,7 +43,7 @@ export async function exportEventWssFile(
   eventId: string,
   eventName: string,
 ): Promise<void> {
-  const res = await store.client.exportWssProject(eventId);
+  const res = await store.client.events.exportWssProject(eventId);
   downloadTextFile(
     res.json,
     `${eventName.replace(/\s+/g, '-') || 'event'}.wss-project.json`,
@@ -61,6 +61,6 @@ export async function importEventWssFile(
   const file = input.files?.[0];
   input.value = '';
   if (!file) return null;
-  await store.client.importWssProject(eventId, await file.text());
+  await store.client.events.importWssProject(eventId, await file.text());
   return file.name;
 }

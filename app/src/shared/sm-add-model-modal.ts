@@ -26,6 +26,7 @@ import {
   renderAddModelInventorySection,
 } from './add-model-form-fields.js';
 import { emitToast } from '../lib/toast.js';
+import '@stagemanifest/ui/define/sm-category-picker';
 import '@stagemanifest/ui/define/sm-manufacturer-picker';
 import '@stagemanifest/ui/define/sm-confirm-dialog';
 import '@stagemanifest/ui/define/sm-interconnect-editor';
@@ -145,8 +146,8 @@ export class SmAddModelModal extends LitElement {
     try {
       const created =
         kind === 'manufacturer'
-          ? (await this.store.client.createManufacturer({ name })).manufacturer
-          : (await this.store.client.createLocation({ name })).location;
+          ? (await this.store.client.taxonomy.createManufacturer({ name })).manufacturer
+          : (await this.store.client.taxonomy.createLocation({ name })).location;
       await this.store.refresh('models', 'categories', 'manufacturers');
       if (kind === 'manufacturer') this.draftManufacturerId = created.id;
       else this.initialLocationId = created.id;
@@ -222,7 +223,7 @@ export class SmAddModelModal extends LitElement {
         isCable && this.draftInterconnect
           ? { schemaVersion: JSON_SCHEMA_VERSION, custom: {}, interconnect: this.draftInterconnect }
           : undefined;
-      const { model } = await this.store.client.createModel({
+      const { model } = await this.store.client.catalog.createModel({
         name: effectiveName,
         modelNumber: this.draftModelNumber.trim() || null,
         manufacturerId: this.draftManufacturerId || null,
@@ -245,14 +246,14 @@ export class SmAddModelModal extends LitElement {
         }
         if (this.draftTrackingMode === 'serialized') {
           for (let i = 0; i < qty; i += 1) {
-            await this.store.client.createUnit({
+            await this.store.client.units.createUnit({
               modelId: model.id,
               serial: qty === 1 && this.initialSerial.trim() ? this.initialSerial.trim() : null,
               homeLocationId: this.initialLocationId || null,
             });
           }
         } else {
-          await this.store.client.upsertBulkStock({
+          await this.store.client.units.upsertBulkStock({
             modelId: model.id,
             locationId:
               this.initialHolderMode === 'location' ? this.initialLocationId || null : null,
@@ -330,31 +331,22 @@ export class SmAddModelModal extends LitElement {
           }}
         >
           <div class="form-grid">
-            <div class="field">
-              <label for="m-cat">Category</label>
-              <select
-                id="m-cat"
-                class="select"
-                .value=${this.draftCategoryId || s.categories[0]?.id || ''}
-                @change=${(e: Event) => {
-                  const nextId = (e.target as HTMLSelectElement).value;
-                  this.draftCategoryId = nextId;
-                  if (!this.trackingOverridden) {
-                    const nextCat = s.categories.find((c) => c.id === nextId);
-                    if (nextCat?.defaultTrackingMode) {
-                      this.draftTrackingMode = nextCat.defaultTrackingMode;
-                    }
+            <sm-category-picker
+              label="Category"
+              .categories=${s.categories}
+              .value=${this.draftCategoryId || s.categories[0]?.id || ''}
+              @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+                const nextId = e.detail.value ?? '';
+                if (!nextId) return;
+                this.draftCategoryId = nextId;
+                if (!this.trackingOverridden) {
+                  const nextCat = s.categories.find((c) => c.id === nextId);
+                  if (nextCat?.defaultTrackingMode) {
+                    this.draftTrackingMode = nextCat.defaultTrackingMode;
                   }
-                }}
-              >
-                ${s.categories.map(
-                  (c) =>
-                    html`<option value=${c.id} ?selected=${c.id === this.draftCategoryId}>
-                      ${c.name}
-                    </option>`,
-                )}
-              </select>
-            </div>
+                }
+              }}
+            ></sm-category-picker>
             <div class="field">
               <label for="m-track">Tracking Mode</label>
               <select

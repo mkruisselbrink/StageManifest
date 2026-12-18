@@ -12,6 +12,7 @@ import type { AppStateSnapshot } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
+import '@stagemanifest/ui/define/sm-category-picker';
 
 type LabelLayout = 'grid' | 'avery5160' | 'thermal';
 
@@ -352,16 +353,17 @@ export class SmLabelSheetPanel extends LitElement {
             .value=${this.searchQuery}
             @input=${(e: Event) => (this.searchQuery = (e.target as HTMLInputElement).value)}
           />
-          <select
-            class="select"
-            style="width:auto"
-            aria-label="Filter labels by category"
+          <sm-category-picker
+            compact
+            accessible-label="Filter labels by category"
+            allow-empty
+            empty-label="All categories"
+            placeholder="All categories"
+            .categories=${s.categories}
             .value=${this.categoryFilter}
-            @change=${(e: Event) => (this.categoryFilter = (e.target as HTMLSelectElement).value)}
-          >
-            <option value="">All categories</option>
-            ${s.categories.map((c) => html`<option value=${c.id}>${c.name}</option>`)}
-          </select>
+            @sm-change=${(e: CustomEvent<{ value: string | null }>) =>
+              (this.categoryFilter = e.detail.value ?? '')}
+          ></sm-category-picker>
           <select
             class="select"
             style="width:auto"

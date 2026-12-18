@@ -89,7 +89,7 @@ export class SmEventsView extends LitElement {
   private async handleDuplicate(e: Event, ev: StageEvent): Promise<void> {
     e.stopPropagation();
     try {
-      const res = await this.store.client.duplicateEvent(ev.id);
+      const res = await this.store.client.events.duplicateEvent(ev.id);
       await this.store.refresh('events');
       this.openEvent(res.event.id);
     } catch (err) {

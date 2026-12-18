@@ -21,7 +21,7 @@ import {
 } from '../db/schema.js';
 import { requireAuthMiddleware } from '../http/auth-context.js';
 import { loadCatalogGraph } from '../http/mappers.js';
-import type { AppHono } from '../http/router.js';
+import type { AppHono } from '../http/app-env.js';
 
 /** Registers `/api/rf/overview` and `/api/valuation` dashboard routes on `app`. */
 export function registerDashboardRoutes(app: AppHono): void {

@@ -18,6 +18,7 @@ import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { modelOverviewStyles } from './sm-model-overview-tab.css.js';
 import './sm-model-readonly-overview.js';
+import '@stagemanifest/ui/define/sm-category-picker';
 import '@stagemanifest/ui/define/sm-manufacturer-picker';
 import '@stagemanifest/ui/define/sm-money-input';
 import '@stagemanifest/ui/define/sm-weight-input';
@@ -105,7 +106,7 @@ export class SmModelOverviewTab extends LitElement {
     if (!this.model || !this.draftName.trim()) return;
     this.saving = true;
     try {
-      await this.store.client.updateModel(this.model.id, {
+      await this.store.client.catalog.updateModel(this.model.id, {
         name: this.draftName.trim(),
         modelNumber: this.draftModelNumber.trim() || null,
         manufacturerId: this.draftManufacturerId || null,
@@ -202,7 +203,9 @@ export class SmModelOverviewTab extends LitElement {
             }}
             @sm-create=${async (e: CustomEvent<{ name: string }>) => {
               try {
-                const res = await this.store.client.createManufacturer({ name: e.detail.name });
+                const res = await this.store.client.taxonomy.createManufacturer({
+                  name: e.detail.name,
+                });
                 await this.store.refresh('manufacturers');
                 this.draftManufacturerId = res.manufacturer.id;
                 this.emit('sm-dirty');
@@ -218,23 +221,14 @@ export class SmModelOverviewTab extends LitElement {
               }
             }}
           ></sm-manufacturer-picker>
-          <div class="field">
-            <label for="md-cat">Category</label>
-            <select
-              id="md-cat"
-              class="select"
-              .value=${this.draftCategoryId}
-              @change=${(e: Event) =>
-                (this.draftCategoryId = (e.target as HTMLSelectElement).value)}
-            >
-              ${s.categories.map(
-                (c) =>
-                  html`<option value=${c.id} ?selected=${c.id === this.draftCategoryId}>
-                    ${c.name}
-                  </option>`,
-              )}
-            </select>
-          </div>
+          <sm-category-picker
+            label="Category"
+            .categories=${s.categories}
+            .value=${this.draftCategoryId}
+            @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
+              if (e.detail.value) this.draftCategoryId = e.detail.value;
+            }}
+          ></sm-category-picker>
           <div class="field">
             <label for="md-track">Tracking Mode</label>
             <select

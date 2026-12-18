@@ -3,7 +3,15 @@
 
 /** Public entrypoint for `@stagemanifest/state`. */
 
+export { AuthApi } from './api/auth.js';
+export { CatalogApi } from './api/catalog.js';
+export { EnrichmentApi } from './api/enrichment.js';
+export { EventsApi } from './api/events.js';
+export { PatchApi } from './api/patch.js';
+export { SharesApi } from './api/shares.js';
+export { TaxonomyApi } from './api/taxonomy.js';
 export { ApiTransport } from './api/transport.js';
+export { UnitsApi } from './api/units.js';
 export {
   ApiError,
   StageManifestClient,

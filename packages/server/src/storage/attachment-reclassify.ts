@@ -21,7 +21,7 @@ import {
 import { and, asc, eq, inArray, ne } from 'drizzle-orm';
 import type { DatabaseAdapter } from '../db/adapter.js';
 import { attachments, itemModels } from '../db/schema.js';
-import { HttpError } from '../http/router.js';
+import { HttpError } from '../http/errors.js';
 import { isVerifiedImageBytes, isVerifiedPdfBytes } from './attachments.js';
 
 /** Returns true when `bytes` begin with the 4-byte binary `EGLL` container magic header. */

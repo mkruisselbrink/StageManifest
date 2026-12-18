@@ -72,7 +72,7 @@ export async function quickImportPatchDevice(
       return dCaps.hasFixedBuiltInTrunk && dCaps.upstreamTrunkSignal === 'audio-analog-cat';
     });
     if (freeTails) {
-      await client.createPatchDevice(eventId, {
+      await client.patch.createPatchDevice(eventId, {
         role,
         label: model.name,
         modelId: model.id,
@@ -85,7 +85,7 @@ export async function quickImportPatchDevice(
     }
   }
   const mixer = devices.find((d) => d.role === 'mixer') ?? null;
-  await client.createPatchDevice(eventId, {
+  await client.patch.createPatchDevice(eventId, {
     role,
     label: model.name,
     modelId: model.id,
@@ -151,15 +151,18 @@ export async function savePatchDevice(
   companionTailsBody?: Record<string, unknown>,
 ): Promise<string> {
   if (deviceId) {
-    await client.updatePatchDevice(eventId, deviceId, body);
+    await client.patch.updatePatchDevice(eventId, deviceId, body);
     return 'Updated patch device';
   }
   if (companionTailsBody) {
-    const createdTails = await client.createPatchDevice(eventId, companionTailsBody);
-    await client.createPatchDevice(eventId, { ...body, upstreamDeviceId: createdTails.device.id });
+    const createdTails = await client.patch.createPatchDevice(eventId, companionTailsBody);
+    await client.patch.createPatchDevice(eventId, {
+      ...body,
+      upstreamDeviceId: createdTails.device.id,
+    });
     return 'Added paired CAT Box & CAT Tails';
   }
-  await client.createPatchDevice(eventId, body);
+  await client.patch.createPatchDevice(eventId, body);
   return 'Added patch device';
 }
 
@@ -172,14 +175,14 @@ export async function saveEventAct(
   body: Record<string, unknown>,
 ): Promise<{ readonly selectedActId?: string; readonly toast: string }> {
   if (editingActId) {
-    await client.updateEventAct(eventId, editingActId, body);
+    await client.patch.updateEventAct(eventId, editingActId, body);
     return { toast: 'Updated act' };
   }
   if (cloningActId) {
-    const res = await client.cloneEventAct(eventId, cloningActId, body);
+    const res = await client.patch.cloneEventAct(eventId, cloningActId, body);
     return { selectedActId: res.act.id, toast: `Cloned act "${res.act.name}"` };
   }
-  const res = await client.createEventAct(eventId, body);
+  const res = await client.patch.createEventAct(eventId, body);
   return { selectedActId: res.act.id, toast: `Added act "${res.act.name}"` };
 }
 
@@ -226,19 +229,19 @@ export async function executePatchDelete(
   target: PendingPatchDelete,
 ): Promise<{ readonly clearedAct: boolean; readonly toast: string }> {
   if (target.kind === 'act') {
-    await client.deleteEventAct(eventId, target.id);
+    await client.patch.deleteEventAct(eventId, target.id);
     return { clearedAct: true, toast: 'Deleted act' };
   }
   if (target.kind === 'device') {
-    await client.deletePatchDevice(eventId, target.id);
+    await client.patch.deletePatchDevice(eventId, target.id);
     return { clearedAct: false, toast: 'Removed patch device' };
   }
   if (target.kind === 'input' && target.actId) {
-    await client.deleteInputPatch(eventId, target.actId, target.id);
+    await client.patch.deleteInputPatch(eventId, target.actId, target.id);
     return { clearedAct: false, toast: 'Removed input channel' };
   }
   if (target.kind === 'output' && target.actId) {
-    await client.deleteOutputPatch(eventId, target.actId, target.id);
+    await client.patch.deleteOutputPatch(eventId, target.actId, target.id);
     return { clearedAct: false, toast: 'Removed output bus' };
   }
   return { clearedAct: false, toast: '' };
@@ -254,8 +257,8 @@ export async function savePatchRowDetails(
   body: Record<string, unknown>,
 ): Promise<void> {
   if (kind === 'input') {
-    await client.updateInputPatch(eventId, actId, patchId, body);
+    await client.patch.updateInputPatch(eventId, actId, patchId, body);
   } else {
-    await client.updateOutputPatch(eventId, actId, patchId, body);
+    await client.patch.updateOutputPatch(eventId, actId, patchId, body);
   }
 }
