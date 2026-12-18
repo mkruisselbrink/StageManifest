@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Routes for unit maintenance issues, activity logs, raw-binary attachments,
- * and legacy Snipe-IT `/hardware/:snipeitId` QR code redirects.
+ * Routes for unit maintenance issues and raw-binary attachments.
  */
 
 import fs from 'node:fs';
@@ -15,22 +14,19 @@ import {
   type AttachmentEntityType,
   type AttachmentKind,
 } from '@stagemanifest/core';
-import { and, asc, count, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { authorize, canViewCosts } from '../auth/permissions.js';
 import {
-  activityLogs,
   assetUnits,
   attachments,
   eventContainerOverrides,
   eventItems,
   events,
   eventUnitAssignments,
-  externalRefs,
   itemModels,
   unitIssues,
 } from '../db/schema.js';
 import { recordActivity, requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
-import { redactActivityLog } from '../http/mappers.js';
 import { HttpError, readRawBody, type AppContext, type AppHono } from '../http/router.js';
 import {
   CreateIssueSchema,
@@ -139,7 +135,7 @@ async function handleAttachmentUpload(
   return c.json({ attachment }, 201);
 }
 
-/** Registers `/api/issues*`, `/api/activity`, attachment routes, and `/hardware/:snipeitId`. */
+/** Registers `/api/issues*` and attachment routes on `app`. */
 export function registerIssueAndAttachmentRoutes(app: AppHono): void {
   app.get('/api/issues', requireAuthMiddleware('catalog:read'), (c) => {
     const db = c.get('db');
@@ -357,39 +353,6 @@ export function registerIssueAndAttachmentRoutes(app: AppHono): void {
     return c.body(null, 204);
   });
 
-  app.get('/api/activity', (c) => {
-    const principal = requireAuth(c, 'catalog:read');
-    const db = c.get('db');
-    const includeCosts = canViewCosts(principal);
-    const canSeeImportDumps = authorize('admin:manage', principal);
-    const entityType = c.req.query('entityType') ?? null;
-    const entityId = c.req.query('entityId') ?? null;
-    const limit = Math.min(200, Math.max(1, Number(c.req.query('limit') ?? 50)));
-
-    const conditions: SQL[] = [];
-    if (entityType && entityId) {
-      conditions.push(
-        eq(activityLogs.entityType, entityType as typeof activityLogs.$inferSelect.entityType),
-        eq(activityLogs.entityId, entityId),
-      );
-    }
-    if (!includeCosts) {
-      conditions.push(
-        sql`NOT (${activityLogs.action} IN ('attachment_uploaded', 'attachment_deleted') AND json_extract(${activityLogs.details}, '$.kind') = 'receipt')`,
-      );
-    }
-    if (!canSeeImportDumps) {
-      conditions.push(
-        sql`NOT (${activityLogs.action} IN ('attachment_uploaded', 'attachment_deleted') AND json_extract(${activityLogs.details}, '$.kind') = 'import_dump')`,
-      );
-    }
-
-    const baseQuery = db.orm.select().from(activityLogs);
-    const filtered = conditions.length > 0 ? baseQuery.where(and(...conditions)) : baseQuery;
-    const rows = filtered.orderBy(desc(activityLogs.createdAt)).limit(limit).all();
-    return c.json({ activity: rows.map((r) => redactActivityLog(r, includeCosts)) }, 200);
-  });
-
   app.post('/api/models/:id/attachments', (c) =>
     handleAttachmentUpload(c, 'model', c.req.param('id')),
   );
@@ -501,31 +464,5 @@ export function registerIssueAndAttachmentRoutes(app: AppHono): void {
       tx.delete(attachments).where(eq(attachments.id, row.id)).run();
     });
     return c.body(null, 204);
-  });
-
-  app.get('/hardware/:snipeitId', (c) => {
-    const db = c.get('db');
-    const ref = db.orm
-      .select({ internalId: externalRefs.internalId })
-      .from(externalRefs)
-      .where(
-        and(
-          eq(externalRefs.source, 'snipeit'),
-          eq(externalRefs.externalEntity, 'asset'),
-          eq(externalRefs.externalId, c.req.param('snipeitId')),
-        ),
-      )
-      .get();
-    if (!ref) {
-      throw new HttpError(404, 'not_found', 'Legacy Snipe-IT asset reference not found.');
-    }
-    const unit = db.orm
-      .select({ assetTag: assetUnits.assetTag })
-      .from(assetUnits)
-      .where(eq(assetUnits.id, ref.internalId))
-      .get();
-    if (!unit) throw new HttpError(404, 'not_found', 'Mapped asset unit not found.');
-    c.header('Cache-Control', 'private, no-store');
-    return c.redirect(`/u/${encodeURIComponent(unit.assetTag)}`, 302);
   });
 }

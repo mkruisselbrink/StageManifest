@@ -3,16 +3,12 @@
 
 /**
  * AI enrichment proposal queue (with 3-way stale check and per-key `specs_json`
- * merge), RF/Wireless overview, and Insurance & Valuation dashboard routes.
+ * merge) routes.
  */
 
 import {
   applyApprovedEnrichment,
-  buildRfOverview,
   computeEnrichmentDiff,
-  computeEventValuation,
-  computeInventoryValuation,
-  computeRfOverlaps,
   createId,
   validateModelSpecsForWrite,
   type Attachment,
@@ -30,16 +26,11 @@ import {
   categories,
   enrichmentProposalAttachments,
   enrichmentProposals,
-  eventContainerOverrides,
-  eventItems,
-  events,
-  eventUnitAssignments,
   itemModels,
   standTypes,
-  wirelessFamilies,
 } from '../db/schema.js';
 import { recordActivity, requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
-import { loadCatalogGraph, normalizeEnrichmentProposal } from '../http/mappers.js';
+import { normalizeEnrichmentProposal } from '../http/mappers.js';
 import { HttpError, type AppHono } from '../http/router.js';
 import { ApproveProposalSchema, CreateProposalSchema } from '../http/schemas-catalog.js';
 import { readValidatedJsonBody } from '../http/validation.js';
@@ -75,8 +66,8 @@ function normalizeProposedList<T>(raw: unknown): VersionedList<T> {
   return { schemaVersion: 1, items: [] };
 }
 
-/** Registers enrichment proposal, RF overview, and valuation routes on `app`. */
-export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
+/** Registers enrichment proposal queue routes on `app`. */
+export function registerEnrichmentProposalRoutes(app: AppHono): void {
   const canReview = requireAuthMiddleware('catalog:enrich_review');
 
   // Enrichment Proposals
@@ -418,71 +409,5 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
       );
     }
     return c.json({ status: 'rejected' }, 200);
-  });
-
-  // RF / Wireless Overview
-  app.get('/api/rf/overview', requireAuthMiddleware('catalog:read'), (c) => {
-    const db = c.get('db');
-    const graph = loadCatalogGraph(db, false);
-    const wirelessCategoryIds = new Set(
-      graph.categories.filter((cat) => cat.specSchemaKey === 'wireless').map((cat) => cat.id),
-    );
-    const allEvents = db.orm.select().from(events).all();
-    const allEventItems = db.orm.select().from(eventItems).all();
-    const allAssignments = db.orm.select().from(eventUnitAssignments).all();
-    const allOverrides = db.orm.select().from(eventContainerOverrides).all();
-    const allFamilies = db.orm.select().from(wirelessFamilies).all();
-
-    const groups = buildRfOverview({
-      models: graph.models,
-      units: graph.units,
-      wirelessCategoryIds,
-      events: allEvents,
-      eventItems: allEventItems,
-      assignments: allAssignments,
-      containerOverrides: allOverrides,
-      wirelessFamilies: allFamilies,
-    });
-    const overlaps = computeRfOverlaps(groups);
-    return c.json({ groups, overlaps }, 200);
-  });
-
-  // Insurance & Valuation Dashboard (admin only)
-  app.get('/api/valuation', requireAuthMiddleware('valuation:read'), (c) => {
-    const db = c.get('db');
-    const graph = loadCatalogGraph(db, true);
-    const report = computeInventoryValuation(
-      graph.categories,
-      graph.models,
-      graph.units,
-      graph.bulkStock,
-    );
-
-    const eventId = c.req.query('eventId') ?? null;
-    let eventValuation: {
-      readonly totalPurchaseCostCents: number;
-      readonly totalReplacementValueCents: number;
-      readonly missingCostCount: number;
-    } | null = null;
-    if (eventId) {
-      const items = db.orm.select().from(eventItems).where(eq(eventItems.eventId, eventId)).all();
-      const assignments = db.orm
-        .select()
-        .from(eventUnitAssignments)
-        .where(eq(eventUnitAssignments.eventId, eventId))
-        .all();
-      const modelsById = new Map(graph.models.map((m) => [m.id, m]));
-      const unitsById = new Map(graph.units.map((u) => [u.id, u]));
-      eventValuation = computeEventValuation(items, assignments, modelsById, unitsById);
-    }
-
-    return c.json(
-      {
-        currency: c.get('config').instanceCurrency,
-        valuation: report,
-        eventValuation,
-      },
-      200,
-    );
   });
 }
