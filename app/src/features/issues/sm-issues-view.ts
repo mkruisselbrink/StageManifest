@@ -127,7 +127,7 @@ export class SmIssuesView extends LitElement {
       this.showCreate = false;
       this.draftTitle = '';
       this.draftDescription = '';
-      await this.store.refreshAll();
+      await this.store.refresh('issues', 'units');
       await this.loadAffectedEvents();
       emitToast(this, 'Issue reported', 'success');
     } catch (err) {
@@ -350,7 +350,7 @@ export class SmIssuesView extends LitElement {
                               @click=${async () => {
                                 try {
                                   await this.store.client.updateIssue(iss.id, { status: 'open' });
-                                  await this.store.refreshAll();
+                                  await this.store.refresh('issues', 'units');
                                   await this.loadAffectedEvents();
                                   emitToast(this, 'Issue reopened', 'info');
                                 } catch (err) {

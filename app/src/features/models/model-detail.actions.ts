@@ -28,7 +28,7 @@ export async function duplicateCatalogModel(
     provides: m.provides,
     notes: m.notes,
   });
-  await store.refreshAll();
+  await store.refresh('models');
   return model;
 }
 

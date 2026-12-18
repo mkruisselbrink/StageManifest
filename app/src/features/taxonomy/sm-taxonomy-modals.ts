@@ -134,7 +134,15 @@ export class SmTaxonomyModals extends LitElement {
           notes: this.draftNotes.trim(),
         });
       }
-      await this.store.refreshAll();
+      await this.store.refresh(
+        'categories',
+        'manufacturers',
+        'suppliers',
+        'locations',
+        'models',
+        'units',
+        'bulkStock',
+      );
       this.emit('sm-toast', { message: `Updated ${this.draftName.trim()}`, variant: 'success' });
       this.emit('sm-close-modals');
     } catch (err) {
@@ -165,7 +173,15 @@ export class SmTaxonomyModals extends LitElement {
         },
       });
       const { updatedCount } = await this.store.client.applyCategoryDefaultPorts(catId);
-      await this.store.refreshAll();
+      await this.store.refresh(
+        'categories',
+        'manufacturers',
+        'suppliers',
+        'locations',
+        'models',
+        'units',
+        'bulkStock',
+      );
       this.emit('sm-toast', {
         message:
           updatedCount > 0
@@ -189,7 +205,15 @@ export class SmTaxonomyModals extends LitElement {
     this.saving = true;
     try {
       await this.store.client.deleteLocation(this.mergeDeleteLocation.id, this.mergeTargetId);
-      await this.store.refreshAll();
+      await this.store.refresh(
+        'categories',
+        'manufacturers',
+        'suppliers',
+        'locations',
+        'models',
+        'units',
+        'bulkStock',
+      );
       this.emit('sm-toast', {
         message: `Merged & deleted location "${this.mergeDeleteLocation.name}"`,
         variant: 'info',

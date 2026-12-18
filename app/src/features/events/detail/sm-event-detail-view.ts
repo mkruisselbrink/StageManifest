@@ -491,7 +491,7 @@ export class SmEventDetailView extends LitElement {
         onCloseAdvancing: () => (this.showAdvancingModal = false),
         onPrintAdvancing: (d) => void this.handlePrintAdvancing(d),
         onCloseEdit: () => (this.showEditEvent = false),
-        onEventUpdated: () => void this.store.refreshAll().then(() => this.loadEvent()),
+        onEventUpdated: () => void this.store.refresh('events').then(() => this.loadEvent()),
         onCancelTabSwitch: () => (this.pendingTabSwitch = null),
         onConfirmTabSwitch: () => {
           const next = this.pendingTabSwitch;

@@ -202,7 +202,7 @@ export class SmEventEditModal extends LitElement {
           crewNotes: this.draftCrewNotes,
         });
         this.close();
-        await this.store.refreshAll();
+        await this.store.refresh('events');
         this.dispatchEvent(
           new CustomEvent('sm-event-created', {
             detail: { eventId: res.event.id },

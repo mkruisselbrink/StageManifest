@@ -106,7 +106,7 @@ export class SmKitsView extends LitElement {
         description: kit.description,
         items: this.mapKitItems(kit.id),
       });
-      await this.store.refreshAll();
+      await this.store.refresh('kits');
       emitToast(this, `Duplicated "${kit.name}"`, 'success');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Failed to duplicate kit', 'error');
@@ -148,13 +148,13 @@ export class SmKitsView extends LitElement {
       };
       if (this.editingKitId) {
         await this.store.client.updateKit(this.editingKitId, payload);
-        await this.store.refreshAll();
+        await this.store.refresh('kits');
         this.showModal = false;
         this.editingKitId = null;
         emitToast(this, `Updated kit "${payload.name}"`, 'success');
       } else {
         await this.store.client.createKit(payload);
-        await this.store.refreshAll();
+        await this.store.refresh('kits');
         this.showModal = false;
         this.editingKitId = null;
         emitToast(this, `Created kit "${payload.name}"`, 'success');
@@ -169,7 +169,7 @@ export class SmKitsView extends LitElement {
   private async handleDelete(id: string): Promise<void> {
     try {
       await this.store.client.deleteKit(id);
-      await this.store.refreshAll();
+      await this.store.refresh('kits');
       emitToast(this, 'Deleted kit', 'info');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Failed to delete kit', 'error');

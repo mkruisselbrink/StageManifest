@@ -164,7 +164,7 @@ export class SmModelDetailView extends LitElement {
         e.detail.data,
         e.detail.contentType,
       );
-      await this.store.refreshAll();
+      await this.store.refresh('models', 'units', 'bulkStock');
       await this.loadModel();
       emitToast(this, `Uploaded ${e.detail.filename}`, 'success');
     } catch (err) {
@@ -179,7 +179,7 @@ export class SmModelDetailView extends LitElement {
   ): Promise<void> {
     try {
       await this.store.client.reclassifyAttachment(e.detail.attachmentId, e.detail.kind);
-      await this.store.refreshAll();
+      await this.store.refresh('models', 'units', 'bulkStock');
       await this.loadModel();
       emitToast(this, 'Attachment type updated', 'success');
     } catch (err) {
@@ -194,7 +194,7 @@ export class SmModelDetailView extends LitElement {
   private async handleDeleteAttachment(e: CustomEvent<{ attachmentId: string }>): Promise<void> {
     try {
       await this.store.client.deleteAttachment(e.detail.attachmentId);
-      await this.store.refreshAll();
+      await this.store.refresh('models', 'units', 'bulkStock');
       await this.loadModel();
       emitToast(this, 'Attachment removed', 'info');
     } catch (err) {
@@ -229,7 +229,7 @@ export class SmModelDetailView extends LitElement {
     nextSpecs.custom = nextCustom;
     try {
       await this.store.client.updateModel(this.detail.model.id, { specs: nextSpecs });
-      await this.store.refreshAll();
+      await this.store.refresh('models', 'units', 'bulkStock');
       await this.loadModel();
       emitToast(
         this,
@@ -245,7 +245,7 @@ export class SmModelDetailView extends LitElement {
     if (!this.detail) return;
     try {
       await this.store.client.deleteModel(this.detail.model.id);
-      await this.store.refreshAll();
+      await this.store.refresh('models', 'units', 'bulkStock');
       emitToast(this, isReferenced ? 'Model archived' : 'Model permanently deleted', 'info');
       navigateTo('/catalog');
     } catch (err) {
@@ -359,7 +359,7 @@ export class SmModelDetailView extends LitElement {
                     this.isDirty = false;
                   })}
                 @sm-model-saved=${async () => {
-                  await this.store.refreshAll();
+                  await this.store.refresh('models', 'units', 'bulkStock');
                   await this.loadModel();
                   this.editing = false;
                   this.isDirty = false;
@@ -397,7 +397,7 @@ export class SmModelDetailView extends LitElement {
                         this.isDirty = false;
                       })}
                     @sm-model-saved=${async () => {
-                      await this.store.refreshAll();
+                      await this.store.refresh('models', 'units', 'bulkStock');
                       await this.loadModel();
                       this.editing = false;
                       this.isDirty = false;
@@ -425,7 +425,7 @@ export class SmModelDetailView extends LitElement {
                           freqMaxHz: Math.round(sum.passbandHz.high3dB),
                         },
                       });
-                      await this.store.refreshAll();
+                      await this.store.refresh('models', 'units', 'bulkStock');
                       await this.loadModel();
                       emitToast(this, 'Applied acoustic specs to model', 'success');
                     } catch (err) {

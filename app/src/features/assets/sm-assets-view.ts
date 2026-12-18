@@ -126,7 +126,7 @@ export class SmAssetsView extends LitElement {
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Batch move failed', 'error');
     } finally {
-      if (updated > 0) await this.store.refreshAll();
+      if (updated > 0) await this.store.refresh('units');
     }
   }
 
@@ -147,7 +147,7 @@ export class SmAssetsView extends LitElement {
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Batch update failed', 'error');
     } finally {
-      if (updated > 0) await this.store.refreshAll();
+      if (updated > 0) await this.store.refresh('units');
     }
   }
 

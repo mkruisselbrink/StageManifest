@@ -125,7 +125,7 @@ export class SmTaxonomyView extends LitElement {
         });
       }
       this.draftName = this.draftUrl = this.draftNotes = this.draftParentLocationId = '';
-      await this.store.refreshAll();
+      await this.store.refresh('categories', 'manufacturers', 'suppliers', 'locations');
       emitToast(this, `Added ${name}`, 'success');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Create failed', 'error');
@@ -139,7 +139,7 @@ export class SmTaxonomyView extends LitElement {
       else if (this.tab === 'manufacturers') await c.deleteManufacturer(id);
       else if (this.tab === 'suppliers') await c.deleteSupplier(id);
       else await c.deleteLocation(id);
-      await this.store.refreshAll();
+      await this.store.refresh('categories', 'manufacturers', 'suppliers', 'locations');
       emitToast(this, 'Deleted entry', 'info');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Delete failed (in use)', 'error');

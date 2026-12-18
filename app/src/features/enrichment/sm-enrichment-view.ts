@@ -184,7 +184,7 @@ export class SmEnrichmentView extends LitElement {
         [...selectedAttachments],
         [...selectedReclassifications],
       );
-      await this.store.refreshAll();
+      await this.store.refresh('models', 'units', 'enrichmentCount');
       await this.load();
       const parts: string[] = [];
       if (selectedFields.size > 0) parts.push(`${selectedFields.size} field(s)`);
@@ -237,7 +237,7 @@ export class SmEnrichmentView extends LitElement {
         Boolean(item.diff?.isStale && confirmedStale),
         [...selectedAttachments],
       );
-      await this.store.refreshAll();
+      await this.store.refresh('models', 'units', 'enrichmentCount');
       await this.load();
       const parts: string[] = [];
       if (selectedFields.size > 0) parts.push(`${selectedFields.size} field(s)`);
@@ -272,7 +272,7 @@ export class SmEnrichmentView extends LitElement {
           selectedReclassificationsById: this.selectedReclassificationsById,
         },
       );
-      await this.store.refreshAll();
+      await this.store.refresh('models', 'units', 'enrichmentCount');
       await this.load();
       const staleNote = skippedStaleIds.length
         ? ` (${skippedStaleIds.length} stale skipped — review individually)`

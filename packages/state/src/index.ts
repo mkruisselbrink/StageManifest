@@ -28,6 +28,7 @@ export { OfflineMirrorStore, type OfflineCatalogSnapshot } from './offline-store
 export {
   AppStateStore,
   type AppStateSnapshot,
+  type RefreshSlice,
   type StoreListener,
   type ThemeMode,
 } from './store.js';

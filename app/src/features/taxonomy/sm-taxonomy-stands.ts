@@ -101,7 +101,7 @@ export class SmTaxonomyStands extends LitElement {
       this.draftElevFt = '5';
       this.draftShowInMic = true;
       this.draftNotes = '';
-      await this.store.refreshAll();
+      await this.store.refresh('standTypes');
       emitToast(this, `Added stand type "${label}"`, 'success');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Failed to create stand type', 'error');
@@ -132,7 +132,7 @@ export class SmTaxonomyStands extends LitElement {
         notes: this.editNotes.trim(),
       });
       this.editing = null;
-      await this.store.refreshAll();
+      await this.store.refresh('standTypes');
       emitToast(this, 'Stand type updated', 'success');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Failed to update stand type', 'error');
@@ -148,7 +148,7 @@ export class SmTaxonomyStands extends LitElement {
     this.busy = true;
     try {
       await this.store.client.deleteStandType(target.id);
-      await this.store.refreshAll();
+      await this.store.refresh('standTypes');
       emitToast(this, `Deleted stand type "${target.label}"`, 'info');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Cannot delete stand type', 'error');

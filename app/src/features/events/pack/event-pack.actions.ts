@@ -62,7 +62,7 @@ export async function submitQuickPackIssue(opts: {
     description: opts.description.trim(),
     markNeedsRepair: opts.severity === 'blocking',
   });
-  await opts.store.refreshAll();
+  await opts.store.refresh('issues', 'units');
 }
 
 /** Marks container-child bulk items packed as part of a `Pack + Contents` batch. */

@@ -122,7 +122,7 @@ export class SmCatalogBulkEditModal extends LitElement {
           : {}),
         ...(this.applyCategoryDefaultPorts ? { applyCategoryDefaultPorts: true } : {}),
       });
-      await this.store.refreshAll();
+      await this.store.refresh('models');
       const portsNote =
         res.portsAppliedCount > 0 ? ` (default I/O ports applied to ${res.portsAppliedCount})` : '';
       this.dispatchEvent(

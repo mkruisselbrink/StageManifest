@@ -147,7 +147,7 @@ export class SmAssetsBulkEditModal extends LitElement {
         ...(Object.keys(patch).length > 0 ? { specOverridesPatch: patch } : {}),
         ...(this.appendNote.trim() ? { appendNote: this.appendNote.trim() } : {}),
       });
-      await this.store.refreshAll();
+      await this.store.refresh('units');
       this.dispatchEvent(
         new CustomEvent('sm-toast', {
           detail: {

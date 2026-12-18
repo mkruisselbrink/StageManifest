@@ -90,7 +90,7 @@ export class SmEventsView extends LitElement {
     e.stopPropagation();
     try {
       const res = await this.store.client.duplicateEvent(ev.id);
-      await this.store.refreshAll();
+      await this.store.refresh('events');
       this.openEvent(res.event.id);
     } catch (err) {
       this.dispatchEvent(

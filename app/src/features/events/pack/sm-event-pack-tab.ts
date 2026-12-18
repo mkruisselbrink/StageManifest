@@ -126,7 +126,7 @@ export class SmEventPackTab extends LitElement {
       this.incompleteItems = [];
       this.confirmRevertPlanned = false;
       this.confirmCancelEvent = false;
-      await this.store.refreshAll();
+      await this.store.refresh('events', 'units', 'bulkStock');
       this.emitRefresh();
       emitToast(this, `Event moved to ${formatEventStatus(targetStatus)}`, 'success');
     } catch (err) {

@@ -82,6 +82,16 @@ export class ApiExtensionsBase extends ApiTransportBase {
   }
 
   // Enrichment, RF, Valuation
+  public getPendingEnrichmentCount(): Promise<{
+    readonly count: number;
+    readonly modelCount: number;
+    readonly unitCount: number;
+    readonly creationModelCount: number;
+    readonly creationUnitCount: number;
+    readonly creationBulkCount: number;
+  }> {
+    return this.request('GET', '/api/enrichment/pending-count');
+  }
   public listEnrichmentProposals(status = 'pending'): Promise<{
     readonly proposals: readonly {
       readonly proposal: EnrichmentProposal;

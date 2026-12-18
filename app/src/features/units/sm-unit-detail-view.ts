@@ -174,7 +174,7 @@ export class SmUnitDetailView extends LitElement {
     if (!this.detail) return;
     try {
       await this.store.client.deleteUnit(this.detail.unit.id);
-      await this.store.refreshAll();
+      await this.store.refresh('units', 'issues');
       emitToast(this, 'Unit deleted', 'info');
       navigateTo('/assets');
     } catch (err) {
@@ -421,7 +421,7 @@ export class SmUnitDetailView extends LitElement {
                   @sm-unit-saved=${async (e: CustomEvent<{ unit?: AssetUnit }>) => {
                     this.editing = false;
                     this.isDirty = false;
-                    await this.store.refreshAll();
+                    await this.store.refresh('units', 'issues');
                     const nextTag = e.detail?.unit?.assetTag;
                     if (nextTag && nextTag !== this.idOrTag) {
                       navigateTo(`/u/${encodeURIComponent(nextTag)}`);

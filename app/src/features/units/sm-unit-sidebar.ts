@@ -140,7 +140,7 @@ export class SmUnitSidebar extends LitElement {
       this.issueDescription = '';
       this.issueSeverity = 'warning';
       this.activityLoaded = false;
-      await this.store.refreshAll();
+      await this.store.refresh('issues', 'units');
       this.dispatchEvent(new CustomEvent('sm-unit-refresh', { bubbles: true, composed: true }));
       const det = this.renderRoot.querySelector<HTMLDetailsElement>('details.activity-details');
       if (det?.open) void this.loadActivity();

@@ -138,7 +138,7 @@ export class SmBulkPoolModal extends LitElement {
           this.draftHolderMode === 'container' ? this.draftContainerId || null : null,
         quantity: nextQty,
       });
-      await this.store.refreshAll();
+      await this.store.refresh('bulkStock');
       this.close();
       emitToast(
         this,

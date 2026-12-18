@@ -125,7 +125,7 @@ export class SmContainersView extends LitElement {
       });
       this.addGearTarget = null;
       this.addGearUnitId = '';
-      await this.store.refreshAll();
+      await this.store.refresh('units');
       emitToast(this, 'Added unit to container', 'success');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Failed to add gear', 'error');
@@ -146,7 +146,7 @@ export class SmContainersView extends LitElement {
       });
       const tag = this.movingUnit.assetTag;
       this.movingUnit = null;
-      await this.store.refreshAll();
+      await this.store.refresh('units');
       emitToast(this, `Updated placement for ${tag}`, 'success');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Failed to move unit', 'error');

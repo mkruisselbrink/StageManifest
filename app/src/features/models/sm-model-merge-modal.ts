@@ -176,7 +176,7 @@ export class SmModelMergeModal extends LitElement {
         targetModelId: this.targetModelId,
         fillBlankSpecs: this.fillBlankSpecs,
       });
-      await this.store.refreshAll();
+      await this.store.refresh('models', 'units', 'bulkStock', 'kits');
       this.dispatchEvent(
         new CustomEvent('sm-toast', {
           detail: {

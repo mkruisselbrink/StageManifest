@@ -54,6 +54,7 @@ import {
 } from '../storage/attachments.js';
 import { registerBatchEnrichmentRoutes } from './batch-enrichment-routes.js';
 import { registerEnrichmentAttachmentRoutes } from './enrichment-attachment-routes.js';
+import { registerEnrichmentCountRoutes } from './enrichment-count-routes.js';
 import { registerUnitEnrichmentRoutes } from './unit-enrichment-routes.js';
 
 function normalizeProposedSpecs(raw: unknown): ModelSpecs {
@@ -491,6 +492,7 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
     );
   });
 
+  registerEnrichmentCountRoutes(app);
   registerUnitEnrichmentRoutes(app);
   registerBatchEnrichmentRoutes(app);
 }

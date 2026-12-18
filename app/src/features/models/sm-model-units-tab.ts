@@ -101,7 +101,7 @@ export class SmModelUnitsTab extends LitElement {
         targetContainerUnitId: this.transferToMode === 'container' ? this.transferToId : null,
         quantity: Math.max(1, Math.min(src.quantity, Math.trunc(this.transferQty))),
       });
-      await this.store.refreshAll();
+      await this.store.refresh('units', 'bulkStock');
       this.transferPool = null;
       emitToast(this, 'Transferred bulk stock', 'success');
     } catch (err) {
@@ -114,7 +114,7 @@ export class SmModelUnitsTab extends LitElement {
   private async handleDeletePool(pool: BulkStock): Promise<void> {
     try {
       await this.store.client.deleteBulkStock(pool.id);
-      await this.store.refreshAll();
+      await this.store.refresh('units', 'bulkStock');
       emitToast(this, 'Removed empty bulk stock pool', 'info');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Remove failed', 'error');
@@ -138,7 +138,7 @@ export class SmModelUnitsTab extends LitElement {
         containerUnitId: pool.containerUnitId,
         quantity: clean,
       });
-      await this.store.refreshAll();
+      await this.store.refresh('units', 'bulkStock');
     } catch (err) {
       if (inputEl) inputEl.value = String(pool.quantity);
       emitToast(this, err instanceof Error ? err.message : 'Failed to update stock pool', 'error');

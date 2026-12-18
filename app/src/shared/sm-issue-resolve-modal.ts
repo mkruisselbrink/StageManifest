@@ -95,7 +95,7 @@ export class SmIssueResolveModal extends LitElement {
         resolutionNotes: this.resolutionNotes.trim(),
         markUnitAvailable: requestedRestore,
       });
-      await this.store.refreshAll();
+      await this.store.refresh('issues', 'units');
       const restored =
         requestedRestore &&
         this.store.getSnapshot().units.find((u) => u.id === unitId)?.status === 'available';

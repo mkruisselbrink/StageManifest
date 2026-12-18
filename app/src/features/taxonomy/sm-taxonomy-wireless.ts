@@ -106,7 +106,7 @@ export class SmTaxonomyWireless extends LitElement {
       this.draftLabel = '';
       this.draftId = '';
       this.draftNotes = '';
-      await this.store.refreshAll();
+      await this.store.refresh('wirelessFamilies');
       emitToast(this, `Added wireless family "${label}"`, 'success');
     } catch (err) {
       emitToast(
@@ -146,7 +146,7 @@ export class SmTaxonomyWireless extends LitElement {
         notes: this.editNotes.trim(),
       });
       this.editing = null;
-      await this.store.refreshAll();
+      await this.store.refresh('wirelessFamilies');
       emitToast(this, 'Wireless family updated (reverse compatibility synced)', 'success');
     } catch (err) {
       emitToast(
@@ -166,7 +166,7 @@ export class SmTaxonomyWireless extends LitElement {
     this.busy = true;
     try {
       await this.store.client.deleteWirelessFamily(target.id);
-      await this.store.refreshAll();
+      await this.store.refresh('wirelessFamilies');
       emitToast(this, `Deleted wireless family "${target.label}"`, 'info');
     } catch (err) {
       emitToast(

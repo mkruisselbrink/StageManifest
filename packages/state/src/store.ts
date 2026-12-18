@@ -37,6 +37,42 @@ import { OfflineMirrorStore } from './offline-store.js';
 /** Theme preference stored in browser localStorage. */
 export type ThemeMode = 'system' | 'light' | 'dark';
 
+/** Domain slices that can be refreshed individually via `AppStateStore.refresh()`. */
+export type RefreshSlice =
+  | 'categories'
+  | 'manufacturers'
+  | 'suppliers'
+  | 'locations'
+  | 'signalTypes'
+  | 'connectorTypes'
+  | 'standTypes'
+  | 'wirelessFamilies'
+  | 'models'
+  | 'units'
+  | 'bulkStock'
+  | 'kits'
+  | 'issues'
+  | 'events'
+  | 'enrichmentCount';
+
+const ALL_REFRESH_SLICES: readonly RefreshSlice[] = [
+  'categories',
+  'manufacturers',
+  'suppliers',
+  'locations',
+  'signalTypes',
+  'connectorTypes',
+  'standTypes',
+  'wirelessFamilies',
+  'models',
+  'units',
+  'bulkStock',
+  'kits',
+  'issues',
+  'events',
+  'enrichmentCount',
+];
+
 /** Complete immutable snapshot of application UI state. */
 export interface AppStateSnapshot {
   readonly authLoading: boolean;
@@ -325,99 +361,136 @@ export class AppStateStore {
     });
   }
 
-  /** Refreshes catalog, taxonomy, kits, issues, and events from the server and updates offline mirror. */
-  public async refreshAll(): Promise<void> {
+  /** Refreshes only the specified domain slices from the server and persists the offline mirror. */
+  public async refresh(...slices: readonly RefreshSlice[]): Promise<void> {
+    const requested = new Set<RefreshSlice>(slices.length > 0 ? slices : ALL_REFRESH_SLICES);
     const isAdmin = this.state.user?.role === 'admin';
-    const [
-      cats,
-      mfrs,
-      sups,
-      locs,
-      sigs,
-      conns,
-      stands,
-      wireless,
-      mods,
-      units,
-      bulk,
-      kits,
-      issues,
-      events,
-      modelProposals,
-      unitProposals,
-      creationProposals,
-    ] = await Promise.all([
-      this.client.listCategories(),
-      this.client.listManufacturers(),
-      this.client.listSuppliers(),
-      this.client.listLocations(),
-      this.client.listSignalTypes(),
-      this.client.listConnectorTypes(),
-      this.client.listStandTypes(),
-      this.client.listWirelessFamilies(),
-      this.client.listModels('includeArchived=true'),
-      this.client.listUnits(),
-      this.client.listBulkStock(),
-      this.client.listKits(),
-      this.client.listIssues(),
-      this.client.listEvents(),
-      isAdmin
-        ? this.client.listEnrichmentProposals('pending').catch(() => ({ proposals: [] }))
-        : Promise.resolve({ proposals: [] }),
-      isAdmin
-        ? this.client.listUnitEnrichmentProposals('pending').catch(() => ({ proposals: [] }))
-        : Promise.resolve({ proposals: [] }),
-      isAdmin
-        ? this.client
-            .listCreationProposals('pending')
-            .catch(() => ({ modelProposals: [], unitProposals: [], bulkProposals: [] }))
-        : Promise.resolve({ modelProposals: [], unitProposals: [], bulkProposals: [] }),
-    ]);
+    const patch: Record<string, unknown> = {};
+    const tasks: Promise<void>[] = [];
+
+    const run = <T>(
+      slice: RefreshSlice,
+      fetcher: () => Promise<T>,
+      apply: (res: T) => void,
+    ): void => {
+      if (!requested.has(slice)) return;
+      tasks.push(fetcher().then(apply));
+    };
+
+    run(
+      'categories',
+      () => this.client.listCategories(),
+      (r) => (patch.categories = r.categories),
+    );
+    run(
+      'manufacturers',
+      () => this.client.listManufacturers(),
+      (r) => (patch.manufacturers = r.manufacturers),
+    );
+    run(
+      'suppliers',
+      () => this.client.listSuppliers(),
+      (r) => (patch.suppliers = r.suppliers),
+    );
+    run(
+      'locations',
+      () => this.client.listLocations(),
+      (r) => (patch.locations = r.locations),
+    );
+    run(
+      'signalTypes',
+      () => this.client.listSignalTypes(),
+      (r) => (patch.signalTypes = r.signalTypes),
+    );
+    run(
+      'connectorTypes',
+      () => this.client.listConnectorTypes(),
+      (r) => (patch.connectorTypes = r.connectorTypes),
+    );
+    run(
+      'standTypes',
+      () => this.client.listStandTypes(),
+      (r) => (patch.standTypes = r.standTypes),
+    );
+    run(
+      'wirelessFamilies',
+      () => this.client.listWirelessFamilies(),
+      (r) => (patch.wirelessFamilies = r.wirelessFamilies),
+    );
+    run(
+      'models',
+      () => this.client.listModels('includeArchived=true'),
+      (r) => {
+        patch.allModels = r.models;
+        patch.models = r.models.filter((m) => m.archivedAt === null);
+      },
+    );
+    run(
+      'units',
+      () => this.client.listUnits(),
+      (r) => (patch.units = r.units),
+    );
+    run(
+      'bulkStock',
+      () => this.client.listBulkStock(),
+      (r) => (patch.bulkStock = r.bulkStock),
+    );
+    run(
+      'kits',
+      () => this.client.listKits(),
+      (r) => {
+        patch.kits = r.kits;
+        patch.kitItems = r.kitItems;
+      },
+    );
+    run(
+      'issues',
+      () => this.client.listIssues(),
+      (r) => (patch.issues = r.issues),
+    );
+    run(
+      'events',
+      () => this.client.listEvents(),
+      (r) => (patch.events = r.events),
+    );
+    run(
+      'enrichmentCount',
+      () =>
+        isAdmin
+          ? this.client.getPendingEnrichmentCount().catch(() => ({ count: 0 }))
+          : Promise.resolve({ count: 0 }),
+      (r) => (patch.pendingEnrichmentCount = r.count),
+    );
+
+    await Promise.all(tasks);
     const syncedAt = new Date().toISOString();
-    const activeModels = mods.models.filter((m) => m.archivedAt === null);
-    this.setState({
-      categories: cats.categories,
-      manufacturers: mfrs.manufacturers,
-      suppliers: sups.suppliers,
-      locations: locs.locations,
-      signalTypes: sigs.signalTypes,
-      connectorTypes: conns.connectorTypes,
-      standTypes: stands.standTypes,
-      wirelessFamilies: wireless.wirelessFamilies,
-      models: activeModels,
-      allModels: mods.models,
-      units: units.units,
-      bulkStock: bulk.bulkStock,
-      kits: kits.kits,
-      kitItems: kits.kitItems,
-      issues: issues.issues,
-      events: events.events,
-      pendingEnrichmentCount:
-        (modelProposals.proposals?.length ?? 0) +
-        (unitProposals.proposals?.length ?? 0) +
-        (creationProposals.modelProposals?.length ?? 0) +
-        (creationProposals.unitProposals?.length ?? 0) +
-        (creationProposals.bulkProposals?.length ?? 0),
-      lastSyncedAt: syncedAt,
-    });
+    patch.lastSyncedAt = syncedAt;
+    this.setState(patch as Partial<AppStateSnapshot>);
+
+    const next = this.state;
     await this.offline.saveCatalogSnapshot({
       syncedAt,
-      instanceTimezone: this.state.instanceTimezone,
-      categories: cats.categories,
-      manufacturers: mfrs.manufacturers,
-      suppliers: sups.suppliers,
-      signalTypes: sigs.signalTypes,
-      connectorTypes: conns.connectorTypes,
-      standTypes: stands.standTypes,
-      wirelessFamilies: wireless.wirelessFamilies,
-      models: mods.models,
-      units: units.units,
-      locations: locs.locations,
-      bulkStock: bulk.bulkStock,
-      kits: kits.kits,
-      kitItems: kits.kitItems,
-      issues: issues.issues,
+      instanceTimezone: next.instanceTimezone,
+      categories: next.categories,
+      manufacturers: next.manufacturers,
+      suppliers: next.suppliers,
+      signalTypes: next.signalTypes,
+      connectorTypes: next.connectorTypes,
+      standTypes: next.standTypes,
+      wirelessFamilies: next.wirelessFamilies,
+      models: next.allModels,
+      units: next.units,
+      locations: next.locations,
+      bulkStock: next.bulkStock,
+      kits: next.kits,
+      kitItems: next.kitItems,
+      issues: next.issues,
     });
+  }
+
+  /** Refreshes catalog, taxonomy, kits, issues, and events from the server and updates offline mirror. */
+  public async refreshAll(): Promise<void> {
+    await this.refresh(...ALL_REFRESH_SLICES);
     // Best-effort refresh of any already-pinned offline venue bundles so post-pin edits stay fresh
     const pinnedIds = this.state.pinnedEventIds;
     if (pinnedIds.length > 0 && !this.state.offlineMode) {

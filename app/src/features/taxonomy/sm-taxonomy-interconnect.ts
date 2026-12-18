@@ -110,7 +110,7 @@ export class SmTaxonomyInterconnect extends LitElement {
       this.draftNotes = '';
       this.draftMates = [];
       this.draftWarnMates = [];
-      await this.store.refreshAll();
+      await this.store.refresh('signalTypes', 'connectorTypes');
       emitToast(this, `Added ${label}`, 'success');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Create failed', 'error');
@@ -121,7 +121,7 @@ export class SmTaxonomyInterconnect extends LitElement {
     try {
       if (this.mode === 'signal_types') await this.store.client.deleteSignalType(id);
       else await this.store.client.deleteConnectorType(id);
-      await this.store.refreshAll();
+      await this.store.refresh('signalTypes', 'connectorTypes');
       emitToast(this, `Deleted ${id}`, 'info');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Delete failed', 'error');

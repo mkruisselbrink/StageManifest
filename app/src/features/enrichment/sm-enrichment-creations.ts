@@ -155,7 +155,7 @@ export class SmEnrichmentCreations extends LitElement {
         trackingMode: d?.trackingMode ?? row.proposal.trackingMode,
         approveLinked,
       });
-      await this.store.refreshAll();
+      await this.store.refresh('models', 'units', 'bulkStock', 'kits', 'enrichmentCount');
       await this.reload();
       const extra =
         res.createdUnits.length > 0 || res.updatedBulkStock.length > 0
@@ -176,7 +176,7 @@ export class SmEnrichmentCreations extends LitElement {
         row.proposal.id,
         targetModelId,
       );
-      await this.store.refreshAll();
+      await this.store.refresh('models', 'units', 'bulkStock', 'kits', 'enrichmentCount');
       await this.reload();
       emitToast(
         this,
@@ -206,7 +206,7 @@ export class SmEnrichmentCreations extends LitElement {
         await this.store.client.rejectBulkStockProposal(target.row.proposal.id);
         emitToast(this, 'Rejected bulk stock proposal', 'info');
       }
-      await this.store.refreshAll();
+      await this.store.refresh('models', 'units', 'bulkStock', 'kits', 'enrichmentCount');
       await this.reload();
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Reject failed', 'error');
@@ -224,7 +224,7 @@ export class SmEnrichmentCreations extends LitElement {
         assetTag: d?.assetTag.trim() || null,
         homeLocationId: d?.homeLocationId || null,
       });
-      await this.store.refreshAll();
+      await this.store.refresh('models', 'units', 'bulkStock', 'kits', 'enrichmentCount');
       await this.reload();
       const tags = res.units.map((u) => u.assetTag).join(', ');
       emitToast(this, `Created ${res.units.length} unit(s): ${tags}`, 'success');
@@ -244,7 +244,7 @@ export class SmEnrichmentCreations extends LitElement {
         quantity: d?.quantity ?? row.proposal.quantity,
         locationId: d?.locationId || null,
       });
-      await this.store.refreshAll();
+      await this.store.refresh('models', 'units', 'bulkStock', 'kits', 'enrichmentCount');
       await this.reload();
       emitToast(this, `Updated bulk stock pool (qty ${res.bulkStock.quantity})`, 'success');
     } catch (err) {
@@ -258,7 +258,7 @@ export class SmEnrichmentCreations extends LitElement {
     this.busy = true;
     try {
       const res = await this.store.client.approveKitProposal(row.proposal.id);
-      await this.store.refreshAll();
+      await this.store.refresh('models', 'units', 'bulkStock', 'kits', 'enrichmentCount');
       await this.reload();
       emitToast(
         this,

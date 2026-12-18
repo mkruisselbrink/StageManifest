@@ -69,7 +69,7 @@ export class SmTaxonomyInterconnectModals extends LitElement {
           variant: 'success',
         });
       }
-      await this.store.refreshAll();
+      await this.store.refresh('signalTypes', 'connectorTypes');
       this.emit('sm-close-modals');
     } catch (err) {
       this.emit('sm-toast', {

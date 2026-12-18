@@ -143,7 +143,7 @@ export class SmAddModelModal extends LitElement {
         kind === 'manufacturer'
           ? (await this.store.client.createManufacturer({ name })).manufacturer
           : (await this.store.client.createLocation({ name })).location;
-      await this.store.refreshAll();
+      await this.store.refresh('models', 'categories', 'manufacturers');
       if (kind === 'manufacturer') this.draftManufacturerId = created.id;
       else this.initialLocationId = created.id;
       emitToast(this, `Created ${kind} "${created.name}"`, 'success');
@@ -259,7 +259,7 @@ export class SmAddModelModal extends LitElement {
         }
       }
 
-      await this.store.refreshAll();
+      await this.store.refresh('models', 'categories', 'manufacturers');
       emitToast(
         this,
         qty > 0
@@ -281,7 +281,7 @@ export class SmAddModelModal extends LitElement {
       }
     } catch (err) {
       if (createdModel) {
-        await this.store.refreshAll();
+        await this.store.refresh('models', 'categories', 'manufacturers');
         this.close();
         emitToast(
           this,

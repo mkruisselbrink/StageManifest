@@ -130,7 +130,7 @@ export class SmAddUnitModal extends LitElement {
   private async handleCreateLocation(name: string): Promise<void> {
     try {
       const res = await this.store.client.createLocation({ name });
-      await this.store.refreshAll();
+      await this.store.refresh('units', 'locations', 'suppliers');
       this.draftLocationId = res.location.id;
       emitToast(this, `Created location "${res.location.name}"`, 'success');
     } catch (err) {
@@ -141,7 +141,7 @@ export class SmAddUnitModal extends LitElement {
   private async handleCreateSupplier(name: string): Promise<void> {
     try {
       const res = await this.store.client.createSupplier({ name });
-      await this.store.refreshAll();
+      await this.store.refresh('units', 'locations', 'suppliers');
       this.draftSupplierId = res.supplier.id;
       emitToast(this, `Created supplier "${res.supplier.name}"`, 'success');
     } catch (err) {
@@ -185,7 +185,7 @@ export class SmAddUnitModal extends LitElement {
         rememberLastLocationId(this.draftLocationId);
       }
       this.close();
-      await this.store.refreshAll();
+      await this.store.refresh('units', 'locations', 'suppliers');
       this.dispatchEvent(new CustomEvent('sm-unit-created', { bubbles: true, composed: true }));
       emitToast(
         this,
@@ -196,7 +196,7 @@ export class SmAddUnitModal extends LitElement {
       );
     } catch (err) {
       if (createdTags.length > 0) {
-        await this.store.refreshAll();
+        await this.store.refresh('units', 'locations', 'suppliers');
         this.dispatchEvent(new CustomEvent('sm-unit-created', { bubbles: true, composed: true }));
       }
       emitToast(

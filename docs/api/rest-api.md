@@ -167,6 +167,7 @@ All read routes require `events:read` (`admin` or `crew`). Patch-authoring mutat
 
 | Method | Path                                                            | Description                                                                                                                                               |
 | ------ | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/enrichment/pending-count`                                 | Return lightweight pending proposal counts across model, unit, and creation queues (`admin`).                                                             |
 | `GET`  | `/api/enrichment/proposals`                                     | List AI enrichment proposals with live 3-way diffs and staged attachments (`admin`).                                                                      |
 | `POST` | `/api/models/:id/proposals`                                     | Submit an enrichment proposal for a model, superseding prior pending proposals.                                                                           |
 | `POST` | `/api/models/:id/proposal-attachments`                          | Stage a model attachment (manual, datasheet, photo, speaker JSON, or other) for review (`catalog:enrich`).                                                |

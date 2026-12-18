@@ -110,7 +110,7 @@ export class SmBulkView extends LitElement {
         containerUnitId: pool.containerUnitId,
         quantity: clean,
       });
-      await this.store.refreshAll();
+      await this.store.refresh('bulkStock');
     } catch (err) {
       if (inputEl) inputEl.value = String(pool.quantity);
       emitToast(this, err instanceof Error ? err.message : 'Update failed', 'error');
@@ -120,7 +120,7 @@ export class SmBulkView extends LitElement {
   private async handleDeletePool(pool: BulkStock): Promise<void> {
     try {
       await this.store.client.deleteBulkStock(pool.id);
-      await this.store.refreshAll();
+      await this.store.refresh('bulkStock');
       emitToast(this, 'Removed empty bulk stock pool', 'info');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Remove failed', 'error');
@@ -152,7 +152,7 @@ export class SmBulkView extends LitElement {
         quantity: this.transferQty,
       });
       this.transferSource = null;
-      await this.store.refreshAll();
+      await this.store.refresh('bulkStock');
       emitToast(this, 'Transferred stock', 'success');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Transfer failed', 'error');

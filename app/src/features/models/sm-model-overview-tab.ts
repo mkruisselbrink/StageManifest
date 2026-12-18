@@ -200,7 +200,7 @@ export class SmModelOverviewTab extends LitElement {
             @sm-create=${async (e: CustomEvent<{ name: string }>) => {
               try {
                 const res = await this.store.client.createManufacturer({ name: e.detail.name });
-                await this.store.refreshAll();
+                await this.store.refresh('manufacturers');
                 this.draftManufacturerId = res.manufacturer.id;
                 this.emit('sm-dirty');
                 this.emit('sm-toast', {

@@ -407,8 +407,10 @@ describe('@stagemanifest/state', () => {
   });
 
   it('tracks pendingEnrichmentCount for admins during refreshAll and via setPendingEnrichmentCount', async () => {
+    const requestedUrls: string[] = [];
     const fakeFetch: typeof fetch = async (input) => {
       const url = String(input);
+      requestedUrls.push(url);
       const json = (body: unknown) =>
         new Response(JSON.stringify(body), {
           status: 200,
@@ -424,11 +426,15 @@ describe('@stagemanifest/state', () => {
           companyName: null,
         });
       }
-      if (url.includes('/api/enrichment/proposals')) {
-        return json({ proposals: [{ proposal: { id: 'p1' } }, { proposal: { id: 'p2' } }] });
-      }
-      if (url.includes('/api/unit-enrichment-proposals')) {
-        return json({ proposals: [{ proposal: { id: 'up1' } }] });
+      if (url.endsWith('/api/enrichment/pending-count')) {
+        return json({
+          count: 3,
+          modelCount: 2,
+          unitCount: 1,
+          creationModelCount: 0,
+          creationUnitCount: 0,
+          creationBulkCount: 0,
+        });
       }
       if (url.endsWith('/api/categories')) return json({ categories: [] });
       if (url.endsWith('/api/manufacturers')) return json({ manufacturers: [] });
@@ -455,5 +461,9 @@ describe('@stagemanifest/state', () => {
     expect(store.getSnapshot().pendingEnrichmentCount).toBe(1);
     store.setPendingEnrichmentCount(-5);
     expect(store.getSnapshot().pendingEnrichmentCount).toBe(0);
+
+    requestedUrls.length = 0;
+    await store.refresh('kits');
+    expect(requestedUrls).toEqual(['/api/kits']);
   });
 });
