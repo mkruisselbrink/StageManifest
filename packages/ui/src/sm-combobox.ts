@@ -8,7 +8,7 @@
  */
 
 import { css } from 'lit';
-import { SbusComboboxBase, type ComboboxOption } from 'stagebus/ui';
+import { SbusComboboxBase, type ComboboxOption } from 'stagebus/ui/combobox';
 
 export type { ComboboxOption };
 

@@ -84,13 +84,8 @@ export class SmConnectorMultiPicker extends SmMultiComboboxBase<ConnectorTypeRec
 
   private suppressFocusOpen = false;
 
-  protected override get anchorSelector(): string {
-    return '.combo-input';
-  }
-
-  protected override get optionIdPrefix(): string {
-    return 'conn-opt-';
-  }
+  protected override anchorSelector = '.combo-input';
+  protected override optionIdPrefix = 'conn-opt-';
 
   protected override getGroupName(rec: ConnectorTypeRecord): string {
     return rec.family;
@@ -98,27 +93,28 @@ export class SmConnectorMultiPicker extends SmMultiComboboxBase<ConnectorTypeRec
 
   protected override getCandidates(): readonly ConnectorTypeRecord[] {
     const q = this.searchQuery.trim().toLowerCase();
-    return this.connectorTypes.filter((c) => {
-      if (c.id === this.excludeId || this.value.includes(c.id)) return false;
-      if (!q) return true;
-      return (
-        c.id.toLowerCase().includes(q) ||
-        c.label.toLowerCase().includes(q) ||
-        c.family.toLowerCase().includes(q)
-      );
-    });
+    return this.clusterByGroup(
+      this.connectorTypes.filter((c) => {
+        if (c.id === this.excludeId || this.value.includes(c.id)) return false;
+        if (!q) return true;
+        return (
+          c.id.toLowerCase().includes(q) ||
+          c.label.toLowerCase().includes(q) ||
+          c.family.toLowerCase().includes(q)
+        );
+      }),
+    );
   }
 
   private addId(id: string): void {
     if (!id || this.value.includes(id)) return;
-    this.emitValue([...this.value, id]);
     this.searchQuery = '';
     this.activeIndex = 0;
+    this.emitValue([...this.value, id]);
   }
 
   private removeId(id: string, chipIndex?: number): void {
     const next = this.value.filter((x) => x !== id);
-    this.value = next;
     this.emitValue(next);
     if (chipIndex !== undefined) {
       void this.updateComplete.then(() => {
@@ -135,12 +131,17 @@ export class SmConnectorMultiPicker extends SmMultiComboboxBase<ConnectorTypeRec
   }
 
   private readonly handleKeyDown = (e: KeyboardEvent): void => {
-    this.handleComboboxKeyDown(e, { onAdd: (id) => this.addId(id) });
+    this.handleComboboxKeyDown(e, {
+      onAdd: (activeIndex) => {
+        const target = this.getIndexedGroups().flat[activeIndex];
+        if (target) this.addId(target.id);
+      },
+    });
   };
 
   protected override render() {
     const byId = new Map(this.connectorTypes.map((c) => [c.id, c]));
-    const { flat: candidates, groups } = this.getGroupedCandidates();
+    const { flat: candidates, groups } = this.getIndexedGroups();
 
     const activeDescendant =
       this.open &&

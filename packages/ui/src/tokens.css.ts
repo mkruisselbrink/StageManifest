@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Single-source light + dark design tokens inheriting directly from `stagebus/ui`'s
+ * Single-source light + dark design tokens inheriting directly from `stagebus/ui/styles`'s
  * `SBUS_ROOT_TOKENS_CSS` (`--sbus-*`), with `--sm-*` aliased downstream so StageManifest
  * and all `stagebus` tools share one cohesive High-Contrast MKR Copper visual identity
  * across bright warehouse desktops and dim live-venue tablets.
  */
 
-import { SBUS_ROOT_TOKENS_CSS } from 'stagebus/ui';
+import { SBUS_ROOT_TOKENS_CSS } from 'stagebus/ui/styles';
 
 const SM_TOKEN_ALIASES = `
   --sbus-color-scheme: light dark;

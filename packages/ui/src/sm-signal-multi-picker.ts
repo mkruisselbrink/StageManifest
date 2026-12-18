@@ -36,13 +36,8 @@ export class SmSignalMultiPicker extends SmMultiComboboxBase<SignalTypeRecord> {
   public signalTypes: readonly SignalTypeRecord[] = DEFAULT_SIGNAL_TYPES;
   public allSignalTypes?: readonly SignalTypeRecord[];
 
-  protected override get anchorSelector(): string {
-    return '.token-box';
-  }
-
-  protected override get optionIdPrefix(): string {
-    return 'sig-opt-';
-  }
+  protected override anchorSelector = '.token-box';
+  protected override optionIdPrefix = 'sig-opt-';
 
   protected override getGroupName(rec: SignalTypeRecord): string {
     return rec.groupName;
@@ -50,45 +45,48 @@ export class SmSignalMultiPicker extends SmMultiComboboxBase<SignalTypeRecord> {
 
   protected override getCandidates(): readonly SignalTypeRecord[] {
     const q = this.searchQuery.trim().toLowerCase();
-    return this.signalTypes.filter((st) => {
-      if (this.value.includes(st.id)) return false;
-      if (!q) return true;
-      return (
-        st.label.toLowerCase().includes(q) ||
-        st.groupName.toLowerCase().includes(q) ||
-        st.id.toLowerCase().includes(q) ||
-        st.notes.toLowerCase().includes(q)
-      );
-    });
+    return this.clusterByGroup(
+      this.signalTypes.filter((st) => {
+        if (this.value.includes(st.id)) return false;
+        if (!q) return true;
+        return (
+          st.label.toLowerCase().includes(q) ||
+          st.groupName.toLowerCase().includes(q) ||
+          st.id.toLowerCase().includes(q) ||
+          st.notes.toLowerCase().includes(q)
+        );
+      }),
+    );
   }
 
   private addId(id: string): void {
     if (!id || this.value.includes(id)) return;
     const next = [...this.value, id];
-    this.value = next;
     this.searchQuery = '';
     this.activeIndex = 0;
     this.emitValue(next);
     const remaining = this.signalTypes.filter((st) => !next.includes(st.id));
     if (remaining.length === 0) {
       this.closeDropdown();
-    } else {
-      this.scheduleReposition();
     }
   }
 
   private removeId(id: string): void {
     const next = this.value.filter((x) => x !== id);
-    this.value = next;
     this.activeIndex = 0;
     this.emitValue(next);
-    this.scheduleReposition();
   }
 
   private readonly handleKeyDown = (e: KeyboardEvent): void => {
     this.handleComboboxKeyDown(e, {
-      onAdd: (id) => this.addId(id),
-      onBackspaceRemove: (id) => this.removeId(id),
+      onAdd: (activeIndex) => {
+        const target = this.getIndexedGroups().flat[activeIndex];
+        if (target) this.addId(target.id);
+      },
+      onBackspaceRemove: () => {
+        const last = this.value[this.value.length - 1];
+        if (last) this.removeId(last);
+      },
     });
   };
 
@@ -98,7 +96,7 @@ export class SmSignalMultiPicker extends SmMultiComboboxBase<SignalTypeRecord> {
     for (const st of lookupSource) labelById.set(st.id, st.label);
     for (const st of this.signalTypes) labelById.set(st.id, st.label);
 
-    const { flat: candidates, groups } = this.getGroupedCandidates();
+    const { flat: candidates, groups } = this.getIndexedGroups();
     const unselectedTotal = this.signalTypes.filter((st) => !this.value.includes(st.id)).length;
     const inputPlaceholder =
       this.value.length === 0

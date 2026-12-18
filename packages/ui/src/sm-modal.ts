@@ -8,12 +8,9 @@
  */
 
 import { css, html, LitElement } from 'lit';
-import {
-  getTopOpenModal,
-  type SbusModal,
-  type SbusModalClosedBy,
-  type SbusToastVariant,
-} from 'stagebus/ui';
+import 'stagebus/define/sbus-modal';
+import type { SbusToastVariant } from 'stagebus/ui/announce';
+import { getTopOpenModal, type SbusModal, type SbusModalClosedBy } from 'stagebus/ui/modal';
 
 export { getTopOpenModal };
 

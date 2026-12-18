@@ -9,7 +9,7 @@
 
 import type { AcousticProfileSummary } from '@stagemanifest/core';
 import { html, LitElement } from 'lit';
-import 'stagebus/audio-ui';
+import 'stagebus/define/sbus-speaker-acoustics-card';
 import { baseControlStyles } from './base-styles.css.js';
 
 /** Displays parsed `.wss-speaker.json` acoustic specs, FR plot, and H/V polar plots. */

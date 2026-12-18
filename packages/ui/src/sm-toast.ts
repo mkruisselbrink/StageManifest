@@ -7,7 +7,8 @@
  */
 
 import { html, LitElement } from 'lit';
-import 'stagebus/ui';
+import 'stagebus/define/sbus-toast';
+import type { SbusToastVariant } from 'stagebus/ui/announce';
 
 /** Toast notification element (`<sm-toast>`). */
 export class SmToast extends LitElement {
@@ -19,7 +20,7 @@ export class SmToast extends LitElement {
   };
 
   public message = '';
-  public variant: 'info' | 'success' | 'error' = 'info';
+  public variant: SbusToastVariant = 'info';
   public seq = 0;
   public durationMs = 0;
 

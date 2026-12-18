@@ -7,7 +7,7 @@
  */
 
 import { css, html, LitElement } from 'lit';
-import { handleTablistKeydown } from 'stagebus/ui';
+import { handleTablistKeydown } from 'stagebus/ui/keyboard';
 import { baseControlStyles } from './base-styles.css.js';
 
 /** Tab item descriptor for `<sm-tabs>`. */
