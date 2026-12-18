@@ -3,6 +3,7 @@
 
 /** Public entrypoint for `@stagemanifest/state`. */
 
+export { ApiTransport } from './api/transport.js';
 export {
   ApiError,
   StageManifestClient,

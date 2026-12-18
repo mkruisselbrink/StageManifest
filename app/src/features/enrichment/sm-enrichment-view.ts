@@ -10,6 +10,7 @@
 import { ApiError, type AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
+import { StoreSubscriptionController } from 'stagebus/ui';
 import { buildEnrichmentLabelMaps } from './enrichment-formatters.js';
 import './sm-enrichment-creations.js';
 import { renderEnrichmentConfirmDialogs } from './enrichment-confirm-dialogs.js';
@@ -74,18 +75,18 @@ export class SmEnrichmentView extends LitElement {
     readonly attachments: ReadonlySet<string>;
   } | null = null;
 
-  private unsubStore: (() => void) | null = null;
+  private readonly storeSub = new StoreSubscriptionController(this, null);
 
   public override connectedCallback(): void {
     super.connectedCallback();
-    this.unsubStore = this.store?.subscribe(() => this.requestUpdate()) ?? null;
+    this.storeSub.setSource(this.store ?? null);
     void this.load();
   }
 
-  public override disconnectedCallback(): void {
-    this.unsubStore?.();
-    this.unsubStore = null;
-    super.disconnectedCallback();
+  protected override willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has('store')) {
+      this.storeSub.setSource(this.store ?? null);
+    }
   }
 
   private async load(): Promise<void> {

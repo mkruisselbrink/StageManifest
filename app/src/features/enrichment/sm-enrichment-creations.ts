@@ -10,6 +10,7 @@
 import type { AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement, type TemplateResult } from 'lit';
+import { StoreSubscriptionController } from 'stagebus/ui';
 import { buildEnrichmentUnitLabels } from './enrichment-formatters.js';
 import {
   renderModelCreationCard,
@@ -66,18 +67,18 @@ export class SmEnrichmentCreations extends LitElement {
   private confirmReject: ConfirmRejectTarget | null = null;
   private busy = false;
 
-  private unsubStore: (() => void) | null = null;
+  private readonly storeSub = new StoreSubscriptionController(this, null);
 
   public override connectedCallback(): void {
     super.connectedCallback();
-    this.unsubStore = this.store?.subscribe(() => this.requestUpdate()) ?? null;
+    this.storeSub.setSource(this.store ?? null);
     void this.reload();
   }
 
-  public override disconnectedCallback(): void {
-    this.unsubStore?.();
-    this.unsubStore = null;
-    super.disconnectedCallback();
+  protected override willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has('store')) {
+      this.storeSub.setSource(this.store ?? null);
+    }
   }
 
   /** Reloads pending creation proposals from `/api/creation-proposals` and notifies parent of total count. */
