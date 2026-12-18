@@ -16,6 +16,67 @@ export interface HiddenBaseItemSummary {
   readonly kindLabel: string;
 }
 
+/** Renders the "Add to Stage" quick-add palette buttons in the Stage Plot inspector. */
+export function renderAddToStageSection(props: {
+  readonly canEdit: boolean;
+  readonly showAutoRoute: boolean;
+  readonly onAddNode: (kind: 'station' | 'speaker' | 'power_distro', label: string) => void;
+  readonly onAddDrop: () => void;
+  readonly onAutoRoute: () => void;
+}): TemplateResult {
+  return html`
+    <div class="inspector-section">
+      <h3>Add to Stage</h3>
+      <div style="display:flex;flex-wrap:wrap;gap:0.35rem">
+        <button
+          type="button"
+          class="btn btn-sm"
+          ?disabled=${!props.canEdit}
+          @click=${() => props.onAddNode('station', 'Stage Station')}
+        >
+          + Station / Riser
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm"
+          ?disabled=${!props.canEdit}
+          @click=${() => props.onAddNode('speaker', 'Speaker')}
+        >
+          + Speaker
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm"
+          ?disabled=${!props.canEdit}
+          @click=${() => props.onAddNode('power_distro', 'Power Strip')}
+        >
+          + Power Strip / PDU
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm"
+          ?disabled=${!props.canEdit}
+          @click=${() => props.onAddDrop()}
+        >
+          ⚡ Venue Power Drop
+        </button>
+        ${
+          props.canEdit && props.showAutoRoute
+            ? html`<button
+                type="button"
+                class="btn btn-sm"
+                title="Auto-create signal runs for placed Patch List sources &amp; subsnakes"
+                @click=${() => props.onAutoRoute()}
+              >
+                Auto-Route Signal
+              </button>`
+            : ''
+        }
+      </div>
+    </div>
+  `;
+}
+
 /** Renders the collapsible Stage & Floorplan Settings panel inside the Stage Plot inspector. */
 export function renderStageSettingsPanel(props: {
   readonly plot: EventStagePlot;

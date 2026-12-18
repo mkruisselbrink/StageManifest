@@ -3,8 +3,20 @@
 
 /** Pure Lit render helper for the Stage Plot workspace toolbar (act switcher, units, zoom, layers, actions). */
 
-import type { EventAct, StagePlotDisplayUnit } from '@stagemanifest/core';
+import type {
+  EventAct,
+  StagePlotCableLabelMode,
+  StagePlotDisplayUnit,
+  StagePlotViewMode,
+} from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
+
+const VIEW_MODES: readonly { readonly id: StagePlotViewMode; readonly label: string }[] = [
+  { id: 'combined', label: 'All' },
+  { id: 'stage_setup', label: 'Stage & Mics' },
+  { id: 'signal_backbone', label: 'Signal Backbone' },
+  { id: 'power_only', label: 'AC Power' },
+];
 
 /** Renders the top toolbar of `<sm-event-stage-plot-tab>`. */
 export function renderStagePlotToolbar(p: {
@@ -12,9 +24,8 @@ export function renderStagePlotToolbar(p: {
   readonly activeAct: EventAct;
   readonly displayUnit: StagePlotDisplayUnit;
   readonly zoom: number;
-  readonly showStage: boolean;
-  readonly showSignal: boolean;
-  readonly showPower: boolean;
+  readonly viewMode: StagePlotViewMode;
+  readonly cableLabelMode: StagePlotCableLabelMode;
   readonly showBase: boolean;
   readonly hasBasePlot: boolean;
   readonly canEdit: boolean;
@@ -30,7 +41,9 @@ export function renderStagePlotToolbar(p: {
   readonly onSelectAct: (actId: string) => void;
   readonly onToggleUnit: () => void;
   readonly onZoomChange: (zoom: number) => void;
-  readonly onToggleLayer: (layer: 'stage' | 'signal' | 'power' | 'base', checked: boolean) => void;
+  readonly onViewModeChange: (mode: StagePlotViewMode) => void;
+  readonly onCableLabelModeChange: (mode: StagePlotCableLabelMode) => void;
+  readonly onToggleBase: (checked: boolean) => void;
   readonly onUploadUnderlay: (e: Event) => void;
   readonly onToggleCalibrate: () => void;
   readonly onImportWss: () => void;
@@ -96,42 +109,44 @@ export function renderStagePlotToolbar(p: {
         </button>
       </div>
 
-      <div class="toolbar-group">
-        <label class="layer-pill">
-          <input
-            type="checkbox"
-            .checked=${p.showStage}
-            @change=${(e: Event) =>
-              p.onToggleLayer('stage', (e.target as HTMLInputElement).checked)}
-          />
-          Stage
-        </label>
-        <label class="layer-pill">
-          <input
-            type="checkbox"
-            .checked=${p.showSignal}
-            @change=${(e: Event) =>
-              p.onToggleLayer('signal', (e.target as HTMLInputElement).checked)}
-          />
-          Signal
-        </label>
-        <label class="layer-pill">
-          <input
-            type="checkbox"
-            .checked=${p.showPower}
-            @change=${(e: Event) =>
-              p.onToggleLayer('power', (e.target as HTMLInputElement).checked)}
-          />
-          AC Power
-        </label>
+      <div class="toolbar-group" role="group" aria-label="Stage plot view mode">
+        ${VIEW_MODES.map(
+          (m) =>
+            html`<button
+              type="button"
+              class="btn btn-sm ${p.viewMode === m.id ? 'btn-primary' : ''}"
+              aria-pressed=${p.viewMode === m.id ? 'true' : 'false'}
+              @click=${() => p.onViewModeChange(m.id)}
+            >
+              ${m.label}
+            </button>`,
+        )}
+        <select
+          class="select"
+          aria-label="Cable label style"
+          style="width:auto;padding:0.2rem 1.65rem 0.2rem 0.45rem;font-size:0.78rem;height:28px"
+          .value=${p.cableLabelMode}
+          @change=${(e: Event) =>
+            p.onCableLabelModeChange(
+              (e.target as HTMLSelectElement).value as StagePlotCableLabelMode,
+            )}
+        >
+          <option value="compact" ?selected=${p.cableLabelMode === 'compact'}>
+            Labels: Compact
+          </option>
+          <option value="full" ?selected=${p.cableLabelMode === 'full'}>Labels: Full</option>
+          <option value="selected" ?selected=${p.cableLabelMode === 'selected'}>
+            Labels: Selected
+          </option>
+          <option value="off" ?selected=${p.cableLabelMode === 'off'}>Labels: Off</option>
+        </select>
         ${
           p.hasBasePlot
             ? html`<label class="layer-pill">
                 <input
                   type="checkbox"
                   .checked=${p.showBase}
-                  @change=${(e: Event) =>
-                    p.onToggleLayer('base', (e.target as HTMLInputElement).checked)}
+                  @change=${(e: Event) => p.onToggleBase((e.target as HTMLInputElement).checked)}
                 />
                 Festival Base
               </label>`

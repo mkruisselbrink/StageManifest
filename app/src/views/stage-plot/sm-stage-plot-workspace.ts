@@ -18,9 +18,11 @@ import type {
   SignalTypeRecord,
   StageCableRun,
   StageCableRunStartEndpoint,
+  StagePlotCableLabelMode,
   StagePlotCableRunVerification,
   StagePlotNode,
   StagePlotNodeKind,
+  StagePlotViewMode,
   StagePointFt,
   StagePowerDrop,
   StandTypeRecord,
@@ -247,6 +249,8 @@ export interface StagePlotWorkspaceProps {
   readonly showSignal: boolean;
   readonly showPower: boolean;
   readonly showBase: boolean;
+  readonly viewMode: StagePlotViewMode;
+  readonly cableLabelMode: StagePlotCableLabelMode;
   readonly showUnderlay: boolean;
   readonly snapToGrid: boolean;
   readonly zoom: number;
@@ -323,6 +327,9 @@ export function renderStagePlotWorkspace(p: StagePlotWorkspaceProps): TemplateRe
         ?showSignal=${p.showSignal}
         ?showPower=${p.showPower}
         ?showBase=${p.showBase}
+        .viewMode=${p.viewMode}
+        .cableLabelMode=${p.cableLabelMode}
+        .mixerDeviceIds=${new Set(p.patchDevices.filter((d) => d.role === 'mixer').map((d) => d.id))}
         ?showUnderlay=${p.showUnderlay}
         ?snapToGrid=${p.snapToGrid}
         .zoom=${p.zoom}

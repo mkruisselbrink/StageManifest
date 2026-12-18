@@ -200,4 +200,103 @@ describe('stage-plot REST routes & bi-directional Patch List sync', () => {
     expect(offlineRes.status).toBe(200);
     expect(offlineRes.json<{ stagePlots: unknown[] }>().stagePlots).toHaveLength(1);
   });
+
+  it('does not overwrite device trunkLengthFt when saving a built_in cordOwner run', async () => {
+    const { handle, adminHeaders } = await getCtx();
+
+    const evRes = await dispatch(handle, 'POST', '/api/events', {
+      headers: adminHeaders,
+      json: {
+        name: 'Cat Box Built-In Test',
+        startAt: '2026-10-02T18:00:00.000Z',
+        endAt: '2026-10-02T23:00:00.000Z',
+      },
+    });
+    const eventId = evRes.json<{ event: { id: string } }>().event.id;
+    const actRes = await dispatch(handle, 'POST', `/api/events/${eventId}/acts`, {
+      headers: adminHeaders,
+      json: { name: 'Main Set', actKind: 'act' },
+    });
+    const actId = actRes.json<{ act: { id: string } }>().act.id;
+
+    const catId = (
+      await dispatch(handle, 'POST', '/api/categories', {
+        headers: adminHeaders,
+        json: { name: 'Snakes', specSchemaKey: 'cable' },
+      })
+    ).json<{ category: { id: string } }>().category.id;
+
+    const modelRes = await dispatch(handle, 'POST', '/api/models', {
+      headers: adminHeaders,
+      json: {
+        categoryId: catId,
+        manufacturer: 'SoundTools',
+        name: 'CAT Tails',
+        trackingMode: 'serialized',
+      },
+    });
+    expect(modelRes.status).toBe(201);
+    const modelId = modelRes.json<{ model: { id: string } }>().model.id;
+
+    const devRes = await dispatch(handle, 'POST', `/api/events/${eventId}/patch-devices`, {
+      headers: adminHeaders,
+      json: { label: 'CAT Tails 1', role: 'subsnake', modelId, trunkLengthFt: 3 },
+    });
+    expect(devRes.status).toBe(201);
+    const deviceId = devRes.json<{ device: { id: string } }>().device.id;
+
+    const putRes = await dispatch(
+      handle,
+      'PUT',
+      `/api/events/${eventId}/acts/${actId}/stage-plot`,
+      {
+        headers: adminHeaders,
+        json: {
+          widthFt: 30,
+          depthFt: 20,
+          fohDepthFt: 20,
+          displayUnit: 'ft',
+          gridSizeFt: 2,
+          nodes: [
+            {
+              id: 'n-box',
+              kind: 'device',
+              label: 'CAT Box',
+              xFt: 10,
+              yFt: 8,
+              patchDeviceId: deviceId,
+            },
+            { id: 'n-mix', kind: 'device', label: 'Mixer', xFt: 15, yFt: 34 },
+          ],
+          powerDrops: [],
+          cableRuns: [
+            {
+              id: 'run-built-in',
+              kind: 'signal',
+              label: 'Built-in Fanout',
+              fromEndpoint: { kind: 'node', id: 'n-box' },
+              toEndpoint: { kind: 'node', id: 'n-mix' },
+              waypoints: [],
+              verticalExtraFt: 0,
+              slackPercent: 10,
+              slackFt: 2,
+              signalType: 'audio-analog-mic-line',
+              linkedDeviceId: deviceId,
+              cordOwner: 'built_in',
+            },
+          ],
+        },
+      },
+    );
+    expect(putRes.status).toBe(200);
+
+    const sheetRes = await dispatch(handle, 'GET', `/api/events/${eventId}/patch-sheet`, {
+      headers: adminHeaders,
+    });
+    expect(sheetRes.status).toBe(200);
+    const dev = sheetRes
+      .json<{ devices: { id: string; trunkLengthFt: number | null }[] }>()
+      .devices.find((d) => d.id === deviceId);
+    expect(dev?.trunkLengthFt).toBe(3);
+  });
 });

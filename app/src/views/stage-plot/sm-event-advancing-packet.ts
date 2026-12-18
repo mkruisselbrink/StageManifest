@@ -9,6 +9,7 @@
 
 import {
   DEFAULT_CONNECTOR_TYPES,
+  filterStagePlotForMode,
   renderStagePlotSvg,
   type EventPatchSheetPayload,
   type ItemModel,
@@ -183,6 +184,19 @@ export class SmEventAdvancingPacket extends LitElement {
     );
     const footerBrand = this.state?.companyName?.trim() || 'StageManifest';
     const splitPlots = this.includeStagePlot && this.includeBackbonePlot;
+    const mixerDeviceIds = new Set(
+      (this.patchSheet?.devices ?? []).filter((d) => d.role === 'mixer').map((d) => d.id),
+    );
+    const runVerById = new Map(runs.map((r) => [r.runId, r]));
+    const nodesById = new Map((targetPlot?.nodes ?? []).map((n) => [n.id, n]));
+    const signalBackbone = targetPlot
+      ? filterStagePlotForMode(targetPlot, 'signal_backbone')
+      : null;
+    const hasPowerPlot = Boolean(
+      targetPlot &&
+      (targetPlot.powerDrops.length > 0 || targetPlot.cableRuns.some((r) => r.kind === 'power')),
+    );
+
     const renderHeader = (title: string) => html`
       <div class="packet-header">
         <h1>${this.event!.name} — ${title}${targetPlot ? ` (${targetPlot.actName})` : ''}</h1>
@@ -192,6 +206,45 @@ export class SmEventAdvancingPacket extends LitElement {
         </div>
       </div>
     `;
+
+    const renderSignalBackboneTable = () => {
+      if (!signalBackbone || signalBackbone.visibleRuns.length === 0) return '';
+      return html`
+        <h2>Signal Backbone Runs</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>From</th>
+              <th>To</th>
+              <th>Signal</th>
+              <th>Length</th>
+              <th>Matched Cable</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${signalBackbone.visibleRuns.map((run) => {
+              const fromLabel =
+                run.fromEndpoint.kind === 'node'
+                  ? (nodesById.get(run.fromEndpoint.id)?.label ?? run.label)
+                  : run.label;
+              const toLabel = nodesById.get(run.toEndpoint.id)?.label ?? '—';
+              const ver = runVerById.get(run.id);
+              return html`
+                <tr>
+                  <td><strong>${fromLabel}</strong></td>
+                  <td>${toLabel}</td>
+                  <td>
+                    ${run.signalType === 'audio-analog-cat' ? 'Cat6 (Analog)' : run.signalType}
+                  </td>
+                  <td>${ver ? `${ver.length.roundedUpFt} ft` : '—'}</td>
+                  <td>${ver?.matchResult?.matchedModelName ?? '—'}</td>
+                </tr>
+              `;
+            })}
+          </tbody>
+        </table>
+      `;
+    };
 
     const renderPowerTable = () => html`
       <h2>AC Power Circuit Schedule</h2>
@@ -260,6 +313,8 @@ export class SmEventAdvancingPacket extends LitElement {
                   ${unsafeHTML(
                     renderStagePlotSvg(targetPlot, {
                       plotMode: splitPlots ? 'stage_setup' : 'combined',
+                      cableLabelMode: 'compact',
+                      mixerDeviceIds,
                       runVerifications: runs,
                       circuits,
                     }),
@@ -275,39 +330,59 @@ export class SmEventAdvancingPacket extends LitElement {
           : ''
       }
       ${
-        (this.includeBackbonePlot && targetPlot) ||
-        (!this.includeStagePlot && this.includePowerSchedule && circuits.length > 0)
-          ? (() => {
-              const title =
-                this.includeBackbonePlot && targetPlot
-                  ? 'Power & Signal Backbone'
-                  : 'AC Power Circuit Schedule';
-              return html`
-                <section class="packet-page">
-                  ${renderHeader(title)}
-                  ${
-                    this.includeBackbonePlot && targetPlot
-                      ? html`
-                          <div class="svg-frame">
-                            ${unsafeHTML(
-                              renderStagePlotSvg(targetPlot, {
-                                plotMode: 'power_backbone',
-                                runVerifications: runs,
-                                circuits,
-                              }),
-                            )}
-                          </div>
-                        `
-                      : ''
-                  }
-                  ${this.includePowerSchedule && circuits.length > 0 ? renderPowerTable() : ''}
-                  <div class="footer-bar">
-                    <span>${footerBrand} · ${title}</span>
-                    <span>${this.event.name}</span>
-                  </div>
-                </section>
-              `;
-            })()
+        this.includeBackbonePlot && targetPlot
+          ? html`
+              <section class="packet-page">
+                ${renderHeader('Signal Backbone')}
+                <div class="svg-frame">
+                  ${unsafeHTML(
+                    renderStagePlotSvg(targetPlot, {
+                      plotMode: 'signal_backbone',
+                      cableLabelMode: 'compact',
+                      mixerDeviceIds,
+                      runVerifications: runs,
+                      circuits,
+                    }),
+                  )}
+                </div>
+                ${renderSignalBackboneTable()}
+                <div class="footer-bar">
+                  <span>${footerBrand} · Signal Backbone</span>
+                  <span>${this.event.name}</span>
+                </div>
+              </section>
+            `
+          : ''
+      }
+      ${
+        this.includePowerSchedule && (hasPowerPlot || circuits.length > 0)
+          ? html`
+              <section class="packet-page">
+                ${renderHeader(hasPowerPlot ? 'AC Power Plot & Circuit Schedule' : 'AC Power Circuit Schedule')}
+                ${
+                  hasPowerPlot && targetPlot
+                    ? html`
+                        <div class="svg-frame">
+                          ${unsafeHTML(
+                            renderStagePlotSvg(targetPlot, {
+                              plotMode: 'power_only',
+                              cableLabelMode: 'compact',
+                              mixerDeviceIds,
+                              runVerifications: runs,
+                              circuits,
+                            }),
+                          )}
+                        </div>
+                      `
+                    : ''
+                }
+                ${circuits.length > 0 ? renderPowerTable() : ''}
+                <div class="footer-bar">
+                  <span>${footerBrand} · AC Power</span>
+                  <span>${this.event.name}</span>
+                </div>
+              </section>
+            `
           : ''
       }
       ${

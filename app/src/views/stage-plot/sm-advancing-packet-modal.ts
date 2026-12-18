@@ -85,7 +85,7 @@ export class SmAdvancingPacketModal extends LitElement {
               @change=${(e: Event) =>
                 (this.includeBackbonePlot = (e.target as HTMLInputElement).checked)}
             />
-            Power &amp; Signal Backbone Plot (vector SVG)
+            Signal Backbone Plot (vector SVG)
           </label>
           <label style="display:flex;align-items:center;gap:0.45rem;font-size:0.9rem">
             <input
@@ -93,7 +93,7 @@ export class SmAdvancingPacketModal extends LitElement {
               .checked=${this.includePower}
               @change=${(e: Event) => (this.includePower = (e.target as HTMLInputElement).checked)}
             />
-            AC Power Circuit Schedule
+            AC Power Plot &amp; Circuit Schedule
           </label>
           <label style="display:flex;align-items:center;gap:0.45rem;font-size:0.9rem">
             <input

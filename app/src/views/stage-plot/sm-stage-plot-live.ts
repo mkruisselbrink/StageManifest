@@ -25,6 +25,8 @@ import {
   type EventStagePlotVerification,
   type InventoryCableSupply,
   type ItemModel,
+  type StagePlotCableLabelMode,
+  type StagePlotViewMode,
 } from '@stagemanifest/core';
 import type { AppStateStore, EventStagePlotsResponse } from '@stagemanifest/state';
 import { downloadTextFile } from 'stagebus/utils';
@@ -241,17 +243,17 @@ export async function syncMissingPowerToPackList(
 export function downloadStagePlotSvg(
   eff: EffectiveStagePlot,
   opts: {
-    readonly showStage: boolean;
-    readonly showSignal: boolean;
-    readonly showPower: boolean;
+    readonly plotMode: StagePlotViewMode;
+    readonly cableLabelMode: StagePlotCableLabelMode;
+    readonly mixerDeviceIds?: ReadonlySet<string>;
     readonly runVerifications: EventStagePlotVerification['runs'];
     readonly circuits: EventStagePlotVerification['circuits'];
   },
 ): void {
   const svgText = renderStagePlotSvg(eff, {
-    showStageNodes: opts.showStage,
-    showSignalRuns: opts.showSignal,
-    showPowerRuns: opts.showPower,
+    plotMode: opts.plotMode,
+    cableLabelMode: opts.cableLabelMode,
+    mixerDeviceIds: opts.mixerDeviceIds,
     runVerifications: opts.runVerifications,
     circuits: opts.circuits,
   });
@@ -355,5 +357,55 @@ export async function pickAndUploadUnderlay(
   } catch (err) {
     emitToast(err instanceof Error ? err.message : 'Underlay upload failed', 'error');
     return null;
+  }
+}
+
+/** Imports WSS speaker positions into an act Stage Plot with toast feedback. */
+export async function importWssSpeakersWithToast(
+  store: AppStateStore,
+  eventId: string,
+  actId: string,
+  emitToast: (msg: string, variant: 'info' | 'success' | 'error') => void,
+) {
+  try {
+    const res = await store.client.importWssToStagePlot(eventId, actId);
+    emitToast(`Imported ${res.importedCount} speaker positions from WSS`, 'success');
+    return res;
+  } catch (err) {
+    emitToast(err instanceof Error ? err.message : 'WSS speaker import failed', 'error');
+    return null;
+  }
+}
+
+/** Creates a default "Main Set" act for an event with toast feedback on error. */
+export async function createDefaultActWithToast(
+  store: AppStateStore,
+  eventId: string,
+  emitToast: (msg: string, variant: 'info' | 'success' | 'error') => void,
+): Promise<boolean> {
+  try {
+    await store.client.createEventAct(eventId, { name: 'Main Set', actKind: 'act' });
+    return true;
+  } catch (err) {
+    emitToast(err instanceof Error ? err.message : 'Failed to create act', 'error');
+    return false;
+  }
+}
+
+/** Syncs missing AC power items to the event Pack List with toast feedback. */
+export async function syncMissingPowerWithToast(
+  store: AppStateStore,
+  eventId: string,
+  missing: readonly MissingPowerPackItem[],
+  emitToast: (msg: string, variant: 'info' | 'success' | 'error') => void,
+): Promise<boolean> {
+  try {
+    await syncMissingPowerToPackList(store, eventId, missing);
+    const n = missing.length;
+    emitToast(`Synced ${n} power item${n === 1 ? '' : 's'} to Pack List`, 'success');
+    return true;
+  } catch (err) {
+    emitToast(err instanceof Error ? err.message : 'Power sync failed', 'error');
+    return false;
   }
 }

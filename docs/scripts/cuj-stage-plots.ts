@@ -559,7 +559,7 @@ export async function runStagePlotJourneys(c: CujRunnerContext): Promise<void> {
   // Click a signal run to verify the 3D verticality length breakdown & human-readable match in the inspector
   await spTab
     .locator('sm-stage-plot-canvas')
-    .getByText(/2× Mains L\/R XLR/)
+    .getByText(/2× XLR · \d+ft/)
     .click();
   await expect(spTab.locator('sm-stage-plot-inspector').getByText(/Total: \d+ ft/)).toBeVisible();
   await expect(spTab.locator('sm-stage-plot-inspector').getByLabel('Bundle Qty')).toHaveValue('2');
@@ -572,7 +572,7 @@ export async function runStagePlotJourneys(c: CujRunnerContext): Promise<void> {
   // Click a Venue Power Drop to verify the Power Drop inspector (voltage, breaker, NEMA receptacles)
   await spTab
     .locator('sm-stage-plot-canvas')
-    .getByText(/SR 20A/)
+    .getByRole('button', { name: /SR 20A/ })
     .click();
   await expect(
     spTab.locator('sm-stage-plot-inspector').getByText('Venue Power Drop'),
@@ -613,11 +613,18 @@ export async function runStagePlotJourneys(c: CujRunnerContext): Promise<void> {
     await actSelect.selectOption(baseActOpt.value);
   }
 
+  // Verify View Mode switching in the Stage Plot toolbar (Stage & Mics, Signal Backbone, AC Power, All)
+  await spTab.getByRole('button', { name: 'Stage & Mics', exact: true }).click();
+  await spTab.getByRole('button', { name: 'Signal Backbone', exact: true }).click();
+  await spTab.getByRole('button', { name: 'AC Power', exact: true }).click();
+  await spTab.getByRole('button', { name: 'All', exact: true }).click();
+
   // Open Advancing Packet print modal, verify split plots, capture modal & US Letter Portrait print preview
   await page.getByRole('button', { name: 'Advancing Packet', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Print Advancing Packet' })).toBeVisible();
   await expect(page.getByText('Stage & Mic Setup Plot (vector SVG)')).toBeVisible();
-  await expect(page.getByText('Power & Signal Backbone Plot (vector SVG)')).toBeVisible();
+  await expect(page.getByText('Signal Backbone Plot (vector SVG)')).toBeVisible();
+  await expect(page.getByText('AC Power Plot & Circuit Schedule', { exact: true })).toBeVisible();
   await snap('cuj14-advancing-modal');
   await page.evaluate(() => {
     window.print = () => {};
@@ -627,8 +634,13 @@ export async function runStagePlotJourneys(c: CujRunnerContext): Promise<void> {
   await page.emulateMedia({ media: 'print' });
   const advPacket = page.locator('sm-event-advancing-packet[active]');
   await expect(advPacket).toBeVisible();
-  await expect(advPacket.getByRole('heading', { name: /Stage & Mic Setup Plot/ })).toBeVisible();
-  await expect(advPacket.getByRole('heading', { name: /Power & Signal Backbone/ })).toBeVisible();
+  await expect(
+    advPacket.getByRole('heading', { level: 1, name: /Stage & Mic Setup Plot/ }),
+  ).toBeVisible();
+  await expect(advPacket.getByRole('heading', { level: 1, name: /Signal Backbone/ })).toBeVisible();
+  await expect(
+    advPacket.getByRole('heading', { level: 1, name: /AC Power Plot & Circuit Schedule/ }),
+  ).toBeVisible();
   await snapFull('cuj14-advancing-print');
   await page.emulateMedia({ media: 'screen' });
   await page.setViewportSize({ width: 1440, height: 900 });

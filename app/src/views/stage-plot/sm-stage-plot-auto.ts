@@ -172,27 +172,21 @@ export function placeAllUnplacedPatchItems(
   const mixerXFt = Math.round(next.widthFt / 2);
   const mixerYFt = next.depthFt + Math.min(10, Math.max(4, next.fohDepthFt - 4));
   let stageDevIdx = 0;
-  let fohTailsIdx = 0;
 
   for (const dev of devices.filter((d) => !placedDevIds.has(d.id))) {
-    const res = placePatchDeviceNode(next, dev);
     const caps = getDeviceChannelCapabilities(dev, modelsById?.get(dev.modelId));
     const up = dev.upstreamDeviceId ? devicesById.get(dev.upstreamDeviceId) : undefined;
-    const isFohTails = dev.role === 'subsnake' && caps.hasFixedBuiltInTrunk && up?.role === 'mixer';
-    const xFt =
-      dev.role === 'mixer'
-        ? mixerXFt
-        : isFohTails
-          ? Math.max(
-              2,
-              Math.min(
-                next.widthFt - 2,
-                mixerXFt +
-                  (fohTailsIdx % 2 === 0 ? -1 : 1) * (4.5 + Math.floor(fohTailsIdx++ / 2) * 3.5),
-              ),
-            )
-          : Math.min(next.widthFt - 3, 4 + stageDevIdx++ * 6);
-    const yFt = dev.role === 'mixer' || isFohTails ? mixerYFt : 6;
+    // Always collapse console-end built-in fanout tails (e.g. CAT Tails plugged into a mixer)
+    if (
+      dev.role === 'subsnake' &&
+      caps.hasFixedBuiltInTrunk &&
+      (up?.role === 'mixer' || up?.role === 'stagebox')
+    ) {
+      continue;
+    }
+    const res = placePatchDeviceNode(next, dev);
+    const xFt = dev.role === 'mixer' ? mixerXFt : Math.min(next.widthFt - 3, 4 + stageDevIdx++ * 6);
+    const yFt = dev.role === 'mixer' ? mixerYFt : 6;
     next = {
       ...res.plot,
       nodes: {
@@ -324,27 +318,49 @@ export function autoRoutePatchSignalRuns(
     });
   }
 
+  const devicesById = new Map(devices.map((d) => [d.id, d]));
+  const resolvePlacedUpstreamNode = (startDevId: string): StagePlotNode | undefined => {
+    const visited = new Set<string>();
+    let curId: string | null = startDevId;
+    while (curId && !visited.has(curId)) {
+      visited.add(curId);
+      const placed = nodeByDeviceId.get(curId);
+      if (placed) return placed;
+      const curDev = devicesById.get(curId);
+      if (!curDev?.upstreamDeviceId) return undefined;
+      const curCaps = getDeviceChannelCapabilities(curDev, modelsById?.get(curDev.modelId));
+      if (!curCaps.hasFixedBuiltInTrunk) return undefined;
+      curId = curDev.upstreamDeviceId;
+    }
+    return undefined;
+  };
+
   for (const dev of devices) {
     if (!dev.upstreamDeviceId) continue;
     const srcNode = nodeByDeviceId.get(dev.id);
-    const dstNode = nodeByDeviceId.get(dev.upstreamDeviceId);
+    const dstNode = resolvePlacedUpstreamNode(dev.upstreamDeviceId);
     if (!srcNode || !dstNode || srcNode.id === dstNode.id) continue;
     const key = `${srcNode.id}->${dstNode.id}`;
     if (existingPairs.has(key)) continue;
     existingPairs.add(key);
     const caps = getDeviceChannelCapabilities(dev, modelsById?.get(dev.modelId));
     const isBuiltInFanout = caps.hasFixedBuiltInTrunk;
+    const sig = caps.upstreamTrunkSignal ?? 'audio-analog-mic-line';
     newRuns.push({
       id: createId(),
       kind: 'signal',
-      label: isBuiltInFanout ? `${dev.label} Fanout` : `${dev.label} Trunk`,
+      label: isBuiltInFanout
+        ? `${dev.label} Fanout`
+        : sig === 'audio-analog-cat'
+          ? `${dev.label} Cat6`
+          : `${dev.label} Trunk`,
       fromEndpoint: { kind: 'node', id: srcNode.id },
       toEndpoint: { kind: 'node', id: dstNode.id },
       waypoints: [],
       verticalExtraFt: 0,
       slackPercent: isBuiltInFanout ? 0 : 10,
       slackFt: isBuiltInFanout ? 0 : 5,
-      signalType: caps.upstreamTrunkSignal ?? 'audio-analog-mic-line',
+      signalType: sig,
       cableModelId: null,
       linkedInputPatchId: null,
       linkedOutputPatchId: null,

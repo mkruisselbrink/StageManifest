@@ -4,14 +4,15 @@
 /** Helper color & human-readable label utilities for `<sm-stage-plot-canvas>`. */
 
 import {
+  isCompactStagePlotNode,
   resolveEndpointPosition,
   type EffectiveStagePlot,
+  type PlacedNodeLabel,
   type PowerCircuitSummary,
   type StagePlotNode,
   type StagePlotNodeKind,
   type StagePointFt,
   type StagePowerDrop,
-  type SvgLabelBox,
 } from '@stagemanifest/core';
 import { svg, type SVGTemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
@@ -93,57 +94,6 @@ export function formatPowerDropCanvasLabel(
   return { label, pillW: Math.round(label.length * 5.8 + 10) };
 }
 
-function isCompactNode(node: StagePlotNode): boolean {
-  return (
-    node.kind === 'input' ||
-    node.kind === 'power_distro' ||
-    (node.kind === 'device' && node.widthFt <= 2.5)
-  );
-}
-
-/** Computes SVG bounding boxes for visible nodes and power drops to avoid cable label collisions. */
-export function buildOccupiedLabelBoxes(
-  visibleNodes: readonly StagePlotNode[],
-  visibleDrops: readonly StagePowerDrop[],
-  opts: {
-    readonly showStage: boolean;
-    readonly showPower: boolean;
-    readonly scale: number;
-    readonly sx: (xFt: number) => number;
-    readonly sy: (yFt: number) => number;
-  },
-): SvgLabelBox[] {
-  const boxes: SvgLabelBox[] = [];
-  if (opts.showStage) {
-    for (const n of visibleNodes) {
-      if (isCompactNode(n)) {
-        const pillW = Math.round(n.label.length * 5.4 + 12);
-        boxes.push({
-          x: opts.sx(n.xFt) - Math.max(14, pillW / 2),
-          y: opts.sy(n.yFt) - 13,
-          w: Math.max(28, pillW),
-          h: 40,
-        });
-      } else {
-        const nw = Math.max(36, n.widthFt * opts.scale);
-        const nh = Math.max(24, n.depthFt * opts.scale);
-        boxes.push({
-          x: opts.sx(n.xFt) - nw / 2,
-          y: opts.sy(n.yFt) - nh / 2,
-          w: nw,
-          h: nh + (n.elevationFt > 0 ? 12 : 0),
-        });
-      }
-    }
-  }
-  if (opts.showPower) {
-    for (const d of visibleDrops) {
-      boxes.push({ x: opts.sx(d.xFt) - 24, y: opts.sy(d.yFt) - 14, w: 48, h: 42 });
-    }
-  }
-  return boxes;
-}
-
 /** Renders the live dashed route preview polyline and calibration Point 1 crosshair overlay. */
 export function renderRouteAndCalibOverlay(p: {
   readonly effective: EffectiveStagePlot;
@@ -187,12 +137,16 @@ export function renderRouteAndCalibOverlay(p: {
   return svg`${routeSvg}${calibSvg}`;
 }
 
-/** Renders Venue Power Drops and Stage Nodes SVG elements with pointer/keyboard handlers. */
+/** Renders Venue Power Drops and Stage Nodes with distinct glyphs and collision-free labels. */
 export function renderStageNodesAndDropsSvg(p: {
   readonly showPower: boolean;
   readonly showStage: boolean;
   readonly visibleDrops: readonly (StagePowerDrop & { readonly origin?: string })[];
   readonly visibleNodes: readonly (StagePlotNode & { readonly origin?: string })[];
+  readonly nodeLabels: ReadonlyMap<string, PlacedNodeLabel>;
+  readonly unlabeledNodeIds: ReadonlySet<string>;
+  readonly unlabeledDropIds: ReadonlySet<string>;
+  readonly mixerDeviceIds?: ReadonlySet<string>;
   readonly circuitByDropId: ReadonlyMap<string, PowerCircuitSummary>;
   readonly selection: { readonly kind: string; readonly id: string } | null;
   readonly draggingId: string | null;
@@ -238,19 +192,26 @@ export function renderStageNodesAndDropsSvg(p: {
         @keydown=${(e: KeyboardEvent) => p.onKeydown(e, 'power_drop', drop.id, drop.xFt, drop.yFt)}
         @click=${(e: MouseEvent) => e.stopPropagation()}
       >
+        <title>${dropText}</title>
         <polygon points="${cx},${cy - 12} ${cx + 12},${cy} ${cx},${cy + 12} ${cx - 12},${cy}" fill=${dFill} stroke=${isSel ? 'light-dark(#2563eb, #60a5fa)' : dStroke} stroke-width=${isSel ? 3 : 2} />
         <text x=${cx} y=${cy + 4} text-anchor="middle" font-size="11" font-weight="700" fill=${dStroke}>⚡</text>
-        <rect x=${cx - pillW / 2} y=${cy + 14} width=${pillW} height="15" rx="3.5" fill="light-dark(#ffffff, #0b1220)" stroke=${dStroke} stroke-width="0.8" />
-        <text x=${cx} y=${cy + 24.5} text-anchor="middle" font-size="9" font-weight="700" fill=${dStroke}>${dropText}</text>
+        ${
+          !p.unlabeledDropIds.has(drop.id) || isSel
+            ? svg`
+                <rect x=${cx - pillW / 2} y=${cy + 14} width=${pillW} height="15" rx="3.5" fill="light-dark(#ffffff, #0b1220)" stroke=${dStroke} stroke-width="0.8" />
+                <text x=${cx} y=${cy + 24.5} text-anchor="middle" font-size="9" font-weight="700" fill=${dStroke}>${dropText}</text>
+              `
+            : ''
+        }
       </g>
     `;
   };
-  const unselectedDrops = p.showPower
-    ? p.visibleDrops.filter((d) => !(p.selection?.kind === 'power_drop' && p.selection.id === d.id))
-    : [];
-  const selectedDrops = p.showPower
-    ? p.visibleDrops.filter((d) => p.selection?.kind === 'power_drop' && p.selection.id === d.id)
-    : [];
+  const unselectedDrops = p.visibleDrops.filter(
+    (d) => !(p.selection?.kind === 'power_drop' && p.selection.id === d.id),
+  );
+  const selectedDrops = p.visibleDrops.filter(
+    (d) => p.selection?.kind === 'power_drop' && p.selection.id === d.id,
+  );
 
   return svg`
     ${repeat(unselectedDrops, (d) => d.id, renderDrop)}
@@ -275,7 +236,14 @@ export function renderStageNodesAndDropsSvg(p: {
           const col = nodeColors(node.kind);
           const isSel = p.selection?.kind === 'node' && p.selection.id === node.id;
           const dash = node.origin === 'inherited_base' ? '4 2' : '';
-          const compact = isCompactNode(node);
+          const compact = isCompactStagePlotNode(node);
+          const isUnlabeled = p.unlabeledNodeIds.has(node.id);
+          const iconFill =
+            isUnlabeled && node.kind === 'device'
+              ? 'light-dark(#f1f5f9, #1e293b)'
+              : node.color || col.fill;
+          const iconStroke =
+            isUnlabeled && node.kind === 'device' ? 'light-dark(#64748b, #94a3b8)' : col.stroke;
           const nw = compact ? 24 : Math.max(36, node.widthFt * p.scale);
           const nh = compact ? 18 : Math.max(24, node.depthFt * p.scale);
           const elevSuffix = node.elevationFt > 0 ? ` ↑${node.elevationFt}ft` : '';
@@ -287,21 +255,21 @@ export function renderStageNodesAndDropsSvg(p: {
             !ordered
               .slice(idx + 1)
               .some((n2) => Math.hypot(n2.xFt - node.xFt, n2.yFt - node.yFt) <= 1.5);
+          const placedLbl = p.nodeLabels.get(node.id);
           const pillText = `${node.label}${elevSuffix}`;
-          const pillW = Math.round(pillText.length * 5.4 + 10);
-          const labelNeedsPill = compact || node.label.length * 6.2 + 10 > nw;
+          const pillW = Math.round(pillText.length * 5.5 + 12);
           const chBadge =
             node.kind === 'input' && node.inputPatchIds.length > 1
               ? `×${node.inputPatchIds.length}`
               : '';
+          const isMixer =
+            node.kind === 'device' &&
+            Boolean(
+              (node.patchDeviceId && p.mixerDeviceIds?.has(node.patchDeviceId)) ||
+              /mixer|mixpre|console|sq-|x32|m32|wing|recorder/i.test(node.label),
+            );
           const boxGlyph =
-            node.kind === 'device'
-              ? '⇄'
-              : node.kind === 'power_distro'
-                ? '⚡'
-                : node.kind === 'speaker'
-                  ? '▶'
-                  : '◎';
+            node.kind === 'power_distro' ? '⚡' : node.kind === 'speaker' ? '▶' : '◎';
 
           return svg`
           <g
@@ -317,29 +285,46 @@ export function renderStageNodesAndDropsSvg(p: {
             @keydown=${(e: KeyboardEvent) => p.onKeydown(e, 'node', node.id, node.xFt, node.yFt)}
             @click=${(e: MouseEvent) => e.stopPropagation()}
           >
+            <title>${pillText}</title>
             <g transform=${node.rotationDeg ? `rotate(${node.rotationDeg})` : ''}>
               ${
                 compact && node.kind === 'input'
-                  ? svg`<circle cx="0" cy="0" r="10.5" fill=${node.color || col.fill} stroke=${isSel ? '#2563eb' : col.stroke} stroke-width=${isSel ? 3 : 2} stroke-dasharray=${dash} />`
-                  : compact
-                    ? svg`<rect x="-12" y="-9" width="24" height="18" rx="4" fill=${node.color || col.fill} stroke=${isSel ? '#2563eb' : col.stroke} stroke-width=${isSel ? 3 : 2} stroke-dasharray=${dash} />`
-                    : svg`<rect x=${-nw / 2} y=${-nh / 2} width=${nw} height=${nh} rx="6" fill=${node.color || col.fill} stroke=${isSel ? '#2563eb' : col.stroke} stroke-width=${isSel ? 3 : 2} stroke-dasharray=${dash} />`
+                  ? svg`<circle cx="0" cy="0" r="10.5" fill=${iconFill} stroke=${isSel ? '#2563eb' : iconStroke} stroke-width=${isSel ? 3 : 2} stroke-dasharray=${dash} />`
+                  : compact && node.kind === 'device' && isMixer
+                    ? svg`
+                        <rect x="-15" y="-11" width="30" height="22" rx="4" fill=${iconFill} stroke=${isSel ? '#2563eb' : iconStroke} stroke-width=${isSel ? 3 : 2} stroke-dasharray=${dash} />
+                        <line x1="-8" y1="-6" x2="-8" y2="6" stroke=${iconStroke} stroke-width="1.5" stroke-linecap="round" />
+                        <rect x="-10.5" y="-3" width="5" height="3" rx="1" fill=${iconStroke} />
+                        <line x1="0" y1="-6" x2="0" y2="6" stroke=${iconStroke} stroke-width="1.5" stroke-linecap="round" />
+                        <rect x="-2.5" y="1" width="5" height="3" rx="1" fill=${iconStroke} />
+                        <line x1="8" y1="-6" x2="8" y2="6" stroke=${iconStroke} stroke-width="1.5" stroke-linecap="round" />
+                        <rect x="5.5" y="-4" width="5" height="3" rx="1" fill=${iconStroke} />
+                      `
+                    : compact && node.kind === 'device'
+                      ? svg`
+                          <rect x="-12" y="-9" width="24" height="18" rx="4" fill=${iconFill} stroke=${isSel ? '#2563eb' : iconStroke} stroke-width=${isSel ? 3 : 1.9} stroke-dasharray=${dash} />
+                          <circle cx="-5" cy="-3" r="1.7" fill=${iconStroke} />
+                          <circle cx="5" cy="-3" r="1.7" fill=${iconStroke} />
+                          <circle cx="-5" cy="3" r="1.7" fill=${iconStroke} />
+                          <circle cx="5" cy="3" r="1.7" fill=${iconStroke} />
+                        `
+                      : compact
+                        ? svg`<rect x="-12" y="-9" width="24" height="18" rx="4" fill=${iconFill} stroke=${isSel ? '#2563eb' : iconStroke} stroke-width=${isSel ? 3 : 2} stroke-dasharray=${dash} />`
+                        : svg`<rect x=${-nw / 2} y=${-nh / 2} width=${nw} height=${nh} rx="6" fill=${iconFill} stroke=${isSel ? '#2563eb' : iconStroke} stroke-width=${isSel ? 3 : 2} stroke-dasharray=${dash} />`
               }
             </g>
             ${
               compact && node.kind === 'input'
-                ? svg`<text x="0" y="3.2" text-anchor="middle" font-size="8.5" font-weight="700" fill=${col.stroke}>${chBadge || '●'}</text>`
-                : compact || labelNeedsPill
-                  ? svg`<text x="0" y="3.8" text-anchor="middle" font-size="11" font-weight="700" fill=${col.stroke}>${boxGlyph}</text>`
-                  : ''
+                ? svg`<text x="0" y="3.2" text-anchor="middle" font-size="8.5" font-weight="700" fill=${iconStroke}>${chBadge || '●'}</text>`
+                : compact && node.kind === 'device'
+                  ? ''
+                  : compact || placedLbl
+                    ? svg`<text x="0" y="3.8" text-anchor="middle" font-size="11" font-weight="700" fill=${iconStroke}>${boxGlyph}</text>`
+                    : ''
             }
             ${
-              labelNeedsPill
+              !compact && !placedLbl && !isUnlabeled
                 ? svg`
-                    <rect x=${-pillW / 2} y=${nh / 2 + 3} width=${pillW} height="14.5" rx="3.5" fill="light-dark(#ffffff, #0b1220)" stroke=${isSel ? '#2563eb' : col.stroke} stroke-width=${isSel ? 1.4 : 0.8} />
-                    <text x="0" y=${nh / 2 + 13} text-anchor="middle" font-size="8.8" font-weight="700" fill="light-dark(#0f172a, #f8fafc)">${pillText}</text>
-                  `
-                : svg`
                     <text x="0" y="3.5" text-anchor="middle" font-size="10" font-weight="700" fill="light-dark(#0f172a, #f8fafc)">${node.label}</text>
                     ${
                       node.elevationFt > 0
@@ -347,6 +332,12 @@ export function renderStageNodesAndDropsSvg(p: {
                         : ''
                     }
                   `
+                : isUnlabeled && isSel
+                  ? svg`
+                      <rect x=${-pillW / 2} y=${nh / 2 + 4} width=${pillW} height="15" rx="3.5" fill="light-dark(#ffffff, #0b1220)" stroke="#2563eb" stroke-width="1.4" />
+                      <text x="0" y=${nh / 2 + 14.5} text-anchor="middle" font-size="8.8" font-weight="700" fill="light-dark(#0f172a, #f8fafc)">${pillText}</text>
+                    `
+                  : ''
             }
             ${
               isTopOfStack
@@ -363,6 +354,44 @@ export function renderStageNodesAndDropsSvg(p: {
         },
       );
     })()}
+    ${repeat(
+      p.showStage ? p.visibleNodes.filter((n) => p.nodeLabels.has(n.id)) : [],
+      (n) => `lbl-${n.id}`,
+      (node) => {
+        const lbl = p.nodeLabels.get(node.id)!;
+        const col = nodeColors(node.kind);
+        const isSel = p.selection?.kind === 'node' && p.selection.id === node.id;
+        return svg`
+          <g style="pointer-events:none">
+            ${
+              lbl.leaderLine
+                ? svg`<line x1=${lbl.leaderLine.x1} y1=${lbl.leaderLine.y1} x2=${lbl.leaderLine.x2} y2=${lbl.leaderLine.y2} stroke=${col.stroke} stroke-width="0.9" stroke-dasharray="2 2" opacity="0.65" />`
+                : ''
+            }
+            <rect
+              x=${lbl.box.x}
+              y=${lbl.box.y}
+              width=${lbl.box.w}
+              height=${lbl.box.h}
+              rx="3.5"
+              fill="light-dark(#ffffff, #0b1220)"
+              stroke=${isSel ? '#2563eb' : col.stroke}
+              stroke-width=${isSel ? 1.5 : 0.85}
+            />
+            <text
+              x=${lbl.cx}
+              y=${lbl.cy}
+              text-anchor="middle"
+              font-size="8.8"
+              font-weight="700"
+              fill="light-dark(#0f172a, #f8fafc)"
+            >
+              ${lbl.text}
+            </text>
+          </g>
+        `;
+      },
+    )}
     ${repeat(selectedDrops, (d) => d.id, renderDrop)}
   `;
 }

@@ -248,7 +248,12 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
   await expect(spTab.locator('sm-stage-plot-canvas')).toBeVisible();
   const choirTray = spTab.locator('.tray-item', { hasText: 'Choir OH' });
   await choirTray.getByRole('button', { name: 'Place' }).click();
-  await expect(spTab.locator('sm-stage-plot-canvas').getByText(/Choir OH.*↑12ft/)).toBeVisible();
+  await expect(
+    spTab
+      .locator('sm-stage-plot-canvas')
+      .locator('text')
+      .filter({ hasText: /Choir OH.*↑12ft/ }),
+  ).toBeVisible();
 
   // --- CUJ-16: Transactional Model Merge ---
   const now = new Date().toISOString();

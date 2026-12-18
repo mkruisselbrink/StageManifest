@@ -9,11 +9,15 @@
  */
 
 import {
+  computeStageNodeLabelLayouts,
+  filterStagePlotForMode,
   findNearestSegmentIndex,
   type EffectiveStagePlot,
   type PowerCircuitSummary,
   type StageCableRunStartEndpoint,
+  type StagePlotCableLabelMode,
   type StagePlotCableRunVerification,
+  type StagePlotViewMode,
   type StagePointFt,
 } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui';
@@ -26,7 +30,6 @@ import {
   renderStageOrientationLabels,
 } from './sm-stage-plot-canvas-bg.js';
 import {
-  buildOccupiedLabelBoxes,
   renderRouteAndCalibOverlay,
   renderStageNodesAndDropsSvg,
 } from './sm-stage-plot-canvas-nodes.js';
@@ -63,6 +66,9 @@ export class SmStagePlotCanvas extends LitElement {
     showSignal: { type: Boolean },
     showPower: { type: Boolean },
     showBase: { type: Boolean },
+    viewMode: { type: String },
+    cableLabelMode: { type: String },
+    mixerDeviceIds: { attribute: false },
     showUnderlay: { type: Boolean },
     snapToGrid: { type: Boolean },
     zoom: { type: Number },
@@ -84,6 +90,9 @@ export class SmStagePlotCanvas extends LitElement {
   public showSignal = true;
   public showPower = true;
   public showBase = true;
+  public viewMode: StagePlotViewMode = 'combined';
+  public cableLabelMode: StagePlotCableLabelMode = 'compact';
+  public mixerDeviceIds: ReadonlySet<string> = new Set();
   public showUnderlay = true;
   public snapToGrid = true;
   public zoom = 1;
@@ -299,11 +308,12 @@ export class SmStagePlotCanvas extends LitElement {
     const sx = (xFt: number) => this.pad + (xFt + leftW) * this.scale;
     const sy = (yFt: number) => this.pad + (yFt + backD) * this.scale;
 
-    const visibleNodes = eff.nodes.filter((n) => this.showBase || n.origin !== 'inherited_base');
-    const visibleDrops = eff.powerDrops.filter(
-      (d) => this.showBase || d.origin !== 'inherited_base',
-    );
-    const visibleRuns = eff.cableRuns.filter((r) => this.showBase || r.origin !== 'inherited_base');
+    const filtered = filterStagePlotForMode(eff, this.viewMode);
+    const keepOrigin = <T extends { readonly origin: string }>(arr: readonly T[]) =>
+      this.showBase ? arr : arr.filter((item) => item.origin !== 'inherited_base');
+    const visibleNodes = keepOrigin(filtered.visibleNodes);
+    const visibleDrops = keepOrigin(filtered.visibleDrops);
+    const visibleRuns = keepOrigin(filtered.visibleRuns);
 
     const nodesById = new Map(eff.nodes.map((n) => [n.id, n]));
     const dropsById = new Map(eff.powerDrops.map((d) => [d.id, d]));
@@ -315,12 +325,20 @@ export class SmStagePlotCanvas extends LitElement {
       }
     }
 
-    const occupiedBoxes = buildOccupiedLabelBoxes(visibleNodes, visibleDrops, {
-      showStage: this.showStage,
-      showPower: this.showPower,
+    const { nodeLabels, occupied: occupiedBoxes } = computeStageNodeLabelLayouts({
+      visibleNodes: this.showStage ? visibleNodes : [],
+      visibleDrops,
+      unlabeledNodeIds: filtered.unlabeledNodeIds,
+      unlabeledDropIds: filtered.unlabeledDropIds,
       scale: this.scale,
       sx,
       sy,
+      stageWidthFt: eff.plot.widthFt,
+      stageDepthFt: eff.plot.depthFt,
+      fohDepthFt: eff.plot.fohDepthFt,
+      backDepthFt: backD,
+      canvasWidthPx: wPx,
+      canvasHeightPx: hPx,
     });
     const circuitByDropId = new Map(this.circuits.map((c) => [c.powerDropId, c]));
 
@@ -331,12 +349,14 @@ export class SmStagePlotCanvas extends LitElement {
       tapPosByKey,
       verByRunId,
       selection: this.selection,
-      showSignal: this.showSignal,
-      showPower: this.showPower,
+      showSignal: this.showSignal && this.viewMode !== 'power_only',
+      showPower:
+        this.showPower && this.viewMode !== 'stage_setup' && this.viewMode !== 'signal_backbone',
       canEdit: this.canEdit,
       sx,
       sy,
       occupiedBoxes,
+      cableLabelMode: this.cableLabelMode,
       onSelectRun: (runId: string, e?: MouseEvent, polyPts?: readonly StagePointFt[]) => {
         const now = Date.now();
         const isDbl =
@@ -472,6 +492,10 @@ export class SmStagePlotCanvas extends LitElement {
               showStage: this.showStage,
               visibleDrops,
               visibleNodes,
+              nodeLabels,
+              unlabeledNodeIds: filtered.unlabeledNodeIds,
+              unlabeledDropIds: filtered.unlabeledDropIds,
+              mixerDeviceIds: this.mixerDeviceIds,
               circuitByDropId,
               selection: this.selection,
               draggingId: this.draggingId,

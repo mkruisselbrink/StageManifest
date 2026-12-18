@@ -205,7 +205,7 @@ export function registerEventStagePlotRoutes(app: AppHono): void {
             )
             .run();
         }
-        if (run.linkedDeviceId) {
+        if (run.linkedDeviceId && run.cordOwner !== 'built_in') {
           db.orm
             .update(eventPatchDevices)
             .set({ trunkLengthFt: breakdown.roundedUpFt })

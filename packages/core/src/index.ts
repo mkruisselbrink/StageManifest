@@ -421,13 +421,16 @@ export type {
   StageCableRunEndEndpoint,
   StageCableRunKind,
   StageCableRunStartEndpoint,
+  StagePlotCableLabelMode,
   StagePlotCableRunVerification,
   StagePlotDisplayUnit,
   StagePlotIssueCode,
   StagePlotIssueSeverity,
   StagePlotNode,
   StagePlotNodeKind,
+  StagePlotNodeLabelPosition,
   StagePlotValidationIssue,
+  StagePlotViewMode,
   StagePointFt,
   StagePowerDrop,
   StageUnderlayConfig,
@@ -463,6 +466,16 @@ export {
   type StagePlotPowerVerificationResult,
 } from './stage-plot/power-verifier.js';
 export { verifyEventStagePlots, type VerifyEventStagePlotsInput } from './stage-plot/verifier.js';
+export {
+  computeStageNodeLabelLayouts,
+  filterStagePlotForMode,
+  formatStageCableLabel,
+  getSignalRunVisualStyle,
+  isCompactStagePlotNode,
+  isInterDeviceTrunkRun,
+  type PlacedNodeLabel,
+  type StagePlotModeFilterResult,
+} from './stage-plot/label-layout.js';
 export {
   renderStagePlotSvg,
   type RenderStagePlotSvgOptions,

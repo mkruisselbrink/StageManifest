@@ -45,11 +45,22 @@ export interface StageUnderlayConfig {
   } | null;
 }
 
+/** Optional manual side anchor for a Stage Plot node's external label pill (`'auto'` avoids collisions). */
+export type StagePlotNodeLabelPosition = 'auto' | 'top' | 'bottom' | 'left' | 'right';
+
+/** View / export layer preset shared between the live editor toolbar and Advancing Packet SVGs. */
+export type StagePlotViewMode =
+  'stage_setup' | 'signal_backbone' | 'power_only' | 'power_backbone' | 'combined';
+
+/** Cable label verbosity mode shared between the live editor toolbar and SVG exports. */
+export type StagePlotCableLabelMode = 'compact' | 'full' | 'selected' | 'off';
+
 /** Equipment, grouped station/riser, speaker, subsnake, mixer, power strip/PDU, or prop on a Stage Plot. */
 export interface StagePlotNode {
   readonly id: string;
   readonly kind: StagePlotNodeKind;
   readonly label: string;
+  readonly labelPosition?: StagePlotNodeLabelPosition;
   readonly xFt: number;
   readonly yFt: number;
   /** Height off the stage floor in feet (used for 3D cable length verticality; default `0`). */

@@ -5,12 +5,15 @@
 
 import {
   buildParallelRunKey,
+  formatStageCableLabel,
   formatStageCableRunPillLabel,
   getRunCableCount,
+  getSignalRunVisualStyle,
   offsetParallelPolylineFt,
   placeNonOverlappingCableLabel,
   resolveEndpointPosition,
   type StageCableRun,
+  type StagePlotCableLabelMode,
   type StagePlotCableRunVerification,
   type StagePlotNode,
   type StagePointFt,
@@ -40,6 +43,7 @@ export interface CanvasCableRunsProps {
   readonly onPointerEndWaypoint?: () => void;
   readonly onRemoveWaypoint?: (runId: string, index: number) => void;
   readonly occupiedBoxes?: readonly SvgLabelBox[];
+  readonly cableLabelMode?: StagePlotCableLabelMode;
   readonly filterMode?: 'unselected' | 'selected' | 'selected_handles' | 'all';
 }
 
@@ -47,9 +51,8 @@ function runStrokeColor(
   run: StageCableRun,
   ver: StagePlotCableRunVerification | undefined,
 ): string {
-  if (ver?.status === 'error') return 'light-dark(#dc2626, #f87171)';
-  if (ver?.status === 'warning') return 'light-dark(#d97706, #fbbf24)';
-  return run.kind === 'power' ? 'light-dark(#ea580c, #fb923c)' : 'light-dark(#2563eb, #60a5fa)';
+  const s = getSignalRunVisualStyle(run, ver?.status);
+  return `light-dark(${s.strokeLight}, ${s.strokeDark})`;
 }
 
 function buildParallelSlotMap(
@@ -114,10 +117,12 @@ export function renderCanvasCableRunStrokes(
     const pts = polyPts.map((p) => `${sx(p.xFt)},${sy(p.yFt)}`).join(' ');
     const ver = verByRunId.get(run.id);
     const count = getRunCableCount(run);
-    const stroke = runStrokeColor(run, ver);
+    const vis = getSignalRunVisualStyle(run, ver?.status);
+    const stroke = `light-dark(${vis.strokeLight}, ${vis.strokeDark})`;
     const lenTag = ver ? ` (${ver.length.roundedUpFt} ft)` : '';
     const kindText = run.kind === 'power' ? 'AC power run' : 'Signal run';
-    const baseW = count > 1 ? (isSelected ? 5 : 4.2) : isSelected ? 3.2 : 2.2;
+    const baseW =
+      count > 1 ? (isSelected ? 5 : 4.2) : isSelected ? vis.baseWidth + 1 : vis.baseWidth;
 
     if (mode !== 'selected_handles') {
       elements.push(svg`
@@ -293,7 +298,12 @@ export function renderCanvasCableRunLabels(props: CanvasCableRunsProps): SVGTemp
       const ver = verByRunId.get(run.id);
       const isSelected = selection?.kind === 'run' && selection.id === run.id;
       const stroke = runStrokeColor(run, ver);
-      const label = formatStageCableRunPillLabel(run, ver?.length.roundedUpFt);
+      const label = formatStageCableLabel(
+        run,
+        ver?.length.roundedUpFt,
+        props.cableLabelMode ?? 'compact',
+        isSelected,
+      );
       if (!label) return '';
 
       const pillW = Math.round(label.length * 5.6 + 12);

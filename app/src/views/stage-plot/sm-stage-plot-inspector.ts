@@ -28,7 +28,11 @@ import {
   renderParallelRunsSwitcher,
 } from './sm-stage-plot-spot-helpers.js';
 import { renderDropEditorForm, renderRunEditorForm } from './sm-stage-plot-inspector-forms.js';
-import { renderStageSettingsPanel, type HiddenBaseItemSummary } from './sm-stage-plot-settings.js';
+import {
+  renderAddToStageSection,
+  renderStageSettingsPanel,
+  type HiddenBaseItemSummary,
+} from './sm-stage-plot-settings.js';
 import { stagePlotStyles } from './sm-stage-plot.css.js';
 
 /**
@@ -249,6 +253,31 @@ export class SmStagePlotInspector extends LitElement {
               })}
           ></sm-model-picker>
         </div>
+        <div class="field-sm">
+          <label for="sp-n-lblpos">Label Position</label>
+          <select
+            id="sp-n-lblpos"
+            ?disabled=${dis}
+            .value=${node.labelPosition ?? 'auto'}
+            @change=${(e: Event) =>
+              this.emit('sm-update-node', {
+                id: node.id,
+                patch: {
+                  labelPosition: (e.target as HTMLSelectElement).value as NonNullable<
+                    StagePlotNode['labelPosition']
+                  >,
+                },
+              })}
+          >
+            <option value="auto" ?selected=${(node.labelPosition ?? 'auto') === 'auto'}>
+              Auto (avoid overlaps)
+            </option>
+            <option value="bottom" ?selected=${node.labelPosition === 'bottom'}>Bottom</option>
+            <option value="top" ?selected=${node.labelPosition === 'top'}>Top</option>
+            <option value="left" ?selected=${node.labelPosition === 'left'}>Left</option>
+            <option value="right" ?selected=${node.labelPosition === 'right'}>Right</option>
+          </select>
+        </div>
         ${renderLinkedInputsField({
           node,
           allPlacedInputIds: new Set(this.effective?.nodes.flatMap((n) => n.inputPatchIds) ?? []),
@@ -322,56 +351,13 @@ export class SmStagePlotInspector extends LitElement {
     const totalUnplaced = unplacedDevs.length + unplacedInputGroups.length + unplacedOutputs.length;
 
     return html`
-      <div class="inspector-section">
-        <h3>Add to Stage</h3>
-        <div style="display:flex;flex-wrap:wrap;gap:0.35rem">
-          <button
-            type="button"
-            class="btn btn-sm"
-            ?disabled=${!this.canEdit}
-            @click=${() => this.emit('sm-add-node', { kind: 'station', label: 'Stage Station' })}
-          >
-            + Station / Riser
-          </button>
-          <button
-            type="button"
-            class="btn btn-sm"
-            ?disabled=${!this.canEdit}
-            @click=${() => this.emit('sm-add-node', { kind: 'speaker', label: 'Speaker' })}
-          >
-            + Speaker
-          </button>
-          <button
-            type="button"
-            class="btn btn-sm"
-            ?disabled=${!this.canEdit}
-            @click=${() => this.emit('sm-add-node', { kind: 'power_distro', label: 'Power Strip' })}
-          >
-            + Power Strip / PDU
-          </button>
-          <button
-            type="button"
-            class="btn btn-sm"
-            ?disabled=${!this.canEdit}
-            @click=${() => this.emit('sm-add-drop')}
-          >
-            ⚡ Venue Power Drop
-          </button>
-          ${
-            this.canEdit && (this.inputPatches.length > 0 || this.patchDevices.length > 1)
-              ? html`<button
-                  type="button"
-                  class="btn btn-sm"
-                  title="Auto-create signal runs for placed Patch List sources &amp; subsnakes"
-                  @click=${() => this.emit('sm-auto-route-patch')}
-                >
-                  Auto-Route Signal
-                </button>`
-              : ''
-          }
-        </div>
-      </div>
-
+      ${renderAddToStageSection({
+        canEdit: this.canEdit,
+        showAutoRoute: this.inputPatches.length > 0 || this.patchDevices.length > 1,
+        onAddNode: (kind, label) => this.emit('sm-add-node', { kind, label }),
+        onAddDrop: () => this.emit('sm-add-drop'),
+        onAutoRoute: () => this.emit('sm-auto-route-patch'),
+      })}
       ${
         totalUnplaced > 0
           ? html`

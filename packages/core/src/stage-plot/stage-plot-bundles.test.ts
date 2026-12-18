@@ -209,7 +209,12 @@ describe('Stage Plot cable bundles & parallel runs', () => {
 
     const eff = resolveEffectiveStagePlot(act, plot, null);
     const svg = renderStagePlotSvg(eff, { runVerifications: okVer.runs });
-    expect(svg).toContain('2× Mains L/R XLR');
+    expect(svg).toContain('2× XLR · 20ft');
+    const fullSvg = renderStagePlotSvg(eff, {
+      runVerifications: okVer.runs,
+      cableLabelMode: 'full',
+    });
+    expect(fullSvg).toContain('2× Mains L/R XLR');
 
     // Hiding a festival_base endpoint on an act automatically filters out dangling inherited runs
     const baseAct: EventAct = { ...act, id: 'act-base', actKind: 'festival_base' };
