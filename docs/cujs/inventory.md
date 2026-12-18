@@ -115,11 +115,11 @@ First-run bootstrap, sign-in, dashboard triage, category-aware catalog browsing,
 
 ## CUJ-6 — Organizing Containers, Racks & Configurable Code128 Labels (`/containers`)
 
-1. Hierarchical container tree provides clickable unit links, accurate child counts (`2 children`), humanized `Attached` / `Mounted` badges, expandable nested bulk cable rows (`▾ 4 bulk`), and weight/value rollups.
+1. Hierarchical container tree starts collapsed by default with per-container disclosure toggles (`▸`/`▾`) and a top-level **Expand All** / **Collapse All** control that expand or collapse both child units and bulk pools together, auto-expanding matching containers during search, alongside clickable unit links, child/bulk count badges, humanized `Attached` / `Mounted` badges, and weight/value rollups.
 2. Clicking **Move** on any unit opens the **Move Placement** modal displaying full tag + name (`Move 00003 · Everse 8 Bag #1`) with cycle-guarded `<sm-unit-picker>` supporting both containers and attachable units (`00003` moved live onto `00002` and verified).
 3. **Printable Code128 Labels** starts with **zero labels selected** by default when opened directly (preserving pre-selection from Assets batch Print Labels and across filter changes), renders uniform-height cards with custom unit subtitles, and supports **Standard Grid**, **Avery 5160** (verified full-page `@media print` 3×10 layout), and **Thermal Roll** print layouts.
 
-![CUJ-6a Containers & Racks Tree with Expanded Bulk Contents](images/cuj06-containers.png)
+![CUJ-6a Containers & Racks Tree with Expanded Contents (Units & Bulk)](images/cuj06-containers.png)
 
 ![CUJ-6b Container Move Placement Modal](images/cuj06-container-move-modal.png)
 

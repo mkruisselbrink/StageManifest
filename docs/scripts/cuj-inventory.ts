@@ -222,14 +222,14 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
       title: 'Organizing Containers, Racks & Configurable Code128 Labels',
       routes: '`/containers`',
       steps: [
-        'Hierarchical container tree provides clickable unit links, accurate child counts (`2 children`), humanized `Attached` / `Mounted` badges, expandable nested bulk cable rows (`▾ 4 bulk`), and weight/value rollups.',
+        'Hierarchical container tree starts collapsed by default with per-container disclosure toggles (`▸`/`▾`) and a top-level **Expand All** / **Collapse All** control that expand or collapse both child units and bulk pools together, auto-expanding matching containers during search, alongside clickable unit links, child/bulk count badges, humanized `Attached` / `Mounted` badges, and weight/value rollups.',
         'Clicking **Move** on any unit opens the **Move Placement** modal displaying full tag + name (`Move 00003 · Everse 8 Bag #1`) with cycle-guarded `<sm-unit-picker>` supporting both containers and attachable units (`00003` moved live onto `00002` and verified).',
         '**Printable Code128 Labels** starts with **zero labels selected** by default when opened directly (preserving pre-selection from Assets batch Print Labels and across filter changes), renders uniform-height cards with custom unit subtitles, and supports **Standard Grid**, **Avery 5160** (verified full-page `@media print` 3×10 layout), and **Thermal Roll** print layouts.',
       ],
       shots: [
         {
           shot: 'cuj06-containers',
-          caption: 'CUJ-6a Containers & Racks Tree with Expanded Bulk Contents',
+          caption: 'CUJ-6a Containers & Racks Tree with Expanded Contents (Units & Bulk)',
         },
         {
           shot: 'cuj06-container-move-modal',
@@ -888,19 +888,33 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.getByRole('button', { name: 'Edit Unit' }).waitFor();
   await expect(page.getByText('SW-2026-9910', { exact: true })).toBeVisible();
 
-  // CUJ-6: Containers (expand nested bulk + REAL Move submit + restore) & standalone /labels Code128 sheet + Avery 5160 print
+  // CUJ-6: Containers (unified expand/collapse + search auto-expand + REAL Move submit + restore) & standalone /labels Code128 sheet + Avery 5160 print
   await nav()
     .getByRole('button', { name: /^Containers/ })
     .click();
   await page.getByRole('heading', { name: 'Containers & Racks' }).waitFor();
-  await page.getByRole('button', { name: /4 bulk/ }).click();
+  // Collapsed by default: nested child unit 00011 is hidden until expanded
+  const rxRow = page.locator('.node-card', { hasText: '00011' }).first();
+  await expect(rxRow).toBeHidden();
+  await page.getByRole('button', { name: 'Expand All' }).click();
+  await expect(rxRow).toBeVisible();
   await snap('cuj06-containers');
+
+  // Verify Collapse All hides children again and search auto-expands matching containers
+  await page.getByRole('button', { name: 'Collapse All' }).click();
+  await expect(rxRow).toBeHidden();
+  const containerSearch = page.getByRole('searchbox', { name: 'Search containers and contents' });
+  await containerSearch.fill('00011');
+  await expect(rxRow).toBeVisible();
+  await containerSearch.fill('');
+  await expect(rxRow).toBeHidden();
+  await page.getByRole('button', { name: 'Expand All' }).click();
+  await expect(rxRow).toBeVisible();
 
   // Verify attached-only accessory parents (e.g. speaker 00001 with attached tote 00003) are NOT shown as containers
   await expect(page.locator('.node-card', { hasText: '00003' })).toHaveCount(0);
 
   // REAL Move submit on a real container child (00011 mounted in RF Rack A) -> top-level -> restore
-  const rxRow = page.locator('.node-card', { hasText: '00011' }).first();
   await rxRow.getByRole('button', { name: 'Move' }).click();
   await page.getByRole('heading', { name: /Move 00011/ }).waitFor();
   await page.locator('#mv-kind').selectOption('stored');

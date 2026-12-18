@@ -3,7 +3,8 @@
 
 /**
  * Containers & Racks hierarchy view (`<sm-containers-view>`) with clickable unit
- * links, accurate child rollups, expandable bulk pool rows, and quick unit move/unmount.
+ * links, accurate child rollups, unified per-container expand/collapse (for both
+ * child units and bulk pools), and quick unit move/unmount.
  */
 
 import {
@@ -11,60 +12,28 @@ import {
   formatCents,
   formatWeight,
   validateParentAssignment,
+  type ItemModel,
   type AssetUnit,
   type ContainerTreeNode,
   type MountKind,
 } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
-import { css, html, LitElement, type TemplateResult } from 'lit';
+import { html, LitElement, nothing, type TemplateResult } from 'lit';
 import { formatMountKind, formatUnitStatus, unitStatusBadgeClass } from '../formatters.js';
 import { formatLocationPath } from '../location-helpers.js';
 import { navigateTo } from '../router.js';
+import { containersViewStyles } from './sm-containers-view.css.js';
 import { renderContainerAddGearModal } from './sm-inventory-helpers.js';
-
-const viewCss = css`
-  .tree-node {
-    margin-left: 1.1rem;
-    padding-left: 0.75rem;
-    border-left: 2px solid var(--sm-border);
-    margin-top: 0.5rem;
-  }
-  .tree-root {
-    margin-left: 0;
-    padding-left: 0;
-    border-left: none;
-  }
-  .node-card {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.75rem;
-    flex-wrap: wrap;
-    padding: 0.55rem 0.8rem;
-    border-radius: var(--sm-radius-sm);
-    border: 1px solid var(--sm-border);
-    background: var(--sm-surface);
-  }
-  .node-sub {
-    font-size: 0.78rem;
-    color: var(--sm-text-muted);
-  }
-  @media print {
-    .no-print {
-      display: none !important;
-    }
-  }
-`;
 
 /** Containers & Racks hierarchy view (`<sm-containers-view>`). */
 export class SmContainersView extends LitElement {
-  public static override styles = [baseControlStyles, viewCss];
+  public static override styles = [baseControlStyles, containersViewStyles];
 
   public static override properties = {
     store: { attribute: false },
     state: { attribute: false },
-    expandedBulkIds: { state: true },
+    expandedNodeIds: { state: true },
     searchQuery: { state: true },
     movingUnit: { state: true },
     moveParentId: { state: true },
@@ -79,7 +48,7 @@ export class SmContainersView extends LitElement {
   public store!: AppStateStore;
   public state!: AppStateSnapshot;
 
-  private expandedBulkIds = new Set<string>();
+  private expandedNodeIds = new Set<string>();
   private searchQuery = '';
   private movingUnit: AssetUnit | null = null;
   private moveParentId = '';
@@ -100,11 +69,46 @@ export class SmContainersView extends LitElement {
     );
   }
 
-  private toggleBulk(unitId: string): void {
-    const next = new Set(this.expandedBulkIds);
+  private toggleNode(unitId: string): void {
+    const next = new Set(this.expandedNodeIds);
     if (next.has(unitId)) next.delete(unitId);
     else next.add(unitId);
-    this.expandedBulkIds = next;
+    this.expandedNodeIds = next;
+  }
+
+  private expandNode(unitId: string): void {
+    if (this.expandedNodeIds.has(unitId)) return;
+    const next = new Set(this.expandedNodeIds);
+    next.add(unitId);
+    this.expandedNodeIds = next;
+  }
+
+  private hasContents(node: ContainerTreeNode): boolean {
+    return node.childUnits.length > 0 || node.bulkPools.length > 0;
+  }
+
+  private matchesNode(
+    node: ContainerTreeNode,
+    q: string,
+    modelById: ReadonlyMap<string, ItemModel>,
+  ): boolean {
+    const hay =
+      `${node.unit.assetTag} ${node.unit.name ?? ''} ${node.model?.name ?? ''}`.toLowerCase();
+    if (hay.includes(q)) return true;
+    return this.hasMatchingDescendant(node, q, modelById);
+  }
+
+  private hasMatchingDescendant(
+    node: ContainerTreeNode,
+    q: string,
+    modelById: ReadonlyMap<string, ItemModel>,
+  ): boolean {
+    if (
+      node.bulkPools.some((b) => (modelById.get(b.modelId)?.name ?? '').toLowerCase().includes(q))
+    ) {
+      return true;
+    }
+    return node.childUnits.some((child) => this.matchesNode(child, q, modelById));
   }
 
   private openMoveModal(unit: AssetUnit): void {
@@ -156,13 +160,22 @@ export class SmContainersView extends LitElement {
     }
   }
 
-  private renderNode(node: ContainerTreeNode, isRoot: boolean): TemplateResult {
+  private renderNode(
+    node: ContainerTreeNode,
+    isRoot: boolean,
+    q: string,
+    modelById: ReadonlyMap<string, ItemModel>,
+  ): TemplateResult {
     const s = this.state;
     const showCosts = this.isAdmin;
-    const modelById = new Map(s.allModels.map((m) => [m.id, m]));
     const childCount = Math.max(0, node.rollups.unitCount - 1);
-    const hasBulk = node.bulkPools.length > 0;
-    const bulkExpanded = this.expandedBulkIds.has(node.unit.id);
+    const hasContents = this.hasContents(node);
+    const isExpanded =
+      hasContents &&
+      (this.expandedNodeIds.has(node.unit.id) ||
+        (Boolean(q) && this.hasMatchingDescendant(node, q, modelById)));
+    const childrenId = `tree-children-${node.unit.id}`;
+    const nodeLabel = node.unit.name ?? node.model?.name ?? node.unit.assetTag;
     const hasBlockingIssue = s.issues.some(
       (i) => i.unitId === node.unit.id && i.status === 'open' && i.severity === 'blocking',
     );
@@ -177,6 +190,20 @@ export class SmContainersView extends LitElement {
       <div class="tree-node ${isRoot ? 'tree-root' : ''}">
         <div class="node-card">
           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+            ${
+              hasContents
+                ? html`<button
+                    type="button"
+                    class="tree-toggle no-print"
+                    aria-expanded=${isExpanded ? 'true' : 'false'}
+                    aria-controls=${childrenId}
+                    aria-label=${`${isExpanded ? 'Collapse' : 'Expand'} ${nodeLabel}`}
+                    @click=${() => this.toggleNode(node.unit.id)}
+                  >
+                    ${isExpanded ? '▾' : '▸'}
+                  </button>`
+                : html`<span class="tree-toggle-spacer no-print" aria-hidden="true"></span>`
+            }
             <button
               type="button"
               class="link-btn mono"
@@ -207,17 +234,7 @@ export class SmContainersView extends LitElement {
             }
             ${
               node.rollups.bulkItemCount > 0
-                ? hasBulk
-                  ? html`<button
-                      type="button"
-                      class="btn btn-sm"
-                      aria-expanded=${bulkExpanded ? 'true' : 'false'}
-                      style="padding:0.15rem 0.5rem;min-height:26px;font-size:0.78rem"
-                      @click=${() => this.toggleBulk(node.unit.id)}
-                    >
-                      ${bulkExpanded ? '▾' : '▸'} ${node.rollups.bulkItemCount} bulk
-                    </button>`
-                  : html`<span class="badge">${node.rollups.bulkItemCount} bulk</span>`
+                ? html`<span class="badge">${node.rollups.bulkItemCount} bulk</span>`
                 : ''
             }
             <span
@@ -276,51 +293,58 @@ export class SmContainersView extends LitElement {
         </div>
 
         ${
-          hasBulk && bulkExpanded
-            ? node.bulkPools.map((b) => {
-                const bm = modelById.get(b.modelId);
-                return html`
-                  <div class="tree-node">
-                    <div class="node-card" style="background:var(--sm-surface-raised)">
-                      <div>
-                        <button
-                          type="button"
-                          class="link-btn"
-                          style="color:var(--sm-text)"
-                          @click=${() => navigateTo(`/models/${encodeURIComponent(b.modelId)}`)}
-                        >
-                          ${bm?.name ?? b.modelId}
-                        </button>
-                        <span class="badge" style="margin-left:0.35rem">
-                          ${bm?.trackingMode === 'consumable' ? 'Consumable' : 'Bulk'}
-                        </span>
-                      </div>
-                      <div style="display:flex;align-items:center;gap:0.65rem">
-                        <strong class="tabular">${b.quantity} qty</strong>
-                        ${
-                          this.isAdmin
-                            ? html`<div
-                                class="no-print"
-                                style="display:flex;min-width:160px;justify-content:flex-end"
-                              >
-                                <button
-                                  type="button"
-                                  class="btn btn-sm"
-                                  @click=${() => navigateTo('/bulk')}
+          hasContents
+            ? html`<div
+                id=${childrenId}
+                hidden=${isExpanded ? nothing : 'until-found'}
+                @beforematch=${() => this.expandNode(node.unit.id)}
+              >
+                ${node.childUnits.map((child) => this.renderNode(child, false, q, modelById))}
+                ${node.bulkPools.map((b) => {
+                  const bm = modelById.get(b.modelId);
+                  return html`
+                    <div class="tree-node">
+                      <div class="node-card" style="background:var(--sm-surface-raised)">
+                        <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+                          <span class="tree-toggle-spacer no-print" aria-hidden="true"></span>
+                          <button
+                            type="button"
+                            class="link-btn"
+                            style="color:var(--sm-text)"
+                            @click=${() => navigateTo(`/models/${encodeURIComponent(b.modelId)}`)}
+                          >
+                            ${bm?.name ?? b.modelId}
+                          </button>
+                          <span class="badge">
+                            ${bm?.trackingMode === 'consumable' ? 'Consumable' : 'Bulk'}
+                          </span>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:0.65rem">
+                          <strong class="tabular">${b.quantity} qty</strong>
+                          ${
+                            this.isAdmin
+                              ? html`<div
+                                  class="no-print"
+                                  style="display:flex;min-width:160px;justify-content:flex-end"
                                 >
-                                  Manage
-                                </button>
-                              </div>`
-                            : ''
-                        }
+                                  <button
+                                    type="button"
+                                    class="btn btn-sm"
+                                    @click=${() => navigateTo('/bulk')}
+                                  >
+                                    Manage
+                                  </button>
+                                </div>`
+                              : ''
+                          }
+                        </div>
                       </div>
                     </div>
-                  </div>
-                `;
-              })
+                  `;
+                })}
+              </div>`
             : ''
         }
-        ${node.childUnits.map((child) => this.renderNode(child, false))}
       </div>
     `;
   }
@@ -345,25 +369,17 @@ export class SmContainersView extends LitElement {
       : [];
 
     const q = this.searchQuery.trim().toLowerCase();
-    const matchesTree = (n: ContainerTreeNode): boolean => {
-      const hay = `${n.unit.assetTag} ${n.unit.name ?? ''} ${n.model?.name ?? ''}`.toLowerCase();
-      if (hay.includes(q)) return true;
-      if (
-        n.bulkPools.some((b) => (modelById.get(b.modelId)?.name ?? '').toLowerCase().includes(q))
-      ) {
-        return true;
-      }
-      return n.childUnits.some(matchesTree);
+    const visibleRoots = q
+      ? containerRoots.filter((n) => this.matchesNode(n, q, modelById))
+      : containerRoots;
+    const allExpandableIds: string[] = [];
+    const collectExpandableIds = (n: ContainerTreeNode) => {
+      if (this.hasContents(n)) allExpandableIds.push(n.unit.id);
+      for (const c of n.childUnits) collectExpandableIds(c);
     };
-    const visibleRoots = q ? containerRoots.filter(matchesTree) : containerRoots;
-    const allBulkUnitIds: string[] = [];
-    const collectBulkIds = (n: ContainerTreeNode) => {
-      if (n.bulkPools.length > 0) allBulkUnitIds.push(n.unit.id);
-      for (const c of n.childUnits) collectBulkIds(c);
-    };
-    for (const r of containerRoots) collectBulkIds(r);
+    for (const r of visibleRoots) collectExpandableIds(r);
     const allExpanded =
-      allBulkUnitIds.length > 0 && allBulkUnitIds.every((id) => this.expandedBulkIds.has(id));
+      allExpandableIds.length > 0 && allExpandableIds.every((id) => this.expandedNodeIds.has(id));
     const addGearCandidates = this.addGearTarget
       ? s.units.filter(
           (u) =>
@@ -395,15 +411,15 @@ export class SmContainersView extends LitElement {
             @input=${(e: Event) => (this.searchQuery = (e.target as HTMLInputElement).value)}
           />
           ${
-            allBulkUnitIds.length > 0
+            allExpandableIds.length > 0
               ? html`<button
                   type="button"
                   class="btn btn-sm"
                   @click=${() => {
-                    this.expandedBulkIds = allExpanded ? new Set() : new Set(allBulkUnitIds);
+                    this.expandedNodeIds = allExpanded ? new Set() : new Set(allExpandableIds);
                   }}
                 >
-                  ${allExpanded ? 'Collapse Bulk' : 'Expand All Bulk'}
+                  ${allExpanded ? 'Collapse All' : 'Expand All'}
                 </button>`
               : ''
           }
@@ -415,7 +431,7 @@ export class SmContainersView extends LitElement {
           ? html`<div class="card" style="color:var(--sm-text-muted)">
               ${q ? 'No containers match your search.' : 'No containers or mounted assemblies yet.'}
             </div>`
-          : visibleRoots.map((n) => this.renderNode(n, true))
+          : visibleRoots.map((n) => this.renderNode(n, true, q, modelById))
       }
       ${renderContainerAddGearModal({
         target: this.addGearTarget,
