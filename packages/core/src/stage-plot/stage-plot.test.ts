@@ -473,4 +473,158 @@ describe('stage-plot Festival Base inheritance & AC power verification', () => {
     expect(svg).toContain('WING L');
     expect(svg).toContain('WING R');
   });
+
+  it('infers EtherCON/CAT trunk connectors for CAT Box -> CAT Tails and skips built_in fanout demand', () => {
+    const catBoxModel = makeModel({
+      id: 'm-catbox',
+      name: '4-ch XLR-F CAT Box',
+      specs: {
+        ...emptyModelSpecs(),
+        interconnect: {
+          signalTypes: ['audio-analog-cat'],
+          endA: { form: 'chassis', connectors: [{ connectorType: 'ethercon-f', count: 1 }] },
+          endB: { form: 'chassis', connectors: [{ connectorType: 'xlr-3f', count: 4 }] },
+          lengthFt: null,
+          lengthM: null,
+        },
+      },
+    });
+    const catTailsModel = makeModel({
+      id: 'm-cattails',
+      name: '4-ch XLR-M CAT Tails',
+      specs: {
+        ...emptyModelSpecs(),
+        interconnect: {
+          signalTypes: ['audio-analog-cat'],
+          endA: { form: 'flying', connectors: [{ connectorType: 'ethercon-f', count: 1 }] },
+          endB: { form: 'flying', connectors: [{ connectorType: 'xlr-3m', count: 4 }] },
+          lengthFt: null,
+          lengthM: null,
+        },
+      },
+    });
+    const etherconCable = makeModel({
+      id: 'm-cat6-50',
+      name: '50 ft Shielded EtherCON Cat6',
+      specs: {
+        ...emptyModelSpecs(),
+        interconnect: {
+          signalTypes: ['audio-analog-cat', 'audio-digital-dante', 'network-ethernet'],
+          endA: { form: 'flying', connectors: [{ connectorType: 'ethercon-m', count: 1 }] },
+          endB: { form: 'flying', connectors: [{ connectorType: 'ethercon-m', count: 1 }] },
+          lengthFt: 50,
+          lengthM: null,
+        },
+      },
+    });
+
+    const act: EventAct = {
+      id: 'act-cat',
+      eventId: 'ev-1',
+      name: 'Main Set',
+      actKind: 'act',
+      sortOrder: 0,
+      setStartAt: null,
+      setEndAt: null,
+      notes: '',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    const boxNode: StagePlotNode = {
+      id: 'n-box',
+      kind: 'device',
+      label: 'CAT Box A',
+      xFt: 6,
+      yFt: 6,
+      elevationFt: 0,
+      rotationDeg: 0,
+      widthFt: 2,
+      depthFt: 1.5,
+      modelId: 'm-catbox',
+      assignedUnitId: null,
+      patchDeviceId: 'dev-box',
+      inputPatchIds: [],
+      outputPatchIds: [],
+      manualPowerWatts: null,
+      owner: 'ours',
+      notes: '',
+    };
+    const tailsNode: StagePlotNode = {
+      ...boxNode,
+      id: 'n-tails',
+      label: 'CAT Tails A',
+      xFt: 11,
+      yFt: 30,
+      modelId: 'm-cattails',
+      patchDeviceId: 'dev-tails',
+    };
+    const mixerNode: StagePlotNode = {
+      ...boxNode,
+      id: 'n-mixer',
+      label: 'FOH Mixer',
+      xFt: 16,
+      yFt: 30,
+      modelId: null,
+      patchDeviceId: 'dev-mixer',
+    };
+    const catTrunkRun: StageCableRun = {
+      id: 'r-cat-trunk',
+      kind: 'signal',
+      label: 'CAT Box A Trunk',
+      fromEndpoint: { kind: 'node', id: 'n-box' },
+      toEndpoint: { kind: 'node', id: 'n-tails' },
+      waypoints: [],
+      verticalExtraFt: 0,
+      slackPercent: 10,
+      slackFt: 5,
+      signalType: 'audio-analog-cat',
+      cableModelId: null,
+      linkedInputPatchId: null,
+      linkedOutputPatchId: null,
+      linkedDeviceId: 'dev-box',
+      cordOwner: 'ours',
+      notes: '',
+    };
+    const builtInFanoutRun: StageCableRun = {
+      ...catTrunkRun,
+      id: 'r-tails-fanout',
+      label: 'CAT Tails A Fanout',
+      fromEndpoint: { kind: 'node', id: 'n-tails' },
+      toEndpoint: { kind: 'node', id: 'n-mixer' },
+      slackPercent: 0,
+      slackFt: 0,
+      linkedDeviceId: 'dev-tails',
+      cordOwner: 'built_in',
+    };
+
+    const plot: EventStagePlot = {
+      ...createEmptyStagePlot('ev-1', act.id),
+      nodes: { schemaVersion: 1, items: [boxNode, tailsNode, mixerNode] },
+      cableRuns: { schemaVersion: 1, items: [catTrunkRun, builtInFanoutRun] },
+    };
+
+    const res = verifyEventStagePlots({
+      eventId: 'ev-1',
+      acts: [act],
+      plots: [plot],
+      models: [catBoxModel, catTailsModel, etherconCable],
+      cableSupply: [
+        {
+          modelId: etherconCable.id,
+          modelName: etherconCable.name,
+          quantity: 1,
+          interconnect: etherconCable.specs.interconnect!,
+        },
+      ],
+    });
+
+    const trunkVer = res.runs.find((r) => r.runId === 'r-cat-trunk');
+    expect(trunkVer?.status).toBe('ok');
+    expect(trunkVer?.matchResult?.matchedModelId).toBe('m-cat6-50');
+    expect(trunkVer?.matchResult?.connectorWarning).toBe(false);
+
+    const fanoutVer = res.runs.find((r) => r.runId === 'r-tails-fanout');
+    expect(fanoutVer?.status).toBe('ok');
+    expect(fanoutVer?.matchResult).toBeNull();
+    expect(res.issues).toHaveLength(0);
+  });
 });

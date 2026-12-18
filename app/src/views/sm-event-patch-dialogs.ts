@@ -51,7 +51,11 @@ export interface PatchDialogsProps {
   readonly rollupSyncing: boolean;
   readonly pendingDelete: PendingPatchDelete | null;
   readonly onCloseDevice: () => void;
-  readonly onSaveDevice: (deviceId: string | null, body: Record<string, unknown>) => void;
+  readonly onSaveDevice: (
+    deviceId: string | null,
+    body: Record<string, unknown>,
+    companionTailsBody?: Record<string, unknown>,
+  ) => void;
   readonly onCloseModal: () => void;
   readonly onSaveStereoInput: (body: Record<string, unknown>) => void;
   readonly onSaveAct: (
@@ -86,8 +90,12 @@ export function renderPatchTabDialogs(p: PatchDialogsProps): TemplateResult {
       .units=${p.units}
       @sm-close=${p.onCloseDevice}
       @sm-save-device=${(
-        e: CustomEvent<{ deviceId: string | null; body: Record<string, unknown> }>,
-      ) => p.onSaveDevice(e.detail.deviceId, e.detail.body)}
+        e: CustomEvent<{
+          deviceId: string | null;
+          body: Record<string, unknown>;
+          companionTailsBody?: Record<string, unknown>;
+        }>,
+      ) => p.onSaveDevice(e.detail.deviceId, e.detail.body, e.detail.companionTailsBody)}
     ></sm-event-patch-device-modal>
 
     <sm-event-patch-modals

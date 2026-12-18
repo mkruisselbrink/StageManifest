@@ -60,6 +60,7 @@ export interface StagePlotWorkspaceHost {
   readonly patchDevices: readonly EventPatchDevice[];
   readonly effInputs: readonly EventInputPatch[];
   readonly effOutputs: readonly EventOutputPatch[];
+  readonly models?: readonly ItemModel[];
   readonly standTypes?: readonly StandTypeRecord[];
   readonly updateDraft: (
     mutator: (p: EventStagePlot) => EventStagePlot,
@@ -165,6 +166,7 @@ export function createWorkspaceHandlers(h: StagePlotWorkspaceHost) {
       const draft = h.getDraft();
       const eff = h.getEffective();
       if (!draft || !eff) return;
+      const modelsById = h.models ? new Map(h.models.map((m) => [m.id, m])) : undefined;
       const res = placeAllUnplacedPatchItems(
         draft,
         eff,
@@ -172,6 +174,7 @@ export function createWorkspaceHandlers(h: StagePlotWorkspaceHost) {
         h.effInputs,
         h.effOutputs,
         h.standTypes,
+        modelsById,
       );
       if (res.placedCount > 0) {
         h.updateDraft(() => res.plot);
@@ -182,7 +185,15 @@ export function createWorkspaceHandlers(h: StagePlotWorkspaceHost) {
       const draft = h.getDraft();
       const eff = h.getEffective();
       if (!draft || !eff) return;
-      const res = autoRoutePatchSignalRuns(draft, eff, h.patchDevices, h.effInputs, h.effOutputs);
+      const modelsById = h.models ? new Map(h.models.map((m) => [m.id, m])) : undefined;
+      const res = autoRoutePatchSignalRuns(
+        draft,
+        eff,
+        h.patchDevices,
+        h.effInputs,
+        h.effOutputs,
+        modelsById,
+      );
       if (res.addedCount > 0) {
         h.updateDraft(() => res.plot);
         h.emitToast(

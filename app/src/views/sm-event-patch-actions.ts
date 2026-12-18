@@ -6,12 +6,13 @@
  * separated from Lit template rendering.
  */
 
-import type {
-  EventInputPatch,
-  EventOutputPatch,
-  EventPatchDevice,
-  EventPatchDeviceRole,
-  ItemModel,
+import {
+  getDeviceChannelCapabilities,
+  type EventInputPatch,
+  type EventOutputPatch,
+  type EventPatchDevice,
+  type EventPatchDeviceRole,
+  type ItemModel,
 } from '@stagemanifest/core';
 import type { StageManifestClient } from '@stagemanifest/state';
 
@@ -23,14 +24,37 @@ export function buildBaseOverrideBody(
   return { ...base, basePatchId: base.id, overrideAction: action };
 }
 
-/** Creates a quick-imported patch device from an Event Pack List model, wiring upstream to primary mixer if present. */
+/** Creates a quick-imported patch device from an Event Pack List model, wiring CAT boxes into free CAT tails or primary mixer. */
 export async function quickImportPatchDevice(
   client: StageManifestClient,
   eventId: string,
   devices: readonly EventPatchDevice[],
   model: ItemModel,
   role: EventPatchDeviceRole,
+  models?: readonly ItemModel[],
 ): Promise<void> {
+  const modelsById = models ? new Map(models.map((m) => [m.id, m])) : undefined;
+  const caps = getDeviceChannelCapabilities({ role } as EventPatchDevice, model);
+  if (role === 'subsnake' && caps.isTrunkLinkDevice && caps.upstreamTrunkSignal === 'audio-analog-cat') {
+    const freeTails = devices.find((d) => {
+      if (d.role !== 'subsnake') return false;
+      if (devices.some((other) => other.upstreamDeviceId === d.id)) return false;
+      const dCaps = getDeviceChannelCapabilities(d, modelsById?.get(d.modelId));
+      return dCaps.hasFixedBuiltInTrunk && dCaps.upstreamTrunkSignal === 'audio-analog-cat';
+    });
+    if (freeTails) {
+      await client.createPatchDevice(eventId, {
+        role,
+        label: model.name,
+        modelId: model.id,
+        upstreamDeviceId: freeTails.id,
+        upstreamStartChannel: caps.maxInputs ? 1 : null,
+        upstreamReturnStartChannel: caps.maxOutputs ? 1 : null,
+        trunkLengthFt: 50,
+      });
+      return;
+    }
+  }
   const mixer = devices.find((d) => d.role === 'mixer') ?? null;
   await client.createPatchDevice(eventId, {
     role,
@@ -41,16 +65,22 @@ export async function quickImportPatchDevice(
   });
 }
 
-/** Saves (creates or updates) a Named Patch Device and returns a user-facing toast message. */
+/** Saves (creates or updates) a Named Patch Device (or paired CAT Box + Tails) and returns a toast message. */
 export async function savePatchDevice(
   client: StageManifestClient,
   eventId: string,
   deviceId: string | null,
   body: Record<string, unknown>,
+  companionTailsBody?: Record<string, unknown>,
 ): Promise<string> {
   if (deviceId) {
     await client.updatePatchDevice(eventId, deviceId, body);
     return 'Updated patch device';
+  }
+  if (companionTailsBody) {
+    const createdTails = await client.createPatchDevice(eventId, companionTailsBody);
+    await client.createPatchDevice(eventId, { ...body, upstreamDeviceId: createdTails.device.id });
+    return 'Added paired CAT Box & CAT Tails';
   }
   await client.createPatchDevice(eventId, body);
   return 'Added patch device';

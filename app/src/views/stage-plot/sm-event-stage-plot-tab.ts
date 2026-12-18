@@ -499,6 +499,7 @@ export class SmEventStagePlotTab extends LitElement {
           patchDevices: this.patchSheet?.devices ?? [],
           effInputs,
           effOutputs,
+          models: this.state.allModels,
           standTypes: this.state.standTypes,
           updateDraft: (fn, key) => this.updateDraft(fn, key),
           setSelection: (sel) => (this.selection = sel),

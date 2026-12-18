@@ -8,6 +8,7 @@
 
 import {
   createId,
+  getDeviceChannelCapabilities,
   getRunCableCount,
   getRunLinkedInputIds,
   JSON_SCHEMA_VERSION,
@@ -17,6 +18,7 @@ import {
   type EventOutputPatch,
   type EventPatchDevice,
   type EventStagePlot,
+  type ItemModel,
   type StageCableRun,
   type StagePlotNode,
   type StagePointFt,
@@ -158,21 +160,38 @@ export function placeAllUnplacedPatchItems(
   inputs: readonly EventInputPatch[],
   outputs: readonly EventOutputPatch[],
   standTypes?: readonly StandTypeRecord[],
+  modelsById?: ReadonlyMap<string, ItemModel>,
 ): { readonly plot: EventStagePlot; readonly placedCount: number } {
   const placedDevIds = new Set(effective.nodes.map((n) => n.patchDeviceId).filter(Boolean));
   const placedInpIds = new Set(effective.nodes.flatMap((n) => n.inputPatchIds));
   const placedOutIds = new Set(effective.nodes.flatMap((n) => n.outputPatchIds));
+  const devicesById = new Map(devices.map((d) => [d.id, d]));
 
   let next = plot;
   let placedCount = 0;
+  const mixerXFt = Math.round(next.widthFt / 2);
+  const mixerYFt = next.depthFt + Math.min(10, Math.max(4, next.fohDepthFt - 4));
+  let stageDevIdx = 0;
+  let fohTailsIdx = 0;
 
-  const unplacedDevs = devices.filter((d) => !placedDevIds.has(d.id));
-  unplacedDevs.forEach((dev, i) => {
+  for (const dev of devices.filter((d) => !placedDevIds.has(d.id))) {
     const res = placePatchDeviceNode(next, dev);
+    const caps = getDeviceChannelCapabilities(dev, modelsById?.get(dev.modelId));
+    const up = dev.upstreamDeviceId ? devicesById.get(dev.upstreamDeviceId) : undefined;
+    const isFohTails = dev.role === 'subsnake' && caps.hasFixedBuiltInTrunk && up?.role === 'mixer';
     const xFt =
-      dev.role === 'mixer' ? Math.round(next.widthFt / 2) : Math.min(next.widthFt - 3, 4 + i * 6);
-    const yFt =
-      dev.role === 'mixer' ? next.depthFt + Math.min(10, Math.max(4, next.fohDepthFt - 4)) : 6;
+      dev.role === 'mixer'
+        ? mixerXFt
+        : isFohTails
+          ? Math.max(
+              2,
+              Math.min(
+                next.widthFt - 2,
+                mixerXFt + (fohTailsIdx % 2 === 0 ? -1 : 1) * (4.5 + Math.floor(fohTailsIdx++ / 2) * 3.5),
+              ),
+            )
+          : Math.min(next.widthFt - 3, 4 + stageDevIdx++ * 6);
+    const yFt = dev.role === 'mixer' || isFohTails ? mixerYFt : 6;
     next = {
       ...res.plot,
       nodes: {
@@ -181,7 +200,7 @@ export function placeAllUnplacedPatchItems(
       },
     };
     placedCount += 1;
-  });
+  }
 
   const unplacedGroups = groupUnplacedPatchInputs(inputs, placedInpIds);
   const cols = Math.max(3, Math.floor((next.widthFt - 6) / 4));
@@ -227,6 +246,7 @@ export function autoRoutePatchSignalRuns(
   devices: readonly EventPatchDevice[],
   inputs: readonly EventInputPatch[],
   outputs: readonly EventOutputPatch[],
+  modelsById?: ReadonlyMap<string, ItemModel>,
 ): { readonly plot: EventStagePlot; readonly addedCount: number } {
   const nodeByDeviceId = new Map<string, StagePlotNode>();
   const nodeByInputId = new Map<string, StagePlotNode>();
@@ -311,22 +331,24 @@ export function autoRoutePatchSignalRuns(
     const key = `${srcNode.id}->${dstNode.id}`;
     if (existingPairs.has(key)) continue;
     existingPairs.add(key);
+    const caps = getDeviceChannelCapabilities(dev, modelsById?.get(dev.modelId));
+    const isBuiltInFanout = caps.hasFixedBuiltInTrunk;
     newRuns.push({
       id: createId(),
       kind: 'signal',
-      label: `${dev.label} Trunk`,
+      label: isBuiltInFanout ? `${dev.label} Fanout` : `${dev.label} Trunk`,
       fromEndpoint: { kind: 'node', id: srcNode.id },
       toEndpoint: { kind: 'node', id: dstNode.id },
       waypoints: [],
       verticalExtraFt: 0,
-      slackPercent: 10,
-      slackFt: 5,
-      signalType: 'audio-analog-mic-line',
+      slackPercent: isBuiltInFanout ? 0 : 10,
+      slackFt: isBuiltInFanout ? 0 : 5,
+      signalType: caps.upstreamTrunkSignal ?? 'audio-analog-mic-line',
       cableModelId: null,
       linkedInputPatchId: null,
       linkedOutputPatchId: null,
       linkedDeviceId: dev.id,
-      cordOwner: 'ours',
+      cordOwner: isBuiltInFanout ? 'built_in' : 'ours',
       notes: '',
     });
   }

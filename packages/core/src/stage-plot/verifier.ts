@@ -14,7 +14,8 @@ import {
   type InventoryCableSupply,
 } from '../interconnect/matcher.js';
 import type { ConnectorTypeRecord } from '../interconnect/types.js';
-import type { EventAct } from '../patch/types.js';
+import { getDeviceChannelCapabilities } from '../patch/routing.js';
+import type { EventAct, EventPatchDevice } from '../patch/types.js';
 import type { ItemModel } from '../types/catalog.js';
 import {
   computeCableRunLengthBreakdown,
@@ -47,6 +48,13 @@ export interface VerifyEventStagePlotsInput {
   readonly connectors?: readonly ConnectorTypeRecord[];
 }
 
+const CAT_TRUNK_SIGNALS = new Set([
+  'audio-analog-cat',
+  'audio-digital-slink',
+  'audio-digital-dante',
+  'audio-digital-aes50',
+]);
+
 function defaultConnectorsForSignal(
   kind: StageCableRun['kind'],
   signalType: string,
@@ -55,8 +63,17 @@ function defaultConnectorsForSignal(
     return { src: 'nema-5-15-f', dst: 'nema-5-15-m' };
   }
   if (signalType === 'audio-speaker') return { src: 'speakon-nl4-f', dst: 'speakon-nl4-f' };
+  if (CAT_TRUNK_SIGNALS.has(signalType)) return { src: 'ethercon-f', dst: 'ethercon-f' };
   if (signalType.startsWith('network-')) return { src: 'rj45-f', dst: 'rj45-f' };
   return { src: 'xlr-3m', dst: 'xlr-3f' };
+}
+
+function inferModelTrunkConnector(model: ItemModel | undefined): string | null {
+  if (!model) return null;
+  const syntheticDev = {
+    role: model.specs.interconnect ? 'subsnake' : 'mixer',
+  } as EventPatchDevice;
+  return getDeviceChannelCapabilities(syntheticDev, model).upstreamTrunkConnector;
 }
 
 function inferRunEndpointConnectors(
@@ -69,23 +86,35 @@ function inferRunEndpointConnectors(
   let src = fallback.src;
   let dst = fallback.dst;
 
+  const fromNode = run.fromEndpoint.kind === 'node' ? nodesById.get(run.fromEndpoint.id) : null;
+  const fromModel = fromNode?.modelId ? modelsById.get(fromNode.modelId) : undefined;
+  const toNode = nodesById.get(run.toEndpoint.id);
+  const toModel = toNode?.modelId ? modelsById.get(toNode.modelId) : undefined;
+
   if (run.fromEndpoint.kind === 'power_drop') {
     const drop = dropsById.get(run.fromEndpoint.id);
     if (drop?.connectorType) src = drop.connectorType;
-  } else if (run.fromEndpoint.kind === 'node') {
-    const node = nodesById.get(run.fromEndpoint.id);
-    const model = node?.modelId ? modelsById.get(node.modelId) : undefined;
-    if (model && run.kind === 'power') {
-      const prof = extractModelPowerProfile(model);
-      if (prof.outletConnectors[0]) src = prof.outletConnectors[0];
-    }
+  } else if (fromModel && run.kind === 'power') {
+    const prof = extractModelPowerProfile(fromModel);
+    if (prof.outletConnectors[0]) src = prof.outletConnectors[0];
   }
 
-  const toNode = nodesById.get(run.toEndpoint.id);
-  const toModel = toNode?.modelId ? modelsById.get(toNode.modelId) : undefined;
   if (toModel && run.kind === 'power') {
     const prof = extractModelPowerProfile(toModel);
     if (prof.inletConnectors[0]) dst = prof.inletConnectors[0];
+  }
+
+  if (
+    run.kind === 'signal' &&
+    (Boolean(run.linkedDeviceId) || (fromNode?.kind === 'device' && toNode?.kind === 'device'))
+  ) {
+    const fromTrunk = inferModelTrunkConnector(fromModel);
+    const toTrunk = inferModelTrunkConnector(toModel);
+    if (fromTrunk) src = fromTrunk;
+    if (toTrunk) dst = toTrunk;
+    else if (fromTrunk && (CAT_TRUNK_SIGNALS.has(run.signalType) || run.signalType.startsWith('network-'))) {
+      dst = fromTrunk;
+    }
   }
 
   return { src, dst };
