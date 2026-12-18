@@ -87,16 +87,20 @@ export class SmUnitPicker extends SmComboboxBase {
       const m = modelById.get(u.modelId);
       const isCont = m?.isContainer ?? false;
       const modelLabel = m?.name ?? this.modelNamesById?.get(u.modelId) ?? '';
+      const displayTarget = u.name || modelLabel;
+      const baseLabel = displayTarget ? `${u.assetTag} — ${displayTarget}` : u.assetTag;
       const subParts = [
+        u.name && modelLabel ? modelLabel : '',
         isCont ? 'Container' : '',
         u.status !== 'available' ? u.status.replace(/_/g, ' ') : '',
         u.serial ?? '',
       ].filter(Boolean);
-      const baseLabel = u.name ? `${u.assetTag} — ${u.name}` : u.assetTag;
+      const searchParts = [m?.modelNumber ?? '', modelLabel].filter(Boolean);
       return {
         id: u.id,
         label: u.status === 'retired' ? `${baseLabel} (Retired)` : baseLabel,
-        sublabel: subParts.length > 0 ? subParts.join(' · ') : modelLabel || undefined,
+        sublabel: subParts.length > 0 ? subParts.join(' · ') : undefined,
+        ...(searchParts.length > 0 ? { searchText: searchParts.join(' ') } : {}),
       };
     });
   }
