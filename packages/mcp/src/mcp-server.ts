@@ -225,6 +225,8 @@ export const STAGE_MANIFEST_MCP_TOOLS = [
         },
         proposedOrderNumber: { type: 'string' },
         proposedWarrantyMonths: { type: 'number', description: 'Integer months (e.g. 12, 24, 36)' },
+        proposedParentUnitId: { type: 'string', description: 'Parent unit UUID (or "" to detach)' },
+        proposedMountKind: { type: 'string', enum: ['mounted', 'stored', 'attached'] },
         sourceSummary: { type: 'string' },
       },
       required: ['unitId'],
@@ -265,7 +267,7 @@ export const STAGE_MANIFEST_MCP_TOOLS = [
   {
     name: 'propose_batch_unit_enrichment',
     description:
-      'Submit up to 50 unit-level enrichment proposals (including proposedAssetTag, purchase metadata, serial, orderNumber, specOverrides) in a single batch for admin review.',
+      'Submit up to 50 unit-level enrichment proposals (including proposedAssetTag, proposedParentUnitId, proposedMountKind, purchase metadata, serial, orderNumber, specOverrides) in a single batch for admin review.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -410,37 +412,28 @@ export function createStageManifestMcpServer(
         result = await client.getUnit(String(args.id));
         break;
       case 'propose_unit_enrichment':
-        result = await client.proposeUnitEnrichment({
-          unitId: String(args.unitId),
-          proposedAssetTag:
-            typeof args.proposedAssetTag === 'string' ? args.proposedAssetTag : undefined,
-          proposedSpecOverrides: args.proposedSpecOverrides,
-          proposedSerialNumber:
-            typeof args.proposedSerialNumber === 'string' ? args.proposedSerialNumber : undefined,
-          proposedWeightGramsOverride:
-            typeof args.proposedWeightGramsOverride === 'number'
-              ? args.proposedWeightGramsOverride
-              : undefined,
-          proposedNotes: typeof args.proposedNotes === 'string' ? args.proposedNotes : undefined,
-          proposedPurchaseDate:
-            typeof args.proposedPurchaseDate === 'string' ? args.proposedPurchaseDate : undefined,
-          proposedPurchaseCostCents:
-            typeof args.proposedPurchaseCostCents === 'number'
-              ? args.proposedPurchaseCostCents
-              : undefined,
-          proposedSupplierId:
-            typeof args.proposedSupplierId === 'string' ? args.proposedSupplierId : undefined,
-          proposedSupplierName:
-            typeof args.proposedSupplierName === 'string' ? args.proposedSupplierName : undefined,
-          proposedOrderNumber:
-            typeof args.proposedOrderNumber === 'string' ? args.proposedOrderNumber : undefined,
-          proposedWarrantyMonths:
-            typeof args.proposedWarrantyMonths === 'number'
-              ? args.proposedWarrantyMonths
-              : undefined,
-          sourceSummary: typeof args.sourceSummary === 'string' ? args.sourceSummary : undefined,
-        });
-        break;
+        {
+          const s = (k: string) => (typeof args[k] === 'string' ? (args[k] as string) : undefined);
+          const n = (k: string) => (typeof args[k] === 'number' ? (args[k] as number) : undefined);
+          result = await client.proposeUnitEnrichment({
+            unitId: String(args.unitId),
+            proposedAssetTag: s('proposedAssetTag'),
+            proposedSpecOverrides: args.proposedSpecOverrides,
+            proposedSerialNumber: s('proposedSerialNumber'),
+            proposedWeightGramsOverride: n('proposedWeightGramsOverride'),
+            proposedNotes: s('proposedNotes'),
+            proposedPurchaseDate: s('proposedPurchaseDate'),
+            proposedPurchaseCostCents: n('proposedPurchaseCostCents'),
+            proposedSupplierId: s('proposedSupplierId'),
+            proposedSupplierName: s('proposedSupplierName'),
+            proposedOrderNumber: s('proposedOrderNumber'),
+            proposedWarrantyMonths: n('proposedWarrantyMonths'),
+            proposedParentUnitId: s('proposedParentUnitId'),
+            proposedMountKind: s('proposedMountKind'),
+            sourceSummary: s('sourceSummary'),
+          });
+          break;
+        }
       case 'propose_unit_attachment': {
         const kind = String(args.kind) as StagedUnitProposalAttachmentKind;
         const proposalId = typeof args.proposalId === 'string' ? args.proposalId : undefined;

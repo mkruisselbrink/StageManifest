@@ -32,7 +32,7 @@ import {
 import { recordActivity, requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
 import { normalizeEnrichmentProposal } from '../http/mappers.js';
 import { HttpError, type AppHono } from '../http/router.js';
-import { assertAssetTagAvailable } from './settings-helpers.js';
+import { assertAssetTagAvailable, assertValidProposedParent } from './settings-helpers.js';
 import {
   BatchEnrichmentProposalsSchema,
   BatchReviewEnrichmentSchema,
@@ -189,6 +189,11 @@ export function registerBatchEnrichmentRoutes(app: AppHono): void {
           assertAssetTagAvailable(db.orm, proposedAssetTag, unit.id);
           claimedBatchTags.add(proposedAssetTag);
         }
+        const proposedParentUnitId =
+          up.proposedParentUnitId === undefined ? null : up.proposedParentUnitId;
+        if (proposedParentUnitId) {
+          assertValidProposedParent(db.orm, unit.id, proposedParentUnitId);
+        }
         db.orm
           .update(unitEnrichmentProposals)
           .set({ status: 'superseded', reviewedAt: now })
@@ -225,6 +230,8 @@ export function registerBatchEnrichmentRoutes(app: AppHono): void {
             proposedSupplierName: resolvedSup.supplierName,
             proposedOrderNumber: up.proposedOrderNumber ?? null,
             proposedWarrantyMonths: up.proposedWarrantyMonths ?? null,
+            proposedParentUnitId,
+            proposedMountKind: up.proposedMountKind ?? null,
             sourceSummary: up.sourceSummary,
             createdByTokenId: principal.tokenId,
             status: 'pending',
@@ -452,6 +459,9 @@ export function registerBatchEnrichmentRoutes(app: AppHono): void {
           if (updated.assetTag !== unit.assetTag) {
             assertAssetTagAvailable(db.orm, updated.assetTag, unit.id);
           }
+          if (updated.parentUnitId && updated.parentUnitId !== unit.parentUnitId) {
+            assertValidProposedParent(db.orm, unit.id, updated.parentUnitId);
+          }
           db.orm
             .update(assetUnits)
             .set({
@@ -464,6 +474,9 @@ export function registerBatchEnrichmentRoutes(app: AppHono): void {
               supplierId: updated.supplierId,
               orderNumber: updated.orderNumber,
               warrantyMonths: updated.warrantyMonths,
+              parentUnitId: updated.parentUnitId,
+              mountKind: updated.mountKind,
+              homeLocationId: updated.homeLocationId,
               specOverrides: updated.specOverrides,
               updatedAt: now,
             })

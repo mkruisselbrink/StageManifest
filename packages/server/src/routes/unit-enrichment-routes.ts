@@ -32,7 +32,7 @@ import { HttpError, readRawBody, type AppHono } from '../http/router.js';
 import { ApproveProposalSchema, CreateUnitProposalSchema } from '../http/schemas-catalog.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import { validateAttachmentPayloadForKind } from '../storage/attachment-reclassify.js';
-import { assertAssetTagAvailable } from './settings-helpers.js';
+import { assertAssetTagAvailable, assertValidProposedParent } from './settings-helpers.js';
 import {
   buildAttachmentResponseHeaders,
   cleanupUnreferencedBlobs,
@@ -145,6 +145,11 @@ export function registerUnitEnrichmentRoutes(app: AppHono): void {
     if (proposedAssetTag) {
       assertAssetTagAvailable(db.orm, proposedAssetTag, unit.id);
     }
+    const proposedParentUnitId =
+      body.proposedParentUnitId === undefined ? null : body.proposedParentUnitId;
+    if (proposedParentUnitId) {
+      assertValidProposedParent(db.orm, unit.id, proposedParentUnitId);
+    }
 
     const now = new Date().toISOString();
     const id = createId();
@@ -185,6 +190,8 @@ export function registerUnitEnrichmentRoutes(app: AppHono): void {
           proposedSupplierName: resolvedSup.supplierName,
           proposedOrderNumber: body.proposedOrderNumber ?? null,
           proposedWarrantyMonths: body.proposedWarrantyMonths ?? null,
+          proposedParentUnitId,
+          proposedMountKind: body.proposedMountKind ?? null,
           sourceSummary: body.sourceSummary,
           createdByTokenId: principal.tokenId,
           status: 'pending',
@@ -250,6 +257,8 @@ export function registerUnitEnrichmentRoutes(app: AppHono): void {
           proposedSupplierName: null,
           proposedOrderNumber: null,
           proposedWarrantyMonths: null,
+          proposedParentUnitId: null,
+          proposedMountKind: null,
           sourceSummary: sourceUrl ?? filename,
           createdByTokenId: principal.tokenId,
           status: 'pending',
@@ -371,6 +380,9 @@ export function registerUnitEnrichmentRoutes(app: AppHono): void {
       if (nextUnit.assetTag !== unit.assetTag) {
         assertAssetTagAvailable(db.orm, nextUnit.assetTag, unit.id);
       }
+      if (nextUnit.parentUnitId && nextUnit.parentUnitId !== unit.parentUnitId) {
+        assertValidProposedParent(db.orm, unit.id, nextUnit.parentUnitId);
+      }
       db.orm
         .update(assetUnits)
         .set({
@@ -383,6 +395,9 @@ export function registerUnitEnrichmentRoutes(app: AppHono): void {
           supplierId: nextUnit.supplierId,
           orderNumber: nextUnit.orderNumber,
           warrantyMonths: nextUnit.warrantyMonths,
+          parentUnitId: nextUnit.parentUnitId,
+          mountKind: nextUnit.mountKind,
+          homeLocationId: nextUnit.homeLocationId,
           specOverrides: nextUnit.specOverrides,
           updatedAt: now,
         })

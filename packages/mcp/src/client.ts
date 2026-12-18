@@ -347,6 +347,8 @@ export class StageManifestBearerClient {
     readonly proposedSupplierName?: string | null;
     readonly proposedOrderNumber?: string | null;
     readonly proposedWarrantyMonths?: number | null;
+    readonly proposedParentUnitId?: string | null;
+    readonly proposedMountKind?: string | null;
     readonly sourceSummary?: string;
   }): Promise<{ readonly proposal: unknown }> {
     return this.call('POST', '/api/unit-enrichment-proposals', payload);

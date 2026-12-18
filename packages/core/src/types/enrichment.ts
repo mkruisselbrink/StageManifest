@@ -5,6 +5,7 @@
  * Non-destructive AI enrichment proposal and field-level diff types.
  */
 
+import type { MountKind } from './catalog.js';
 import type {
   InternalProvision,
   ModelCapability,
@@ -125,6 +126,9 @@ export interface UnitEnrichmentProposal {
   readonly proposedSupplierName?: string | null;
   readonly proposedOrderNumber?: string | null;
   readonly proposedWarrantyMonths?: number | null;
+  /** `''` proposes detaching to top-level (`parentUnitId = null`); `null`/`undefined` leaves unchanged. */
+  readonly proposedParentUnitId?: string | null;
+  readonly proposedMountKind?: MountKind | null;
   readonly sourceSummary: string;
   readonly createdByTokenId: string | null;
   readonly status: ProposalStatus;

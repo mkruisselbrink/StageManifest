@@ -19,7 +19,7 @@ import {
   type ModelPort,
   type UnitSystem,
 } from '@stagemanifest/core';
-import { formatSpecValue } from '../formatters.js';
+import { formatMountKind, formatSpecValue } from '../formatters.js';
 
 const SCHEMA_FIELD_LABELS: ReadonlyMap<string, string> = (() => {
   const map = new Map<string, string>();
@@ -57,6 +57,8 @@ export function humanFieldPath(path: string): string {
     supplierId: 'Supplier',
     orderNumber: 'Order #',
     warrantyMonths: 'Warranty',
+    parentUnitId: 'Parent Container',
+    mountKind: 'Mount Kind',
     defaultReplacementCostCents: 'Default Replacement Cost',
     ports: 'Physical I/O Ports',
     'specs.rfBand': 'RF Band',
@@ -144,6 +146,7 @@ export function formatDiffValue(
   unitSystem: UnitSystem,
   currency: string,
   supplierLabels?: ReadonlyMap<string, string>,
+  unitLabels?: ReadonlyMap<string, string>,
 ): string {
   if (val === null || val === undefined) return '—';
   if (
@@ -184,6 +187,8 @@ export function formatDiffValue(
   if (typeof val === 'string') {
     if (!val.trim()) return '—';
     if (fieldPath === 'supplierId') return supplierLabels?.get(val) ?? val;
+    if (fieldPath === 'parentUnitId') return unitLabels?.get(val) ?? val;
+    if (fieldPath === 'mountKind') return formatMountKind(val as 'mounted' | 'stored' | 'attached');
     if (fieldPath === 'specs.role' || fieldPath === 'specs.wirelessType') {
       return formatSpecValue(fieldPath.slice('specs.'.length), val);
     }

@@ -127,6 +127,13 @@
       "when": 1797920000000,
       "tag": "0017_unit_enrichment_asset_tag",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1798010000000,
+      "tag": "0018_unit_enrichment_parent",
+      "breakpoints": true
     }
   ]
 }

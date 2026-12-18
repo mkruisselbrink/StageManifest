@@ -372,6 +372,12 @@ export class SmEnrichmentView extends LitElement {
                         connectorLabels,
                         signalLabels,
                         supplierLabels: new Map(snap.suppliers.map((sup) => [sup.id, sup.name])),
+                        unitLabels: new Map(
+                          snap.units.map((u) => [
+                            u.id,
+                            u.name ? `${u.name} (${u.assetTag})` : u.assetTag,
+                          ]),
+                        ),
                         unitSystem: snap.unitSystem,
                         currency: snap.instanceCurrency,
                         onToggleBatch: (checked) => {

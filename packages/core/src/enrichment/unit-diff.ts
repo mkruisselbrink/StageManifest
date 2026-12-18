@@ -123,6 +123,30 @@ export function computeUnitEnrichmentDiff(
     });
   }
 
+  if (proposal.proposedParentUnitId != null) {
+    const nextParentId =
+      proposal.proposedParentUnitId === '' ? null : proposal.proposedParentUnitId;
+    if (nextParentId !== unit.parentUnitId) {
+      changes.push({
+        fieldPath: 'parentUnitId',
+        currentValue: unit.parentUnitId,
+        proposedValue: nextParentId,
+      });
+    }
+  }
+
+  if (
+    proposal.proposedMountKind != null &&
+    proposal.proposedParentUnitId !== '' &&
+    proposal.proposedMountKind !== unit.mountKind
+  ) {
+    changes.push({
+      fieldPath: 'mountKind',
+      currentValue: unit.mountKind,
+      proposedValue: proposal.proposedMountKind,
+    });
+  }
+
   if (proposal.proposedSpecOverrides !== null) {
     const curOverrides = (unit.specOverrides ?? {
       schemaVersion: JSON_SCHEMA_VERSION,
@@ -188,6 +212,9 @@ export function applyApprovedUnitEnrichment(
   let supplierId = unit.supplierId;
   let orderNumber = unit.orderNumber;
   let warrantyMonths = unit.warrantyMonths;
+  let parentUnitId = unit.parentUnitId;
+  let mountKind = unit.mountKind;
+  let homeLocationId = unit.homeLocationId;
 
   const nextOverrides: Record<string, unknown> = {
     ...(unit.specOverrides as unknown as Record<string, unknown>),
@@ -228,6 +255,25 @@ export function applyApprovedUnitEnrichment(
   if (approvedFieldPaths.has('warrantyMonths') && proposal.proposedWarrantyMonths != null) {
     warrantyMonths = proposal.proposedWarrantyMonths;
   }
+  if (approvedFieldPaths.has('parentUnitId') && proposal.proposedParentUnitId != null) {
+    if (proposal.proposedParentUnitId === '') {
+      parentUnitId = null;
+      mountKind = null;
+    } else {
+      parentUnitId = proposal.proposedParentUnitId;
+      homeLocationId = null;
+      if (mountKind === null) {
+        mountKind = proposal.proposedMountKind ?? 'stored';
+      }
+    }
+  }
+  if (
+    approvedFieldPaths.has('mountKind') &&
+    proposal.proposedMountKind != null &&
+    parentUnitId !== null
+  ) {
+    mountKind = proposal.proposedMountKind;
+  }
 
   if (proposal.proposedSpecOverrides !== null) {
     const propOverrides = proposal.proposedSpecOverrides as unknown as Record<string, unknown>;
@@ -257,6 +303,9 @@ export function applyApprovedUnitEnrichment(
     supplierId,
     orderNumber,
     warrantyMonths,
+    parentUnitId,
+    mountKind,
+    homeLocationId,
     specOverrides: nextOverrides as unknown as UnitSpecOverrides,
     updatedAt: nowIso,
   };

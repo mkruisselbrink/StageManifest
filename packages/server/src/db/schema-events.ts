@@ -20,6 +20,7 @@ import type {
   ModelPort,
   ModelRequirement,
   ModelSpecs,
+  MountKind,
   ProposalStatus,
   StagedProposalAttachmentKind,
   StagedUnitProposalAttachmentKind,
@@ -385,6 +386,8 @@ export const unitEnrichmentProposals = sqliteTable(
     proposedSupplierName: text('proposed_supplier_name'),
     proposedOrderNumber: text('proposed_order_number'),
     proposedWarrantyMonths: integer('proposed_warranty_months'),
+    proposedParentUnitId: text('proposed_parent_unit_id'),
+    proposedMountKind: text('proposed_mount_kind').$type<MountKind | null>(),
     sourceSummary: text('source_summary').notNull().default(''),
     createdByTokenId: text('created_by_token_id').references(() => apiTokens.id, {
       onDelete: 'set null',

@@ -396,5 +396,55 @@ describe('Unit-Level & Batch AI Enrichment', () => {
     );
     expect(retagApp.status).toBe(200);
     expect(retagApp.json<{ unit: { assetTag: string } }>().unit.assetTag).toBe('TMP-0099');
+
+    // proposedParentUnitId & proposedMountKind: reject self-parent, attach to another unit, then detach with ""
+    const selfParentRes = await dispatch(handle, 'POST', '/api/unit-enrichment-proposals', {
+      headers: adminHeaders,
+      json: {
+        unitId: freeUnit.id,
+        proposedParentUnitId: freeUnit.id,
+        proposedMountKind: 'attached',
+      },
+    });
+    expect(selfParentRes.status).toBe(400);
+
+    const attachRes = await dispatch(handle, 'POST', '/api/unit-enrichment-proposals', {
+      headers: adminHeaders,
+      json: {
+        unitId: freeUnit.id,
+        proposedParentUnitId: unit.id,
+        proposedMountKind: 'attached',
+        sourceSummary: 'Attach tote bag to speaker',
+      },
+    });
+    expect(attachRes.status).toBe(201);
+    const attachId = attachRes.json<{ proposal: { id: string } }>().proposal.id;
+    const attachApp = await dispatch(
+      handle,
+      'POST',
+      `/api/unit-enrichment-proposals/${attachId}/approve`,
+      { headers: adminHeaders, json: {} },
+    );
+    expect(attachApp.status).toBe(200);
+    expect(
+      attachApp.json<{ unit: { parentUnitId: string | null; mountKind: string | null } }>().unit,
+    ).toMatchObject({ parentUnitId: unit.id, mountKind: 'attached' });
+
+    const detachRes = await dispatch(handle, 'POST', '/api/unit-enrichment-proposals', {
+      headers: adminHeaders,
+      json: { unitId: freeUnit.id, proposedParentUnitId: '', sourceSummary: 'Detach unit' },
+    });
+    expect(detachRes.status).toBe(201);
+    const detachId = detachRes.json<{ proposal: { id: string } }>().proposal.id;
+    const detachApp = await dispatch(
+      handle,
+      'POST',
+      `/api/unit-enrichment-proposals/${detachId}/approve`,
+      { headers: adminHeaders, json: {} },
+    );
+    expect(detachApp.status).toBe(200);
+    expect(
+      detachApp.json<{ unit: { parentUnitId: string | null; mountKind: string | null } }>().unit,
+    ).toMatchObject({ parentUnitId: null, mountKind: null });
   });
 });

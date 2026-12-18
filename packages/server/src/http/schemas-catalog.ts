@@ -408,6 +408,8 @@ export const CreateUnitProposalSchema = z.object({
   proposedSupplierName: NullableString,
   proposedOrderNumber: NullableString,
   proposedWarrantyMonths: NullableNonNegInt,
+  proposedParentUnitId: z.string().trim().max(64).nullable().optional(),
+  proposedMountKind: MountKindSchema.nullable().optional(),
   sourceSummary: z.string().default(''),
 });
 

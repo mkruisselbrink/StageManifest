@@ -261,6 +261,7 @@ export function renderUnitProposalCard(p: {
   readonly connectorLabels: ReadonlyMap<string, string>;
   readonly signalLabels: ReadonlyMap<string, string>;
   readonly supplierLabels: ReadonlyMap<string, string>;
+  readonly unitLabels?: ReadonlyMap<string, string>;
   readonly unitSystem: UnitSystem;
   readonly currency: string;
   readonly onToggleBatch: (checked: boolean) => void;
@@ -388,6 +389,7 @@ export function renderUnitProposalCard(p: {
                               p.unitSystem,
                               p.currency,
                               p.supplierLabels,
+                              p.unitLabels,
                             )}
                           </td>
                           <td>
@@ -402,6 +404,7 @@ export function renderUnitProposalCard(p: {
                                       p.unitSystem,
                                       p.currency,
                                       p.supplierLabels,
+                                      p.unitLabels,
                                     )}
                                   </strong>`
                                 : formatDiffValue(
@@ -412,6 +415,7 @@ export function renderUnitProposalCard(p: {
                                     p.unitSystem,
                                     p.currency,
                                     p.supplierLabels,
+                                    p.unitLabels,
                                   )
                             }
                           </td>

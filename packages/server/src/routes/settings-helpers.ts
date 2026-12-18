@@ -7,7 +7,11 @@
  * `asset_units.asset_tag` uniqueness.
  */
 
-import { DEFAULT_AUTO_TAG_FORMAT, type AutoTagFormat } from '@stagemanifest/core';
+import {
+  DEFAULT_AUTO_TAG_FORMAT,
+  validateParentAssignment,
+  type AutoTagFormat,
+} from '@stagemanifest/core';
 import { eq, inArray } from 'drizzle-orm';
 import type { DatabaseAdapter } from '../db/adapter.js';
 import { assetUnits, instanceSettings } from '../db/schema.js';
@@ -94,6 +98,27 @@ export function assertAssetTagAvailable(
       409,
       'duplicate_asset_tag',
       `Asset tag "${proposedTag}" is already assigned to another unit.`,
+    );
+  }
+}
+
+/**
+ * Validates that assigning `unitId` under `proposedParentUnitId` (when non-empty)
+ * references an existing unit and does not create a cycle or exceed max nesting depth.
+ */
+export function assertValidProposedParent(
+  orm: Pick<DatabaseAdapter['orm'], 'select'>,
+  unitId: string,
+  proposedParentUnitId: string,
+): void {
+  const allUnits = orm.select().from(assetUnits).all();
+  const unitMap = new Map(allUnits.map((u) => [u.id, u]));
+  const check = validateParentAssignment(unitId, proposedParentUnitId, unitMap);
+  if (!check.ok) {
+    throw new HttpError(
+      400,
+      check.reason ?? 'invalid_parent',
+      check.message ?? 'Invalid parent unit.',
     );
   }
 }
