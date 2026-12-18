@@ -10,6 +10,7 @@
 
 import type {
   AssetUnit,
+  Category,
   ConnectorTypeRecord,
   ItemModel,
   Kit,
@@ -187,6 +188,21 @@ export class SmConnectorPicker extends SmComboboxBase {
   }
 }
 
+/** First-class searchable Category picker (`<sm-category-picker>`). */
+export class SmCategoryPicker extends SmComboboxBase {
+  public static override properties = {
+    ...SmComboboxBase.properties,
+    categories: { attribute: false },
+  };
+  public categories: readonly Category[] = [];
+  protected override getOptions(): readonly ComboboxOption[] {
+    return this.categories.map((c) => ({ id: c.id, label: c.name }));
+  }
+}
+
+if (!customElements.get('sm-category-picker')) {
+  customElements.define('sm-category-picker', SmCategoryPicker);
+}
 if (!customElements.get('sm-model-picker')) customElements.define('sm-model-picker', SmModelPicker);
 if (!customElements.get('sm-unit-picker')) customElements.define('sm-unit-picker', SmUnitPicker);
 if (!customElements.get('sm-location-picker')) {

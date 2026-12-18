@@ -12,7 +12,9 @@ export { SmMoneyInput } from './sm-money-input.js';
 export { SmWeightInput } from './sm-weight-input.js';
 export { SmTagScannerInput } from './sm-tag-scanner-input.js';
 export { SmComboboxBase, type ComboboxOption } from './sm-combobox.js';
+export { SmMultiComboboxBase, type MultiComboboxGroup } from './sm-multi-combobox.js';
 export {
+  SmCategoryPicker,
   SmConnectorPicker,
   SmKitPicker,
   SmLocationPicker,
@@ -30,3 +32,5 @@ export { SmInterconnectEditor } from './sm-interconnect-editor.js';
 export { SmConnectorMultiPicker } from './sm-connector-multi-picker.js';
 export { SmSignalMultiPicker } from './sm-signal-multi-picker.js';
 export { SmPortListEditor } from './sm-port-list-editor.js';
+export { SmTabs, type SmTabItem } from './sm-tabs.js';
+export { SmUnitStatusSelect } from './sm-unit-status-select.js';

@@ -32,7 +32,6 @@ export interface EventDetailHeaderProps {
   readonly onOpenAdvancing: () => void;
   readonly onOpenShare?: () => void;
   readonly onSelectTab: (tab: 'plan' | 'patch' | 'stage-plot' | 'pack') => void;
-  readonly onTabKeydown: (e: KeyboardEvent, idx: number) => void;
 }
 
 const LIFECYCLE_STEPS: ReadonlyArray<{
@@ -192,32 +191,24 @@ export function renderEventDetailHeader(p: EventDetailHeaderProps): TemplateResu
       </div>
     </div>
 
-    <div class="tabs" role="tablist" aria-label="Event workspace tabs">
-      ${(
-        [
-          ['plan', 'Plan & Readiness'],
-          ['patch', 'Patch List'],
-          ['stage-plot', 'Stage Plot'],
-          ['pack', 'Pack & Return'],
-        ] as const
-      ).map(
-        ([key, label], idx) => html`
-          <button
-            type="button"
-            role="tab"
-            id="ev-tab-${key}"
-            tabindex=${p.tab === key ? '0' : '-1'}
-            aria-selected=${String(p.tab === key)}
-            aria-controls="ev-tabpanel"
-            class="btn btn-sm"
-            @click=${() => p.onSelectTab(key)}
-            @keydown=${(e: KeyboardEvent) => p.onTabKeydown(e, idx)}
-          >
-            ${label}
-          </button>
-        `,
-      )}
-    </div>
+    <sm-tabs
+      label="Event workspace tabs"
+      variant="underline"
+      active-tab=${p.tab}
+      .tabs=${[
+        { id: 'plan', label: 'Plan & Readiness', tabId: 'ev-tab-plan', controls: 'ev-tabpanel' },
+        { id: 'patch', label: 'Patch List', tabId: 'ev-tab-patch', controls: 'ev-tabpanel' },
+        {
+          id: 'stage-plot',
+          label: 'Stage Plot',
+          tabId: 'ev-tab-stage-plot',
+          controls: 'ev-tabpanel',
+        },
+        { id: 'pack', label: 'Pack & Return', tabId: 'ev-tab-pack', controls: 'ev-tabpanel' },
+      ]}
+      @sm-tab-change=${(e: CustomEvent<{ tab: 'plan' | 'patch' | 'stage-plot' | 'pack' }>) =>
+        p.onSelectTab(e.detail.tab)}
+    ></sm-tabs>
   `;
 }
 

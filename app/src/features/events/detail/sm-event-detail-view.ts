@@ -24,7 +24,6 @@ import type {
 } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
-import { handleTablistKeydown } from 'stagebus/ui';
 import {
   exportEventWssFile,
   importEventWssFile,
@@ -320,23 +319,6 @@ export class SmEventDetailView extends LitElement {
     this.flushOrPromptLeave(nextTab, () => this.commitTabSwitch(nextTab));
   }
 
-  private handleWorkspaceTabKeydown(e: KeyboardEvent, _idx: number): void {
-    const tabs = ['plan', 'patch', 'stage-plot', 'pack'] as const;
-    handleTablistKeydown(e, {
-      tabs,
-      activeTab: this.tab,
-      onSelect: (nextTab) => this.requestTabSwitch(nextTab),
-      focusTab: (_tab, nextIdx) => {
-        if (this.pendingTabSwitch !== null) return;
-        void this.updateComplete.then(() =>
-          this.renderRoot
-            .querySelectorAll<HTMLButtonElement>('.tabs [role="tab"]')
-            [nextIdx]?.focus(),
-        );
-      },
-    });
-  }
-
   private async handleTogglePin(): Promise<void> {
     const pinned = this.state.pinnedEventIds.includes(this.eventId);
     const res = await toggleEventOfflinePin(this.store, this.eventId, pinned, this.cacheManuals);
@@ -434,7 +416,6 @@ export class SmEventDetailView extends LitElement {
           onOpenAdvancing: () => this.openAdvancing(),
           onOpenShare: () => (this.showShareModal = true),
           onSelectTab: (nextTab) => this.requestTabSwitch(nextTab),
-          onTabKeydown: (e, idx) => this.handleWorkspaceTabKeydown(e, idx),
         })}
 
         <div id="ev-tabpanel" role="tabpanel" aria-labelledby="ev-tab-${this.tab}">

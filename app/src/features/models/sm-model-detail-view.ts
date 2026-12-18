@@ -306,67 +306,29 @@ export class SmModelDetailView extends LitElement {
         onRemoveUnknown: () => void this.handleCleanUnknownSpecs(false),
       })}
 
-      <div class="tabs" role="tablist" aria-label="Model sections">
-        <button
-          type="button"
-          role="tab"
-          aria-selected=${String(this.tab === 'overview')}
-          class="btn btn-sm ${this.tab === 'overview' ? 'btn-primary' : ''}"
-          @click=${() =>
+      <div class="tabs">
+        <sm-tabs
+          label="Model sections"
+          active-tab=${this.tab}
+          .tabs=${[
+            { id: 'overview', label: 'Overview' },
+            {
+              id: 'units',
+              label:
+                model.trackingMode === 'serialized'
+                  ? `Units (${units.length})`
+                  : `Bulk Stock (${bulkPools.reduce((a, b) => a + b.quantity, 0)})`,
+            },
+            { id: 'specs', label: 'AV Specs & Readiness' },
+            { id: 'files', label: `Files & Acoustics (${attachments.length})` },
+          ]}
+          @sm-tab-change=${(e: CustomEvent<{ tab: 'overview' | 'units' | 'specs' | 'files' }>) =>
             this.guardDiscard(() => {
-              this.tab = 'overview';
+              this.tab = e.detail.tab;
               this.editing = false;
               this.isDirty = false;
             })}
-        >
-          Overview
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected=${String(this.tab === 'units')}
-          class="btn btn-sm ${this.tab === 'units' ? 'btn-primary' : ''}"
-          @click=${() =>
-            this.guardDiscard(() => {
-              this.tab = 'units';
-              this.editing = false;
-              this.isDirty = false;
-            })}
-        >
-          ${
-            model.trackingMode === 'serialized'
-              ? `Units (${units.length})`
-              : `Bulk Stock (${bulkPools.reduce((a, b) => a + b.quantity, 0)})`
-          }
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected=${String(this.tab === 'specs')}
-          class="btn btn-sm ${this.tab === 'specs' ? 'btn-primary' : ''}"
-          @click=${() =>
-            this.guardDiscard(() => {
-              this.tab = 'specs';
-              this.editing = false;
-              this.isDirty = false;
-            })}
-        >
-          AV Specs &amp; Readiness
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected=${String(this.tab === 'files')}
-          class="btn btn-sm ${this.tab === 'files' ? 'btn-primary' : ''}"
-          @click=${() =>
-            this.guardDiscard(() => {
-              this.tab = 'files';
-              this.editing = false;
-              this.isDirty = false;
-            })}
-        >
-          Files &amp; Acoustics (${attachments.length})
-        </button>
+        ></sm-tabs>
       </div>
 
       ${

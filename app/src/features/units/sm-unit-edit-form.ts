@@ -238,25 +238,14 @@ export class SmUnitEditForm extends LitElement {
               @input=${(e: Event) => (this.draftSerial = (e.target as HTMLInputElement).value)}
             />
           </div>
-          <div class="field">
-            <label for="u-status">Status</label>
-            <select
-              id="u-status"
-              class="select"
-              .value=${this.draftStatus}
-              @change=${(e: Event) =>
-                (this.draftStatus = (e.target as HTMLSelectElement).value as UnitStatus)}
-            >
-              <option value="available" ?selected=${this.draftStatus === 'available'}>
-                Available
-              </option>
-              <option value="needs_repair" ?selected=${this.draftStatus === 'needs_repair'}>
-                Needs repair
-              </option>
-              <option value="missing" ?selected=${this.draftStatus === 'missing'}>Missing</option>
-              <option value="retired" ?selected=${this.draftStatus === 'retired'}>Retired</option>
-            </select>
-          </div>
+          <sm-unit-status-select
+            label="Status"
+            full-width
+            .value=${this.draftStatus}
+            @sm-change=${(e: CustomEvent<{ value: UnitStatus | '' }>) => {
+              if (e.detail.value) this.draftStatus = e.detail.value;
+            }}
+          ></sm-unit-status-select>
           <div>
             <sm-location-picker
               label="Home Location"

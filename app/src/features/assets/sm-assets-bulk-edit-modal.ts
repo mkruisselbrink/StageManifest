@@ -207,21 +207,13 @@ export class SmAssetsBulkEditModal extends LitElement {
           }
           <p class="hint">Leave any field blank to keep each unit's existing value unchanged.</p>
 
-          <div class="field">
-            <label for="abe-status">Status</label>
-            <select
-              id="abe-status"
-              class="select"
-              .value=${this.status}
-              @change=${(e: Event) => (this.status = (e.target as HTMLSelectElement).value)}
-            >
-              <option value="">(No change)</option>
-              <option value="available">Available</option>
-              <option value="needs_repair">Needs Repair</option>
-              <option value="missing">Missing</option>
-              <option value="retired">Retired</option>
-            </select>
-          </div>
+          <sm-unit-status-select
+            label="Status"
+            empty-label="(No change)"
+            full-width
+            .value=${this.status}
+            @sm-change=${(e: CustomEvent<{ value: string }>) => (this.status = e.detail.value)}
+          ></sm-unit-status-select>
 
           <div class="row-2">
             <div class="field">
@@ -379,20 +371,12 @@ export function renderAssetsFilterBar(p: {
             html`<option value=${c.id} ?selected=${c.id === p.categoryFilter}>${c.name}</option>`,
         )}
       </select>
-      <select
-        class="select"
-        aria-label="Filter by status"
+      <sm-unit-status-select
+        accessible-label="Filter by status"
+        empty-label="All statuses"
         .value=${p.statusFilter}
-        @change=${(e: Event) => p.onStatus((e.target as HTMLSelectElement).value)}
-      >
-        <option value="" ?selected=${p.statusFilter === ''}>All statuses</option>
-        <option value="available" ?selected=${p.statusFilter === 'available'}>Available</option>
-        <option value="needs_repair" ?selected=${p.statusFilter === 'needs_repair'}>
-          Needs repair
-        </option>
-        <option value="missing" ?selected=${p.statusFilter === 'missing'}>Missing</option>
-        <option value="retired" ?selected=${p.statusFilter === 'retired'}>Retired</option>
-      </select>
+        @sm-change=${(e: CustomEvent<{ value: string }>) => p.onStatus(e.detail.value)}
+      ></sm-unit-status-select>
       <select
         class="select"
         aria-label="Filter by location"

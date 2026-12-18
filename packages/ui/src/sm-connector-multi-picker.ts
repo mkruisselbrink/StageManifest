@@ -8,9 +8,10 @@
  */
 
 import type { ConnectorTypeRecord } from '@stagemanifest/core';
-import { css, html, LitElement } from 'lit';
+import { css, html } from 'lit';
 import { baseControlStyles } from './base-styles.css.js';
 import { comboboxStyles } from './sm-combobox.css.js';
+import { SmMultiComboboxBase } from './sm-multi-combobox.js';
 
 const pickerCss = css`
   .wrap {
@@ -67,63 +68,35 @@ const pickerCss = css`
 `;
 
 /** Multi-select connector picker emitting `sm-change` with `{ value: readonly string[] }`. */
-export class SmConnectorMultiPicker extends LitElement {
+export class SmConnectorMultiPicker extends SmMultiComboboxBase<ConnectorTypeRecord> {
   public static override styles = [baseControlStyles, comboboxStyles, pickerCss];
 
   public static override properties = {
+    ...SmMultiComboboxBase.properties,
     label: { type: String },
     connectorTypes: { attribute: false },
-    value: { attribute: false },
     excludeId: { type: String },
-    searchQuery: { state: true },
-    open: { state: true },
-    activeIndex: { state: true },
   };
 
   public label = 'Connectors';
   public connectorTypes: readonly ConnectorTypeRecord[] = [];
-  public value: readonly string[] = [];
   public excludeId = '';
 
-  private searchQuery = '';
-  private open = false;
-  private activeIndex = 0;
   private suppressFocusOpen = false;
 
-  private readonly handleDocPointerDown = (e: PointerEvent) => {
-    if (!this.open) return;
-    if (!e.composedPath().includes(this)) this.closeDropdown();
-  };
-
-  private readonly handleReposition = () => {
-    if (this.open) this.positionListbox();
-  };
-
-  public override connectedCallback(): void {
-    super.connectedCallback();
-    document.addEventListener('pointerdown', this.handleDocPointerDown);
-    window.addEventListener('resize', this.handleReposition);
-    window.addEventListener('scroll', this.handleReposition, true);
+  protected override get anchorSelector(): string {
+    return '.combo-input';
   }
 
-  public override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    document.removeEventListener('pointerdown', this.handleDocPointerDown);
-    window.removeEventListener('resize', this.handleReposition);
-    window.removeEventListener('scroll', this.handleReposition, true);
+  protected override get optionIdPrefix(): string {
+    return 'conn-opt-';
   }
 
-  private emit(next: readonly string[]): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-change', {
-        detail: { value: next },
-        bubbles: true,
-        composed: true,
-      }),
-    );
+  protected override getGroupName(rec: ConnectorTypeRecord): string {
+    return rec.family;
   }
 
-  private getCandidates(): readonly ConnectorTypeRecord[] {
+  protected override getCandidates(): readonly ConnectorTypeRecord[] {
     const q = this.searchQuery.trim().toLowerCase();
     return this.connectorTypes.filter((c) => {
       if (c.id === this.excludeId || this.value.includes(c.id)) return false;
@@ -136,60 +109,9 @@ export class SmConnectorMultiPicker extends LitElement {
     });
   }
 
-  private openDropdown(): void {
-    this.open = true;
-    this.activeIndex = 0;
-    void this.updateComplete.then(() => {
-      if (!this.open) return;
-      const box = this.renderRoot.querySelector<HTMLElement>('.combo-listbox');
-      if (!box) return;
-      this.positionListbox();
-      if (typeof box.showPopover === 'function') {
-        try {
-          if (!box.matches(':popover-open')) box.showPopover();
-        } catch {
-          // fallback
-        }
-      }
-    });
-  }
-
-  private closeDropdown(): void {
-    if (!this.open) return;
-    this.open = false;
-    this.searchQuery = '';
-    const box = this.renderRoot.querySelector<HTMLElement>('.combo-listbox');
-    if (box && typeof box.hidePopover === 'function') {
-      try {
-        if (box.matches(':popover-open')) box.hidePopover();
-      } catch {
-        // ignore
-      }
-    }
-  }
-
-  private positionListbox(): void {
-    const input = this.renderRoot.querySelector<HTMLElement>('.combo-input');
-    const box = this.renderRoot.querySelector<HTMLElement>('.combo-listbox');
-    if (!input || !box) return;
-    const rect = input.getBoundingClientRect();
-    const spaceBelow = window.innerHeight - rect.bottom - 12;
-    box.style.width = `${Math.max(rect.width, 240)}px`;
-    box.style.left = `${Math.min(rect.left, window.innerWidth - Math.max(rect.width, 240) - 8)}px`;
-    if (spaceBelow < 160 && rect.top > spaceBelow) {
-      box.style.maxHeight = `${Math.min(240, rect.top - 12)}px`;
-      box.style.top = 'auto';
-      box.style.bottom = `${window.innerHeight - rect.top + 4}px`;
-    } else {
-      box.style.maxHeight = `${Math.min(240, Math.max(120, spaceBelow))}px`;
-      box.style.bottom = 'auto';
-      box.style.top = `${rect.bottom + 4}px`;
-    }
-  }
-
   private addId(id: string): void {
     if (!id || this.value.includes(id)) return;
-    this.emit([...this.value, id]);
+    this.emitValue([...this.value, id]);
     this.searchQuery = '';
     this.activeIndex = 0;
   }
@@ -197,7 +119,7 @@ export class SmConnectorMultiPicker extends LitElement {
   private removeId(id: string, chipIndex?: number): void {
     const next = this.value.filter((x) => x !== id);
     this.value = next;
-    this.emit(next);
+    this.emitValue(next);
     if (chipIndex !== undefined) {
       void this.updateComplete.then(() => {
         const buttons = this.renderRoot.querySelectorAll<HTMLButtonElement>('.chip button');
@@ -212,71 +134,9 @@ export class SmConnectorMultiPicker extends LitElement {
     }
   }
 
-  private scrollActiveIntoView(): void {
-    void this.updateComplete.then(() => {
-      const opt = this.renderRoot.querySelector<HTMLElement>(`#conn-opt-${this.activeIndex}`);
-      opt?.scrollIntoView({ block: 'nearest' });
-    });
-  }
-
-  private getGroupedCandidates(): {
-    readonly flat: readonly ConnectorTypeRecord[];
-    readonly groups: readonly {
-      readonly family: string;
-      readonly entries: readonly { readonly rec: ConnectorTypeRecord; readonly flatIdx: number }[];
-    }[];
-  } {
-    const candidates = this.getCandidates();
-    const byFamily = new Map<string, ConnectorTypeRecord[]>();
-    for (const rec of candidates) {
-      const list = byFamily.get(rec.family) ?? [];
-      list.push(rec);
-      byFamily.set(rec.family, list);
-    }
-    const flat: ConnectorTypeRecord[] = [];
-    const groups: Array<{
-      readonly family: string;
-      readonly entries: Array<{ readonly rec: ConnectorTypeRecord; readonly flatIdx: number }>;
-    }> = [];
-    for (const [family, recs] of byFamily.entries()) {
-      const entries = recs.map((rec) => {
-        const flatIdx = flat.length;
-        flat.push(rec);
-        return { rec, flatIdx };
-      });
-      groups.push({ family, entries });
-    }
-    return { flat, groups };
-  }
-
-  private handleKeyDown(e: KeyboardEvent): void {
-    const { flat: list } = this.getGroupedCandidates();
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      if (!this.open) this.openDropdown();
-      else if (list.length > 0) {
-        this.activeIndex = (this.activeIndex + 1) % list.length;
-        this.scrollActiveIntoView();
-      }
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      if (!this.open) this.openDropdown();
-      else if (list.length > 0) {
-        this.activeIndex = (this.activeIndex - 1 + list.length) % list.length;
-        this.scrollActiveIntoView();
-      }
-    } else if (e.key === 'Enter' && this.open) {
-      e.preventDefault();
-      const target = list[this.activeIndex];
-      if (target) this.addId(target.id);
-    } else if (e.key === 'Escape' && this.open) {
-      e.preventDefault();
-      e.stopPropagation();
-      this.closeDropdown();
-    } else if (e.key === 'Tab') {
-      this.closeDropdown();
-    }
-  }
+  private readonly handleKeyDown = (e: KeyboardEvent): void => {
+    this.handleComboboxKeyDown(e, { onAdd: (id) => this.addId(id) });
+  };
 
   protected override render() {
     const byId = new Map(this.connectorTypes.map((c) => [c.id, c]));
@@ -390,7 +250,7 @@ export class SmConnectorMultiPicker extends LitElement {
             this.open
               ? html`
                   ${groups.map(
-                    ({ family: fam, entries }, famIdx) => html`
+                    ({ groupName: fam, entries }, famIdx) => html`
                       <div role="group" aria-labelledby="conn-fam-${famIdx}">
                         <div id="conn-fam-${famIdx}" class="fam-header" role="presentation">
                           ${fam}

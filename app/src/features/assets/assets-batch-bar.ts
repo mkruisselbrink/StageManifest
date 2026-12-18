@@ -100,20 +100,15 @@ export function renderAssetsBatchBar(p: {
   return html`
     <div class="batch-bar">
       <strong class="tabular">${p.count} selected</strong>
-      <select
-        class="select"
-        style="width:auto;min-height:30px;padding:0.2rem 1.8rem 0.2rem 0.5rem"
-        aria-label="Batch status"
+      <sm-unit-status-select
+        accessible-label="Batch status"
+        empty-label="Set status…"
+        label-prefix="Set "
+        compact
         .value=${p.batchStatus}
-        @change=${(e: Event) =>
-          p.onBatchStatusChange((e.target as HTMLSelectElement).value as UnitStatus | '')}
-      >
-        <option value="">Set status…</option>
-        <option value="available">Set Available</option>
-        <option value="needs_repair">Set Needs Repair</option>
-        <option value="missing">Set Missing</option>
-        <option value="retired">Set Retired</option>
-      </select>
+        @sm-change=${(e: CustomEvent<{ value: UnitStatus | '' }>) =>
+          p.onBatchStatusChange(e.detail.value)}
+      ></sm-unit-status-select>
       <button
         type="button"
         class="btn ${p.batchStatus ? 'btn-primary' : ''} btn-sm"

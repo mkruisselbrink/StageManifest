@@ -9,27 +9,24 @@
  */
 
 import { DEFAULT_SIGNAL_TYPES, type SignalTypeRecord } from '@stagemanifest/core';
-import { html, LitElement } from 'lit';
+import { html } from 'lit';
 import { baseControlStyles } from './base-styles.css.js';
 import { comboboxStyles } from './sm-combobox.css.js';
+import { SmMultiComboboxBase } from './sm-multi-combobox.js';
 import { signalMultiPickerCss } from './sm-signal-multi-picker.css.js';
 
 /** Multi-select searchable Signal Type token combobox emitting `sm-change` with `{ value }`. */
-export class SmSignalMultiPicker extends LitElement {
+export class SmSignalMultiPicker extends SmMultiComboboxBase<SignalTypeRecord> {
   public static override styles = [baseControlStyles, comboboxStyles, signalMultiPickerCss];
 
   public static override properties = {
+    ...SmMultiComboboxBase.properties,
     label: { type: String },
     accessibleLabel: { type: String, attribute: 'accessible-label' },
     placeholder: { type: String },
     addPlaceholder: { type: String, attribute: 'add-placeholder' },
     signalTypes: { attribute: false },
     allSignalTypes: { attribute: false },
-    value: { attribute: false },
-    disabled: { type: Boolean },
-    searchQuery: { state: true },
-    open: { state: true },
-    activeIndex: { state: true },
   };
 
   public label = 'Signal Types';
@@ -38,53 +35,20 @@ export class SmSignalMultiPicker extends LitElement {
   public addPlaceholder = 'Add…';
   public signalTypes: readonly SignalTypeRecord[] = DEFAULT_SIGNAL_TYPES;
   public allSignalTypes?: readonly SignalTypeRecord[];
-  public value: readonly string[] = [];
-  public disabled = false;
 
-  private searchQuery = '';
-  private open = false;
-  private activeIndex = 0;
-
-  private readonly handleDocPointerDown = (e: PointerEvent) => {
-    if (!this.open) return;
-    if (!e.composedPath().includes(this)) this.closeDropdown();
-  };
-
-  private readonly handleReposition = () => {
-    if (this.open) this.positionListbox();
-  };
-
-  public override connectedCallback(): void {
-    super.connectedCallback();
-    document.addEventListener('pointerdown', this.handleDocPointerDown);
-    window.addEventListener('resize', this.handleReposition);
-    window.addEventListener('scroll', this.handleReposition, true);
+  protected override get anchorSelector(): string {
+    return '.token-box';
   }
 
-  public override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    document.removeEventListener('pointerdown', this.handleDocPointerDown);
-    window.removeEventListener('resize', this.handleReposition);
-    window.removeEventListener('scroll', this.handleReposition, true);
+  protected override get optionIdPrefix(): string {
+    return 'sig-opt-';
   }
 
-  protected override willUpdate(changed: Map<string, unknown>): void {
-    if (changed.has('disabled') && this.disabled && this.open) {
-      this.closeDropdown();
-    }
+  protected override getGroupName(rec: SignalTypeRecord): string {
+    return rec.groupName;
   }
 
-  private emit(next: readonly string[]): void {
-    this.dispatchEvent(
-      new CustomEvent('sm-change', {
-        detail: { value: next },
-        bubbles: true,
-        composed: true,
-      }),
-    );
-  }
-
-  private getCandidates(): readonly SignalTypeRecord[] {
+  protected override getCandidates(): readonly SignalTypeRecord[] {
     const q = this.searchQuery.trim().toLowerCase();
     return this.signalTypes.filter((st) => {
       if (this.value.includes(st.id)) return false;
@@ -98,106 +62,13 @@ export class SmSignalMultiPicker extends LitElement {
     });
   }
 
-  private getGroupedCandidates(): {
-    readonly flat: readonly SignalTypeRecord[];
-    readonly groups: readonly {
-      readonly groupName: string;
-      readonly entries: readonly { readonly rec: SignalTypeRecord; readonly flatIdx: number }[];
-    }[];
-  } {
-    const candidates = this.getCandidates();
-    const byGroup = new Map<string, SignalTypeRecord[]>();
-    for (const rec of candidates) {
-      const list = byGroup.get(rec.groupName) ?? [];
-      list.push(rec);
-      byGroup.set(rec.groupName, list);
-    }
-    const flat: SignalTypeRecord[] = [];
-    const groups: Array<{
-      readonly groupName: string;
-      readonly entries: Array<{ readonly rec: SignalTypeRecord; readonly flatIdx: number }>;
-    }> = [];
-    for (const [groupName, recs] of byGroup.entries()) {
-      const entries = recs.map((rec) => {
-        const flatIdx = flat.length;
-        flat.push(rec);
-        return { rec, flatIdx };
-      });
-      groups.push({ groupName, entries });
-    }
-    return { flat, groups };
-  }
-
-  private openDropdown(): void {
-    if (this.disabled) return;
-    this.open = true;
-    this.activeIndex = 0;
-    void this.updateComplete.then(() => {
-      if (!this.open) return;
-      const box = this.renderRoot.querySelector<HTMLElement>('.combo-listbox');
-      if (!box) return;
-      this.positionListbox();
-      if (typeof box.showPopover === 'function') {
-        try {
-          if (!box.matches(':popover-open')) box.showPopover();
-        } catch {
-          // fallback
-        }
-      }
-    });
-  }
-
-  private closeDropdown(): void {
-    if (!this.open && !this.searchQuery) return;
-    this.open = false;
-    this.searchQuery = '';
-    const box = this.renderRoot.querySelector<HTMLElement>('.combo-listbox');
-    if (box && typeof box.hidePopover === 'function') {
-      try {
-        if (box.matches(':popover-open')) box.hidePopover();
-      } catch {
-        // ignore
-      }
-    }
-  }
-
-  private positionListbox(): void {
-    const anchor = this.renderRoot.querySelector<HTMLElement>('.token-box');
-    const box = this.renderRoot.querySelector<HTMLElement>('.combo-listbox');
-    if (!anchor || !box) return;
-    const rect = anchor.getBoundingClientRect();
-    const spaceBelow = window.innerHeight - rect.bottom - 12;
-    const width = Math.max(rect.width, 240);
-    box.style.width = `${width}px`;
-    box.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))}px`;
-    if (spaceBelow < 160 && rect.top > spaceBelow) {
-      box.style.maxHeight = `${Math.min(240, rect.top - 12)}px`;
-      box.style.top = 'auto';
-      box.style.bottom = `${window.innerHeight - rect.top + 4}px`;
-    } else {
-      box.style.maxHeight = `${Math.min(240, Math.max(120, spaceBelow))}px`;
-      box.style.bottom = 'auto';
-      box.style.top = `${rect.bottom + 4}px`;
-    }
-  }
-
-  private scheduleReposition(): void {
-    void this.updateComplete.then(() => {
-      if (this.open) {
-        requestAnimationFrame(() => {
-          if (this.open) this.positionListbox();
-        });
-      }
-    });
-  }
-
   private addId(id: string): void {
     if (!id || this.value.includes(id)) return;
     const next = [...this.value, id];
     this.value = next;
     this.searchQuery = '';
     this.activeIndex = 0;
-    this.emit(next);
+    this.emitValue(next);
     const remaining = this.signalTypes.filter((st) => !next.includes(st.id));
     if (remaining.length === 0) {
       this.closeDropdown();
@@ -210,49 +81,16 @@ export class SmSignalMultiPicker extends LitElement {
     const next = this.value.filter((x) => x !== id);
     this.value = next;
     this.activeIndex = 0;
-    this.emit(next);
+    this.emitValue(next);
     this.scheduleReposition();
   }
 
-  private scrollActiveIntoView(): void {
-    void this.updateComplete.then(() => {
-      const opt = this.renderRoot.querySelector<HTMLElement>(`#sig-opt-${this.activeIndex}`);
-      opt?.scrollIntoView({ block: 'nearest' });
+  private readonly handleKeyDown = (e: KeyboardEvent): void => {
+    this.handleComboboxKeyDown(e, {
+      onAdd: (id) => this.addId(id),
+      onBackspaceRemove: (id) => this.removeId(id),
     });
-  }
-
-  private handleKeyDown(e: KeyboardEvent): void {
-    if (this.disabled) return;
-    const { flat: list } = this.getGroupedCandidates();
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      if (!this.open) this.openDropdown();
-      else if (list.length > 0) {
-        this.activeIndex = (this.activeIndex + 1) % list.length;
-        this.scrollActiveIntoView();
-      }
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      if (!this.open) this.openDropdown();
-      else if (list.length > 0) {
-        this.activeIndex = (this.activeIndex - 1 + list.length) % list.length;
-        this.scrollActiveIntoView();
-      }
-    } else if (e.key === 'Enter' && this.open) {
-      e.preventDefault();
-      const target = list[this.activeIndex];
-      if (target) this.addId(target.id);
-    } else if (e.key === 'Backspace' && this.searchQuery === '' && this.value.length > 0) {
-      e.preventDefault();
-      this.removeId(this.value[this.value.length - 1]);
-    } else if (e.key === 'Escape' && this.open) {
-      e.preventDefault();
-      e.stopPropagation();
-      this.closeDropdown();
-    } else if (e.key === 'Tab') {
-      this.closeDropdown();
-    }
-  }
+  };
 
   protected override render() {
     const lookupSource = this.allSignalTypes ?? this.signalTypes;

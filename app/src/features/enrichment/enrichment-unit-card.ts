@@ -162,44 +162,18 @@ export function renderEnrichmentFilterAndBatchBar(p: {
     <div
       style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.85rem"
     >
-      <div style="display:flex;gap:0.4rem;flex-wrap:wrap" role="tablist" aria-label="Proposal type">
-        <button
-          type="button"
-          role="tab"
-          aria-selected=${String(p.filterTab === 'all')}
-          class="btn btn-sm ${p.filterTab === 'all' ? 'btn-primary' : ''}"
-          @click=${() => p.onFilterChange('all')}
-        >
-          All (${totalCount})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected=${String(p.filterTab === 'models')}
-          class="btn btn-sm ${p.filterTab === 'models' ? 'btn-primary' : ''}"
-          @click=${() => p.onFilterChange('models')}
-        >
-          Models (${p.modelCount})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected=${String(p.filterTab === 'units')}
-          class="btn btn-sm ${p.filterTab === 'units' ? 'btn-primary' : ''}"
-          @click=${() => p.onFilterChange('units')}
-        >
-          Units (${p.unitCount})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected=${String(p.filterTab === 'creations')}
-          class="btn btn-sm ${p.filterTab === 'creations' ? 'btn-primary' : ''}"
-          @click=${() => p.onFilterChange('creations')}
-        >
-          New Creations (${creationCount})
-        </button>
-      </div>
+      <sm-tabs
+        label="Proposal type"
+        active-tab=${p.filterTab}
+        .tabs=${[
+          { id: 'all', label: `All (${totalCount})` },
+          { id: 'models', label: `Models (${p.modelCount})` },
+          { id: 'units', label: `Units (${p.unitCount})` },
+          { id: 'creations', label: `New Creations (${creationCount})` },
+        ]}
+        @sm-tab-change=${(e: CustomEvent<{ tab: 'all' | 'models' | 'units' | 'creations' }>) =>
+          p.onFilterChange(e.detail.tab)}
+      ></sm-tabs>
 
       ${
         p.visibleCount > 0
