@@ -144,7 +144,7 @@ export class SmAssetsBulkEditModal extends LitElement {
           [this.customKey.trim()]: this.clearCustomKey ? null : this.customValue.trim(),
         };
       }
-      const res = await this.store.client.units.bulkEditUnits({
+      const res = await this.store.units.bulkEditUnits({
         unitIds: this.unitIds,
         ...(this.status ? { status: this.status } : {}),
         ...(Object.keys(patch).length > 0 ? { specOverridesPatch: patch } : {}),

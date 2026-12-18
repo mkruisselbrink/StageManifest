@@ -21,7 +21,7 @@ import { readValidatedJsonBody } from '../http/validation.js';
 import {
   assertEventPlanMutable,
   assertUnitAssignableOrPackable,
-} from './event-assignment-guards.js';
+} from '../services/event-assignment-guards.js';
 import {
   persistMaterializedSnapshot,
   removeMaterializedDescendantsForContainer,

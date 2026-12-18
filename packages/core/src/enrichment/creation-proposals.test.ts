@@ -4,7 +4,7 @@
 /** Unit tests for creation proposal duplicate-model detection. */
 
 import { describe, expect, it } from 'vitest';
-import { findPossibleDuplicateModels } from '../types/creation-proposals.js';
+import { findPossibleDuplicateModels } from './duplicate-models.js';
 
 describe('findPossibleDuplicateModels', () => {
   const catalog = [

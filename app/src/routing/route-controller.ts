@@ -14,7 +14,7 @@ import {
   prefetchIdle,
   type LazyLoadRetryOptions,
 } from 'stagebus/ui/lazy-load';
-import { parseAppRoute, type AppRoute } from './router.js';
+import { parseAppRoute, replaceRoute, type AppRoute } from './router.js';
 import { isRouteLoaded, loadRouteChunk, ROUTES } from './routes.js';
 
 const IDLE_PREFETCH_ROUTES: readonly AppRoute['name'][] = [
@@ -82,7 +82,7 @@ export class RouteLoaderController implements ReactiveController {
     this.scheduleIdlePrefetch();
     const def = ROUTES[this.route.name];
     if ('adminOnly' in def && def.adminOnly && !this.isAdmin(next)) {
-      window.history.replaceState({}, '', '/');
+      replaceRoute('/');
       void this.activate({ name: 'dashboard' });
     }
   }
@@ -106,7 +106,7 @@ export class RouteLoaderController implements ReactiveController {
       !state.authLoading &&
       !this.isAdmin(state)
     ) {
-      window.history.replaceState({}, '', '/');
+      replaceRoute('/');
       target = { name: 'dashboard' };
     }
 

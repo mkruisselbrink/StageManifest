@@ -10,9 +10,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach } from 'vitest';
-import { hashPassword } from './auth/password.js';
-import { loadServerConfig } from './config.js';
-import { createAppServer, type AppServerHandle } from './server.js';
+import { hashPassword } from '../src/auth/password.js';
+import { loadServerConfig } from '../src/config.js';
+import { createAppServer, type AppServerHandle } from '../src/server.js';
 
 /** Result returned by in-process `dispatch()` calls against an `AppServerHandle`. */
 export interface TestResponse {

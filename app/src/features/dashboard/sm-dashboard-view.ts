@@ -13,11 +13,10 @@ import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import {
   eventStatusBadgeClass,
-  formatDateTime,
   formatEventStatus,
   formatSchemaLabel,
-  formatShortDate,
-} from '../../lib/formatters.js';
+} from '../../lib/format/status.js';
+import { formatDateTime, formatShortDate } from '../../lib/format/datetime.js';
 import { SortController } from '../../lib/sort-controller.js';
 import { navigateTo } from '../../routing/router.js';
 import { dashboardViewStyles } from './sm-dashboard-view.css.js';
@@ -61,7 +60,7 @@ export class SmDashboardView extends LitElement {
 
   private async loadActivity(): Promise<void> {
     try {
-      const res = await this.store.client.units.listActivity('limit=8');
+      const res = await this.store.units.listActivity('limit=8');
       this.recentActivity = res.activity;
     } catch {
       this.recentActivity = [];

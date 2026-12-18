@@ -40,15 +40,15 @@ import {
   cleanupCreationStagedBlobs,
   saveStagedUnitCreationAttachment,
 } from '../storage/creation-attachments.js';
-import { approveBulkStockProposalInTx } from './creation-proposals-bulk.js';
+import { approveBulkStockProposalInTx } from '../services/creation-proposals-bulk.js';
 import {
   approveUnitCreationInTx,
   resolveProposedManufacturerOnSubmit,
-} from './creation-proposals-queries.js';
+} from '../services/creation-proposals-queries.js';
 import {
   normalizeProposedSpecOverrides,
   resolveProposedSupplierOnSubmit,
-} from './unit-enrichment-queries.js';
+} from '../services/unit-enrichment-queries.js';
 
 const UNIT_ATT_KINDS = new Set<StagedUnitProposalAttachmentKind>([
   'manual_pdf',

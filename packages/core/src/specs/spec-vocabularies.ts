@@ -6,7 +6,7 @@
  * (speaker roles, wireless types, microphone/headphone/camera enums, bit depths, batteries).
  */
 
-import type { SpeakerRole, WirelessType } from '../types/specs.js';
+import type { SpeakerRole, WirelessType } from './types.js';
 
 /** Allowed values for `ModelSpecs.role` (Speaker models). */
 export const SPEAKER_ROLES: readonly SpeakerRole[] = ['main', 'sub', 'monitor', 'fill'];

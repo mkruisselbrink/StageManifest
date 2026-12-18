@@ -38,8 +38,8 @@ import { HttpError } from '../http/errors.js';
 import type { AppHono } from '../http/app-env.js';
 import { ImportWssStagePlotSchema, UpsertStagePlotSchema } from '../http/schemas-stage-plot.js';
 import { readValidatedJsonBody } from '../http/validation.js';
-import { assertEventPatchMutable } from './event-assignment-guards.js';
-import { loadEventStagePlotsWithVerification } from './event-stage-plot-loader.js';
+import { assertEventPatchMutable } from '../services/event-assignment-guards.js';
+import { loadEventStagePlotsWithVerification } from '../services/event-stage-plot-loader.js';
 
 /** Registers `/api/events/:id/stage-plots` and per-act Stage Plot endpoints. */
 export function registerEventStagePlotRoutes(app: AppHono): void {

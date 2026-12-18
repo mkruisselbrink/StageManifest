@@ -30,14 +30,12 @@ import type { StagePlotRouteMode, StagePlotSelection } from './sm-stage-plot-can
 import './sm-stage-plot-inspector.js';
 import {
   applyUnderlayCalibration,
-  computeLiveStagePlotVerification,
-  computeMissingPowerPackItems,
+  buildStagePlotWorkspaceContext,
   createDefaultActWithToast,
   downloadStagePlotSvg,
   importWssSpeakersWithToast,
   listHiddenBaseItems,
   pickAndUploadUnderlay,
-  resolveActiveActPatchLists,
   saveStagePlotDraft,
   syncMissingPowerWithToast,
 } from './stage-plot-live.js';
@@ -48,8 +46,8 @@ import {
   renderEmptyStagePlotCard,
   renderStagePlotOverlays,
 } from './stage-plot-settings.js';
-import { renderStagePlotToolbar } from './stage-plot-toolbar.js';
-import { createWorkspaceHandlers, renderStagePlotWorkspace } from './stage-plot-workspace.js';
+import './sm-stage-plot-toolbar.js';
+import './sm-stage-plot-workspace.js';
 import { stagePlotStyles } from './sm-stage-plot.css.js';
 
 const MAX_UNDO = 50;
@@ -358,6 +356,23 @@ export class SmEventStagePlotTab extends LitElement {
     else this.draftPlot = { ...this.draftPlot, displayUnit };
   }
 
+  private exportCurrentSvg(
+    eff: ReturnType<typeof resolveEffectiveStagePlot>,
+    actRunsVer: ReturnType<typeof buildStagePlotWorkspaceContext>['actRunsVer'],
+    actCircuits: ReturnType<typeof buildStagePlotWorkspaceContext>['actCircuits'],
+  ): void {
+    const mixerDeviceIds = new Set(
+      (this.patchSheet?.devices ?? []).filter((d) => d.role === 'mixer').map((d) => d.id),
+    );
+    downloadStagePlotSvg(eff, {
+      plotMode: this.viewMode,
+      cableLabelMode: this.cableLabelMode,
+      mixerDeviceIds,
+      runVerifications: actRunsVer,
+      circuits: actCircuits,
+    });
+  }
+
   protected override render() {
     const acts = this.stagePlotsData?.acts ?? this.patchSheet?.acts ?? [];
     const activeAct = this.getActiveAct();
@@ -371,33 +386,20 @@ export class SmEventStagePlotTab extends LitElement {
       });
     }
 
-    const liveVer = computeLiveStagePlotVerification({
-      eventId: this.eventId,
-      acts,
-      savedPlots: this.stagePlotsData?.plots ?? [],
-      draftPlot: this.draftPlot,
-      eventItems: this.eventItems,
-      models: this.state.allModels,
-      bulkStock: this.state.bulkStock,
-      connectors: this.state.connectorTypes,
-    });
-    const actRunsVer = liveVer.runs.filter((r) => r.actId === activeAct.id);
-    const actCircuits = liveVer.circuits.filter((c) => c.actId === activeAct.id);
-    const missingPower = computeMissingPowerPackItems({
-      plot: this.draftPlot,
-      eventItems: this.eventItems,
-      models: this.state.allModels,
-      runVerifications: actRunsVer,
-    });
-
-    const { inputs: effInputs, outputs: effOutputs } = resolveActiveActPatchLists(
-      this.patchSheet,
-      activeAct.id,
-    );
-    const underlayUrl = eff.plot.underlayAttachmentId
-      ? `/api/attachments/${encodeURIComponent(eff.plot.underlayAttachmentId)}/file`
-      : '';
-
+    const { liveVer, actRunsVer, actCircuits, missingPower, effInputs, effOutputs, underlayUrl } =
+      buildStagePlotWorkspaceContext({
+        eventId: this.eventId,
+        acts,
+        activeAct,
+        eff,
+        draftPlot: this.draftPlot,
+        savedPlots: this.stagePlotsData?.plots ?? [],
+        patchSheet: this.patchSheet,
+        eventItems: this.eventItems,
+        models: this.state.allModels,
+        bulkStock: this.state.bulkStock,
+        connectors: this.state.connectorTypes,
+      });
     const overlays = renderStagePlotOverlays({
       isFestivalBase: activeAct.actKind === 'festival_base',
       canEdit: this.canEdit,
@@ -410,48 +412,66 @@ export class SmEventStagePlotTab extends LitElement {
         if (next) this.emit('sm-select-act', { actId: next });
       },
     });
+    const catalog = {
+      models: this.state.allModels,
+      signalTypes: this.state.signalTypes,
+      connectorTypes: this.state.connectorTypes,
+      standTypes: this.state.standTypes,
+    };
+    const patchContext = { devices: this.patchSheet?.devices ?? [], effInputs, effOutputs };
+    const viewOptions = {
+      canEdit: this.canEdit,
+      showStage: this.layers.stage,
+      showSignal: this.layers.signal,
+      showPower: this.layers.power,
+      showBase: this.layers.base,
+      showUnderlay: this.layers.underlay,
+      snapToGrid: this.snapToGrid,
+      viewMode: this.viewMode,
+      cableLabelMode: this.cableLabelMode,
+      zoom: this.zoom,
+      underlayUrl,
+      calibrating: this.calib.active,
+      hiddenBaseItems: listHiddenBaseItems(this.findBasePlotFor(activeAct.id), this.draftPlot),
+    };
 
     return html`
-      ${renderStagePlotToolbar({
-        acts,
-        activeAct,
-        displayUnit: this.draftPlot.displayUnit,
-        zoom: this.zoom,
-        viewMode: this.viewMode,
-        cableLabelMode: this.cableLabelMode,
-        showBase: this.layers.base,
-        hasBasePlot: eff.hasBasePlot,
-        canEdit: this.canEdit,
-        hasUnderlay: Boolean(underlayUrl),
-        calibrating: this.calib.active,
-        dirty: this.dirty,
-        saving: this.saving,
-        saveError: this.saveError,
-        canUndo: this.undoStack.length > 0,
-        canRedo: this.redoStack.length > 0,
-        onUndo: () => this.handleHistoryStep('undo'),
-        onRedo: () => this.handleHistoryStep('redo'),
-        onSelectAct: (actId) => void this.handleSelectAct(actId),
-        onToggleUnit: () => this.toggleDisplayUnit(),
-        onZoomChange: (z) => (this.zoom = z),
-        onViewModeChange: (m) => (this.viewMode = m),
-        onCableLabelModeChange: (m) => (this.cableLabelMode = m),
-        onToggleBase: (c) => (this.layers = { ...this.layers, base: c }),
-        onUploadUnderlay: (e) => void this.handleUploadUnderlay(e),
-        onToggleCalibrate: () => (this.calib = { ...this.calib, active: !this.calib.active }),
-        onImportWss: () => void this.handleImportWss(),
-        onSave: () => void this.handleSave(),
-        onExportSvg: () =>
-          downloadStagePlotSvg(eff, {
-            plotMode: this.viewMode,
-            cableLabelMode: this.cableLabelMode,
-            mixerDeviceIds: new Set(
-              (this.patchSheet?.devices ?? []).filter((d) => d.role === 'mixer').map((d) => d.id),
-            ),
-            runVerifications: actRunsVer,
-            circuits: actCircuits,
-          }),
-      })}
+      <sm-stage-plot-toolbar
+        .acts=${acts}
+        .activeAct=${activeAct}
+        .displayUnit=${this.draftPlot.displayUnit}
+        .zoom=${this.zoom}
+        .viewMode=${this.viewMode}
+        .cableLabelMode=${this.cableLabelMode}
+        .layers=${{ showBase: this.layers.base, hasBasePlot: eff.hasBasePlot, hasUnderlay: Boolean(underlayUrl) }}
+        .status=${{
+          canEdit: this.canEdit,
+          calibrating: this.calib.active,
+          dirty: this.dirty,
+          saving: this.saving,
+          saveError: this.saveError,
+          canUndo: this.undoStack.length > 0,
+          canRedo: this.redoStack.length > 0,
+        }}
+        @sm-undo=${() => this.handleHistoryStep('undo')}
+        @sm-redo=${() => this.handleHistoryStep('redo')}
+        @sm-select-act=${(e: CustomEvent<{ actId: string }>) => {
+          e.stopPropagation();
+          void this.handleSelectAct(e.detail.actId);
+        }}
+        @sm-toggle-unit=${() => this.toggleDisplayUnit()}
+        @sm-zoom-change=${(e: CustomEvent<number>) => (this.zoom = e.detail)}
+        @sm-view-mode-change=${(e: CustomEvent<StagePlotViewMode>) => (this.viewMode = e.detail)}
+        @sm-cable-label-mode-change=${(e: CustomEvent<StagePlotCableLabelMode>) =>
+          (this.cableLabelMode = e.detail)}
+        @sm-toggle-base=${(e: CustomEvent<boolean>) => (this.layers = { ...this.layers, base: e.detail })}
+        @sm-upload-underlay=${(e: CustomEvent<{ event: Event }>) =>
+          void this.handleUploadUnderlay(e.detail.event)}
+        @sm-toggle-calibrate=${() => (this.calib = { ...this.calib, active: !this.calib.active })}
+        @sm-import-wss=${() => void this.handleImportWss()}
+        @sm-save=${() => void this.handleSave()}
+        @sm-export-svg=${() => this.exportCurrentSvg(eff, actRunsVer, actCircuits)}
+      ></sm-stage-plot-toolbar>
       ${overlays.banner}
       ${
         this.calib.pending
@@ -464,56 +484,36 @@ export class SmEventStagePlotTab extends LitElement {
             })
           : ''
       }
-      ${renderStagePlotWorkspace({
-        eff,
-        actRunsVer,
-        actCircuits,
-        selection: this.selection,
-        routeMode: this.routeMode,
-        canEdit: this.canEdit,
-        showStage: this.layers.stage,
-        showSignal: this.layers.signal,
-        showPower: this.layers.power,
-        showBase: this.layers.base,
-        viewMode: this.viewMode,
-        cableLabelMode: this.cableLabelMode,
-        showUnderlay: this.layers.underlay,
-        snapToGrid: this.snapToGrid,
-        zoom: this.zoom,
-        underlayUrl,
-        calibrating: this.calib.active,
-        models: this.state.allModels,
-        signalTypes: this.state.signalTypes,
-        connectorTypes: this.state.connectorTypes,
-        patchDevices: this.patchSheet?.devices ?? [],
-        effInputs,
-        effOutputs,
-        hiddenBaseItems: listHiddenBaseItems(this.findBasePlotFor(activeAct.id), this.draftPlot),
-        ...createWorkspaceHandlers({
-          getDraft: () => this.draftPlot,
-          getEffective: () => this.getEffectivePlot(),
-          getRouteMode: () => this.routeMode,
-          patchDevices: this.patchSheet?.devices ?? [],
-          effInputs,
-          effOutputs,
-          models: this.state.allModels,
-          standTypes: this.state.standTypes,
-          updateDraft: (fn, key) => this.updateDraft(fn, key),
-          setSelection: (sel) => (this.selection = sel),
-          setRouteMode: (rm) => (this.routeMode = rm),
-          setZoom: (z) => (this.zoom = z),
-          setSnapToGrid: (v) => (this.snapToGrid = v),
-          setShowUnderlay: (v) => (this.layers = { ...this.layers, underlay: v }),
-          setCalibrating: (v) => (this.calib = { ...this.calib, active: v }),
-          onCalibratePoints: (d) =>
-            (this.calib = {
-              active: false,
-              pending: d,
-              input: this.draftPlot?.displayUnit === 'm' ? '8' : '24',
-            }),
-          emitToast: (msg, v) => this.emitToast(msg, v),
-        }),
-      })}
+      <sm-stage-plot-workspace
+        .draftPlot=${this.draftPlot}
+        .eff=${eff}
+        .actRunsVer=${actRunsVer}
+        .actCircuits=${actCircuits}
+        .selection=${this.selection}
+        .routeMode=${this.routeMode}
+        .catalog=${catalog}
+        .patchContext=${patchContext}
+        .viewOptions=${viewOptions}
+        @sm-update-draft=${(
+          e: CustomEvent<{ mutator: (p: EventStagePlot) => EventStagePlot; coalesceKey?: string }>,
+        ) => this.updateDraft(e.detail.mutator, e.detail.coalesceKey)}
+        @sm-select=${(e: CustomEvent<StagePlotSelection>) => (this.selection = e.detail)}
+        @sm-route-mode-change=${(e: CustomEvent<StagePlotRouteMode | null>) => (this.routeMode = e.detail)}
+        @sm-zoom-change=${(e: CustomEvent<number>) => (this.zoom = e.detail)}
+        @sm-snap-change=${(e: CustomEvent<boolean>) => (this.snapToGrid = e.detail)}
+        @sm-underlay-visibility-change=${(e: CustomEvent<boolean>) =>
+          (this.layers = { ...this.layers, underlay: e.detail })}
+        @sm-calibrating-change=${(e: CustomEvent<boolean>) =>
+          (this.calib = { ...this.calib, active: e.detail })}
+        @sm-calibrate-points=${(
+          e: CustomEvent<{ p1Norm: { x: number; y: number }; p2Norm: { x: number; y: number } }>,
+        ) =>
+          (this.calib = {
+            active: false,
+            pending: e.detail,
+            input: this.draftPlot?.displayUnit === 'm' ? '8' : '24',
+          })}
+      ></sm-stage-plot-workspace>
       ${renderStagePlotPowerPanel({
         actId: activeAct.id,
         circuits: liveVer.circuits,

@@ -16,7 +16,8 @@ import {
   type UnitSystem,
 } from '@stagemanifest/core';
 import { css, html, type TemplateResult } from 'lit';
-import { formatMountKind, formatUnitStatus } from '../../lib/formatters.js';
+import { formatUnitStatus } from '../../lib/format/status.js';
+import { formatMountKind } from '../../lib/format/location.js';
 import {
   formatDiffValue,
   formatInterconnectDetails,

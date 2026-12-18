@@ -25,7 +25,7 @@ import { HttpError } from '../http/errors.js';
 import type { AppHono } from '../http/app-env.js';
 import { UpsertContainerOverrideSchema } from '../http/schemas-events.js';
 import { readValidatedJsonBody } from '../http/validation.js';
-import { assertEventPlanMutable } from './event-assignment-guards.js';
+import { assertEventPlanMutable } from '../services/event-assignment-guards.js';
 
 /** Idempotently materializes container child rows into `event_items` and `event_unit_assignments`. */
 export function persistMaterializedSnapshot(

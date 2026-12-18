@@ -14,7 +14,7 @@ import {
   offsetParallelPolylineFt,
   placeNonOverlappingCableLabel,
   resolveEndpointPosition,
-} from './geometry.js';
+} from '../geometry.js';
 import {
   computeStageNodeLabelLayouts,
   filterStagePlotForMode,
@@ -31,7 +31,7 @@ import type {
   StagePlotNodeKind,
   StagePlotViewMode,
   StagePointFt,
-} from './types.js';
+} from '../types.js';
 
 function esc(text: string): string {
   return text

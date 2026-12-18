@@ -4,15 +4,15 @@
 /** Unit tests for Stage Plot mode filtering, collision-free node label layout, and compact labels. */
 
 import { describe, expect, it } from 'vitest';
-import type { EventAct } from '../patch/types.js';
-import { createEmptyStagePlot, resolveEffectiveStagePlot } from './inheritance.js';
+import type { EventAct } from '../../patch/types.js';
+import { createEmptyStagePlot, resolveEffectiveStagePlot } from '../inheritance.js';
 import {
   computeStageNodeLabelLayouts,
   filterStagePlotForMode,
   formatStageCableLabel,
   getSignalRunVisualStyle,
 } from './label-layout.js';
-import type { EventStagePlot, StageCableRun, StagePlotNode, StagePowerDrop } from './types.js';
+import type { EventStagePlot, StageCableRun, StagePlotNode, StagePowerDrop } from '../types.js';
 
 const ACT: EventAct = {
   id: 'act-1',

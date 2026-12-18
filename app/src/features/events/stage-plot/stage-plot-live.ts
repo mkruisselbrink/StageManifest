@@ -172,7 +172,7 @@ export function saveStagePlotDraft(
   actId: string,
   draft: EventStagePlot,
 ): Promise<EventStagePlotsResponse> {
-  return store.client.events.saveEventStagePlot(eventId, actId, {
+  return store.events.saveEventStagePlot(eventId, actId, {
     widthFt: draft.widthFt,
     depthFt: draft.depthFt,
     fohDepthFt: draft.fohDepthFt,
@@ -201,7 +201,7 @@ export async function uploadStagePlotUnderlay(
 ): Promise<Pick<EventStagePlot, 'underlayAttachmentId' | 'underlayConfig'>> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const kind = file.type === 'image/svg+xml' ? 'other' : 'photo';
-  const { attachment } = await store.client.units.uploadAttachment(
+  const { attachment } = await store.units.uploadAttachment(
     'event',
     eventId,
     kind,
@@ -230,7 +230,7 @@ export async function syncMissingPowerToPackList(
   items: readonly MissingPowerPackItem[],
 ): Promise<void> {
   for (const item of items) {
-    await store.client.events.addEventItem(eventId, {
+    await store.events.addEventItem(eventId, {
       modelId: item.modelId,
       quantity: item.deltaQty,
       source: 'manual',
@@ -368,7 +368,7 @@ export async function importWssSpeakersWithToast(
   emitToast: (msg: string, variant: 'info' | 'success' | 'error') => void,
 ) {
   try {
-    const res = await store.client.events.importWssToStagePlot(eventId, actId);
+    const res = await store.events.importWssToStagePlot(eventId, actId);
     emitToast(`Imported ${res.importedCount} speaker positions from WSS`, 'success');
     return res;
   } catch (err) {
@@ -384,12 +384,54 @@ export async function createDefaultActWithToast(
   emitToast: (msg: string, variant: 'info' | 'success' | 'error') => void,
 ): Promise<boolean> {
   try {
-    await store.client.patch.createEventAct(eventId, { name: 'Main Set', actKind: 'act' });
+    await store.patch.createEventAct(eventId, { name: 'Main Set', actKind: 'act' });
     return true;
   } catch (err) {
     emitToast(err instanceof Error ? err.message : 'Failed to create act', 'error');
     return false;
   }
+}
+
+/** Precomputes live verification, missing power items, active patch lists, and underlay URL for `<sm-event-stage-plot-tab>`. */
+export function buildStagePlotWorkspaceContext(input: {
+  readonly eventId: string;
+  readonly acts: readonly EventAct[];
+  readonly activeAct: EventAct;
+  readonly eff: EffectiveStagePlot;
+  readonly draftPlot: EventStagePlot;
+  readonly savedPlots: readonly EventStagePlot[];
+  readonly patchSheet: EventPatchSheetPayload | null;
+  readonly eventItems: readonly EventItem[];
+  readonly models: readonly ItemModel[];
+  readonly bulkStock: readonly BulkStock[];
+  readonly connectors: readonly ConnectorTypeRecord[];
+}) {
+  const liveVer = computeLiveStagePlotVerification({
+    eventId: input.eventId,
+    acts: input.acts,
+    savedPlots: input.savedPlots,
+    draftPlot: input.draftPlot,
+    eventItems: input.eventItems,
+    models: input.models,
+    bulkStock: input.bulkStock,
+    connectors: input.connectors,
+  });
+  const actRunsVer = liveVer.runs.filter((r) => r.actId === input.activeAct.id);
+  const actCircuits = liveVer.circuits.filter((c) => c.actId === input.activeAct.id);
+  const missingPower = computeMissingPowerPackItems({
+    plot: input.draftPlot,
+    eventItems: input.eventItems,
+    models: input.models,
+    runVerifications: actRunsVer,
+  });
+  const { inputs: effInputs, outputs: effOutputs } = resolveActiveActPatchLists(
+    input.patchSheet,
+    input.activeAct.id,
+  );
+  const underlayUrl = input.eff.plot.underlayAttachmentId
+    ? `/api/attachments/${encodeURIComponent(input.eff.plot.underlayAttachmentId)}/file`
+    : '';
+  return { liveVer, actRunsVer, actCircuits, missingPower, effInputs, effOutputs, underlayUrl };
 }
 
 /** Syncs missing AC power items to the event Pack List with toast feedback. */

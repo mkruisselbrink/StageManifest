@@ -16,7 +16,7 @@ import {
   type SignalTypeRecord,
   type SpecSchemaKey,
 } from '@stagemanifest/core';
-import { formatSpecValue } from '../../lib/formatters.js';
+import { formatSpecValue } from '../../lib/format/status.js';
 
 /** Dynamic spec column descriptor rendered in the Catalog table when filtered to a category. */
 export interface CatalogSpecColumn {

@@ -11,7 +11,7 @@ import { ApiError, type AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { StoreSubscriptionController } from 'stagebus/ui/controllers';
-import { buildEnrichmentLabelMaps } from './enrichment-formatters.js';
+import { buildEnrichmentLabelMaps, selectEnrichmentStoreSlice } from './enrichment-formatters.js';
 import './sm-enrichment-creations.js';
 import { renderEnrichmentConfirmDialogs } from './enrichment-confirm-dialogs.js';
 import { executeChunkedBatchReview } from './enrichment.actions.js';
@@ -75,7 +75,9 @@ export class SmEnrichmentView extends LitElement {
     readonly attachments: ReadonlySet<string>;
   } | null = null;
 
-  private readonly storeSub = new StoreSubscriptionController(this, null);
+  private readonly storeSub = new StoreSubscriptionController(this, null, {
+    select: () => selectEnrichmentStoreSlice(this.store.getSnapshot()),
+  });
 
   public override connectedCallback(): void {
     super.connectedCallback();
@@ -93,8 +95,8 @@ export class SmEnrichmentView extends LitElement {
     this.loading = true;
     try {
       const [mRes, uRes] = await Promise.all([
-        this.store.client.enrichment.listEnrichmentProposals('pending'),
-        this.store.client.enrichment.listUnitEnrichmentProposals('pending'),
+        this.store.enrichment.listEnrichmentProposals('pending'),
+        this.store.enrichment.listUnitEnrichmentProposals('pending'),
       ]);
       this.items = mRes.proposals;
       this.unitItems = uRes.proposals;
@@ -178,7 +180,7 @@ export class SmEnrichmentView extends LitElement {
       return;
     }
     try {
-      await this.store.client.enrichment.approveEnrichmentProposal(
+      await this.store.enrichment.approveEnrichmentProposal(
         item.proposal.id,
         [...selectedFields],
         Boolean(item.diff?.isStale && confirmedStale),
@@ -208,8 +210,8 @@ export class SmEnrichmentView extends LitElement {
 
   private async handleReject(kind: 'model' | 'unit', proposalId: string): Promise<void> {
     try {
-      if (kind === 'model') await this.store.client.enrichment.rejectEnrichmentProposal(proposalId);
-      else await this.store.client.enrichment.rejectUnitEnrichmentProposal(proposalId);
+      if (kind === 'model') await this.store.enrichment.rejectEnrichmentProposal(proposalId);
+      else await this.store.enrichment.rejectUnitEnrichmentProposal(proposalId);
       await this.load();
       emitToast(this, `Rejected ${kind === 'unit' ? 'unit ' : ''}proposal`, 'info');
     } catch (err) {
@@ -232,7 +234,7 @@ export class SmEnrichmentView extends LitElement {
       return;
     }
     try {
-      await this.store.client.enrichment.approveUnitEnrichmentProposal(
+      await this.store.enrichment.approveUnitEnrichmentProposal(
         item.proposal.id,
         [...selectedFields],
         Boolean(item.diff?.isStale && confirmedStale),
@@ -423,7 +425,7 @@ export class SmEnrichmentView extends LitElement {
                         categoryLabels: labels.categoryLabels,
                         unitSystem: snap.unitSystem,
                         currency: snap.instanceCurrency,
-                        fileUrlOf: (id) => this.store.client.stagedAttachmentFileUrl(id),
+                        fileUrlOf: (id) => this.store.stagedAttachmentFileUrl(id),
                         onToggleBatch: (checked) => {
                           const next = new Set(this.selectedBatchModelIds);
                           if (checked) next.add(item.proposal.id);

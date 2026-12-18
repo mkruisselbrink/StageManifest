@@ -37,9 +37,12 @@ import { HttpError } from '../http/errors.js';
 import type { AppHono } from '../http/app-env.js';
 import { UpsertWaiverSchema, WssImportSchema } from '../http/schemas-events.js';
 import { readValidatedJsonBody } from '../http/validation.js';
-import { assertEventPlanMutable } from './event-assignment-guards.js';
-import { computeEventPatchSheetFromData, loadEventPatchRows } from './event-patch-loader.js';
-import { loadEventStagePlotsWithVerification } from './event-stage-plot-loader.js';
+import { assertEventPlanMutable } from '../services/event-assignment-guards.js';
+import {
+  computeEventPatchSheetFromData,
+  loadEventPatchRows,
+} from '../services/event-patch-loader.js';
+import { loadEventStagePlotsWithVerification } from '../services/event-stage-plot-loader.js';
 
 /** Registers readiness, waivers, conflicts, WSS project import/export, and offline bundle routes. */
 export function registerEventAnalysisRoutes(app: AppHono): void {

@@ -103,7 +103,7 @@ export class SmSettingsShareLinks extends LitElement {
   private async load(): Promise<void> {
     this.loading = true;
     try {
-      const res = await this.store.client.shares.listShareLinks();
+      const res = await this.store.shares.listShareLinks();
       this.links = res.shareLinks;
     } catch {
       this.links = [];
@@ -121,7 +121,7 @@ export class SmSettingsShareLinks extends LitElement {
     this.showAllLogsFor = null;
     this.loadingLogsId = linkId;
     try {
-      const res = await this.store.client.shares.getShareLinkLogs(linkId);
+      const res = await this.store.shares.getShareLinkLogs(linkId);
       this.logsByLinkId = { ...this.logsByLinkId, [linkId]: res.logs };
     } catch {
       this.logsByLinkId = { ...this.logsByLinkId, [linkId]: [] };
@@ -155,7 +155,7 @@ export class SmSettingsShareLinks extends LitElement {
 
   private async executeRevoke(link: ShareLinkRecord): Promise<void> {
     try {
-      await this.store.client.shares.revokeShareLink(link.id);
+      await this.store.shares.revokeShareLink(link.id);
       await this.load();
       this.dispatchEvent(
         new CustomEvent('sm-toast', {
@@ -180,7 +180,7 @@ export class SmSettingsShareLinks extends LitElement {
 
   private async executeDelete(link: ShareLinkRecord): Promise<void> {
     try {
-      await this.store.client.shares.deleteShareLink(link.id);
+      await this.store.shares.deleteShareLink(link.id);
       if (this.expandedLinkId === link.id) this.expandedLinkId = null;
       await this.load();
       this.dispatchEvent(

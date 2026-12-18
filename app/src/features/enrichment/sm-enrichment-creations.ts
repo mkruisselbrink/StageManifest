@@ -11,7 +11,7 @@ import type { AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement, type TemplateResult } from 'lit';
 import { StoreSubscriptionController } from 'stagebus/ui/controllers';
-import { buildEnrichmentUnitLabels } from './enrichment-formatters.js';
+import { buildEnrichmentUnitLabels, selectEnrichmentStoreSlice } from './enrichment-formatters.js';
 import {
   renderModelCreationCard,
   renderUnitCreationCard,
@@ -68,7 +68,9 @@ export class SmEnrichmentCreations extends LitElement {
   private confirmReject: ConfirmRejectTarget | null = null;
   private busy = false;
 
-  private readonly storeSub = new StoreSubscriptionController(this, null);
+  private readonly storeSub = new StoreSubscriptionController(this, null, {
+    select: () => selectEnrichmentStoreSlice(this.store.getSnapshot()),
+  });
 
   public override connectedCallback(): void {
     super.connectedCallback();
@@ -85,7 +87,7 @@ export class SmEnrichmentCreations extends LitElement {
   /** Reloads pending creation proposals from `/api/creation-proposals` and notifies parent of total count. */
   public async reload(): Promise<void> {
     try {
-      const res = await this.store.client.enrichment.listCreationProposals('pending');
+      const res = await this.store.enrichment.listCreationProposals('pending');
       this.modelRows = res.modelProposals;
       this.unitRows = res.unitProposals;
       this.bulkRows = res.bulkProposals;
@@ -150,7 +152,7 @@ export class SmEnrichmentCreations extends LitElement {
     const d = this.modelDrafts[row.proposal.id];
     this.busy = true;
     try {
-      const res = await this.store.client.enrichment.approveModelCreationProposal(row.proposal.id, {
+      const res = await this.store.enrichment.approveModelCreationProposal(row.proposal.id, {
         name: d?.name.trim() || row.proposal.name,
         categoryId: d?.categoryId || row.proposal.categoryId,
         ...(d?.manufacturerId ? { manufacturerId: d.manufacturerId } : {}),
@@ -174,7 +176,7 @@ export class SmEnrichmentCreations extends LitElement {
   private async retargetModel(row: ModelCreationRow, targetModelId: string): Promise<void> {
     this.busy = true;
     try {
-      const res = await this.store.client.enrichment.retargetModelCreationProposal(
+      const res = await this.store.enrichment.retargetModelCreationProposal(
         row.proposal.id,
         targetModelId,
       );
@@ -196,19 +198,19 @@ export class SmEnrichmentCreations extends LitElement {
     this.busy = true;
     try {
       if (target.kind === 'model') {
-        await this.store.client.enrichment.rejectModelCreationProposal(
+        await this.store.enrichment.rejectModelCreationProposal(
           target.row.proposal.id,
           target.cascade,
         );
         emitToast(this, `Rejected model proposal "${target.row.proposal.name}"`, 'info');
       } else if (target.kind === 'unit') {
-        await this.store.client.enrichment.rejectUnitCreationProposal(target.row.proposal.id);
+        await this.store.enrichment.rejectUnitCreationProposal(target.row.proposal.id);
         emitToast(this, 'Rejected unit creation proposal', 'info');
       } else if (target.kind === 'kit') {
-        await this.store.client.enrichment.rejectKitProposal(target.row.proposal.id);
+        await this.store.enrichment.rejectKitProposal(target.row.proposal.id);
         emitToast(this, `Rejected kit proposal "${target.row.proposal.name}"`, 'info');
       } else {
-        await this.store.client.enrichment.rejectBulkStockProposal(target.row.proposal.id);
+        await this.store.enrichment.rejectBulkStockProposal(target.row.proposal.id);
         emitToast(this, 'Rejected bulk stock proposal', 'info');
       }
       await this.store.refresh('models', 'units', 'bulkStock', 'kits', 'enrichmentCount');
@@ -224,7 +226,7 @@ export class SmEnrichmentCreations extends LitElement {
     const d = this.unitDrafts[row.proposal.id];
     this.busy = true;
     try {
-      const res = await this.store.client.enrichment.approveUnitCreationProposal(row.proposal.id, {
+      const res = await this.store.enrichment.approveUnitCreationProposal(row.proposal.id, {
         quantity: d?.quantity ?? row.proposal.quantity,
         assetTag: d?.assetTag.trim() || null,
         homeLocationId: d?.homeLocationId || null,
@@ -244,7 +246,7 @@ export class SmEnrichmentCreations extends LitElement {
     const d = this.bulkDrafts[row.proposal.id];
     this.busy = true;
     try {
-      const res = await this.store.client.enrichment.approveBulkStockProposal(row.proposal.id, {
+      const res = await this.store.enrichment.approveBulkStockProposal(row.proposal.id, {
         mode: d?.mode ?? row.proposal.mode,
         quantity: d?.quantity ?? row.proposal.quantity,
         locationId: d?.locationId || null,
@@ -262,7 +264,7 @@ export class SmEnrichmentCreations extends LitElement {
   private async approveKit(row: KitCreationRow): Promise<void> {
     this.busy = true;
     try {
-      const res = await this.store.client.enrichment.approveKitProposal(row.proposal.id);
+      const res = await this.store.enrichment.approveKitProposal(row.proposal.id);
       await this.store.refresh('models', 'units', 'bulkStock', 'kits', 'enrichmentCount');
       await this.reload();
       emitToast(

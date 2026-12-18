@@ -14,7 +14,7 @@ import {
   type UnitSystem,
 } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
-import { formatTrackingMode } from '../../lib/formatters.js';
+import { formatTrackingMode } from '../../lib/format/status.js';
 import { navigateTo } from '../../routing/router.js';
 import {
   formatModelSpecChips,

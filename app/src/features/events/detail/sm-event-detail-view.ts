@@ -13,6 +13,7 @@ import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { LAZY_LOAD_FALLBACK_MESSAGE, LazyElementController } from 'stagebus/ui/lazy-load';
 import { emitToast } from '../../../lib/toast.js';
+import { replaceRoute } from '../../../routing/router.js';
 import { renderEventShareModal } from '../../../shared/sm-share-link-modal.js';
 import '../gear/sm-event-gear-list.js';
 import '../gear/sm-event-readiness-panel.js';
@@ -24,7 +25,8 @@ import {
   removeEventLineItem,
   toggleEventOfflinePin,
 } from './event-detail.actions.js';
-import { renderEventDetailHeader, renderEventLoadFallback } from './event-header.js';
+import { renderEventLoadFallback } from './event-header.js';
+import './sm-event-detail-header.js';
 import {
   EVENT_LAZY_LOADERS,
   getEventPrintLazyKey,
@@ -183,10 +185,7 @@ export class SmEventDetailView extends LitElement {
     this.printTarget = getEventPrintTargetForTab(nextTab);
     this.ensureTabLoaded(nextTab);
     if (typeof window !== 'undefined' && window.location.pathname.startsWith('/events/')) {
-      const url = `/events/${encodeURIComponent(this.eventId)}?tab=${nextTab}`;
-      if (window.location.pathname + window.location.search !== url) {
-        window.history.replaceState({}, '', url);
-      }
+      replaceRoute(`/events/${encodeURIComponent(this.eventId)}?tab=${nextTab}`);
     }
     if (nextTab === 'stage-plot' && !this.data.patchSheet) {
       void this.data.reload('patch');
@@ -293,33 +292,37 @@ export class SmEventDetailView extends LitElement {
 
     return html`
       <div class="screen-only">
-        ${renderEventDetailHeader({
-          event,
-          instanceTimezone: s.instanceTimezone,
-          tab: this.tab,
-          isAdmin,
-          isClosed,
-          canEditPlan,
-          offlineMode: effectiveOffline,
-          isPinned,
-          isCompactMobile: this.isCompactMobile,
-          printDisabled,
-          onBack: () => this.flushOrPromptLeave('__back__', () => this.emitBack()),
-          onEdit: () => (this.showEditEvent = true),
-          onImportWss: (e: Event) => void this.handleImportWss(e),
-          onExportWss: () => void this.handleExportWss(),
-          onTogglePin: () => void this.handleTogglePin(),
-          onRefreshPin: () => void this.data.refreshPin(),
-          onPrint: async () => {
+        <sm-event-detail-header
+          .event=${event}
+          .instanceTimezone=${s.instanceTimezone}
+          .tab=${this.tab}
+          .flags=${{
+            isAdmin,
+            isClosed,
+            canEditPlan,
+            offlineMode: effectiveOffline,
+            isPinned,
+            isCompactMobile: this.isCompactMobile,
+            printDisabled,
+          }}
+          @sm-back=${() => this.flushOrPromptLeave('__back__', () => this.emitBack())}
+          @sm-edit=${() => (this.showEditEvent = true)}
+          @sm-import-wss=${(e: CustomEvent<{ event: Event }>) =>
+            void this.handleImportWss(e.detail.event)}
+          @sm-export-wss=${() => void this.handleExportWss()}
+          @sm-toggle-pin=${() => void this.handleTogglePin()}
+          @sm-refresh-pin=${() => void this.data.refreshPin()}
+          @sm-print=${async () => {
             const sp = this.tab === 'stage-plot' ? this.getStagePlotTab() : null;
             if (sp?.hasUnsavedChanges?.() && sp.saveNow && !(await sp.saveNow())) return;
             this.printTarget = getEventPrintTargetForTab(this.tab);
             await printEventTarget(this, this.printTarget);
-          },
-          onOpenAdvancing: () => this.openAdvancing(),
-          onOpenShare: () => (this.showShareModal = true),
-          onSelectTab: (nextTab) => this.requestTabSwitch(nextTab),
-        })}
+          }}
+          @sm-open-advancing=${() => this.openAdvancing()}
+          @sm-open-share=${() => (this.showShareModal = true)}
+          @sm-tab-change=${(e: CustomEvent<{ tab: 'plan' | 'patch' | 'stage-plot' | 'pack' }>) =>
+            this.requestTabSwitch(e.detail.tab)}
+        ></sm-event-detail-header>
 
         <div id="ev-tabpanel" role="tabpanel" aria-labelledby="ev-tab-${this.tab}">
           ${(() => {

@@ -9,7 +9,7 @@
 import type { ItemModel } from '@stagemanifest/core';
 import type { AppStateSnapshot, EventDetailResponse } from '@stagemanifest/state';
 import { html, type TemplateResult } from 'lit';
-import { formatTrackingMode } from '../../../lib/formatters.js';
+import { formatTrackingMode } from '../../../lib/format/status.js';
 import {
   collectContainerDescendants,
   isAncestorExcluded,

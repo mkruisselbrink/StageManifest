@@ -11,7 +11,7 @@ import { formatCents, type AssetUnit, type BulkStock, type ItemModel } from '@st
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
-import { formatUnitStatus, unitStatusBadgeClass } from '../../lib/formatters.js';
+import { formatUnitStatus, unitStatusBadgeClass } from '../../lib/format/status.js';
 import { formatLocationPath, resolveInheritedLocationId } from '../../lib/location-tree.js';
 import { navigateTo } from '../../routing/router.js';
 import '../../shared/sm-bulk-pool-modal.js';
@@ -98,7 +98,7 @@ export class SmModelUnitsTab extends LitElement {
     if (!src || !this.transferToId || this.transferring) return;
     this.transferring = true;
     try {
-      await this.store.client.units.transferBulkStock({
+      await this.store.units.transferBulkStock({
         sourceBulkStockId: src.id,
         targetLocationId: this.transferToMode === 'location' ? this.transferToId : null,
         targetContainerUnitId: this.transferToMode === 'container' ? this.transferToId : null,
@@ -116,7 +116,7 @@ export class SmModelUnitsTab extends LitElement {
 
   private async handleDeletePool(pool: BulkStock): Promise<void> {
     try {
-      await this.store.client.units.deleteBulkStock(pool.id);
+      await this.store.units.deleteBulkStock(pool.id);
       await this.store.refresh('units', 'bulkStock');
       emitToast(this, 'Removed empty bulk stock pool', 'info');
     } catch (err) {
@@ -135,7 +135,7 @@ export class SmModelUnitsTab extends LitElement {
       return;
     }
     try {
-      await this.store.client.units.upsertBulkStock({
+      await this.store.units.upsertBulkStock({
         modelId: pool.modelId,
         locationId: pool.locationId,
         containerUnitId: pool.containerUnitId,

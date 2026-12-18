@@ -70,7 +70,7 @@ export class SmEventPackBulk extends LitElement {
     },
   ): Promise<void> {
     try {
-      await this.store.client.events.updateEventItem(this.eventId, itemId, patch);
+      await this.store.events.updateEventItem(this.eventId, itemId, patch);
       this.dispatchEvent(
         new CustomEvent('sm-event-refresh', {
           detail: { packOnly: true },

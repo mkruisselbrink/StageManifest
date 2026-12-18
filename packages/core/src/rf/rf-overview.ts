@@ -16,7 +16,7 @@ import type {
   EventUnitAssignment,
   StageEvent,
 } from '../types/events.js';
-import type { WirelessType } from '../types/specs.js';
+import type { WirelessType } from '../specs/types.js';
 import {
   buildWirelessCompatibilityMap,
   resolveWirelessFamilyGroupKey,

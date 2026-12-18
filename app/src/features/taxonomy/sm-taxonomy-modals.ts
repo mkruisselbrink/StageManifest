@@ -108,7 +108,7 @@ export class SmTaxonomyModals extends LitElement {
     try {
       const t = this.editTarget;
       if (t.kind === 'category') {
-        await this.store.client.taxonomy.updateCategory(t.item.id, {
+        await this.store.taxonomy.updateCategory(t.item.id, {
           name: this.draftName.trim(),
           specSchemaKey: this.draftSchemaKey || null,
           defaultTrackingMode: this.draftTracking,
@@ -118,20 +118,20 @@ export class SmTaxonomyModals extends LitElement {
           },
         });
       } else if (t.kind === 'manufacturer') {
-        await this.store.client.taxonomy.updateManufacturer(t.item.id, {
+        await this.store.taxonomy.updateManufacturer(t.item.id, {
           name: this.draftName.trim(),
           url: this.draftUrl.trim() || null,
           notes: this.draftNotes.trim(),
         });
       } else if (t.kind === 'supplier') {
-        await this.store.client.taxonomy.updateSupplier(t.item.id, {
+        await this.store.taxonomy.updateSupplier(t.item.id, {
           name: this.draftName.trim(),
           url: this.draftUrl.trim() || null,
           contactInfo: this.draftContact.trim(),
           notes: this.draftNotes.trim(),
         });
       } else {
-        await this.store.client.taxonomy.updateLocation(t.item.id, {
+        await this.store.taxonomy.updateLocation(t.item.id, {
           name: this.draftName.trim(),
           parentLocationId: this.draftParentLocationId || null,
           notes: this.draftNotes.trim(),
@@ -166,7 +166,7 @@ export class SmTaxonomyModals extends LitElement {
     this.saving = true;
     try {
       const catId = this.editTarget.item.id;
-      await this.store.client.taxonomy.updateCategory(catId, {
+      await this.store.taxonomy.updateCategory(catId, {
         name: this.draftName.trim() || this.editTarget.item.name,
         specSchemaKey: this.draftSchemaKey || null,
         defaultTrackingMode: this.draftTracking,
@@ -175,7 +175,7 @@ export class SmTaxonomyModals extends LitElement {
           items: this.draftDefaultPorts,
         },
       });
-      const { updatedCount } = await this.store.client.taxonomy.applyCategoryDefaultPorts(catId);
+      const { updatedCount } = await this.store.taxonomy.applyCategoryDefaultPorts(catId);
       await this.store.refresh(
         'categories',
         'manufacturers',
@@ -207,10 +207,7 @@ export class SmTaxonomyModals extends LitElement {
     if (!this.mergeDeleteLocation || !this.mergeTargetId) return;
     this.saving = true;
     try {
-      await this.store.client.taxonomy.deleteLocation(
-        this.mergeDeleteLocation.id,
-        this.mergeTargetId,
-      );
+      await this.store.taxonomy.deleteLocation(this.mergeDeleteLocation.id, this.mergeTargetId);
       await this.store.refresh(
         'categories',
         'manufacturers',

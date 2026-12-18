@@ -9,7 +9,7 @@
 
 import type { CableRunMatchResult } from '../interconnect/matcher.js';
 import type { PatchGearOwner } from '../patch/types.js';
-import type { VersionedList } from '../types/specs.js';
+import type { VersionedList } from '../specs/types.js';
 
 /** Display unit for the Stage Plot grid and dimension labels (stored canonically in feet). */
 export type StagePlotDisplayUnit = 'ft' | 'm';

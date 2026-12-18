@@ -12,7 +12,7 @@ import type { ConnectorGender, ConnectorTypeRecord, SignalTypeRecord } from '@st
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
-import { formatConnectorGender } from '../../lib/formatters.js';
+import { formatConnectorGender } from '../../lib/format/status.js';
 import { handleSpaLinkClick } from '../../routing/router.js';
 import './sm-taxonomy-interconnect-modals.js';
 import { emitToast } from '../../lib/toast.js';
@@ -90,14 +90,14 @@ export class SmTaxonomyInterconnect extends LitElement {
     if (!label) return;
     try {
       if (this.mode === 'signal_types') {
-        await this.store.client.taxonomy.createSignalType({
+        await this.store.taxonomy.createSignalType({
           id: this.draftId.trim() || undefined,
           label,
           groupName: this.draftGroup.trim() || 'Other',
           notes: this.draftNotes.trim(),
         });
       } else {
-        await this.store.client.taxonomy.createConnectorType({
+        await this.store.taxonomy.createConnectorType({
           id: this.draftId.trim() || undefined,
           label,
           family: this.draftGroup.trim() || 'Other',
@@ -121,8 +121,8 @@ export class SmTaxonomyInterconnect extends LitElement {
 
   private async handleDelete(id: string): Promise<void> {
     try {
-      if (this.mode === 'signal_types') await this.store.client.taxonomy.deleteSignalType(id);
-      else await this.store.client.taxonomy.deleteConnectorType(id);
+      if (this.mode === 'signal_types') await this.store.taxonomy.deleteSignalType(id);
+      else await this.store.taxonomy.deleteConnectorType(id);
       await this.store.refresh('signalTypes', 'connectorTypes');
       emitToast(this, `Deleted ${id}`, 'info');
     } catch (err) {

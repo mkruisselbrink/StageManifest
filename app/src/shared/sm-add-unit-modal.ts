@@ -122,7 +122,7 @@ export class SmAddUnitModal extends LitElement {
 
   private async loadNextTag(): Promise<void> {
     try {
-      const res = await this.store.client.units.getNextAssetTag();
+      const res = await this.store.units.getNextAssetTag();
       this.nextTagHint = res.nextAssetTag;
     } catch {
       this.nextTagHint = '';
@@ -135,7 +135,7 @@ export class SmAddUnitModal extends LitElement {
 
   private async handleCreateLocation(name: string): Promise<void> {
     try {
-      const res = await this.store.client.taxonomy.createLocation({ name });
+      const res = await this.store.taxonomy.createLocation({ name });
       await this.store.refresh('units', 'locations', 'suppliers');
       this.draftLocationId = res.location.id;
       emitToast(this, `Created location "${res.location.name}"`, 'success');
@@ -146,7 +146,7 @@ export class SmAddUnitModal extends LitElement {
 
   private async handleCreateSupplier(name: string): Promise<void> {
     try {
-      const res = await this.store.client.taxonomy.createSupplier({ name });
+      const res = await this.store.taxonomy.createSupplier({ name });
       await this.store.refresh('units', 'locations', 'suppliers');
       this.draftSupplierId = res.supplier.id;
       emitToast(this, `Created supplier "${res.supplier.name}"`, 'success');
@@ -173,7 +173,7 @@ export class SmAddUnitModal extends LitElement {
         const unitName = baseName ? (count > 1 ? `${baseName} #${i + 1}` : baseName) : null;
         const unitSerial =
           count === 1 ? this.draftSerial.trim() || null : batchSerialLines[i] || null;
-        const res = await this.store.client.units.createUnit({
+        const res = await this.store.units.createUnit({
           modelId,
           assetTag: count === 1 && this.draftTag.trim() ? this.draftTag.trim() : undefined,
           name: unitName,

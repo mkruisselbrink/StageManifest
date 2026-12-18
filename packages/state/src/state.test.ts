@@ -110,9 +110,7 @@ describe('@stagemanifest/state', () => {
     });
 
     // Triggering 401 marks unauthenticated but preserves offline snapshot
-    await expect(store.client.taxonomy.createCategory({ name: 'Test' })).rejects.toBeInstanceOf(
-      ApiError,
-    );
+    await expect(store.taxonomy.createCategory({ name: 'Test' })).rejects.toBeInstanceOf(ApiError);
     expect(store.getSnapshot().authenticated).toBe(false);
     expect(await store.offline.loadCatalogSnapshot()).not.toBeNull();
 

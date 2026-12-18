@@ -7,7 +7,7 @@
  * Used identically by the live interactive `<sm-stage-plot-canvas>` and `renderStagePlotSvg()`.
  */
 
-import { formatStageCableRunPillLabel, getRunCableCount, type SvgLabelBox } from './geometry.js';
+import { formatStageCableRunPillLabel, getRunCableCount, type SvgLabelBox } from '../geometry.js';
 import type {
   EffectiveStagePlot,
   StageCableRun,
@@ -18,7 +18,7 @@ import type {
   StagePlotNodeLabelPosition,
   StagePlotViewMode,
   StagePowerDrop,
-} from './types.js';
+} from '../types.js';
 
 const CAT_DIGITAL_SIGNALS = new Set([
   'audio-analog-cat',

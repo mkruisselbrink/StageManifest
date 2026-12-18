@@ -18,7 +18,9 @@ import {
 import type { AppStateSnapshot } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
-import { formatMountKind, formatShortDate, formatSpecValue } from '../../lib/formatters.js';
+import { formatSpecValue } from '../../lib/format/status.js';
+import { formatMountKind } from '../../lib/format/location.js';
+import { formatShortDate } from '../../lib/format/datetime.js';
 import { formatLocationPath, resolveInheritedLocationId } from '../../lib/location-tree.js';
 import { handleSpaLinkClick, navigateTo } from '../../routing/router.js';
 import '@stagemanifest/ui/define/sm-interconnect-editor';

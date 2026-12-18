@@ -140,6 +140,7 @@ export default createSbusEslintConfig({
   extraIgnores: ['app/public/**', 'app/docs/**', 'docs/tutorials/**'],
   spdxFiles: [
     'packages/*/src/**/*.{ts,js}',
+    'packages/server/tests/**/*.ts',
     'app/src/**/*.{ts,js}',
     'app/tests/**/*.ts',
     'docs/scripts/**/*.ts',
@@ -234,7 +235,7 @@ export default createSbusEslintConfig({
       disallowResolved: OTHER_PACKAGES_FOR(['packages/pwa/']),
     },
     {
-      from: ['packages/server/src/'],
+      from: ['packages/server/src/', 'packages/server/tests/'],
       disallowPackages: [
         ...LIT_BANS,
         ...STAGEBUS_UI_SUBPATH_BANS,
@@ -390,6 +391,61 @@ export default createSbusEslintConfig({
         message:
           'Feature folders are isolated: a feature may only import from itself, shared/, lib/, and routing/.',
       },
+    },
+    {
+      from: ['app/src/features/events/'],
+      exceptFrom: [
+        'app/src/features/events/detail/event-lazy.ts',
+        'app/src/features/events/detail/sm-event-detail-view.ts',
+        'app/src/features/events/pack/event-pack-planned.ts',
+      ],
+      isolateSiblings: {
+        root: 'app/src/features/events',
+        message:
+          'Event subfolders (detail/, gear/, pack/, patch/, stage-plot/, print/) are isolated; lazy-load tabs and print via event-lazy.ts.',
+      },
+    },
+    {
+      from: ['app/src/features/events/detail/sm-event-detail-view.ts'],
+      disallowResolved: [
+        {
+          prefix: 'app/src/features/events/patch/',
+          message: 'Must not statically import patch/; use event-lazy.ts.',
+        },
+        {
+          prefix: 'app/src/features/events/stage-plot/',
+          message: 'Must not statically import stage-plot/; use event-lazy.ts.',
+        },
+        {
+          prefix: 'app/src/features/events/pack/',
+          message: 'Must not statically import pack/; use event-lazy.ts.',
+        },
+        {
+          prefix: 'app/src/features/events/print/',
+          message: 'Must not statically import print/; use event-lazy.ts.',
+        },
+      ],
+    },
+    {
+      from: ['app/src/features/events/pack/event-pack-planned.ts'],
+      disallowResolved: [
+        {
+          prefix: 'app/src/features/events/detail/',
+          message: 'pack/ must not import detail/.',
+        },
+        {
+          prefix: 'app/src/features/events/patch/',
+          message: 'pack/ must not import patch/.',
+        },
+        {
+          prefix: 'app/src/features/events/stage-plot/',
+          message: 'pack/ must not import stage-plot/.',
+        },
+        {
+          prefix: 'app/src/features/events/print/',
+          message: 'pack/ must not import print/.',
+        },
+      ],
     },
   ],
   disallowDynamicImports: {

@@ -18,7 +18,7 @@ import {
 import type { AppStateSnapshot, EventStagePlotsResponse } from '@stagemanifest/state';
 import { css, html, LitElement } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
-import { formatDateRange } from '../../../lib/formatters.js';
+import { formatDateRange } from '../../../lib/format/datetime.js';
 import './sm-event-patch-sheet.js';
 
 /** Multi-page `@media print` Advancing Packet (`<sm-event-advancing-packet>`). */

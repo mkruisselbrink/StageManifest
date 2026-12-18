@@ -16,7 +16,7 @@ import {
   type ModelSpecs,
   type SpecCustomValue,
   type VersionedList,
-} from '../types/specs.js';
+} from '../specs/types.js';
 
 function stableEqual(a: unknown, b: unknown): boolean {
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);

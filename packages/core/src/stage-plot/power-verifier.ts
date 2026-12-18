@@ -12,7 +12,7 @@ import { DEFAULT_CONNECTOR_TYPES } from '../interconnect/defaults.js';
 import { checkConnectorMating } from '../interconnect/matcher.js';
 import type { CableMidTap, ConnectorTypeRecord } from '../interconnect/types.js';
 import type { ItemModel } from '../types/catalog.js';
-import { getPortSignals } from '../types/requirements.js';
+import { getPortSignals } from '../interconnect/ports.js';
 import {
   computeCableRunLengthBreakdown,
   interpolatePolylineAtDistance,

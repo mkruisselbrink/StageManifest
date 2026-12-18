@@ -31,13 +31,9 @@ import {
   buildBaseOverrideBody,
   executePatchDelete,
   quickImportPatchDevice,
-  saveEventAct,
-  savePatchDevice,
-  savePatchRowDetails,
   type PendingPatchDelete,
 } from './event-patch-actions.js';
-import './sm-event-patch-device-modal.js';
-import { renderPatchTabDialogs } from './event-patch-dialogs.js';
+import './sm-event-patch-dialogs.js';
 import './sm-event-patch-header.js';
 import {
   buildOfflinePatchSheet,
@@ -76,7 +72,6 @@ export class SmEventPatchTab extends LitElement {
     editingInputPatch: { state: true },
     editingOutputPatch: { state: true },
     showRollupModal: { state: true },
-    rollupSyncing: { state: true },
     pendingDelete: { state: true },
     resolvedOfflineBundle: { state: true },
   };
@@ -99,7 +94,6 @@ export class SmEventPatchTab extends LitElement {
   private editingInputPatch: EventInputPatch | null = null;
   private editingOutputPatch: EventOutputPatch | null = null;
   private showRollupModal = false;
-  private rollupSyncing = false;
   private pendingDelete: PendingPatchDelete | null = null;
   private resolvedOfflineBundle: OfflineEventBundle | null = null;
   private loadedEventId = '';
@@ -162,7 +156,7 @@ export class SmEventPatchTab extends LitElement {
     }
     this.loading = !this.sheet;
     try {
-      const data = await this.store.client.patch.getEventPatchSheet(evId);
+      const data = await this.store.patch.getEventPatchSheet(evId);
       if (seq !== this.loadSeq) return;
       this.resolvedOfflineBundle = null;
       this.applyLoadedSheet(data);
@@ -204,7 +198,7 @@ export class SmEventPatchTab extends LitElement {
       this.selectedView = existing.id;
       return existing.id;
     }
-    const res = await this.store.client.patch.createEventAct(this.detail.event.id, {
+    const res = await this.store.patch.createEventAct(this.detail.event.id, {
       name: 'Main Set',
       actKind: 'act',
     });
@@ -214,7 +208,7 @@ export class SmEventPatchTab extends LitElement {
 
   private enableBase(): void {
     void this.runAction(async () => {
-      const res = await this.store.client.patch.createEventAct(this.detail.event.id, {
+      const res = await this.store.patch.createEventAct(this.detail.event.id, {
         name: 'Festival House Base',
         actKind: 'festival_base',
       });
@@ -241,7 +235,7 @@ export class SmEventPatchTab extends LitElement {
     this.pendingDelete = null;
     if (!target) return;
     void this.runAction(async () => {
-      const res = await executePatchDelete(this.store.client, this.detail.event.id, target);
+      const res = await executePatchDelete(this.store, this.detail.event.id, target);
       if (res.clearedAct) this.selectedView = '';
       if (res.toast) emitToast(this, res.toast, 'info');
     }, `Failed to remove ${target.kind}`);
@@ -261,12 +255,11 @@ export class SmEventPatchTab extends LitElement {
       return;
     }
     const evId = this.detail.event.id;
-    const c = this.store.client;
     void this.runAction(
       () =>
         kind === 'input'
-          ? c.patch.deleteInputPatch(evId, actId, detail.patchId)
-          : c.patch.deleteOutputPatch(evId, actId, detail.patchId),
+          ? this.store.patch.deleteInputPatch(evId, actId, detail.patchId)
+          : this.store.patch.deleteOutputPatch(evId, actId, detail.patchId),
       `Failed to remove ${kind}`,
     );
   }
@@ -280,7 +273,7 @@ export class SmEventPatchTab extends LitElement {
   ) {
     const evId = this.detail.event.id;
     const actId = active.act.id;
-    const c = this.store.client;
+    const p = this.store.patch;
     const mixerId = sheet.devices.find((d) => d.role === 'mixer')?.id ?? null;
     const categories = this.resolvedOfflineBundle?.categories ?? this.state.categories;
     const run = (fn: () => Promise<unknown>, err: string) => void this.runAction(fn, err);
@@ -300,11 +293,11 @@ export class SmEventPatchTab extends LitElement {
         .issues=${sheet.validation}
         .standTypes=${this.state.standTypes}
         ?canEdit=${canEditPatch}
-        @sm-add-input=${() => run(() => c.patch.createInputPatch(evId, actId, { sourceName: '', cableLengthFt: 25 }), 'Failed to add channel')}
-        @sm-add-blank-inputs=${(e: CustomEvent<{ count: number }>) => run(() => c.patch.createInputPatch(evId, actId, { count: e.detail.count, cableLengthFt: 25 }), 'Failed to add channels')}
+        @sm-add-input=${() => run(() => p.createInputPatch(evId, actId, { sourceName: '', cableLengthFt: 25 }), 'Failed to add channel')}
+        @sm-add-blank-inputs=${(e: CustomEvent<{ count: number }>) => run(() => p.createInputPatch(evId, actId, { count: e.detail.count, cableLengthFt: 25 }), 'Failed to add channels')}
         @sm-open-stereo-input=${() => (this.modalMode = 'stereo-input')}
-        @sm-update-input=${(e: CustomEvent<{ patchId: string; body: Record<string, unknown> }>) => run(() => c.patch.updateInputPatch(evId, actId, e.detail.patchId, e.detail.body), 'Failed to update channel')}
-        @sm-override-input=${(e: CustomEvent<{ basePatch: EventInputPatch; action: 'replace' | 'unused' }>) => run(() => c.patch.createInputPatch(evId, actId, buildBaseOverrideBody(e.detail.basePatch, e.detail.action)), 'Failed to override channel')}
+        @sm-update-input=${(e: CustomEvent<{ patchId: string; body: Record<string, unknown> }>) => run(() => p.updateInputPatch(evId, actId, e.detail.patchId, e.detail.body), 'Failed to update channel')}
+        @sm-override-input=${(e: CustomEvent<{ basePatch: EventInputPatch; action: 'replace' | 'unused' }>) => run(() => p.createInputPatch(evId, actId, buildBaseOverrideBody(e.detail.basePatch, e.detail.action)), 'Failed to override channel')}
         @sm-delete-input=${(e: CustomEvent<{ patchId: string; confirmRequired?: boolean; label?: string }>) => this.handleDeleteRow('input', actId, e.detail)}
         @sm-edit-input-details=${(e: CustomEvent<{ patch: EventInputPatch }>) => this.openRowModal('input', e.detail.patch)}
       ></sm-event-patch-inputs>
@@ -318,10 +311,10 @@ export class SmEventPatchTab extends LitElement {
         .eventModelIds=${eventModelIds}
         .issues=${sheet.validation}
         ?canEdit=${canEditPatch}
-        @sm-add-output=${() => run(() => c.patch.createOutputPatch(evId, actId, { busName: '', mixerDeviceId: mixerId, cableLengthFt: 25 }), 'Failed to add output')}
-        @sm-add-stereo-output=${() => run(() => c.patch.createOutputPatch(evId, actId, { busName: nextStereoOutName, mixerDeviceId: mixerId, cableLengthFt: 25, stereoPair: true }), 'Failed to add stereo output')}
-        @sm-update-output=${(e: CustomEvent<{ patchId: string; body: Record<string, unknown> }>) => run(() => c.patch.updateOutputPatch(evId, actId, e.detail.patchId, e.detail.body), 'Failed to update output')}
-        @sm-override-output=${(e: CustomEvent<{ basePatch: EventOutputPatch; action: 'replace' | 'unused' }>) => run(() => c.patch.createOutputPatch(evId, actId, buildBaseOverrideBody(e.detail.basePatch, e.detail.action)), 'Failed to override output')}
+        @sm-add-output=${() => run(() => p.createOutputPatch(evId, actId, { busName: '', mixerDeviceId: mixerId, cableLengthFt: 25 }), 'Failed to add output')}
+        @sm-add-stereo-output=${() => run(() => p.createOutputPatch(evId, actId, { busName: nextStereoOutName, mixerDeviceId: mixerId, cableLengthFt: 25, stereoPair: true }), 'Failed to add stereo output')}
+        @sm-update-output=${(e: CustomEvent<{ patchId: string; body: Record<string, unknown> }>) => run(() => p.updateOutputPatch(evId, actId, e.detail.patchId, e.detail.body), 'Failed to update output')}
+        @sm-override-output=${(e: CustomEvent<{ basePatch: EventOutputPatch; action: 'replace' | 'unused' }>) => run(() => p.createOutputPatch(evId, actId, buildBaseOverrideBody(e.detail.basePatch, e.detail.action)), 'Failed to override output')}
         @sm-delete-output=${(e: CustomEvent<{ patchId: string; confirmRequired?: boolean; label?: string }>) => this.handleDeleteRow('output', actId, e.detail)}
         @sm-edit-output-details=${(e: CustomEvent<{ patch: EventOutputPatch }>) => this.openRowModal('output', e.detail.patch)}
       ></sm-event-patch-outputs>
@@ -335,7 +328,6 @@ export class SmEventPatchTab extends LitElement {
 
     const ev = this.detail.event;
     const s = this.state;
-    const c = this.store.client;
     const effectiveOffline =
       s.offlineMode || this.offlineBundle !== null || this.resolvedOfflineBundle !== null;
     const isAdmin = s.user?.role === 'admin' && !effectiveOffline;
@@ -406,7 +398,7 @@ export class SmEventPatchTab extends LitElement {
             e: CustomEvent<{ model: ItemModel; role: EventPatchDeviceRole }>,
           ) =>
             void this.runAction(async () => {
-              await quickImportPatchDevice(c, ev.id, sheet.devices, e.detail, s.allModels);
+              await quickImportPatchDevice(this.store, ev.id, sheet.devices, e.detail, s.allModels);
               emitToast(this, `Added ${e.detail.model.name} as patch device`, 'success');
             }, 'Failed to add patch device')}
           @sm-open-rollup=${() => (this.showRollupModal = true)}
@@ -424,7 +416,7 @@ export class SmEventPatchTab extends LitElement {
                   onAddFirstChannel: () =>
                     void this.runAction(async () => {
                       const actId = await this.ensureActiveAct();
-                      await c.patch.createInputPatch(ev.id, actId, {
+                      await this.store.patch.createInputPatch(ev.id, actId, {
                         sourceName: '',
                         cableLengthFt: 25,
                       });
@@ -451,79 +443,64 @@ export class SmEventPatchTab extends LitElement {
         </div>
       </div>
 
-      ${renderPatchTabDialogs({
-        event: ev,
-        sheet,
-        activeResolved,
-        models,
-        categories: cachedBundle?.categories ?? s.categories,
-        units,
-        kits: s.kits,
-        kitItems: s.kitItems,
-        signalTypes: s.signalTypes,
-        standTypes: s.standTypes,
-        nextChannel,
-        canSyncPackList,
-        offlineMode: effectiveOffline,
-        isAdmin: s.user?.role === 'admin',
-        deviceModalOpen: this.deviceModalOpen,
-        editingDevice: this.editingDevice,
-        modalMode: this.modalMode,
-        editingAct: this.editingAct,
-        cloningAct: this.cloningAct,
-        rowModalOpen: this.rowModalOpen,
-        rowModalKind: this.rowModalKind,
-        editingInputPatch: this.editingInputPatch,
-        editingOutputPatch: this.editingOutputPatch,
-        showRollupModal: this.showRollupModal,
-        rollupSyncing: this.rollupSyncing,
-        pendingDelete: this.pendingDelete,
-        onCloseDevice: () => (this.deviceModalOpen = false),
-        onSaveDevice: (deviceId, body, companionTailsBody) =>
-          void this.runAction(async () => {
-            const msg = await savePatchDevice(c, ev.id, deviceId, body, companionTailsBody);
-            this.deviceModalOpen = false;
-            emitToast(this, msg, 'success');
-          }, 'Failed to save device'),
-        onCloseModal: () => (this.modalMode = 'none'),
-        onSaveStereoInput: (body) =>
+      <sm-event-patch-dialogs
+        .store=${this.store}
+        .event=${ev}
+        .sheet=${sheet}
+        .activeResolved=${activeResolved}
+        .catalog=${{
+          models,
+          categories: cachedBundle?.categories ?? s.categories,
+          units,
+          kits: s.kits,
+          kitItems: s.kitItems,
+          signalTypes: s.signalTypes,
+          standTypes: s.standTypes,
+        }}
+        .options=${{
+          nextChannel,
+          canSyncPackList,
+          offlineMode: effectiveOffline,
+          isAdmin: s.user?.role === 'admin',
+        }}
+        .dialogState=${{
+          deviceModalOpen: this.deviceModalOpen,
+          editingDevice: this.editingDevice,
+          modalMode: this.modalMode,
+          editingAct: this.editingAct,
+          cloningAct: this.cloningAct,
+          rowModalOpen: this.rowModalOpen,
+          rowModalKind: this.rowModalKind,
+          editingInputPatch: this.editingInputPatch,
+          editingOutputPatch: this.editingOutputPatch,
+          showRollupModal: this.showRollupModal,
+          pendingDelete: this.pendingDelete,
+        }}
+        @sm-close-device=${() => (this.deviceModalOpen = false)}
+        @sm-close-modal=${() => (this.modalMode = 'none')}
+        @sm-save-stereo-input=${(e: CustomEvent<Record<string, unknown>>) =>
           void this.runAction(async () => {
             const actId = await this.ensureActiveAct();
-            await c.patch.createInputPatch(ev.id, actId, body);
+            await this.store.patch.createInputPatch(ev.id, actId, e.detail);
             this.modalMode = 'none';
             emitToast(this, 'Added stereo input pair', 'success');
-          }, 'Failed to add stereo pair'),
-        onSaveAct: (editingActId, cloningActId, body) =>
-          void this.runAction(async () => {
-            const res = await saveEventAct(c, ev.id, editingActId, cloningActId, body);
-            if (res.selectedActId) this.selectedView = res.selectedActId;
-            this.modalMode = 'none';
-            emitToast(this, res.toast, 'success');
-          }, 'Failed to save act'),
-        onCloseRow: () => (this.rowModalOpen = false),
-        onSaveRow: (kind, patchId, body) => {
-          if (!activeResolved) return;
-          void this.runAction(async () => {
-            await savePatchRowDetails(c, ev.id, activeResolved.act.id, kind, patchId, body);
-            this.rowModalOpen = false;
-            emitToast(this, 'Saved patch row details', 'success');
-          }, 'Failed to save details');
-        },
-        onCloseRollup: () => (this.showRollupModal = false),
-        onSyncRollup: (items) => {
-          this.rollupSyncing = true;
-          void this.runAction(async () => {
-            const res = await c.patch.syncEventPatchRollup(ev.id, items);
-            this.showRollupModal = false;
-            emitToast(this, `Synced ${res.syncedCount} line(s) to Event Pack List`, 'success');
+          }, 'Failed to add stereo pair')}
+        @sm-close-row=${() => (this.rowModalOpen = false)}
+        @sm-close-rollup=${() => (this.showRollupModal = false)}
+        @sm-patch-mutated=${(
+          e: CustomEvent<{ selectedActId?: string; refreshEvent?: boolean }>,
+        ) => {
+          if (e.detail?.selectedActId) this.selectedView = e.detail.selectedActId;
+          if (e.detail?.refreshEvent) {
             this.dispatchEvent(
               new CustomEvent('sm-event-refresh', { bubbles: true, composed: true }),
             );
-          }, 'Failed to sync pack list').finally(() => (this.rollupSyncing = false));
-        },
-        onCancelDelete: () => (this.pendingDelete = null),
-        onConfirmDelete: () => this.confirmPendingDelete(),
-      })}
+          }
+          void this.runAction(() => Promise.resolve(), 'Failed to refresh patch list');
+        }}
+        @sm-cancel-delete=${() => (this.pendingDelete = null)}
+        @sm-confirm-delete=${() => this.confirmPendingDelete()}
+      ></sm-event-patch-dialogs>
     `;
   }
 }

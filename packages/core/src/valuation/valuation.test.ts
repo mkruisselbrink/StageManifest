@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AssetUnit, BulkStock, Category, ItemModel } from '../types/catalog.js';
 import type { EventItem, EventUnitAssignment } from '../types/events.js';
-import { emptyModelSpecs, emptyVersionedList } from '../types/specs.js';
+import { emptyModelSpecs, emptyVersionedList } from '../specs/types.js';
 import { computeEventValuation, computeInventoryValuation } from './valuation.js';
 
 function makeCategory(id: string, name: string): Category {

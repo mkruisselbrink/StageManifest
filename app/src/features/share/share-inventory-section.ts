@@ -9,7 +9,7 @@
 
 import { formatCents, formatWeight, type ShareLinkScope } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
-import { ariaSortValue, formatTrackingMode, formatUnitStatus } from '../../lib/formatters.js';
+import { ariaSortValue, formatTrackingMode, formatUnitStatus } from '../../lib/format/status.js';
 
 /** Sortable columns for the shared catalog models table. */
 export type SharedModelSortKey = 'model' | 'category' | 'stock' | 'weight' | 'cost';

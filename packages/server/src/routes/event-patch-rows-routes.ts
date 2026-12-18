@@ -22,8 +22,8 @@ import { HttpError } from '../http/errors.js';
 import type { AppHono } from '../http/app-env.js';
 import { CreateInputPatchSchema, PatchInputPatchSchema } from '../http/schemas-patch.js';
 import { readValidatedJsonBody } from '../http/validation.js';
-import { assertEventPatchMutable } from './event-assignment-guards.js';
-import { offsetRoutingHops, validateInputPatchRefs } from './event-patch-guards.js';
+import { assertEventPatchMutable } from '../services/event-assignment-guards.js';
+import { offsetRoutingHops, validateInputPatchRefs } from '../services/event-patch-guards.js';
 
 function resolveAutoPhantom(
   db: DatabaseAdapter,

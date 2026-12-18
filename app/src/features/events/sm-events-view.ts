@@ -15,10 +15,10 @@ import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
 import {
   eventStatusBadgeClass,
-  formatDateRange,
   formatEventKind,
   formatEventStatus,
-} from '../../lib/formatters.js';
+} from '../../lib/format/status.js';
+import { formatDateRange } from '../../lib/format/datetime.js';
 import './sm-event-edit-modal.js';
 
 const eventsCss = css`
@@ -89,7 +89,7 @@ export class SmEventsView extends LitElement {
   private async handleDuplicate(e: Event, ev: StageEvent): Promise<void> {
     e.stopPropagation();
     try {
-      const res = await this.store.client.events.duplicateEvent(ev.id);
+      const res = await this.store.events.duplicateEvent(ev.id);
       await this.store.refresh('events');
       this.openEvent(res.event.id);
     } catch (err) {

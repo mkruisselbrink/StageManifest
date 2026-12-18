@@ -18,14 +18,16 @@ import { ShellWindowController } from 'stagebus/ui/controllers';
 import { dispatchKeyboardShortcut } from 'stagebus/ui/keyboard';
 import { LAZY_LOAD_FALLBACK_MESSAGE, LazyElementController } from 'stagebus/ui/lazy-load';
 import { ToastController } from 'stagebus/ui/toast-controller';
-import { formatDateTime, formatUserRole } from '../lib/formatters.js';
+import { formatUserRole } from '../lib/format/status.js';
+import { formatDateTime } from '../lib/format/datetime.js';
 import type { ToastVariant } from '../lib/toast.js';
 import { renderAppHelpModal } from './app-help-modal.js';
-import { NAV_ENTRIES, resolveGlobalScanTarget, type NavEntry } from './nav-config.js';
-import { navigateTo, type AppRoute } from '../routing/router.js';
+import { resolveGlobalScanTarget } from './nav-config.js';
+import { navigateTo } from '../routing/router.js';
 import { RouteLoaderController } from '../routing/route-controller.js';
-import { prefetchRoute, renderRouteView } from '../routing/routes.js';
+import { renderRouteView } from '../routing/routes.js';
 import { appShellStyles } from './sm-app.css.js';
+import './sm-app-nav.js';
 import '../features/auth/sm-login-view.js';
 import '@stagemanifest/ui/define/sm-offline-banner';
 import '@stagemanifest/ui/define/sm-toast';
@@ -71,7 +73,6 @@ export class SmApp extends LitElement {
   private mobileNavOpen = false;
   private mobileSearchOpen = false;
   private helpModalOpen = false;
-  private drawerPointerDownOnBackdrop = false;
   private updateBannerDismissed = false;
   private unsub: (() => void) | null = null;
 
@@ -146,26 +147,6 @@ export class SmApp extends LitElement {
     else document.documentElement.setAttribute('data-theme', theme);
   }
 
-  private isDarkTheme(theme: ThemeMode): boolean {
-    return (
-      theme === 'dark' ||
-      (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-    );
-  }
-
-  private renderThemeToggleButton(theme: ThemeMode) {
-    const isDark = this.isDarkTheme(theme);
-    return html`<button
-      type="button"
-      class="btn btn-sm"
-      style="flex:1"
-      title="Switch Light / Dark theme"
-      @click=${() => this.applyTheme(isDark ? 'light' : 'dark')}
-    >
-      ${isDark ? '☀ Light' : '☾ Dark'}
-    </button>`;
-  }
-
   private async handleLogin(e: CustomEvent<{ email: string; password: string }>): Promise<void> {
     this.loginSubmitting = true;
     this.loginError = '';
@@ -202,57 +183,10 @@ export class SmApp extends LitElement {
   private openMobileNav(): void {
     this.toast.clear();
     this.mobileNavOpen = true;
-    void this.updateComplete.then(() => {
-      if (!this.mobileNavOpen) return;
-      const dlg = this.renderRoot.querySelector<HTMLDialogElement>('#mobile-nav-drawer');
-      if (dlg && !dlg.open) dlg.showModal();
-    });
   }
 
   private closeMobileNav(): void {
     this.mobileNavOpen = false;
-    const dlg = this.renderRoot.querySelector<HTMLDialogElement>('#mobile-nav-drawer');
-    if (dlg?.open) dlg.close();
-  }
-
-  private renderNavGroups(s: AppStateSnapshot, isAdmin: boolean) {
-    const groups: Array<NavEntry['group']> = ['Overview', 'Inventory', 'Operations', 'Manage'];
-    return groups.map((grp) => {
-      const items = NAV_ENTRIES.filter((n) => n.group === grp && (!n.adminOnly || isAdmin));
-      if (items.length === 0) return html``;
-      return html`
-        <div class="nav-group">${grp}</div>
-        ${items.map((n) => {
-          const cnt = n.count ? n.count(s) : null;
-          return html`
-            <button
-              type="button"
-              class="nav-btn"
-              aria-current=${this.isNavActive(n.id) ? 'page' : 'false'}
-              @pointerenter=${() => prefetchRoute(n.id)}
-              @click=${() => {
-                this.closeMobileNav();
-                navigateTo(n.path);
-              }}
-            >
-              <span>${n.label}</span>
-              ${cnt !== null ? html`<span class="nav-count">${cnt}</span>` : ''}
-            </button>
-          `;
-        })}
-      `;
-    });
-  }
-
-  private isNavActive(id: AppRoute['name']): boolean {
-    const name = this.router.route.name;
-    if (name === id) return true;
-    if (id === 'catalog' && name === 'model-detail') return true;
-    if (id === 'assets' && (name === 'unit-detail' || name === 'labels')) {
-      return true;
-    }
-    if (id === 'events' && name === 'event-detail') return true;
-    return false;
   }
 
   private renderView() {
@@ -308,8 +242,6 @@ export class SmApp extends LitElement {
       `;
     }
 
-    const isAdmin = s.user?.role === 'admin' && !s.offlineMode;
-
     return html`
       <div
         style="display:contents"
@@ -321,33 +253,18 @@ export class SmApp extends LitElement {
         }}
       >
         <div class="shell">
-          <aside class="sidebar">
-            <button type="button" class="brand" @click=${() => navigateTo('/')}>
-              StageManifest
-            </button>
-            <nav class="sidebar-nav" aria-label="Primary navigation">
-              ${this.renderNavGroups(s, isAdmin)}
-            </nav>
-            <div class="sidebar-footer">
-              <div style="display:flex;gap:0.4rem">
-                ${this.renderThemeToggleButton(s.theme)}
-                <button type="button" class="btn btn-sm" @click=${() => void this.handleLogout()}>
-                  Sign out
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-sm"
-                  data-testid="btn-help"
-                  title="Help, Shortcuts &amp; About (?)"
-                  aria-label="Help, Shortcuts &amp; About"
-                  @pointerenter=${() => this.lazyHelp.prefetchHover('help-modal')}
-                  @click=${() => this.openHelpModal(true)}
-                >
-                  ?
-                </button>
-              </div>
-            </div>
-          </aside>
+          <sm-app-nav
+            .state=${s}
+            .activeRoute=${this.router.route.name}
+            ?mobileOpen=${this.mobileNavOpen}
+            @sm-navigate=${(e: CustomEvent<{ path: string }>) => navigateTo(e.detail.path)}
+            @sm-theme-toggle=${(e: CustomEvent<{ theme: ThemeMode }>) =>
+              this.applyTheme(e.detail.theme)}
+            @sm-logout=${() => void this.handleLogout()}
+            @sm-help-hover=${() => this.lazyHelp.prefetchHover('help-modal')}
+            @sm-help-open=${() => this.openHelpModal(true)}
+            @sm-mobile-close=${() => this.closeMobileNav()}
+          ></sm-app-nav>
 
           <div class="content-col">
             ${this.router.loading ? html`<div class="route-progress-bar" aria-hidden="true"></div>` : ''}
@@ -434,72 +351,6 @@ export class SmApp extends LitElement {
             <main>${this.renderView()}</main>
           </div>
         </div>
-
-        <dialog
-          id="mobile-nav-drawer"
-          class="mobile-drawer"
-          closedby="any"
-          aria-label="Mobile navigation"
-          @close=${() => {
-            this.mobileNavOpen = false;
-          }}
-          @pointerdown=${(e: PointerEvent) => {
-            this.drawerPointerDownOnBackdrop = e.target === e.currentTarget;
-          }}
-          @click=${(e: MouseEvent) => {
-            const wasBackdrop = this.drawerPointerDownOnBackdrop;
-            this.drawerPointerDownOnBackdrop = false;
-            if (wasBackdrop && e.target === e.currentTarget) this.closeMobileNav();
-          }}
-        >
-          <div class="drawer-header">
-            <strong style="font-size:1.05rem">StageManifest</strong>
-            <button
-              type="button"
-              class="btn btn-sm"
-              aria-label="Close navigation menu"
-              autofocus
-              @click=${() => this.closeMobileNav()}
-            >
-              ✕
-            </button>
-          </div>
-          <nav class="drawer-nav" aria-label="Mobile menu">
-            ${this.renderNavGroups(s, isAdmin)}
-            <div class="sidebar-footer">
-              <div class="drawer-user">
-                <span>${s.user?.name ?? 'Offline session'}</span>
-                <span class="badge">${s.user ? formatUserRole(s.user.role) : 'Offline'}</span>
-              </div>
-              <div style="display:flex;gap:0.4rem">
-                ${this.renderThemeToggleButton(s.theme)}
-                <button
-                  type="button"
-                  class="btn btn-sm"
-                  @click=${() => {
-                    this.closeMobileNav();
-                    void this.handleLogout();
-                  }}
-                >
-                  Sign out
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-sm"
-                  title="Help, Shortcuts &amp; About (?)"
-                  aria-label="Help, Shortcuts &amp; About"
-                  @pointerenter=${() => this.lazyHelp.prefetchHover('help-modal')}
-                  @click=${() => {
-                    this.closeMobileNav();
-                    this.openHelpModal(true);
-                  }}
-                >
-                  ?
-                </button>
-              </div>
-            </div>
-          </nav>
-        </dialog>
 
         ${renderAppHelpModal({
           open: this.helpModalOpen,

@@ -22,7 +22,8 @@ import {
 } from '@stagemanifest/core';
 import type { AppStateSnapshot } from '@stagemanifest/state';
 import { html, LitElement } from 'lit';
-import { formatDateRange, formatEventStatus } from '../../../lib/formatters.js';
+import { formatEventStatus } from '../../../lib/format/status.js';
+import { formatDateRange } from '../../../lib/format/datetime.js';
 import { patchSheetStyles } from './sm-event-patch-sheet.css.js';
 
 /** Printable `@media print` Patch Sheet & Changeover Matrix (`<sm-event-patch-sheet>`). */

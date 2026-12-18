@@ -8,7 +8,7 @@
  */
 
 import type { EventAct } from '../patch/types.js';
-import { emptyVersionedList } from '../types/specs.js';
+import { emptyVersionedList } from '../specs/types.js';
 import type {
   EffectiveStageItemOrigin,
   EffectiveStagePlot,

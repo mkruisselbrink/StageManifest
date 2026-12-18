@@ -24,12 +24,8 @@ import {
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
-import {
-  formatLocationState,
-  formatParentRelationPrefix,
-  formatUnitStatus,
-  unitStatusBadgeClass,
-} from '../../lib/formatters.js';
+import { formatUnitStatus, unitStatusBadgeClass } from '../../lib/format/status.js';
+import { formatLocationState, formatParentRelationPrefix } from '../../lib/format/location.js';
 import { formatLocationPath } from '../../lib/location-tree.js';
 import { handleSpaLinkClick, navigateTo } from '../../routing/router.js';
 import { unitDetailStyles } from './sm-unit-detail-view.css.js';
@@ -157,7 +153,7 @@ export class SmUnitDetailView extends LitElement {
       return;
     }
     try {
-      const res = await this.store.client.units.getUnit(this.idOrTag);
+      const res = await this.store.units.getUnit(this.idOrTag);
       if (seq !== this.loadSeq) return;
       this.detail = res;
     } catch (err) {
@@ -175,7 +171,7 @@ export class SmUnitDetailView extends LitElement {
   private async handleDelete(): Promise<void> {
     if (!this.detail) return;
     try {
-      await this.store.client.units.deleteUnit(this.detail.unit.id);
+      await this.store.units.deleteUnit(this.detail.unit.id);
       await this.store.refresh('units', 'issues');
       emitToast(this, 'Unit deleted', 'info');
       navigateTo('/assets');

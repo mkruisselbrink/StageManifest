@@ -13,7 +13,7 @@ export async function duplicateCatalogModel(
   store: AppStateStore,
   m: ItemModel,
 ): Promise<{ readonly id: string; readonly name: string }> {
-  const { model } = await store.client.catalog.createModel({
+  const { model } = await store.catalog.createModel({
     name: `${m.name} (Copy)`,
     modelNumber: m.modelNumber,
     manufacturerId: m.manufacturerId,

@@ -141,7 +141,7 @@ export class EventDetailController implements ReactiveController {
     const seq = this.loadSeq;
     const reqEventId = eventId;
     try {
-      const detail = await store.client.events.getEvent(eventId);
+      const detail = await store.events.getEvent(eventId);
       if (seq !== this.loadSeq || reqEventId !== this.getContext().eventId) return;
       this.detail = detail;
       this.host.requestUpdate();
@@ -156,7 +156,7 @@ export class EventDetailController implements ReactiveController {
     if (!eventId || this.isEffectiveOffline) return;
     const seq = this.loadSeq;
     const reqEventId = eventId;
-    const sheet = await store.client.patch.getEventPatchSheet(eventId).catch(() => null);
+    const sheet = await store.patch.getEventPatchSheet(eventId).catch(() => null);
     if (!sheet || seq !== this.loadSeq || reqEventId !== this.getContext().eventId) return;
     this.patchSheet = sheet;
     this.callbacks.onPatchSheetLoaded?.(sheet);
@@ -186,10 +186,10 @@ export class EventDetailController implements ReactiveController {
 
     try {
       const [detail, r, c, sp] = await Promise.all([
-        store.client.events.getEvent(eventId),
-        store.client.events.getEventReadiness(eventId),
-        store.client.events.getEventConflicts(eventId),
-        store.client.events.getEventStagePlots(eventId).catch(() => null),
+        store.events.getEvent(eventId),
+        store.events.getEventReadiness(eventId),
+        store.events.getEventConflicts(eventId),
+        store.events.getEventStagePlots(eventId).catch(() => null),
       ]);
       if (seq !== this.loadSeq) return;
       this.offlineBundle = null;

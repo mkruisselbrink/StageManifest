@@ -116,7 +116,7 @@ export class SmCatalogBulkEditModal extends LitElement {
     if (!this.hasChanges || this.modelIds.length === 0) return;
     this.busy = true;
     try {
-      const res = await this.store.client.catalog.bulkEditModels({
+      const res = await this.store.catalog.bulkEditModels({
         modelIds: this.modelIds,
         ...(this.categoryId ? { categoryId: this.categoryId } : {}),
         ...(this.manufacturerMode !== '__unchanged__'

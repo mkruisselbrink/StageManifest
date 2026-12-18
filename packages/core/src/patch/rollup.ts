@@ -17,7 +17,7 @@ import type {
   EventUnitAssignment,
   StageEvent,
 } from '../types/events.js';
-import type { StandType } from '../types/specs.js';
+import type { StandType } from '../specs/types.js';
 import { resolveEffectiveActPatches } from './effective-patch.js';
 import { evaluatePatchCableRuns } from './rollup-cables.js';
 import type {

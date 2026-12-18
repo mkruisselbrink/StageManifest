@@ -15,7 +15,7 @@ import {
   type EventPatchDeviceRole,
   type ItemModel,
 } from '@stagemanifest/core';
-import type { StageManifestClient } from '@stagemanifest/state';
+import type { AppStateStore } from '@stagemanifest/state';
 
 /** Filters active catalog models and sorts mixers, stageboxes, and multi-channel snakes/boxes first. */
 export function sortPatchDeviceModels(
@@ -51,7 +51,7 @@ export function buildBaseOverrideBody(
 
 /** Creates a quick-imported patch device from an Event Pack List model, wiring CAT boxes into free CAT tails or primary mixer. */
 export async function quickImportPatchDevice(
-  client: StageManifestClient,
+  store: AppStateStore,
   eventId: string,
   devices: readonly EventPatchDevice[],
   pick: { readonly model: ItemModel; readonly role: EventPatchDeviceRole },
@@ -72,7 +72,7 @@ export async function quickImportPatchDevice(
       return dCaps.hasFixedBuiltInTrunk && dCaps.upstreamTrunkSignal === 'audio-analog-cat';
     });
     if (freeTails) {
-      await client.patch.createPatchDevice(eventId, {
+      await store.patch.createPatchDevice(eventId, {
         role,
         label: model.name,
         modelId: model.id,
@@ -85,7 +85,7 @@ export async function quickImportPatchDevice(
     }
   }
   const mixer = devices.find((d) => d.role === 'mixer') ?? null;
-  await client.patch.createPatchDevice(eventId, {
+  await store.patch.createPatchDevice(eventId, {
     role,
     label: model.name,
     modelId: model.id,
@@ -144,45 +144,45 @@ export function buildPairedCatDevicePayloads(p: {
 
 /** Saves (creates or updates) a Named Patch Device (or paired CAT Box + Tails) and returns a toast message. */
 export async function savePatchDevice(
-  client: StageManifestClient,
+  store: AppStateStore,
   eventId: string,
   deviceId: string | null,
   body: Record<string, unknown>,
   companionTailsBody?: Record<string, unknown>,
 ): Promise<string> {
   if (deviceId) {
-    await client.patch.updatePatchDevice(eventId, deviceId, body);
+    await store.patch.updatePatchDevice(eventId, deviceId, body);
     return 'Updated patch device';
   }
   if (companionTailsBody) {
-    const createdTails = await client.patch.createPatchDevice(eventId, companionTailsBody);
-    await client.patch.createPatchDevice(eventId, {
+    const createdTails = await store.patch.createPatchDevice(eventId, companionTailsBody);
+    await store.patch.createPatchDevice(eventId, {
       ...body,
       upstreamDeviceId: createdTails.device.id,
     });
     return 'Added paired CAT Box & CAT Tails';
   }
-  await client.patch.createPatchDevice(eventId, body);
+  await store.patch.createPatchDevice(eventId, body);
   return 'Added patch device';
 }
 
 /** Creates, updates, or clones an Event Act and returns `{ actId?, toast }`. */
 export async function saveEventAct(
-  client: StageManifestClient,
+  store: AppStateStore,
   eventId: string,
   editingActId: string | null,
   cloningActId: string | null,
   body: Record<string, unknown>,
 ): Promise<{ readonly selectedActId?: string; readonly toast: string }> {
   if (editingActId) {
-    await client.patch.updateEventAct(eventId, editingActId, body);
+    await store.patch.updateEventAct(eventId, editingActId, body);
     return { toast: 'Updated act' };
   }
   if (cloningActId) {
-    const res = await client.patch.cloneEventAct(eventId, cloningActId, body);
+    const res = await store.patch.cloneEventAct(eventId, cloningActId, body);
     return { selectedActId: res.act.id, toast: `Cloned act "${res.act.name}"` };
   }
-  const res = await client.patch.createEventAct(eventId, body);
+  const res = await store.patch.createEventAct(eventId, body);
   return { selectedActId: res.act.id, toast: `Added act "${res.act.name}"` };
 }
 
@@ -224,24 +224,24 @@ export function getPatchDeleteDialogCopy(target: PendingPatchDelete | null): {
 
 /** Executes a confirmed patch act, device, input, or output deletion and returns toast text. */
 export async function executePatchDelete(
-  client: StageManifestClient,
+  store: AppStateStore,
   eventId: string,
   target: PendingPatchDelete,
 ): Promise<{ readonly clearedAct: boolean; readonly toast: string }> {
   if (target.kind === 'act') {
-    await client.patch.deleteEventAct(eventId, target.id);
+    await store.patch.deleteEventAct(eventId, target.id);
     return { clearedAct: true, toast: 'Deleted act' };
   }
   if (target.kind === 'device') {
-    await client.patch.deletePatchDevice(eventId, target.id);
+    await store.patch.deletePatchDevice(eventId, target.id);
     return { clearedAct: false, toast: 'Removed patch device' };
   }
   if (target.kind === 'input' && target.actId) {
-    await client.patch.deleteInputPatch(eventId, target.actId, target.id);
+    await store.patch.deleteInputPatch(eventId, target.actId, target.id);
     return { clearedAct: false, toast: 'Removed input channel' };
   }
   if (target.kind === 'output' && target.actId) {
-    await client.patch.deleteOutputPatch(eventId, target.actId, target.id);
+    await store.patch.deleteOutputPatch(eventId, target.actId, target.id);
     return { clearedAct: false, toast: 'Removed output bus' };
   }
   return { clearedAct: false, toast: '' };
@@ -249,7 +249,7 @@ export async function executePatchDelete(
 
 /** Persists secondary Row Details modal updates for either an input or output patch row. */
 export async function savePatchRowDetails(
-  client: StageManifestClient,
+  store: AppStateStore,
   eventId: string,
   actId: string,
   kind: 'input' | 'output',
@@ -257,8 +257,8 @@ export async function savePatchRowDetails(
   body: Record<string, unknown>,
 ): Promise<void> {
   if (kind === 'input') {
-    await client.patch.updateInputPatch(eventId, actId, patchId, body);
+    await store.patch.updateInputPatch(eventId, actId, patchId, body);
   } else {
-    await client.patch.updateOutputPatch(eventId, actId, patchId, body);
+    await store.patch.updateOutputPatch(eventId, actId, patchId, body);
   }
 }

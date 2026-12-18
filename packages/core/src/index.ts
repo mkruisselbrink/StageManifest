@@ -60,16 +60,14 @@ export {
   type UnitSpecOverrides,
   type VersionedList,
   type WirelessType,
-} from './types/specs.js';
-export {
-  expandPortNames,
-  formatPortLabel,
-  getPortSignals,
-  type InternalProvision,
-  type ModelCapability,
-  type ModelPort,
-  type ModelRequirement,
+} from './specs/types.js';
+export type {
+  InternalProvision,
+  ModelCapability,
+  ModelPort,
+  ModelRequirement,
 } from './types/requirements.js';
+export { expandPortNames, formatPortLabel, getPortSignals } from './interconnect/ports.js';
 export {
   ACOUSTIC_CHART_ATTACHMENT_KINDS,
   RASTER_IMAGE_ATTACHMENT_KINDS,
@@ -97,19 +95,21 @@ export {
   type UnitIssue,
   type UnitStatus,
 } from './types/catalog.js';
+export type {
+  BulkStockProposal,
+  BulkStockProposalMode,
+  CreationProposalStatus,
+  KitProposal,
+  ModelCreationProposal,
+  ProposedKitItem,
+  StagedModelCreationAttachment,
+  StagedUnitCreationAttachment,
+  UnitCreationProposal,
+} from './types/creation-proposals.js';
 export {
   findPossibleDuplicateModels,
-  type BulkStockProposal,
-  type BulkStockProposalMode,
-  type CreationProposalStatus,
   type DuplicateModelMatch,
-  type KitProposal,
-  type ModelCreationProposal,
-  type ProposedKitItem,
-  type StagedModelCreationAttachment,
-  type StagedUnitCreationAttachment,
-  type UnitCreationProposal,
-} from './types/creation-proposals.js';
+} from './enrichment/duplicate-models.js';
 export type {
   ContainerOverrideAction,
   EventContainerOverride,
@@ -297,6 +297,9 @@ export { applyApprovedUnitEnrichment, computeUnitEnrichmentDiff } from './enrich
 
 export {
   WSS_BUILTIN_SPEAKERS,
+  buildAcousticProfileSummary,
+  createGoldenWssProjectTemplate,
+  parseWssSpeakerJson,
   type AcousticProfileSummary,
   type PolarSliceCurve,
   type WssBalloonSymmetry,
@@ -307,9 +310,7 @@ export {
   type WssProjectScene,
   type WssSpeakerJson,
   type WssSubArray,
-} from './wss/wss-types.js';
-export { buildAcousticProfileSummary, parseWssSpeakerJson } from './wss/wss-speaker-parser.js';
-export { createGoldenWssProjectTemplate } from './wss/golden-scene-template.js';
+} from 'stagebus/contracts/wss';
 export {
   parseWssProjectSpeakers,
   type WssImportedSpeakerTally,
@@ -492,9 +493,9 @@ export {
   isInterDeviceTrunkRun,
   type PlacedNodeLabel,
   type StagePlotModeFilterResult,
-} from './stage-plot/label-layout.js';
+} from './stage-plot/render/label-layout.js';
 export {
   renderStagePlotSvg,
   type RenderStagePlotSvgOptions,
   type StagePlotExportMode,
-} from './stage-plot/svg-export.js';
+} from './stage-plot/render/svg-export.js';

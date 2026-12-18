@@ -100,7 +100,7 @@ export class SmTaxonomyWireless extends LitElement {
     if (!label) return;
     this.busy = true;
     try {
-      await this.store.client.taxonomy.createWirelessFamily({
+      await this.store.taxonomy.createWirelessFamily({
         ...(this.draftId.trim() ? { id: this.draftId.trim() } : {}),
         label,
         notes: this.draftNotes.trim(),
@@ -141,7 +141,7 @@ export class SmTaxonomyWireless extends LitElement {
     if (!this.editing || !this.editLabel.trim()) return;
     this.busy = true;
     try {
-      await this.store.client.taxonomy.updateWirelessFamily(this.editing.id, {
+      await this.store.taxonomy.updateWirelessFamily(this.editing.id, {
         label: this.editLabel.trim(),
         compatibleWith: [...this.editCompat],
         sortOrder: Math.round(Number(this.editSortOrder) || 0),
@@ -167,7 +167,7 @@ export class SmTaxonomyWireless extends LitElement {
     this.confirmDelete = null;
     this.busy = true;
     try {
-      await this.store.client.taxonomy.deleteWirelessFamily(target.id);
+      await this.store.taxonomy.deleteWirelessFamily(target.id);
       await this.store.refresh('wirelessFamilies');
       emitToast(this, `Deleted wireless family "${target.label}"`, 'info');
     } catch (err) {

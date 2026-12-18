@@ -10,7 +10,7 @@
 import type { EventPatchRollup, StageEvent } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
-import { formatEventStatus } from '../../../lib/formatters.js';
+import { formatEventStatus } from '../../../lib/format/status.js';
 import { eventPatchStyles } from './sm-event-patch-tab.css.js';
 import { eventPatchTableStyles } from './sm-event-patch-table.css.js';
 import '@stagemanifest/ui/define/sm-modal';

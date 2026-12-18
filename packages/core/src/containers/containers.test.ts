@@ -9,7 +9,7 @@ import type {
   EventUnitAssignment,
   StageEvent,
 } from '../types/events.js';
-import { emptyModelSpecs, emptyVersionedList } from '../types/specs.js';
+import { emptyModelSpecs, emptyVersionedList } from '../specs/types.js';
 import { expandPlannedEventContainers, materializeEventPackSnapshot } from './expand-event.js';
 import { buildContainerTree, MAX_CONTAINER_DEPTH, validateParentAssignment } from './tree.js';
 import { deriveUnitLocation } from './unit-location.js';

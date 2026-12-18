@@ -93,7 +93,7 @@ export class SmValuationView extends LitElement {
   private async load(): Promise<void> {
     this.loading = true;
     try {
-      const res = await this.store.client.catalog.getValuation();
+      const res = await this.store.catalog.getValuation();
       this.report = res.valuation;
       this.currency = res.currency;
     } catch {

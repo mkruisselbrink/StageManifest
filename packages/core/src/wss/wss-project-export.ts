@@ -9,8 +9,13 @@
 
 import type { ItemModel } from '../types/catalog.js';
 import type { StageEvent } from '../types/events.js';
-import { createGoldenWssProjectTemplate } from './golden-scene-template.js';
-import type { WssPointSource, WssProjectBundle, WssSpeakerJson, WssSubArray } from './wss-types.js';
+import { createGoldenWssProjectTemplate } from 'stagebus/contracts/wss';
+import type {
+  WssPointSource,
+  WssProjectBundle,
+  WssSpeakerJson,
+  WssSubArray,
+} from 'stagebus/contracts/wss';
 
 /** One speaker model + quantity selected on an event for WSS export. */
 export interface EventSpeakerExportItem {

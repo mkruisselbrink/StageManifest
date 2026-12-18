@@ -157,6 +157,13 @@ export function navigateTo(path: string): void {
   window.dispatchEvent(new CustomEvent('sm-navigate'));
 }
 
+/** Replaces the current browser history entry without triggering a full route reload. */
+export function replaceRoute(path: string): void {
+  if (window.location.pathname + window.location.search !== path) {
+    window.history.replaceState({}, '', path);
+  }
+}
+
 /**
  * Intercepts unmodified primary clicks on native `<a href="...">` SPA links to
  * perform client-side navigation while allowing Cmd/Ctrl/middle-click to open

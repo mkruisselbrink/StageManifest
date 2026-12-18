@@ -21,7 +21,9 @@ import {
   type ModelPort,
   type UnitSystem,
 } from '@stagemanifest/core';
-import { formatMountKind, formatSpecValue } from '../../lib/formatters.js';
+import type { AppStateSnapshot } from '@stagemanifest/state';
+import { formatSpecValue } from '../../lib/format/status.js';
+import { formatMountKind } from '../../lib/format/location.js';
 
 const SCHEMA_FIELD_LABELS: ReadonlyMap<string, string> = (() => {
   const map = new Map<string, string>();
@@ -263,4 +265,23 @@ export function formatSourceHost(url: string | null | undefined): string | null 
   } catch {
     return url;
   }
+}
+
+/** Projects only the catalog/taxonomy/unit fields used by enrichment review components. */
+export function selectEnrichmentStoreSlice(s: AppStateSnapshot) {
+  return {
+    offlineMode: s.offlineMode,
+    categories: s.categories,
+    manufacturers: s.manufacturers,
+    suppliers: s.suppliers,
+    locations: s.locations,
+    connectorTypes: s.connectorTypes,
+    signalTypes: s.signalTypes,
+    standTypes: s.standTypes,
+    wirelessFamilies: s.wirelessFamilies,
+    allModels: s.allModels,
+    units: s.units,
+    unitSystem: s.unitSystem,
+    instanceCurrency: s.instanceCurrency,
+  };
 }

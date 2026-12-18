@@ -20,12 +20,12 @@ import { HttpError } from '../http/errors.js';
 import type { AppHono } from '../http/app-env.js';
 import { CreateOutputPatchSchema, PatchOutputPatchSchema } from '../http/schemas-patch.js';
 import { readValidatedJsonBody } from '../http/validation.js';
-import { assertEventPatchMutable } from './event-assignment-guards.js';
+import { assertEventPatchMutable } from '../services/event-assignment-guards.js';
 import {
   incrementOutputPortLabel,
   offsetRoutingHops,
   validateOutputPatchRefs,
-} from './event-patch-guards.js';
+} from '../services/event-patch-guards.js';
 
 function nextFreeOutput(db: DatabaseAdapter, eventId: string, actId: string): number {
   const allActs = db.orm.select().from(eventActs).where(eq(eventActs.eventId, eventId)).all();

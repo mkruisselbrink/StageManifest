@@ -7,7 +7,7 @@
  */
 
 import type { CableRunMatchResult } from '../interconnect/matcher.js';
-import type { StandType, VersionedList } from '../types/specs.js';
+import type { StandType, VersionedList } from '../specs/types.js';
 
 /** Role of a named patch device placed on an event (`mixer`, `subsnake`, or `stagebox`). */
 export type EventPatchDeviceRole = 'mixer' | 'subsnake' | 'stagebox';

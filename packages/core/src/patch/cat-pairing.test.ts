@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { ItemModel, Kit, KitItem } from '../types/catalog.js';
-import { emptyModelSpecs, emptyVersionedList } from '../types/specs.js';
+import { emptyModelSpecs, emptyVersionedList } from '../specs/types.js';
 import { findKitPairedCatTails, isCatBoxModel, isCatTailsModel } from './cat-pairing.js';
 
 function makeCatModel(

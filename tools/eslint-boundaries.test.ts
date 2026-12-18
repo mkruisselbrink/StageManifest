@@ -111,6 +111,14 @@ describe('ESLint boundary & architecture probes', () => {
     expect(msgs.some((m) => m.ruleId === 'sbus/no-custom-element-define')).toBe(true);
   });
 
+  it('isolates internal features/events/ subfolders such as patch/ -> stage-plot/', async () => {
+    const msgs = await lintSnippet(
+      'app/src/features/events/patch/probe.ts',
+      header("import '../stage-plot/stage-plot-live.js';"),
+    );
+    expect(msgs.some((m) => m.ruleId === 'sbus/import-boundaries')).toBe(true);
+  });
+
   it('allows valid scoped @stagemanifest/ui/styles and shared/ imports inside a feature', async () => {
     const msgs = await lintSnippet(
       'app/src/features/catalog/probe.ts',

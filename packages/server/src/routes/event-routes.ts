@@ -30,7 +30,7 @@ import {
 } from '../http/schemas-events.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import { persistMaterializedSnapshot } from './event-items-routes.js';
-import { cloneEventPatchData } from './event-patch-loader.js';
+import { cloneEventPatchData } from '../services/event-patch-loader.js';
 
 function parseEventWindow(raw: {
   startAt: string;

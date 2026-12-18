@@ -15,7 +15,7 @@ import type {
   ItemModel,
 } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
-import { formatUnitStatus, unitStatusBadgeClass } from '../../../lib/formatters.js';
+import { formatUnitStatus, unitStatusBadgeClass } from '../../../lib/format/status.js';
 import { navigateTo } from '../../../routing/router.js';
 import '@stagemanifest/ui/define/sm-unit-picker';
 

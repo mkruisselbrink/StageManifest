@@ -21,7 +21,11 @@ import {
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
-import { formatAttachmentKind, formatSpecValue, formatTrackingMode } from '../../lib/formatters.js';
+import {
+  formatAttachmentKind,
+  formatSpecValue,
+  formatTrackingMode,
+} from '../../lib/format/status.js';
 import { handleSpaLinkClick } from '../../routing/router.js';
 import { modelOverviewStyles } from './sm-model-overview-tab.css.js';
 import '@stagemanifest/ui/define/sm-interconnect-editor';
@@ -347,7 +351,7 @@ export class SmModelReadonlyOverview extends LitElement {
                     (a) => html`
                       <div class="att-row">
                         <a
-                          href=${this.store.client.attachmentFileUrl(a.id)}
+                          href=${this.store.attachmentFileUrl(a.id)}
                           target="_blank"
                           rel="noopener"
                           style="color:var(--sm-accent);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"

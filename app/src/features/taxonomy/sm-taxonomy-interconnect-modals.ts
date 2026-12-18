@@ -52,14 +52,14 @@ export class SmTaxonomyInterconnectModals extends LitElement {
     this.saving = true;
     try {
       if (this.draftSignal) {
-        await this.store.client.taxonomy.updateSignalType(this.draftSignal.id, {
+        await this.store.taxonomy.updateSignalType(this.draftSignal.id, {
           label: this.draftSignal.label.trim(),
           groupName: this.draftSignal.groupName.trim() || 'Other',
           notes: this.draftSignal.notes,
         });
         this.emit('sm-toast', { message: `Updated ${this.draftSignal.label}`, variant: 'success' });
       } else if (this.draftConnector) {
-        await this.store.client.taxonomy.updateConnectorType(this.draftConnector.id, {
+        await this.store.taxonomy.updateConnectorType(this.draftConnector.id, {
           label: this.draftConnector.label.trim(),
           family: this.draftConnector.family.trim() || 'Other',
           gender: this.draftConnector.gender,

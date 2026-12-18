@@ -29,15 +29,18 @@ import {
   SyncPatchRollupSchema,
 } from '../http/schemas-patch.js';
 import { readValidatedJsonBody } from '../http/validation.js';
-import { assertEventPatchMutable, assertEventPlanMutable } from './event-assignment-guards.js';
+import {
+  assertEventPatchMutable,
+  assertEventPlanMutable,
+} from '../services/event-assignment-guards.js';
 import {
   assertAssignedUnitMatchesModel,
   assertEventDevicesOwned,
   assertValidActWindow,
   parseOptionalPatchInstant,
   scrubDeletedDeviceFromHops,
-} from './event-patch-guards.js';
-import { loadEventPatchSheet } from './event-patch-loader.js';
+} from '../services/event-patch-guards.js';
+import { loadEventPatchSheet } from '../services/event-patch-loader.js';
 
 /** Registers all Event Patch List, Act, Device, Row, and Rollup Sync routes. */
 export function registerEventPatchRoutes(app: AppHono): void {

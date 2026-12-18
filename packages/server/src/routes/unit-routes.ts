@@ -28,7 +28,7 @@ import {
   unitIssues,
 } from '../db/schema.js';
 import { recordActivity, requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
-import { loadAutoTagFormat } from './settings-queries.js';
+import { loadAutoTagFormat } from '../services/settings-queries.js';
 import { redactAssetUnit } from '../http/mappers.js';
 import { HttpError } from '../http/errors.js';
 import type { AppHono } from '../http/app-env.js';

@@ -11,13 +11,13 @@ import type { EventKind, StageEvent } from '@stagemanifest/core';
 import type { AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
+import { formatEventStatus } from '../../lib/format/status.js';
 import {
-  formatEventStatus,
   formatIsoForDatetimeInput,
   formatTimezoneShort,
   parseDatetimeInputInTimezone,
   todayDateInTimeZone,
-} from '../../lib/formatters.js';
+} from '../../lib/format/datetime.js';
 import '@stagemanifest/ui/define/sm-modal';
 
 const modalCss = css`
@@ -152,7 +152,7 @@ export class SmEventEditModal extends LitElement {
     this.saving = true;
     try {
       if (this.event && this.isClosedEvent) {
-        await this.store.client.events.updateEvent(this.event.id, {
+        await this.store.events.updateEvent(this.event.id, {
           notes: this.draftNotes,
           crewNotes: this.draftCrewNotes,
         });
@@ -166,7 +166,7 @@ export class SmEventEditModal extends LitElement {
           }),
         );
       } else if (this.event) {
-        await this.store.client.events.updateEvent(this.event.id, {
+        await this.store.events.updateEvent(this.event.id, {
           name: this.draftName.trim(),
           eventKind: this.draftKind,
           venue: this.draftVenue.trim(),
@@ -189,7 +189,7 @@ export class SmEventEditModal extends LitElement {
           }),
         );
       } else {
-        const res = await this.store.client.events.createEvent({
+        const res = await this.store.events.createEvent({
           name: this.draftName.trim(),
           eventKind: this.draftKind,
           venue: this.draftVenue.trim(),

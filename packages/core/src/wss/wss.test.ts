@@ -3,11 +3,11 @@
 
 import { describe, expect, it } from 'vitest';
 import type { ItemModel } from '../types/catalog.js';
-import { emptyModelSpecs, emptyVersionedList } from '../types/specs.js';
+import { emptyModelSpecs, emptyVersionedList } from '../specs/types.js';
 import { buildWssProjectFromEvent } from './wss-project-export.js';
 import { parseWssProjectSpeakers } from './wss-project-import.js';
-import { buildAcousticProfileSummary, parseWssSpeakerJson } from './wss-speaker-parser.js';
-import type { WssBalloonSymmetry, WssSpeakerJson } from './wss-types.js';
+import { buildAcousticProfileSummary, parseWssSpeakerJson } from 'stagebus/contracts/wss';
+import type { WssBalloonSymmetry, WssSpeakerJson } from 'stagebus/contracts/wss';
 
 function makeTestSpeaker(id: string, symmetry: WssBalloonSymmetry): WssSpeakerJson {
   const frequenciesHz = [250, 1000, 4000];

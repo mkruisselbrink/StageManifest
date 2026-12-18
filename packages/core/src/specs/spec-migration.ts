@@ -8,7 +8,7 @@
  * `specs.custom["legacy_<key>"]`.
  */
 
-import { JSON_SCHEMA_VERSION, type ModelSpecs, type SpecCustomValue } from '../types/specs.js';
+import { JSON_SCHEMA_VERSION, type ModelSpecs, type SpecCustomValue } from './types.js';
 import { AUDIO_BIT_DEPTHS, normalizeBatteryType } from './schema-registry.js';
 
 /** Result of running `migrateLegacyModelSpecs` on a raw or stored specs payload. */

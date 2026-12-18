@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { LoginRateLimiter } from '../auth/security.js';
 import { loadServerConfig } from '../config.js';
-import { dispatch, useTestServer } from '../test-fixtures.js';
+import { dispatch, useTestServer } from '../../tests/test-fixtures.js';
 import { HttpError } from './errors.js';
 import { parseBody, parseQuery } from './validation.js';
 

@@ -7,7 +7,7 @@
  */
 
 import type { AssetUnit, ItemModel } from '../types/catalog.js';
-import { JSON_SCHEMA_VERSION, type ModelSpecs, type SpecCustomValue } from '../types/specs.js';
+import { JSON_SCHEMA_VERSION, type ModelSpecs, type SpecCustomValue } from './types.js';
 
 /**
  * Returns the effective `ModelSpecs` for `unit` by merging `model.specs` with `unit.specOverrides`.

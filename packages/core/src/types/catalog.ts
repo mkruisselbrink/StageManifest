@@ -12,7 +12,12 @@ import type {
   ModelPort,
   ModelRequirement,
 } from './requirements.js';
-import type { ModelSpecs, SpecSchemaKey, UnitSpecOverrides, VersionedList } from './specs.js';
+import type {
+  ModelSpecs,
+  SpecSchemaKey,
+  UnitSpecOverrides,
+  VersionedList,
+} from '../specs/types.js';
 
 /** Inventory tracking mode for an `ItemModel`. */
 export type TrackingMode = 'serialized' | 'bulk' | 'consumable';

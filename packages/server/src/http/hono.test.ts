@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { hashPassword } from '../auth/password.js';
 import { loadServerConfig } from '../config.js';
 import { createAppServer, type AppServerHandle } from '../server.js';
-import { cookieFromSetCookie, dispatch } from '../test-fixtures.js';
+import { cookieFromSetCookie, dispatch } from '../../tests/test-fixtures.js';
 
 const tempDirs: string[] = [];
 const handles: AppServerHandle[] = [];

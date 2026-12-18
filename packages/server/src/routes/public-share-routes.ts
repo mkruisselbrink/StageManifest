@@ -24,8 +24,8 @@ import {
 } from '../db/schema.js';
 import { HttpError } from '../http/errors.js';
 import type { AppHono } from '../http/app-env.js';
-import { loadEventPatchSheet } from './event-patch-loader.js';
-import { loadEventStagePlotsWithVerification } from './event-stage-plot-loader.js';
+import { loadEventPatchSheet } from '../services/event-patch-loader.js';
+import { loadEventStagePlotsWithVerification } from '../services/event-stage-plot-loader.js';
 
 const BOT_UA_RE =
   /slackbot|facebookexternalhit|twitterbot|discordbot|whatsapp|linkedinbot|telegrambot|googlebot|bingbot|applebot|preview/i;

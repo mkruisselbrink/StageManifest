@@ -12,7 +12,7 @@ import type {
   ModelPort,
   ModelRequirement,
 } from './requirements.js';
-import type { ModelSpecs, UnitSpecOverrides, VersionedList } from './specs.js';
+import type { ModelSpecs, UnitSpecOverrides, VersionedList } from '../specs/types.js';
 
 /** Lifecycle status of an `EnrichmentProposal`. */
 export type ProposalStatus = 'pending' | 'approved' | 'rejected' | 'superseded';

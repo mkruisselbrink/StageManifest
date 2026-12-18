@@ -11,11 +11,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { hashPassword } from './auth/password.js';
-import { runCli } from './cli.js';
-import { loadServerConfig } from './config.js';
-import { listAppRoutes } from './http/app-env.js';
-import { buildApiApp, createAppServer, type AppServerHandle } from './server.js';
+import { hashPassword } from '../src/auth/password.js';
+import { runCli } from '../src/cli.js';
+import { loadServerConfig } from '../src/config.js';
+import { listAppRoutes } from '../src/http/app-env.js';
+import { buildApiApp, createAppServer, type AppServerHandle } from '../src/server.js';
 import { cookieFromSetCookie, dispatch } from './test-fixtures.js';
 
 const tempDirs: string[] = [];

@@ -24,12 +24,11 @@ import type { AppStateSnapshot, EventDetailResponse } from '@stagemanifest/state
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import {
-  formatDateRange,
-  formatDateTime,
   formatEventKind,
   formatEventStatus,
   formatTrackingMode,
-} from '../../../lib/formatters.js';
+} from '../../../lib/format/status.js';
+import { formatDateRange, formatDateTime } from '../../../lib/format/datetime.js';
 import { formatLocationPath } from '../../../lib/location-tree.js';
 import { packSheetStyles } from './sm-event-pack-sheet.css.js';
 

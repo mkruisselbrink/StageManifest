@@ -106,7 +106,7 @@ export class SmModelOverviewTab extends LitElement {
     if (!this.model || !this.draftName.trim()) return;
     this.saving = true;
     try {
-      await this.store.client.catalog.updateModel(this.model.id, {
+      await this.store.catalog.updateModel(this.model.id, {
         name: this.draftName.trim(),
         modelNumber: this.draftModelNumber.trim() || null,
         manufacturerId: this.draftManufacturerId || null,
@@ -203,7 +203,7 @@ export class SmModelOverviewTab extends LitElement {
             }}
             @sm-create=${async (e: CustomEvent<{ name: string }>) => {
               try {
-                const res = await this.store.client.taxonomy.createManufacturer({
+                const res = await this.store.taxonomy.createManufacturer({
                   name: e.detail.name,
                 });
                 await this.store.refresh('manufacturers');

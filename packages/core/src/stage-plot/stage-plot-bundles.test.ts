@@ -14,7 +14,7 @@ import {
   offsetParallelPolylineFt,
 } from './geometry.js';
 import { createEmptyStagePlot, resolveEffectiveStagePlot } from './inheritance.js';
-import { renderStagePlotSvg } from './svg-export.js';
+import { renderStagePlotSvg } from './render/svg-export.js';
 import type { EventStagePlot, StageCableRun, StagePlotNode } from './types.js';
 import { verifyEventStagePlots } from './verifier.js';
 

@@ -16,7 +16,7 @@ import {
   type SpeakerRole,
   type VersionedList,
   type WirelessType,
-} from '../types/specs.js';
+} from './types.js';
 import {
   AUDIO_BIT_DEPTHS,
   HEADPHONE_BACK_TYPES,

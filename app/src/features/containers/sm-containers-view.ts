@@ -20,7 +20,8 @@ import {
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement, nothing, type TemplateResult } from 'lit';
-import { formatMountKind, formatUnitStatus, unitStatusBadgeClass } from '../../lib/formatters.js';
+import { formatUnitStatus, unitStatusBadgeClass } from '../../lib/format/status.js';
+import { formatMountKind } from '../../lib/format/location.js';
 import { formatLocationPath } from '../../lib/location-tree.js';
 import { navigateTo } from '../../routing/router.js';
 import { containersViewStyles } from './sm-containers-view.css.js';
@@ -121,7 +122,7 @@ export class SmContainersView extends LitElement {
     if (!this.addGearTarget || !this.addGearUnitId) return;
     this.savingMove = true;
     try {
-      await this.store.client.units.updateUnit(this.addGearUnitId, {
+      await this.store.units.updateUnit(this.addGearUnitId, {
         parentUnitId: this.addGearTarget.id,
         mountKind: this.addGearMountKind,
         homeLocationId: null,
@@ -142,7 +143,7 @@ export class SmContainersView extends LitElement {
     if (!this.movingUnit) return;
     this.savingMove = true;
     try {
-      await this.store.client.units.updateUnit(this.movingUnit.id, {
+      await this.store.units.updateUnit(this.movingUnit.id, {
         parentUnitId: this.moveParentId || null,
         mountKind: this.moveParentId ? this.moveMountKind : null,
         homeLocationId: this.moveParentId ? null : this.moveLocationId || null,

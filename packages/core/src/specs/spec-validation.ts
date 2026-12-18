@@ -8,7 +8,7 @@
  */
 
 import type { ModelPort } from '../types/requirements.js';
-import type { ModelSpecs, SpecSchemaKey } from '../types/specs.js';
+import type { ModelSpecs, SpecSchemaKey } from './types.js';
 import {
   CATEGORY_SPEC_SCHEMAS,
   DEFAULT_STAND_TYPES,

@@ -18,7 +18,8 @@ import type {
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
-import { formatDateTime, formatMountKind } from '../../lib/formatters.js';
+import { formatMountKind } from '../../lib/format/location.js';
+import { formatDateTime } from '../../lib/format/datetime.js';
 import { navigateTo } from '../../routing/router.js';
 import '../../shared/sm-issue-resolve-modal.js';
 import { emitToast } from '../../lib/toast.js';
@@ -113,7 +114,7 @@ export class SmUnitSidebar extends LitElement {
         entityId: targetUnitId,
         limit: '25',
       }).toString();
-      const res = await this.store.client.units.listActivity(qs);
+      const res = await this.store.units.listActivity(qs);
       if (seq !== this.activitySeq || targetUnitId !== this.unitId) return;
       this.activity = res.activity;
       this.activityLoaded = true;
@@ -130,7 +131,7 @@ export class SmUnitSidebar extends LitElement {
     if (!this.issueTitle.trim() || !this.unitId) return;
     this.submittingIssue = true;
     try {
-      await this.store.client.units.createIssue({
+      await this.store.units.createIssue({
         unitId: this.unitId,
         title: this.issueTitle.trim(),
         severity: this.issueSeverity,
@@ -164,7 +165,7 @@ export class SmUnitSidebar extends LitElement {
   ): Promise<void> {
     this.uploading = true;
     try {
-      await this.store.client.units.uploadAttachment(
+      await this.store.units.uploadAttachment(
         'unit',
         this.unitId,
         e.detail.kind,
@@ -321,7 +322,7 @@ export class SmUnitSidebar extends LitElement {
             ) => void this.handleUpload(e)}
             @sm-delete=${async (e: CustomEvent<{ attachmentId: string }>) => {
               try {
-                await this.store.client.units.deleteAttachment(e.detail.attachmentId);
+                await this.store.units.deleteAttachment(e.detail.attachmentId);
                 this.dispatchEvent(
                   new CustomEvent('sm-unit-refresh', { bubbles: true, composed: true }),
                 );

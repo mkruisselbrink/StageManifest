@@ -4,10 +4,10 @@
 /** Unit tests for Stage Plot geometry, 3D verticality, Festival Base inheritance, AC power trees, multi-tap stringers, and SVG export. */
 
 import { describe, expect, it } from 'vitest';
-import { createGoldenWssProjectTemplate } from '../wss/golden-scene-template.js';
+import { createGoldenWssProjectTemplate } from 'stagebus/contracts/wss';
 import type { EventAct } from '../patch/types.js';
 import type { ItemModel } from '../types/catalog.js';
-import { emptyModelSpecs, emptyVersionedList } from '../types/specs.js';
+import { emptyModelSpecs, emptyVersionedList } from '../specs/types.js';
 import {
   computeCableRunLengthBreakdown,
   computeTwoPointUnderlaySize,
@@ -18,7 +18,7 @@ import {
 } from './geometry.js';
 import { createEmptyStagePlot, resolveEffectiveStagePlot } from './inheritance.js';
 import { extractModelPowerProfile } from './power-verifier.js';
-import { renderStagePlotSvg } from './svg-export.js';
+import { renderStagePlotSvg } from './render/svg-export.js';
 import type { EventStagePlot, StageCableRun, StagePlotNode, StagePowerDrop } from './types.js';
 import { verifyEventStagePlots } from './verifier.js';
 

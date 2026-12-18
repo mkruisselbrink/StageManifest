@@ -15,7 +15,7 @@ import {
 } from '@stagemanifest/core';
 import type { ThemeMode } from '@stagemanifest/state';
 import { html, type TemplateResult } from 'lit';
-import { formatUserRole } from '../../lib/formatters.js';
+import { formatUserRole } from '../../lib/format/status.js';
 
 /** Renders the Display Preferences card (Theme + Measurement Units + Signed-in summary). */
 export function renderDisplayPreferencesCard(p: {

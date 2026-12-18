@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
-import { expandPortNames, formatPortLabel } from '../types/requirements.js';
+import { expandPortNames, formatPortLabel } from './ports.js';
 import {
   CONNECTOR_SIGNAL_DEFAULTS,
   getCompatibleSignalTypesForCableEnds,

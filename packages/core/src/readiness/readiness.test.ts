@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AssetUnit, BulkStock, ItemModel } from '../types/catalog.js';
 import type { EventItem, EventUnitAssignment, StageEvent } from '../types/events.js';
-import { emptyModelSpecs, emptyVersionedList } from '../types/specs.js';
+import { emptyModelSpecs, emptyVersionedList } from '../specs/types.js';
 import { solveBipartiteAllocation, type FlowDemandNode, type FlowSupplyNode } from './max-flow.js';
 import { solveEventReadiness } from './solver.js';
 

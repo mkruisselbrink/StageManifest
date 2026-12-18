@@ -9,7 +9,7 @@
 
 import { validateWssProjectV1 } from 'stagebus/contracts/wss/validate-project';
 import type { ItemModel } from '../types/catalog.js';
-import { WSS_BUILTIN_SPEAKERS, type WssSpeakerJson } from './wss-types.js';
+import { WSS_BUILTIN_SPEAKERS, type WssSpeakerJson } from 'stagebus/contracts/wss';
 
 /** Aggregated cabinet count and catalog match suggestion for one `speakerId` in a WSS project. */
 export interface WssImportedSpeakerTally {

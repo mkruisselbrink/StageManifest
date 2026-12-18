@@ -19,7 +19,7 @@ import {
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
-import { formatSpecValue } from '../../lib/formatters.js';
+import { formatSpecValue } from '../../lib/format/status.js';
 import { rememberLastLocationId, resolveInheritedLocationId } from '../../lib/location-tree.js';
 import '@stagemanifest/ui/define/sm-unit-picker';
 import '@stagemanifest/ui/define/sm-location-picker';
@@ -117,7 +117,7 @@ export class SmUnitEditForm extends LitElement {
     e.preventDefault();
     this.saving = true;
     try {
-      const res = await this.store.client.units.updateUnit(this.unit.id, {
+      const res = await this.store.units.updateUnit(this.unit.id, {
         assetTag: this.draftTag.trim(),
         name: this.draftName.trim() || null,
         serial: this.draftSerial.trim() || null,

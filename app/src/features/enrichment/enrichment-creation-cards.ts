@@ -28,7 +28,7 @@ import { html, type TemplateResult } from 'lit';
 import '@stagemanifest/ui/define/sm-category-picker';
 import '@stagemanifest/ui/define/sm-location-picker';
 import '@stagemanifest/ui/define/sm-manufacturer-picker';
-import { formatAttachmentKind, formatTrackingMode } from '../../lib/formatters.js';
+import { formatAttachmentKind, formatTrackingMode } from '../../lib/format/status.js';
 import { formatByteSize } from './enrichment-formatters.js';
 import {
   renderModelCreationDetails,

@@ -16,7 +16,7 @@ import {
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
-import { formatTrackingMode } from '../../lib/formatters.js';
+import { formatTrackingMode } from '../../lib/format/status.js';
 import {
   renderExternalUrl,
   renderTaxonomyFilterBar,
@@ -102,25 +102,25 @@ export class SmTaxonomyView extends LitElement {
     if (!name) return;
     try {
       if (this.tab === 'categories') {
-        await this.store.client.taxonomy.createCategory({
+        await this.store.taxonomy.createCategory({
           name,
           specSchemaKey: this.draftSchemaKey || null,
           defaultTrackingMode: this.draftTracking,
         });
       } else if (this.tab === 'manufacturers') {
-        await this.store.client.taxonomy.createManufacturer({
+        await this.store.taxonomy.createManufacturer({
           name,
           url: this.draftUrl.trim() || null,
           notes: this.draftNotes.trim(),
         });
       } else if (this.tab === 'suppliers') {
-        await this.store.client.taxonomy.createSupplier({
+        await this.store.taxonomy.createSupplier({
           name,
           url: this.draftUrl.trim() || null,
           notes: this.draftNotes.trim(),
         });
       } else {
-        await this.store.client.taxonomy.createLocation({
+        await this.store.taxonomy.createLocation({
           name,
           parentLocationId: this.draftParentLocationId || null,
           notes: this.draftNotes.trim(),
@@ -136,12 +136,11 @@ export class SmTaxonomyView extends LitElement {
 
   private async handleDelete(id: string): Promise<void> {
     try {
-      const c = this.store.client;
-      if (this.tab === 'categories') await c.taxonomy.deleteCategory(id);
-      else if (this.tab === 'manufacturers') await c.taxonomy.deleteManufacturer(id);
-      else if (this.tab === 'suppliers') await c.taxonomy.deleteSupplier(id);
-      else await c.taxonomy.deleteLocation(id);
-      await this.store.refresh('categories', 'manufacturers', 'suppliers', 'locations');
+      const tax = this.store.taxonomy;
+      if (this.tab === 'categories') await tax.deleteCategory(id);
+      else if (this.tab === 'manufacturers') await tax.deleteManufacturer(id);
+      else if (this.tab === 'suppliers') await tax.deleteSupplier(id);
+      else await tax.deleteLocation(id);
       emitToast(this, 'Deleted entry', 'info');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Delete failed (in use)', 'error');

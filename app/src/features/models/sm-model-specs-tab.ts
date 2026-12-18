@@ -26,7 +26,7 @@ import {
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
-import { formatSpecValue } from '../../lib/formatters.js';
+import { formatSpecValue } from '../../lib/format/status.js';
 import './sm-model-ports-panel.js';
 import { renderModelAcRatingsCard } from './sm-model-readonly-overview.js';
 import './sm-model-readiness-panel.js';
@@ -109,7 +109,7 @@ export class SmModelSpecsTab extends LitElement {
         schemaVersion: JSON_SCHEMA_VERSION,
         custom: this.draftCustom,
       };
-      await this.store.client.catalog.updateModel(this.model.id, {
+      await this.store.catalog.updateModel(this.model.id, {
         specs,
         ports: { schemaVersion: JSON_SCHEMA_VERSION, items: this.draftPorts },
         requirements: { schemaVersion: JSON_SCHEMA_VERSION, items: this.draftReqs },

@@ -15,7 +15,7 @@ import {
   type UnitSystem,
 } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
-import { formatAttachmentKind } from '../../lib/formatters.js';
+import { formatAttachmentKind } from '../../lib/format/status.js';
 import { navigateTo } from '../../routing/router.js';
 import {
   formatByteSize,

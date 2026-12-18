@@ -34,7 +34,10 @@ import type { AppHono } from '../http/app-env.js';
 import { ApproveProposalSchema, CreateUnitProposalSchema } from '../http/schemas-catalog.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import { validateAttachmentPayloadForKind } from '../storage/attachment-reclassify.js';
-import { assertAssetTagAvailable, assertValidProposedParent } from './settings-queries.js';
+import {
+  assertAssetTagAvailable,
+  assertValidProposedParent,
+} from '../services/settings-queries.js';
 import {
   buildAttachmentResponseHeaders,
   cleanupUnreferencedBlobs,
@@ -45,7 +48,7 @@ import {
   normalizeProposedSpecOverrides,
   resolveOrCreateSupplierOnApprove,
   resolveProposedSupplierOnSubmit,
-} from './unit-enrichment-queries.js';
+} from '../services/unit-enrichment-queries.js';
 
 const ALLOWED_KINDS = new Set<StagedUnitProposalAttachmentKind>([
   'manual_pdf',

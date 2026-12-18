@@ -33,7 +33,10 @@ import { recordActivity, requireAuth, requireAuthMiddleware } from '../http/auth
 import { normalizeEnrichmentProposal } from '../http/mappers.js';
 import { HttpError } from '../http/errors.js';
 import type { AppHono } from '../http/app-env.js';
-import { assertAssetTagAvailable, assertValidProposedParent } from './settings-queries.js';
+import {
+  assertAssetTagAvailable,
+  assertValidProposedParent,
+} from '../services/settings-queries.js';
 import {
   BatchEnrichmentProposalsSchema,
   BatchReviewEnrichmentSchema,
@@ -52,7 +55,7 @@ import {
   normalizeProposedSpecOverrides,
   resolveOrCreateSupplierOnApprove,
   resolveProposedSupplierOnSubmit,
-} from './unit-enrichment-queries.js';
+} from '../services/unit-enrichment-queries.js';
 
 function normSpecs(raw: unknown): ModelSpecs {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {

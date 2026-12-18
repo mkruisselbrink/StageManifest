@@ -15,7 +15,7 @@ import {
 } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
-import { formatItemSource } from '../../../lib/formatters.js';
+import { formatItemSource } from '../../../lib/format/status.js';
 import { navigateTo } from '../../../routing/router.js';
 import {
   collectContainerDescendants,
@@ -73,7 +73,7 @@ export class SmEventGearList extends LitElement {
   private async handleAddItem(): Promise<void> {
     if (!this.pickModelId) return;
     try {
-      await this.store.client.events.addEventItem(this.detail.event.id, {
+      await this.store.events.addEventItem(this.detail.event.id, {
         modelId: this.pickModelId,
         quantity: this.pickQty,
       });
@@ -90,10 +90,7 @@ export class SmEventGearList extends LitElement {
     if (!this.pickKitId) return;
     const kitName = this.state.kits.find((k) => k.id === this.pickKitId)?.name ?? 'kit';
     try {
-      const res = await this.store.client.events.applyKitToEvent(
-        this.detail.event.id,
-        this.pickKitId,
-      );
+      const res = await this.store.events.applyKitToEvent(this.detail.event.id, this.pickKitId);
       this.pickKitId = '';
       this.emitRefresh();
       emitToast(
@@ -108,7 +105,7 @@ export class SmEventGearList extends LitElement {
 
   private async updateQty(itemId: string, quantity: number): Promise<void> {
     try {
-      await this.store.client.events.updateEventItem(this.detail.event.id, itemId, { quantity });
+      await this.store.events.updateEventItem(this.detail.event.id, itemId, { quantity });
       this.emitRefresh();
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Failed to update quantity', 'error');
@@ -117,7 +114,7 @@ export class SmEventGearList extends LitElement {
 
   private async saveNote(itemId: string): Promise<void> {
     try {
-      await this.store.client.events.updateEventItem(this.detail.event.id, itemId, {
+      await this.store.events.updateEventItem(this.detail.event.id, itemId, {
         notes: this.draftNote.trim(),
       });
       this.editingNoteItemId = null;
@@ -134,7 +131,7 @@ export class SmEventGearList extends LitElement {
   ): Promise<void> {
     if (!unitId) return;
     try {
-      await this.store.client.events.addEventAssignment(this.detail.event.id, {
+      await this.store.events.addEventAssignment(this.detail.event.id, {
         unitId,
         eventItemId: itemId,
         bindingMode: 'pinned',
@@ -169,7 +166,7 @@ export class SmEventGearList extends LitElement {
 
   private async unpinAssignment(assignmentId: string): Promise<void> {
     try {
-      await this.store.client.events.deleteEventAssignment(this.detail.event.id, assignmentId);
+      await this.store.events.deleteEventAssignment(this.detail.event.id, assignmentId);
       this.emitRefresh();
       emitToast(this, 'Unpinned unit', 'info');
     } catch (err) {
@@ -184,10 +181,10 @@ export class SmEventGearList extends LitElement {
   ): Promise<void> {
     try {
       if (existingOvId) {
-        await this.store.client.events.deleteContainerOverride(this.detail.event.id, existingOvId);
+        await this.store.events.deleteContainerOverride(this.detail.event.id, existingOvId);
         emitToast(this, `Included ${assetTag} in pack list`, 'info');
       } else {
-        await this.store.client.events.setContainerOverride(this.detail.event.id, {
+        await this.store.events.setContainerOverride(this.detail.event.id, {
           targetUnitId: unitId,
           action: 'exclude',
           reason: 'Excluded for this event',
@@ -207,10 +204,10 @@ export class SmEventGearList extends LitElement {
   ): Promise<void> {
     try {
       if (existingOvId) {
-        await this.store.client.events.deleteContainerOverride(this.detail.event.id, existingOvId);
+        await this.store.events.deleteContainerOverride(this.detail.event.id, existingOvId);
         emitToast(this, `Included ${label} in pack list`, 'info');
       } else {
-        await this.store.client.events.setContainerOverride(this.detail.event.id, {
+        await this.store.events.setContainerOverride(this.detail.event.id, {
           targetBulkStockId: bulkId,
           action: 'exclude',
           reason: 'Excluded for this event',

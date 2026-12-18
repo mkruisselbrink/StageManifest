@@ -10,7 +10,7 @@ import type { IssueSeverity, UnitIssue } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement } from 'lit';
-import { formatShortDate } from '../../lib/formatters.js';
+import { formatShortDate } from '../../lib/format/datetime.js';
 import { navigateTo } from '../../routing/router.js';
 import '../../shared/sm-issue-resolve-modal.js';
 import { emitToast } from '../../lib/toast.js';
@@ -108,7 +108,7 @@ export class SmIssuesView extends LitElement {
   private async loadAffectedEvents(): Promise<void> {
     if (this.state?.offlineMode) return;
     try {
-      const res = await this.store.client.units.listIssues();
+      const res = await this.store.units.listIssues();
       this.affectedEventsByUnitId = res.affectedEventsByUnitId ?? {};
     } catch {
       this.affectedEventsByUnitId = {};
@@ -119,7 +119,7 @@ export class SmIssuesView extends LitElement {
     e.preventDefault();
     if (!this.draftUnitId || !this.draftTitle.trim()) return;
     try {
-      await this.store.client.units.createIssue({
+      await this.store.units.createIssue({
         unitId: this.draftUnitId,
         title: this.draftTitle.trim(),
         severity: this.draftSeverity,
@@ -351,7 +351,7 @@ export class SmIssuesView extends LitElement {
                               class="btn btn-sm"
                               @click=${async () => {
                                 try {
-                                  await this.store.client.units.updateIssue(iss.id, {
+                                  await this.store.units.updateIssue(iss.id, {
                                     status: 'open',
                                   });
                                   await this.store.refresh('issues', 'units');

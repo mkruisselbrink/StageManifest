@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { slugify } from '../slug.js';
 import type { AssetUnit, ItemModel } from '../types/catalog.js';
-import { emptyModelSpecs, emptyVersionedList } from '../types/specs.js';
+import { emptyModelSpecs, emptyVersionedList } from './types.js';
 import { getEffectiveUnitSpecs } from './effective-specs.js';
 import { filterCatalogModels, matchesModelSpecFacets } from './facet-filter.js';
 import {

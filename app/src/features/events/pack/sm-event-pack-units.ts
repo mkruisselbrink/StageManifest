@@ -17,7 +17,7 @@ import {
   formatBindingMode,
   formatUnitStatus,
   unitStatusBadgeClass,
-} from '../../../lib/formatters.js';
+} from '../../../lib/format/status.js';
 import { navigateTo } from '../../../routing/router.js';
 import '@stagemanifest/ui/define/sm-unit-picker';
 

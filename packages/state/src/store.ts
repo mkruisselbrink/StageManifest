@@ -12,27 +12,39 @@ import {
   DEFAULT_SIGNAL_TYPES,
   DEFAULT_STAND_TYPES,
   DEFAULT_WIRELESS_FAMILIES,
-  type AssetUnit,
-  type AutoTagFormat,
-  type BulkStock,
-  type Category,
-  type ConnectorTypeRecord,
-  type ItemModel,
-  type Kit,
-  type KitItem,
-  type Location,
-  type Manufacturer,
-  type SignalTypeRecord,
-  type StageEvent,
-  type StandTypeRecord,
-  type Supplier,
-  type UnitIssue,
-  type UnitSystem,
-  type UserSummary,
-  type WirelessFamilyRecord,
+} from '@stagemanifest/core';
+import type {
+  AssetUnit,
+  AutoTagFormat,
+  BulkStock,
+  Category,
+  ConnectorTypeRecord,
+  ItemModel,
+  Kit,
+  KitItem,
+  Location,
+  Manufacturer,
+  SignalTypeRecord,
+  StageEvent,
+  StandTypeRecord,
+  Supplier,
+  UnitIssue,
+  UnitSystem,
+  UserSummary,
+  WirelessFamilyRecord,
 } from '@stagemanifest/core';
 import { ApiError, StageManifestClient, type OfflineEventBundle } from './http-client.js';
 import { OfflineMirrorStore } from './offline-store.js';
+import { StoreAuthActions } from './store/auth.js';
+import { StoreCatalogActions } from './store/catalog.js';
+import type { StoreDomainContext } from './store/context.js';
+import { StoreEnrichmentActions } from './store/enrichment.js';
+import { StoreEventsActions } from './store/events.js';
+import { StorePatchActions } from './store/patch.js';
+import { StoreSharesActions } from './store/shares.js';
+import { createInitialAppState, toOfflineCatalogSnapshot } from './store/snapshot.js';
+import { StoreTaxonomyActions } from './store/taxonomy.js';
+import { StoreUnitsActions } from './store/units.js';
 
 /** Theme preference stored in browser localStorage. */
 export type ThemeMode = 'system' | 'light' | 'dark';
@@ -114,8 +126,16 @@ export type StoreListener = (state: AppStateSnapshot) => void;
 
 /** Reactive, zero-DOM state store for StageManifest web and test consumers. */
 export class AppStateStore {
-  public readonly client: StageManifestClient;
+  private readonly client: StageManifestClient;
   public readonly offline: OfflineMirrorStore;
+  public readonly auth: StoreAuthActions;
+  public readonly taxonomy: StoreTaxonomyActions;
+  public readonly catalog: StoreCatalogActions;
+  public readonly units: StoreUnitsActions;
+  public readonly events: StoreEventsActions;
+  public readonly patch: StorePatchActions;
+  public readonly enrichment: StoreEnrichmentActions;
+  public readonly shares: StoreSharesActions;
   private readonly listeners = new Set<StoreListener>();
   private state: AppStateSnapshot;
   private pinnedRefreshTimer: ReturnType<typeof setTimeout> | null = null;
@@ -133,38 +153,29 @@ export class AppStateStore {
       fetchImpl: options.fetchImpl,
       onUnauthorized: () => this.handleUnauthorized(),
     });
-    this.state = {
-      authLoading: true,
-      authenticated: false,
-      hasUsers: true,
-      user: null,
-      instanceCurrency: 'USD',
-      instanceTimezone: 'UTC',
-      companyName: null,
-      autoTagFormat: DEFAULT_AUTO_TAG_FORMAT,
-      offlineMode: false,
-      pinnedEventIds: [],
-      categories: [],
-      manufacturers: [],
-      suppliers: [],
-      locations: [],
-      signalTypes: DEFAULT_SIGNAL_TYPES,
-      connectorTypes: DEFAULT_CONNECTOR_TYPES,
-      standTypes: DEFAULT_STAND_TYPES,
-      wirelessFamilies: DEFAULT_WIRELESS_FAMILIES,
-      models: [],
-      allModels: [],
-      units: [],
-      bulkStock: [],
-      kits: [],
-      kitItems: [],
-      issues: [],
-      events: [],
-      pendingEnrichmentCount: 0,
-      unitSystem: 'imperial',
-      theme: 'system',
-      lastSyncedAt: null,
+    const ctx: StoreDomainContext = {
+      client: this.client,
+      refresh: (...slices) => this.refresh(...slices),
     };
+    this.auth = new StoreAuthActions(ctx);
+    this.taxonomy = new StoreTaxonomyActions(ctx);
+    this.catalog = new StoreCatalogActions(ctx);
+    this.units = new StoreUnitsActions(ctx);
+    this.events = new StoreEventsActions(ctx);
+    this.patch = new StorePatchActions(ctx);
+    this.enrichment = new StoreEnrichmentActions(ctx);
+    this.shares = new StoreSharesActions(ctx);
+    this.state = createInitialAppState();
+  }
+
+  /** Builds a relative or absolute URL for an attachment file download. */
+  public attachmentFileUrl(attachmentId: string): string {
+    return this.client.attachmentFileUrl(attachmentId);
+  }
+
+  /** Builds a relative or absolute URL for an admin-only staged enrichment attachment preview. */
+  public stagedAttachmentFileUrl(attachmentId: string): string {
+    return this.client.stagedAttachmentFileUrl(attachmentId);
   }
 
   /** Returns the current immutable state snapshot. */
@@ -471,24 +482,7 @@ export class AppStateStore {
     this.setState(patch as Partial<AppStateSnapshot>);
 
     const next = this.state;
-    await this.offline.saveCatalogSnapshot({
-      syncedAt,
-      instanceTimezone: next.instanceTimezone,
-      categories: next.categories,
-      manufacturers: next.manufacturers,
-      suppliers: next.suppliers,
-      signalTypes: next.signalTypes,
-      connectorTypes: next.connectorTypes,
-      standTypes: next.standTypes,
-      wirelessFamilies: next.wirelessFamilies,
-      models: next.allModels,
-      units: next.units,
-      locations: next.locations,
-      bulkStock: next.bulkStock,
-      kits: next.kits,
-      kitItems: next.kitItems,
-      issues: next.issues,
-    });
+    await this.offline.saveCatalogSnapshot(toOfflineCatalogSnapshot(syncedAt, next));
 
     if (
       next.pinnedEventIds.length > 0 &&

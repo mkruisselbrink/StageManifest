@@ -6,7 +6,7 @@ import { applyApprovedEnrichment, computeEnrichmentDiff } from '../enrichment/di
 import { buildRfOverview } from '../rf/rf-overview.js';
 import type { AssetUnit, BulkStock, Category, ItemModel } from '../types/catalog.js';
 import type { EnrichmentProposal } from '../types/enrichment.js';
-import { emptyModelSpecs, emptyVersionedList } from '../types/specs.js';
+import { emptyModelSpecs, emptyVersionedList } from '../specs/types.js';
 import { computeInventoryValuation } from '../valuation/valuation.js';
 
 function makeModel(id: string, name: string, partial: Partial<ItemModel> = {}): ItemModel {

@@ -91,7 +91,7 @@ export class SmIssueResolveModal extends LitElement {
     const requestedRestore = this.canOfferRestore && this.markUnitAvailable;
     this.saving = true;
     try {
-      await this.store.client.units.updateIssue(this.issue.id, {
+      await this.store.units.updateIssue(this.issue.id, {
         status: 'resolved',
         resolutionNotes: this.resolutionNotes.trim(),
         markUnitAvailable: requestedRestore,

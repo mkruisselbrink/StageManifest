@@ -16,7 +16,7 @@ import {
 } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { css, html, LitElement, type TemplateResult } from 'lit';
-import { formatTrackingMode } from '../../lib/formatters.js';
+import { formatTrackingMode } from '../../lib/format/status.js';
 import { handleSpaLinkClick, navigateTo } from '../../routing/router.js';
 import '@stagemanifest/ui/define/sm-model-picker';
 import '@stagemanifest/ui/define/sm-modal';
@@ -160,7 +160,7 @@ export class SmModelMergeModal extends LitElement {
     const seq = ++this.reqSeq;
     this.loadingPreview = true;
     try {
-      const res = await this.store.client.catalog.previewModelMerge(this.sourceModel.id, targetId);
+      const res = await this.store.catalog.previewModelMerge(this.sourceModel.id, targetId);
       if (seq !== this.reqSeq) return;
       this.preview = res.preview;
     } catch (err) {
@@ -175,7 +175,7 @@ export class SmModelMergeModal extends LitElement {
     if (!this.sourceModel || !this.targetModelId || !this.preview) return;
     this.busy = true;
     try {
-      const res = await this.store.client.catalog.mergeModel(this.sourceModel.id, {
+      const res = await this.store.catalog.mergeModel(this.sourceModel.id, {
         targetModelId: this.targetModelId,
         fillBlankSpecs: this.fillBlankSpecs,
       });

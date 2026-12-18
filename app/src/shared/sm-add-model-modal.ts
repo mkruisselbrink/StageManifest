@@ -146,8 +146,8 @@ export class SmAddModelModal extends LitElement {
     try {
       const created =
         kind === 'manufacturer'
-          ? (await this.store.client.taxonomy.createManufacturer({ name })).manufacturer
-          : (await this.store.client.taxonomy.createLocation({ name })).location;
+          ? (await this.store.taxonomy.createManufacturer({ name })).manufacturer
+          : (await this.store.taxonomy.createLocation({ name })).location;
       await this.store.refresh('models', 'categories', 'manufacturers');
       if (kind === 'manufacturer') this.draftManufacturerId = created.id;
       else this.initialLocationId = created.id;
@@ -223,7 +223,7 @@ export class SmAddModelModal extends LitElement {
         isCable && this.draftInterconnect
           ? { schemaVersion: JSON_SCHEMA_VERSION, custom: {}, interconnect: this.draftInterconnect }
           : undefined;
-      const { model } = await this.store.client.catalog.createModel({
+      const { model } = await this.store.catalog.createModel({
         name: effectiveName,
         modelNumber: this.draftModelNumber.trim() || null,
         manufacturerId: this.draftManufacturerId || null,
@@ -246,14 +246,14 @@ export class SmAddModelModal extends LitElement {
         }
         if (this.draftTrackingMode === 'serialized') {
           for (let i = 0; i < qty; i += 1) {
-            await this.store.client.units.createUnit({
+            await this.store.units.createUnit({
               modelId: model.id,
               serial: qty === 1 && this.initialSerial.trim() ? this.initialSerial.trim() : null,
               homeLocationId: this.initialLocationId || null,
             });
           }
         } else {
-          await this.store.client.units.upsertBulkStock({
+          await this.store.units.upsertBulkStock({
             modelId: model.id,
             locationId:
               this.initialHolderMode === 'location' ? this.initialLocationId || null : null,

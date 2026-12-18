@@ -6,7 +6,7 @@
  * shared between `Stands` catalog models, Event Patch Lists, and Stage Plots.
  */
 
-import type { StandType } from '../types/specs.js';
+import type { StandType } from './types.js';
 
 /** Canonical stand & mount vocabulary shared between `Stands` catalog models and Event Patch Lists. */
 export const STAND_TYPES: readonly StandType[] = [

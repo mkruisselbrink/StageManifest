@@ -41,3 +41,11 @@ export {
   type StoreListener,
   type ThemeMode,
 } from './store.js';
+export { StoreAuthActions } from './store/auth.js';
+export { StoreCatalogActions } from './store/catalog.js';
+export { StoreEnrichmentActions } from './store/enrichment.js';
+export { StoreEventsActions } from './store/events.js';
+export { StorePatchActions } from './store/patch.js';
+export { StoreSharesActions } from './store/shares.js';
+export { StoreTaxonomyActions } from './store/taxonomy.js';
+export { StoreUnitsActions } from './store/units.js';

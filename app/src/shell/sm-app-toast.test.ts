@@ -53,10 +53,8 @@ function createMockSnapshot(): AppStateSnapshot {
 
 function createMockStore(snapshot: AppStateSnapshot): AppStateStore {
   return {
-    client: {
-      units: {
-        listActivity: vi.fn().mockResolvedValue({ activity: [] }),
-      },
+    units: {
+      listActivity: vi.fn().mockResolvedValue({ activity: [] }),
     },
     getSnapshot: () => snapshot,
     subscribe: () => () => {},

@@ -91,7 +91,7 @@ export class SmTaxonomyStands extends LitElement {
     if (!label) return;
     this.busy = true;
     try {
-      await this.store.client.taxonomy.createStandType({
+      await this.store.taxonomy.createStandType({
         ...(this.draftId.trim() ? { id: this.draftId.trim() } : {}),
         label,
         defaultElevationFt: Math.max(0, Number(this.draftElevFt) || 0),
@@ -126,7 +126,7 @@ export class SmTaxonomyStands extends LitElement {
     if (!this.editing || !this.editLabel.trim()) return;
     this.busy = true;
     try {
-      await this.store.client.taxonomy.updateStandType(this.editing.id, {
+      await this.store.taxonomy.updateStandType(this.editing.id, {
         label: this.editLabel.trim(),
         defaultElevationFt: Math.max(0, Number(this.editElevFt) || 0),
         showInMicPatch: this.editShowInMic,
@@ -149,7 +149,7 @@ export class SmTaxonomyStands extends LitElement {
     this.confirmDelete = null;
     this.busy = true;
     try {
-      await this.store.client.taxonomy.deleteStandType(target.id);
+      await this.store.taxonomy.deleteStandType(target.id);
       await this.store.refresh('standTypes');
       emitToast(this, `Deleted stand type "${target.label}"`, 'info');
     } catch (err) {

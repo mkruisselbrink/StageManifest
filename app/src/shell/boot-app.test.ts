@@ -133,7 +133,7 @@ describe('bootAppShell & <sm-app> resilience', () => {
     try {
       const app = document.createElement('sm-app') as SmApp;
       app.store = {
-        client: { units: { listActivity: vi.fn().mockResolvedValue({ activity: [] }) } },
+        units: { listActivity: vi.fn().mockResolvedValue({ activity: [] }) },
         getSnapshot: () => createMockSnapshot(),
         subscribe: () => () => {},
         setTheme: vi.fn(),
@@ -168,7 +168,7 @@ describe('bootAppShell & <sm-app> resilience', () => {
   it('lazy-loads stagebus/define/sbus-help-modal on Help button click', async () => {
     const app = document.createElement('sm-app') as SmApp;
     app.store = {
-      client: { units: { listActivity: vi.fn().mockResolvedValue({ activity: [] }) } },
+      units: { listActivity: vi.fn().mockResolvedValue({ activity: [] }) },
       getSnapshot: () => createMockSnapshot(),
       subscribe: () => () => {},
       setTheme: vi.fn(),
@@ -178,9 +178,10 @@ describe('bootAppShell & <sm-app> resilience', () => {
     document.body.append(app);
     await app.updateComplete;
 
-    const helpBtn = app.renderRoot.querySelector<HTMLButtonElement>('[data-testid="btn-help"]')!;
+    const nav = app.renderRoot.querySelector('sm-app-nav');
+    const helpBtn = nav?.shadowRoot?.querySelector<HTMLButtonElement>('[data-testid="btn-help"]');
     expect(helpBtn).toBeTruthy();
-    helpBtn.click();
+    helpBtn!.click();
     await app.updateComplete;
 
     await vi.waitFor(() => {

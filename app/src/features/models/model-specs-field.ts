@@ -15,7 +15,7 @@ import type {
 } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
-import { formatSpecValue } from '../../lib/formatters.js';
+import { formatSpecValue } from '../../lib/format/status.js';
 
 /** Renders one typed spec input control inside `<sm-model-specs-tab>`. */
 export function renderSpecFieldControl(p: {

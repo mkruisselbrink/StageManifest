@@ -11,13 +11,13 @@ import path from 'node:path';
 import encodePng, { init as initPngEncode } from '@jsquash/png/encode.js';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
-import { gcOrphanBlobs } from './storage/attachments.js';
+import { gcOrphanBlobs } from '../src/storage/attachments.js';
 import {
   renderThumbnailWebp,
   sniffImageMime,
   trimUniformBorder,
-} from './storage/thumbnail-codec.js';
-import { isThumbnailableAttachment } from './storage/thumbnails.js';
+} from '../src/storage/thumbnail-codec.js';
+import { isThumbnailableAttachment } from '../src/storage/thumbnails.js';
 import { dispatch, useTestServer } from './test-fixtures.js';
 
 const require = createRequire(import.meta.url);
