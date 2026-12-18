@@ -358,21 +358,25 @@ export class SmEventPatchDeviceModal extends LitElement {
                               />
                             </div>
                           </div>
-                          ${matchingTailsUnits.length > 0
-                            ? html`<div class="field-group">
-                                <span class="field-label">Specific CAT Tails Unit (optional)</span>
-                                <sm-unit-picker
-                                  accessible-label="Assigned CAT Tails Unit"
-                                  .units=${matchingTailsUnits}
-                                  .models=${activeModels}
-                                  .value=${this.tailsUnitId}
-                                  placeholder="Any available unit of this model"
-                                  @sm-change=${(e: CustomEvent<{ value: string }>) => {
-                                    this.tailsUnitId = e.detail.value;
-                                  }}
-                                ></sm-unit-picker>
-                              </div>`
-                            : ''}
+                          ${
+                            matchingTailsUnits.length > 0
+                              ? html`<div class="field-group">
+                                  <span class="field-label"
+                                    >Specific CAT Tails Unit (optional)</span
+                                  >
+                                  <sm-unit-picker
+                                    accessible-label="Assigned CAT Tails Unit"
+                                    .units=${matchingTailsUnits}
+                                    .models=${activeModels}
+                                    .value=${this.tailsUnitId}
+                                    placeholder="Any available unit of this model"
+                                    @sm-change=${(e: CustomEvent<{ value: string }>) => {
+                                      this.tailsUnitId = e.detail.value;
+                                    }}
+                                  ></sm-unit-picker>
+                                </div>`
+                              : ''
+                          }
                           <div style="font-size:0.78rem;color:var(--sm-text-muted)">
                             Creates both devices wired as
                             <strong>${this.devLabel.trim() || 'CAT Box'}</strong>
@@ -386,7 +390,6 @@ export class SmEventPatchDeviceModal extends LitElement {
                 </div>`
               : ''
           }
-
           ${
             matchingUnits.length > 0
               ? html`<div class="field-group">

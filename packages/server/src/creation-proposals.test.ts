@@ -239,5 +239,72 @@ describe('AI/MCP Creation Proposals (New Models, New Units & Bulk Stock)', () =>
     expect(
       appLinkedUnit.json<{ units: Array<{ modelId: string; serial: string }> }>().units[0],
     ).toMatchObject({ modelId: existingSm58.id, serial: 'SN-SM58-99' });
+
+    // Kit proposals: propose new kit (catalog:enrich) -> approve -> propose update -> approve -> reject
+    const propNewKit = await dispatch(handle, 'POST', '/api/kit-proposals', {
+      headers: adminHeaders,
+      json: {
+        name: '4-ch CAT Snake Set',
+        description: 'Stage box + console tails',
+        items: [{ modelId: existingSm58.id, quantity: 2, notes: 'Test item' }],
+        sourceSummary: 'MCP test',
+      },
+    });
+    expect(propNewKit.status).toBe(201);
+    const newKitPropId = propNewKit.json<{ proposal: { id: string } }>().proposal.id;
+
+    const listWithKit = (
+      await dispatch(handle, 'GET', '/api/creation-proposals?status=pending', {
+        headers: adminHeaders,
+      })
+    ).json<{ kitProposals: Array<{ proposal: { id: string; name: string } }> }>();
+    expect(listWithKit.kitProposals.some((k) => k.proposal.id === newKitPropId)).toBe(true);
+
+    const approveNewKit = await dispatch(
+      handle,
+      'POST',
+      `/api/kit-proposals/${newKitPropId}/approve`,
+      { headers: adminHeaders },
+    );
+    expect(approveNewKit.status).toBe(200);
+    const createdKitId = approveNewKit.json<{ kit: { id: string; name: string } }>().kit.id;
+    expect(approveNewKit.json<{ items: Array<{ quantity: number }> }>().items[0]?.quantity).toBe(2);
+
+    const propUpdateKit = await dispatch(handle, 'POST', '/api/kit-proposals', {
+      headers: adminHeaders,
+      json: {
+        kitId: createdKitId,
+        name: '4-ch CAT Snake Set (Updated)',
+        items: [{ modelId: existingSm58.id, quantity: 4, notes: 'Updated qty' }],
+      },
+    });
+    expect(propUpdateKit.status).toBe(201);
+    const updKitPropId = propUpdateKit.json<{ proposal: { id: string } }>().proposal.id;
+
+    const approveUpdKit = await dispatch(
+      handle,
+      'POST',
+      `/api/kit-proposals/${updKitPropId}/approve`,
+      { headers: adminHeaders },
+    );
+    expect(approveUpdKit.status).toBe(200);
+    expect(approveUpdKit.json<{ kit: { name: string } }>().kit.name).toBe(
+      '4-ch CAT Snake Set (Updated)',
+    );
+    expect(approveUpdKit.json<{ items: Array<{ quantity: number }> }>().items[0]?.quantity).toBe(4);
+
+    const propRejectKit = await dispatch(handle, 'POST', '/api/kit-proposals', {
+      headers: adminHeaders,
+      json: {
+        name: 'Unwanted Kit',
+        items: [{ modelId: existingSm58.id, quantity: 1 }],
+      },
+    });
+    const rejKitPropId = propRejectKit.json<{ proposal: { id: string } }>().proposal.id;
+    const rejRes = await dispatch(handle, 'POST', `/api/kit-proposals/${rejKitPropId}/reject`, {
+      headers: adminHeaders,
+    });
+    expect(rejRes.status).toBe(200);
+    expect(rejRes.json<{ proposal: { status: string } }>().proposal.status).toBe('rejected');
   });
 });

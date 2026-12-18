@@ -46,6 +46,7 @@ import {
   resolveProposedManufacturerOnSubmit,
 } from './creation-proposals-helpers.js';
 import { registerUnitAndBulkCreationRoutes } from './creation-proposals-unit-bulk-routes.js';
+import { loadEnrichedKitProposals, registerKitProposalRoutes } from './kit-proposals-routes.js';
 
 const MODEL_ATT_KINDS = new Set<StagedProposalAttachmentKind>([
   'manual_pdf',
@@ -186,7 +187,8 @@ export function registerCreationProposalRoutes(app: AppHono): void {
       };
     });
 
-    return c.json({ modelProposals, unitProposals, bulkProposals }, 200);
+    const kitProposals = loadEnrichedKitProposals(db, statusFilter);
+    return c.json({ modelProposals, unitProposals, bulkProposals, kitProposals }, 200);
   });
 
   // Submit a single New Model creation proposal
@@ -486,4 +488,5 @@ export function registerCreationProposalRoutes(app: AppHono): void {
   });
 
   registerUnitAndBulkCreationRoutes(app);
+  registerKitProposalRoutes(app);
 }

@@ -18,6 +18,9 @@ import type {
   EnrichmentProposal,
   InventoryValuationReport,
   ItemModel,
+  Kit,
+  KitItem,
+  KitProposal,
   ModelCreationProposal,
   RfBandGroup,
   RfOverlapCluster,
@@ -192,6 +195,30 @@ export class ApiExtensionsBase extends ApiTransportBase {
       } | null;
       readonly linkedModelProposal: { readonly id: string; readonly name: string } | null;
     }[];
+    readonly kitProposals: readonly {
+      readonly proposal: KitProposal;
+      readonly existingKit: {
+        readonly id: string;
+        readonly name: string;
+        readonly description: string;
+      } | null;
+      readonly existingItems: readonly {
+        readonly modelId: string;
+        readonly modelName: string;
+        readonly quantity: number;
+        readonly pinnedUnitId: string | null;
+        readonly pinnedUnitTag: string | null;
+        readonly notes: string;
+      }[];
+      readonly resolvedItems: readonly {
+        readonly modelId: string;
+        readonly modelName: string;
+        readonly quantity: number;
+        readonly pinnedUnitId: string | null;
+        readonly pinnedUnitTag: string | null;
+        readonly notes: string;
+      }[];
+    }[];
   }> {
     return this.request('GET', `/api/creation-proposals?status=${encodeURIComponent(status)}`);
   }
@@ -259,6 +286,16 @@ export class ApiExtensionsBase extends ApiTransportBase {
   }
   public rejectBulkStockProposal(id: string): Promise<void> {
     return this.request('POST', `/api/bulk-stock-proposals/${encodeURIComponent(id)}/reject`);
+  }
+  public approveKitProposal(id: string): Promise<{
+    readonly proposal: KitProposal;
+    readonly kit: Kit;
+    readonly items: readonly KitItem[];
+  }> {
+    return this.request('POST', `/api/kit-proposals/${encodeURIComponent(id)}/approve`);
+  }
+  public rejectKitProposal(id: string): Promise<{ readonly proposal: KitProposal }> {
+    return this.request('POST', `/api/kit-proposals/${encodeURIComponent(id)}/reject`);
   }
   public getRfOverview(): Promise<{
     readonly groups: readonly RfBandGroup[];

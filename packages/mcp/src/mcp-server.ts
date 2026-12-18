@@ -18,6 +18,7 @@ import type {
 import { formatAttachmentToolResult, loadAttachmentPayload } from './attachment-loader.js';
 import { loadMcpConfig, StageManifestBearerClient } from './client.js';
 import { CREATION_MCP_TOOLS, handleCreationToolCall } from './creation-tools.js';
+import { handleKitToolCall, KIT_MCP_TOOLS } from './kit-tools.js';
 
 /** Tool definitions exposed by the StageManifest MCP server. */
 export const STAGE_MANIFEST_MCP_TOOLS = [
@@ -289,6 +290,7 @@ export const STAGE_MANIFEST_MCP_TOOLS = [
     },
   },
   ...CREATION_MCP_TOOLS,
+  ...KIT_MCP_TOOLS,
 ] as const;
 
 /** Options for `createStageManifestMcpServer`. */
@@ -480,6 +482,11 @@ export function createStageManifestMcpServer(
         });
         break;
       default: {
+        const kitResult = await handleKitToolCall(request.params.name, args, client);
+        if (kitResult !== undefined) {
+          result = kitResult;
+          break;
+        }
         const creationResult = await handleCreationToolCall(
           request.params.name,
           args,

@@ -13,7 +13,7 @@ import type {
   StagedProposalAttachmentKind,
   StagedUnitProposalAttachmentKind,
 } from './enrichment.js';
-import type { ModelSpecs, UnitSpecOverrides } from './specs.js';
+import type { ModelSpecs, UnitSpecOverrides, VersionedList } from './specs.js';
 
 /** Lifecycle status for creation proposals (no superseding — multiple new items can coexist). */
 export type CreationProposalStatus = 'pending' | 'approved' | 'rejected';
@@ -125,6 +125,31 @@ export interface BulkStockProposal {
   readonly createdByTokenId: string | null;
   readonly status: CreationProposalStatus;
   readonly createdBulkStockId: string | null;
+  readonly createdAt: string;
+  readonly reviewedAt: string | null;
+}
+
+/** Single model/quantity entry inside a `KitProposal`. */
+export interface ProposedKitItem {
+  readonly modelId: string;
+  readonly quantity: number;
+  readonly pinnedUnitId: string | null;
+  readonly notes: string;
+}
+
+/** Proposed reusable kit creation or update awaiting admin approval in `/enrichment`. */
+export interface KitProposal {
+  readonly id: string;
+  /** Target kit ID when proposing an update, or `null` when proposing a brand-new kit. */
+  readonly kitId: string | null;
+  readonly name: string;
+  readonly slug: string | null;
+  readonly description: string | null;
+  readonly items: VersionedList<ProposedKitItem>;
+  readonly sourceSummary: string;
+  readonly createdByTokenId: string | null;
+  readonly status: CreationProposalStatus;
+  readonly resultKitId: string | null;
   readonly createdAt: string;
   readonly reviewedAt: string | null;
 }

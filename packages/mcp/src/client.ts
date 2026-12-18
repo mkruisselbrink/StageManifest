@@ -418,6 +418,23 @@ export class StageManifestBearerClient {
     return this.call('POST', '/api/bulk-stock-proposals', payload);
   }
 
+  public listKits(): Promise<{
+    readonly kits: readonly unknown[];
+    readonly kitItems: readonly unknown[];
+  }> {
+    return this.call('GET', '/api/kits');
+  }
+
+  public getKit(
+    kitId: string,
+  ): Promise<{ readonly kit: unknown; readonly items: readonly unknown[] }> {
+    return this.call('GET', `/api/kits/${encodeURIComponent(kitId)}`);
+  }
+
+  public proposeKit(payload: Record<string, unknown>): Promise<{ readonly proposal: unknown }> {
+    return this.call('POST', '/api/kit-proposals', payload);
+  }
+
   public proposeBatchCreations(payload: {
     readonly modelProposals?: readonly Record<string, unknown>[];
     readonly unitProposals?: readonly Record<string, unknown>[];

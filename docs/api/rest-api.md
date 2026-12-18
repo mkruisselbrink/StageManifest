@@ -198,6 +198,9 @@ All read routes require `events:read` (`admin` or `crew`). Patch-authoring mutat
 | `POST` | `/api/bulk-stock-proposals`                                     | Propose a bulk/consumable stock addition (`add` or `set`) targeting a model or pending model proposal (`catalog:enrich`).                                 |
 | `POST` | `/api/bulk-stock-proposals/:id/approve`                         | Approve & apply a bulk stock addition/set proposal with optional inline overrides (`admin`).                                                              |
 | `POST` | `/api/bulk-stock-proposals/:id/reject`                          | Reject a pending bulk stock proposal (`admin`).                                                                                                           |
+| `POST` | `/api/kit-proposals`                                            | Propose a new reusable kit or an update to an existing kit (`kitId`) for admin review (`catalog:enrich`).                                                 |
+| `POST` | `/api/kit-proposals/:id/approve`                                | Approve a pending kit proposal, creating or updating the kit and its items transactionally (`admin`).                                                     |
+| `POST` | `/api/kit-proposals/:id/reject`                                 | Reject a pending kit proposal (`admin`).                                                                                                                  |
 | `GET`  | `/api/rf/overview`                                              | Group wireless inventory by `(systemFamily, normalizedBand)` and active events.                                                                           |
 | `GET`  | `/api/valuation`                                                | Compute exact integer-cent inventory and optional per-event valuation (`admin`).                                                                          |
 

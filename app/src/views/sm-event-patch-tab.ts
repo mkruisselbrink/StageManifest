@@ -411,7 +411,7 @@ export class SmEventPatchTab extends LitElement {
             e: CustomEvent<{ model: ItemModel; role: EventPatchDeviceRole }>,
           ) =>
             void this.runAction(async () => {
-              await quickImportPatchDevice(c, ev.id, sheet.devices, e.detail.model, e.detail.role, s.allModels);
+              await quickImportPatchDevice(c, ev.id, sheet.devices, e.detail, s.allModels);
               this.emitToast(`Added ${e.detail.model.name} as patch device`, 'success');
             }, 'Failed to add patch device')}
           @sm-open-rollup=${() => (this.showRollupModal = true)}

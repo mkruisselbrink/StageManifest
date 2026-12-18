@@ -29,13 +29,17 @@ export async function quickImportPatchDevice(
   client: StageManifestClient,
   eventId: string,
   devices: readonly EventPatchDevice[],
-  model: ItemModel,
-  role: EventPatchDeviceRole,
+  pick: { readonly model: ItemModel; readonly role: EventPatchDeviceRole },
   models?: readonly ItemModel[],
 ): Promise<void> {
+  const { model, role } = pick;
   const modelsById = models ? new Map(models.map((m) => [m.id, m])) : undefined;
   const caps = getDeviceChannelCapabilities({ role } as EventPatchDevice, model);
-  if (role === 'subsnake' && caps.isTrunkLinkDevice && caps.upstreamTrunkSignal === 'audio-analog-cat') {
+  if (
+    role === 'subsnake' &&
+    caps.isTrunkLinkDevice &&
+    caps.upstreamTrunkSignal === 'audio-analog-cat'
+  ) {
     const freeTails = devices.find((d) => {
       if (d.role !== 'subsnake') return false;
       if (devices.some((other) => other.upstreamDeviceId === d.id)) return false;

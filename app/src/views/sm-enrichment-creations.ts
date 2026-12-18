@@ -7,7 +7,6 @@
  * `New Model` card with `<sm-confirm-dialog>` reject safeguards and offline mode guards.
  */
 
-import type { BulkStockProposalMode, Location } from '@stagemanifest/core';
 import type { AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement, type TemplateResult } from 'lit';
@@ -23,135 +22,19 @@ import {
   type UnitCreationRow,
 } from './sm-enrichment-creation-cards.js';
 import { creationsCss } from './sm-enrichment-creation-details.js';
-
-function renderBulkCreationCard(p: {
-  readonly row: BulkCreationRow;
-  readonly draft: BulkCreationDraft;
-  readonly locations: readonly Location[];
-  readonly busy: boolean;
-  readonly nested?: boolean;
-  readonly onDraftChange: (patch: Partial<BulkCreationDraft>) => void;
-  readonly onApprove: () => void;
-  readonly onReject: () => void;
-}): TemplateResult {
-  const { proposal, model, linkedModelProposal } = p.row;
-  const waitingForParent = !proposal.modelId && Boolean(linkedModelProposal);
-  return html`
-    <section class="card ${p.nested ? 'linked-child-card' : ''}" data-testid="creation-bulk-card">
-      <div
-        style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.65rem"
-      >
-        <div style="flex:1 1 300px;min-width:0">
-          <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
-            <span class="badge badge-ok">
-              Bulk Stock
-              (${p.draft.mode === 'add' ? `+${p.draft.quantity}` : `=${p.draft.quantity}`})
-            </span>
-            <strong>${model?.name ?? linkedModelProposal?.name ?? 'Unknown Model'}</strong>
-            ${
-              waitingForParent
-                ? html`<span class="badge badge-warn">
-                    Linked to New Model above (approve parent first to customize)
-                  </span>`
-                : ''
-            }
-          </div>
-          ${
-            proposal.sourceSummary
-              ? html`<div style="font-size:0.82rem;color:var(--sm-text-muted);margin-top:0.2rem">
-                  Source: ${proposal.sourceSummary}
-                </div>`
-              : ''
-          }
-        </div>
-        <div style="display:flex;gap:0.4rem;flex-shrink:0;margin-left:auto">
-          <button
-            type="button"
-            class="btn btn-primary btn-sm"
-            ?disabled=${p.busy || waitingForParent}
-            @click=${p.onApprove}
-          >
-            Approve Bulk Stock
-          </button>
-          <button
-            type="button"
-            class="btn btn-danger btn-sm"
-            ?disabled=${p.busy}
-            @click=${p.onReject}
-          >
-            Reject
-          </button>
-        </div>
-      </div>
-      <div class="creation-bulk-grid">
-        <div class="field">
-          <label for="cb-mode-${proposal.id}">Mode</label>
-          <select
-            id="cb-mode-${proposal.id}"
-            class="select"
-            ?disabled=${waitingForParent}
-            .value=${p.draft.mode}
-            @change=${(e: Event) =>
-              p.onDraftChange({
-                mode: (e.target as HTMLSelectElement).value as BulkStockProposalMode,
-              })}
-          >
-            <option value="add" ?selected=${p.draft.mode === 'add'}>Add (+)</option>
-            <option value="set" ?selected=${p.draft.mode === 'set'}>Set Exact (=)</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="cb-qty-${proposal.id}">Quantity</label>
-          <input
-            id="cb-qty-${proposal.id}"
-            class="input tabular"
-            type="number"
-            min="0"
-            ?disabled=${waitingForParent}
-            .value=${String(p.draft.quantity)}
-            @input=${(e: Event) =>
-              p.onDraftChange({
-                quantity: Math.max(0, Number((e.target as HTMLInputElement).value) || 0),
-              })}
-          />
-        </div>
-        <div class="field">
-          <label for="cb-loc-${proposal.id}">Storage Location</label>
-          <select
-            id="cb-loc-${proposal.id}"
-            class="select"
-            ?disabled=${waitingForParent}
-            .value=${p.draft.locationId}
-            @change=${(e: Event) =>
-              p.onDraftChange({ locationId: (e.target as HTMLSelectElement).value })}
-          >
-            <option value="">— Unassigned —</option>
-            ${p.locations.map(
-              (l) =>
-                html`<option value=${l.id} ?selected=${l.id === p.draft.locationId}>
-                  ${l.name}
-                </option>`,
-            )}
-          </select>
-        </div>
-      </div>
-      ${
-        proposal.notes.trim()
-          ? html`<div style="margin-top:0.55rem;font-size:0.82rem;color:var(--sm-text-muted)">
-              Notes: ${proposal.notes.trim()}
-            </div>`
-          : ''
-      }
-    </section>
-  `;
-}
+import {
+  renderBulkCreationCard,
+  renderKitProposalCard,
+  type KitCreationRow,
+} from './sm-enrichment-kit-card.js';
 
 type ConfirmRejectTarget =
   | { readonly kind: 'model'; readonly row: ModelCreationRow; readonly cascade: boolean }
   | { readonly kind: 'unit'; readonly row: UnitCreationRow }
-  | { readonly kind: 'bulk'; readonly row: BulkCreationRow };
+  | { readonly kind: 'bulk'; readonly row: BulkCreationRow }
+  | { readonly kind: 'kit'; readonly row: KitCreationRow };
 
-/** Pending New Model / New Unit / Bulk Stock proposals queue (`<sm-enrichment-creations>`). */
+/** Pending New Model / New Unit / Bulk Stock / Kit proposals queue (`<sm-enrichment-creations>`). */
 export class SmEnrichmentCreations extends LitElement {
   public static override styles = [baseControlStyles, creationsCss];
 
@@ -161,6 +44,7 @@ export class SmEnrichmentCreations extends LitElement {
     modelRows: { state: true },
     unitRows: { state: true },
     bulkRows: { state: true },
+    kitRows: { state: true },
     modelDrafts: { state: true },
     unitDrafts: { state: true },
     bulkDrafts: { state: true },
@@ -174,6 +58,7 @@ export class SmEnrichmentCreations extends LitElement {
   private modelRows: readonly ModelCreationRow[] = [];
   private unitRows: readonly UnitCreationRow[] = [];
   private bulkRows: readonly BulkCreationRow[] = [];
+  private kitRows: readonly KitCreationRow[] = [];
   private modelDrafts: Record<string, ModelCreationDraft> = {};
   private unitDrafts: Record<string, UnitCreationDraft> = {};
   private bulkDrafts: Record<string, BulkCreationDraft> = {};
@@ -207,6 +92,7 @@ export class SmEnrichmentCreations extends LitElement {
       this.modelRows = res.modelProposals;
       this.unitRows = res.unitProposals;
       this.bulkRows = res.bulkProposals;
+      this.kitRows = res.kitProposals ?? [];
 
       const mDrafts: Record<string, ModelCreationDraft> = {};
       for (const r of res.modelProposals) {
@@ -236,7 +122,11 @@ export class SmEnrichmentCreations extends LitElement {
       this.modelDrafts = mDrafts;
       this.unitDrafts = uDrafts;
       this.bulkDrafts = bDrafts;
-      const total = res.modelProposals.length + res.unitProposals.length + res.bulkProposals.length;
+      const total =
+        res.modelProposals.length +
+        res.unitProposals.length +
+        res.bulkProposals.length +
+        (res.kitProposals?.length ?? 0);
       this.dispatchEvent(
         new CustomEvent('sm-creations-loaded', {
           detail: { count: total },
@@ -248,6 +138,7 @@ export class SmEnrichmentCreations extends LitElement {
       this.modelRows = [];
       this.unitRows = [];
       this.bulkRows = [];
+      this.kitRows = [];
       this.dispatchEvent(
         new CustomEvent('sm-creations-loaded', {
           detail: { count: 0 },
@@ -312,6 +203,9 @@ export class SmEnrichmentCreations extends LitElement {
       } else if (target.kind === 'unit') {
         await this.store.client.rejectUnitCreationProposal(target.row.proposal.id);
         this.emitToast('Rejected unit creation proposal', 'info');
+      } else if (target.kind === 'kit') {
+        await this.store.client.rejectKitProposal(target.row.proposal.id);
+        this.emitToast(`Rejected kit proposal "${target.row.proposal.name}"`, 'info');
       } else {
         await this.store.client.rejectBulkStockProposal(target.row.proposal.id);
         this.emitToast('Rejected bulk stock proposal', 'info');
@@ -359,6 +253,23 @@ export class SmEnrichmentCreations extends LitElement {
       this.emitToast(`Updated bulk stock pool (qty ${res.bulkStock.quantity})`, 'success');
     } catch (err) {
       this.emitToast(err instanceof Error ? err.message : 'Bulk approval failed', 'error');
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private async approveKit(row: KitCreationRow): Promise<void> {
+    this.busy = true;
+    try {
+      const res = await this.store.client.approveKitProposal(row.proposal.id);
+      await this.store.refreshAll();
+      await this.reload();
+      this.emitToast(
+        row.proposal.kitId ? `Updated kit "${res.kit.name}"` : `Created kit "${res.kit.name}"`,
+        'success',
+      );
+    } catch (err) {
+      this.emitToast(err instanceof Error ? err.message : 'Kit approval failed', 'error');
     } finally {
       this.busy = false;
     }
@@ -419,7 +330,8 @@ export class SmEnrichmentCreations extends LitElement {
 
   protected override render() {
     if (!this.visible) return '';
-    const total = this.modelRows.length + this.unitRows.length + this.bulkRows.length;
+    const total =
+      this.modelRows.length + this.unitRows.length + this.bulkRows.length + this.kitRows.length;
     if (total === 0) return '';
     const snap = this.store.getSnapshot();
     const disabled = this.busy || snap.offlineMode;
@@ -433,7 +345,9 @@ export class SmEnrichmentCreations extends LitElement {
           : `Reject proposed new model "${this.confirmReject.row.proposal.name}" and discard any staged files?`
         : this.confirmReject.kind === 'unit'
           ? 'Reject this proposed new unit and discard any staged receipts/photos?'
-          : 'Reject this proposed bulk stock update?'
+          : this.confirmReject.kind === 'kit'
+            ? `Reject kit proposal "${this.confirmReject.row.proposal.name}"?`
+            : 'Reject this proposed bulk stock update?'
       : '';
 
     return html`
@@ -479,6 +393,14 @@ export class SmEnrichmentCreations extends LitElement {
         })}
         ${standaloneUnits.map((u) => this.renderUnit(u, false))}
         ${standaloneBulks.map((b) => this.renderBulk(b, false))}
+        ${this.kitRows.map((row) =>
+          renderKitProposalCard({
+            row,
+            busy: disabled,
+            onApprove: () => void this.approveKit(row),
+            onReject: () => (this.confirmReject = { kind: 'kit', row }),
+          }),
+        )}
       </div>
       <sm-confirm-dialog
         heading="Reject Creation Proposal?"

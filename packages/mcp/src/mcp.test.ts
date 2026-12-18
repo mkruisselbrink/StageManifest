@@ -10,7 +10,7 @@ import { createStageManifestMcpServer, STAGE_MANIFEST_MCP_TOOLS } from './mcp-se
 import { runSmCli } from './sm-cli.js';
 
 describe('@stagemanifest/mcp', () => {
-  it('registers all 21 core StageManifest MCP tools including attachment retrieval, patch sheets, taxonomy, unit/batch enrichment, and creation proposals', () => {
+  it('registers all 25 core StageManifest MCP tools including attachment retrieval, patch sheets, taxonomy, unit/batch enrichment, creation proposals, and kits', () => {
     const names = STAGE_MANIFEST_MCP_TOOLS.map((t) => t.name);
     expect(names).toEqual([
       'search_models',
@@ -34,6 +34,10 @@ describe('@stagemanifest/mcp', () => {
       'propose_bulk_stock',
       'propose_creation_attachment',
       'propose_batch_creations',
+      'list_kits',
+      'get_kit',
+      'propose_kit',
+      'propose_kit_update',
     ]);
     const client = new StageManifestBearerClient({
       baseUrl: 'http://127.0.0.1:8080',
@@ -350,5 +354,50 @@ describe('@stagemanifest/mcp', () => {
         c.includes('POST http://127.0.0.1:8080/api/units/u-1/proposal-attachments?kind=receipt'),
       ),
     ).toBe(true);
+  });
+
+  it('exposes list_kits, get_kit, propose_kit, and propose_kit_update tools', async () => {
+    const toolNames = STAGE_MANIFEST_MCP_TOOLS.map((t) => t.name);
+    expect(toolNames).toContain('list_kits');
+    expect(toolNames).toContain('get_kit');
+    expect(toolNames).toContain('propose_kit');
+    expect(toolNames).toContain('propose_kit_update');
+
+    const calls: string[] = [];
+    const mockFetch: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      calls.push(`${init?.method ?? 'GET'} ${url}`);
+      if (url.endsWith('/api/kits')) {
+        return new Response(JSON.stringify({ kits: [], kitItems: [] }), { status: 200 });
+      }
+      if (url.endsWith('/api/kits/kit-1')) {
+        return new Response(JSON.stringify({ kit: { id: 'kit-1', name: 'CAT Set' }, items: [] }), {
+          status: 200,
+        });
+      }
+      if (url.endsWith('/api/kit-proposals')) {
+        return new Response(JSON.stringify({ proposal: { id: 'kp-1', status: 'pending' } }), {
+          status: 201,
+        });
+      }
+      return new Response('{}', { status: 404 });
+    };
+
+    const client = new StageManifestBearerClient({
+      baseUrl: 'http://127.0.0.1:8080',
+      token: 'tok-enrich',
+      fetchImpl: mockFetch,
+    });
+    expect((await client.listKits()).kits).toEqual([]);
+    expect((await client.getKit('kit-1')).kit).toMatchObject({ id: 'kit-1' });
+    expect(
+      (await client.proposeKit({ kitId: null, name: 'CAT Set', items: [{ modelId: 'm-1' }] }))
+        .proposal,
+    ).toMatchObject({ id: 'kp-1' });
+    expect(calls).toEqual([
+      'GET http://127.0.0.1:8080/api/kits',
+      'GET http://127.0.0.1:8080/api/kits/kit-1',
+      'POST http://127.0.0.1:8080/api/kit-proposals',
+    ]);
   });
 });

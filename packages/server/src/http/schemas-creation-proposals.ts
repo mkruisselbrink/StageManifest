@@ -149,6 +149,24 @@ export const ApproveBulkStockProposalSchema = z.object({
   containerUnitId: NullableString,
 });
 
+/** Single item inside a proposed kit creation or update. */
+export const ProposedKitItemSchema = z.object({
+  modelId: z.string().trim().min(1),
+  quantity: z.number().int().min(1).default(1),
+  pinnedUnitId: NullableString,
+  notes: z.string().default(''),
+});
+
+/** Schema for `POST /api/kit-proposals` (create new kit or update existing kit). */
+export const CreateKitProposalSchema = z.object({
+  kitId: NullableString,
+  name: z.string().trim().min(1),
+  slug: z.string().trim().min(1).nullable().optional(),
+  description: z.string().nullable().optional(),
+  items: z.array(ProposedKitItemSchema).min(1),
+  sourceSummary: z.string().default(''),
+});
+
 /** Schema for `POST /api/creation-proposals/batch` (up to 50 total items). */
 export const BatchCreationProposalsSchema = z
   .object({

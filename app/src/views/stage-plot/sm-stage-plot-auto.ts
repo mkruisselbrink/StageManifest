@@ -187,7 +187,8 @@ export function placeAllUnplacedPatchItems(
               2,
               Math.min(
                 next.widthFt - 2,
-                mixerXFt + (fohTailsIdx % 2 === 0 ? -1 : 1) * (4.5 + Math.floor(fohTailsIdx++ / 2) * 3.5),
+                mixerXFt +
+                  (fohTailsIdx % 2 === 0 ? -1 : 1) * (4.5 + Math.floor(fohTailsIdx++ / 2) * 3.5),
               ),
             )
           : Math.min(next.widthFt - 3, 4 + stageDevIdx++ * 6);

@@ -13,11 +13,13 @@ import type {
   ItemModel,
   ModelSpecs,
   MountKind,
+  ProposedKitItem,
   StagedProposalAttachmentKind,
   StagedUnitProposalAttachmentKind,
   TrackingMode,
   UnitSpecOverrides,
   UnitStatus,
+  VersionedList,
 } from '@stagemanifest/core';
 import { sql } from 'drizzle-orm';
 import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
@@ -31,6 +33,7 @@ import {
   manufacturers,
   suppliers,
 } from './schema-catalog.js';
+import { kits } from './schema-events.js';
 
 /** Proposed new catalog models awaiting admin approval in `/enrichment`. */
 export const modelCreationProposals = sqliteTable(
@@ -270,5 +273,31 @@ export const bulkStockProposals = sqliteTable(
     check('chk_bsp_status', sql`status IN ('pending', 'approved', 'rejected')`),
     index('idx_bsp_status').on(t.status),
     index('idx_bsp_model_prop').on(t.modelCreationProposalId),
+  ],
+);
+
+/** Proposed reusable kit creations or updates awaiting admin approval in `/enrichment`. */
+export const kitProposals = sqliteTable(
+  'kit_proposals',
+  {
+    id: text('id').primaryKey(),
+    kitId: text('kit_id').references(() => kits.id, { onDelete: 'set null' }),
+    name: text('name').notNull(),
+    slug: text('slug'),
+    description: text('description'),
+    items: text('items_json', { mode: 'json' }).$type<VersionedList<ProposedKitItem>>().notNull(),
+    sourceSummary: text('source_summary').notNull().default(''),
+    createdByTokenId: text('created_by_token_id').references(() => apiTokens.id, {
+      onDelete: 'set null',
+    }),
+    status: text('status').$type<CreationProposalStatus>().notNull().default('pending'),
+    resultKitId: text('result_kit_id').references(() => kits.id, { onDelete: 'set null' }),
+    createdAt: text('created_at').notNull(),
+    reviewedAt: text('reviewed_at'),
+  },
+  (t) => [
+    check('chk_kp_status', sql`status IN ('pending', 'approved', 'rejected')`),
+    index('idx_kp_status').on(t.status),
+    index('idx_kp_kit_id').on(t.kitId),
   ],
 );

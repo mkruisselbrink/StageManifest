@@ -112,7 +112,10 @@ function inferRunEndpointConnectors(
     const toTrunk = inferModelTrunkConnector(toModel);
     if (fromTrunk) src = fromTrunk;
     if (toTrunk) dst = toTrunk;
-    else if (fromTrunk && (CAT_TRUNK_SIGNALS.has(run.signalType) || run.signalType.startsWith('network-'))) {
+    else if (
+      fromTrunk &&
+      (CAT_TRUNK_SIGNALS.has(run.signalType) || run.signalType.startsWith('network-'))
+    ) {
       dst = fromTrunk;
     }
   }
