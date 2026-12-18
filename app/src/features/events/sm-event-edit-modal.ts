@@ -10,7 +10,7 @@
 import type { EventKind, StageEvent } from '@stagemanifest/core';
 import type { AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import { formatEventStatus } from '../../lib/format/status.js';
 import {
   formatIsoForDatetimeInput,
@@ -18,33 +18,13 @@ import {
   parseDatetimeInputInTimezone,
   todayDateInTimeZone,
 } from '../../lib/format/datetime.js';
+import { emitToast } from '../../lib/toast.js';
+import { eventEditModalStyles } from './sm-event-edit-modal.css.js';
 import '@stagemanifest/ui/define/sm-modal';
-
-const modalCss = css`
-  .form-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-    gap: 0.75rem;
-  }
-  .inline-error {
-    color: var(--sm-danger);
-    font-size: 0.82rem;
-    margin-top: 0.45rem;
-  }
-  .locked-note {
-    padding: 0.65rem 0.8rem;
-    border-radius: var(--sm-radius-sm);
-    background: var(--sm-surface-raised);
-    border: 1px solid var(--sm-border);
-    font-size: 0.85rem;
-    color: var(--sm-text-muted);
-    margin-bottom: 0.75rem;
-  }
-`;
 
 /** Unified create/edit modal for `StageEvent` metadata, window, contact, and crew notes. */
 export class SmEventEditModal extends LitElement {
-  public static override styles = [baseControlStyles, modalCss];
+  public static override styles = [baseControlStyles, eventEditModalStyles];
 
   public static override properties = {
     store: { attribute: false },
@@ -158,13 +138,7 @@ export class SmEventEditModal extends LitElement {
         });
         this.close();
         this.dispatchEvent(new CustomEvent('sm-event-updated', { bubbles: true, composed: true }));
-        this.dispatchEvent(
-          new CustomEvent('sm-toast', {
-            detail: { message: 'Event notes updated', variant: 'success' },
-            bubbles: true,
-            composed: true,
-          }),
-        );
+        emitToast(this, 'Event notes updated', 'success');
       } else if (this.event) {
         await this.store.events.updateEvent(this.event.id, {
           name: this.draftName.trim(),
@@ -181,13 +155,7 @@ export class SmEventEditModal extends LitElement {
         });
         this.close();
         this.dispatchEvent(new CustomEvent('sm-event-updated', { bubbles: true, composed: true }));
-        this.dispatchEvent(
-          new CustomEvent('sm-toast', {
-            detail: { message: 'Event updated', variant: 'success' },
-            bubbles: true,
-            composed: true,
-          }),
-        );
+        emitToast(this, 'Event updated', 'success');
       } else {
         const res = await this.store.events.createEvent({
           name: this.draftName.trim(),
@@ -203,7 +171,6 @@ export class SmEventEditModal extends LitElement {
           crewNotes: this.draftCrewNotes,
         });
         this.close();
-        await this.store.refresh('events');
         this.dispatchEvent(
           new CustomEvent('sm-event-created', {
             detail: { eventId: res.event.id },
@@ -211,25 +178,10 @@ export class SmEventEditModal extends LitElement {
             composed: true,
           }),
         );
-        this.dispatchEvent(
-          new CustomEvent('sm-toast', {
-            detail: { message: `Created "${res.event.name}"`, variant: 'success' },
-            bubbles: true,
-            composed: true,
-          }),
-        );
+        emitToast(this, `Created "${res.event.name}"`, 'success');
       }
     } catch (err) {
-      this.dispatchEvent(
-        new CustomEvent('sm-toast', {
-          detail: {
-            message: err instanceof Error ? err.message : 'Failed to save event',
-            variant: 'error',
-          },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+      emitToast(this, err instanceof Error ? err.message : 'Failed to save event', 'error');
     } finally {
       this.saving = false;
     }

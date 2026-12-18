@@ -11,6 +11,7 @@ import type { ShareLinkAccessLogRecord, ShareLinkRecord } from '@stagemanifest/c
 import { ApiError, type AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
+import { emitToast } from '../../lib/toast.js';
 import '@stagemanifest/ui/define/sm-confirm-dialog';
 
 function formatKind(k: ShareLinkRecord['targetKind']): string {
@@ -135,21 +136,9 @@ export class SmSettingsShareLinks extends LitElement {
     try {
       if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
       await navigator.clipboard.writeText(url);
-      this.dispatchEvent(
-        new CustomEvent('sm-toast', {
-          detail: { message: 'Copied share link URL.', variant: 'success' },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+      emitToast(this, 'Copied share link URL.', 'success');
     } catch {
-      this.dispatchEvent(
-        new CustomEvent('sm-toast', {
-          detail: { message: url, variant: 'info' },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+      emitToast(this, url, 'info');
     }
   }
 
@@ -157,24 +146,9 @@ export class SmSettingsShareLinks extends LitElement {
     try {
       await this.store.shares.revokeShareLink(link.id);
       await this.load();
-      this.dispatchEvent(
-        new CustomEvent('sm-toast', {
-          detail: { message: `Revoked "${link.label}".`, variant: 'info' },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+      emitToast(this, `Revoked "${link.label}".`, 'info');
     } catch (err) {
-      this.dispatchEvent(
-        new CustomEvent('sm-toast', {
-          detail: {
-            message: err instanceof ApiError ? err.message : String(err),
-            variant: 'error',
-          },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+      emitToast(this, err instanceof ApiError ? err.message : String(err), 'error');
     }
   }
 
@@ -183,24 +157,9 @@ export class SmSettingsShareLinks extends LitElement {
       await this.store.shares.deleteShareLink(link.id);
       if (this.expandedLinkId === link.id) this.expandedLinkId = null;
       await this.load();
-      this.dispatchEvent(
-        new CustomEvent('sm-toast', {
-          detail: { message: `Deleted "${link.label}".`, variant: 'info' },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+      emitToast(this, `Deleted "${link.label}".`, 'info');
     } catch (err) {
-      this.dispatchEvent(
-        new CustomEvent('sm-toast', {
-          detail: {
-            message: err instanceof ApiError ? err.message : String(err),
-            variant: 'error',
-          },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+      emitToast(this, err instanceof ApiError ? err.message : String(err), 'error');
     }
   }
 

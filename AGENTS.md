@@ -24,14 +24,22 @@ Imports flow strictly top-down with **zero circular dependencies**:
 1. **Zero-DOM / Worker & Node-Safe Core (no `lit`, no `node:*`):**
    - `@stagemanifest/core` (depends only on `stagebus/contracts/*` & `stagebus/utils`)
    - `@stagemanifest/snipeit-import` (depends only on `@stagemanifest/core`)
-   - `@stagemanifest/state` (depends only on `@stagemanifest/core` & `stagebus/state`; IndexedDB via `IdbRepository` preserves `'memory'` fallback for Node tests)
+   - `@stagemanifest/state` (depends only on `@stagemanifest/core` & `stagebus/state`; IndexedDB via `IdbRepository` preserves `'memory'` fallback for Node tests; `AppStateStore` owns a private `StageManifestClient` and exposes domain facades `auth`, `taxonomy`, `catalog`, `units`, `events`, `patch`, `enrichment`, `shares`)
    - `@stagemanifest/pwa` (`./client`, `./sw`, `./vite` entrypoints; depends only on `stagebus/pwa/*`)
 2. **Node-Only Backend & Agent Tooling (never imported by browser bundles):**
-   - `@stagemanifest/server` (depends only on `@stagemanifest/core`, `@stagemanifest/snipeit-import`, plus pure-TS server stack: `zod`, `hono`, `@hono/node-server`, `drizzle-orm` — zero native C++ addons, Node 26 `node:sqlite` + `node:crypto` + `node:net` built-ins)
+   - `@stagemanifest/server` (depends only on `@stagemanifest/core`, `@stagemanifest/snipeit-import`, plus pure-TS server stack: `zod`, `hono`, `@hono/node-server`, `drizzle-orm` — zero native C++ addons, Node 26 `node:sqlite` + `node:crypto` + `node:net` built-ins; route handlers live in `src/routes/`, query/guard services in `src/services/`, and HTTP integration tests in `tests/`)
    - `@stagemanifest/mcp` (depends only on `@stagemanifest/core` + `@modelcontextprotocol/sdk`)
 3. **Browser Rendering & UI Layer (`lit` + `stagebus/{ui,define,state,utils}`):**
-   - `@stagemanifest/ui` (depends on `lit`, `@stagemanifest/core`, `stagebus/ui/*`, `stagebus/define/*`)
-   - `app` (StageManifest PWA; depends on `lit`, `stagebus/*`, `@stagemanifest/core`, `@stagemanifest/state`, `@stagemanifest/ui`, `@stagemanifest/pwa`)
+   - `@stagemanifest/ui` (depends on `lit`, `@stagemanifest/core`, `stagebus/ui/*`, `stagebus/define/*`; element class modules `src/sm-*.ts` stay side-effect-free while `src/define/<tag>.ts` and `./acoustics` perform guarded `customElements.define()`)
+   - `app` (StageManifest PWA; depends on `lit`, `stagebus/*`, `@stagemanifest/core`, `@stagemanifest/state`, `@stagemanifest/ui/define/*`, `@stagemanifest/ui/styles`, `@stagemanifest/ui/acoustics`, `@stagemanifest/pwa`; bare `@stagemanifest/ui` imports are banned in `app/`)
+
+## App Layout (`app/src/`)
+
+- `shell/` — Boot orchestration (`boot-app.ts`), root `<sm-app>` shell (`sm-app.ts`), grouped navigation sidebar & mobile drawer (`<sm-app-nav>`), nav config (`nav-config.ts`), and lazy help modal (`app-help-modal.ts`).
+- `routing/` — URL parser, `navigateTo()` / `replaceRoute()`, link click interceptor (`router.ts`), `RouteLoaderController` (`route-controller.ts`), and the sole top-level view lazy loader table (`routes.ts`). Must not import from `shell/` or statically from `features/`.
+- `lib/` — Pure, framework-agnostic browser helpers (`format/{status,datetime,location}.ts`, `location-tree.ts`, `sort-controller.ts`, `toast.ts`, typed custom event map `events.d.ts`). Must never import `features/`, `shared/`, `shell/`, or `routing/`.
+- `shared/` — Cross-feature reusable modals (`<sm-add-model-modal>`, `<sm-add-unit-modal>`, `<sm-bulk-pool-modal>`, `<sm-catalog-modals>`, `<sm-issue-resolve-modal>`, `<sm-share-link-modal>`). May import `@stagemanifest/ui/define/*` and `lib/`, never `features/` or `shell/`.
+- `features/` — Isolated domain feature folders (`assets`, `auth`, `bulk`, `catalog`, `containers`, `dashboard`, `enrichment`, `events`, `issues`, `kits`, `labels`, `models`, `rf`, `settings`, `share`, `taxonomy`, `units`, `valuation`). Sibling features must never cross-import; inside `features/events/`, subfolders (`detail/`, `gear/`, `pack/`, `patch/`, `stage-plot/`, `print/`) are isolated and lazy-loaded strictly through `detail/event-lazy.ts`.
 
 ## Core Engineering Guardrails
 

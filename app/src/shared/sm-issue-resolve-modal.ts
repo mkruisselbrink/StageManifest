@@ -11,35 +11,14 @@
 import type { UnitIssue } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
+import { emitToast } from '../lib/toast.js';
+import { issueResolveModalStyles } from './sm-issue-resolve-modal.css.js';
 import '@stagemanifest/ui/define/sm-modal';
-
-const resolveCss = css`
-  .summary-box {
-    padding: 0.6rem 0.75rem;
-    border-radius: var(--sm-radius-sm);
-    background: var(--sm-surface-raised);
-    border: 1px solid var(--sm-border);
-    font-size: 0.86rem;
-    margin-bottom: 0.75rem;
-  }
-  .chk-row {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.5rem;
-    font-size: 0.88rem;
-  }
-  .chk-help {
-    display: block;
-    font-size: 0.78rem;
-    color: var(--sm-text-muted);
-    margin-top: 0.12rem;
-  }
-`;
 
 /** Compact modal for resolving a `UnitIssue` with notes and optional unit recovery. */
 export class SmIssueResolveModal extends LitElement {
-  public static override styles = [baseControlStyles, resolveCss];
+  public static override styles = [baseControlStyles, issueResolveModalStyles];
 
   public static override properties = {
     store: { attribute: false },
@@ -96,33 +75,18 @@ export class SmIssueResolveModal extends LitElement {
         resolutionNotes: this.resolutionNotes.trim(),
         markUnitAvailable: requestedRestore,
       });
-      await this.store.refresh('issues', 'units');
       const restored =
         requestedRestore &&
         this.store.getSnapshot().units.find((u) => u.id === unitId)?.status === 'available';
       this.dispatchEvent(new CustomEvent('sm-issue-resolved', { bubbles: true, composed: true }));
-      this.dispatchEvent(
-        new CustomEvent('sm-toast', {
-          detail: {
-            message: restored ? 'Issue resolved and unit marked Available' : 'Issue resolved',
-            variant: 'success',
-          },
-          bubbles: true,
-          composed: true,
-        }),
+      emitToast(
+        this,
+        restored ? 'Issue resolved and unit marked Available' : 'Issue resolved',
+        'success',
       );
       this.close();
     } catch (err) {
-      this.dispatchEvent(
-        new CustomEvent('sm-toast', {
-          detail: {
-            message: err instanceof Error ? err.message : 'Failed to resolve issue',
-            variant: 'error',
-          },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+      emitToast(this, err instanceof Error ? err.message : 'Failed to resolve issue', 'error');
     } finally {
       this.saving = false;
     }

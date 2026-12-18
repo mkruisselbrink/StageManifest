@@ -11,58 +11,17 @@
 import type { Category, Location, Supplier } from '@stagemanifest/core';
 import { ApiError, type AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { css, html, LitElement, type TemplateResult } from 'lit';
+import { html, LitElement, type TemplateResult } from 'lit';
+import { emitToast } from '../../lib/toast.js';
+import { assetsBulkEditModalStyles } from './sm-assets-bulk-edit-modal.css.js';
 import '@stagemanifest/ui/define/sm-category-picker';
 import '@stagemanifest/ui/define/sm-location-picker';
 import '@stagemanifest/ui/define/sm-unit-status-select';
 import '@stagemanifest/ui/define/sm-modal';
 
-const styles = css`
-  .stack {
-    display: grid;
-    gap: 0.85rem;
-  }
-  .row-2 {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    gap: 0.65rem;
-  }
-  .field {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-  }
-  .field label {
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: var(--sm-text-muted);
-  }
-  .hint {
-    font-size: 0.78rem;
-    color: var(--sm-text-muted);
-    margin: 0;
-  }
-  .sel-summary {
-    padding: 0.45rem 0.65rem;
-    border-radius: var(--sm-radius-sm);
-    border: 1px solid var(--sm-border);
-    background: var(--sm-surface-raised);
-    font-size: 0.8rem;
-    color: var(--sm-text-muted);
-  }
-  .check-row {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    font-size: 0.82rem;
-    color: var(--sm-text-muted);
-    cursor: pointer;
-  }
-`;
-
 /** Modal for batch-editing selected serialized units on `/assets`. */
 export class SmAssetsBulkEditModal extends LitElement {
-  public static override styles = [baseControlStyles, styles];
+  public static override styles = [baseControlStyles, assetsBulkEditModalStyles];
 
   public static override properties = {
     open: { type: Boolean },
@@ -150,30 +109,15 @@ export class SmAssetsBulkEditModal extends LitElement {
         ...(Object.keys(patch).length > 0 ? { specOverridesPatch: patch } : {}),
         ...(this.appendNote.trim() ? { appendNote: this.appendNote.trim() } : {}),
       });
-      await this.store.refresh('units');
-      this.dispatchEvent(
-        new CustomEvent('sm-toast', {
-          detail: {
-            message: `Updated ${res.updatedCount} unit${res.updatedCount === 1 ? '' : 's'}.`,
-            variant: 'success',
-          },
-          bubbles: true,
-          composed: true,
-        }),
+      emitToast(
+        this,
+        `Updated ${res.updatedCount} unit${res.updatedCount === 1 ? '' : 's'}.`,
+        'success',
       );
       this.dispatchEvent(new CustomEvent('sm-applied', { bubbles: true, composed: true }));
       this.dispatchEvent(new CustomEvent('sm-close', { bubbles: true, composed: true }));
     } catch (err) {
-      this.dispatchEvent(
-        new CustomEvent('sm-toast', {
-          detail: {
-            message: err instanceof ApiError ? err.message : String(err),
-            variant: 'error',
-          },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+      emitToast(this, err instanceof ApiError ? err.message : String(err), 'error');
     } finally {
       this.busy = false;
     }

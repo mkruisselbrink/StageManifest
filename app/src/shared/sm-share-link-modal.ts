@@ -16,6 +16,7 @@ import type {
 import { ApiError, type AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
+import { emitToast } from '../lib/toast.js';
 import { shareLinkModalStyles } from './sm-share-link-modal.css.js';
 import '@stagemanifest/ui/define/sm-modal';
 
@@ -114,21 +115,9 @@ export class SmShareLinkModal extends LitElement {
     try {
       if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
       await navigator.clipboard.writeText(url);
-      this.dispatchEvent(
-        new CustomEvent('sm-toast', {
-          detail: { message: 'Copied share link to clipboard.', variant: 'success' },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+      emitToast(this, 'Copied share link to clipboard.', 'success');
     } catch {
-      this.dispatchEvent(
-        new CustomEvent('sm-toast', {
-          detail: { message: 'Share link ready to copy.', variant: 'info' },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+      emitToast(this, 'Share link ready to copy.', 'info');
     }
   }
 
@@ -187,16 +176,7 @@ export class SmShareLinkModal extends LitElement {
       this.createdLink = res.shareLink;
       await this.copyUrl(this.shareUrl(res.shareLink.token));
     } catch (err) {
-      this.dispatchEvent(
-        new CustomEvent('sm-toast', {
-          detail: {
-            message: err instanceof ApiError ? err.message : String(err),
-            variant: 'error',
-          },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+      emitToast(this, err instanceof ApiError ? err.message : String(err), 'error');
     } finally {
       this.busy = false;
     }

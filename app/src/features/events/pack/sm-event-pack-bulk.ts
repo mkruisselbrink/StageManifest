@@ -11,33 +11,15 @@
 import type { EventItem } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import { formatLocationPath } from '../../../lib/location-tree.js';
+import { emitToast } from '../../../lib/toast.js';
 import { navigateTo } from '../../../routing/router.js';
-
-const bulkPackCss = css`
-  .item-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.6rem;
-    flex-wrap: wrap;
-    padding: 0.55rem 0.7rem;
-    border-bottom: 1px solid var(--sm-border);
-  }
-  .item-row:last-child {
-    border-bottom: none;
-  }
-  @media print {
-    .no-print {
-      display: none !important;
-    }
-  }
-`;
+import { eventPackBulkStyles } from './sm-event-pack-bulk.css.js';
 
 /** Bulk & Consumable items checklist inside `<sm-event-pack-tab>`. */
 export class SmEventPackBulk extends LitElement {
-  public static override styles = [baseControlStyles, bulkPackCss];
+  public static override styles = [baseControlStyles, eventPackBulkStyles];
 
   public static override properties = {
     store: { attribute: false },
@@ -79,16 +61,7 @@ export class SmEventPackBulk extends LitElement {
         }),
       );
     } catch (err) {
-      this.dispatchEvent(
-        new CustomEvent('sm-toast', {
-          detail: {
-            message: err instanceof Error ? err.message : 'Failed to update bulk item',
-            variant: 'error',
-          },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+      emitToast(this, err instanceof Error ? err.message : 'Failed to update bulk item', 'error');
     }
   }
 

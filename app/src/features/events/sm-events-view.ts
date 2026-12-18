@@ -12,44 +12,16 @@ import type { StageEvent } from '@stagemanifest/core';
 import { cacheManualUrls, requestPersistentStorage } from '@stagemanifest/pwa/client';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import {
   eventStatusBadgeClass,
   formatEventKind,
   formatEventStatus,
 } from '../../lib/format/status.js';
 import { formatDateRange } from '../../lib/format/datetime.js';
+import { emitToast } from '../../lib/toast.js';
 import './sm-event-edit-modal.js';
-
-const eventsCss = css`
-  .event-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
-    gap: 0.85rem;
-  }
-  .event-card {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    cursor: pointer;
-  }
-  .event-card:hover {
-    border-color: var(--sm-accent);
-  }
-  .event-card.offline-unavailable {
-    opacity: 0.58;
-  }
-  .section-heading {
-    margin: 1.25rem 0 0.65rem;
-    font-size: 0.95rem;
-    color: var(--sm-text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
-  .section-heading:first-of-type {
-    margin-top: 0;
-  }
-`;
+import { eventsViewStyles } from './sm-events-view.css.js';
 
 function isActiveStatus(status: StageEvent['status']): boolean {
   return status !== 'returned' && status !== 'cancelled';
@@ -57,7 +29,7 @@ function isActiveStatus(status: StageEvent['status']): boolean {
 
 /** Event list and creation view (`<sm-events-view>`). */
 export class SmEventsView extends LitElement {
-  public static override styles = [baseControlStyles, eventsCss];
+  public static override styles = [baseControlStyles, eventsViewStyles];
 
   public static override properties = {
     store: { attribute: false },
@@ -90,19 +62,9 @@ export class SmEventsView extends LitElement {
     e.stopPropagation();
     try {
       const res = await this.store.events.duplicateEvent(ev.id);
-      await this.store.refresh('events');
       this.openEvent(res.event.id);
     } catch (err) {
-      this.dispatchEvent(
-        new CustomEvent('sm-toast', {
-          detail: {
-            message: err instanceof Error ? err.message : 'Failed to duplicate event',
-            variant: 'error',
-          },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+      emitToast(this, err instanceof Error ? err.message : 'Failed to duplicate event', 'error');
     }
   }
 
@@ -135,18 +97,12 @@ export class SmEventsView extends LitElement {
         });
         count += 1;
       }
-      this.dispatchEvent(
-        new CustomEvent('sm-toast', {
-          detail: {
-            message:
-              count > 0
-                ? `Pinned ${count} upcoming event${count === 1 ? '' : 's'} offline`
-                : 'All upcoming events are already pinned offline',
-            variant: 'success',
-          },
-          bubbles: true,
-          composed: true,
-        }),
+      emitToast(
+        this,
+        count > 0
+          ? `Pinned ${count} upcoming event${count === 1 ? '' : 's'} offline`
+          : 'All upcoming events are already pinned offline',
+        'success',
       );
     } finally {
       this.pinningAll = false;

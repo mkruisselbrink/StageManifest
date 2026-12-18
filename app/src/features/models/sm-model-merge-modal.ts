@@ -15,94 +15,18 @@ import {
   type ModelMergePreview,
 } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { css, html, LitElement, type TemplateResult } from 'lit';
+import { html, LitElement, type TemplateResult } from 'lit';
 import { formatTrackingMode } from '../../lib/format/status.js';
+import { emitToast } from '../../lib/toast.js';
 import { handleSpaLinkClick, navigateTo } from '../../routing/router.js';
+import { modelMergeModalStyles } from './sm-model-merge-modal.css.js';
 import '@stagemanifest/ui/define/sm-model-picker';
 import '@stagemanifest/ui/define/sm-modal';
 import '@stagemanifest/ui/define/sm-thumbnail';
 
-const styles = css`
-  .stack {
-    display: grid;
-    gap: 0.85rem;
-  }
-  .warn-box {
-    padding: 0.7rem 0.85rem;
-    border-radius: var(--sm-radius);
-    border: 1px solid var(--sm-warning);
-    background: var(--sm-warning-bg);
-    color: var(--sm-warning);
-    font-size: 0.85rem;
-    line-height: 1.45;
-  }
-  .err-box {
-    padding: 0.7rem 0.85rem;
-    border-radius: var(--sm-radius);
-    border: 1px solid var(--sm-danger);
-    background: var(--sm-danger-bg);
-    color: var(--sm-danger);
-    font-size: 0.85rem;
-  }
-  .impact-card {
-    padding: 0.85rem;
-    border-radius: var(--sm-radius);
-    border: 1px solid var(--sm-border);
-    background: var(--sm-surface-2);
-    display: grid;
-    gap: 0.65rem;
-  }
-  .impact-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 0.45rem;
-  }
-  .impact-cell {
-    padding: 0.45rem 0.6rem;
-    border-radius: var(--sm-radius-sm);
-    border: 1px solid var(--sm-border);
-    background: var(--sm-surface);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 0.82rem;
-    color: var(--sm-text-muted);
-  }
-  .impact-cell strong {
-    font-weight: 500;
-  }
-  .impact-cell.nonzero {
-    border-color: var(--sm-accent);
-    color: var(--sm-text);
-  }
-  .impact-cell.nonzero strong {
-    font-weight: 700;
-    color: var(--sm-accent);
-  }
-  .blank-list {
-    margin: 0.25rem 0 0;
-    padding-left: 1.15rem;
-    font-size: 0.82rem;
-    color: var(--sm-text-muted);
-    display: grid;
-    gap: 0.2rem;
-    transition: opacity 0.15s ease;
-  }
-  .blank-list.dimmed {
-    opacity: 0.4;
-  }
-  .check-row {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.5rem;
-    font-size: 0.86rem;
-    cursor: pointer;
-  }
-`;
-
 /** Admin modal for previewing and executing a transactional model merge. */
 export class SmModelMergeModal extends LitElement {
-  public static override styles = [baseControlStyles, styles];
+  public static override styles = [baseControlStyles, modelMergeModalStyles];
 
   public static override properties = {
     open: { type: Boolean },
@@ -179,30 +103,15 @@ export class SmModelMergeModal extends LitElement {
         targetModelId: this.targetModelId,
         fillBlankSpecs: this.fillBlankSpecs,
       });
-      await this.store.refresh('models', 'units', 'bulkStock', 'kits');
-      this.dispatchEvent(
-        new CustomEvent('sm-toast', {
-          detail: {
-            message: `Merged "${this.sourceModel.name}" into "${res.targetModel.name}".`,
-            variant: 'success',
-          },
-          bubbles: true,
-          composed: true,
-        }),
+      emitToast(
+        this,
+        `Merged "${this.sourceModel.name}" into "${res.targetModel.name}".`,
+        'success',
       );
       this.dispatchEvent(new CustomEvent('sm-close', { bubbles: true, composed: true }));
       navigateTo(`/models/${encodeURIComponent(res.targetModel.id)}`);
     } catch (err) {
-      this.dispatchEvent(
-        new CustomEvent('sm-toast', {
-          detail: {
-            message: err instanceof ApiError ? err.message : String(err),
-            variant: 'error',
-          },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+      emitToast(this, err instanceof ApiError ? err.message : String(err), 'error');
     } finally {
       this.busy = false;
     }

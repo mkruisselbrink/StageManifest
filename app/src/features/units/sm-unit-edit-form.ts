@@ -18,9 +18,11 @@ import {
 } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import { formatSpecValue } from '../../lib/format/status.js';
 import { rememberLastLocationId, resolveInheritedLocationId } from '../../lib/location-tree.js';
+import { emitToast } from '../../lib/toast.js';
+import { unitEditFormStyles } from './sm-unit-edit-form.css.js';
 import '@stagemanifest/ui/define/sm-unit-picker';
 import '@stagemanifest/ui/define/sm-location-picker';
 import '@stagemanifest/ui/define/sm-supplier-picker';
@@ -28,22 +30,9 @@ import '@stagemanifest/ui/define/sm-unit-status-select';
 import '@stagemanifest/ui/define/sm-money-input';
 import '@stagemanifest/ui/define/sm-weight-input';
 
-const formCss = css`
-  .form-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-    gap: 0.8rem;
-  }
-  .hint {
-    font-size: 0.76rem;
-    color: var(--sm-text-muted);
-    margin-top: 0.2rem;
-  }
-`;
-
 /** Editable unit form including per-unit AV spec overrides (`<sm-unit-edit-form>`). */
 export class SmUnitEditForm extends LitElement {
-  public static override styles = [baseControlStyles, formCss];
+  public static override styles = [baseControlStyles, unitEditFormStyles];
 
   public static override properties = {
     store: { attribute: false },
@@ -148,24 +137,9 @@ export class SmUnitEditForm extends LitElement {
           composed: true,
         }),
       );
-      this.dispatchEvent(
-        new CustomEvent('sm-toast', {
-          detail: { message: 'Unit updated', variant: 'success' },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+      emitToast(this, 'Unit updated', 'success');
     } catch (err) {
-      this.dispatchEvent(
-        new CustomEvent('sm-toast', {
-          detail: {
-            message: err instanceof Error ? err.message : 'Failed to update unit',
-            variant: 'error',
-          },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+      emitToast(this, err instanceof Error ? err.message : 'Failed to update unit', 'error');
     } finally {
       this.saving = false;
     }
