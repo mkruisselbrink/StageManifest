@@ -169,7 +169,15 @@ export class SmUnitReadonlyCard extends LitElement {
               </div>
             </div>
             <div>
-              <div class="kv-label">Parent Container</div>
+              <div class="kv-label">
+                ${
+                  u.mountKind === 'attached'
+                    ? 'Attached To'
+                    : u.mountKind === 'mounted'
+                      ? 'Mounted In'
+                      : 'Parent Container'
+                }
+              </div>
               <div class="kv-val">
                 ${
                   parent

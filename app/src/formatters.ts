@@ -12,6 +12,7 @@ import {
   type ConnectorGender,
   type EventKind,
   type EventStatus,
+  type MountKind,
   type SpecSchemaKey,
   type TrackingMode,
   type UnitBindingMode,
@@ -36,10 +37,12 @@ export function formatUnitStatus(status: UnitStatus | string): string {
   }
 }
 
-/** Formats a derived unit location state (`in_container`, `at_location`, etc.). */
-export function formatLocationState(state: string): string {
+/** Formats a derived unit location state (`in_container`, `at_location`, etc.), respecting `mountKind`. */
+export function formatLocationState(state: string, mountKind?: MountKind | null): string {
   switch (state) {
     case 'in_container':
+      if (mountKind === 'attached') return 'Attached';
+      if (mountKind === 'mounted') return 'Mounted';
       return 'In Container';
     case 'at_location':
       return 'At Location';
@@ -52,6 +55,13 @@ export function formatLocationState(state: string): string {
     default:
       return state.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   }
+}
+
+/** Returns the natural preposition for a unit's parent relation (`Attached to`, `Mounted in`, or `Inside`). */
+export function formatParentRelationPrefix(mountKind?: MountKind | null): string {
+  if (mountKind === 'attached') return 'Attached to';
+  if (mountKind === 'mounted') return 'Mounted in';
+  return 'Inside';
 }
 
 /** Formats an `EventStatus` for display badges. */

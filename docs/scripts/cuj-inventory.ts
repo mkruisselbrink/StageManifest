@@ -896,36 +896,35 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.getByRole('button', { name: /4 bulk/ }).click();
   await snap('cuj06-containers');
 
-  // REAL Move submit (testing non-container attachable parent 00002!) + restore back to 00001
-  const bagRow = page.locator('.node-card', { hasText: '00003' }).first();
-  await bagRow.getByRole('button', { name: 'Move' }).click();
-  await page.getByRole('heading', { name: /Move 00003/ }).waitFor();
-  await page.getByRole('combobox', { name: /Parent Container \/ Unit/ }).click();
-  await page
-    .getByRole('listbox', { name: /Parent Container \/ Unit/ })
-    .getByRole('option', { name: /00002/ })
-    .click();
+  // Verify attached-only accessory parents (e.g. speaker 00001 with attached tote 00003) are NOT shown as containers
+  await expect(page.locator('.node-card', { hasText: '00003' })).toHaveCount(0);
+
+  // REAL Move submit on a real container child (00011 mounted in RF Rack A) -> top-level -> restore
+  const rxRow = page.locator('.node-card', { hasText: '00011' }).first();
+  await rxRow.getByRole('button', { name: 'Move' }).click();
+  await page.getByRole('heading', { name: /Move 00011/ }).waitFor();
+  await page.locator('#mv-kind').selectOption('stored');
   await snap('cuj06-container-move-modal');
   await page.getByRole('button', { name: 'Save Placement' }).click();
-  await page.getByRole('heading', { name: /Move 00003/ }).waitFor({ state: 'hidden' });
+  await page.getByRole('heading', { name: /Move 00011/ }).waitFor({ state: 'hidden' });
   expect(
-    db.get<{ parent_unit_id: string | null }>(
-      `SELECT parent_unit_id FROM asset_units WHERE id = 'u-bag1'`,
-    )?.parent_unit_id,
-  ).toBe('u-ev2');
-  // Move 00003 back onto 00001 so CUJ-9 packs 00001 + attached 00003 cleanly
+    db.get<{ mount_kind: string | null }>(
+      `SELECT mount_kind FROM asset_units WHERE asset_tag = '00011'`,
+    )?.mount_kind,
+  ).toBe('stored');
+  // Restore 00011 back to mounted
   await page
-    .locator('.node-card', { hasText: '00003' })
+    .locator('.node-card', { hasText: '00011' })
     .first()
     .getByRole('button', { name: 'Move' })
     .click();
-  await page.getByRole('combobox', { name: /Parent Container \/ Unit/ }).click();
-  await page
-    .getByRole('listbox', { name: /Parent Container \/ Unit/ })
-    .getByRole('option', { name: /00001/ })
-    .click();
+  await page.locator('#mv-kind').selectOption('mounted');
   await page.getByRole('button', { name: 'Save Placement' }).click();
-  await page.getByRole('heading', { name: /Move 00003/ }).waitFor({ state: 'hidden' });
+  await page.getByRole('heading', { name: /Move 00011/ }).waitFor({ state: 'hidden' });
+
+  // Verify attached accessory unit detail (/u/00003) displays 'Attached' & 'Attached to' (not 'Inside')
+  await page.goto(`${baseUrl}/u/00003`);
+  await expect(page.getByText('Attached to Everse 8 #1', { exact: true })).toBeVisible();
 
   await nav()
     .getByRole('button', { name: /Assets \(Units\)/ })

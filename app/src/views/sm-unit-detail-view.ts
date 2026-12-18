@@ -24,7 +24,12 @@ import {
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
-import { formatLocationState, formatUnitStatus, unitStatusBadgeClass } from '../formatters.js';
+import {
+  formatLocationState,
+  formatParentRelationPrefix,
+  formatUnitStatus,
+  unitStatusBadgeClass,
+} from '../formatters.js';
 import { formatLocationPath } from '../location-helpers.js';
 import { handleSpaLinkClick, navigateTo } from '../router.js';
 import { unitDetailStyles } from './sm-unit-detail-view.css.js';
@@ -338,7 +343,7 @@ export class SmUnitDetailView extends LitElement {
           <div
             style="margin-top:0.2rem;font-weight:600;display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center"
           >
-            <span class="badge">${formatLocationState(locationState.state)}</span>
+            <span class="badge">${formatLocationState(locationState.state, unit.mountKind)}</span>
             ${
               locationState.activeEvent
                 ? html`<span>
@@ -357,7 +362,7 @@ export class SmUnitDetailView extends LitElement {
             ${
               locationState.containerChain.length > 0
                 ? html`<span>
-                    Inside
+                    ${formatParentRelationPrefix(unit.mountKind)}
                     ${locationState.containerChain.map(
                       (c, idx) => html`
                         ${idx > 0 ? ' → ' : ''}

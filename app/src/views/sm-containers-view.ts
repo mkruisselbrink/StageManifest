@@ -330,7 +330,10 @@ export class SmContainersView extends LitElement {
     const modelById = new Map(s.allModels.map((m) => [m.id, m]));
     const tree = buildContainerTree(s.units, s.bulkStock, modelById);
     const containerRoots = tree.filter(
-      (n) => n.model?.isContainer || n.childUnits.length > 0 || n.bulkPools.length > 0,
+      (n) =>
+        n.model?.isContainer ||
+        n.bulkPools.length > 0 ||
+        n.childUnits.some((c) => c.unit.mountKind !== 'attached'),
     );
     const unitsById = new Map(s.units.map((u) => [u.id, u]));
     const parentCandidates = this.movingUnit

@@ -411,29 +411,28 @@ export function createStageManifestMcpServer(
       case 'get_unit':
         result = await client.getUnit(String(args.id));
         break;
-      case 'propose_unit_enrichment':
-        {
-          const s = (k: string) => (typeof args[k] === 'string' ? (args[k] as string) : undefined);
-          const n = (k: string) => (typeof args[k] === 'number' ? (args[k] as number) : undefined);
-          result = await client.proposeUnitEnrichment({
-            unitId: String(args.unitId),
-            proposedAssetTag: s('proposedAssetTag'),
-            proposedSpecOverrides: args.proposedSpecOverrides,
-            proposedSerialNumber: s('proposedSerialNumber'),
-            proposedWeightGramsOverride: n('proposedWeightGramsOverride'),
-            proposedNotes: s('proposedNotes'),
-            proposedPurchaseDate: s('proposedPurchaseDate'),
-            proposedPurchaseCostCents: n('proposedPurchaseCostCents'),
-            proposedSupplierId: s('proposedSupplierId'),
-            proposedSupplierName: s('proposedSupplierName'),
-            proposedOrderNumber: s('proposedOrderNumber'),
-            proposedWarrantyMonths: n('proposedWarrantyMonths'),
-            proposedParentUnitId: s('proposedParentUnitId'),
-            proposedMountKind: s('proposedMountKind'),
-            sourceSummary: s('sourceSummary'),
-          });
-          break;
-        }
+      case 'propose_unit_enrichment': {
+        const s = (k: string) => (typeof args[k] === 'string' ? (args[k] as string) : undefined);
+        const n = (k: string) => (typeof args[k] === 'number' ? (args[k] as number) : undefined);
+        result = await client.proposeUnitEnrichment({
+          unitId: String(args.unitId),
+          proposedAssetTag: s('proposedAssetTag'),
+          proposedSpecOverrides: args.proposedSpecOverrides,
+          proposedSerialNumber: s('proposedSerialNumber'),
+          proposedWeightGramsOverride: n('proposedWeightGramsOverride'),
+          proposedNotes: s('proposedNotes'),
+          proposedPurchaseDate: s('proposedPurchaseDate'),
+          proposedPurchaseCostCents: n('proposedPurchaseCostCents'),
+          proposedSupplierId: s('proposedSupplierId'),
+          proposedSupplierName: s('proposedSupplierName'),
+          proposedOrderNumber: s('proposedOrderNumber'),
+          proposedWarrantyMonths: n('proposedWarrantyMonths'),
+          proposedParentUnitId: s('proposedParentUnitId'),
+          proposedMountKind: s('proposedMountKind'),
+          sourceSummary: s('sourceSummary'),
+        });
+        break;
+      }
       case 'propose_unit_attachment': {
         const kind = String(args.kind) as StagedUnitProposalAttachmentKind;
         const proposalId = typeof args.proposalId === 'string' ? args.proposalId : undefined;
