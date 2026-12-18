@@ -22,15 +22,15 @@ Operational rules and invariants for coding agents working in `StageManifest`. R
 Imports flow strictly top-down with **zero circular dependencies**:
 
 1. **Zero-DOM / Worker & Node-Safe Core (no `lit`, no `node:*`):**
-   - `@stagemanifest/core` (depends only on `stagebus/contracts` & `stagebus/utils`)
+   - `@stagemanifest/core` (depends only on `stagebus/contracts/*` & `stagebus/utils`)
    - `@stagemanifest/snipeit-import` (depends only on `@stagemanifest/core`)
    - `@stagemanifest/state` (depends only on `@stagemanifest/core` & `stagebus/state`; IndexedDB via `IdbRepository` preserves `'memory'` fallback for Node tests)
    - `@stagemanifest/pwa` (`./client`, `./sw`, `./vite` entrypoints; depends only on `stagebus/pwa/*`)
 2. **Node-Only Backend & Agent Tooling (never imported by browser bundles):**
    - `@stagemanifest/server` (depends only on `@stagemanifest/core`, `@stagemanifest/snipeit-import`, plus pure-TS server stack: `zod`, `hono`, `@hono/node-server`, `drizzle-orm` — zero native C++ addons, Node 26 `node:sqlite` + `node:crypto` + `node:net` built-ins)
    - `@stagemanifest/mcp` (depends only on `@stagemanifest/core` + `@modelcontextprotocol/sdk`)
-3. **Browser Rendering & UI Layer (`lit` + `stagebus/{ui,audio-ui,state,utils}`):**
-   - `@stagemanifest/ui` (depends on `lit`, `@stagemanifest/core`, `stagebus/ui`, `stagebus/audio-ui`)
+3. **Browser Rendering & UI Layer (`lit` + `stagebus/{ui,define,state,utils}`):**
+   - `@stagemanifest/ui` (depends on `lit`, `@stagemanifest/core`, `stagebus/ui/*`, `stagebus/define/*`)
    - `app` (StageManifest PWA; depends on `lit`, `stagebus/*`, `@stagemanifest/core`, `@stagemanifest/state`, `@stagemanifest/ui`, `@stagemanifest/pwa`)
 
 ## Core Engineering Guardrails

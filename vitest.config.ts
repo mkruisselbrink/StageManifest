@@ -7,7 +7,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
-    projects: ['packages/*'],
+    projects: ['packages/*', 'app'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'json', 'json-summary', 'lcov'],
@@ -20,6 +20,7 @@ export default defineConfig({
         '**/main.ts',
         '**/vite-env.d.ts',
         'packages/ui/src/**/*.ts',
+        'app/src/**/*.ts',
         'packages/core/src/types/**/*.ts',
         'packages/core/src/interconnect/types.ts',
         'packages/core/src/wss/wss-types.ts',
