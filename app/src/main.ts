@@ -9,6 +9,7 @@
 
 import './styles.css';
 import { ROOT_TOKENS_CSS } from '@stagemanifest/ui/styles';
+import { LAZY_LOAD_FALLBACK_MESSAGE, loadOnce } from 'stagebus/ui/lazy-load';
 import type { SmShareView } from './features/share/sm-share-view.js';
 
 if (!document.getElementById('sm-root-tokens')) {
@@ -24,8 +25,26 @@ function parseShareToken(pathname: string): string | null {
   return match ? decodeURIComponent(match[1]) : null;
 }
 
-async function mountPublicShare(token: string): Promise<void> {
-  await import('./features/share/sm-share-view.js');
+let rootNavSeq = 0;
+
+function renderRootBootstrapFallback(): void {
+  const wrap = document.createElement('div');
+  wrap.setAttribute('role', 'alert');
+  wrap.style.cssText =
+    'padding:2rem;text-align:center;display:grid;gap:0.75rem;justify-items:center';
+  const msg = document.createElement('span');
+  msg.textContent = LAZY_LOAD_FALLBACK_MESSAGE;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.textContent = 'Reload';
+  btn.addEventListener('click', () => window.location.reload());
+  wrap.append(msg, btn);
+  document.body.replaceChildren(wrap);
+}
+
+async function mountPublicShare(token: string, seq: number): Promise<void> {
+  await loadOnce('route:share', () => import('./features/share/sm-share-view.js'));
+  if (seq !== rootNavSeq) return;
   const existing = document.querySelector('sm-share-view') as SmShareView | null;
   if (existing) {
     existing.token = token;
@@ -41,18 +60,30 @@ async function mountPublicShare(token: string): Promise<void> {
   }
 }
 
-const initialShareToken = parseShareToken(window.location.pathname);
-
-if (initialShareToken) {
-  void mountPublicShare(initialShareToken);
-  window.addEventListener('popstate', () => {
-    const nextToken = parseShareToken(window.location.pathname);
+async function syncRootViewForLocation(): Promise<void> {
+  const seq = ++rootNavSeq;
+  const nextToken = parseShareToken(window.location.pathname);
+  try {
     if (nextToken) {
-      void mountPublicShare(nextToken);
+      await mountPublicShare(nextToken, seq);
     } else {
-      void import('./shell/boot-app.js').then(({ bootAppShell }) => bootAppShell());
+      const { bootAppShell } = await import('./shell/boot-app.js');
+      if (seq !== rootNavSeq) return;
+      bootAppShell();
     }
-  });
-} else {
-  void import('./shell/boot-app.js').then(({ bootAppShell }) => bootAppShell());
+  } catch {
+    if (seq === rootNavSeq) renderRootBootstrapFallback();
+  }
 }
+
+window.addEventListener('vite:preloadError', (ev) => {
+  if (document.querySelector('sm-app')) return;
+  ev.preventDefault();
+  window.location.reload();
+});
+
+window.addEventListener('popstate', () => {
+  void syncRootViewForLocation();
+});
+
+void syncRootViewForLocation();

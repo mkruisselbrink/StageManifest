@@ -138,10 +138,15 @@ export class EventDetailController implements ReactiveController {
   private async reloadPackOnly(): Promise<void> {
     const { store, state, eventId } = this.getContext();
     if (!eventId || state.offlineMode) return;
+    const seq = this.loadSeq;
+    const reqEventId = eventId;
     try {
-      this.detail = await store.client.getEvent(eventId);
+      const detail = await store.client.getEvent(eventId);
+      if (seq !== this.loadSeq || reqEventId !== this.getContext().eventId) return;
+      this.detail = detail;
       this.host.requestUpdate();
     } catch {
+      if (seq !== this.loadSeq || reqEventId !== this.getContext().eventId) return;
       await this.reloadAll();
     }
   }
@@ -149,8 +154,10 @@ export class EventDetailController implements ReactiveController {
   private async reloadPatchSheet(): Promise<void> {
     const { store, eventId } = this.getContext();
     if (!eventId || this.isEffectiveOffline) return;
+    const seq = this.loadSeq;
+    const reqEventId = eventId;
     const sheet = await store.client.getEventPatchSheet(eventId).catch(() => null);
-    if (!sheet) return;
+    if (!sheet || seq !== this.loadSeq || reqEventId !== this.getContext().eventId) return;
     this.patchSheet = sheet;
     this.callbacks.onPatchSheetLoaded?.(sheet);
     this.host.requestUpdate();

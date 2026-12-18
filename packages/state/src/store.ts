@@ -118,6 +118,7 @@ export class AppStateStore {
   public readonly offline: OfflineMirrorStore;
   private readonly listeners = new Set<StoreListener>();
   private state: AppStateSnapshot;
+  private pinnedRefreshTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     options: {
@@ -187,6 +188,7 @@ export class AppStateStore {
   /** Updates online/offline connectivity state and re-validates session on reconnect. */
   public setOnline(online: boolean): void {
     if (!online) {
+      this.clearPinnedRefreshTimer();
       this.setState({ offlineMode: true });
       return;
     }
@@ -324,6 +326,7 @@ export class AppStateStore {
    * failures do not silently leave an active session cookie behind.
    */
   public async logout(onClearManualCache?: () => Promise<void>): Promise<void> {
+    this.clearPinnedRefreshTimer();
     try {
       await this.client.logout();
     } catch (err) {
@@ -486,11 +489,41 @@ export class AppStateStore {
       kitItems: next.kitItems,
       issues: next.issues,
     });
+
+    if (
+      next.pinnedEventIds.length > 0 &&
+      !next.offlineMode &&
+      (requested.has('units') ||
+        requested.has('bulkStock') ||
+        requested.has('kits') ||
+        requested.has('events'))
+    ) {
+      this.schedulePinnedEventRefresh();
+    }
+  }
+
+  private clearPinnedRefreshTimer(): void {
+    if (this.pinnedRefreshTimer !== null) {
+      clearTimeout(this.pinnedRefreshTimer);
+      this.pinnedRefreshTimer = null;
+    }
+  }
+
+  private schedulePinnedEventRefresh(): void {
+    this.clearPinnedRefreshTimer();
+    if (this.state.pinnedEventIds.length === 0 || this.state.offlineMode) return;
+    this.pinnedRefreshTimer = setTimeout(() => {
+      this.pinnedRefreshTimer = null;
+      const pinnedIds = this.state.pinnedEventIds;
+      if (pinnedIds.length === 0 || this.state.offlineMode) return;
+      void Promise.allSettled(pinnedIds.map((id) => this.refreshPinnedEvent(id)));
+    }, 200);
   }
 
   /** Refreshes catalog, taxonomy, kits, issues, and events from the server and updates offline mirror. */
   public async refreshAll(): Promise<void> {
     await this.refresh(...ALL_REFRESH_SLICES);
+    this.clearPinnedRefreshTimer();
     // Best-effort refresh of any already-pinned offline venue bundles so post-pin edits stay fresh
     const pinnedIds = this.state.pinnedEventIds;
     if (pinnedIds.length > 0 && !this.state.offlineMode) {

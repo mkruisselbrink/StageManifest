@@ -11,6 +11,7 @@
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
+import { LAZY_LOAD_FALLBACK_MESSAGE, LazyElementController } from 'stagebus/ui/lazy-load';
 import { emitToast } from '../../../lib/toast.js';
 import { renderEventShareModal } from '../../../shared/sm-share-link-modal.js';
 import '../gear/sm-event-gear-list.js';
@@ -25,10 +26,13 @@ import {
 } from './event-detail.actions.js';
 import { renderEventDetailHeader, renderEventLoadFallback } from './event-header.js';
 import {
-  ensureAdvancingModalLoaded,
-  ensureEventTabLoaded,
+  EVENT_LAZY_LOADERS,
+  getEventPrintLazyKey,
   getEventPrintTargetForTab,
+  getEventTabLazyKey,
   printEventTarget,
+  type EventLazyKey,
+  type EventWorkspaceTab,
 } from './event-lazy.js';
 import {
   renderEventDetailDialogs,
@@ -83,6 +87,22 @@ export class SmEventDetailView extends LitElement {
   };
   private wasOffline = false;
 
+  private readonly lazy = new LazyElementController<EventLazyKey>(this, {
+    loaders: {
+      'tab:patch': () => EVENT_LAZY_LOADERS['tab:patch'](),
+      'tab:stage-plot': () => EVENT_LAZY_LOADERS['tab:stage-plot'](),
+      'tab:pack': () => EVENT_LAZY_LOADERS['tab:pack'](),
+      'modal:advancing': () => EVENT_LAZY_LOADERS['modal:advancing'](),
+      'print:pack': () => EVENT_LAZY_LOADERS['print:pack'](),
+      'print:patch': () => EVENT_LAZY_LOADERS['print:patch'](),
+      'print:advancing': () => EVENT_LAZY_LOADERS['print:advancing'](),
+    },
+    onError: (key) => {
+      if (key === 'modal:advancing') this.showAdvancingModal = false;
+      emitToast(this, LAZY_LOAD_FALLBACK_MESSAGE, 'error');
+    },
+  });
+
   private readonly data = new EventDetailController(
     this,
     () => ({ store: this.store, state: this.state, eventId: this.eventId }),
@@ -125,7 +145,7 @@ export class SmEventDetailView extends LitElement {
         this.tab = this.initialTab;
         this.printTarget = getEventPrintTargetForTab(this.initialTab);
         this.tabInitialized = true;
-        void ensureEventTabLoaded(this.initialTab);
+        this.ensureTabLoaded(this.initialTab);
       }
       void this.data.reload('all');
     } else if (offlineToggled && this.eventId) {
@@ -133,8 +153,14 @@ export class SmEventDetailView extends LitElement {
     }
   }
 
+  private ensureTabLoaded(tab: EventWorkspaceTab): void {
+    const tabKey = getEventTabLazyKey(tab);
+    if (tabKey) void this.lazy.ensure(tabKey);
+    this.lazy.prefetchHover(getEventPrintLazyKey(getEventPrintTargetForTab(tab)));
+  }
+
   private openAdvancing(): void {
-    void ensureAdvancingModalLoaded();
+    void this.lazy.ensure('modal:advancing');
     this.showAdvancingModal = true;
   }
 
@@ -149,13 +175,13 @@ export class SmEventDetailView extends LitElement {
       ['packing', 'packed', 'on_site'].includes(status) || this.state.user?.role === 'crew';
     this.tab = preferPack ? 'pack' : 'plan';
     this.printTarget = 'pack';
-    void ensureEventTabLoaded(this.tab);
+    this.ensureTabLoaded(this.tab);
   }
 
   private commitTabSwitch(nextTab: 'plan' | 'patch' | 'stage-plot' | 'pack'): void {
     this.tab = nextTab;
     this.printTarget = getEventPrintTargetForTab(nextTab);
-    void ensureEventTabLoaded(nextTab);
+    this.ensureTabLoaded(nextTab);
     if (typeof window !== 'undefined' && window.location.pathname.startsWith('/events/')) {
       const url = `/events/${encodeURIComponent(this.eventId)}?tab=${nextTab}`;
       if (window.location.pathname + window.location.search !== url) {
@@ -296,37 +322,45 @@ export class SmEventDetailView extends LitElement {
         })}
 
         <div id="ev-tabpanel" role="tabpanel" aria-labelledby="ev-tab-${this.tab}">
-          ${renderEventTabPanel({
-            tab: this.tab,
-            store: this.store,
-            state: s,
-            detail: this.data.detail,
-            eventId: this.eventId,
-            canEditPlan,
-            canEditPlot: isAdmin && !isClosed,
-            readiness: this.data.readiness,
-            patchSummary: this.data.patchSummary,
-            conflicts: this.data.conflicts,
-            offlineBundle: this.data.offlineBundle,
-            patchSheet: this.data.patchSheet,
-            stagePlotsData: this.data.stagePlotsData,
-            selectedActId: this.patchSelectedActId,
-            onRefresh: (packOnly) => void this.data.reload(packOnly ? 'pack' : 'all'),
-            onRemoveItem: (id) => (this.confirmRemoveItemId = id),
-            onOpenPatchTab: () => this.requestTabSwitch('patch'),
-            onPatchSheetLoaded: (sheet, actId) => {
-              this.data.patchSheet = sheet;
-              this.patchSelectedView = actId || '';
-              if (actId && actId !== '__matrix__') this.patchSelectedActId = actId;
-            },
-            onSelectAct: (actId) => (this.patchSelectedActId = actId),
-            onStagePlotSaved: (data) => {
-              this.data.stagePlotsData = data;
-              void this.data.reload('all');
-              void this.data.reload('patch');
-            },
-            onOpenAdvancing: () => this.openAdvancing(),
-          })}
+          ${(() => {
+            const tabKey = getEventTabLazyKey(this.tab);
+            if (tabKey && this.lazy.hasError(tabKey)) {
+              return this.lazy.renderFallback(tabKey, {
+                testId: `event-tab-fallback-${this.tab}`,
+              });
+            }
+            return renderEventTabPanel({
+              tab: this.tab,
+              store: this.store,
+              state: s,
+              detail: this.data.detail,
+              eventId: this.eventId,
+              canEditPlan,
+              canEditPlot: isAdmin && !isClosed,
+              readiness: this.data.readiness,
+              patchSummary: this.data.patchSummary,
+              conflicts: this.data.conflicts,
+              offlineBundle: this.data.offlineBundle,
+              patchSheet: this.data.patchSheet,
+              stagePlotsData: this.data.stagePlotsData,
+              selectedActId: this.patchSelectedActId,
+              onRefresh: (packOnly) => void this.data.reload(packOnly ? 'pack' : 'all'),
+              onRemoveItem: (id) => (this.confirmRemoveItemId = id),
+              onOpenPatchTab: () => this.requestTabSwitch('patch'),
+              onPatchSheetLoaded: (sheet, actId) => {
+                this.data.patchSheet = sheet;
+                this.patchSelectedView = actId || '';
+                if (actId && actId !== '__matrix__') this.patchSelectedActId = actId;
+              },
+              onSelectAct: (actId) => (this.patchSelectedActId = actId),
+              onStagePlotSaved: (data) => {
+                this.data.stagePlotsData = data;
+                void this.data.reload('all');
+                void this.data.reload('patch');
+              },
+              onOpenAdvancing: () => this.openAdvancing(),
+            });
+          })()}
         </div>
       </div>
 

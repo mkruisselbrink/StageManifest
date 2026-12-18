@@ -8,6 +8,13 @@
 
 import type { AppStateSnapshot, AppStateStore, ThemeMode } from '@stagemanifest/state';
 import { html, type TemplateResult } from 'lit';
+import {
+  clearLazyLoadEntry,
+  getLazyLoadState,
+  loadOnce,
+  prefetchOnHover,
+  type LazyLoadRetryOptions,
+} from 'stagebus/ui/lazy-load';
 import { navigateTo, type AppRoute } from './router.js';
 
 /** Context passed to each route's Lit view renderer. */
@@ -26,7 +33,7 @@ export interface RouteDef<N extends AppRoute['name']> {
 }
 
 /** Exhaustive lazy route registry keyed by `AppRoute['name']`. */
-export const ROUTES = {
+export const ROUTES: { [N in AppRoute['name']]: RouteDef<N> } = {
   dashboard: {
     name: 'dashboard',
     load: () => import('../features/dashboard/sm-dashboard-view.js'),
@@ -185,28 +192,39 @@ export const ROUTES = {
     load: () => import('../features/share/sm-share-view.js'),
     render: (r) => html`<sm-share-view .token=${r.token}></sm-share-view>`,
   },
-} satisfies { [N in AppRoute['name']]: RouteDef<N> };
+};
 
-const loadedRoutes = new Set<AppRoute['name']>();
+function routeLazyKey(name: AppRoute['name']): string {
+  return `route:${name}`;
+}
 
 /** Returns whether the JS chunk for `name` has already finished loading. */
 export function isRouteLoaded(name: AppRoute['name']): boolean {
-  return loadedRoutes.has(name);
+  return getLazyLoadState(routeLazyKey(name)).status === 'loaded';
 }
 
 /** Loads the JS chunk for `name`, caching completion for synchronous future checks. */
-export async function loadRouteChunk(name: AppRoute['name']): Promise<void> {
-  if (loadedRoutes.has(name)) return;
-  await ROUTES[name].load();
-  loadedRoutes.add(name);
+export async function loadRouteChunk(
+  name: AppRoute['name'],
+  retryOptions?: LazyLoadRetryOptions,
+): Promise<void> {
+  const def = ROUTES[name] as RouteDef<AppRoute['name']>;
+  await loadOnce(routeLazyKey(name), () => def.load(), retryOptions);
+}
+
+/** Clears any failed lazy-load state for `name` and retries loading its chunk. */
+export async function retryRouteChunk(
+  name: AppRoute['name'],
+  retryOptions?: LazyLoadRetryOptions,
+): Promise<void> {
+  clearLazyLoadEntry(routeLazyKey(name));
+  await loadRouteChunk(name, retryOptions);
 }
 
 /** Best-effort background prefetch for a route chunk (never throws). */
 export function prefetchRoute(name: AppRoute['name']): void {
-  if (loadedRoutes.has(name)) return;
-  void loadRouteChunk(name).catch(() => {
-    // Ignore speculative prefetch failures; actual navigation handles errors visibly.
-  });
+  const def = ROUTES[name] as RouteDef<AppRoute['name']>;
+  prefetchOnHover(routeLazyKey(name), () => def.load());
 }
 
 /** Renders the active `AppRoute` template using the lazy `ROUTES` registry. */

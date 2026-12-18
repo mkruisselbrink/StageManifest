@@ -7,7 +7,7 @@
  */
 
 import type { ItemModel } from '@stagemanifest/core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ApiError, StageManifestClient } from './http-client.js';
 import { OfflineMirrorStore } from './offline-store.js';
 import { AppStateStore } from './store.js';
@@ -465,5 +465,107 @@ describe('@stagemanifest/state', () => {
     requestedUrls.length = 0;
     await store.refresh('kits');
     expect(requestedUrls).toEqual(['/api/kits']);
+  });
+
+  it('debounces pinned offline event bundle refresh on units, bulkStock, kits, and events slices but not categories', async () => {
+    vi.useFakeTimers();
+    try {
+      const model = makeModelWithCost();
+      let bundleFetchCount = 0;
+      const fakeFetch: typeof fetch = async (input) => {
+        const url = String(input);
+        const json = (body: unknown) =>
+          new Response(JSON.stringify(body), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        if (url.endsWith('/api/auth/me')) {
+          return json({
+            authenticated: true,
+            hasUsers: true,
+            user: { id: 'u1', email: 'a@test.local', name: 'Admin', role: 'admin' },
+            instanceCurrency: 'USD',
+            instanceTimezone: 'UTC',
+            companyName: null,
+          });
+        }
+        if (url.endsWith('/api/categories')) return json({ categories: [] });
+        if (url.endsWith('/api/manufacturers')) return json({ manufacturers: [] });
+        if (url.endsWith('/api/suppliers')) return json({ suppliers: [] });
+        if (url.endsWith('/api/locations')) return json({ locations: [] });
+        if (url.endsWith('/api/signal-types')) return json({ signalTypes: [] });
+        if (url.endsWith('/api/connector-types')) return json({ connectorTypes: [] });
+        if (url.endsWith('/api/stand-types')) return json({ standTypes: [] });
+        if (url.endsWith('/api/wireless-families')) return json({ wirelessFamilies: [] });
+        if (url.includes('/api/models')) return json({ models: [model] });
+        if (url.endsWith('/api/units')) return json({ units: [] });
+        if (url.endsWith('/api/bulk-stock')) return json({ bulkStock: [] });
+        if (url.endsWith('/api/kits')) return json({ kits: [], kitItems: [] });
+        if (url.endsWith('/api/issues')) return json({ issues: [] });
+        if (url.endsWith('/api/events')) return json({ events: [] });
+        if (url.includes('/api/offline/event-bundle/ev-1')) {
+          bundleFetchCount += 1;
+          return json({
+            syncedAt: '2026-06-01T00:00:00.000Z',
+            event: {
+              id: 'ev-1',
+              name: 'Pinned Show',
+              eventKind: 'gig',
+              venue: 'Hall',
+              address: '',
+              client: '',
+              contactName: '',
+              contactPhone: '',
+              startAt: '2026-06-10T18:00:00.000Z',
+              endAt: '2026-06-10T23:00:00.000Z',
+              loadOutAt: null,
+              returnAt: null,
+              status: 'planned',
+              packingSnapshotAt: null,
+              notes: '',
+              crewNotes: '',
+              createdAt: '2026-06-01T00:00:00.000Z',
+              updatedAt: '2026-06-01T00:00:00.000Z',
+            },
+            items: [],
+            assignments: [],
+            containerOverrides: [],
+            waivers: [],
+            models: [model],
+            units: [],
+            categories: [],
+            attachments: [],
+          });
+        }
+        return json({});
+      };
+
+      const store = new AppStateStore({ fetchImpl: fakeFetch, offlineMode: 'memory' });
+      await store.init();
+      await store.pinEventOffline('ev-1');
+      bundleFetchCount = 0;
+
+      // Categories-only refresh must NOT schedule a pinned bundle refresh
+      await store.refresh('categories');
+      await vi.advanceTimersByTimeAsync(300);
+      expect(bundleFetchCount).toBe(0);
+
+      // Each of units, bulkStock, kits, events triggers a debounced pinned bundle refresh
+      for (const slice of ['units', 'bulkStock', 'kits', 'events'] as const) {
+        const before = bundleFetchCount;
+        await store.refresh(slice);
+        await vi.advanceTimersByTimeAsync(250);
+        expect(bundleFetchCount).toBe(before + 1);
+      }
+
+      // Rapid back-to-back refreshes coalesce into a single pinned bundle fetch
+      const beforeCoalesced = bundleFetchCount;
+      await store.refresh('units');
+      await store.refresh('kits');
+      await vi.advanceTimersByTimeAsync(250);
+      expect(bundleFetchCount).toBe(beforeCoalesced + 1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

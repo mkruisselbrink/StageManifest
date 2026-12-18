@@ -15,6 +15,7 @@ import { html, LitElement } from 'lit';
 import { readStorageJson, writeStorageJson } from 'stagebus/state';
 import 'stagebus/define/sbus-status-banner';
 import 'stagebus/define/sbus-help-modal';
+import { ShellWindowController } from 'stagebus/ui/controllers';
 import { dispatchKeyboardShortcut } from 'stagebus/ui/keyboard';
 import { ToastController } from 'stagebus/ui/toast-controller';
 import { formatDateTime, formatUserRole } from '../lib/formatters.js';
@@ -45,7 +46,6 @@ export class SmApp extends LitElement {
     mobileNavOpen: { state: true },
     mobileSearchOpen: { state: true },
     helpModalOpen: { state: true },
-    applySwUpdate: { state: true },
     updateBannerDismissed: { state: true },
   };
 
@@ -66,10 +66,8 @@ export class SmApp extends LitElement {
   private mobileSearchOpen = false;
   private helpModalOpen = false;
   private drawerPointerDownOnBackdrop = false;
-  private applySwUpdate: (() => void) | null = null;
   private updateBannerDismissed = false;
   private unsub: (() => void) | null = null;
-  private unsubSwUpdate: (() => void) | null = null;
 
   private readonly onKeydown = (e: KeyboardEvent) => {
     dispatchKeyboardShortcut(e, {
@@ -81,14 +79,16 @@ export class SmApp extends LitElement {
     });
   };
 
+  private readonly shellWindow = new ShellWindowController(this, {
+    onKeyDown: this.onKeydown,
+    observeSwUpdate: observeServiceWorkerUpdate,
+    handlePreloadError: true,
+    disableNumberInputWheel: false,
+  });
+
   public override connectedCallback(): void {
     super.connectedCallback();
     this.bindStore();
-    window.addEventListener('keydown', this.onKeydown);
-    this.unsubSwUpdate = observeServiceWorkerUpdate((apply) => {
-      this.applySwUpdate = apply;
-      this.updateBannerDismissed = false;
-    });
     const savedTheme = readStorageJson<ThemeMode>('sm-theme') ?? 'system';
     this.applyTheme(savedTheme);
     const savedUnit = readStorageJson<string>('sm-unit-system');
@@ -99,9 +99,6 @@ export class SmApp extends LitElement {
 
   public override disconnectedCallback(): void {
     super.disconnectedCallback();
-    window.removeEventListener('keydown', this.onKeydown);
-    this.unsubSwUpdate?.();
-    this.unsubSwUpdate = null;
     this.unsub?.();
     this.unsub = null;
   }
@@ -261,15 +258,26 @@ export class SmApp extends LitElement {
   private renderView() {
     if (this.router.loadError) {
       return html`
-        <div class="route-error-card" role="alert">
+        <div class="route-error-card" role="alert" data-testid="route-load-fallback">
           <span>${this.router.loadError}</span>
-          <button
-            type="button"
-            class="btn btn-sm btn-primary"
-            @click=${() => window.location.reload()}
-          >
-            Reload StageManifest
-          </button>
+          <div style="display:flex;gap:0.5rem">
+            <button
+              type="button"
+              class="btn btn-sm"
+              data-testid="lazy-retry-btn"
+              @click=${() => void this.router.retry()}
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm btn-primary"
+              data-testid="lazy-reload-btn"
+              @click=${() => this.shellWindow.applyServiceWorkerUpdate()}
+            >
+              Reload to update
+            </button>
+          </div>
         </div>
       `;
     }
@@ -349,7 +357,7 @@ export class SmApp extends LitElement {
               synced-at=${s.lastSyncedAt ? formatDateTime(s.lastSyncedAt, s.instanceTimezone) : ''}
             ></sm-offline-banner>
             ${
-              this.applySwUpdate && !this.updateBannerDismissed
+              this.shellWindow.swUpdateReady && !this.updateBannerDismissed
                 ? html`<sbus-status-banner
                     .open=${true}
                     tone="info"
@@ -360,7 +368,7 @@ export class SmApp extends LitElement {
                       type="button"
                       class="btn btn-sm btn-primary"
                       data-testid="btn-sw-reload"
-                      @click=${() => this.applySwUpdate?.()}
+                      @click=${() => this.shellWindow.applyServiceWorkerUpdate()}
                     >
                       Reload to update
                     </button>
@@ -495,7 +503,7 @@ export class SmApp extends LitElement {
 
         <sbus-help-modal
           .open=${this.helpModalOpen}
-          .updateReady=${Boolean(this.applySwUpdate)}
+          .updateReady=${this.shellWindow.swUpdateReady}
           appName="StageManifest"
           .appSummary=${SM_HELP_SUMMARY}
           .resources=${SM_HELP_RESOURCES}
@@ -503,7 +511,7 @@ export class SmApp extends LitElement {
           .footerNote=${SM_HELP_FOOTER_NOTE}
           .repoUrl=${SM_GITHUB_REPO_URL}
           dialogTestId="help-modal"
-          @apply-app-update=${() => this.applySwUpdate?.()}
+          @apply-app-update=${() => this.shellWindow.applyServiceWorkerUpdate()}
           @close-modal=${() => {
             this.helpModalOpen = false;
           }}

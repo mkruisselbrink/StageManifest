@@ -1,0 +1,167 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * `happy-dom` tests for Share <-> App `popstate` transitions (`bootAppShell` +
+ * `RouteLoaderController` re-mounting) and `vite:preloadError` fallback banner on `<sm-app>`.
+ */
+
+import { DEFAULT_AUTO_TAG_FORMAT } from '@stagemanifest/core';
+import { AppStateStore, type AppStateSnapshot } from '@stagemanifest/state';
+import { resetLazyLoadCacheForTests } from 'stagebus/ui/lazy-load';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ROUTES } from '../routing/routes.js';
+import { bootAppShell, resetBootAppForTests } from './boot-app.js';
+import './sm-app.js';
+import type { SmApp } from './sm-app.js';
+
+function createMockSnapshot(): AppStateSnapshot {
+  return {
+    authLoading: false,
+    authenticated: true,
+    hasUsers: true,
+    user: { id: 'u1', email: 'tech@example.com', name: 'Tech', role: 'admin' },
+    instanceCurrency: 'USD',
+    instanceTimezone: 'UTC',
+    companyName: 'StageCo',
+    autoTagFormat: DEFAULT_AUTO_TAG_FORMAT,
+    offlineMode: false,
+    pinnedEventIds: [],
+    categories: [],
+    manufacturers: [],
+    suppliers: [],
+    locations: [],
+    signalTypes: [],
+    connectorTypes: [],
+    standTypes: [],
+    wirelessFamilies: [],
+    models: [],
+    allModels: [],
+    units: [],
+    bulkStock: [],
+    kits: [],
+    kitItems: [],
+    issues: [],
+    events: [],
+    pendingEnrichmentCount: 0,
+    unitSystem: 'imperial',
+    theme: 'light',
+    lastSyncedAt: null,
+  };
+}
+
+describe('bootAppShell & <sm-app> resilience', () => {
+  let origMatchMedia: unknown;
+
+  beforeEach(() => {
+    resetBootAppForTests();
+    resetLazyLoadCacheForTests();
+    origMatchMedia = window.matchMedia;
+    (window as unknown as { matchMedia: unknown }).matchMedia = vi.fn().mockReturnValue({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
+    localStorage.setItem('sm-theme', JSON.stringify('light'));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.replaceChildren();
+    localStorage.clear();
+    window.history.replaceState({}, '', '/');
+    (window as unknown as { matchMedia: unknown }).matchMedia = origMatchMedia;
+  });
+
+  it('re-mounts <sm-app> on /share/tok1 -> / -> /share/tok1 -> /events and activates /events', async () => {
+    const initSpy = vi.spyOn(AppStateStore.prototype, 'init').mockResolvedValue(undefined);
+    vi.spyOn(AppStateStore.prototype, 'getSnapshot').mockReturnValue(createMockSnapshot());
+    const dashLoadSpy = vi.spyOn(ROUTES.dashboard, 'load').mockResolvedValue({});
+    const eventsLoadSpy = vi.spyOn(ROUTES.events, 'load').mockResolvedValue({});
+
+    // 1. Initial load on /share/tok1
+    window.history.replaceState({}, '', '/share/tok1');
+    const share1 = document.createElement('sm-share-view');
+    document.body.replaceChildren(share1);
+    expect(document.querySelector('sm-app')).toBeNull();
+
+    // 2. Popstate to /
+    window.history.replaceState({}, '', '/');
+    bootAppShell();
+    const app1 = document.querySelector('sm-app') as SmApp;
+    expect(app1).toBeTruthy();
+    expect(initSpy).toHaveBeenCalledTimes(1);
+    await app1.updateComplete;
+    expect(dashLoadSpy).toHaveBeenCalledTimes(1);
+
+    // 3. Popstate back to /share/tok1 (replaces <sm-app> with <sm-share-view>)
+    window.history.replaceState({}, '', '/share/tok1');
+    const share2 = document.createElement('sm-share-view');
+    app1.replaceWith(share2);
+    expect(document.querySelector('sm-app')).toBeNull();
+
+    // 4. Popstate to /events: bootAppShell re-mounts <sm-app> reusing store and activating /events
+    window.history.replaceState({}, '', '/events');
+    bootAppShell();
+    const app2 = document.querySelector('sm-app') as SmApp;
+    expect(app2).toBeTruthy();
+    expect(app2.store).toBe(app1.store);
+    expect(initSpy).toHaveBeenCalledTimes(1);
+    await app2.updateComplete;
+    await vi.waitFor(() => {
+      expect(eventsLoadSpy).toHaveBeenCalledTimes(1);
+      expect(app2.renderRoot.querySelector('sm-events-view')).toBeTruthy();
+    });
+  });
+
+  it('shows update banner on vite:preloadError without a waiting SW and reloads on click', async () => {
+    const reloadMock = vi.fn();
+    const origLocation = window.location;
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: {
+        pathname: origLocation.pathname,
+        search: origLocation.search,
+        href: origLocation.href,
+        origin: origLocation.origin,
+        assign: origLocation.assign?.bind(origLocation),
+        replace: origLocation.replace?.bind(origLocation),
+        reload: reloadMock,
+      },
+    });
+
+    try {
+      const app = document.createElement('sm-app') as SmApp;
+      app.store = {
+        client: { listActivity: vi.fn().mockResolvedValue({ activity: [] }) },
+        getSnapshot: () => createMockSnapshot(),
+        subscribe: () => () => {},
+        setTheme: vi.fn(),
+        setUnitSystem: vi.fn(),
+        logout: vi.fn().mockResolvedValue(undefined),
+      } as unknown as AppStateStore;
+      document.body.append(app);
+      await app.updateComplete;
+
+      expect(app.renderRoot.querySelector('[data-testid="btn-sw-reload"]')).toBeNull();
+
+      const ev = new CustomEvent('vite:preloadError', { cancelable: true });
+      window.dispatchEvent(ev);
+      expect(ev.defaultPrevented).toBe(true);
+
+      await app.updateComplete;
+      const reloadBtn = app.renderRoot.querySelector<HTMLButtonElement>(
+        '[data-testid="btn-sw-reload"]',
+      );
+      expect(reloadBtn).toBeTruthy();
+
+      reloadBtn!.click();
+      expect(reloadMock).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: origLocation,
+      });
+    }
+  });
+});

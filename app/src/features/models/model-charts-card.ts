@@ -13,12 +13,17 @@ import {
   type AttachmentKind,
 } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
+import { loadOnce } from 'stagebus/ui/lazy-load';
 
-let acousticsCardLoaded = false;
+/** Dynamic loader wrapper for the `@stagemanifest/ui/acoustics` card chunk. */
+export const ACOUSTICS_CARD_LOADER = {
+  load: (): Promise<unknown> => import('@stagemanifest/ui/acoustics'),
+};
+
 function ensureAcousticsCardLoaded(): void {
-  if (acousticsCardLoaded) return;
-  acousticsCardLoaded = true;
-  void import('@stagemanifest/ui/acoustics');
+  void loadOnce('ui:acoustics', () => ACOUSTICS_CARD_LOADER.load()).catch(() => {
+    // Fallback UI is surfaced when managed by LazyElementController.
+  });
 }
 
 /** Renders the complete `Files & Acoustics` tab for `<sm-model-detail-view>`. */
@@ -27,6 +32,8 @@ export function renderModelFilesTab(p: {
   readonly acousticSummary: AcousticProfileSummary | null;
   readonly isAdmin: boolean;
   readonly uploading: boolean;
+  readonly acousticsManaged?: boolean;
+  readonly acousticsFallback?: TemplateResult | null;
   readonly onUpload: (
     e: CustomEvent<{
       kind: AttachmentKind;
@@ -39,7 +46,7 @@ export function renderModelFilesTab(p: {
   readonly onDelete: (e: CustomEvent<{ attachmentId: string }>) => void;
   readonly onApplyAcousticSpecs: (e: CustomEvent<AcousticProfileSummary>) => void;
 }): TemplateResult {
-  if (p.acousticSummary) {
+  if (p.acousticSummary && !p.acousticsManaged) {
     ensureAcousticsCardLoaded();
   }
   return html`
@@ -59,13 +66,15 @@ export function renderModelFilesTab(p: {
       ${renderAcousticChartsCard(p.attachments)}
       ${
         p.acousticSummary
-          ? html`
-              <sm-speaker-acoustics-card
-                .summary=${p.acousticSummary}
-                ?can-apply=${p.isAdmin}
-                @sm-apply-specs=${p.onApplyAcousticSpecs}
-              ></sm-speaker-acoustics-card>
-            `
+          ? p.acousticsFallback
+            ? p.acousticsFallback
+            : html`
+                <sm-speaker-acoustics-card
+                  .summary=${p.acousticSummary}
+                  ?can-apply=${p.isAdmin}
+                  @sm-apply-specs=${p.onApplyAcousticSpecs}
+                ></sm-speaker-acoustics-card>
+              `
           : ''
       }
     </div>

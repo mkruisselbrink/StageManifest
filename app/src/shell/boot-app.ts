@@ -8,16 +8,26 @@ import { AppStateStore } from '@stagemanifest/state';
 import './sm-app.js';
 import type { SmApp } from './sm-app.js';
 
-let booted = false;
+let appStore: AppStateStore | null = null;
+let swRegistered = false;
+
+/** Resets module-level bootstrap state (intended for unit tests only). */
+export function resetBootAppForTests(): void {
+  appStore = null;
+  swRegistered = false;
+}
 
 /** Initializes the offline-capable `AppStateStore`, service worker, and `<sm-app>` shell. */
 export function bootAppShell(): void {
-  if (booted) return;
-  booted = true;
-
-  const store = new AppStateStore();
-  subscribeOnlineStatus((online) => store.setOnline(online));
-  void registerServiceWorker('/sw.js');
+  if (!appStore) {
+    appStore = new AppStateStore();
+    subscribeOnlineStatus((online) => appStore?.setOnline(online));
+    void appStore.init();
+  }
+  if (!swRegistered) {
+    swRegistered = true;
+    void registerServiceWorker('/sw.js');
+  }
 
   let appEl = document.querySelector('sm-app') as SmApp | null;
   if (!appEl) {
@@ -25,10 +35,8 @@ export function bootAppShell(): void {
     appEl = document.createElement('sm-app') as SmApp;
     document.body.append(appEl);
   }
-  appEl.store = store;
+  appEl.store = appStore;
   if (appEl.isConnected) {
     appEl.requestUpdate();
   }
-
-  void store.init();
 }
