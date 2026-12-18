@@ -116,6 +116,7 @@ export const creationsCss = css`
 export interface CreationFieldFormatContext {
   readonly connectorLabels: ReadonlyMap<string, string>;
   readonly signalLabels: ReadonlyMap<string, string>;
+  readonly unitLabels?: ReadonlyMap<string, string>;
   readonly unitSystem: UnitSystem;
   readonly currency: string;
 }
@@ -368,10 +369,17 @@ export function renderUnitCreationDetails(
   }
   if (proposal.parentUnitId) {
     const parent = unitsById.get(proposal.parentUnitId);
+    const parentLabel =
+      ctx.unitLabels?.get(proposal.parentUnitId) ??
+      (parent
+        ? parent.name
+          ? `${parent.name} (${parent.assetTag})`
+          : parent.assetTag
+        : proposal.parentUnitId);
     const mount = proposal.mountKind ? ` (${formatMountKind(proposal.mountKind)})` : '';
     entries.push({
       label: 'Parent Container',
-      value: `${parent ? `${parent.name ?? parent.assetTag} (${parent.assetTag})` : proposal.parentUnitId}${mount}`,
+      value: `${parentLabel}${mount}`,
     });
   }
   entries.push(

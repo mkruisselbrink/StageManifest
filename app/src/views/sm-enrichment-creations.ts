@@ -11,6 +11,7 @@ import type { BulkStockProposalMode, Location } from '@stagemanifest/core';
 import type { AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement, type TemplateResult } from 'lit';
+import { buildEnrichmentUnitLabels } from './enrichment-formatters.js';
 import {
   renderModelCreationCard,
   renderUnitCreationCard,
@@ -179,9 +180,18 @@ export class SmEnrichmentCreations extends LitElement {
   private confirmReject: ConfirmRejectTarget | null = null;
   private busy = false;
 
+  private unsubStore: (() => void) | null = null;
+
   public override connectedCallback(): void {
     super.connectedCallback();
+    this.unsubStore = this.store?.subscribe(() => this.requestUpdate()) ?? null;
     void this.reload();
+  }
+
+  public override disconnectedCallback(): void {
+    this.unsubStore?.();
+    this.unsubStore = null;
+    super.disconnectedCallback();
   }
 
   private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
@@ -371,6 +381,7 @@ export class SmEnrichmentCreations extends LitElement {
       fieldCtx: {
         connectorLabels: new Map(snap.connectorTypes.map((c) => [c.id, c.label])),
         signalLabels: new Map(snap.signalTypes.map((s) => [s.id, s.label])),
+        unitLabels: buildEnrichmentUnitLabels(snap.units, snap.allModels),
         unitSystem: snap.unitSystem,
         currency: snap.instanceCurrency,
       },

@@ -10,6 +10,7 @@
 import { ApiError, type AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
+import { buildEnrichmentLabelMaps } from './enrichment-formatters.js';
 import './sm-enrichment-creations.js';
 import {
   enrichmentViewCss,
@@ -74,9 +75,18 @@ export class SmEnrichmentView extends LitElement {
     readonly attachments: ReadonlySet<string>;
   } | null = null;
 
+  private unsubStore: (() => void) | null = null;
+
   public override connectedCallback(): void {
     super.connectedCallback();
+    this.unsubStore = this.store?.subscribe(() => this.requestUpdate()) ?? null;
     void this.load();
+  }
+
+  public override disconnectedCallback(): void {
+    this.unsubStore?.();
+    this.unsubStore = null;
+    super.disconnectedCallback();
   }
 
   private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
@@ -286,8 +296,7 @@ export class SmEnrichmentView extends LitElement {
 
   protected override render() {
     const snap = this.store.getSnapshot();
-    const connectorLabels = new Map(snap.connectorTypes.map((c) => [c.id, c.label]));
-    const signalLabels = new Map(snap.signalTypes.map((s) => [s.id, s.label]));
+    const labels = buildEnrichmentLabelMaps(snap);
     const showModels = this.filterTab === 'all' || this.filterTab === 'models';
     const showUnits = this.filterTab === 'all' || this.filterTab === 'units';
     const showCreations = this.filterTab === 'all' || this.filterTab === 'creations';
@@ -369,15 +378,10 @@ export class SmEnrichmentView extends LitElement {
                         batchChecked: this.selectedBatchUnitIds.has(item.proposal.id),
                         selectedFields,
                         selectedAttachments: selectedAtts,
-                        connectorLabels,
-                        signalLabels,
-                        supplierLabels: new Map(snap.suppliers.map((sup) => [sup.id, sup.name])),
-                        unitLabels: new Map(
-                          snap.units.map((u) => [
-                            u.id,
-                            u.name ? `${u.name} (${u.assetTag})` : u.assetTag,
-                          ]),
-                        ),
+                        connectorLabels: labels.connectorLabels,
+                        signalLabels: labels.signalLabels,
+                        supplierLabels: labels.supplierLabels,
+                        unitLabels: labels.unitLabels,
                         unitSystem: snap.unitSystem,
                         currency: snap.instanceCurrency,
                         onToggleBatch: (checked) => {
@@ -410,17 +414,16 @@ export class SmEnrichmentView extends LitElement {
                       const selectedReclass =
                         this.selectedReclassificationsById[item.proposal.id] ??
                         new Set(allReclassIds);
-                      const snap = this.store.getSnapshot();
                       return renderModelProposalCard({
                         item,
                         batchChecked: this.selectedBatchModelIds.has(item.proposal.id),
                         selectedFields,
                         selectedAttachments: selectedAtts,
                         selectedReclassifications: selectedReclass,
-                        connectorLabels,
-                        signalLabels,
-                        manufacturerLabels: new Map(snap.manufacturers.map((m) => [m.id, m.name])),
-                        categoryLabels: new Map(snap.categories.map((c) => [c.id, c.name])),
+                        connectorLabels: labels.connectorLabels,
+                        signalLabels: labels.signalLabels,
+                        manufacturerLabels: labels.manufacturerLabels,
+                        categoryLabels: labels.categoryLabels,
                         unitSystem: snap.unitSystem,
                         currency: snap.instanceCurrency,
                         fileUrlOf: (id) => this.store.client.stagedAttachmentFileUrl(id),

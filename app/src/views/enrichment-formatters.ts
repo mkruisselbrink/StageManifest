@@ -14,8 +14,10 @@ import {
   formatWeight,
   getPortSignals,
   UNIVERSAL_SPEC_FIELDS,
+  type AssetUnit,
   type ConnectorTypeRecord,
   type InterconnectSpec,
+  type ItemModel,
   type ModelPort,
   type UnitSystem,
 } from '@stagemanifest/core';
@@ -213,6 +215,44 @@ export function formatByteSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** Builds a `unitId -> "Model · Name (Tag)"` lookup map for rendering `parentUnitId` diffs. */
+export function buildEnrichmentUnitLabels(
+  units: readonly AssetUnit[],
+  models: readonly ItemModel[],
+): Map<string, string> {
+  const modelNameById = new Map(models.map((m) => [m.id, m.name]));
+  return new Map(
+    units.map((u) => {
+      const m = modelNameById.get(u.modelId);
+      const namePart = u.name ? (m ? `${m} · ${u.name}` : u.name) : (m ?? '');
+      return [u.id, namePart ? `${namePart} (${u.assetTag})` : u.assetTag] as const;
+    }),
+  );
+}
+
+/** Minimal store snapshot shape required to build enrichment label lookup maps. */
+export interface EnrichmentLabelSource {
+  readonly connectorTypes: readonly { readonly id: string; readonly label: string }[];
+  readonly signalTypes: readonly { readonly id: string; readonly label: string }[];
+  readonly suppliers: readonly { readonly id: string; readonly name: string }[];
+  readonly manufacturers: readonly { readonly id: string; readonly name: string }[];
+  readonly categories: readonly { readonly id: string; readonly name: string }[];
+  readonly units: readonly AssetUnit[];
+  readonly allModels: readonly ItemModel[];
+}
+
+/** Builds all entity ID -> human label maps needed by the enrichment review queue. */
+export function buildEnrichmentLabelMaps(snap: EnrichmentLabelSource) {
+  return {
+    connectorLabels: new Map(snap.connectorTypes.map((c) => [c.id, c.label])),
+    signalLabels: new Map(snap.signalTypes.map((s) => [s.id, s.label])),
+    supplierLabels: new Map(snap.suppliers.map((sup) => [sup.id, sup.name])),
+    manufacturerLabels: new Map(snap.manufacturers.map((m) => [m.id, m.name])),
+    categoryLabels: new Map(snap.categories.map((c) => [c.id, c.name])),
+    unitLabels: buildEnrichmentUnitLabels(snap.units, snap.allModels),
+  };
 }
 
 /** Extracts a concise display hostname from a remote attachment `sourceUrl`. */
