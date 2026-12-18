@@ -21,10 +21,8 @@ import {
   assertEventPlanMutable,
   assertUnitAssignableOrPackable,
 } from './event-assignment-guards.js';
-import { registerEventAssignmentRoutes } from './event-assignment-routes.js';
 import {
   persistMaterializedSnapshot,
-  registerEventOverrideRoutes,
   removeMaterializedDescendantsForContainer,
 } from './event-snapshot-routes.js';
 
@@ -325,7 +323,4 @@ export function registerEventItemsRoutes(app: AppHono): void {
     });
     return c.json({ appliedCount: itemsFromKit.length }, 200);
   });
-
-  registerEventAssignmentRoutes(app);
-  registerEventOverrideRoutes(app);
 }

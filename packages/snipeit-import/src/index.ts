@@ -23,4 +23,3 @@ export {
   type SnipeItImportPlan,
   type TableAccountingRow,
 } from './snipeit-mapper.js';
-export { buildSyntheticSnipeItZip, buildTestZip } from './fixtures/synthetic-snipeit.js';

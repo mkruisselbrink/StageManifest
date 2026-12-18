@@ -6,6 +6,21 @@
  * and domain-aligned primitive schemas for `@stagemanifest/server`.
  */
 
+import {
+  CONNECTOR_GENDERS,
+  CONTAINER_OVERRIDE_ACTIONS,
+  ENRICHMENT_STATUSES,
+  EVENT_ITEM_SOURCES,
+  EVENT_KINDS,
+  EVENT_STATUSES,
+  ISSUE_SEVERITIES,
+  ISSUE_STATUSES,
+  MOUNT_KINDS,
+  SPEC_SCHEMA_KEYS,
+  TOKEN_SCOPES,
+  TRACKING_MODES,
+  UNIT_STATUSES,
+} from '@stagemanifest/core';
 import { z } from 'zod';
 import { HttpError, readJsonBody, type AppContext } from './router.js';
 
@@ -69,78 +84,43 @@ export const NullableNonNegInt = z.number().int().min(0).nullable().optional();
 export const NullableString = z.string().nullable().optional();
 
 /** Valid inventory tracking modes. */
-export const TrackingModeSchema = z.enum(['serialized', 'bulk', 'consumable']);
+export const TrackingModeSchema = z.enum(TRACKING_MODES);
 
 /** Valid serialized unit lifecycle statuses. */
-export const UnitStatusSchema = z.enum(['available', 'needs_repair', 'missing', 'retired']);
+export const UnitStatusSchema = z.enum(UNIT_STATUSES);
 
 /** Valid container attachment/mount modes. */
-export const MountKindSchema = z.enum(['mounted', 'stored', 'attached']);
+export const MountKindSchema = z.enum(MOUNT_KINDS);
 
 /** Valid AI enrichment statuses. */
-export const EnrichmentStatusSchema = z.enum(['unreviewed', 'verified']);
+export const EnrichmentStatusSchema = z.enum(ENRICHMENT_STATUSES);
 
 /** Valid category spec schema keys. */
-export const SpecSchemaKeySchema = z.enum([
-  'microphone',
-  'speaker',
-  'wireless',
-  'mixer_interface',
-  'camera',
-  'lens',
-  'headphone_amp',
-  'cable',
-  'stand',
-  'di_signal_processor',
-  'headphone',
-  'case_rack',
-  'power_battery',
-]);
+export const SpecSchemaKeySchema = z.enum(SPEC_SCHEMA_KEYS);
 
 /** Valid API token scopes. */
-export const TokenScopeSchema = z.enum([
-  'catalog:read',
-  'catalog:enrich',
-  'catalog:write',
-  'attachments:write',
-  'events:read',
-  'events:write',
-  'admin',
-]);
+export const TokenScopeSchema = z.enum(TOKEN_SCOPES);
 
 /** Valid physical connector genders. */
-export const ConnectorGenderSchema = z.enum(['male', 'female']);
+export const ConnectorGenderSchema = z.enum(CONNECTOR_GENDERS);
 
 /** Valid maintenance issue severities. */
-export const IssueSeveritySchema = z.enum(['info', 'warning', 'blocking']);
+export const IssueSeveritySchema = z.enum(ISSUE_SEVERITIES);
 
 /** Valid maintenance issue lifecycle statuses. */
-export const IssueStatusSchema = z.enum(['open', 'resolved']);
+export const IssueStatusSchema = z.enum(ISSUE_STATUSES);
 
 /** Valid stage event kinds. */
-export const EventKindSchema = z.enum(['gig', 'loan', 'repair']);
+export const EventKindSchema = z.enum(EVENT_KINDS);
 
 /** Valid stage event lifecycle statuses. */
-export const EventStatusSchema = z.enum([
-  'planned',
-  'packing',
-  'packed',
-  'on_site',
-  'returned',
-  'cancelled',
-]);
+export const EventStatusSchema = z.enum(EVENT_STATUSES);
 
 /** Valid event item sources. */
-export const EventItemSourceSchema = z.enum([
-  'manual',
-  'kit',
-  'requirement',
-  'wss_import',
-  'container_child',
-]);
+export const EventItemSourceSchema = z.enum(EVENT_ITEM_SOURCES);
 
 /** Valid container override actions. */
-export const ContainerOverrideActionSchema = z.enum(['exclude', 'swap']);
+export const ContainerOverrideActionSchema = z.enum(CONTAINER_OVERRIDE_ACTIONS);
 
 /** Versioned specs JSON envelope (`schemaVersion: 1`). */
 export const VersionedSpecsSchema = z

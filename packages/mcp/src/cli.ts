@@ -58,7 +58,7 @@ export async function runSmCli(
 
 const isMain =
   typeof process.argv[1] === 'string' &&
-  (process.argv[1].endsWith('/sm-cli.ts') || process.argv[1].endsWith('/sm-cli.js'));
+  (process.argv[1].endsWith('/cli.ts') || process.argv[1].endsWith('/cli.js'));
 
 if (isMain) {
   void runSmCli(process.argv.slice(2)).then((code) => {

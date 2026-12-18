@@ -9,6 +9,7 @@
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import { sniffImageMime } from '@stagemanifest/core';
 import decodeAvif, { init as initAvifDecode } from '@jsquash/avif/decode.js';
 import decodeJpeg, { init as initJpegDecode } from '@jsquash/jpeg/decode.js';
 import decodePng, { init as initPngDecode } from '@jsquash/png/decode.js';
@@ -182,47 +183,7 @@ export function trimUniformBorder(img: RgbaImage, threshold = 12): RgbaImage {
   return { data: out, width: newW, height: newH };
 }
 
-/** Sniffs JPEG, PNG, WebP, or AVIF MIME types from leading magic bytes. */
-export function sniffImageMime(bytes: Uint8Array): string | null {
-  if (
-    bytes.length >= 4 &&
-    bytes[0] === 0x89 &&
-    bytes[1] === 0x50 &&
-    bytes[2] === 0x4e &&
-    bytes[3] === 0x47
-  ) {
-    return 'image/png';
-  }
-  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-    return 'image/jpeg';
-  }
-  if (
-    bytes.length >= 12 &&
-    bytes[0] === 0x52 &&
-    bytes[1] === 0x49 &&
-    bytes[2] === 0x46 &&
-    bytes[3] === 0x46 &&
-    bytes[8] === 0x57 &&
-    bytes[9] === 0x45 &&
-    bytes[10] === 0x42 &&
-    bytes[11] === 0x50
-  ) {
-    return 'image/webp';
-  }
-  if (
-    bytes.length >= 12 &&
-    bytes[4] === 0x66 &&
-    bytes[5] === 0x74 &&
-    bytes[6] === 0x79 &&
-    bytes[7] === 0x70
-  ) {
-    const brand = String.fromCharCode(bytes[8]!, bytes[9]!, bytes[10]!, bytes[11]!);
-    if (brand === 'avif' || brand === 'avis' || brand === 'mif1') {
-      return 'image/avif';
-    }
-  }
-  return null;
-}
+export { sniffImageMime };
 
 /**
  * Decodes a JPEG, PNG, WebP, or AVIF buffer, applies EXIF orientation (for JPEGs),

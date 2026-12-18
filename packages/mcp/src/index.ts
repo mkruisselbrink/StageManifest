@@ -19,4 +19,4 @@ export {
   STAGE_MANIFEST_MCP_TOOLS,
   type CreateMcpServerOptions,
 } from './mcp-server.js';
-export { runSmCli } from './sm-cli.js';
+export { runSmCli } from './cli.js';

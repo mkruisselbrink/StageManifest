@@ -28,7 +28,7 @@ import {
   TransitionEventSchema,
 } from '../http/schemas-events.js';
 import { readValidatedJsonBody } from '../http/validation.js';
-import { persistMaterializedSnapshot, registerEventItemsRoutes } from './event-items-routes.js';
+import { persistMaterializedSnapshot } from './event-items-routes.js';
 import { cloneEventPatchData } from './event-patch-loader.js';
 
 function parseEventWindow(raw: {
@@ -517,6 +517,4 @@ export function registerEventRoutes(app: AppHono): void {
 
     return c.json({ event: updated }, 200);
   });
-
-  registerEventItemsRoutes(app);
 }

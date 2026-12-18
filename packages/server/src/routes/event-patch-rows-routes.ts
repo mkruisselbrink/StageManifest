@@ -23,7 +23,6 @@ import { CreateInputPatchSchema, PatchInputPatchSchema } from '../http/schemas-p
 import { readValidatedJsonBody } from '../http/validation.js';
 import { assertEventPatchMutable } from './event-assignment-guards.js';
 import { offsetRoutingHops, validateInputPatchRefs } from './event-patch-guards.js';
-import { registerEventPatchOutputRoutes } from './event-patch-output-routes.js';
 
 function resolveAutoPhantom(
   db: DatabaseAdapter,
@@ -371,6 +370,4 @@ export function registerEventPatchRowRoutes(app: AppHono): void {
     if (res.changes === 0) throw new HttpError(404, 'not_found', 'Input patch row not found.');
     return c.body(null, 204);
   });
-
-  registerEventPatchOutputRoutes(app);
 }

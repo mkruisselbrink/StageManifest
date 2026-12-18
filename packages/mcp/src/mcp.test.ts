@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { formatAttachmentToolResult, loadAttachmentPayload } from './attachment-loader.js';
 import { StageManifestBearerClient } from './client.js';
 import { createStageManifestMcpServer, STAGE_MANIFEST_MCP_TOOLS } from './mcp-server.js';
-import { runSmCli } from './sm-cli.js';
+import { runSmCli } from './cli.js';
 
 describe('@stagemanifest/mcp', () => {
   it('registers all 25 core StageManifest MCP tools including attachment retrieval, patch sheets, taxonomy, unit/batch enrichment, creation proposals, and kits', () => {

@@ -37,7 +37,6 @@ import {
   scrubDeletedDeviceFromHops,
 } from './event-patch-guards.js';
 import { loadEventPatchSheet } from './event-patch-loader.js';
-import { registerEventPatchRowRoutes } from './event-patch-rows-routes.js';
 
 /** Registers all Event Patch List, Act, Device, Row, and Rollup Sync routes. */
 export function registerEventPatchRoutes(app: AppHono): void {
@@ -508,6 +507,4 @@ export function registerEventPatchRoutes(app: AppHono): void {
     if (deleted === 0) throw new HttpError(404, 'not_found', 'Patch device not found.');
     return c.body(null, 204);
   });
-
-  registerEventPatchRowRoutes(app);
 }

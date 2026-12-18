@@ -20,7 +20,6 @@ import { eventActs, events, shareLinkAccessLogs, shareLinks } from '../db/schema
 import { requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
 import { HttpError, type AppHono } from '../http/router.js';
 import { readValidatedJsonBody } from '../http/validation.js';
-import { registerPublicShareRoutes } from './public-share-routes.js';
 
 const ShareLinkScopeSchema = z
   .object({
@@ -242,6 +241,4 @@ export function registerShareLinkRoutes(app: AppHono): void {
       .all();
     return c.json({ logs }, 200);
   });
-
-  registerPublicShareRoutes(app);
 }

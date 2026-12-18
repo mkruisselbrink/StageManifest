@@ -45,8 +45,7 @@ import {
   approveModelCreationInTx,
   resolveProposedManufacturerOnSubmit,
 } from './creation-proposals-helpers.js';
-import { registerUnitAndBulkCreationRoutes } from './creation-proposals-unit-bulk-routes.js';
-import { loadEnrichedKitProposals, registerKitProposalRoutes } from './kit-proposals-routes.js';
+import { loadEnrichedKitProposals } from './kit-proposals-routes.js';
 
 const MODEL_ATT_KINDS = new Set<StagedProposalAttachmentKind>([
   'manual_pdf',
@@ -486,7 +485,4 @@ export function registerCreationProposalRoutes(app: AppHono): void {
     if (shas.length > 0) cleanupCreationStagedBlobs(db, c.get('config').uploadsDir, shas);
     return c.body(null, 204);
   });
-
-  registerUnitAndBulkCreationRoutes(app);
-  registerKitProposalRoutes(app);
 }

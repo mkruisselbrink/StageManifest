@@ -42,7 +42,6 @@ import {
   normalizeSpecsInput,
   partitionBulkPoolsForModelDelete,
 } from './catalog-helpers.js';
-import { registerUnitRoutes } from './unit-routes.js';
 
 /** Registers `/api/models*` and `/api/units*` routes on `app`. */
 export function registerCatalogRoutes(app: AppHono): void {
@@ -454,6 +453,4 @@ export function registerCatalogRoutes(app: AppHono): void {
     });
     return c.body(null, 204);
   });
-
-  registerUnitRoutes(app);
 }

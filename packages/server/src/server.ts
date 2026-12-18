@@ -21,21 +21,9 @@ import type { ServerConfig } from './config.js';
 import { openDatabase, type DatabaseAdapter } from './db/adapter.js';
 import { runMigrations } from './db/migrate.js';
 import { resolveRequestPrincipal } from './http/auth-context.js';
-import { HttpError, listAppRoutes, type AppEnv, type AppHono } from './http/router.js';
-import { registerAuthRoutes } from './routes/auth-routes.js';
-import { registerCatalogRoutes } from './routes/catalog-routes.js';
-import { registerCreationProposalRoutes } from './routes/creation-proposals-routes.js';
-import { registerEnrichmentAndDashboardRoutes } from './routes/enrichment-dashboard-routes.js';
-import { registerEventAnalysisRoutes } from './routes/event-analysis-routes.js';
-import { registerEventPatchRoutes } from './routes/event-patch-routes.js';
-import { registerEventStagePlotRoutes } from './routes/event-stage-plot-routes.js';
-import { registerEventRoutes } from './routes/event-routes.js';
-import { registerInterconnectRoutes } from './routes/interconnect-routes.js';
-import { registerModelMergeRoutes } from './routes/model-merge-routes.js';
-import { registerShareLinkRoutes } from './routes/share-link-routes.js';
-import { registerStockKitIssueRoutes } from './routes/stock-kit-issue-routes.js';
-import { registerTaxonomyRoutes } from './routes/taxonomy-routes.js';
-import { registerWirelessFamiliesRoutes } from './routes/wireless-families-routes.js';
+import { listAppRoutes, type AppEnv, type AppHono } from './http/app-env.js';
+import { HttpError } from './http/errors.js';
+import { registerAllApiRoutes } from './routes/index.js';
 
 const SPA_CSP =
   "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'";
@@ -50,27 +38,10 @@ export interface AppServerHandle {
   close(): Promise<void>;
 }
 
-function registerApiRoutes(app: AppHono, rateLimiter: LoginRateLimiter): void {
-  registerAuthRoutes(app, rateLimiter);
-  registerTaxonomyRoutes(app);
-  registerInterconnectRoutes(app);
-  registerWirelessFamiliesRoutes(app);
-  registerCatalogRoutes(app);
-  registerModelMergeRoutes(app);
-  registerStockKitIssueRoutes(app);
-  registerEventRoutes(app);
-  registerEventAnalysisRoutes(app);
-  registerEventPatchRoutes(app);
-  registerEventStagePlotRoutes(app);
-  registerEnrichmentAndDashboardRoutes(app);
-  registerCreationProposalRoutes(app);
-  registerShareLinkRoutes(app);
-}
-
 /** Builds a standalone Hono app with all StageManifest API routes registered. */
 export function buildApiApp(rateLimiter: LoginRateLimiter = new LoginRateLimiter()): AppHono {
   const app = new Hono<AppEnv>();
-  registerApiRoutes(app, rateLimiter);
+  registerAllApiRoutes(app, rateLimiter);
   return app;
 }
 
@@ -269,7 +240,7 @@ export function createAppServer(
     c.res.headers.set('X-Content-Type-Options', 'nosniff');
   });
 
-  registerApiRoutes(app, rateLimiter);
+  registerAllApiRoutes(app, rateLimiter);
 
   if (config.staticDir) {
     registerStaticServing(app, config.staticDir);

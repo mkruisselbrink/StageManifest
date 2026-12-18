@@ -15,7 +15,7 @@ import {
   matchCableRunsToInventory,
 } from './matcher.js';
 import { suggestInterconnectModelName } from './naming.js';
-import { deriveInterconnectCapabilities } from './readiness.js';
+import { deriveInterconnectCapabilities } from './capabilities.js';
 import type { InterconnectSpec } from './types.js';
 
 describe('interconnect registries, mating, and length-aware cable matching', () => {

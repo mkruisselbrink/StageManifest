@@ -29,7 +29,6 @@ import { recordActivity, requireAuth } from '../http/auth-context.js';
 import { HttpError, type AppHono } from '../http/router.js';
 import { MergeModelSchema } from '../http/schemas-catalog.js';
 import { readValidatedJsonBody } from '../http/validation.js';
-import { registerBulkEditRoutes } from './bulk-edit-routes.js';
 
 type ModelRow = typeof itemModels.$inferSelect;
 
@@ -449,6 +448,4 @@ export function registerModelMergeRoutes(app: AppHono): void {
 
     return c.json({ targetModel: updatedTarget, summary: preview.counts }, 200);
   });
-
-  registerBulkEditRoutes(app);
 }

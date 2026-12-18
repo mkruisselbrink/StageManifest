@@ -20,7 +20,6 @@ import {
   UpsertBulkStockSchema,
 } from '../http/schemas-catalog.js';
 import { readValidatedJsonBody } from '../http/validation.js';
-import { registerIssueAndAttachmentRoutes } from './issue-attachment-routes.js';
 
 /**
  * Merges `sourceBulkId` into `targetBulkId` inside the caller's transaction:
@@ -452,6 +451,4 @@ export function registerStockKitIssueRoutes(app: AppHono): void {
     if (res.changes === 0) throw new HttpError(404, 'not_found', 'Kit not found.');
     return c.body(null, 204);
   });
-
-  registerIssueAndAttachmentRoutes(app);
 }

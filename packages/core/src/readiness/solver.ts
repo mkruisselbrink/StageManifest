@@ -7,7 +7,7 @@
  */
 
 import { expandPlannedEventContainers } from '../containers/expand-event.js';
-import { deriveInterconnectCapabilities } from '../interconnect/readiness.js';
+import { deriveInterconnectCapabilities } from '../interconnect/capabilities.js';
 import {
   buildWirelessCompatibilityMap,
   type WirelessFamilyRecord,

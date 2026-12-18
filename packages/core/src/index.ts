@@ -10,6 +10,22 @@ export {
   type AutoTagFormat,
 } from './id.js';
 export { slugify } from './slug.js';
+export { detectMagicByteMime, isVerifiedPdfBytes, sniffImageMime } from './mime.js';
+export {
+  CONNECTOR_GENDERS,
+  CONTAINER_OVERRIDE_ACTIONS,
+  ENRICHMENT_STATUSES,
+  EVENT_ITEM_SOURCES,
+  EVENT_KINDS,
+  EVENT_STATUSES,
+  ISSUE_SEVERITIES,
+  ISSUE_STATUSES,
+  MOUNT_KINDS,
+  SPEC_SCHEMA_KEYS,
+  TOKEN_SCOPES,
+  TRACKING_MODES,
+  UNIT_STATUSES,
+} from './vocabularies.js';
 export { formatCents, parseDecimalToCents, sumCents } from './money.js';
 export {
   formatWeight,
@@ -340,7 +356,7 @@ export {
   suggestInterconnectModelName,
   type SuggestInterconnectNameOptions,
 } from './interconnect/naming.js';
-export { deriveInterconnectCapabilities } from './interconnect/readiness.js';
+export { deriveInterconnectCapabilities } from './interconnect/capabilities.js';
 export {
   cableMatchesEndpoints,
   checkConnectorMating,

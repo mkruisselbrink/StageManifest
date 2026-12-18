@@ -52,10 +52,6 @@ import {
   cleanupUnreferencedBlobs,
   promoteStagedProposalAttachment,
 } from '../storage/attachments.js';
-import { registerBatchEnrichmentRoutes } from './batch-enrichment-routes.js';
-import { registerEnrichmentAttachmentRoutes } from './enrichment-attachment-routes.js';
-import { registerEnrichmentCountRoutes } from './enrichment-count-routes.js';
-import { registerUnitEnrichmentRoutes } from './unit-enrichment-routes.js';
 
 function normalizeProposedSpecs(raw: unknown): ModelSpecs {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -265,8 +261,6 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
 
     return c.json({ proposal: normalizeEnrichmentProposal(created) }, 201);
   });
-
-  registerEnrichmentAttachmentRoutes(app);
 
   app.post('/api/enrichment/proposals/:id/approve', async (c) => {
     const principal = requireAuth(c, 'catalog:enrich_review');
@@ -491,8 +485,4 @@ export function registerEnrichmentAndDashboardRoutes(app: AppHono): void {
       200,
     );
   });
-
-  registerEnrichmentCountRoutes(app);
-  registerUnitEnrichmentRoutes(app);
-  registerBatchEnrichmentRoutes(app);
 }
