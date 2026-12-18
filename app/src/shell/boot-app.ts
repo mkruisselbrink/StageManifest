@@ -5,7 +5,8 @@
 
 import { registerServiceWorker, subscribeOnlineStatus } from '@stagemanifest/pwa/client';
 import { AppStateStore } from '@stagemanifest/state';
-import { SmApp } from './sm-app.js';
+import './sm-app.js';
+import type { SmApp } from './sm-app.js';
 
 let booted = false;
 

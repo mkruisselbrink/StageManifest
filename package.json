@@ -33,7 +33,7 @@
     "node": ">=26.0.0 <27.0.0"
   },
   "dependencies": {
-    "stagebus": "git+https://github.com/mkruisselbrink/stagebus.git#ae21325d71a8867f68498c821458ad14a2dd67e8"
+    "stagebus": "git+https://github.com/mkruisselbrink/stagebus.git#dd638ba1ae442283175a3a253f07958ddb593dd6"
   },
   "overrides": {
     "@esbuild-kit/core-utils": {
@@ -48,6 +48,7 @@
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
     "globals": "^17.14.0",
+    "happy-dom": "^21.0.4",
     "prettier": "^3.10.1",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.74.0",

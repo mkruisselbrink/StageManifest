@@ -83,9 +83,24 @@ export default createSbusEslintConfig({
     '**/*.config.{ts,js}',
   ],
   spdxLicense: 'MIT',
+  spdxHolder: 'StageManifest Contributors',
   docCommentFiles: ['packages/*/src/**/*.ts', 'app/src/**/*.ts'],
   docCommentIgnores: ['**/*.test.ts', '**/*.d.ts', '**/index.ts'],
   docCommentScope: 'exported-classes',
+  maxLines: {
+    level: 'error',
+    max: 500,
+    skipBlankLines: true,
+    skipComments: true,
+    files: ['packages/*/src/**/*.{ts,js}', 'app/src/**/*.{ts,js}'],
+    ignores: [
+      '**/*.test.ts',
+      '**/*.spec.ts',
+      '**/*.d.ts',
+      'packages/snipeit-import/src/fixtures/**',
+    ],
+  },
+  consistentTypeImports: 'error',
   extraConfigs: [
     {
       plugins: {
@@ -93,15 +108,6 @@ export default createSbusEslintConfig({
       },
       rules: {
         'stagemanifest/no-utc-iso-date-slice': 'error',
-      },
-    },
-
-    // Module size cap: <= 500 non-blank, non-comment lines on source modules
-    {
-      files: ['packages/*/src/**/*.{ts,js}', 'app/src/**/*.{ts,js}'],
-      ignores: ['**/*.test.ts', '**/*.d.ts', 'packages/snipeit-import/src/fixtures/**'],
-      rules: {
-        'max-lines': ['error', { max: 500, skipBlankLines: true, skipComments: true }],
       },
     },
 

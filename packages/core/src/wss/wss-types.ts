@@ -4,7 +4,7 @@
 /**
  * Portable `WebSpeakerSim` v1 JSON types (`.wss-speaker.json`, `.wss-project.json`),
  * built-in speaker catalog, and cached `AcousticProfileSummary` metadata schema,
- * re-exported from `stagebus/contracts`.
+ * re-exported from `stagebus/contracts/wss`.
  */
 
 export {
@@ -19,4 +19,4 @@ export {
   type WssProjectScene,
   type WssSpeakerJson,
   type WssSubArray,
-} from 'stagebus/contracts';
+} from 'stagebus/contracts/wss';

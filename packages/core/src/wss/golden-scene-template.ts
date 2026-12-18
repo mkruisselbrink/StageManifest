@@ -3,7 +3,7 @@
 
 /**
  * Complete golden `WebSpeakerSim` v1 `ProjectScene` & `ColormapConfig` template,
- * re-exported from `stagebus/contracts`.
+ * re-exported from `stagebus/contracts/wss`.
  */
 
-export { createGoldenWssProjectTemplate } from 'stagebus/contracts';
+export { createGoldenWssProjectTemplate } from 'stagebus/contracts/wss';

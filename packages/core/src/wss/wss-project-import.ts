@@ -7,7 +7,7 @@
  * and suggests catalog model matches.
  */
 
-import { validateWssProjectV1 } from 'stagebus/contracts';
+import { validateWssProjectV1 } from 'stagebus/contracts/wss/validate-project';
 import type { ItemModel } from '../types/catalog.js';
 import { WSS_BUILTIN_SPEAKERS, type WssSpeakerJson } from './wss-types.js';
 

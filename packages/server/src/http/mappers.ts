@@ -27,7 +27,7 @@ import {
   assetUnits,
   bulkStock,
   categories,
-  enrichmentProposals,
+  type enrichmentProposals,
   itemModels,
   unitIssues,
 } from '../db/schema.js';

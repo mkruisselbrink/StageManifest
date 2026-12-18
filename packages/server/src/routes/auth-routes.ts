@@ -12,7 +12,7 @@ import {
   buildClearSessionCookie,
   buildSessionSetCookie,
   getSessionCookieName,
-  LoginRateLimiter,
+  type LoginRateLimiter,
   parseCookies,
   SESSION_TTL_MS,
   validateCsrfForCookieMutation,

@@ -259,7 +259,7 @@ export function computeTwoPointUnderlaySize(input: {
   };
 }
 
-export { extractWssSpeakerPositions, type WssStageSpeakerPosition } from 'stagebus/contracts';
+export { extractWssSpeakerPositions, type WssStageSpeakerPosition } from 'stagebus/contracts/wss';
 
 /** Returns all unique Patch List input channel IDs linked to a Stage Plot cable run. */
 export function getRunLinkedInputIds(run: StageCableRun): readonly string[] {
