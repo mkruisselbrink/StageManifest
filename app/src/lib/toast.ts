@@ -3,8 +3,10 @@
 
 /** Shared toast notification event dispatcher for StageManifest Lit views and modals. */
 
+import type { SbusToastVariant } from 'stagebus/ui/announce';
+
 /** Visual tone for an application toast notification. */
-export type ToastVariant = 'info' | 'success' | 'error';
+export type ToastVariant = SbusToastVariant;
 
 /** Event payload emitted by `emitToast` and handled by `<sm-app>`. */
 export interface SmToastDetail {

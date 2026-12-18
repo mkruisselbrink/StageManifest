@@ -10,7 +10,7 @@
 import type { AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement, type TemplateResult } from 'lit';
-import { StoreSubscriptionController } from 'stagebus/ui';
+import { StoreSubscriptionController } from 'stagebus/ui/controllers';
 import { buildEnrichmentUnitLabels } from './enrichment-formatters.js';
 import {
   renderModelCreationCard,

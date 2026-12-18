@@ -13,9 +13,12 @@ import type { AppStateSnapshot, AppStateStore, ThemeMode } from '@stagemanifest/
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import { readStorageJson, writeStorageJson } from 'stagebus/state';
-import 'stagebus/ui';
-import { dispatchKeyboardShortcut } from 'stagebus/ui';
+import 'stagebus/define/sbus-status-banner';
+import 'stagebus/define/sbus-help-modal';
+import { dispatchKeyboardShortcut } from 'stagebus/ui/keyboard';
+import { ToastController } from 'stagebus/ui/toast-controller';
 import { formatDateTime, formatUserRole } from '../lib/formatters.js';
+import type { ToastVariant } from '../lib/toast.js';
 import {
   SM_GITHUB_REPO_URL,
   SM_HELP_FOOTER_NOTE,
@@ -39,9 +42,6 @@ export class SmApp extends LitElement {
     state: { state: true },
     loginError: { state: true },
     loginSubmitting: { state: true },
-    toastMessage: { state: true },
-    toastVariant: { state: true },
-    toastSeq: { state: true },
     mobileNavOpen: { state: true },
     mobileSearchOpen: { state: true },
     helpModalOpen: { state: true },
@@ -51,19 +51,17 @@ export class SmApp extends LitElement {
 
   public store!: AppStateStore;
   private state: AppStateSnapshot | null = null;
+  private readonly toast = new ToastController(this);
   private readonly router = new RouteLoaderController(this, {
     getState: () => this.state,
     onNavigateReset: () => {
-      this.toastMessage = '';
+      this.toast.clear();
       this.mobileSearchOpen = false;
       this.closeMobileNav();
     },
   });
   private loginError = '';
   private loginSubmitting = false;
-  private toastMessage = '';
-  private toastVariant: 'info' | 'success' | 'error' = 'info';
-  private toastSeq = 0;
   private mobileNavOpen = false;
   private mobileSearchOpen = false;
   private helpModalOpen = false;
@@ -192,21 +190,20 @@ export class SmApp extends LitElement {
   }
 
   private async handleLogout(): Promise<void> {
-    this.toastMessage = '';
+    this.toast.clear();
     try {
       await this.store.logout(async () => {
         await clearManualCache();
       });
-      this.toastMessage = '';
+      this.toast.clear();
       navigateTo('/');
     } catch (err) {
-      this.toastMessage = err instanceof Error ? err.message : 'Sign out failed.';
-      this.toastVariant = 'error';
+      this.toast.show(err instanceof Error ? err.message : 'Sign out failed.', 'error');
     }
   }
 
   private openMobileNav(): void {
-    this.toastMessage = '';
+    this.toast.clear();
     this.mobileNavOpen = true;
     void this.updateComplete.then(() => {
       if (!this.mobileNavOpen) return;
@@ -309,14 +306,10 @@ export class SmApp extends LitElement {
       <div
         style="display:contents"
         @sm-modal-open=${() => {
-          this.toastMessage = '';
+          this.toast.clear();
         }}
-        @sm-toast=${(
-          e: CustomEvent<{ message: string; variant?: 'info' | 'success' | 'error' }>,
-        ) => {
-          this.toastMessage = e.detail.message;
-          this.toastVariant = e.detail.variant ?? 'info';
-          this.toastSeq += 1;
+        @sm-toast=${(e: CustomEvent<{ message: string; variant?: ToastVariant }>) => {
+          this.toast.show(e.detail.message, e.detail.variant ?? 'info');
         }}
       >
         <div class="shell">
@@ -517,11 +510,12 @@ export class SmApp extends LitElement {
         ></sbus-help-modal>
 
         <sm-toast
-          .message=${this.toastMessage}
-          .variant=${this.toastVariant}
-          .seq=${this.toastSeq}
+          .message=${this.toast.message}
+          .variant=${this.toast.variant}
+          .seq=${this.toast.seq}
+          .durationMs=${this.toast.durationMs}
           @sm-dismiss=${() => {
-            this.toastMessage = '';
+            this.toast.clear();
           }}
         ></sm-toast>
       </div>

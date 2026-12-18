@@ -10,7 +10,7 @@
 import { ApiError, type AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
-import { StoreSubscriptionController } from 'stagebus/ui';
+import { StoreSubscriptionController } from 'stagebus/ui/controllers';
 import { buildEnrichmentLabelMaps } from './enrichment-formatters.js';
 import './sm-enrichment-creations.js';
 import { renderEnrichmentConfirmDialogs } from './enrichment-confirm-dialogs.js';

@@ -5,7 +5,7 @@
  * Help & About dialog summary, external documentation links, and keyboard shortcut catalog.
  */
 
-import type { HelpResourceLink, HelpShortcutItem } from 'stagebus/ui';
+import type { HelpResourceLink, HelpShortcutItem } from 'stagebus/ui/help-modal';
 
 /** Canonical GitHub repository URL for StageManifest. */
 export const SM_GITHUB_REPO_URL = 'https://github.com/mkruisselbrink/StageManifest';
