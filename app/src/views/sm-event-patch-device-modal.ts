@@ -7,7 +7,10 @@
  */
 
 import {
+  findMatchingCatTailsModel,
   getDeviceChannelCapabilities,
+  isCatBoxModel,
+  isCatTailsModel,
   type AssetUnit,
   type Category,
   type EventPatchDevice,
@@ -17,32 +20,6 @@ import {
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
 import { eventPatchStyles } from './sm-event-patch-tab.css.js';
-
-function isCatBoxModel(model: ItemModel | undefined): boolean {
-  if (!model) return false;
-  const caps = getDeviceChannelCapabilities({ role: 'subsnake' } as EventPatchDevice, model);
-  return caps.isTrunkLinkDevice && caps.upstreamTrunkSignal === 'audio-analog-cat';
-}
-
-function isCatTailsModel(model: ItemModel | undefined): boolean {
-  if (!model) return false;
-  const caps = getDeviceChannelCapabilities({ role: 'subsnake' } as EventPatchDevice, model);
-  return caps.hasFixedBuiltInTrunk && caps.upstreamTrunkSignal === 'audio-analog-cat';
-}
-
-function findMatchingCatTailsModel(
-  boxModel: ItemModel,
-  models: readonly ItemModel[],
-): ItemModel | undefined {
-  const boxCaps = getDeviceChannelCapabilities({ role: 'subsnake' } as EventPatchDevice, boxModel);
-  const tails = models.filter((m) => m.archivedAt === null && isCatTailsModel(m));
-  return (
-    tails.find((m) => {
-      const c = getDeviceChannelCapabilities({ role: 'subsnake' } as EventPatchDevice, m);
-      return c.maxInputs === boxCaps.maxInputs && c.maxOutputs === boxCaps.maxOutputs;
-    }) ?? tails[0]
-  );
-}
 
 /** Named Patch Device create/edit modal (`<sm-event-patch-device-modal>`). */
 export class SmEventPatchDeviceModal extends LitElement {

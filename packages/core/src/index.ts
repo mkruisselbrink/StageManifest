@@ -398,6 +398,7 @@ export {
   resolveEffectiveActPatches,
   type ResolvedActPatches,
 } from './patch/effective-patch.js';
+export { findMatchingCatTailsModel, isCatBoxModel, isCatTailsModel } from './patch/cat-pairing.js';
 export { buildFestivalChangeoverMatrix } from './patch/changeover-matrix.js';
 export { computeEventPatchRollup, type ComputeEventPatchRollupInput } from './patch/rollup.js';
 export { validateEventPatches, type ValidateEventPatchesInput } from './patch/validation.js';
