@@ -1,12 +1,12 @@
 // Copyright (C) 2026 StageManifest Contributors
 // SPDX-License-Identifier: MIT
 
-/** Unit tests for CAT Box ↔ CAT Tails gender-code and connector-order pairing. */
+/** Unit tests for Kit-based CAT Box ↔ CAT Tails pairing. */
 
 import { describe, expect, it } from 'vitest';
-import type { ItemModel } from '../types/catalog.js';
+import type { ItemModel, Kit, KitItem } from '../types/catalog.js';
 import { emptyModelSpecs, emptyVersionedList } from '../types/specs.js';
-import { findMatchingCatTailsModel, isCatBoxModel, isCatTailsModel } from './cat-pairing.js';
+import { findKitPairedCatTails, isCatBoxModel, isCatTailsModel } from './cat-pairing.js';
 
 function makeCatModel(
   id: string,
@@ -50,62 +50,94 @@ function makeCatModel(
   };
 }
 
-describe('CAT Box <-> CAT Tails pairing', () => {
-  it('pairs FFMM CAT Box with MMFF CAT Tails (not FFMM CAT Tails) even when FFMM is listed first', () => {
-    const boxFfmm = makeCatModel('box-ffmm', 'SoundTools CAT Box FFMM', 'chassis', [
+describe('Kit-based CAT Box <-> CAT Tails pairing', () => {
+  it('matches CAT Box <-> CAT Tails pairs from Kits and prioritizes pinned serialized units', () => {
+    const boxFfmm = makeCatModel('box-ffmm', 'CAT Box FFMM', 'chassis', [
       { connectorType: 'xlr-3f', count: 2 },
       { connectorType: 'xlr-3m', count: 2 },
     ]);
-    const boxMmff = makeCatModel('box-mmff', 'SoundTools CAT Box MMFF', 'chassis', [
+    const tailsMmff = makeCatModel('tails-mmff', 'CAT Tails MMFF', 'flying', [
       { connectorType: 'xlr-3m', count: 2 },
       { connectorType: 'xlr-3f', count: 2 },
     ]);
-    const tailsFfmm = makeCatModel('tails-ffmm', 'SoundTools CAT Tails FFMM', 'flying', [
-      { connectorType: 'xlr-3f', count: 2 },
-      { connectorType: 'xlr-3m', count: 2 },
-    ]);
-    const tailsMmff = makeCatModel('tails-mmff', 'SoundTools CAT Tails MMFF', 'flying', [
-      { connectorType: 'xlr-3f', count: 2 }, // Even if connectors were entered in the same order!
-      { connectorType: 'xlr-3m', count: 2 },
-    ]);
-
     expect(isCatBoxModel(boxFfmm)).toBe(true);
-    expect(isCatTailsModel(tailsFfmm)).toBe(true);
     expect(isCatTailsModel(tailsMmff)).toBe(true);
 
-    const catalog = [boxFfmm, boxMmff, tailsFfmm, tailsMmff];
-    expect(findMatchingCatTailsModel(boxFfmm, catalog)?.id).toBe('tails-mmff');
-    expect(findMatchingCatTailsModel(boxMmff, catalog)?.id).toBe('tails-ffmm');
-  });
+    const kits: Kit[] = [
+      {
+        id: 'kit-a',
+        slug: 'cat-snake-a',
+        name: 'CAT Snake Pair A',
+        description: '',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+      {
+        id: 'kit-b',
+        slug: 'cat-snake-b',
+        name: 'CAT Snake Pair B',
+        description: '',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+    const kitItems: KitItem[] = [
+      {
+        id: 'ki-1',
+        kitId: 'kit-a',
+        modelId: 'box-ffmm',
+        pinnedUnitId: 'u-box-1',
+        quantity: 1,
+        notes: '',
+      },
+      {
+        id: 'ki-2',
+        kitId: 'kit-a',
+        modelId: 'tails-mmff',
+        pinnedUnitId: 'u-tails-1',
+        quantity: 1,
+        notes: '',
+      },
+      {
+        id: 'ki-3',
+        kitId: 'kit-b',
+        modelId: 'box-ffmm',
+        pinnedUnitId: 'u-box-2',
+        quantity: 1,
+        notes: '',
+      },
+      {
+        id: 'ki-4',
+        kitId: 'kit-b',
+        modelId: 'tails-mmff',
+        pinnedUnitId: 'u-tails-2',
+        quantity: 1,
+        notes: '',
+      },
+    ];
 
-  it('pairs 4F CAT Box with 4M CAT Tails and inverts ordered connector sequences without explicit codes', () => {
-    const box4f = makeCatModel('box-4f', '4-ch XLR-F CAT Box', 'chassis', [
-      { connectorType: 'xlr-3f', count: 4 },
-    ]);
-    const tails4f = makeCatModel('tails-4f', '4-ch XLR-F CAT Tails', 'flying', [
-      { connectorType: 'xlr-3f', count: 4 },
-    ]);
-    const tails4m = makeCatModel('tails-4m', '4-ch XLR-M CAT Tails', 'flying', [
-      { connectorType: 'xlr-3m', count: 4 },
-    ]);
+    const matchB = findKitPairedCatTails(
+      'box-ffmm',
+      'u-box-2',
+      [boxFfmm, tailsMmff],
+      kits,
+      kitItems,
+    );
+    expect(matchB?.kitName).toBe('CAT Snake Pair B');
+    expect(matchB?.tailsModel.id).toBe('tails-mmff');
+    expect(matchB?.pinnedUnitId).toBe('u-tails-2');
 
-    expect(findMatchingCatTailsModel(box4f, [box4f, tails4f, tails4m])?.id).toBe('tails-4m');
+    const matchModelOnly = findKitPairedCatTails(
+      'box-ffmm',
+      null,
+      [boxFfmm, tailsMmff],
+      kits,
+      kitItems,
+    );
+    expect(matchModelOnly?.kitName).toBe('CAT Snake Pair A');
+    expect(matchModelOnly?.pinnedUnitId).toBe('u-tails-1');
 
-    const unnamedBox = makeCatModel('box-mix', 'Custom 2x2 CAT Box', 'chassis', [
-      { connectorType: 'xlr-3f', count: 2 },
-      { connectorType: 'xlr-3m', count: 2 },
-    ]);
-    const sameOrderTails = makeCatModel('tails-same', 'Custom 2x2 Tails A', 'flying', [
-      { connectorType: 'xlr-3f', count: 2 },
-      { connectorType: 'xlr-3m', count: 2 },
-    ]);
-    const invertedOrderTails = makeCatModel('tails-inv', 'Custom 2x2 Tails B', 'flying', [
-      { connectorType: 'xlr-3m', count: 2 },
-      { connectorType: 'xlr-3f', count: 2 },
-    ]);
-
-    expect(
-      findMatchingCatTailsModel(unnamedBox, [unnamedBox, sameOrderTails, invertedOrderTails])?.id,
-    ).toBe('tails-inv');
+    // Returns null when no kit defines a pair
+    expect(findKitPairedCatTails('box-ffmm', null, [boxFfmm, tailsMmff], [], [])).toBeNull();
   });
 });

@@ -7,8 +7,7 @@
  */
 
 import {
-  findMatchingCatTailsModel,
-  getDeviceChannelCapabilities,
+  findKitPairedCatTails,
   isCatBoxModel,
   isCatTailsModel,
   type AssetUnit,
@@ -16,9 +15,12 @@ import {
   type EventPatchDevice,
   type EventPatchDeviceRole,
   type ItemModel,
+  type Kit,
+  type KitItem,
 } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui';
 import { html, LitElement } from 'lit';
+import { buildPairedCatDevicePayloads, sortPatchDeviceModels } from './sm-event-patch-actions.js';
 import { eventPatchStyles } from './sm-event-patch-tab.css.js';
 
 /** Named Patch Device create/edit modal (`<sm-event-patch-device-modal>`). */
@@ -32,6 +34,8 @@ export class SmEventPatchDeviceModal extends LitElement {
     models: { attribute: false },
     categories: { attribute: false },
     units: { attribute: false },
+    kits: { attribute: false },
+    kitItems: { attribute: false },
     devRole: { state: true },
     devLabel: { state: true },
     devModelId: { state: true },
@@ -45,6 +49,7 @@ export class SmEventPatchDeviceModal extends LitElement {
     tailsModelId: { state: true },
     tailsUnitId: { state: true },
     tailsLabel: { state: true },
+    tailsMatchedKitName: { state: true },
   };
 
   public open = false;
@@ -53,6 +58,8 @@ export class SmEventPatchDeviceModal extends LitElement {
   public models: readonly ItemModel[] = [];
   public categories: readonly Category[] = [];
   public units: readonly AssetUnit[] = [];
+  public kits: readonly Kit[] = [];
+  public kitItems: readonly KitItem[] = [];
 
   private devRole: EventPatchDeviceRole = 'mixer';
   private devLabel = '';
@@ -67,6 +74,36 @@ export class SmEventPatchDeviceModal extends LitElement {
   private tailsModelId = '';
   private tailsUnitId = '';
   private tailsLabel = '';
+  private tailsMatchedKitName = '';
+
+  private applyKitTailsMatch(
+    boxModel: ItemModel,
+    boxUnitId: string | null,
+    activeModels: readonly ItemModel[],
+  ): void {
+    const kitMatch = findKitPairedCatTails(
+      boxModel.id,
+      boxUnitId,
+      activeModels,
+      this.kits,
+      this.kitItems,
+    );
+    if (!kitMatch) {
+      this.tailsMatchedKitName = '';
+      return;
+    }
+    this.pairTails = true;
+    this.tailsModelId = kitMatch.tailsModel.id;
+    this.tailsUnitId = kitMatch.pinnedUnitId ?? '';
+    this.tailsLabel = `${this.devLabel.trim() || boxModel.name} Tails`;
+    this.tailsMatchedKitName = kitMatch.kitName;
+    const primaryMixer = this.devices.find((d) => d.role === 'mixer');
+    if (!this.devUpstreamId && primaryMixer) {
+      this.devUpstreamId = primaryMixer.id;
+      if (!this.devUpstreamCh) this.devUpstreamCh = '1';
+    }
+    if (!this.devTrunkFt) this.devTrunkFt = '50';
+  }
 
   protected override updated(changed: Map<string, unknown>): void {
     if ((changed.has('open') || changed.has('editingDevice')) && this.open) {
@@ -85,6 +122,7 @@ export class SmEventPatchDeviceModal extends LitElement {
       this.tailsModelId = '';
       this.tailsUnitId = '';
       this.tailsLabel = '';
+      this.tailsMatchedKitName = '';
     }
   }
 
@@ -93,25 +131,7 @@ export class SmEventPatchDeviceModal extends LitElement {
   }
 
   protected override render() {
-    const catSchemaById = new Map(this.categories.map((c) => [c.id, c.specSchemaKey]));
-    const isPatchDeviceModel = (m: ItemModel): boolean => {
-      if (catSchemaById.get(m.categoryId) === 'mixer_interface') return true;
-      const inter = m.specs.interconnect;
-      if (!inter) return false;
-      return (
-        inter.endA.form === 'chassis' ||
-        inter.endB.form === 'chassis' ||
-        inter.endA.connectors.reduce((s, c) => s + c.count, 0) >= 2 ||
-        inter.endB.connectors.reduce((s, c) => s + c.count, 0) >= 2
-      );
-    };
-    const activeModels = this.models
-      .filter((m) => m.archivedAt === null)
-      .sort((a, b) => {
-        const aP = isPatchDeviceModel(a) ? 0 : 1;
-        const bP = isPatchDeviceModel(b) ? 0 : 1;
-        return aP - bP || a.name.localeCompare(b.name);
-      });
+    const activeModels = sortPatchDeviceModels(this.models, this.categories);
     const matchingUnits = this.devModelId
       ? this.units.filter((u) => u.modelId === this.devModelId && u.status !== 'retired')
       : [];
@@ -142,37 +162,22 @@ export class SmEventPatchDeviceModal extends LitElement {
             if (!this.devLabel.trim() || !this.devModelId) return;
             const hasUpstream = this.devRole !== 'mixer' && Boolean(this.devUpstreamId);
             if (isPairedSubmit && selectedModel) {
-              const boxCaps = getDeviceChannelCapabilities(
-                { role: 'subsnake' } as EventPatchDevice,
-                selectedModel,
-              );
-              const companionTailsBody = {
-                role: 'subsnake' as const,
-                label: this.tailsLabel.trim() || `${this.devLabel.trim()} Tails`,
-                modelId: this.tailsModelId,
-                assignedUnitId: this.tailsUnitId || null,
-                upstreamDeviceId: hasUpstream ? this.devUpstreamId : null,
-                upstreamStartChannel:
-                  hasUpstream && this.devUpstreamCh ? Number(this.devUpstreamCh) : null,
-                upstreamReturnStartChannel:
-                  hasUpstream && this.devUpstreamRetCh ? Number(this.devUpstreamRetCh) : null,
-                trunkLengthFt: null,
-                notes: '',
-              };
-              const boxBody = {
-                role: 'subsnake' as const,
-                label: this.devLabel.trim(),
-                modelId: this.devModelId,
-                assignedUnitId: this.devUnitId || null,
-                upstreamDeviceId: null,
-                upstreamStartChannel: boxCaps.maxInputs ? 1 : null,
-                upstreamReturnStartChannel: boxCaps.maxOutputs ? 1 : null,
-                trunkLengthFt: this.devTrunkFt !== '' ? Number(this.devTrunkFt) : 50,
+              const paired = buildPairedCatDevicePayloads({
+                boxModel: selectedModel,
+                boxLabel: this.devLabel,
+                boxUnitId: this.devUnitId,
+                tailsModelId: this.tailsModelId,
+                tailsLabel: this.tailsLabel,
+                tailsUnitId: this.tailsUnitId,
+                upstreamDeviceId: hasUpstream ? this.devUpstreamId : '',
+                upstreamStartCh: this.devUpstreamCh,
+                upstreamReturnCh: this.devUpstreamRetCh,
+                trunkLengthFt: this.devTrunkFt,
                 notes: this.devNotes,
-              };
+              });
               this.dispatchEvent(
                 new CustomEvent('sm-save-device', {
-                  detail: { deviceId: null, body: boxBody, companionTailsBody },
+                  detail: { deviceId: null, ...paired },
                   bubbles: true,
                   composed: true,
                 }),
@@ -262,21 +267,14 @@ export class SmEventPatchDeviceModal extends LitElement {
                 }
                 if (!this.editingDevice && m && isCatBoxModel(m)) {
                   if (this.devRole === 'mixer') this.devRole = 'subsnake';
-                  const matchTails = findMatchingCatTailsModel(m, activeModels);
-                  if (matchTails) {
-                    this.pairTails = true;
-                    this.tailsModelId = matchTails.id;
-                    this.tailsUnitId = '';
-                    this.tailsLabel = `${this.devLabel.trim() || m.name} Tails`;
-                    const primaryMixer = this.devices.find((d) => d.role === 'mixer');
-                    if (!this.devUpstreamId && primaryMixer) {
-                      this.devUpstreamId = primaryMixer.id;
-                      if (!this.devUpstreamCh) this.devUpstreamCh = '1';
-                    }
-                    if (!this.devTrunkFt) this.devTrunkFt = '50';
-                  }
+                  this.pairTails = false;
+                  this.tailsModelId = '';
+                  this.tailsUnitId = '';
+                  this.tailsMatchedKitName = '';
+                  this.applyKitTailsMatch(m, null, activeModels);
                 } else {
                   this.pairTails = false;
+                  this.tailsMatchedKitName = '';
                 }
               }}
             ></sm-model-picker>
@@ -288,15 +286,20 @@ export class SmEventPatchDeviceModal extends LitElement {
                   class="patch-stack"
                   style="padding:0.65rem 0.75rem;border:1px solid var(--sm-border);border-radius:var(--sm-radius-sm);background:var(--sm-surface-raised)"
                 >
-                  <label style="display:flex;align-items:center;gap:0.5rem;font-weight:500">
+                  <label
+                    style="display:flex;align-items:center;gap:0.5rem;font-weight:500;flex-wrap:wrap"
+                  >
                     <input
                       type="checkbox"
                       .checked=${this.pairTails}
                       @change=${(e: Event) => {
                         this.pairTails = (e.target as HTMLInputElement).checked;
                         if (this.pairTails && !this.tailsModelId && selectedModel) {
-                          const matchTails = findMatchingCatTailsModel(selectedModel, activeModels);
-                          if (matchTails) this.tailsModelId = matchTails.id;
+                          this.applyKitTailsMatch(
+                            selectedModel,
+                            this.devUnitId || null,
+                            activeModels,
+                          );
                         }
                         if (this.pairTails && !this.tailsLabel.trim()) {
                           this.tailsLabel = `${this.devLabel.trim() || 'CAT Box'} Tails`;
@@ -304,6 +307,11 @@ export class SmEventPatchDeviceModal extends LitElement {
                       }}
                     />
                     Also add console-end CAT Tails (auto-chained)
+                    ${
+                      this.tailsMatchedKitName
+                        ? html`<span class="badge">From kit "${this.tailsMatchedKitName}"</span>`
+                        : ''
+                    }
                   </label>
                   ${
                     this.pairTails
@@ -379,6 +387,13 @@ export class SmEventPatchDeviceModal extends LitElement {
                     placeholder="Any available unit of this model"
                     @sm-change=${(e: CustomEvent<{ value: string }>) => {
                       this.devUnitId = e.detail.value;
+                      if (!this.editingDevice && selectedModel && isCatBoxModel(selectedModel)) {
+                        this.applyKitTailsMatch(
+                          selectedModel,
+                          this.devUnitId || null,
+                          activeModels,
+                        );
+                      }
                     }}
                   ></sm-unit-picker>
                 </div>`

@@ -8,6 +8,7 @@
 
 import {
   getDeviceChannelCapabilities,
+  type Category,
   type EventInputPatch,
   type EventOutputPatch,
   type EventPatchDevice,
@@ -15,6 +16,30 @@ import {
   type ItemModel,
 } from '@stagemanifest/core';
 import type { StageManifestClient } from '@stagemanifest/state';
+
+/** Filters active catalog models and sorts mixers, stageboxes, and multi-channel snakes/boxes first. */
+export function sortPatchDeviceModels(
+  models: readonly ItemModel[],
+  categories: readonly Category[],
+): ItemModel[] {
+  const catSchemaById = new Map(categories.map((c) => [c.id, c.specSchemaKey]));
+  const isPatchDev = (m: ItemModel): boolean => {
+    if (catSchemaById.get(m.categoryId) === 'mixer_interface') return true;
+    const inter = m.specs.interconnect;
+    return Boolean(
+      inter &&
+      (inter.endA.form === 'chassis' ||
+        inter.endB.form === 'chassis' ||
+        inter.endA.connectors.reduce((s, c) => s + c.count, 0) >= 2 ||
+        inter.endB.connectors.reduce((s, c) => s + c.count, 0) >= 2),
+    );
+  };
+  return models
+    .filter((m) => m.archivedAt === null)
+    .sort(
+      (a, b) => (isPatchDev(a) ? 0 : 1) - (isPatchDev(b) ? 0 : 1) || a.name.localeCompare(b.name),
+    );
+}
 
 /** Builds an act-level `replace` or `unused` override DTO from a `festival_base` row. */
 export function buildBaseOverrideBody(
@@ -67,6 +92,54 @@ export async function quickImportPatchDevice(
     upstreamDeviceId: role !== 'mixer' && mixer ? mixer.id : null,
     upstreamStartChannel: role !== 'mixer' && mixer ? 1 : null,
   });
+}
+
+/** Builds paired CAT Box + console-end CAT Tails creation DTOs for `savePatchDevice`. */
+export function buildPairedCatDevicePayloads(p: {
+  readonly boxModel: ItemModel;
+  readonly boxLabel: string;
+  readonly boxUnitId: string;
+  readonly tailsModelId: string;
+  readonly tailsLabel: string;
+  readonly tailsUnitId: string;
+  readonly upstreamDeviceId: string;
+  readonly upstreamStartCh: string;
+  readonly upstreamReturnCh: string;
+  readonly trunkLengthFt: string;
+  readonly notes: string;
+}): {
+  readonly body: Record<string, unknown>;
+  readonly companionTailsBody: Record<string, unknown>;
+} {
+  const boxCaps = getDeviceChannelCapabilities(
+    { role: 'subsnake' } as EventPatchDevice,
+    p.boxModel,
+  );
+  const hasUp = Boolean(p.upstreamDeviceId);
+  return {
+    companionTailsBody: {
+      role: 'subsnake',
+      label: p.tailsLabel.trim() || `${p.boxLabel.trim()} Tails`,
+      modelId: p.tailsModelId,
+      assignedUnitId: p.tailsUnitId || null,
+      upstreamDeviceId: hasUp ? p.upstreamDeviceId : null,
+      upstreamStartChannel: hasUp && p.upstreamStartCh ? Number(p.upstreamStartCh) : null,
+      upstreamReturnStartChannel: hasUp && p.upstreamReturnCh ? Number(p.upstreamReturnCh) : null,
+      trunkLengthFt: null,
+      notes: '',
+    },
+    body: {
+      role: 'subsnake',
+      label: p.boxLabel.trim(),
+      modelId: p.boxModel.id,
+      assignedUnitId: p.boxUnitId || null,
+      upstreamDeviceId: null,
+      upstreamStartChannel: boxCaps.maxInputs ? 1 : null,
+      upstreamReturnStartChannel: boxCaps.maxOutputs ? 1 : null,
+      trunkLengthFt: p.trunkLengthFt !== '' ? Number(p.trunkLengthFt) : 50,
+      notes: p.notes,
+    },
+  };
 }
 
 /** Saves (creates or updates) a Named Patch Device (or paired CAT Box + Tails) and returns a toast message. */

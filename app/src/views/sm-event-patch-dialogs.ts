@@ -15,6 +15,8 @@ import type {
   EventPatchDevice,
   EventPatchSheetPayload,
   ItemModel,
+  Kit,
+  KitItem,
   ResolvedActPatches,
   SignalTypeRecord,
   StageEvent,
@@ -32,6 +34,8 @@ export interface PatchDialogsProps {
   readonly models: readonly ItemModel[];
   readonly categories: readonly Category[];
   readonly units: readonly AssetUnit[];
+  readonly kits?: readonly Kit[];
+  readonly kitItems?: readonly KitItem[];
   readonly signalTypes: readonly SignalTypeRecord[];
   readonly standTypes?: readonly StandTypeRecord[];
   readonly nextChannel: number;
@@ -88,6 +92,8 @@ export function renderPatchTabDialogs(p: PatchDialogsProps): TemplateResult {
       .models=${p.models}
       .categories=${p.categories}
       .units=${p.units}
+      .kits=${p.kits ?? []}
+      .kitItems=${p.kitItems ?? []}
       @sm-close=${p.onCloseDevice}
       @sm-save-device=${(
         e: CustomEvent<{

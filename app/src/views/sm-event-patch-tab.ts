@@ -460,6 +460,8 @@ export class SmEventPatchTab extends LitElement {
         models,
         categories: cachedBundle?.categories ?? s.categories,
         units,
+        kits: s.kits,
+        kitItems: s.kitItems,
         signalTypes: s.signalTypes,
         standTypes: s.standTypes,
         nextChannel,
@@ -519,9 +521,7 @@ export class SmEventPatchTab extends LitElement {
             this.dispatchEvent(
               new CustomEvent('sm-event-refresh', { bubbles: true, composed: true }),
             );
-          }, 'Failed to sync pack list').finally(() => {
-            this.rollupSyncing = false;
-          });
+          }, 'Failed to sync pack list').finally(() => (this.rollupSyncing = false));
         },
         onCancelDelete: () => (this.pendingDelete = null),
         onConfirmDelete: () => this.confirmPendingDelete(),
