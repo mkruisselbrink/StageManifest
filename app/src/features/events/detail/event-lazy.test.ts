@@ -82,15 +82,7 @@ describe('event-lazy and <sm-event-detail-view> failure handling', () => {
   let origMatchMedia: unknown;
 
   beforeEach(() => {
-    for (const key of [
-      'tab:patch',
-      'tab:stage-plot',
-      'tab:pack',
-      'modal:advancing',
-      'print:pack',
-      'print:patch',
-      'print:advancing',
-    ]) {
+    for (const key of Object.keys(EVENT_LAZY_LOADERS)) {
       clearLazyLoadEntry(key);
     }
     origMatchMedia = window.matchMedia;

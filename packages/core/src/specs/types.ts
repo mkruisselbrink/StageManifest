@@ -6,7 +6,7 @@
  * plus universal electrical/rack traits and freeform `custom` attributes.
  */
 
-import type { InterconnectSpec } from '../interconnect/types.js';
+import type { InterconnectSpec } from 'stagebus/interconnect';
 
 /** Schema version for all versioned JSON domain columns. */
 export const JSON_SCHEMA_VERSION = 1 as const;

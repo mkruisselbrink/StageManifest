@@ -6,8 +6,12 @@
  * helpers used by Patch List hardware validation and cable rollup matching.
  */
 
-import { cableMatchesEndpoints, checkConnectorMating } from '../interconnect/matcher.js';
-import type { ConnectorMateStatus, ConnectorTypeRecord } from '../interconnect/types.js';
+import {
+  cableMatchesEndpoints,
+  checkConnectorMating,
+  type ConnectorMateStatus,
+  type ConnectorTypeRecord,
+} from 'stagebus/interconnect';
 import type { ItemModel } from '../types/catalog.js';
 
 /**

@@ -23,8 +23,9 @@ export abstract class SmComboboxBase extends SbusComboboxBase {
     smComboboxThemeCss,
   ];
   public override dispatchEvent(event: Event): boolean {
+    const isInitialDispatch = event.eventPhase === Event.NONE;
     const result = super.dispatchEvent(event);
-    if (event.type === 'sbus-change' || event.type === 'sbus-create') {
+    if (isInitialDispatch && (event.type === 'sbus-change' || event.type === 'sbus-create')) {
       const custom = event as CustomEvent;
       super.dispatchEvent(
         new CustomEvent(event.type === 'sbus-change' ? 'sm-change' : 'sm-create', {

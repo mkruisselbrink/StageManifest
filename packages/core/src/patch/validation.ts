@@ -7,8 +7,12 @@
  * cable length verdicts, and pack-list shortfalls.
  */
 
-import { DEFAULT_CONNECTOR_TYPES, DEFAULT_SIGNAL_TYPES } from '../interconnect/defaults.js';
-import type { ConnectorTypeRecord, SignalTypeRecord } from '../interconnect/types.js';
+import {
+  DEFAULT_CONNECTOR_TYPES,
+  DEFAULT_SIGNAL_TYPES,
+  type ConnectorTypeRecord,
+  type SignalTypeRecord,
+} from 'stagebus/interconnect';
 import type { ItemModel } from '../types/catalog.js';
 import { resolveEffectiveActPatches } from './effective-patch.js';
 import type {

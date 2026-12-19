@@ -6,9 +6,8 @@
  * (`computeEventPatchRollup`), including Two-Tier Cable Readiness suppression derivation.
  */
 
+import { DEFAULT_CONNECTOR_TYPES, type ConnectorTypeRecord } from 'stagebus/interconnect';
 import { expandPlannedEventContainers } from '../containers/expand-event.js';
-import { DEFAULT_CONNECTOR_TYPES } from '../interconnect/defaults.js';
-import type { ConnectorTypeRecord } from '../interconnect/types.js';
 import { formatStandTypeLabel, type StandTypeRecord } from '../specs/schema-registry.js';
 import type { AssetUnit, BulkStock, Category, ItemModel } from '../types/catalog.js';
 import type {

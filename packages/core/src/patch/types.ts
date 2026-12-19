@@ -6,7 +6,7 @@
  * inheritance, multi-hop Named Patch Devices, cross-act peak rollups, and live validation.
  */
 
-import type { CableRunMatchResult } from '../interconnect/matcher.js';
+import type { CableRunMatchResult } from 'stagebus/interconnect';
 import type { StandType, VersionedList } from '../specs/types.js';
 
 /** Role of a named patch device placed on an event (`mixer`, `subsnake`, or `stagebox`). */

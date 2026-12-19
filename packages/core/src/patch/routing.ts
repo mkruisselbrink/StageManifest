@@ -6,8 +6,8 @@
  * connector inference, and Two-Tier Cable Readiness requirement-kind mapping.
  */
 
+import { expandPortNames } from 'stagebus/interconnect';
 import type { ItemModel } from '../types/catalog.js';
-import { expandPortNames } from '../interconnect/ports.js';
 import type {
   EventInputPatch,
   EventOutputPatch,

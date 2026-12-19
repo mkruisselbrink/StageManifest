@@ -5,7 +5,7 @@
  * Per-act input and output patch hardware validation helpers used by `validateEventPatches`.
  */
 
-import type { ConnectorTypeRecord } from '../interconnect/types.js';
+import type { ConnectorTypeRecord } from 'stagebus/interconnect';
 import type { ItemModel } from '../types/catalog.js';
 import type { ResolvedActPatches } from './effective-patch.js';
 import { checkPatchEndpointCompatibility } from './endpoint-mating.js';

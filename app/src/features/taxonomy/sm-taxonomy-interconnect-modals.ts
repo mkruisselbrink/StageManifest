@@ -217,7 +217,7 @@ export class SmTaxonomyInterconnectModals extends LitElement {
                   </div>
                   <sm-connector-multi-picker
                     label="Mates With"
-                    excludeId=${this.draftConnector.id}
+                    .excludeId=${this.draftConnector.id}
                     .connectorTypes=${s.connectorTypes}
                     .value=${this.draftConnector.matesWith}
                     @sm-change=${(e: CustomEvent<{ value: readonly string[] }>) => {
@@ -229,7 +229,7 @@ export class SmTaxonomyInterconnectModals extends LitElement {
                   ></sm-connector-multi-picker>
                   <sm-connector-multi-picker
                     label="Warning Mates With (mechanically fits with caveat)"
-                    excludeId=${this.draftConnector.id}
+                    .excludeId=${this.draftConnector.id}
                     .connectorTypes=${s.connectorTypes}
                     .value=${this.draftConnector.warnMatesWith}
                     @sm-change=${(e: CustomEvent<{ value: readonly string[] }>) => {

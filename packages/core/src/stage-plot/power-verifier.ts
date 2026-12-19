@@ -8,11 +8,14 @@
  * per circuit and pass-through distro, and checks 80% / 100% breaker & outlet limits.
  */
 
-import { DEFAULT_CONNECTOR_TYPES } from '../interconnect/defaults.js';
-import { checkConnectorMating } from '../interconnect/matcher.js';
-import type { CableMidTap, ConnectorTypeRecord } from '../interconnect/types.js';
+import {
+  DEFAULT_CONNECTOR_TYPES,
+  checkConnectorMating,
+  getPortSignals,
+  type CableMidTap,
+  type ConnectorTypeRecord,
+} from 'stagebus/interconnect';
 import type { ItemModel } from '../types/catalog.js';
-import { getPortSignals } from '../interconnect/ports.js';
 import {
   computeCableRunLengthBreakdown,
   interpolatePolylineAtDistance,

@@ -11,13 +11,13 @@
 import type {
   AssetUnit,
   Category,
-  ConnectorTypeRecord,
   ItemModel,
   Kit,
   Location,
   Manufacturer,
   Supplier,
 } from '@stagemanifest/core';
+import { SbusConnectorPicker } from 'stagebus/audio-ui/connector-picker';
 import { SmComboboxBase, type ComboboxOption } from './sm-combobox.js';
 
 /** First-class searchable ItemModel picker (`<sm-model-picker>`), with optional preferred-group partitioning. */
@@ -172,19 +172,29 @@ export class SmKitPicker extends SmComboboxBase {
   }
 }
 
-/** First-class searchable ConnectorType picker (`<sm-connector-picker>`). */
-export class SmConnectorPicker extends SmComboboxBase {
-  public static override properties = {
-    ...SmComboboxBase.properties,
-    connectorTypes: { attribute: false },
-  };
-  public connectorTypes: readonly ConnectorTypeRecord[] = [];
-  protected override getOptions(): readonly ComboboxOption[] {
-    return this.connectorTypes.map((c) => ({
-      id: c.id,
-      label: c.label,
-      sublabel: c.family,
-    }));
+/**
+ * First-class searchable ConnectorType picker (`<sm-connector-picker>`).
+ *
+ * @fires sm-change - Dispatched when a connector is selected or cleared (`{ value: string | null }`).
+ * @fires sm-create - Dispatched when `creatable` is enabled and a new connector query is submitted (`{ name: string }`).
+ */
+export class SmConnectorPicker extends SbusConnectorPicker {
+  public static override styles = SmComboboxBase.styles;
+
+  public override dispatchEvent(event: Event): boolean {
+    const isInitialDispatch = event.eventPhase === Event.NONE;
+    const result = super.dispatchEvent(event);
+    if (isInitialDispatch && (event.type === 'sbus-change' || event.type === 'sbus-create')) {
+      const custom = event as CustomEvent;
+      super.dispatchEvent(
+        new CustomEvent(event.type === 'sbus-change' ? 'sm-change' : 'sm-create', {
+          detail: custom.detail,
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    }
+    return result;
   }
 }
 

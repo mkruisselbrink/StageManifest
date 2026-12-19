@@ -56,9 +56,12 @@ describe('bootAppShell & <sm-app> resilience', () => {
 
   beforeEach(() => {
     resetBootAppForTests();
-    clearLazyLoadEntry('route:dashboard');
-    clearLazyLoadEntry('route:events');
-    clearLazyLoadEntry('help-modal');
+    for (const name of Object.keys(ROUTES)) {
+      clearLazyLoadEntry(`route:${name}`);
+    }
+    for (const key of Object.keys(SHELL_LAZY_LOADERS)) {
+      clearLazyLoadEntry(key);
+    }
     origMatchMedia = window.matchMedia;
     (window as unknown as { matchMedia: unknown }).matchMedia = vi.fn().mockReturnValue({
       matches: false,

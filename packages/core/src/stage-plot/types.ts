@@ -7,7 +7,7 @@
  * inheritance, and live electrical + cable verification.
  */
 
-import type { CableRunMatchResult } from '../interconnect/matcher.js';
+import type { CableRunMatchResult } from 'stagebus/interconnect';
 import type { PatchGearOwner } from '../patch/types.js';
 import type { VersionedList } from '../specs/types.js';
 

@@ -423,7 +423,7 @@ export class SmAddModelModal extends LitElement {
                       .value=${this.draftInterconnect}
                       .signalTypes=${s.signalTypes}
                       .connectorTypes=${s.connectorTypes}
-                      unitSystem=${s.unitSystem}
+                      .unitSystem=${s.unitSystem}
                       @sm-change=${(e: CustomEvent<{ interconnect?: InterconnectSpec }>) => {
                         if (e.detail?.interconnect) {
                           this.draftInterconnect = e.detail.interconnect;

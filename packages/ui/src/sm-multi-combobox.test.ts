@@ -86,12 +86,12 @@ describe('<sm-signal-multi-picker>', () => {
     document.body.append(picker);
     await picker.updateComplete;
 
-    const input = picker.renderRoot.querySelector<HTMLInputElement>('#sig-token-input')!;
+    const input = picker.renderRoot.querySelector<HTMLInputElement>('#sbus-sig-token-input')!;
     input.dispatchEvent(new FocusEvent('focus'));
     await picker.updateComplete;
 
     const opts = [...picker.renderRoot.querySelectorAll<HTMLElement>('[role="option"]')];
-    expect(opts.map((o) => o.id)).toEqual(['sig-opt-0', 'sig-opt-1', 'sig-opt-2']);
+    expect(opts.map((o) => o.id)).toEqual(['sbus-sig-opt-0', 'sbus-sig-opt-1', 'sbus-sig-opt-2']);
     // Analog Audio (Mic Line, AES3 Digital) is clustered before Digital Network (Dante Audio)
     expect(opts.map((o) => o.textContent?.trim())).toEqual([
       'Mic Line',
@@ -107,7 +107,7 @@ describe('<sm-signal-multi-picker>', () => {
     // Advance from index 0 (Mic Line) to index 1 (AES3 Digital) and select with Enter
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     await picker.updateComplete;
-    expect(input.getAttribute('aria-activedescendant')).toBe('sig-opt-1');
+    expect(input.getAttribute('aria-activedescendant')).toBe('sbus-sig-opt-1');
 
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await picker.updateComplete;
@@ -123,14 +123,14 @@ describe('<sm-signal-multi-picker>', () => {
     document.body.append(picker);
     await picker.updateComplete;
 
-    const input = picker.renderRoot.querySelector<HTMLInputElement>('#sig-token-input')!;
+    const input = picker.renderRoot.querySelector<HTMLInputElement>('#sbus-sig-token-input')!;
     input.dispatchEvent(new FocusEvent('focus'));
     await picker.updateComplete;
 
     // ArrowUp wraps to the last remaining option (Dante Audio at index 1)
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
     await picker.updateComplete;
-    expect(input.getAttribute('aria-activedescendant')).toBe('sig-opt-1');
+    expect(input.getAttribute('aria-activedescendant')).toBe('sbus-sig-opt-1');
 
     // Filter down to Dante Audio
     input.value = 'aoip';
@@ -162,7 +162,7 @@ describe('<sm-signal-multi-picker>', () => {
     document.body.append(picker);
     await picker.updateComplete;
 
-    const input = picker.renderRoot.querySelector<HTMLInputElement>('#sig-token-input')!;
+    const input = picker.renderRoot.querySelector<HTMLInputElement>('#sbus-sig-token-input')!;
     input.dispatchEvent(new FocusEvent('focus'));
     await picker.updateComplete;
     expect(input.getAttribute('aria-expanded')).toBe('true');
@@ -170,7 +170,7 @@ describe('<sm-signal-multi-picker>', () => {
     picker.disabled = true;
     await picker.updateComplete;
     expect(input.getAttribute('aria-expanded')).toBe('false');
-    expect(picker.renderRoot.querySelector('.combo-listbox')?.classList.contains('open')).toBe(
+    expect(picker.renderRoot.querySelector('.sbus-combo-listbox')?.classList.contains('open')).toBe(
       false,
     );
   });
@@ -184,12 +184,12 @@ describe('<sm-connector-multi-picker>', () => {
     document.body.append(picker);
     await picker.updateComplete;
 
-    const input = picker.renderRoot.querySelector<HTMLInputElement>('#conn-combo')!;
+    const input = picker.renderRoot.querySelector<HTMLInputElement>('#sbus-conn-combo')!;
     input.dispatchEvent(new FocusEvent('focus'));
     await picker.updateComplete;
 
     const opts = [...picker.renderRoot.querySelectorAll<HTMLElement>('[role="option"]')];
-    expect(opts.map((el) => el.id)).toEqual(['conn-opt-0', 'conn-opt-1']);
+    expect(opts.map((el) => el.id)).toEqual(['sbus-conn-opt-0', 'sbus-conn-opt-1']);
     expect(opts.some((el) => el.textContent?.includes('etherCON'))).toBe(false);
 
     const emitted: Array<readonly string[]> = [];
@@ -218,14 +218,14 @@ describe('<sm-connector-multi-picker>', () => {
       emitted.push((e as CustomEvent<{ value: readonly string[] }>).detail.value);
     });
 
-    const removeBtn = picker.renderRoot.querySelector<HTMLButtonElement>('.chip button')!;
+    const removeBtn = picker.renderRoot.querySelector<HTMLButtonElement>('.sbus-conn-chip button')!;
     removeBtn.click();
     await picker.updateComplete;
     await Promise.resolve();
 
     expect(emitted).toEqual([[]]);
     expect(picker.value).toEqual([]);
-    const input = picker.renderRoot.querySelector<HTMLInputElement>('#conn-combo')!;
+    const input = picker.renderRoot.querySelector<HTMLInputElement>('#sbus-conn-combo')!;
     expect(input.getAttribute('aria-expanded')).toBe('false');
 
     input.dispatchEvent(new FocusEvent('focus'));

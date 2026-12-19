@@ -6,8 +6,8 @@
  * exact Edmonds-Karp bipartite b-matching.
  */
 
+import { deriveInterconnectCapabilities } from 'stagebus/interconnect';
 import { expandPlannedEventContainers } from '../containers/expand-event.js';
-import { deriveInterconnectCapabilities } from '../interconnect/capabilities.js';
 import {
   buildWirelessCompatibilityMap,
   type WirelessFamilyRecord,

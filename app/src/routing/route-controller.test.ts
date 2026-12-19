@@ -18,9 +18,9 @@ import { ROUTES } from './routes.js';
 
 describe('RouteLoaderController lazy-load resilience', () => {
   beforeEach(() => {
-    clearLazyLoadEntry('route:dashboard');
-    clearLazyLoadEntry('route:catalog');
-    clearLazyLoadEntry('route:events');
+    for (const name of Object.keys(ROUTES)) {
+      clearLazyLoadEntry(`route:${name}`);
+    }
   });
 
   afterEach(() => {

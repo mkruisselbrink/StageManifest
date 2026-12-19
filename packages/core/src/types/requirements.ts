@@ -5,21 +5,9 @@
  * Structured port, requirement, capability, and internal container satisfaction types.
  */
 
-/** Physical signal/power port declared on an `ItemModel` (used for cable, power, and Event Patch List verification). */
-export interface ModelPort {
-  readonly direction: 'in' | 'out' | 'bidirectional';
-  readonly connector: string;
-  /** Primary signal type carried by this port (retained for single-signal compatibility). */
-  readonly signal: string;
-  /** Optional full list of signal types supported by a multi-mode/combo port. */
-  readonly signals?: readonly string[];
-  readonly count: number;
-  readonly phantomPowerRequired?: boolean;
-  /** Human port name (for `count === 1`) or bank prefix (for `count > 1`, e.g. `"Aux"` -> `"Aux 1–8"`). */
-  readonly label?: string;
-  /** Starting channel number when `count > 1` and `label` is set (defaults to `1`, e.g. `5` -> `"In 5–8"`). */
-  readonly startNumber?: number;
-}
+import type { ModelPort } from 'stagebus/interconnect';
+
+export type { ModelPort };
 
 /** Cable, power, stand, battery, or mate requirement declared per unit of an `ItemModel`. */
 export interface ModelRequirement {

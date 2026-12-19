@@ -8,7 +8,7 @@
  * across bright warehouse desktops and dim live-venue tablets.
  */
 
-import { SBUS_ROOT_TOKENS_CSS } from 'stagebus/ui/styles';
+import { SBUS_COMFORTABLE_DENSITY_CSS, SBUS_ROOT_TOKENS_CSS } from 'stagebus/ui/styles';
 
 const SM_TOKEN_ALIASES = `
   --sbus-color-scheme: light dark;
@@ -52,6 +52,7 @@ const SM_TOKEN_ALIASES = `
 /** Single-source global stylesheet injected onto `:root` at app bootstrap. */
 export const ROOT_TOKENS_CSS = `
 ${SBUS_ROOT_TOKENS_CSS}
+${SBUS_COMFORTABLE_DENSITY_CSS}
 :root {
   color-scheme: light dark;
 ${SM_TOKEN_ALIASES}

@@ -7,13 +7,14 @@
  * Cable Readiness overrides for `solveEventReadiness`.
  */
 
-import { DEFAULT_CONNECTOR_TYPES, DEFAULT_SIGNAL_TYPES } from '../interconnect/defaults.js';
 import {
+  DEFAULT_CONNECTOR_TYPES,
+  DEFAULT_SIGNAL_TYPES,
   matchCableRunsToInventory,
   type CableRunDemand,
+  type ConnectorTypeRecord,
   type InventoryCableSupply,
-} from '../interconnect/matcher.js';
-import type { ConnectorTypeRecord } from '../interconnect/types.js';
+} from 'stagebus/interconnect';
 import { getDeviceChannelCapabilities } from '../patch/routing.js';
 import type { EventAct, EventPatchDevice } from '../patch/types.js';
 import type { ItemModel } from '../types/catalog.js';

@@ -3,16 +3,16 @@
 
 /** Side-effect custom element registration module for `<sm-interconnect-editor>`. */
 
+import { defineSbusConnectorPicker } from 'stagebus/define/sbus-connector-picker';
+import { defineSbusSignalMultiPicker } from 'stagebus/define/sbus-signal-multi-picker';
 import { SmInterconnectEditor } from '../sm-interconnect-editor.js';
-import { defineSmConnectorPicker } from './sm-connector-picker.js';
-import { defineSmSignalMultiPicker } from './sm-signal-multi-picker.js';
 
 export { SmInterconnectEditor };
 
 /** Idempotently registers `<sm-interconnect-editor>` and its picker dependencies in `customElements`. */
 export function defineSmInterconnectEditor(): void {
-  defineSmConnectorPicker();
-  defineSmSignalMultiPicker();
+  defineSbusConnectorPicker();
+  defineSbusSignalMultiPicker();
   if (typeof customElements !== 'undefined' && !customElements.get('sm-interconnect-editor')) {
     customElements.define('sm-interconnect-editor', SmInterconnectEditor);
   }

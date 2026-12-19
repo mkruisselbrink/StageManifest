@@ -21,7 +21,6 @@ export default defineConfig({
         '**/vite-env.d.ts',
         'packages/core/src/types/**/*.ts',
         'packages/core/src/specs/types.ts',
-        'packages/core/src/interconnect/types.ts',
         'packages/state/src/api-types.ts',
         'packages/server/src/http/mappers.ts',
       ],

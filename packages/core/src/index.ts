@@ -67,7 +67,7 @@ export type {
   ModelPort,
   ModelRequirement,
 } from './types/requirements.js';
-export { expandPortNames, formatPortLabel, getPortSignals } from './interconnect/ports.js';
+export { expandPortNames, formatPortLabel, getPortSignals } from 'stagebus/interconnect';
 export {
   ACOUSTIC_CHART_ATTACHMENT_KINDS,
   RASTER_IMAGE_ATTACHMENT_KINDS,
@@ -327,48 +327,41 @@ export {
 export { parseScannedCode, type ParsedScannedCode } from './labels/parse-code.js';
 export { encodeCode128Widths, renderCode128Svg, type Code128SvgOptions } from './labels/code128.js';
 
-export type {
-  CableEnd,
-  CableEndConnector,
-  CableEndForm,
-  CableMidTap,
-  ConnectorGender,
-  ConnectorMateStatus,
-  ConnectorTypeRecord,
-  InterconnectSpec,
-  SignalTypeRecord,
-} from './interconnect/types.js';
-export { DEFAULT_CONNECTOR_TYPES, DEFAULT_SIGNAL_TYPES } from './interconnect/defaults.js';
-export {
-  SIGNAL_CONNECTOR_RULES,
-  getCounterpartConnector,
-  getDefaultCableEndsForSignals,
-  type SignalConnectorRule,
-} from './interconnect/compatibility.js';
 export {
   CONNECTOR_SIGNAL_DEFAULTS,
-  getCompatibleSignalTypesForCableEnds,
-  getCompatibleSignalTypesForConnector,
-  getDefaultSignalsForCableEnds,
-  getDefaultSignalsForPortConnector,
-  type CompatibleSignalOptions,
-} from './interconnect/connector-signals.js';
-export {
-  suggestInterconnectModelName,
-  type SuggestInterconnectNameOptions,
-} from './interconnect/naming.js';
-export { deriveInterconnectCapabilities } from './interconnect/capabilities.js';
-export {
+  DEFAULT_CONNECTOR_TYPES,
+  DEFAULT_SIGNAL_TYPES,
+  SIGNAL_CONNECTOR_RULES,
   cableMatchesEndpoints,
   checkConnectorMating,
+  deriveInterconnectCapabilities,
   deriveInterconnectKindLabel,
   formatInterconnectSummary,
+  getCompatibleSignalTypesForCableEnds,
+  getCompatibleSignalTypesForConnector,
+  getCounterpartConnector,
+  getDefaultCableEndsForSignals,
+  getDefaultSignalsForCableEnds,
+  getDefaultSignalsForPortConnector,
   matchCableRunsToInventory,
+  suggestInterconnectModelName,
+  type CableEnd,
+  type CableEndConnector,
+  type CableEndForm,
+  type CableMidTap,
   type CableRunDemand,
   type CableRunMatchResult,
   type CableRunMatchStatus,
+  type CompatibleSignalOptions,
+  type ConnectorGender,
+  type ConnectorMateStatus,
+  type ConnectorTypeRecord,
+  type InterconnectSpec,
   type InventoryCableSupply,
-} from './interconnect/matcher.js';
+  type SignalConnectorRule,
+  type SignalTypeRecord,
+  type SuggestInterconnectNameOptions,
+} from 'stagebus/interconnect';
 
 export type {
   ChangeoverCellStatus,

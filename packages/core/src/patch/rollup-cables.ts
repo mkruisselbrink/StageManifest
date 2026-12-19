@@ -10,9 +10,9 @@ import {
   matchCableRunsToInventory,
   type CableRunDemand,
   type CableRunMatchStatus,
+  type ConnectorTypeRecord,
   type InventoryCableSupply,
-} from '../interconnect/matcher.js';
-import type { ConnectorTypeRecord } from '../interconnect/types.js';
+} from 'stagebus/interconnect';
 import type { ItemModel } from '../types/catalog.js';
 import type { ResolvedActPatches } from './effective-patch.js';
 import { pickBestDeviceConnector } from './endpoint-mating.js';
