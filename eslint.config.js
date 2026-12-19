@@ -61,11 +61,18 @@ const SERVER_STACK_BANS = [
   'drizzle-orm',
   'drizzle-orm/*',
   'drizzle-kit',
+  'drizzle-kit/*',
 ].map((pattern) => ({
   pattern,
   message:
     'Server stack libraries (zod, hono, drizzle-orm) are restricted to @stagemanifest/server.',
 }));
+
+const withSubpathTwins = (packages, message) =>
+  packages.flatMap((pkg) => [
+    { pattern: pkg, message },
+    { pattern: `${pkg}/*`, message },
+  ]);
 
 const STAGEBUS_BARREL_BANS = [
   {
@@ -74,9 +81,19 @@ const STAGEBUS_BARREL_BANS = [
       "Do not import the bare 'stagebus/ui' barrel; import scoped subpaths (stagebus/ui/* or stagebus/define/*).",
   },
   {
+    pattern: 'stagebus/ui/all',
+    message:
+      "Do not import 'stagebus/ui/all'; import scoped subpaths (stagebus/ui/* or stagebus/define/*).",
+  },
+  {
     pattern: 'stagebus/audio-ui',
     message:
       "Do not import the bare 'stagebus/audio-ui' barrel; import scoped subpaths (stagebus/audio-ui/* or stagebus/define/*).",
+  },
+  {
+    pattern: 'stagebus/audio-ui/all',
+    message:
+      "Do not import 'stagebus/audio-ui/all'; import scoped subpaths (stagebus/audio-ui/* or stagebus/define/*).",
   },
 ];
 
@@ -133,6 +150,7 @@ const OTHER_PACKAGES_FOR = (allowedPackages) => {
 };
 
 export default createSbusEslintConfig({
+  rootDir: import.meta.dirname,
   js,
   tseslint,
   globals,
@@ -186,16 +204,16 @@ export default createSbusEslintConfig({
       disallowPackages: [
         ...LIT_BANS,
         ...STAGEBUS_UI_SUBPATH_BANS,
-        ...[
-          '@stagemanifest/state',
-          '@stagemanifest/pwa',
-          '@stagemanifest/server',
-          '@stagemanifest/mcp',
-          '@stagemanifest/ui',
-        ].map((pattern) => ({
-          pattern,
-          message: '@stagemanifest/snipeit-import may only depend on @stagemanifest/core.',
-        })),
+        ...withSubpathTwins(
+          [
+            '@stagemanifest/state',
+            '@stagemanifest/pwa',
+            '@stagemanifest/server',
+            '@stagemanifest/mcp',
+            '@stagemanifest/ui',
+          ],
+          '@stagemanifest/snipeit-import may only depend on @stagemanifest/core.',
+        ),
         NODE_BUILTIN_BAN,
         ...SERVER_STACK_BANS,
       ],
@@ -206,16 +224,16 @@ export default createSbusEslintConfig({
       disallowPackages: [
         ...LIT_BANS,
         ...STAGEBUS_UI_SUBPATH_BANS,
-        ...[
-          '@stagemanifest/snipeit-import',
-          '@stagemanifest/pwa',
-          '@stagemanifest/server',
-          '@stagemanifest/mcp',
-          '@stagemanifest/ui',
-        ].map((pattern) => ({
-          pattern,
-          message: '@stagemanifest/state may only depend on @stagemanifest/core.',
-        })),
+        ...withSubpathTwins(
+          [
+            '@stagemanifest/snipeit-import',
+            '@stagemanifest/pwa',
+            '@stagemanifest/server',
+            '@stagemanifest/mcp',
+            '@stagemanifest/ui',
+          ],
+          '@stagemanifest/state may only depend on @stagemanifest/core.',
+        ),
         NODE_BUILTIN_BAN,
         ...SERVER_STACK_BANS,
       ],
@@ -239,15 +257,10 @@ export default createSbusEslintConfig({
       disallowPackages: [
         ...LIT_BANS,
         ...STAGEBUS_UI_SUBPATH_BANS,
-        ...[
-          '@stagemanifest/state',
-          '@stagemanifest/pwa',
-          '@stagemanifest/mcp',
-          '@stagemanifest/ui',
-        ].map((pattern) => ({
-          pattern,
-          message: '@stagemanifest/server may only depend on core and snipeit-import.',
-        })),
+        ...withSubpathTwins(
+          ['@stagemanifest/state', '@stagemanifest/pwa', '@stagemanifest/mcp', '@stagemanifest/ui'],
+          '@stagemanifest/server may only depend on core and snipeit-import.',
+        ),
       ],
       disallowResolved: OTHER_PACKAGES_FOR([
         'packages/server/',
@@ -260,16 +273,16 @@ export default createSbusEslintConfig({
       disallowPackages: [
         ...LIT_BANS,
         ...STAGEBUS_UI_SUBPATH_BANS,
-        ...[
-          '@stagemanifest/snipeit-import',
-          '@stagemanifest/state',
-          '@stagemanifest/pwa',
-          '@stagemanifest/server',
-          '@stagemanifest/ui',
-        ].map((pattern) => ({
-          pattern,
-          message: '@stagemanifest/mcp may only depend on @stagemanifest/core.',
-        })),
+        ...withSubpathTwins(
+          [
+            '@stagemanifest/snipeit-import',
+            '@stagemanifest/state',
+            '@stagemanifest/pwa',
+            '@stagemanifest/server',
+            '@stagemanifest/ui',
+          ],
+          '@stagemanifest/mcp may only depend on @stagemanifest/core.',
+        ),
       ],
       disallowResolved: OTHER_PACKAGES_FOR(['packages/mcp/', 'packages/core/']),
     },
@@ -277,29 +290,38 @@ export default createSbusEslintConfig({
       from: ['packages/ui/src/'],
       disallowPackages: [
         ...STAGEBUS_BARREL_BANS,
-        ...[
-          '@stagemanifest/snipeit-import',
-          '@stagemanifest/state',
-          '@stagemanifest/pwa',
-          '@stagemanifest/server',
-          '@stagemanifest/mcp',
-        ].map((pattern) => ({
-          pattern,
-          message: '@stagemanifest/ui may only depend on lit, stagebus, and @stagemanifest/core.',
-        })),
+        ...withSubpathTwins(
+          [
+            '@stagemanifest/snipeit-import',
+            '@stagemanifest/state',
+            '@stagemanifest/pwa',
+            '@stagemanifest/server',
+            '@stagemanifest/mcp',
+          ],
+          '@stagemanifest/ui may only depend on lit, stagebus, and @stagemanifest/core.',
+        ),
         NODE_BUILTIN_BAN,
         ...SERVER_STACK_BANS,
       ],
       disallowResolved: OTHER_PACKAGES_FOR(['packages/ui/', 'packages/core/']),
     },
     {
+      from: ['packages/ui/src/'],
+      exceptFrom: ['packages/ui/src/define/**', '**/*.test.ts'],
+      disallowResolved: [
+        {
+          prefix: 'packages/ui/src/define/',
+          message:
+            'Pure UI modules must not import side-effectful packages/ui/src/define/* registration wrappers.',
+        },
+      ],
+    },
+    {
       from: ['app/src/'],
       disallowPackages: [
-        ...['@stagemanifest/snipeit-import', '@stagemanifest/server', '@stagemanifest/mcp'].map(
-          (pattern) => ({
-            pattern,
-            message: 'Browser app must never import Node-only or importer packages.',
-          }),
+        ...withSubpathTwins(
+          ['@stagemanifest/snipeit-import', '@stagemanifest/server', '@stagemanifest/mcp'],
+          'Browser app must never import Node-only or importer packages.',
         ),
         {
           pattern: '@stagemanifest/ui',
@@ -393,6 +415,28 @@ export default createSbusEslintConfig({
       },
     },
     {
+      from: ['app/src/features/events/*.ts'],
+      disallowResolved: [
+        {
+          prefix: 'app/src/features/events/patch/',
+          message: 'Root events/ modules must not statically import patch/; use event-lazy.ts.',
+        },
+        {
+          prefix: 'app/src/features/events/stage-plot/',
+          message:
+            'Root events/ modules must not statically import stage-plot/; use event-lazy.ts.',
+        },
+        {
+          prefix: 'app/src/features/events/pack/',
+          message: 'Root events/ modules must not statically import pack/; use event-lazy.ts.',
+        },
+        {
+          prefix: 'app/src/features/events/print/',
+          message: 'Root events/ modules must not statically import print/; use event-lazy.ts.',
+        },
+      ],
+    },
+    {
       from: ['app/src/features/events/'],
       exceptFrom: [
         'app/src/features/events/detail/event-lazy.ts',
@@ -466,11 +510,12 @@ export default createSbusEslintConfig({
       'packages/server/src/**/*.ts',
       'packages/mcp/src/**/*.ts',
     ],
+    workerFiles: ['packages/pwa/src/sw*.ts'],
     ignores: ['**/*.test.ts', '**/*.d.ts'],
   },
   pureElementFiles: {
-    files: ['packages/ui/src/sm-*.ts'],
-    ignores: ['**/*.test.ts', '**/*.d.ts', '**/*.css.ts'],
+    files: ['packages/ui/src/**/*.ts'],
+    ignores: ['packages/ui/src/define/**', '**/*.test.ts', '**/*.d.ts', '**/*.css.ts'],
   },
   bannedFilenamePatterns: {
     files: ['packages/*/src/**/*.ts', 'app/src/**/*.ts'],
