@@ -17,6 +17,14 @@ import type {
   UnitStatus,
 } from '@stagemanifest/core';
 import type { BulkEditUnitsResult, UnitDetailResponse } from '../api-types.js';
+import type {
+  CreateKitInput,
+  CreateUnitInput,
+  TransferBulkStockInput,
+  UpdateKitInput,
+  UpdateUnitInput,
+  UpsertBulkStockInput,
+} from '../api-requests.js';
 import type { StoreDomainContext } from './context.js';
 
 /** Domain facade for serialized assets, bulk stock, kits, issues, activity, and attachments. */
@@ -35,7 +43,7 @@ export class StoreUnitsActions {
     return this.ctx.client.units.getUnit(idOrTag);
   }
 
-  public async createUnit(body: Record<string, unknown>): Promise<{ readonly unit: AssetUnit }> {
+  public async createUnit(body: CreateUnitInput): Promise<{ readonly unit: AssetUnit }> {
     const res = await this.ctx.client.units.createUnit(body);
     await this.ctx.refresh('units');
     return res;
@@ -43,7 +51,7 @@ export class StoreUnitsActions {
 
   public async updateUnit(
     id: string,
-    body: Record<string, unknown>,
+    body: UpdateUnitInput,
     opts: { readonly refresh?: boolean } = {},
   ): Promise<{ readonly unit: AssetUnit }> {
     const res = await this.ctx.client.units.updateUnit(id, body);
@@ -107,7 +115,7 @@ export class StoreUnitsActions {
   }
 
   public async upsertBulkStock(
-    body: Record<string, unknown>,
+    body: UpsertBulkStockInput,
   ): Promise<{ readonly bulkStock: BulkStock }> {
     const res = await this.ctx.client.units.upsertBulkStock(body);
     await this.ctx.refresh('units', 'bulkStock');
@@ -119,14 +127,14 @@ export class StoreUnitsActions {
     await this.ctx.refresh('units', 'bulkStock');
   }
 
-  public async transferBulkStock(body: Record<string, unknown>): Promise<unknown> {
+  public async transferBulkStock(body: TransferBulkStockInput): Promise<unknown> {
     const res = await this.ctx.client.units.transferBulkStock(body);
     await this.ctx.refresh('units', 'bulkStock');
     return res;
   }
 
   public async createKit(
-    body: Record<string, unknown>,
+    body: CreateKitInput,
   ): Promise<{ readonly kit: Kit; readonly items: readonly KitItem[] }> {
     const res = await this.ctx.client.units.createKit(body);
     await this.ctx.refresh('kits');
@@ -135,7 +143,7 @@ export class StoreUnitsActions {
 
   public async updateKit(
     id: string,
-    body: Record<string, unknown>,
+    body: UpdateKitInput,
   ): Promise<{ readonly kit: Kit; readonly items: readonly KitItem[] }> {
     const res = await this.ctx.client.units.updateKit(id, body);
     await this.ctx.refresh('kits');

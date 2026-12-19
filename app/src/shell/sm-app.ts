@@ -14,9 +14,13 @@ import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { readStorageJson, writeStorageJson } from 'stagebus/state';
 import 'stagebus/define/sbus-status-banner';
-import { ShellWindowController } from 'stagebus/ui/controllers';
+import {
+  PRELOAD_OFFLINE_MESSAGE,
+  ShellWindowController,
+  SW_UPDATE_READY_MESSAGE,
+} from 'stagebus/ui/controllers';
 import { dispatchKeyboardShortcut } from 'stagebus/ui/keyboard';
-import { LAZY_LOAD_FALLBACK_MESSAGE, LazyElementController } from 'stagebus/ui/lazy-load';
+import { LazyElementController, resolveLazyFallbackMessage } from 'stagebus/ui/lazy-load';
 import { ToastController } from 'stagebus/ui/toast-controller';
 import { formatUserRole } from '../lib/format/status.js';
 import { formatDateTime } from '../lib/format/datetime.js';
@@ -51,6 +55,7 @@ export class SmApp extends LitElement {
     mobileSearchOpen: { state: true },
     helpModalOpen: { state: true },
     updateBannerDismissed: { state: true },
+    offlinePreloadBannerDismissed: { state: true },
   };
 
   public store!: AppStateStore;
@@ -60,9 +65,11 @@ export class SmApp extends LitElement {
     loaders: {
       'help-modal': () => SHELL_LAZY_LOADERS['help-modal'](),
     },
+    tags: {
+      'help-modal': 'sbus-help-modal',
+    },
     onError: () => {
-      this.helpModalOpen = false;
-      this.toast.show(LAZY_LOAD_FALLBACK_MESSAGE, 'error');
+      this.toast.show(resolveLazyFallbackMessage(), 'error');
     },
   });
   private readonly router = new RouteLoaderController(this, {
@@ -79,6 +86,7 @@ export class SmApp extends LitElement {
   private mobileSearchOpen = false;
   private helpModalOpen = false;
   private updateBannerDismissed = false;
+  private offlinePreloadBannerDismissed = false;
   private unsub: (() => void) | null = null;
 
   private async openHelpModal(open = true): Promise<void> {
@@ -91,9 +99,10 @@ export class SmApp extends LitElement {
       await this.lazyHelp.ensure('help-modal');
     }
     if (this.helpModalOpen && !this.lazyHelp.isReady('help-modal')) {
-      this.helpModalOpen = false;
-      if (wasLoading && this.lazyHelp.hasError('help-modal')) {
-        this.toast.show(LAZY_LOAD_FALLBACK_MESSAGE, 'error');
+      if (!this.lazyHelp.hasError('help-modal')) {
+        this.helpModalOpen = false;
+      } else if (wasLoading) {
+        this.toast.show(resolveLazyFallbackMessage(), 'error');
       }
     }
   }
@@ -134,6 +143,9 @@ export class SmApp extends LitElement {
 
   protected override willUpdate(changed: Map<string, unknown>): void {
     if (changed.has('store')) this.bindStore();
+    if (!this.shellWindow.preloadErrorOffline && this.offlinePreloadBannerDismissed) {
+      this.offlinePreloadBannerDismissed = false;
+    }
   }
 
   private bindStore(): void {
@@ -206,7 +218,7 @@ export class SmApp extends LitElement {
       return html`
         <div class="route-error-card" role="alert" data-testid="route-load-fallback">
           <span>${this.router.loadError}</span>
-          <div style="display:flex;gap:0.5rem">
+          <div class="route-error-actions">
             <button
               type="button"
               class="btn btn-sm"
@@ -240,7 +252,7 @@ export class SmApp extends LitElement {
     }
     const s = this.state;
     if (!s || s.authLoading) {
-      return html`<div style="padding:2rem;text-align:center">Loading StageManifest…</div>`;
+      return html`<div class="shell-loading">Loading StageManifest…</div>`;
     }
     if (!s.authenticated && !s.offlineMode) {
       return html`
@@ -256,7 +268,7 @@ export class SmApp extends LitElement {
 
     return html`
       <div
-        style="display:contents"
+        class="shell-event-scope"
         @sm-modal-open=${() => {
           this.toast.clear();
         }}
@@ -313,7 +325,27 @@ export class SmApp extends LitElement {
                       Dismiss
                     </button>
                   </sbus-status-banner>`
-                : ''
+                : this.shellWindow.preloadErrorOffline && !this.offlinePreloadBannerDismissed
+                  ? html`<sbus-status-banner
+                      .open=${true}
+                      tone="warning"
+                      message=${this.shellWindow.updateOrOfflineMessage ?? PRELOAD_OFFLINE_MESSAGE}
+                      data-testid="preload-offline-banner"
+                    >
+                      <button
+                        slot="actions"
+                        type="button"
+                        class="btn btn-sm"
+                        data-testid="btn-preload-offline-dismiss"
+                        aria-label="Dismiss offline preload banner"
+                        @click=${() => {
+                          this.offlinePreloadBannerDismissed = true;
+                        }}
+                      >
+                        Dismiss
+                      </button>
+                    </sbus-status-banner>`
+                  : ''
             }
             <header class="topbar">
               <div class="mobile-bar-left">
@@ -364,14 +396,75 @@ export class SmApp extends LitElement {
           </div>
         </div>
 
-        ${renderAppHelpModal({
-          open: this.helpModalOpen,
-          updateReady: this.shellWindow.swUpdateReady,
-          onApplyUpdate: () => this.shellWindow.applyServiceWorkerUpdate(),
-          onClose: () => {
-            this.helpModalOpen = false;
-          },
-        })}
+        ${
+          this.helpModalOpen && this.lazyHelp.hasError('help-modal')
+            ? html`
+                <dialog
+                  open
+                  class="help-fallback-dialog"
+                  aria-label="Help unavailable"
+                  data-testid="help-modal-fallback"
+                  closedby="any"
+                  @close=${() => {
+                    this.helpModalOpen = false;
+                  }}
+                >
+                  <div class="help-fallback-header">
+                    <h2 class="help-fallback-title">Help &amp; Updates</h2>
+                    <button
+                      type="button"
+                      class="btn btn-sm"
+                      aria-label="Close help fallback"
+                      @click=${() => {
+                        this.helpModalOpen = false;
+                      }}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  ${this.lazyHelp.renderFallback('help-modal', {
+                    message: this.shellWindow.swUpdateReady
+                      ? SW_UPDATE_READY_MESSAGE
+                      : resolveLazyFallbackMessage(),
+                    onRetry: () => void this.openHelpModal(true),
+                    onReload: () => this.shellWindow.applyServiceWorkerUpdate(),
+                  })}
+                  <div class="help-fallback-footer">
+                    ${
+                      this.shellWindow.swUpdateReady
+                        ? html`
+                            <button
+                              type="button"
+                              class="btn btn-sm btn-primary"
+                              data-testid="btn-help-apply-update"
+                              @click=${() => this.shellWindow.applyServiceWorkerUpdate()}
+                            >
+                              Apply update &amp; reload
+                            </button>
+                          `
+                        : ''
+                    }
+                    <button
+                      type="button"
+                      class="btn btn-sm"
+                      @click=${() => {
+                        this.helpModalOpen = false;
+                      }}
+                    >
+                      Close
+                    </button>
+                  </div>
+                </dialog>
+              `
+            : renderAppHelpModal({
+                open: this.helpModalOpen,
+                updateReady: this.shellWindow.swUpdateReady,
+                onApplyUpdate: () => this.shellWindow.applyServiceWorkerUpdate(),
+                onClose: () => {
+                  this.helpModalOpen = false;
+                },
+              })
+        }
 
         <sm-toast
           .message=${this.toast.message}

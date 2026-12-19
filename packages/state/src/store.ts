@@ -253,6 +253,7 @@ export class AppStateStore {
    * login screen is shown, while preserving offline pinned bundles.
    */
   public handleUnauthorized(): void {
+    this.clearPinnedRefreshTimer();
     this.setState({
       authLoading: false,
       authenticated: false,
@@ -530,6 +531,7 @@ export class AppStateStore {
     eventId: string,
     onCacheAttachmentUrls?: (urls: readonly string[]) => Promise<void>,
   ): Promise<OfflineEventBundle | null> {
+    this.clearPinnedRefreshTimer();
     if (this.state.offlineMode || !this.state.pinnedEventIds.includes(eventId)) return null;
     try {
       const bundle = await this.client.events.getOfflineEventBundle(eventId);

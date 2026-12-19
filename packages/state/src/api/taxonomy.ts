@@ -13,6 +13,24 @@ import type {
   Supplier,
   WirelessFamilyRecord,
 } from '@stagemanifest/core';
+import type {
+  CreateCategoryInput,
+  CreateConnectorTypeInput,
+  CreateLocationInput,
+  CreateManufacturerInput,
+  CreateSignalTypeInput,
+  CreateStandTypeInput,
+  CreateSupplierInput,
+  CreateWirelessFamilyInput,
+  UpdateCategoryInput,
+  UpdateConnectorTypeInput,
+  UpdateLocationInput,
+  UpdateManufacturerInput,
+  UpdateSignalTypeInput,
+  UpdateStandTypeInput,
+  UpdateSupplierInput,
+  UpdateWirelessFamilyInput,
+} from '../api-requests.js';
 import type { ApiTransport } from './transport.js';
 
 /** Composed taxonomy & hardware registry API client. */
@@ -27,13 +45,13 @@ export class TaxonomyApi {
     return this.transport.request('GET', '/api/categories');
   }
 
-  public createCategory(body: Record<string, unknown>): Promise<{ readonly category: Category }> {
+  public createCategory(body: CreateCategoryInput): Promise<{ readonly category: Category }> {
     return this.transport.request('POST', '/api/categories', body);
   }
 
   public updateCategory(
     id: string,
-    body: Record<string, unknown>,
+    body: UpdateCategoryInput,
   ): Promise<{ readonly category: Category }> {
     return this.transport.request('PATCH', `/api/categories/${encodeURIComponent(id)}`, body);
   }
@@ -54,14 +72,14 @@ export class TaxonomyApi {
   }
 
   public createManufacturer(
-    body: Record<string, unknown>,
+    body: CreateManufacturerInput,
   ): Promise<{ readonly manufacturer: Manufacturer }> {
     return this.transport.request('POST', '/api/manufacturers', body);
   }
 
   public updateManufacturer(
     id: string,
-    body: Record<string, unknown>,
+    body: UpdateManufacturerInput,
   ): Promise<{ readonly manufacturer: Manufacturer }> {
     return this.transport.request('PATCH', `/api/manufacturers/${encodeURIComponent(id)}`, body);
   }
@@ -74,13 +92,13 @@ export class TaxonomyApi {
     return this.transport.request('GET', '/api/suppliers');
   }
 
-  public createSupplier(body: Record<string, unknown>): Promise<{ readonly supplier: Supplier }> {
+  public createSupplier(body: CreateSupplierInput): Promise<{ readonly supplier: Supplier }> {
     return this.transport.request('POST', '/api/suppliers', body);
   }
 
   public updateSupplier(
     id: string,
-    body: Record<string, unknown>,
+    body: UpdateSupplierInput,
   ): Promise<{ readonly supplier: Supplier }> {
     return this.transport.request('PATCH', `/api/suppliers/${encodeURIComponent(id)}`, body);
   }
@@ -93,13 +111,13 @@ export class TaxonomyApi {
     return this.transport.request('GET', '/api/locations');
   }
 
-  public createLocation(body: Record<string, unknown>): Promise<{ readonly location: Location }> {
+  public createLocation(body: CreateLocationInput): Promise<{ readonly location: Location }> {
     return this.transport.request('POST', '/api/locations', body);
   }
 
   public updateLocation(
     id: string,
-    body: Record<string, unknown>,
+    body: UpdateLocationInput,
   ): Promise<{ readonly location: Location }> {
     return this.transport.request('PATCH', `/api/locations/${encodeURIComponent(id)}`, body);
   }
@@ -116,14 +134,14 @@ export class TaxonomyApi {
   }
 
   public createSignalType(
-    body: Record<string, unknown>,
+    body: CreateSignalTypeInput,
   ): Promise<{ readonly signalType: SignalTypeRecord }> {
     return this.transport.request('POST', '/api/signal-types', body);
   }
 
   public updateSignalType(
     id: string,
-    body: Record<string, unknown>,
+    body: UpdateSignalTypeInput,
   ): Promise<{ readonly signalType: SignalTypeRecord }> {
     return this.transport.request('PATCH', `/api/signal-types/${encodeURIComponent(id)}`, body);
   }
@@ -139,14 +157,14 @@ export class TaxonomyApi {
   }
 
   public createConnectorType(
-    body: Record<string, unknown>,
+    body: CreateConnectorTypeInput,
   ): Promise<{ readonly connectorType: ConnectorTypeRecord }> {
     return this.transport.request('POST', '/api/connector-types', body);
   }
 
   public updateConnectorType(
     id: string,
-    body: Record<string, unknown>,
+    body: UpdateConnectorTypeInput,
   ): Promise<{ readonly connectorType: ConnectorTypeRecord }> {
     return this.transport.request('PATCH', `/api/connector-types/${encodeURIComponent(id)}`, body);
   }
@@ -160,14 +178,14 @@ export class TaxonomyApi {
   }
 
   public createStandType(
-    body: Record<string, unknown>,
+    body: CreateStandTypeInput,
   ): Promise<{ readonly standType: StandTypeRecord }> {
     return this.transport.request('POST', '/api/stand-types', body);
   }
 
   public updateStandType(
     id: string,
-    body: Record<string, unknown>,
+    body: UpdateStandTypeInput,
   ): Promise<{ readonly standType: StandTypeRecord }> {
     return this.transport.request('PATCH', `/api/stand-types/${encodeURIComponent(id)}`, body);
   }
@@ -183,14 +201,14 @@ export class TaxonomyApi {
   }
 
   public createWirelessFamily(
-    body: Record<string, unknown>,
+    body: CreateWirelessFamilyInput,
   ): Promise<{ readonly wirelessFamily: WirelessFamilyRecord }> {
     return this.transport.request('POST', '/api/wireless-families', body);
   }
 
   public updateWirelessFamily(
     id: string,
-    body: Record<string, unknown>,
+    body: UpdateWirelessFamilyInput,
   ): Promise<{ readonly wirelessFamily: WirelessFamilyRecord }> {
     return this.transport.request(
       'PATCH',

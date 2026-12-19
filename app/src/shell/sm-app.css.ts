@@ -65,6 +65,48 @@ export const appShellStyles = css`
     border-radius: var(--sm-radius);
     background: var(--sm-surface);
   }
+  .route-error-actions {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .shell-loading {
+    padding: 2rem;
+    text-align: center;
+  }
+  .shell-event-scope {
+    display: contents;
+  }
+  .help-fallback-dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    max-width: 460px;
+    width: calc(100% - 2rem);
+    padding: 1.15rem;
+    border: 1px solid var(--sm-border-strong);
+    border-radius: var(--sm-radius);
+    background: var(--sm-surface);
+    color: inherit;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.35);
+    z-index: 120;
+  }
+  .help-fallback-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+  }
+  .help-fallback-title {
+    margin: 0;
+    font-size: 1rem;
+  }
+  .help-fallback-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+  }
   .topbar {
     display: flex;
     align-items: center;

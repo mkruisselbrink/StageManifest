@@ -25,6 +25,7 @@ import type {
   EventStagePlotsResponse,
   OfflineEventBundle,
 } from '../api-types.js';
+import type { SaveStagePlotInput, UpdateEventInput } from '../api-requests.js';
 import type { ApiTransport } from './transport.js';
 
 /** Composed events, packing, stage plot, and offline bundle API client. */
@@ -59,10 +60,7 @@ export class EventsApi {
     return this.transport.request('POST', '/api/events', body);
   }
 
-  public updateEvent(
-    id: string,
-    body: Record<string, unknown>,
-  ): Promise<{ readonly event: StageEvent }> {
+  public updateEvent(id: string, body: UpdateEventInput): Promise<{ readonly event: StageEvent }> {
     return this.transport.request('PATCH', `/api/events/${encodeURIComponent(id)}`, body);
   }
 
@@ -272,7 +270,7 @@ export class EventsApi {
   public saveEventStagePlot(
     eventId: string,
     actId: string,
-    body: Record<string, unknown>,
+    body: SaveStagePlotInput,
   ): Promise<EventStagePlotsResponse> {
     return this.transport.request(
       'PUT',

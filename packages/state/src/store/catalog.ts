@@ -15,6 +15,7 @@ import type {
   ModelMergePreview,
   ModelMergeResult,
 } from '../api-types.js';
+import type { CreateModelInput, UpdateModelInput } from '../api-requests.js';
 import type { StoreDomainContext } from './context.js';
 
 /** Domain facade for catalog models, merges, RF analysis, and inventory valuation. */
@@ -29,7 +30,7 @@ export class StoreCatalogActions {
     return this.ctx.client.catalog.getModel(id);
   }
 
-  public async createModel(body: Record<string, unknown>): Promise<{ readonly model: ItemModel }> {
+  public async createModel(body: CreateModelInput): Promise<{ readonly model: ItemModel }> {
     const res = await this.ctx.client.catalog.createModel(body);
     await this.ctx.refresh('models');
     return res;
@@ -37,7 +38,7 @@ export class StoreCatalogActions {
 
   public async updateModel(
     id: string,
-    body: Record<string, unknown>,
+    body: UpdateModelInput,
   ): Promise<{ readonly model: ItemModel }> {
     const res = await this.ctx.client.catalog.updateModel(id, body);
     await this.ctx.refresh('models');

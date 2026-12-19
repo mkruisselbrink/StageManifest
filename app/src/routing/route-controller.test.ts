@@ -7,14 +7,20 @@
  */
 
 import type { ReactiveControllerHost } from 'lit';
-import { LAZY_LOAD_FALLBACK_MESSAGE, resetLazyLoadCacheForTests } from 'stagebus/ui/lazy-load';
+import {
+  clearLazyLoadEntry,
+  LAZY_LOAD_FALLBACK_MESSAGE,
+  LAZY_LOAD_OFFLINE_MESSAGE,
+} from 'stagebus/ui/lazy-load';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RouteLoaderController } from './route-controller.js';
 import { ROUTES } from './routes.js';
 
 describe('RouteLoaderController lazy-load resilience', () => {
   beforeEach(() => {
-    resetLazyLoadCacheForTests();
+    clearLazyLoadEntry('route:dashboard');
+    clearLazyLoadEntry('route:catalog');
+    clearLazyLoadEntry('route:events');
   });
 
   afterEach(() => {
@@ -77,5 +83,35 @@ describe('RouteLoaderController lazy-load resilience', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(controller.route.name).toBe('events');
     controller.hostDisconnected();
+  });
+
+  it('surfaces LAZY_LOAD_OFFLINE_MESSAGE when navigator.onLine is false and route chunk rejects', async () => {
+    const origOnLineDesc = Object.getOwnPropertyDescriptor(Navigator.prototype, 'onLine');
+    Object.defineProperty(Navigator.prototype, 'onLine', {
+      configurable: true,
+      get: () => false,
+    });
+    try {
+      vi.spyOn(ROUTES.catalog, 'load').mockRejectedValueOnce(new Error('Offline'));
+      const host: ReactiveControllerHost = {
+        addController: vi.fn(),
+        removeController: vi.fn(),
+        requestUpdate: vi.fn(),
+        updateComplete: Promise.resolve(true),
+      };
+      const controller = new RouteLoaderController(host, {
+        getState: () => null,
+        onNavigateReset: vi.fn(),
+        retry: { maxRetries: 0, baseDelayMs: 0 },
+      });
+
+      await controller.activate({ name: 'catalog' });
+      expect(controller.loadError).toBe(LAZY_LOAD_OFFLINE_MESSAGE);
+      expect(controller.route.name).toBe('dashboard');
+    } finally {
+      if (origOnLineDesc) {
+        Object.defineProperty(Navigator.prototype, 'onLine', origOnLineDesc);
+      }
+    }
   });
 });

@@ -9,7 +9,7 @@
 
 import './styles.css';
 import { ROOT_TOKENS_CSS } from '@stagemanifest/ui/styles';
-import { LAZY_LOAD_FALLBACK_MESSAGE, loadOnce } from 'stagebus/ui/lazy-load';
+import { resolveLazyFallbackMessage, loadOnce } from 'stagebus/ui/lazy-load';
 import type { SmShareView } from './features/share/sm-share-view.js';
 
 if (!document.getElementById('sm-root-tokens')) {
@@ -25,7 +25,18 @@ function parseShareToken(pathname: string): string | null {
   return match ? decodeURIComponent(match[1]) : null;
 }
 
+const PRELOAD_RELOAD_KEY = 'sm:preload-reloaded';
+
 let rootNavSeq = 0;
+let hasBootedRoot = false;
+
+function clearPreloadReloadFlag(): void {
+  try {
+    sessionStorage.removeItem(PRELOAD_RELOAD_KEY);
+  } catch {
+    // Ignore unavailable sessionStorage (private mode / restricted context).
+  }
+}
 
 function renderRootBootstrapFallback(): void {
   const wrap = document.createElement('div');
@@ -33,7 +44,7 @@ function renderRootBootstrapFallback(): void {
   wrap.style.cssText =
     'padding:2rem;text-align:center;display:grid;gap:0.75rem;justify-items:center';
   const msg = document.createElement('span');
-  msg.textContent = LAZY_LOAD_FALLBACK_MESSAGE;
+  msg.textContent = resolveLazyFallbackMessage();
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.textContent = 'Reload';
@@ -43,7 +54,9 @@ function renderRootBootstrapFallback(): void {
 }
 
 async function mountPublicShare(token: string, seq: number): Promise<void> {
-  await loadOnce('route:share', () => import('./features/share/sm-share-view.js'));
+  await loadOnce('route:share', () => import('./features/share/sm-share-view.js'), {
+    expectedTag: 'sm-share-view',
+  });
   if (seq !== rootNavSeq) return;
   const existing = document.querySelector('sm-share-view') as SmShareView | null;
   if (existing) {
@@ -66,10 +79,16 @@ async function syncRootViewForLocation(): Promise<void> {
   try {
     if (nextToken) {
       await mountPublicShare(nextToken, seq);
+      if (seq === rootNavSeq) {
+        hasBootedRoot = true;
+        clearPreloadReloadFlag();
+      }
     } else {
       const { bootAppShell } = await import('./shell/boot-app.js');
       if (seq !== rootNavSeq) return;
       bootAppShell();
+      hasBootedRoot = true;
+      clearPreloadReloadFlag();
     }
   } catch {
     if (seq === rootNavSeq) renderRootBootstrapFallback();
@@ -77,7 +96,18 @@ async function syncRootViewForLocation(): Promise<void> {
 }
 
 window.addEventListener('vite:preloadError', (ev) => {
-  if (document.querySelector('sm-app')) return;
+  if (hasBootedRoot || customElements.get('sm-app')) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  let canReloadOnce = false;
+  try {
+    if (sessionStorage.getItem(PRELOAD_RELOAD_KEY) !== '1') {
+      sessionStorage.setItem(PRELOAD_RELOAD_KEY, '1');
+      canReloadOnce = true;
+    }
+  } catch {
+    canReloadOnce = false;
+  }
+  if (!canReloadOnce) return;
   ev.preventDefault();
   window.location.reload();
 });

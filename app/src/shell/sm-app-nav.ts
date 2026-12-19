@@ -9,13 +9,23 @@
 import type { AppStateSnapshot, ThemeMode } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
+import { emitSmEvent } from '../lib/events.js';
 import { formatUserRole } from '../lib/format/status.js';
 import type { AppRoute } from '../routing/router.js';
 import { prefetchRoute } from '../routing/routes.js';
 import { NAV_ENTRIES, type NavEntry } from './nav-config.js';
 import { appNavStyles } from './sm-app-nav.css.js';
 
-/** Desktop navigation sidebar and mobile top-layer navigation drawer (`<sm-app-nav>`). */
+/**
+ * Desktop navigation sidebar and mobile top-layer navigation drawer (`<sm-app-nav>`).
+ *
+ * @fires sm-navigate
+ * @fires sm-theme-toggle
+ * @fires sm-logout
+ * @fires sm-help-hover
+ * @fires sm-help-open
+ * @fires sm-mobile-close
+ */
 export class SmAppNav extends LitElement {
   public static override styles = [baseControlStyles, appNavStyles];
 
@@ -38,10 +48,6 @@ export class SmAppNav extends LitElement {
     else if (!this.mobileOpen && dlg.open) dlg.close();
   }
 
-  private emit(name: string, detail?: unknown): void {
-    this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
-  }
-
   private isDarkTheme(theme: ThemeMode): boolean {
     return (
       theme === 'dark' ||
@@ -61,17 +67,16 @@ export class SmAppNav extends LitElement {
   private closeMobileNav(): void {
     const dlg = this.renderRoot.querySelector<HTMLDialogElement>('#mobile-nav-drawer');
     if (dlg?.open) dlg.close();
-    this.emit('sm-mobile-close');
+    emitSmEvent(this, 'sm-mobile-close');
   }
 
   private renderThemeToggleButton(theme: ThemeMode) {
     const isDark = this.isDarkTheme(theme);
     return html`<button
       type="button"
-      class="btn btn-sm"
-      style="flex:1"
+      class="btn btn-sm sm-flex-1"
       title="Switch Light / Dark theme"
-      @click=${() => this.emit('sm-theme-toggle', { theme: isDark ? 'light' : 'dark' })}
+      @click=${() => emitSmEvent(this, 'sm-theme-toggle', { theme: isDark ? 'light' : 'dark' })}
     >
       ${isDark ? '☀ Light' : '☾ Dark'}
     </button>`;
@@ -94,7 +99,7 @@ export class SmAppNav extends LitElement {
               @pointerenter=${() => prefetchRoute(n.id)}
               @click=${() => {
                 this.closeMobileNav();
-                this.emit('sm-navigate', { path: n.path });
+                emitSmEvent(this, 'sm-navigate', { path: n.path });
               }}
             >
               <span>${n.label}</span>
@@ -113,16 +118,20 @@ export class SmAppNav extends LitElement {
 
     return html`
       <aside class="sidebar">
-        <button type="button" class="brand" @click=${() => this.emit('sm-navigate', { path: '/' })}>
+        <button
+          type="button"
+          class="brand"
+          @click=${() => emitSmEvent(this, 'sm-navigate', { path: '/' })}
+        >
           StageManifest
         </button>
         <nav class="sidebar-nav" aria-label="Primary navigation">
           ${this.renderNavGroups(s, isAdmin)}
         </nav>
         <div class="sidebar-footer">
-          <div style="display:flex;gap:0.4rem">
+          <div class="sm-row-sm">
             ${this.renderThemeToggleButton(s.theme)}
-            <button type="button" class="btn btn-sm" @click=${() => this.emit('sm-logout')}>
+            <button type="button" class="btn btn-sm" @click=${() => emitSmEvent(this, 'sm-logout')}>
               Sign out
             </button>
             <button
@@ -131,8 +140,8 @@ export class SmAppNav extends LitElement {
               data-testid="btn-help"
               title="Help, Shortcuts &amp; About (?)"
               aria-label="Help, Shortcuts &amp; About"
-              @pointerenter=${() => this.emit('sm-help-hover')}
-              @click=${() => this.emit('sm-help-open')}
+              @pointerenter=${() => emitSmEvent(this, 'sm-help-hover')}
+              @click=${() => emitSmEvent(this, 'sm-help-open')}
             >
               ?
             </button>
@@ -145,7 +154,7 @@ export class SmAppNav extends LitElement {
         class="mobile-drawer"
         closedby="any"
         aria-label="Mobile navigation"
-        @close=${() => this.emit('sm-mobile-close')}
+        @close=${() => emitSmEvent(this, 'sm-mobile-close')}
         @pointerdown=${(e: PointerEvent) => {
           this.drawerPointerDownOnBackdrop = e.target === e.currentTarget;
         }}
@@ -156,7 +165,7 @@ export class SmAppNav extends LitElement {
         }}
       >
         <div class="drawer-header">
-          <strong style="font-size:1.05rem">StageManifest</strong>
+          <strong class="sm-card-title">StageManifest</strong>
           <button
             type="button"
             class="btn btn-sm"
@@ -174,14 +183,14 @@ export class SmAppNav extends LitElement {
               <span>${s.user?.name ?? 'Offline session'}</span>
               <span class="badge">${s.user ? formatUserRole(s.user.role) : 'Offline'}</span>
             </div>
-            <div style="display:flex;gap:0.4rem">
+            <div class="sm-row-sm">
               ${this.renderThemeToggleButton(s.theme)}
               <button
                 type="button"
                 class="btn btn-sm"
                 @click=${() => {
                   this.closeMobileNav();
-                  this.emit('sm-logout');
+                  emitSmEvent(this, 'sm-logout');
                 }}
               >
                 Sign out
@@ -191,10 +200,10 @@ export class SmAppNav extends LitElement {
                 class="btn btn-sm"
                 title="Help, Shortcuts &amp; About (?)"
                 aria-label="Help, Shortcuts &amp; About"
-                @pointerenter=${() => this.emit('sm-help-hover')}
+                @pointerenter=${() => emitSmEvent(this, 'sm-help-hover')}
                 @click=${() => {
                   this.closeMobileNav();
-                  this.emit('sm-help-open');
+                  emitSmEvent(this, 'sm-help-open');
                 }}
               >
                 ?

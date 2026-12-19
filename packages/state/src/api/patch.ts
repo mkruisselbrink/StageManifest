@@ -13,6 +13,17 @@ import type {
   EventPatchSheetPayload,
   PatchValidationIssue,
 } from '@stagemanifest/core';
+import type {
+  CloneEventActInput,
+  CreateEventActInput,
+  CreateInputPatchInput,
+  CreateOutputPatchInput,
+  CreatePatchDeviceInput,
+  UpdateEventActInput,
+  UpdateInputPatchInput,
+  UpdateOutputPatchInput,
+  UpdatePatchDeviceInput,
+} from '../api-requests.js';
 import type { ApiTransport } from './transport.js';
 
 /** Composed event patch-list API client. */
@@ -55,7 +66,7 @@ export class PatchApi {
 
   public createEventAct(
     eventId: string,
-    body: Record<string, unknown>,
+    body: CreateEventActInput,
   ): Promise<{ readonly act: EventAct }> {
     return this.transport.request('POST', `/api/events/${encodeURIComponent(eventId)}/acts`, body);
   }
@@ -63,7 +74,7 @@ export class PatchApi {
   public updateEventAct(
     eventId: string,
     actId: string,
-    body: Record<string, unknown>,
+    body: UpdateEventActInput,
   ): Promise<{ readonly act: EventAct }> {
     return this.transport.request(
       'PATCH',
@@ -82,7 +93,7 @@ export class PatchApi {
   public cloneEventAct(
     eventId: string,
     actId: string,
-    body: Record<string, unknown> = {},
+    body: CloneEventActInput = {},
   ): Promise<{ readonly act: EventAct }> {
     return this.transport.request(
       'POST',
@@ -93,7 +104,7 @@ export class PatchApi {
 
   public createPatchDevice(
     eventId: string,
-    body: Record<string, unknown>,
+    body: CreatePatchDeviceInput,
   ): Promise<{ readonly device: EventPatchDevice }> {
     return this.transport.request(
       'POST',
@@ -105,7 +116,7 @@ export class PatchApi {
   public updatePatchDevice(
     eventId: string,
     deviceId: string,
-    body: Record<string, unknown>,
+    body: UpdatePatchDeviceInput,
   ): Promise<{ readonly device: EventPatchDevice }> {
     return this.transport.request(
       'PATCH',
@@ -124,7 +135,7 @@ export class PatchApi {
   public createInputPatch(
     eventId: string,
     actId: string,
-    body: Record<string, unknown>,
+    body: CreateInputPatchInput,
   ): Promise<{ readonly patch: EventInputPatch; readonly patches: readonly EventInputPatch[] }> {
     return this.transport.request(
       'POST',
@@ -137,7 +148,7 @@ export class PatchApi {
     eventId: string,
     actId: string,
     patchId: string,
-    body: Record<string, unknown>,
+    body: UpdateInputPatchInput,
   ): Promise<{ readonly patch: EventInputPatch }> {
     return this.transport.request(
       'PATCH',
@@ -156,7 +167,7 @@ export class PatchApi {
   public createOutputPatch(
     eventId: string,
     actId: string,
-    body: Record<string, unknown>,
+    body: CreateOutputPatchInput,
   ): Promise<{ readonly patch: EventOutputPatch; readonly patches: readonly EventOutputPatch[] }> {
     return this.transport.request(
       'POST',
@@ -169,7 +180,7 @@ export class PatchApi {
     eventId: string,
     actId: string,
     patchId: string,
-    body: Record<string, unknown>,
+    body: UpdateOutputPatchInput,
   ): Promise<{ readonly patch: EventOutputPatch }> {
     return this.transport.request(
       'PATCH',

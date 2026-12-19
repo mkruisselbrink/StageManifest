@@ -10,8 +10,8 @@ import type { AppStateSnapshot } from '@stagemanifest/state';
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import {
   clearLazyLoadEntry,
-  LAZY_LOAD_FALLBACK_MESSAGE,
   prefetchIdle,
+  resolveLazyFallbackMessage,
   type LazyLoadRetryOptions,
 } from 'stagebus/ui/lazy-load';
 import { parseAppRoute, replaceRoute, type AppRoute } from './router.js';
@@ -122,7 +122,7 @@ export class RouteLoaderController implements ReactiveController {
         if (seq !== this.navSeq) return;
         this.loading = false;
         this.failedRoute = target;
-        this.loadError = LAZY_LOAD_FALLBACK_MESSAGE;
+        this.loadError = resolveLazyFallbackMessage();
         this.host.requestUpdate();
         return;
       }

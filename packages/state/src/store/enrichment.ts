@@ -3,6 +3,11 @@
 
 /** Store-scoped AI enrichment & creation proposal actions with slice invalidation. */
 
+import type {
+  ApproveBulkStockProposalInput,
+  ApproveModelCreationInput,
+  ApproveUnitCreationInput,
+} from '../api-requests.js';
 import type { StoreDomainContext } from './context.js';
 
 /** Domain facade for model/unit enrichment and creation-proposal review workflows. */
@@ -82,7 +87,7 @@ export class StoreEnrichmentActions {
     return this.ctx.client.enrichment.listCreationProposals(status);
   }
 
-  public async approveModelCreationProposal(id: string, body: Record<string, unknown> = {}) {
+  public async approveModelCreationProposal(id: string, body: ApproveModelCreationInput = {}) {
     const res = await this.ctx.client.enrichment.approveModelCreationProposal(id, body);
     await this.ctx.refresh('models', 'units', 'bulkStock', 'kits', 'enrichmentCount');
     return res;
@@ -99,7 +104,7 @@ export class StoreEnrichmentActions {
     await this.ctx.refresh('models', 'units', 'bulkStock', 'kits', 'enrichmentCount');
   }
 
-  public async approveUnitCreationProposal(id: string, body: Record<string, unknown> = {}) {
+  public async approveUnitCreationProposal(id: string, body: ApproveUnitCreationInput = {}) {
     const res = await this.ctx.client.enrichment.approveUnitCreationProposal(id, body);
     await this.ctx.refresh('models', 'units', 'bulkStock', 'kits', 'enrichmentCount');
     return res;
@@ -110,7 +115,7 @@ export class StoreEnrichmentActions {
     await this.ctx.refresh('models', 'units', 'bulkStock', 'kits', 'enrichmentCount');
   }
 
-  public async approveBulkStockProposal(id: string, body: Record<string, unknown> = {}) {
+  public async approveBulkStockProposal(id: string, body: ApproveBulkStockProposalInput = {}) {
     const res = await this.ctx.client.enrichment.approveBulkStockProposal(id, body);
     await this.ctx.refresh('models', 'units', 'bulkStock', 'kits', 'enrichmentCount');
     return res;

@@ -16,6 +16,14 @@ import type {
   UnitIssue,
 } from '@stagemanifest/core';
 import type { BulkEditUnitsResult, UnitDetailResponse } from '../api-types.js';
+import type {
+  CreateKitInput,
+  CreateUnitInput,
+  TransferBulkStockInput,
+  UpdateKitInput,
+  UpdateUnitInput,
+  UpsertBulkStockInput,
+} from '../api-requests.js';
 import type { ApiTransport } from './transport.js';
 
 /** Composed inventory units, bulk stock, kits, issues, and attachments API client. */
@@ -38,14 +46,11 @@ export class UnitsApi {
     return this.transport.request('GET', `/api/units/${encodeURIComponent(idOrTag)}`);
   }
 
-  public createUnit(body: Record<string, unknown>): Promise<{ readonly unit: AssetUnit }> {
+  public createUnit(body: CreateUnitInput): Promise<{ readonly unit: AssetUnit }> {
     return this.transport.request('POST', '/api/units', body);
   }
 
-  public updateUnit(
-    id: string,
-    body: Record<string, unknown>,
-  ): Promise<{ readonly unit: AssetUnit }> {
+  public updateUnit(id: string, body: UpdateUnitInput): Promise<{ readonly unit: AssetUnit }> {
     return this.transport.request('PATCH', `/api/units/${encodeURIComponent(id)}`, body);
   }
 
@@ -67,9 +72,7 @@ export class UnitsApi {
     return this.transport.request('GET', `/api/bulk-stock${q}`);
   }
 
-  public upsertBulkStock(
-    body: Record<string, unknown>,
-  ): Promise<{ readonly bulkStock: BulkStock }> {
+  public upsertBulkStock(body: UpsertBulkStockInput): Promise<{ readonly bulkStock: BulkStock }> {
     return this.transport.request('PUT', '/api/bulk-stock', body);
   }
 
@@ -77,7 +80,7 @@ export class UnitsApi {
     return this.transport.request('DELETE', `/api/bulk-stock/${encodeURIComponent(id)}`);
   }
 
-  public transferBulkStock(body: Record<string, unknown>): Promise<unknown> {
+  public transferBulkStock(body: TransferBulkStockInput): Promise<unknown> {
     return this.transport.request('POST', '/api/bulk-stock/transfer', body);
   }
 
@@ -89,14 +92,14 @@ export class UnitsApi {
   }
 
   public createKit(
-    body: Record<string, unknown>,
+    body: CreateKitInput,
   ): Promise<{ readonly kit: Kit; readonly items: readonly KitItem[] }> {
     return this.transport.request('POST', '/api/kits', body);
   }
 
   public updateKit(
     id: string,
-    body: Record<string, unknown>,
+    body: UpdateKitInput,
   ): Promise<{ readonly kit: Kit; readonly items: readonly KitItem[] }> {
     return this.transport.request('PATCH', `/api/kits/${encodeURIComponent(id)}`, body);
   }

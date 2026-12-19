@@ -24,6 +24,7 @@ import type {
   EventReadinessStagePlotSummary,
   EventStagePlotsResponse,
 } from '../api-types.js';
+import type { SaveStagePlotInput, UpdateEventInput } from '../api-requests.js';
 import type { StoreDomainContext } from './context.js';
 
 /** Domain facade for event lifecycle, pack lists, assignments, waivers, WSS, and stage plots. */
@@ -58,7 +59,7 @@ export class StoreEventsActions {
 
   public async updateEvent(
     id: string,
-    body: Record<string, unknown>,
+    body: UpdateEventInput,
   ): Promise<{ readonly event: StageEvent }> {
     const res = await this.ctx.client.events.updateEvent(id, body);
     await this.ctx.refresh('events');
@@ -228,7 +229,7 @@ export class StoreEventsActions {
   public saveEventStagePlot(
     eventId: string,
     actId: string,
-    body: Record<string, unknown>,
+    body: SaveStagePlotInput,
   ): Promise<EventStagePlotsResponse> {
     return this.ctx.client.events.saveEventStagePlot(eventId, actId, body);
   }

@@ -26,6 +26,11 @@ import type {
   UnitEnrichmentDiffResult,
   UnitEnrichmentProposal,
 } from '@stagemanifest/core';
+import type {
+  ApproveBulkStockProposalInput,
+  ApproveModelCreationInput,
+  ApproveUnitCreationInput,
+} from '../api-requests.js';
 import type { ApiTransport } from './transport.js';
 
 /** Composed AI enrichment and creation-proposal API client. */
@@ -213,7 +218,7 @@ export class EnrichmentApi {
 
   public approveModelCreationProposal(
     id: string,
-    body: Record<string, unknown> = {},
+    body: ApproveModelCreationInput = {},
   ): Promise<{
     readonly model: ItemModel;
     readonly attachments: readonly Attachment[];
@@ -252,7 +257,7 @@ export class EnrichmentApi {
 
   public approveUnitCreationProposal(
     id: string,
-    body: Record<string, unknown> = {},
+    body: ApproveUnitCreationInput = {},
   ): Promise<{
     readonly units: readonly AssetUnit[];
     readonly attachments: readonly Attachment[];
@@ -273,7 +278,7 @@ export class EnrichmentApi {
 
   public approveBulkStockProposal(
     id: string,
-    body: Record<string, unknown> = {},
+    body: ApproveBulkStockProposalInput = {},
   ): Promise<{ readonly bulkStock: BulkStock }> {
     return this.transport.request(
       'POST',

@@ -13,6 +13,24 @@ import type {
   Supplier,
   WirelessFamilyRecord,
 } from '@stagemanifest/core';
+import type {
+  CreateCategoryInput,
+  CreateConnectorTypeInput,
+  CreateLocationInput,
+  CreateManufacturerInput,
+  CreateSignalTypeInput,
+  CreateStandTypeInput,
+  CreateSupplierInput,
+  CreateWirelessFamilyInput,
+  UpdateCategoryInput,
+  UpdateConnectorTypeInput,
+  UpdateLocationInput,
+  UpdateManufacturerInput,
+  UpdateSignalTypeInput,
+  UpdateStandTypeInput,
+  UpdateSupplierInput,
+  UpdateWirelessFamilyInput,
+} from '../api-requests.js';
 import type { StoreDomainContext } from './context.js';
 
 /** Domain facade for categories, manufacturers, suppliers, locations, and interconnect/stand/RF registries. */
@@ -23,9 +41,7 @@ export class StoreTaxonomyActions {
     this.ctx = ctx;
   }
 
-  public async createCategory(
-    body: Record<string, unknown>,
-  ): Promise<{ readonly category: Category }> {
+  public async createCategory(body: CreateCategoryInput): Promise<{ readonly category: Category }> {
     const res = await this.ctx.client.taxonomy.createCategory(body);
     await this.ctx.refresh('categories');
     return res;
@@ -33,7 +49,7 @@ export class StoreTaxonomyActions {
 
   public async updateCategory(
     id: string,
-    body: Record<string, unknown>,
+    body: UpdateCategoryInput,
   ): Promise<{ readonly category: Category }> {
     const res = await this.ctx.client.taxonomy.updateCategory(id, body);
     await this.ctx.refresh('categories', 'models');
@@ -52,7 +68,7 @@ export class StoreTaxonomyActions {
   }
 
   public async createManufacturer(
-    body: Record<string, unknown>,
+    body: CreateManufacturerInput,
   ): Promise<{ readonly manufacturer: Manufacturer }> {
     const res = await this.ctx.client.taxonomy.createManufacturer(body);
     await this.ctx.refresh('manufacturers');
@@ -61,7 +77,7 @@ export class StoreTaxonomyActions {
 
   public async updateManufacturer(
     id: string,
-    body: Record<string, unknown>,
+    body: UpdateManufacturerInput,
   ): Promise<{ readonly manufacturer: Manufacturer }> {
     const res = await this.ctx.client.taxonomy.updateManufacturer(id, body);
     await this.ctx.refresh('manufacturers');
@@ -73,9 +89,7 @@ export class StoreTaxonomyActions {
     await this.ctx.refresh('manufacturers');
   }
 
-  public async createSupplier(
-    body: Record<string, unknown>,
-  ): Promise<{ readonly supplier: Supplier }> {
+  public async createSupplier(body: CreateSupplierInput): Promise<{ readonly supplier: Supplier }> {
     const res = await this.ctx.client.taxonomy.createSupplier(body);
     await this.ctx.refresh('suppliers');
     return res;
@@ -83,7 +97,7 @@ export class StoreTaxonomyActions {
 
   public async updateSupplier(
     id: string,
-    body: Record<string, unknown>,
+    body: UpdateSupplierInput,
   ): Promise<{ readonly supplier: Supplier }> {
     const res = await this.ctx.client.taxonomy.updateSupplier(id, body);
     await this.ctx.refresh('suppliers');
@@ -95,9 +109,7 @@ export class StoreTaxonomyActions {
     await this.ctx.refresh('suppliers');
   }
 
-  public async createLocation(
-    body: Record<string, unknown>,
-  ): Promise<{ readonly location: Location }> {
+  public async createLocation(body: CreateLocationInput): Promise<{ readonly location: Location }> {
     const res = await this.ctx.client.taxonomy.createLocation(body);
     await this.ctx.refresh('locations');
     return res;
@@ -105,7 +117,7 @@ export class StoreTaxonomyActions {
 
   public async updateLocation(
     id: string,
-    body: Record<string, unknown>,
+    body: UpdateLocationInput,
   ): Promise<{ readonly location: Location }> {
     const res = await this.ctx.client.taxonomy.updateLocation(id, body);
     await this.ctx.refresh('locations');
@@ -114,11 +126,11 @@ export class StoreTaxonomyActions {
 
   public async deleteLocation(id: string, mergeBulkIntoLocationId?: string): Promise<void> {
     await this.ctx.client.taxonomy.deleteLocation(id, mergeBulkIntoLocationId);
-    await this.ctx.refresh('locations', 'units');
+    await this.ctx.refresh('locations', 'units', 'bulkStock');
   }
 
   public async createSignalType(
-    body: Record<string, unknown>,
+    body: CreateSignalTypeInput,
   ): Promise<{ readonly signalType: SignalTypeRecord }> {
     const res = await this.ctx.client.taxonomy.createSignalType(body);
     await this.ctx.refresh('signalTypes');
@@ -127,7 +139,7 @@ export class StoreTaxonomyActions {
 
   public async updateSignalType(
     id: string,
-    body: Record<string, unknown>,
+    body: UpdateSignalTypeInput,
   ): Promise<{ readonly signalType: SignalTypeRecord }> {
     const res = await this.ctx.client.taxonomy.updateSignalType(id, body);
     await this.ctx.refresh('signalTypes');
@@ -140,7 +152,7 @@ export class StoreTaxonomyActions {
   }
 
   public async createConnectorType(
-    body: Record<string, unknown>,
+    body: CreateConnectorTypeInput,
   ): Promise<{ readonly connectorType: ConnectorTypeRecord }> {
     const res = await this.ctx.client.taxonomy.createConnectorType(body);
     await this.ctx.refresh('connectorTypes');
@@ -149,7 +161,7 @@ export class StoreTaxonomyActions {
 
   public async updateConnectorType(
     id: string,
-    body: Record<string, unknown>,
+    body: UpdateConnectorTypeInput,
   ): Promise<{ readonly connectorType: ConnectorTypeRecord }> {
     const res = await this.ctx.client.taxonomy.updateConnectorType(id, body);
     await this.ctx.refresh('connectorTypes');
@@ -162,7 +174,7 @@ export class StoreTaxonomyActions {
   }
 
   public async createStandType(
-    body: Record<string, unknown>,
+    body: CreateStandTypeInput,
   ): Promise<{ readonly standType: StandTypeRecord }> {
     const res = await this.ctx.client.taxonomy.createStandType(body);
     await this.ctx.refresh('standTypes');
@@ -171,7 +183,7 @@ export class StoreTaxonomyActions {
 
   public async updateStandType(
     id: string,
-    body: Record<string, unknown>,
+    body: UpdateStandTypeInput,
   ): Promise<{ readonly standType: StandTypeRecord }> {
     const res = await this.ctx.client.taxonomy.updateStandType(id, body);
     await this.ctx.refresh('standTypes');
@@ -184,7 +196,7 @@ export class StoreTaxonomyActions {
   }
 
   public async createWirelessFamily(
-    body: Record<string, unknown>,
+    body: CreateWirelessFamilyInput,
   ): Promise<{ readonly wirelessFamily: WirelessFamilyRecord }> {
     const res = await this.ctx.client.taxonomy.createWirelessFamily(body);
     await this.ctx.refresh('wirelessFamilies');
@@ -193,7 +205,7 @@ export class StoreTaxonomyActions {
 
   public async updateWirelessFamily(
     id: string,
-    body: Record<string, unknown>,
+    body: UpdateWirelessFamilyInput,
   ): Promise<{ readonly wirelessFamily: WirelessFamilyRecord }> {
     const res = await this.ctx.client.taxonomy.updateWirelessFamily(id, body);
     await this.ctx.refresh('wirelessFamilies');

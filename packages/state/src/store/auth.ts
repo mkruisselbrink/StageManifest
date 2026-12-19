@@ -4,7 +4,6 @@
 /** Store-scoped auth, token, and password actions for UI views. */
 
 import type { ApiTokenSummary, TokenScope } from '@stagemanifest/core';
-import type { AuthMeResponse } from '../api-types.js';
 import type { StoreDomainContext } from './context.js';
 
 /** Domain facade for account, API token, and password operations on `AppStateStore`. */
@@ -13,10 +12,6 @@ export class StoreAuthActions {
 
   constructor(ctx: StoreDomainContext) {
     this.ctx = ctx;
-  }
-
-  public getMe(): Promise<AuthMeResponse> {
-    return this.ctx.client.auth.getMe();
   }
 
   public listTokens(): Promise<{ readonly tokens: readonly ApiTokenSummary[] }> {

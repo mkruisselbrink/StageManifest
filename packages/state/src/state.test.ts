@@ -610,4 +610,166 @@ describe('@stagemanifest/state', () => {
     expect(store.enrichment).toBeDefined();
     expect(store.shares).toBeDefined();
   });
+
+  it('clears pinnedRefreshTimer on handleUnauthorized() and avoids duplicate pin refresh in refreshAll()', async () => {
+    vi.useFakeTimers();
+    try {
+      const model = makeModelWithCost();
+      let bundleFetchCount = 0;
+      let returnUnauthorized = false;
+      const fakeFetch: typeof fetch = async (input) => {
+        const url = String(input);
+        const json = (body: unknown, status = 200) =>
+          new Response(JSON.stringify(body), {
+            status,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        if (returnUnauthorized) {
+          return json({ error: { code: 'unauthorized', message: 'Expired' } }, 401);
+        }
+        if (url.endsWith('/api/auth/me')) {
+          return json({
+            authenticated: true,
+            hasUsers: true,
+            user: { id: 'u1', email: 'a@test.local', name: 'Admin', role: 'admin' },
+            instanceCurrency: 'USD',
+            instanceTimezone: 'UTC',
+            companyName: null,
+          });
+        }
+        if (url.endsWith('/api/categories')) return json({ categories: [] });
+        if (url.endsWith('/api/manufacturers')) return json({ manufacturers: [] });
+        if (url.endsWith('/api/suppliers')) return json({ suppliers: [] });
+        if (url.endsWith('/api/locations')) return json({ locations: [] });
+        if (url.endsWith('/api/signal-types')) return json({ signalTypes: [] });
+        if (url.endsWith('/api/connector-types')) return json({ connectorTypes: [] });
+        if (url.endsWith('/api/stand-types')) return json({ standTypes: [] });
+        if (url.endsWith('/api/wireless-families')) return json({ wirelessFamilies: [] });
+        if (url.includes('/api/models')) return json({ models: [model] });
+        if (url.endsWith('/api/units')) return json({ units: [] });
+        if (url.endsWith('/api/bulk-stock')) return json({ bulkStock: [] });
+        if (url.endsWith('/api/kits')) return json({ kits: [], kitItems: [] });
+        if (url.endsWith('/api/issues')) return json({ issues: [] });
+        if (url.endsWith('/api/events')) return json({ events: [] });
+        if (url.includes('/api/offline/event-bundle/ev-1')) {
+          bundleFetchCount += 1;
+          return json({
+            syncedAt: '2026-06-01T00:00:00.000Z',
+            event: {
+              id: 'ev-1',
+              name: 'Pinned Show',
+              eventKind: 'gig',
+              venue: 'Hall',
+              address: '',
+              client: '',
+              contactName: '',
+              contactPhone: '',
+              startAt: '2026-06-10T18:00:00.000Z',
+              endAt: '2026-06-10T23:00:00.000Z',
+              loadOutAt: null,
+              returnAt: null,
+              status: 'planned',
+              packingSnapshotAt: null,
+              notes: '',
+              crewNotes: '',
+              createdAt: '2026-06-01T00:00:00.000Z',
+              updatedAt: '2026-06-01T00:00:00.000Z',
+            },
+            items: [],
+            assignments: [],
+            containerOverrides: [],
+            waivers: [],
+            models: [model],
+            units: [],
+            categories: [],
+            attachments: [],
+          });
+        }
+        return json({});
+      };
+
+      const store = new AppStateStore({ fetchImpl: fakeFetch, offlineMode: 'memory' });
+      await store.init();
+      await store.pinEventOffline('ev-1');
+      bundleFetchCount = 0;
+
+      // refreshAll() fetches pinned bundle once immediately and must NOT fire a duplicate debounced refresh
+      await store.refreshAll();
+      expect(bundleFetchCount).toBe(1);
+      await vi.advanceTimersByTimeAsync(300);
+      expect(bundleFetchCount).toBe(1);
+
+      // Schedule a debounced pinned refresh via units slice, then trigger 401 -> handleUnauthorized()
+      await store.refresh('units');
+      returnUnauthorized = true;
+      await expect(store.taxonomy.createCategory({ name: 'Should401' })).rejects.toBeInstanceOf(
+        ApiError,
+      );
+      expect(store.getSnapshot().authenticated).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(300);
+      expect(bundleFetchCount).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('refreshes exact slices once per domain mutation without redundant double-refreshes', async () => {
+    const requestedUrls: string[] = [];
+    const fakeFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      requestedUrls.push(url);
+      const json = (body: unknown) =>
+        new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      if (url.endsWith('/api/events')) return json({ events: [] });
+      if (url.endsWith('/api/units')) return json({ units: [] });
+      if (url.endsWith('/api/bulk-stock')) return json({ bulkStock: [] });
+      if (url.includes('/api/models')) return json({ models: [] });
+      if (url.endsWith('/api/categories')) return json({ categories: [] });
+      return json({
+        event: { id: 'ev-1' },
+        model: { id: 'm-1' },
+        unit: { id: 'u-1' },
+        category: { id: 'c-1' },
+      });
+    };
+
+    const store = new AppStateStore({ fetchImpl: fakeFetch, offlineMode: 'memory' });
+
+    requestedUrls.length = 0;
+    await store.events.createEvent({
+      name: 'Gig',
+      startAt: '2026-06-10T18:00:00.000Z',
+      endAt: '2026-06-10T23:00:00.000Z',
+    });
+    expect(requestedUrls).toEqual(['/api/events', '/api/events']);
+
+    requestedUrls.length = 0;
+    await store.events.transitionEvent('ev-1', { targetStatus: 'packing' });
+    expect(requestedUrls).toEqual([
+      '/api/events/ev-1/transition',
+      '/api/units',
+      '/api/bulk-stock',
+      '/api/events',
+    ]);
+
+    requestedUrls.length = 0;
+    await store.catalog.createModel({
+      name: 'SM58',
+      categoryId: 'cat-mic',
+      trackingMode: 'serialized',
+    });
+    expect(requestedUrls).toEqual(['/api/models', '/api/models?includeArchived=true']);
+
+    requestedUrls.length = 0;
+    await store.units.createUnit({ modelId: 'm-1', assetTag: '00010' });
+    expect(requestedUrls).toEqual(['/api/units', '/api/units']);
+
+    requestedUrls.length = 0;
+    await store.taxonomy.createCategory({ name: 'Microphones' });
+    expect(requestedUrls).toEqual(['/api/categories', '/api/categories']);
+  });
 });

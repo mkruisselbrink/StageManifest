@@ -11,6 +11,17 @@ import type {
   EventPatchDevice,
   EventPatchSheetPayload,
 } from '@stagemanifest/core';
+import type {
+  CloneEventActInput,
+  CreateEventActInput,
+  CreateInputPatchInput,
+  CreateOutputPatchInput,
+  CreatePatchDeviceInput,
+  UpdateEventActInput,
+  UpdateInputPatchInput,
+  UpdateOutputPatchInput,
+  UpdatePatchDeviceInput,
+} from '../api-requests.js';
 import type { StoreDomainContext } from './context.js';
 
 /** Domain facade for event patch sheets, acts, multi-hop devices, and I/O rows. */
@@ -44,7 +55,7 @@ export class StorePatchActions {
 
   public createEventAct(
     eventId: string,
-    body: Record<string, unknown>,
+    body: CreateEventActInput,
   ): Promise<{ readonly act: EventAct }> {
     return this.ctx.client.patch.createEventAct(eventId, body);
   }
@@ -52,7 +63,7 @@ export class StorePatchActions {
   public updateEventAct(
     eventId: string,
     actId: string,
-    body: Record<string, unknown>,
+    body: UpdateEventActInput,
   ): Promise<{ readonly act: EventAct }> {
     return this.ctx.client.patch.updateEventAct(eventId, actId, body);
   }
@@ -64,14 +75,14 @@ export class StorePatchActions {
   public cloneEventAct(
     eventId: string,
     actId: string,
-    body: Record<string, unknown> = {},
+    body: CloneEventActInput = {},
   ): Promise<{ readonly act: EventAct }> {
     return this.ctx.client.patch.cloneEventAct(eventId, actId, body);
   }
 
   public createPatchDevice(
     eventId: string,
-    body: Record<string, unknown>,
+    body: CreatePatchDeviceInput,
   ): Promise<{ readonly device: EventPatchDevice }> {
     return this.ctx.client.patch.createPatchDevice(eventId, body);
   }
@@ -79,7 +90,7 @@ export class StorePatchActions {
   public updatePatchDevice(
     eventId: string,
     deviceId: string,
-    body: Record<string, unknown>,
+    body: UpdatePatchDeviceInput,
   ): Promise<{ readonly device: EventPatchDevice }> {
     return this.ctx.client.patch.updatePatchDevice(eventId, deviceId, body);
   }
@@ -91,7 +102,7 @@ export class StorePatchActions {
   public createInputPatch(
     eventId: string,
     actId: string,
-    body: Record<string, unknown>,
+    body: CreateInputPatchInput,
   ): Promise<{ readonly patch: EventInputPatch; readonly patches: readonly EventInputPatch[] }> {
     return this.ctx.client.patch.createInputPatch(eventId, actId, body);
   }
@@ -100,7 +111,7 @@ export class StorePatchActions {
     eventId: string,
     actId: string,
     patchId: string,
-    body: Record<string, unknown>,
+    body: UpdateInputPatchInput,
   ): Promise<{ readonly patch: EventInputPatch }> {
     return this.ctx.client.patch.updateInputPatch(eventId, actId, patchId, body);
   }
@@ -112,7 +123,7 @@ export class StorePatchActions {
   public createOutputPatch(
     eventId: string,
     actId: string,
-    body: Record<string, unknown>,
+    body: CreateOutputPatchInput,
   ): Promise<{ readonly patch: EventOutputPatch; readonly patches: readonly EventOutputPatch[] }> {
     return this.ctx.client.patch.createOutputPatch(eventId, actId, body);
   }
@@ -121,7 +132,7 @@ export class StorePatchActions {
     eventId: string,
     actId: string,
     patchId: string,
-    body: Record<string, unknown>,
+    body: UpdateOutputPatchInput,
   ): Promise<{ readonly patch: EventOutputPatch }> {
     return this.ctx.client.patch.updateOutputPatch(eventId, actId, patchId, body);
   }

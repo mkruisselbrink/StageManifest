@@ -8,7 +8,8 @@
 
 import { DEFAULT_AUTO_TAG_FORMAT } from '@stagemanifest/core';
 import { AppStateStore, type AppStateSnapshot } from '@stagemanifest/state';
-import { LAZY_LOAD_FALLBACK_MESSAGE, resetLazyLoadCacheForTests } from 'stagebus/ui/lazy-load';
+import { PRELOAD_OFFLINE_MESSAGE, SW_UPDATE_READY_MESSAGE } from 'stagebus/ui/controllers';
+import { clearLazyLoadEntry, LAZY_LOAD_FALLBACK_MESSAGE } from 'stagebus/ui/lazy-load';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ROUTES } from '../routing/routes.js';
 import { bootAppShell, resetBootAppForTests } from './boot-app.js';
@@ -55,7 +56,9 @@ describe('bootAppShell & <sm-app> resilience', () => {
 
   beforeEach(() => {
     resetBootAppForTests();
-    resetLazyLoadCacheForTests();
+    clearLazyLoadEntry('route:dashboard');
+    clearLazyLoadEntry('route:events');
+    clearLazyLoadEntry('help-modal');
     origMatchMedia = window.matchMedia;
     (window as unknown as { matchMedia: unknown }).matchMedia = vi.fn().mockReturnValue({
       matches: false,
@@ -147,7 +150,7 @@ describe('bootAppShell & <sm-app> resilience', () => {
 
       const ev = new CustomEvent('vite:preloadError', { cancelable: true });
       window.dispatchEvent(ev);
-      expect(ev.defaultPrevented).toBe(true);
+      expect(ev.defaultPrevented).toBe(false);
 
       await app.updateComplete;
       const reloadBtn = app.renderRoot.querySelector<HTMLButtonElement>(
@@ -277,5 +280,124 @@ describe('bootAppShell & <sm-app> resilience', () => {
       open?: boolean;
     };
     expect(Boolean(helpModal?.open)).toBe(false);
+  });
+
+  it('shows preload-offline-banner on offline vite:preloadError, dismisses, and clears on online', async () => {
+    const origOnLineDesc = Object.getOwnPropertyDescriptor(Navigator.prototype, 'onLine');
+    Object.defineProperty(Navigator.prototype, 'onLine', {
+      configurable: true,
+      get: () => false,
+    });
+    try {
+      const app = document.createElement('sm-app') as SmApp;
+      app.store = {
+        units: { listActivity: vi.fn().mockResolvedValue({ activity: [] }) },
+        getSnapshot: () => createMockSnapshot(),
+        subscribe: () => () => {},
+        setTheme: vi.fn(),
+        setUnitSystem: vi.fn(),
+        logout: vi.fn().mockResolvedValue(undefined),
+      } as unknown as AppStateStore;
+      document.body.append(app);
+      await app.updateComplete;
+
+      const ev = new CustomEvent('vite:preloadError', { cancelable: true });
+      window.dispatchEvent(ev);
+      expect(ev.defaultPrevented).toBe(false);
+      await app.updateComplete;
+
+      expect(app.renderRoot.querySelector('[data-testid="btn-sw-reload"]')).toBeNull();
+      const banner = app.renderRoot.querySelector('[data-testid="preload-offline-banner"]');
+      expect(banner).toBeTruthy();
+      expect(banner?.getAttribute('message')).toBe(PRELOAD_OFFLINE_MESSAGE);
+
+      const dismissBtn = app.renderRoot.querySelector<HTMLButtonElement>(
+        '[data-testid="btn-preload-offline-dismiss"]',
+      )!;
+      dismissBtn.click();
+      await app.updateComplete;
+      expect(app.renderRoot.querySelector('[data-testid="preload-offline-banner"]')).toBeNull();
+
+      Object.defineProperty(Navigator.prototype, 'onLine', {
+        configurable: true,
+        get: () => true,
+      });
+      window.dispatchEvent(new Event('online'));
+      await app.updateComplete;
+      expect(app.renderRoot.querySelector('[data-testid="preload-offline-banner"]')).toBeNull();
+    } finally {
+      if (origOnLineDesc) {
+        Object.defineProperty(Navigator.prototype, 'onLine', origOnLineDesc);
+      }
+    }
+  });
+
+  it('renders help-modal-fallback with btn-help-apply-update when swUpdateReady is true and help fails to load', async () => {
+    const reloadMock = vi.fn();
+    const origLocation = window.location;
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: {
+        pathname: origLocation.pathname,
+        search: origLocation.search,
+        href: origLocation.href,
+        origin: origLocation.origin,
+        assign: origLocation.assign?.bind(origLocation),
+        replace: origLocation.replace?.bind(origLocation),
+        reload: reloadMock,
+      },
+    });
+    try {
+      vi.spyOn(SHELL_LAZY_LOADERS, 'help-modal')
+        .mockRejectedValueOnce(new Error('Stale hash'))
+        .mockRejectedValueOnce(new Error('Stale hash'))
+        .mockRejectedValueOnce(new Error('Stale hash'));
+
+      const app = document.createElement('sm-app') as SmApp;
+      app.store = {
+        units: { listActivity: vi.fn().mockResolvedValue({ activity: [] }) },
+        getSnapshot: () => createMockSnapshot(),
+        subscribe: () => () => {},
+        setTheme: vi.fn(),
+        setUnitSystem: vi.fn(),
+        logout: vi.fn().mockResolvedValue(undefined),
+      } as unknown as AppStateStore;
+      document.body.append(app);
+      await app.updateComplete;
+
+      // Mark swUpdateReady via online vite:preloadError
+      window.dispatchEvent(new CustomEvent('vite:preloadError', { cancelable: true }));
+      await app.updateComplete;
+      expect(app.renderRoot.querySelector('[data-testid="btn-sw-reload"]')).toBeTruthy();
+
+      // Click Help button -> fails -> renders #help-modal-fallback with #btn-help-apply-update
+      const nav = app.renderRoot.querySelector('sm-app-nav')!;
+      const helpBtn = nav.shadowRoot!.querySelector<HTMLButtonElement>('[data-testid="btn-help"]')!;
+      helpBtn.click();
+
+      await vi.waitFor(
+        () => {
+          const fallbackDialog = app.renderRoot.querySelector(
+            '[data-testid="help-modal-fallback"]',
+          );
+          expect(fallbackDialog).toBeTruthy();
+        },
+        { timeout: 3000 },
+      );
+
+      const fallbackDialog = app.renderRoot.querySelector('[data-testid="help-modal-fallback"]')!;
+      expect(fallbackDialog.textContent).toContain(SW_UPDATE_READY_MESSAGE);
+      const applyBtn = fallbackDialog.querySelector<HTMLButtonElement>(
+        '[data-testid="btn-help-apply-update"]',
+      );
+      expect(applyBtn).toBeTruthy();
+      applyBtn!.click();
+      expect(reloadMock).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: origLocation,
+      });
+    }
   });
 });

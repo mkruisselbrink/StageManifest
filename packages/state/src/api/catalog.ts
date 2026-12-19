@@ -15,6 +15,7 @@ import type {
   ModelMergePreview,
   ModelMergeResult,
 } from '../api-types.js';
+import type { CreateModelInput, UpdateModelInput } from '../api-requests.js';
 import type { ApiTransport } from './transport.js';
 
 /** Composed catalog, RF, and valuation API client. */
@@ -33,14 +34,11 @@ export class CatalogApi {
     return this.transport.request('GET', `/api/models/${encodeURIComponent(id)}`);
   }
 
-  public createModel(body: Record<string, unknown>): Promise<{ readonly model: ItemModel }> {
+  public createModel(body: CreateModelInput): Promise<{ readonly model: ItemModel }> {
     return this.transport.request('POST', '/api/models', body);
   }
 
-  public updateModel(
-    id: string,
-    body: Record<string, unknown>,
-  ): Promise<{ readonly model: ItemModel }> {
+  public updateModel(id: string, body: UpdateModelInput): Promise<{ readonly model: ItemModel }> {
     return this.transport.request('PATCH', `/api/models/${encodeURIComponent(id)}`, body);
   }
 
