@@ -144,7 +144,7 @@ export class SmCatalogView extends LitElement {
   private renderSortTh(key: CatalogSortKey, label: string, rightAlign = false) {
     return html`<th
       scope="col"
-      style=${rightAlign ? 'text-align:right' : ''}
+      class=${rightAlign ? 'sm-text-right' : ''}
       aria-sort=${this.sort.ariaSort(key)}
     >
       <button type="button" class="sort-btn" @click=${() => this.sort.toggle(key)}>
@@ -213,15 +213,15 @@ export class SmCatalogView extends LitElement {
     return html`
       <div class="toolbar">
         <div>
-          <h1 style="margin:0;font-size:1.35rem">Equipment Catalog</h1>
-          <span style="color:var(--sm-text-muted);font-size:0.86rem" class="tabular">
+          <h1 class="sm-page-title">Equipment Catalog</h1>
+          <span class="sm-muted-sm tabular">
             ${filtered.length} of ${s.models.length} models · ${filteredUnitCount} serialized
             ${filteredUnitCount === 1 ? 'unit' : 'units'}${
               filteredBulkCount > 0 ? ` · ${filteredBulkCount} bulk qty` : ''
             }
           </span>
         </div>
-        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center">
+        <div class="sm-row sm-row-wrap">
           <div class="seg-group" role="group" aria-label="Catalog view mode">
             <button
               type="button"
@@ -407,7 +407,7 @@ export class SmCatalogView extends LitElement {
         activeCat?.specSchemaKey
           ? html`
               <sm-spec-filter-bar
-                style="margin-bottom:0.85rem"
+                class="sm-mb-md"
                 schemaKey=${activeCat.specSchemaKey}
                 .models=${catModels}
                 .signalTypes=${s.signalTypes}

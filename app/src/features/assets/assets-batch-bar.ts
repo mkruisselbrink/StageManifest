@@ -30,13 +30,9 @@ export function renderAssetsBatchMoveModal(p: {
       ?open=${p.open}
       @sm-close=${p.onClose}
     >
-      <form
-        id="batch-move-form"
-        style="display:flex;flex-direction:column;gap:0.75rem"
-        @submit=${p.onSubmit}
-      >
-        <div style="display:flex;gap:1rem;font-size:0.88rem">
-          <label>
+      <form id="batch-move-form" class="sm-stack" @submit=${p.onSubmit}>
+        <div class="sm-row-lg sm-text-sm">
+          <label class="sm-check-label">
             <input
               type="radio"
               name="bm-mode"
@@ -45,7 +41,7 @@ export function renderAssetsBatchMoveModal(p: {
             />
             Storage Location
           </label>
-          <label>
+          <label class="sm-check-label">
             <input
               type="radio"
               name="bm-mode"

@@ -126,4 +126,40 @@ export const gearListStyles = css`
     color: var(--sm-text);
     flex-wrap: wrap;
   }
+  .gear-form-grid {
+    display: grid;
+    grid-template-columns: 1fr 72px auto;
+    gap: 0.45rem;
+    margin-bottom: 0.75rem;
+    align-items: end;
+  }
+  .kit-form-grid {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.45rem;
+    margin-bottom: 0.75rem;
+    align-items: end;
+  }
+  .apply-kit-btn {
+    white-space: nowrap;
+  }
+  .qty-display {
+    min-width: 26px;
+    text-align: center;
+  }
+  .child-btn-xs {
+    padding: 0.12rem 0.45rem;
+    font-size: 0.76rem;
+  }
+  .pin-picker-wrap {
+    min-width: 220px;
+    flex: 0 1 260px;
+  }
+  .pin-start-btn {
+    font-size: 0.78rem;
+  }
+  .gear-list-title {
+    margin: 0 0 0.75rem;
+    font-size: 1.05rem;
+  }
 `;

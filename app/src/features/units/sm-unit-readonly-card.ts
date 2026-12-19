@@ -17,36 +17,18 @@ import {
 } from '@stagemanifest/core';
 import type { AppStateSnapshot } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import { formatSpecValue } from '../../lib/format/status.js';
 import { formatMountKind } from '../../lib/format/location.js';
 import { formatShortDate } from '../../lib/format/datetime.js';
 import { formatLocationPath, resolveInheritedLocationId } from '../../lib/location-tree.js';
 import { handleSpaLinkClick, navigateTo } from '../../routing/router.js';
+import { unitReadonlyCardStyles } from './sm-unit-readonly-card.css.js';
 import '@stagemanifest/ui/define/sm-interconnect-editor';
-
-const roCss = css`
-  .kv-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: 0.75rem 1rem;
-  }
-  .kv-label {
-    font-size: 0.74rem;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-    color: var(--sm-text-muted);
-    margin-bottom: 0.15rem;
-  }
-  .kv-val {
-    font-size: 0.92rem;
-    font-weight: 500;
-  }
-`;
 
 /** Clean read-only metadata + effective specs card for `/u/:tag` (`<sm-unit-readonly-card>`). */
 export class SmUnitReadonlyCard extends LitElement {
-  public static override styles = [baseControlStyles, roCss];
+  public static override styles = [baseControlStyles, unitReadonlyCardStyles];
 
   public static override properties = {
     state: { attribute: false },
@@ -100,9 +82,9 @@ export class SmUnitReadonlyCard extends LitElement {
     }
 
     return html`
-      <div style="display:flex;flex-direction:column;gap:1rem">
+      <div class="sm-stack-lg">
         <section class="card">
-          <h2 style="margin:0 0 0.8rem;font-size:1.05rem">Unit Details</h2>
+          <h2 class="ro-title">Unit Details</h2>
           <div class="kv-grid">
             <div>
               <div class="kv-label">Asset Tag</div>
@@ -251,11 +233,9 @@ export class SmUnitReadonlyCard extends LitElement {
           ${
             u.notes
               ? html`
-                  <div
-                    style="margin-top:0.85rem;padding-top:0.7rem;border-top:1px solid var(--sm-border)"
-                  >
+                  <div class="notes-wrap">
                     <div class="kv-label">Notes</div>
-                    <div style="white-space:pre-wrap;font-size:0.88rem">${u.notes}</div>
+                    <div class="notes-text">${u.notes}</div>
                   </div>
                 `
               : ''
@@ -266,7 +246,7 @@ export class SmUnitReadonlyCard extends LitElement {
           effectiveSpecs.interconnect
             ? html`
                 <section class="card">
-                  <h2 style="margin:0 0 0.6rem;font-size:1.02rem">Interconnect</h2>
+                  <h2 class="ro-title">Interconnect</h2>
                   <sm-interconnect-editor
                     readonly
                     .value=${effectiveSpecs.interconnect}
@@ -282,7 +262,7 @@ export class SmUnitReadonlyCard extends LitElement {
           cat?.specSchemaKey !== 'cable' || specRows.length > 0
             ? html`
                 <section class="card">
-                  <h2 style="margin:0 0 0.7rem;font-size:1.02rem">
+                  <h2 class="ro-title">
                     Effective Specifications
                     ${schema ? html`<span class="badge">${schema.label}</span>` : ''}
                   </h2>
@@ -307,7 +287,7 @@ export class SmUnitReadonlyCard extends LitElement {
                             )}
                           </div>
                         `
-                      : html`<p style="margin:0;color:var(--sm-text-muted);font-size:0.86rem">
+                      : html`<p class="sm-m-0 sm-muted-sm">
                           No specifications recorded for this unit or its model yet.
                         </p>`
                   }

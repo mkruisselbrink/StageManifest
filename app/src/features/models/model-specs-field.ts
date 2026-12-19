@@ -30,20 +30,13 @@ export function renderSpecFieldControl(p: {
   if (f.valueType === 'string[]' && f.allowedValues?.length) {
     const selected = new Set(Array.isArray(val) ? (val as string[]) : []);
     return html`
-      <fieldset class="field" style="grid-column:1 / -1;border:none;padding:0;margin:0">
-        <legend
-          style="font-size:0.82rem;font-weight:600;color:var(--sm-text-muted);padding:0;margin-bottom:0.35rem"
-        >
-          ${f.label}
-        </legend>
-        <div style="display:flex;flex-wrap:wrap;gap:0.4rem">
+      <fieldset class="field spec-fieldset">
+        <legend class="spec-legend">${f.label}</legend>
+        <div class="sm-row-sm sm-row-wrap">
           ${f.allowedValues.map((ev) => {
             const on = selected.has(ev);
             return html`
-              <label
-                class="badge"
-                style="cursor:pointer;display:inline-flex;align-items:center;gap:0.35rem;min-height:30px;padding:0.2rem 0.55rem"
-              >
+              <label class="badge spec-chip">
                 <input
                   type="checkbox"
                   .checked=${on}
@@ -99,9 +92,7 @@ export function renderSpecFieldControl(p: {
 
   if (f.valueType === 'boolean') {
     return html`
-      <label
-        style="display:flex;align-items:center;gap:0.5rem;align-self:end;min-height:36px;font-weight:500;cursor:pointer"
-      >
+      <label class="spec-bool-check">
         <input
           type="checkbox"
           .checked=${Boolean(val)}

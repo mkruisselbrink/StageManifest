@@ -26,4 +26,10 @@ export const eventEditModalStyles = css`
     color: var(--sm-text-muted);
     margin-bottom: 0.75rem;
   }
+  .field-gap-lg {
+    margin-top: 0.75rem;
+  }
+  .field-gap-md {
+    margin-top: 0.6rem;
+  }
 `;

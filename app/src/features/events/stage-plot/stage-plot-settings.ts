@@ -28,7 +28,7 @@ export function renderAddToStageSection(props: {
   return html`
     <div class="inspector-section">
       <h3>Add to Stage</h3>
-      <div style="display:flex;flex-wrap:wrap;gap:0.35rem">
+      <div class="sp-add-btns">
         <button
           type="button"
           class="btn btn-sm"
@@ -96,14 +96,12 @@ export function renderStageSettingsPanel(props: {
   const u = plot.underlayConfig;
 
   return html`
-    <details class="inspector-section" style="padding-top:0.2rem">
-      <summary
-        style="cursor:pointer;font-size:0.84rem;font-weight:700;color:var(--sm-text);list-style:none;display:flex;justify-content:space-between;align-items:center"
-      >
+    <details class="inspector-section sp-settings-details">
+      <summary class="sp-settings-summary">
         <span>Stage &amp; Floorplan Settings</span>
-        <span style="font-size:0.75rem;color:var(--sm-text-muted)">▸</span>
+        <span class="sp-tip-xs">▸</span>
       </summary>
-      <div style="display:flex;flex-direction:column;gap:0.45rem;margin-top:0.5rem">
+      <div class="sp-settings-body">
         <div class="field-row">
           <div class="field-sm">
             <label for="sp-s-w">Width (ft)</label>
@@ -235,7 +233,7 @@ export function renderStageSettingsPanel(props: {
             />
           </div>
         </div>
-        <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.8rem">
+        <label class="sp-check-sm">
           <input
             type="checkbox"
             .checked=${props.snapToGrid}
@@ -247,11 +245,9 @@ export function renderStageSettingsPanel(props: {
         ${
           plot.underlayAttachmentId && u
             ? html`
-                <div
-                  style="margin-top:0.35rem;padding-top:0.45rem;border-top:1px solid var(--sm-border);display:flex;flex-direction:column;gap:0.4rem"
-                >
-                  <div style="display:flex;justify-content:space-between;align-items:center">
-                    <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.8rem">
+                <div class="sp-underlay-box">
+                  <div class="sp-underlay-head">
+                    <label class="sp-check-sm">
                       <input
                         type="checkbox"
                         .checked=${props.showUnderlay}
@@ -264,8 +260,7 @@ export function renderStageSettingsPanel(props: {
                       canEdit
                         ? html`<button
                             type="button"
-                            class="btn btn-sm"
-                            style="color:var(--sm-danger)"
+                            class="btn btn-sm sp-danger-btn"
                             @click=${props.onRemoveUnderlay}
                           >
                             Remove
@@ -340,22 +335,18 @@ export function renderStageSettingsPanel(props: {
     ${
       props.hiddenBaseItems.length > 0 && canEdit
         ? html`
-            <details class="inspector-section" style="padding-top:0.2rem">
-              <summary
-                style="cursor:pointer;font-size:0.84rem;font-weight:700;color:var(--sm-text);list-style:none;display:flex;justify-content:space-between;align-items:center"
-              >
+            <details class="inspector-section sp-settings-details">
+              <summary class="sp-settings-summary">
                 <span>Hidden Base Items (${props.hiddenBaseItems.length})</span>
-                <span style="font-size:0.75rem;color:var(--sm-text-muted)">▸</span>
+                <span class="sp-tip-xs">▸</span>
               </summary>
-              <div style="display:flex;flex-direction:column;gap:0.3rem;margin-top:0.45rem">
+              <div class="sp-hidden-list">
                 ${props.hiddenBaseItems.map(
                   (item) => html`
                     <div class="unplaced-item">
                       <span>
                         <strong>${item.label}</strong>
-                        <span style="font-size:0.74rem;color:var(--sm-text-muted)">
-                          (${item.kindLabel})
-                        </span>
+                        <span class="sp-hidden-kind"> (${item.kindLabel}) </span>
                       </span>
                       <button
                         type="button"
@@ -381,8 +372,8 @@ export function renderEmptyStagePlotCard(
   onCreateMainSet: () => void,
 ): TemplateResult {
   return html`
-    <div class="card" style="padding:1.25rem;text-align:center">
-      <p style="margin:0 0 0.65rem;color:var(--sm-text-muted)">
+    <div class="card sp-empty-plot-card">
+      <p class="sp-empty-plot-msg">
         Create an act on the <strong>Patch List</strong> tab (or add a default Main Set below) to
         start authoring your 2D Stage Plot and AC Power Schedule.
       </p>
@@ -407,17 +398,13 @@ export function renderCalibrationDistanceBar(props: {
 }): TemplateResult {
   const unitLabel = props.displayUnit === 'm' ? 'meters' : 'feet';
   return html`
-    <div
-      class="route-banner"
-      style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.5rem"
-    >
+    <div class="route-banner sp-calib-bar">
       <span>Enter real-world distance between the 2 calibration points (${unitLabel}):</span>
       <input
         type="number"
         min="0.5"
         step="any"
-        class="input tabular"
-        style="width:90px;padding:0.25rem 0.45rem;font-size:0.84rem"
+        class="input tabular sp-calib-input"
         aria-label="Calibration distance"
         .value=${props.value}
         @input=${(e: Event) => props.onInput((e.target as HTMLInputElement).value)}
@@ -448,9 +435,7 @@ export function renderStagePlotOverlays(p: {
   readonly onConfirmActSwitch: () => void;
 }): { readonly banner: TemplateResult | ''; readonly confirmDialog: TemplateResult } {
   const banner = p.isFestivalBase
-    ? html`<div
-        style="margin-bottom:0.55rem;padding:0.5rem 0.75rem;border-radius:var(--sm-radius-sm);font-size:0.84rem;background:color-mix(in srgb,var(--sm-ok) 10%,var(--sm-surface));border:1px solid color-mix(in srgb,var(--sm-ok) 45%,var(--sm-border))"
-      >
+    ? html`<div class="sp-base-banner">
         <strong>★ ${p.canEdit ? 'Editing' : 'Viewing'} Festival House Base</strong> — placements,
         drops, and runs here are inherited by all non-base acts.
       </div>`

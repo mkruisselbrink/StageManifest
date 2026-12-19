@@ -11,7 +11,9 @@
 import type { EventStatus, IncompleteCheckoffItem } from '@stagemanifest/core';
 import type { AppStateSnapshot, EventDetailResponse } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
+import { emitSmEvent } from '../../../lib/events.js';
+import { eventPackModalsStyles } from './sm-event-pack-modals.css.js';
 import '@stagemanifest/ui/define/sm-confirm-dialog';
 import '@stagemanifest/ui/define/sm-modal';
 
@@ -28,33 +30,20 @@ export interface PendingPackOverride {
   readonly allowAutoGrow?: boolean;
 }
 
-const modalsCss = css`
-  .inc-list {
-    margin: 0.6rem 0;
-    padding-left: 1.2rem;
-    font-size: 0.88rem;
-  }
-  .inc-list li {
-    margin-bottom: 0.25rem;
-  }
-  .chk-row {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.5rem;
-    margin-top: 0.65rem;
-    font-size: 0.88rem;
-  }
-  .chk-help {
-    display: block;
-    font-size: 0.78rem;
-    color: var(--sm-text-muted);
-    margin-top: 0.15rem;
-  }
-`;
-
-/** Pack & Return confirmation and override dialogs (`<sm-event-pack-modals>`). */
+/**
+ * Pack & Return confirmation and override dialogs (`<sm-event-pack-modals>`).
+ *
+ * @fires sm-close-transition
+ * @fires sm-confirm-transition
+ * @fires sm-close-override
+ * @fires sm-confirm-override
+ * @fires sm-close-revert
+ * @fires sm-confirm-revert
+ * @fires sm-close-cancel-event
+ * @fires sm-confirm-cancel-event
+ */
 export class SmEventPackModals extends LitElement {
-  public static override styles = [baseControlStyles, modalsCss];
+  public static override styles = [baseControlStyles, eventPackModalsStyles];
 
   public static override properties = {
     state: { attribute: false },
@@ -88,10 +77,6 @@ export class SmEventPackModals extends LitElement {
       this.markMissing = false;
       this.deductBulk = false;
     }
-  }
-
-  private emit(name: string, detail?: unknown): void {
-    this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
 
   private describeBulkProvenance(eventItemId: string): string {
@@ -137,9 +122,9 @@ export class SmEventPackModals extends LitElement {
             : 'Incomplete Pack — Confirm Transition'
         }
         ?open=${this.pendingTransition !== null}
-        @sm-close=${() => this.emit('sm-close-transition')}
+        @sm-close=${() => emitSmEvent(this, 'sm-close-transition')}
       >
-        <p style="margin:0 0 0.5rem;font-size:0.9rem">${this.confirmReason}</p>
+        <p class="modal-msg">${this.confirmReason}</p>
         ${
           this.incompleteItems.length > 0
             ? html`
@@ -177,7 +162,7 @@ export class SmEventPackModals extends LitElement {
                 <label class="chk-row">
                   <input
                     type="checkbox"
-                    style="margin-top:0.2rem"
+                    class="chk-box"
                     .checked=${this.markMissing}
                     @change=${(e: Event) =>
                       (this.markMissing = (e.target as HTMLInputElement).checked)}
@@ -199,7 +184,7 @@ export class SmEventPackModals extends LitElement {
                 <label class="chk-row">
                   <input
                     type="checkbox"
-                    style="margin-top:0.2rem"
+                    class="chk-box"
                     .checked=${this.deductBulk}
                     @change=${(e: Event) =>
                       (this.deductBulk = (e.target as HTMLInputElement).checked)}
@@ -217,7 +202,7 @@ export class SmEventPackModals extends LitElement {
         }
         ${
           isReturnGate && !isAdmin && (hasUnreturnedUnits || hasUnreturnedBulk)
-            ? html`<p style="margin:0.65rem 0 0;font-size:0.82rem;color:var(--sm-text-muted)">
+            ? html`<p class="admin-hint">
                 Only admins can mark units Missing or write off bulk stock. Notify an admin if any
                 unreturned items are permanently lost.
               </p>`
@@ -228,7 +213,7 @@ export class SmEventPackModals extends LitElement {
             type="button"
             class="btn"
             autofocus
-            @click=${() => this.emit('sm-close-transition')}
+            @click=${() => emitSmEvent(this, 'sm-close-transition')}
           >
             Cancel
           </button>
@@ -237,7 +222,7 @@ export class SmEventPackModals extends LitElement {
             class="btn btn-danger"
             ?disabled=${this.busy}
             @click=${() =>
-              this.emit('sm-confirm-transition', {
+              emitSmEvent(this, 'sm-confirm-transition', {
                 targetStatus: this.pendingTransition,
                 markUnreturnedMissing: this.markMissing,
                 deductUnreturnedBulk: this.deductBulk,
@@ -257,15 +242,15 @@ export class SmEventPackModals extends LitElement {
       <sm-modal
         heading=${overrideHeading}
         ?open=${this.pendingOverride !== null}
-        @sm-close=${() => this.emit('sm-close-override')}
+        @sm-close=${() => emitSmEvent(this, 'sm-close-override')}
       >
-        <p style="margin:0;font-size:0.9rem">${this.pendingOverride?.message ?? ''}</p>
+        <p class="modal-msg-tight">${this.pendingOverride?.message ?? ''}</p>
         <div slot="footer">
           <button
             type="button"
             class="btn"
             autofocus
-            @click=${() => this.emit('sm-close-override')}
+            @click=${() => emitSmEvent(this, 'sm-close-override')}
           >
             Cancel
           </button>
@@ -273,7 +258,7 @@ export class SmEventPackModals extends LitElement {
             type="button"
             class="btn ${this.pendingOverride?.code === 'unplanned_unit_scan' ? 'btn-primary' : 'btn-danger'}"
             ?disabled=${this.busy}
-            @click=${() => this.emit('sm-confirm-override', this.pendingOverride)}
+            @click=${() => emitSmEvent(this, 'sm-confirm-override', this.pendingOverride)}
           >
             ${overrideAction}
           </button>
@@ -286,8 +271,8 @@ export class SmEventPackModals extends LitElement {
         confirm-label="Revert to Planned"
         danger
         ?open=${this.confirmRevertPlanned}
-        @sm-cancel=${() => this.emit('sm-close-revert')}
-        @sm-confirm=${() => this.emit('sm-confirm-revert')}
+        @sm-cancel=${() => emitSmEvent(this, 'sm-close-revert')}
+        @sm-confirm=${() => emitSmEvent(this, 'sm-confirm-revert')}
       ></sm-confirm-dialog>
 
       <sm-confirm-dialog
@@ -296,8 +281,8 @@ export class SmEventPackModals extends LitElement {
         confirm-label="Cancel Event"
         danger
         ?open=${this.confirmCancelEvent}
-        @sm-cancel=${() => this.emit('sm-close-cancel-event')}
-        @sm-confirm=${() => this.emit('sm-confirm-cancel-event')}
+        @sm-cancel=${() => emitSmEvent(this, 'sm-close-cancel-event')}
+        @sm-confirm=${() => emitSmEvent(this, 'sm-confirm-cancel-event')}
       ></sm-confirm-dialog>
     `;
   }

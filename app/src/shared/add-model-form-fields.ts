@@ -27,21 +27,31 @@ export interface AddModelDetailsProps {
   readonly onNotesChange: (v: string) => void;
 }
 
-/** State and callbacks for the optional Initial Inventory section. */
-export interface AddModelInventoryProps {
-  readonly state: AppStateSnapshot;
-  readonly trackingMode: TrackingMode;
+/** Draft field values for the optional Initial Inventory section. */
+export interface AddModelInventoryDraft {
   readonly qty: number;
   readonly serial: string;
   readonly holderMode: 'location' | 'container';
   readonly locationId: string;
   readonly containerId: string;
+}
+
+/** Change callbacks for the optional Initial Inventory section. */
+export interface AddModelInventoryActions {
   readonly onQtyChange: (v: number) => void;
   readonly onSerialChange: (v: string) => void;
   readonly onHolderModeChange: (v: 'location' | 'container') => void;
   readonly onLocationChange: (v: string) => void;
   readonly onCreateLocation?: (name: string) => void;
   readonly onContainerChange: (v: string) => void;
+}
+
+/** State and callbacks for the optional Initial Inventory section. */
+export interface AddModelInventoryProps {
+  readonly state: AppStateSnapshot;
+  readonly trackingMode: TrackingMode;
+  readonly draft: AddModelInventoryDraft;
+  readonly actions: AddModelInventoryActions;
 }
 
 /** Renders collapsible Additional Details (Cost, Weight, Container, Notes). */
@@ -59,7 +69,7 @@ export function renderAddModelDetailsSection(p: AddModelDetailsProps): TemplateR
         Additional Details (Optional)
         ${optCount > 0 ? html`<span class="badge">${optCount}</span>` : ''}
       </summary>
-      <div style="margin-top:0.65rem">
+      <div class="opt-body">
         <div class="form-grid">
           <sm-money-input
             label="Replacement Cost"
@@ -75,9 +85,7 @@ export function renderAddModelDetailsSection(p: AddModelDetailsProps): TemplateR
             @sm-change=${(e: CustomEvent<{ weightGrams: number | null }>) =>
               p.onWeightChange(e.detail.weightGrams)}
           ></sm-weight-input>
-          <label
-            style="display:flex;align-items:center;gap:0.45rem;padding-top:1.35rem;font-size:0.88rem"
-          >
+          <label class="container-toggle">
             <input
               type="checkbox"
               .checked=${p.isContainer}
@@ -86,7 +94,7 @@ export function renderAddModelDetailsSection(p: AddModelDetailsProps): TemplateR
             Container / Rack / Case
           </label>
         </div>
-        <div class="field" style="margin-top:0.7rem">
+        <div class="field notes-field">
           <label for="m-notes">Notes (optional)</label>
           <textarea
             id="m-notes"
@@ -103,15 +111,16 @@ export function renderAddModelDetailsSection(p: AddModelDetailsProps): TemplateR
 
 /** Renders collapsible Initial Inventory (Units or Bulk Stock Pool) fields. */
 export function renderAddModelInventorySection(p: AddModelInventoryProps): TemplateResult {
-  const s = p.state;
+  const { state: s, draft, actions } = p;
   const isSerialized = p.trackingMode === 'serialized';
 
   return html`
     <details class="opt-section">
       <summary>
-        Initial Inventory (Optional) ${p.qty > 0 ? html`<span class="badge">${p.qty}</span>` : ''}
+        Initial Inventory (Optional)
+        ${draft.qty > 0 ? html`<span class="badge">${draft.qty}</span>` : ''}
       </summary>
-      <div style="margin-top:0.65rem">
+      <div class="opt-body">
         ${
           !isSerialized
             ? html`
@@ -120,8 +129,8 @@ export function renderAddModelInventorySection(p: AddModelInventoryProps): Templ
                     <input
                       type="radio"
                       name="init-holder"
-                      .checked=${p.holderMode === 'location'}
-                      @change=${() => p.onHolderModeChange('location')}
+                      .checked=${draft.holderMode === 'location'}
+                      @change=${() => actions.onHolderModeChange('location')}
                     />
                     Storage Location
                   </label>
@@ -129,8 +138,8 @@ export function renderAddModelInventorySection(p: AddModelInventoryProps): Templ
                     <input
                       type="radio"
                       name="init-holder"
-                      .checked=${p.holderMode === 'container'}
-                      @change=${() => p.onHolderModeChange('container')}
+                      .checked=${draft.holderMode === 'container'}
+                      @change=${() => actions.onHolderModeChange('container')}
                     />
                     Inside Container
                   </label>
@@ -149,26 +158,28 @@ export function renderAddModelInventorySection(p: AddModelInventoryProps): Templ
               type="number"
               min="0"
               max=${isSerialized ? '100' : '999999'}
-              .value=${String(p.qty)}
+              .value=${String(draft.qty)}
               @input=${(e: Event) => {
                 const raw = Number((e.target as HTMLInputElement).value) || 0;
-                p.onQtyChange(Math.max(0, isSerialized ? Math.min(100, raw) : Math.trunc(raw)));
+                actions.onQtyChange(
+                  Math.max(0, isSerialized ? Math.min(100, raw) : Math.trunc(raw)),
+                );
               }}
             />
           </div>
           ${
-            isSerialized || p.holderMode === 'location'
+            isSerialized || draft.holderMode === 'location'
               ? html`
                   <sm-location-picker
                     label="Home Location"
                     creatable
                     create-prefix="Create location"
                     .locations=${s.locations}
-                    .value=${p.locationId}
+                    .value=${draft.locationId}
                     @sm-change=${(e: CustomEvent<{ value: string | null }>) =>
-                      p.onLocationChange(e.detail.value ?? '')}
+                      actions.onLocationChange(e.detail.value ?? '')}
                     @sm-create=${(e: CustomEvent<{ name: string }>) =>
-                      p.onCreateLocation?.(e.detail.name)}
+                      actions.onCreateLocation?.(e.detail.name)}
                   ></sm-location-picker>
                 `
               : html`
@@ -177,22 +188,23 @@ export function renderAddModelInventorySection(p: AddModelInventoryProps): Templ
                     .units=${s.units.filter((u) => u.status !== 'retired')}
                     .models=${s.allModels}
                     containers-first
-                    .value=${p.containerId}
+                    .value=${draft.containerId}
                     @sm-change=${(e: CustomEvent<{ value: string | null }>) =>
-                      p.onContainerChange(e.detail.value ?? '')}
+                      actions.onContainerChange(e.detail.value ?? '')}
                   ></sm-unit-picker>
                 `
           }
           ${
-            isSerialized && p.qty === 1
+            isSerialized && draft.qty === 1
               ? html`
                   <div class="field">
                     <label for="m-init-serial">Serial Number (optional)</label>
                     <input
                       id="m-init-serial"
                       class="input mono"
-                      .value=${p.serial}
-                      @input=${(e: Event) => p.onSerialChange((e.target as HTMLInputElement).value)}
+                      .value=${draft.serial}
+                      @input=${(e: Event) =>
+                        actions.onSerialChange((e.target as HTMLInputElement).value)}
                     />
                   </div>
                 `

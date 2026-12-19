@@ -96,10 +96,7 @@ export function renderPackTransitionHeader(p: {
     ${
       p.status === 'packed' && !p.offlineMode
         ? html`
-            <div
-              class="no-print callout"
-              style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;flex-wrap:wrap;margin-bottom:0.75rem"
-            >
+            <div class="no-print callout packed-callout">
               <span>
                 <strong>Packed &amp; Ready for Load-Out.</strong> Click
                 <strong>Depart / On Site</strong> when the truck leaves.
@@ -181,14 +178,10 @@ export function renderPackFilterBar(p: {
   readonly onJumpBulk: () => void;
 }): TemplateResult {
   return html`
-    <div
-      class="no-print"
-      style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;flex-wrap:wrap;margin-bottom:0.75rem;padding:0.45rem 0.65rem;border:1px solid var(--sm-border);border-radius:8px;background:var(--sm-surface-raised)"
-    >
-      <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;font-size:0.84rem">
+    <div class="no-print pack-filter-bar">
+      <div class="pack-filter-counts">
         <span
-          class="badge ${p.unitsDone >= p.unitsTotal && p.unitsTotal > 0 ? 'badge-ok' : ''}"
-          style="min-height:28px;display:inline-flex;align-items:center"
+          class="badge pack-units-pill ${p.unitsDone >= p.unitsTotal && p.unitsTotal > 0 ? 'badge-ok' : ''}"
         >
           Units: ${p.unitsDone}/${p.unitsTotal} ${p.phaseLabel}
         </span>
@@ -196,8 +189,7 @@ export function renderPackFilterBar(p: {
           p.hasBulk
             ? html`<button
                 type="button"
-                class="btn btn-sm"
-                style="padding:0.15rem 0.5rem;font-size:0.78rem"
+                class="btn btn-sm pack-jump-btn"
                 title="Jump to Bulk &amp; Consumable checklist"
                 @click=${p.onJumpBulk}
               >
@@ -206,9 +198,7 @@ export function renderPackFilterBar(p: {
             : ''
         }
       </div>
-      <label
-        style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.84rem;cursor:pointer"
-      >
+      <label class="sm-check-label">
         <input
           type="checkbox"
           .checked=${p.remainingOnly}
@@ -236,8 +226,8 @@ export function renderQuickIssueModal(p: {
 }): TemplateResult {
   return html`
     <sm-modal heading="Report Issue — ${p.unitLabel}" ?open=${p.open} @sm-close=${p.onClose}>
-      <form style="display:flex;flex-direction:column;gap:0.75rem" @submit=${p.onSubmit}>
-        <label style="display:flex;flex-direction:column;gap:0.25rem;font-size:0.88rem">
+      <form class="issue-form" @submit=${p.onSubmit}>
+        <label class="issue-field">
           <span>Issue Summary *</span>
           <input
             class="input"
@@ -247,7 +237,7 @@ export function renderQuickIssueModal(p: {
             @input=${(e: Event) => p.onTitle((e.target as HTMLInputElement).value)}
           />
         </label>
-        <label style="display:flex;flex-direction:column;gap:0.25rem;font-size:0.88rem">
+        <label class="issue-field">
           <span>Severity</span>
           <select
             class="select"
@@ -259,7 +249,7 @@ export function renderQuickIssueModal(p: {
             <option value="blocking">Blocking (do not deploy)</option>
           </select>
         </label>
-        <label style="display:flex;flex-direction:column;gap:0.25rem;font-size:0.88rem">
+        <label class="issue-field">
           <span>Details (optional)</span>
           <textarea
             class="input"
@@ -269,7 +259,7 @@ export function renderQuickIssueModal(p: {
             @input=${(e: Event) => p.onDescription((e.target as HTMLTextAreaElement).value)}
           ></textarea>
         </label>
-        <div style="display:flex;justify-content:flex-end;gap:0.5rem">
+        <div class="modal-footer-end">
           <button type="button" class="btn" @click=${p.onClose}>Cancel</button>
           <button type="submit" class="btn btn-primary" ?disabled=${p.saving || !p.title.trim()}>
             ${p.saving ? 'Saving…' : 'Report Issue'}

@@ -7,21 +7,16 @@
  * `--sm-modal-max-width` custom property.
  */
 
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import type { SbusToastVariant } from 'stagebus/ui/announce';
 import { getTopOpenModal, type SbusModal, type SbusModalClosedBy } from 'stagebus/ui/modal';
+import { modalWrapperStyles } from './sm-modal.css.js';
 
 export { getTopOpenModal };
 
-const wrapperStyles = css`
-  sbus-modal {
-    --sbus-modal-max-width: var(--sm-modal-max-width, 640px);
-  }
-`;
-
 /** Native `<dialog>` modal container component (`<sm-modal>`). */
 export class SmModal extends LitElement {
-  public static override styles = [wrapperStyles];
+  public static override styles = [modalWrapperStyles];
 
   public static override properties = {
     open: { type: Boolean, reflect: true },

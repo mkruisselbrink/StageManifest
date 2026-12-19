@@ -148,7 +148,6 @@ export class SmAddModelModal extends LitElement {
         kind === 'manufacturer'
           ? (await this.store.taxonomy.createManufacturer({ name })).manufacturer
           : (await this.store.taxonomy.createLocation({ name })).location;
-      await this.store.refresh('models', 'categories', 'manufacturers');
       if (kind === 'manufacturer') this.draftManufacturerId = created.id;
       else this.initialLocationId = created.id;
       emitToast(this, `Created ${kind} "${created.name}"`, 'success');
@@ -264,7 +263,6 @@ export class SmAddModelModal extends LitElement {
         }
       }
 
-      await this.store.refresh('models', 'categories', 'manufacturers');
       emitToast(
         this,
         qty > 0
@@ -286,7 +284,6 @@ export class SmAddModelModal extends LitElement {
       }
     } catch (err) {
       if (createdModel) {
-        await this.store.refresh('models', 'categories', 'manufacturers');
         this.close();
         emitToast(
           this,
@@ -319,7 +316,7 @@ export class SmAddModelModal extends LitElement {
     return html`
       <sm-modal
         heading="Add Equipment Model"
-        style=${isCable ? '--sm-modal-max-width:780px' : ''}
+        class=${isCable ? 'sm-modal-xl' : ''}
         ?open=${this.open}
         @sm-close=${this.requestClose}
       >
@@ -391,7 +388,7 @@ export class SmAddModelModal extends LitElement {
                   (this.draftModelNumber = (e.target as HTMLInputElement).value)}
               />
             </div>
-            <div class="field" style="grid-column:1 / -1">
+            <div class="field grid-full">
               <label for="m-name">
                 ${suggestedName || isCable ? 'Model Name (optional)' : 'Model Name'}
               </label>
@@ -458,17 +455,21 @@ export class SmAddModelModal extends LitElement {
           ${renderAddModelInventorySection({
             state: s,
             trackingMode: this.draftTrackingMode,
-            qty: this.initialQty,
-            serial: this.initialSerial,
-            holderMode: this.initialHolderMode,
-            locationId: this.initialLocationId,
-            containerId: this.initialContainerId,
-            onQtyChange: (v) => (this.initialQty = v),
-            onSerialChange: (v) => (this.initialSerial = v),
-            onHolderModeChange: (v) => (this.initialHolderMode = v),
-            onLocationChange: (v) => (this.initialLocationId = v),
-            onCreateLocation: (name) => void this.handleCreateInline('location', name),
-            onContainerChange: (v) => (this.initialContainerId = v),
+            draft: {
+              qty: this.initialQty,
+              serial: this.initialSerial,
+              holderMode: this.initialHolderMode,
+              locationId: this.initialLocationId,
+              containerId: this.initialContainerId,
+            },
+            actions: {
+              onQtyChange: (v) => (this.initialQty = v),
+              onSerialChange: (v) => (this.initialSerial = v),
+              onHolderModeChange: (v) => (this.initialHolderMode = v),
+              onLocationChange: (v) => (this.initialLocationId = v),
+              onCreateLocation: (name) => void this.handleCreateInline('location', name),
+              onContainerChange: (v) => (this.initialContainerId = v),
+            },
           })}
         </form>
         <div slot="footer">

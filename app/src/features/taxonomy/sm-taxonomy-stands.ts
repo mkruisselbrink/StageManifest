@@ -10,41 +10,17 @@
 import type { Location, StandTypeRecord } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { css, html, LitElement, type TemplateResult } from 'lit';
+import { html, LitElement, type TemplateResult } from 'lit';
 import { sortLocationsHierarchically } from '../../lib/location-tree.js';
 import { handleSpaLinkClick } from '../../routing/router.js';
 import { emitToast } from '../../lib/toast.js';
+import { taxonomyStandsStyles } from './sm-taxonomy-stands.css.js';
 import '@stagemanifest/ui/define/sm-confirm-dialog';
 import '@stagemanifest/ui/define/sm-modal';
 
-const standCss = css`
-  .inline-form {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.55rem;
-    align-items: end;
-    margin-bottom: 1rem;
-  }
-  .filter-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-    margin-bottom: 0.75rem;
-  }
-  .tabular {
-    font-variant-numeric: tabular-nums;
-  }
-  .edit-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    gap: 0.75rem;
-  }
-`;
-
 /** CRUD UI for user-editable Stand & Mount Types (`<sm-taxonomy-stands>`). */
 export class SmTaxonomyStands extends LitElement {
-  public static override styles = [baseControlStyles, standCss];
+  public static override styles = [baseControlStyles, taxonomyStandsStyles];
 
   public static override properties = {
     store: { attribute: false },
@@ -103,7 +79,6 @@ export class SmTaxonomyStands extends LitElement {
       this.draftElevFt = '5';
       this.draftShowInMic = true;
       this.draftNotes = '';
-      await this.store.refresh('standTypes');
       emitToast(this, `Added stand type "${label}"`, 'success');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Failed to create stand type', 'error');
@@ -134,7 +109,6 @@ export class SmTaxonomyStands extends LitElement {
         notes: this.editNotes.trim(),
       });
       this.editing = null;
-      await this.store.refresh('standTypes');
       emitToast(this, 'Stand type updated', 'success');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Failed to update stand type', 'error');
@@ -150,7 +124,6 @@ export class SmTaxonomyStands extends LitElement {
     this.busy = true;
     try {
       await this.store.taxonomy.deleteStandType(target.id);
-      await this.store.refresh('standTypes');
       emitToast(this, `Deleted stand type "${target.label}"`, 'info');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Cannot delete stand type', 'error');
@@ -174,7 +147,7 @@ export class SmTaxonomyStands extends LitElement {
         this.isAdmin
           ? html`
               <form class="card inline-form" @submit=${this.handleCreate}>
-                <div class="field" style="flex:1 1 200px">
+                <div class="field st-field-label">
                   <label for="st-label">New Stand / Mount Type</label>
                   <input
                     id="st-label"
@@ -185,7 +158,7 @@ export class SmTaxonomyStands extends LitElement {
                     @input=${(e: Event) => (this.draftLabel = (e.target as HTMLInputElement).value)}
                   />
                 </div>
-                <div class="field" style="flex:0 1 170px">
+                <div class="field st-field-id">
                   <label for="st-id">ID (optional)</label>
                   <input
                     id="st-id"
@@ -195,7 +168,7 @@ export class SmTaxonomyStands extends LitElement {
                     @input=${(e: Event) => (this.draftId = (e.target as HTMLInputElement).value)}
                   />
                 </div>
-                <div class="field" style="flex:0 1 130px">
+                <div class="field st-field-elev">
                   <label for="st-elev">Default Elev (ft)</label>
                   <input
                     id="st-elev"
@@ -210,7 +183,7 @@ export class SmTaxonomyStands extends LitElement {
                       (this.draftElevFt = (e.target as HTMLInputElement).value)}
                   />
                 </div>
-                <div class="field" style="flex:1 1 180px">
+                <div class="field st-field-notes">
                   <label for="st-notes">Notes</label>
                   <input
                     id="st-notes"
@@ -220,9 +193,7 @@ export class SmTaxonomyStands extends LitElement {
                     @input=${(e: Event) => (this.draftNotes = (e.target as HTMLInputElement).value)}
                   />
                 </div>
-                <label
-                  style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.84rem;padding-bottom:0.45rem;cursor:pointer"
-                >
+                <label class="st-patch-check">
                   <input
                     type="checkbox"
                     .checked=${this.draftShowInMic}
@@ -239,22 +210,21 @@ export class SmTaxonomyStands extends LitElement {
 
       <div class="filter-bar">
         <input
-          class="input"
+          class="input st-search"
           type="search"
           aria-label="Filter stand types"
           placeholder="Search stand types…"
-          style="max-width:280px"
           .value=${this.searchQuery}
           @input=${(e: Event) => (this.searchQuery = (e.target as HTMLInputElement).value)}
         />
-        <span style="font-size:0.82rem;color:var(--sm-text-muted)">
+        <span class="sm-muted-sm">
           Showing ${rows.length} of ${this.state.standTypes.length} stand types · Built-in
           <strong>None / Handheld</strong> and <strong>Custom (free-text)</strong> options are
           always available in Patch Lists.
         </span>
       </div>
 
-      <div class="card" style="padding:0;overflow:hidden;margin-bottom:3.5rem">
+      <div class="card st-table-card">
         <div class="table-wrap">
           <table class="table">
             <thead>
@@ -264,17 +234,14 @@ export class SmTaxonomyStands extends LitElement {
                 <th>Default Elev</th>
                 <th>Usage</th>
                 <th>Notes</th>
-                ${this.isAdmin ? html`<th style="width:140px">Actions</th>` : ''}
+                ${this.isAdmin ? html`<th class="st-actions-col">Actions</th>` : ''}
               </tr>
             </thead>
             <tbody>
               ${
                 rows.length === 0
                   ? html`<tr>
-                      <td
-                        colspan=${this.isAdmin ? 6 : 5}
-                        style="text-align:center;color:var(--sm-text-muted);padding:1.25rem"
-                      >
+                      <td colspan=${this.isAdmin ? 6 : 5} class="st-empty-cell">
                         No stand types match "${this.searchQuery.trim()}".
                       </td>
                     </tr>`
@@ -296,11 +263,7 @@ export class SmTaxonomyStands extends LitElement {
                             </a>
                             ${
                               !st.isBuiltin
-                                ? html`<span
-                                    class="badge"
-                                    style="margin-left:0.4rem;border:1px solid var(--sm-border);font-size:0.7rem"
-                                    >Custom</span
-                                  >`
+                                ? html`<span class="badge st-custom-badge">Custom</span>`
                                 : ''
                             }
                           </td>
@@ -308,18 +271,19 @@ export class SmTaxonomyStands extends LitElement {
                           <td class="tabular">${st.defaultElevationFt} ft</td>
                           <td>
                             <span
-                              class="badge ${st.showInMicPatch ? 'badge-info' : ''}"
-                              style=${st.showInMicPatch ? '' : 'border:1px solid var(--sm-border)'}
+                              class="badge ${
+                                st.showInMicPatch ? 'badge-info' : 'st-catalog-only-badge'
+                              }"
                             >
                               ${st.showInMicPatch ? 'Patch List & Catalog' : 'Catalog Only'}
                             </span>
                           </td>
-                          <td style="color:var(--sm-text-muted)">${st.notes || '—'}</td>
+                          <td class="sm-muted">${st.notes || '—'}</td>
                           ${
                             this.isAdmin
                               ? html`
                                   <td>
-                                    <div style="display:flex;gap:0.35rem">
+                                    <div class="sm-row-sm">
                                       <button
                                         type="button"
                                         class="btn btn-sm"
@@ -353,12 +317,10 @@ export class SmTaxonomyStands extends LitElement {
         heading="Edit Stand Type"
         @sm-close=${() => (this.editing = null)}
       >
-        <form id="st-edit-form" @submit=${this.handleSaveEdit} style="display:grid;gap:0.75rem">
+        <form id="st-edit-form" @submit=${this.handleSaveEdit} class="st-edit-form">
           ${
             this.editing
-              ? html`<div style="font-size:0.8rem;color:var(--sm-text-muted)">
-                  ID: <code>${this.editing.id}</code> (immutable)
-                </div>`
+              ? html`<div class="sm-muted-xs">ID: <code>${this.editing.id}</code> (immutable)</div>`
               : ''
           }
           <div class="edit-grid">
@@ -385,9 +347,7 @@ export class SmTaxonomyStands extends LitElement {
                 .value=${this.editElevFt}
                 @input=${(e: Event) => (this.editElevFt = (e.target as HTMLInputElement).value)}
               />
-              <small style="color:var(--sm-text-muted)"
-                >Applied to newly placed Stage Plot nodes.</small
-              >
+              <small class="sm-muted">Applied to newly placed Stage Plot nodes.</small>
             </div>
             <div class="field">
               <label for="st-e-sort">Sort Order</label>
@@ -398,9 +358,7 @@ export class SmTaxonomyStands extends LitElement {
                 .value=${this.editSortOrder}
                 @input=${(e: Event) => (this.editSortOrder = (e.target as HTMLInputElement).value)}
               />
-              <small style="color:var(--sm-text-muted)"
-                >Built-ins use 10–100; custom defaults to 200.</small
-              >
+              <small class="sm-muted">Built-ins use 10–100; custom defaults to 200.</small>
             </div>
           </div>
           <div class="field">
@@ -412,7 +370,7 @@ export class SmTaxonomyStands extends LitElement {
               @input=${(e: Event) => (this.editNotes = (e.target as HTMLInputElement).value)}
             />
           </div>
-          <label style="display:inline-flex;align-items:center;gap:0.4rem;font-size:0.86rem">
+          <label class="sm-check-label">
             <input
               type="checkbox"
               .checked=${this.editShowInMic}
@@ -421,7 +379,7 @@ export class SmTaxonomyStands extends LitElement {
             Show in Event Patch List stand dropdowns
           </label>
         </form>
-        <div slot="footer" style="display:flex;justify-content:flex-end;gap:0.5rem">
+        <div slot="footer" class="modal-footer-end">
           <button type="button" class="btn" @click=${() => (this.editing = null)}>Cancel</button>
           <button type="submit" form="st-edit-form" class="btn btn-primary" ?disabled=${this.busy}>
             Save Changes
@@ -480,7 +438,7 @@ export function renderTaxonomyLocationRows(p: {
       return html`
         <tr>
           <td style=${depth > 0 ? `padding-left:${0.75 + depth * 1.1}rem` : ''}>
-            ${depth > 0 ? html`<span style="color:var(--sm-text-muted)">↳ </span>` : ''}
+            ${depth > 0 ? html`<span class="sm-muted">↳ </span>` : ''}
             <a
               class="entity-link-subtle"
               href=${locAssetsHref}

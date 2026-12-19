@@ -18,6 +18,7 @@ import type {
 } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
+import { emitSmEvent } from '../../../lib/events.js';
 import { renderStandTypeOptions, sortModelsForPatch } from './event-patch-mappers.js';
 import { eventPatchStyles } from './sm-event-patch-tab.css.js';
 import '@stagemanifest/ui/define/sm-model-picker';
@@ -28,7 +29,13 @@ const STEREO_PREFERRED_SCHEMAS: ReadonlySet<SpecSchemaKey> = new Set(['microphon
 /** Active dialog mode for `<sm-event-patch-modals>`. */
 export type PatchModalMode = 'none' | 'stereo-input' | 'act';
 
-/** Stereo Input Pair and Act create/clone/rename modal bundle (`<sm-event-patch-modals>`). */
+/**
+ * Stereo Input Pair and Act create/clone/rename modal bundle (`<sm-event-patch-modals>`).
+ *
+ * @fires sm-close
+ * @fires sm-save-stereo-input
+ * @fires sm-save-act
+ */
 export class SmEventPatchModals extends LitElement {
   public static override styles = [baseControlStyles, eventPatchStyles];
 
@@ -114,11 +121,7 @@ export class SmEventPatchModals extends LitElement {
   }
 
   private close(): void {
-    this.dispatchEvent(new CustomEvent('sm-close', { bubbles: true, composed: true }));
-  }
-
-  private emitSave(name: string, detail: unknown): void {
-    this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
+    emitSmEvent(this, 'sm-close');
   }
 
   protected override render() {
@@ -149,7 +152,7 @@ export class SmEventPatchModals extends LitElement {
             const dev = this.devices.find((d) => d.id === this.stEntryDeviceId) ?? null;
             const chStart = Math.max(1, Math.trunc(Number(this.stChannel) || this.nextChannel));
             const devCh = this.stEntryCh ? Math.max(1, Math.trunc(Number(this.stEntryCh))) : null;
-            this.emitSave('sm-save-stereo-input', {
+            emitSmEvent(this, 'sm-save-stereo-input', {
               sourceName: this.stName.trim() || 'Stereo Pair',
               channelNumber: chStart,
               gearModelId: this.stModelId || null,
@@ -245,8 +248,8 @@ export class SmEventPatchModals extends LitElement {
             </div>
           </div>
 
-          <div style="display:flex;gap:1.2rem;flex-wrap:wrap;align-items:center">
-            <label style="display:inline-flex;align-items:center;gap:0.4rem;font-size:0.86rem">
+          <div class="patch-checks-row">
+            <label class="patch-check-opt">
               <input
                 type="checkbox"
                 .checked=${this.stShareStand}
@@ -255,7 +258,7 @@ export class SmEventPatchModals extends LitElement {
               />
               Share single stand (stereo bar / dual boom — R links to L)
             </label>
-            <label style="display:inline-flex;align-items:center;gap:0.4rem;font-size:0.86rem">
+            <label class="patch-check-opt">
               <input
                 type="checkbox"
                 .checked=${this.stPhantom}
@@ -356,7 +359,7 @@ export class SmEventPatchModals extends LitElement {
           @submit=${(e: Event) => {
             e.preventDefault();
             if (!this.actName.trim()) return;
-            this.emitSave('sm-save-act', {
+            emitSmEvent(this, 'sm-save-act', {
               editingActId: this.editingAct?.id ?? null,
               cloningActId: this.cloningAct?.id ?? null,
               body: { name: this.actName.trim(), notes: this.actNotes },

@@ -277,10 +277,10 @@ export class SmSettingsView extends LitElement {
       : '';
 
     return html`
-      <h1 style="margin:0 0 1rem;font-size:1.35rem">Settings &amp; Preferences</h1>
+      <h1 class="sm-page-title sm-mb-lg">Settings &amp; Preferences</h1>
 
       <div class="settings-grid ${isAdmin ? '' : 'single-col'}">
-        <div style="display:flex;flex-direction:column;gap:1rem">
+        <div class="sm-stack-lg">
           ${renderDisplayPreferencesCard({
             theme: s.theme,
             unitSystem: s.unitSystem,
@@ -342,13 +342,10 @@ export class SmSettingsView extends LitElement {
         ${
           isAdmin
             ? html`
-                <div style="display:flex;flex-direction:column;gap:1rem">
-                  <section class="card" style="display:flex;flex-direction:column;gap:0.85rem">
-                    <h2 style="margin:0;font-size:1.05rem">MCP / CLI API Tokens</h2>
-                    <form
-                      style="display:flex;flex-direction:column;gap:0.65rem"
-                      @submit=${this.handleCreateToken}
-                    >
+                <div class="sm-stack-lg">
+                  <section class="card settings-card-stack">
+                    <h2 class="sm-card-title">MCP / CLI API Tokens</h2>
+                    <form class="sm-stack-sm" @submit=${this.handleCreateToken}>
                       <div class="tok-form-row">
                         <div class="field">
                           <label for="tok-name">Token Name</label>
@@ -383,7 +380,7 @@ export class SmSettingsView extends LitElement {
                             ({ scope, label }) => {
                               const isAdminChecked = this.selectedScopes.has('admin');
                               return html`
-                                <label style=${isAdminChecked ? 'opacity:0.6' : ''}>
+                                <label class=${isAdminChecked ? 'scope-disabled' : ''}>
                                   <input
                                     type="checkbox"
                                     .checked=${isAdminChecked || this.selectedScopes.has(scope)}
@@ -396,9 +393,7 @@ export class SmSettingsView extends LitElement {
                             },
                           )}
                         </div>
-                        <label
-                          style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.84rem;font-weight:600;margin-top:0.45rem;padding-top:0.4rem;border-top:1px solid var(--sm-border);cursor:pointer"
-                        >
+                        <label class="admin-scope-toggle">
                           <input
                             type="checkbox"
                             .checked=${this.selectedScopes.has('admin')}
@@ -431,16 +426,10 @@ export class SmSettingsView extends LitElement {
                     ${
                       this.mintedToken
                         ? html`
-                            <div
-                              style="padding:0.7rem;border-radius:var(--sm-radius-sm);background:var(--sm-success-bg);border:1px solid var(--sm-success)"
-                            >
-                              <div
-                                style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.3rem"
-                              >
-                                <span style="font-size:0.8rem;font-weight:600">
-                                  Copy now (shown once):
-                                </span>
-                                <div style="display:flex;gap:0.35rem">
+                            <div class="minted-box">
+                              <div class="minted-head">
+                                <span class="sm-text-xs sm-fw-600"> Copy now (shown once): </span>
+                                <div class="sm-row-sm">
                                   <button
                                     type="button"
                                     class="btn btn-sm"
@@ -457,9 +446,7 @@ export class SmSettingsView extends LitElement {
                                   </button>
                                 </div>
                               </div>
-                              <code class="mono" style="word-break:break-all;font-size:0.82rem"
-                                >${this.mintedToken}</code
-                              >
+                              <code class="mono minted-code">${this.mintedToken}</code>
                             </div>
                           `
                         : ''
@@ -479,7 +466,7 @@ export class SmSettingsView extends LitElement {
 
       ${
         isAdmin
-          ? html`<div style="margin-top:1rem">
+          ? html`<div class="sm-mt-lg">
               <sm-settings-share-links .store=${this.store}></sm-settings-share-links>
             </div>`
           : ''

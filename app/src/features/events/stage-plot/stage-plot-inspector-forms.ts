@@ -16,6 +16,7 @@ import {
   type StagePowerDrop,
 } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
+import type { SmEmitFn } from '../../../lib/events.js';
 import { renderRunPatchSyncField } from './stage-plot-spot-layout.js';
 import '@stagemanifest/ui/define/sm-model-picker';
 
@@ -24,7 +25,7 @@ export function renderDropEditorForm(props: {
   readonly drop: StagePowerDrop & { readonly origin: EffectiveStageItemOrigin };
   readonly connectorTypes: readonly ConnectorTypeRecord[];
   readonly canEdit: boolean;
-  readonly emit: (name: string, detail?: unknown) => void;
+  readonly emit: SmEmitFn;
 }): TemplateResult {
   const { drop, connectorTypes, canEdit, emit } = props;
   const dis = !canEdit;
@@ -32,7 +33,7 @@ export function renderDropEditorForm(props: {
   const connOpts = acConns.length > 0 ? acConns : connectorTypes;
   return html`
     <div class="inspector-section">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem">
+      <div class="sp-head-row">
         <h3>Venue Power Drop</h3>
         <button
           type="button"
@@ -154,7 +155,7 @@ export function renderDropEditorForm(props: {
       ${
         canEdit
           ? html`
-              <div style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-top:0.2rem">
+              <div class="sp-btn-row">
                 <button
                   type="button"
                   class="btn btn-sm btn-primary"
@@ -229,14 +230,14 @@ export function renderRunEditorForm(props: {
   readonly models: readonly ItemModel[];
   readonly inputPatches: readonly EventInputPatch[];
   readonly canEdit: boolean;
-  readonly emit: (name: string, detail?: unknown) => void;
+  readonly emit: SmEmitFn;
 }): TemplateResult {
   const { run, verification: ver, models, inputPatches, canEdit, emit } = props;
   const dis = !canEdit;
   const cables = models.filter((m) => Boolean(m.specs.interconnect));
   return html`
     <div class="inspector-section">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem">
+      <div class="sp-head-row">
         <h3>${run.kind === 'power' ? 'AC Power Cable Run' : 'Signal Cable Run'}</h3>
         <button
           type="button"
@@ -266,13 +267,13 @@ export function renderRunEditorForm(props: {
                       ? html`<div>
                           Match:
                           <strong
-                            style="color:${
+                            class=${
                               ver.status === 'error'
-                                ? 'light-dark(#b91c1c, #fca5a5)'
+                                ? 'sp-ver-error'
                                 : ver.status === 'warning'
-                                  ? 'light-dark(#b45309, #fcd34d)'
-                                  : 'light-dark(#15803d, #86efac)'
-                            }"
+                                  ? 'sp-ver-warning'
+                                  : 'sp-ver-ok'
+                            }
                           >
                             ${formatMatchStatus(ver)}
                           </strong>
@@ -285,7 +286,7 @@ export function renderRunEditorForm(props: {
             `
           : ''
       }
-      <div class="field-row" style="grid-template-columns:minmax(0,1fr) 5.5rem">
+      <div class="field-row sp-run-label-row">
         <div class="field-sm">
           <label for="sp-r-label">Run Label</label>
           <input
@@ -418,10 +419,10 @@ export function renderRunEditorForm(props: {
       ${
         canEdit
           ? html`
-              <div style="font-size:0.75rem;color:var(--sm-text-muted)">
+              <div class="sp-tip-xs">
                 Tip: Double-click cable on canvas to add a bend; Shift+click a handle to remove.
               </div>
-              <div style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-top:0.2rem">
+              <div class="sp-btn-row">
                 ${
                   getRunCableCount(run) > 1
                     ? html`<button

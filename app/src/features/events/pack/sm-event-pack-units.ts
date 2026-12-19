@@ -12,62 +12,30 @@
 import type { EventItem, EventUnitAssignment } from '@stagemanifest/core';
 import type { AppStateSnapshot } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
+import { emitSmEvent } from '../../../lib/events.js';
 import {
   formatBindingMode,
   formatUnitStatus,
   unitStatusBadgeClass,
 } from '../../../lib/format/status.js';
 import { navigateTo } from '../../../routing/router.js';
+import { eventPackUnitsStyles } from './sm-event-pack-units.css.js';
 import '@stagemanifest/ui/define/sm-unit-picker';
 
-const unitsPackCss = css`
-  .section-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-    margin-bottom: 0.6rem;
-  }
-  .item-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.6rem;
-    flex-wrap: wrap;
-    padding: 0.55rem 0.7rem;
-    border-bottom: 1px solid var(--sm-border);
-  }
-  .item-row:last-child {
-    border-bottom: none;
-  }
-  .item-row.nested {
-    padding-left: 1.85rem;
-    background: color-mix(in srgb, var(--sm-surface-raised) 50%, transparent);
-  }
-  .issue-note {
-    font-size: 0.78rem;
-    color: var(--sm-danger);
-    margin-top: 0.15rem;
-  }
-  .row-actions {
-    display: flex;
-    gap: 0.4rem;
-    flex-shrink: 0;
-    align-items: center;
-    flex-wrap: wrap;
-  }
-  @media print {
-    .no-print {
-      display: none !important;
-    }
-  }
-`;
-
-/** Serialized units checklist with batch container actions and Remaining filter (`<sm-event-pack-units>`). */
+/**
+ * Serialized units checklist with batch container actions and Remaining filter (`<sm-event-pack-units>`).
+ *
+ * @fires sm-pack-assign
+ * @fires sm-pack-toggle
+ * @fires sm-return-toggle
+ * @fires sm-pack-batch
+ * @fires sm-return-batch
+ * @fires sm-unassign
+ * @fires sm-report-unit-issue
+ */
 export class SmEventPackUnits extends LitElement {
-  public static override styles = [baseControlStyles, unitsPackCss];
+  public static override styles = [baseControlStyles, eventPackUnitsStyles];
 
   public static override properties = {
     state: { attribute: false },
@@ -90,10 +58,6 @@ export class SmEventPackUnits extends LitElement {
   public isReturnPhase = false;
   public remainingOnly = false;
   public canReportIssue = false;
-
-  private emit(name: string, detail?: unknown): void {
-    this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
-  }
 
   protected override render() {
     const s = this.state;
@@ -166,7 +130,7 @@ export class SmEventPackUnits extends LitElement {
 
     return html`
       <div class="section-head">
-        <h2 style="margin:0;font-size:1.05rem">Serialized Units (${unitsSummary})</h2>
+        <h2 class="sm-card-title">Serialized Units (${unitsSummary})</h2>
       </div>
 
       ${this.serializedItems.map((it) => {
@@ -184,7 +148,7 @@ export class SmEventPackUnits extends LitElement {
             return aBad - bBad || a.assetTag.localeCompare(b.assetTag);
           });
         return html`
-          <div class="item-row" style="background:var(--sm-surface-raised)">
+          <div class="item-row unassigned-row">
             <div>
               <strong>${m?.name ?? it.modelId}</strong>
               <span class="badge badge-warn">
@@ -193,12 +157,10 @@ export class SmEventPackUnits extends LitElement {
             </div>
             ${
               !this.canPack
-                ? html`<span style="font-size:0.82rem;color:var(--sm-text-muted)">
-                    Unassigned (read-only offline)
-                  </span>`
+                ? html`<span class="sm-muted-sm"> Unassigned (read-only offline) </span>`
                 : candidates.length > 0
                   ? html`
-                      <div style="flex:1 1 230px;max-width:340px">
+                      <div class="unit-picker-wrap">
                         <sm-unit-picker
                           .units=${candidates}
                           .models=${s.allModels}
@@ -207,7 +169,7 @@ export class SmEventPackUnits extends LitElement {
                           empty-label="— Select unit —"
                           @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
                             if (e.detail.value) {
-                              this.emit('sm-pack-assign', {
+                              emitSmEvent(this, 'sm-pack-assign', {
                                 unitId: e.detail.value,
                                 eventItemId: it.id,
                               });
@@ -216,9 +178,7 @@ export class SmEventPackUnits extends LitElement {
                         ></sm-unit-picker>
                       </div>
                     `
-                  : html`<span style="font-size:0.82rem;color:var(--sm-text-muted)">
-                      No unassigned units available
-                    </span>`
+                  : html`<span class="sm-muted-sm"> No unassigned units available </span>`
             }
           </div>
         `;
@@ -237,9 +197,9 @@ export class SmEventPackUnits extends LitElement {
 
         return html`
           <div class="item-row ${nested ? 'nested' : ''}">
-            <div style="min-width:0;flex:1 1 240px">
-              <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap">
-                ${nested ? html`<span style="color:var(--sm-text-muted)">↳</span>` : ''}
+            <div class="unit-main">
+              <div class="sm-row-sm sm-row-wrap">
+                ${nested ? html`<span class="sm-muted">↳</span>` : ''}
                 <button
                   type="button"
                   class="link-btn mono"
@@ -280,7 +240,7 @@ export class SmEventPackUnits extends LitElement {
                               type="button"
                               class="btn btn-sm"
                               @click=${() =>
-                                this.emit('sm-return-batch', {
+                                emitSmEvent(this, 'sm-return-batch', {
                                   containerUnitId: a.unitId,
                                   assignments: [
                                     ...(a.packedAt && !a.returnedAt ? [a] : []),
@@ -296,11 +256,10 @@ export class SmEventPackUnits extends LitElement {
                         a.packedAt
                           ? html`<button
                               type="button"
-                              class="btn btn-sm ${a.returnedAt ? 'btn-success' : ''}"
-                              style="min-width:104px;justify-content:center"
+                              class="btn btn-sm return-btn ${a.returnedAt ? 'btn-success' : ''}"
                               ?disabled=${!this.canReturn}
                               @click=${() =>
-                                this.emit('sm-return-toggle', {
+                                emitSmEvent(this, 'sm-return-toggle', {
                                   assignmentId: a.id,
                                   returned: !a.returnedAt,
                                 })}
@@ -317,7 +276,7 @@ export class SmEventPackUnits extends LitElement {
                               type="button"
                               class="btn btn-sm"
                               @click=${() =>
-                                this.emit('sm-pack-batch', {
+                                emitSmEvent(this, 'sm-pack-batch', {
                                   containerUnitId: a.unitId,
                                   assignments: [...(!a.packedAt ? [a] : []), ...remainingToPack],
                                 })}
@@ -328,11 +287,10 @@ export class SmEventPackUnits extends LitElement {
                       }
                       <button
                         type="button"
-                        class="btn btn-sm ${a.packedAt ? 'btn-success' : ''}"
-                        style="min-width:82px;justify-content:center"
+                        class="btn btn-sm pack-btn ${a.packedAt ? 'btn-success' : ''}"
                         ?disabled=${!this.canPack}
                         @click=${() =>
-                          this.emit('sm-pack-toggle', {
+                          emitSmEvent(this, 'sm-pack-toggle', {
                             unitId: a.unitId,
                             assignmentId: a.id,
                             packed: !a.packedAt,
@@ -350,7 +308,7 @@ export class SmEventPackUnits extends LitElement {
                               class="btn btn-sm"
                               aria-label="Unassign ${u?.assetTag ?? a.unitId}"
                               title="Unassign unit"
-                              @click=${() => this.emit('sm-unassign', { assignmentId: a.id })}
+                              @click=${() => emitSmEvent(this, 'sm-unassign', { assignmentId: a.id })}
                             >
                               ✕
                             </button>`
@@ -365,7 +323,7 @@ export class SmEventPackUnits extends LitElement {
                       class="btn btn-sm"
                       title="Report damage or issue on ${u.assetTag}"
                       @click=${() =>
-                        this.emit('sm-report-unit-issue', {
+                        emitSmEvent(this, 'sm-report-unit-issue', {
                           unitId: u.id,
                           label: `${u.assetTag}${m ? ` · ${m.name}` : ''}`,
                         })}
@@ -380,13 +338,9 @@ export class SmEventPackUnits extends LitElement {
       })}
       ${
         visibleRows.length === 0 && this.assignments.length > 0 && this.remainingOnly
-          ? html`<p style="margin:0.4rem 0 0;color:var(--sm-success);font-size:0.88rem">
-              All assigned units in this phase are checked off.
-            </p>`
+          ? html`<p class="units-done-msg">All assigned units in this phase are checked off.</p>`
           : this.assignments.length === 0 && this.serializedItems.length === 0
-            ? html`<p style="margin:0;color:var(--sm-text-muted);font-size:0.86rem">
-                No serialized units on this event.
-              </p>`
+            ? html`<p class="units-empty-msg">No serialized units on this event.</p>`
             : ''
       }
     `;

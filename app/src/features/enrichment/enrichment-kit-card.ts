@@ -48,11 +48,9 @@ export function renderBulkCreationCard(p: {
   const waitingForParent = !proposal.modelId && Boolean(linkedModelProposal);
   return html`
     <section class="card ${p.nested ? 'linked-child-card' : ''}" data-testid="creation-bulk-card">
-      <div
-        style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.65rem"
-      >
-        <div style="flex:1 1 300px;min-width:0">
-          <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+      <div class="creation-card-head">
+        <div class="creation-head-main">
+          <div class="creation-title-row">
             <span class="badge badge-ok">
               Bulk Stock
               (${p.draft.mode === 'add' ? `+${p.draft.quantity}` : `=${p.draft.quantity}`})
@@ -68,13 +66,11 @@ export function renderBulkCreationCard(p: {
           </div>
           ${
             proposal.sourceSummary
-              ? html`<div style="font-size:0.82rem;color:var(--sm-text-muted);margin-top:0.2rem">
-                  Source: ${proposal.sourceSummary}
-                </div>`
+              ? html`<div class="creation-source-line">Source: ${proposal.sourceSummary}</div>`
               : ''
           }
         </div>
-        <div style="display:flex;gap:0.4rem;flex-shrink:0;margin-left:auto">
+        <div class="creation-actions">
           <button
             type="button"
             class="btn btn-primary btn-sm"
@@ -139,9 +135,7 @@ export function renderBulkCreationCard(p: {
       </div>
       ${
         proposal.notes.trim()
-          ? html`<div style="margin-top:0.55rem;font-size:0.82rem;color:var(--sm-text-muted)">
-              Notes: ${proposal.notes.trim()}
-            </div>`
+          ? html`<div class="creation-bulk-notes">Notes: ${proposal.notes.trim()}</div>`
           : ''
       }
     </section>
@@ -159,39 +153,31 @@ export function renderKitProposalCard(p: {
   const isUpdate = Boolean(proposal.kitId);
   return html`
     <section class="card" data-testid="creation-kit-card">
-      <div
-        style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.65rem"
-      >
-        <div style="flex:1 1 300px;min-width:0">
-          <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+      <div class="creation-card-head">
+        <div class="creation-head-main">
+          <div class="creation-title-row">
             <span class="badge ${isUpdate ? 'badge-warn' : 'badge-ok'}">
               ${isUpdate ? 'Update Kit' : 'New Kit'}
             </span>
             <strong>${proposal.name}</strong>
             ${
               existingKit && existingKit.name !== proposal.name
-                ? html`<span style="font-size:0.82rem;color:var(--sm-text-muted)">
-                    (replaces "${existingKit.name}")
-                  </span>`
+                ? html`<span class="sm-muted-sm"> (replaces "${existingKit.name}") </span>`
                 : ''
             }
           </div>
           ${
             proposal.description
-              ? html`<div style="font-size:0.84rem;color:var(--sm-text-muted);margin-top:0.2rem">
-                  ${proposal.description}
-                </div>`
+              ? html`<div class="creation-desc-line">${proposal.description}</div>`
               : ''
           }
           ${
             proposal.sourceSummary
-              ? html`<div style="font-size:0.82rem;color:var(--sm-text-muted);margin-top:0.2rem">
-                  Source: ${proposal.sourceSummary}
-                </div>`
+              ? html`<div class="creation-source-line">Source: ${proposal.sourceSummary}</div>`
               : ''
           }
         </div>
-        <div style="display:flex;gap:0.4rem;flex-shrink:0;margin-left:auto">
+        <div class="creation-actions">
           <button
             type="button"
             class="btn btn-primary btn-sm"
@@ -210,23 +196,21 @@ export function renderKitProposalCard(p: {
           </button>
         </div>
       </div>
-      <div style="display:flex;flex-direction:column;gap:0.35rem;font-size:0.85rem">
+      <div class="creation-kit-items">
         ${resolvedItems.map(
           (item) => html`
-            <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+            <div class="creation-title-row">
               <span class="badge tabular">${item.quantity}×</span>
               <span>${item.modelName}</span>
               ${item.pinnedUnitTag ? html`<span class="badge mono">Pin: ${item.pinnedUnitTag}</span>` : ''}
-              ${item.notes ? html`<span style="color:var(--sm-text-muted)">— ${item.notes}</span>` : ''}
+              ${item.notes ? html`<span class="sm-muted">— ${item.notes}</span>` : ''}
             </div>
           `,
         )}
       </div>
       ${
         isUpdate && existingItems.length > 0
-          ? html`<div
-              style="margin-top:0.55rem;padding-top:0.5rem;border-top:1px solid var(--sm-border);font-size:0.8rem;color:var(--sm-text-muted)"
-            >
+          ? html`<div class="creation-kit-existing">
               Current kit (${existingItems.length} item${existingItems.length === 1 ? '' : 's'}):
               ${existingItems
                 .map(

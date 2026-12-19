@@ -172,7 +172,6 @@ export class SmUnitDetailView extends LitElement {
     if (!this.detail) return;
     try {
       await this.store.units.deleteUnit(this.detail.unit.id);
-      await this.store.refresh('units', 'issues');
       emitToast(this, 'Unit deleted', 'info');
       navigateTo('/assets');
     } catch (err) {
@@ -184,7 +183,7 @@ export class SmUnitDetailView extends LitElement {
     if (!this.detail) {
       return this.loadError
         ? html`<div class="card">
-            <p style="margin:0 0 0.75rem">${this.loadError}</p>
+            <p class="sm-m-0 sm-mb-md">${this.loadError}</p>
             <button type="button" class="btn btn-sm" @click=${() => navigateTo('/assets')}>
               ← All Assets
             </button>
@@ -201,7 +200,7 @@ export class SmUnitDetailView extends LitElement {
     });
 
     return html`
-      <div style="display:flex;gap:0.5rem;margin-bottom:0.6rem;flex-wrap:wrap">
+      <div class="back-bar">
         <button
           type="button"
           class="btn btn-sm"
@@ -235,7 +234,7 @@ export class SmUnitDetailView extends LitElement {
       </div>
 
       <div class="hero">
-        <div style="display:flex;gap:0.9rem;align-items:center">
+        <div class="hero-main">
           ${
             model?.imageAttachmentId
               ? html`<a
@@ -243,7 +242,7 @@ export class SmUnitDetailView extends LitElement {
                   target="_blank"
                   rel="noopener"
                   title="Open full-size photo"
-                  style="display:inline-flex;border-radius:var(--sm-radius-sm,6px)"
+                  class="photo-link"
                 >
                   <sm-thumbnail
                     attachment-id=${model.imageAttachmentId}
@@ -258,15 +257,15 @@ export class SmUnitDetailView extends LitElement {
                 ></sm-thumbnail>`
           }
           <div>
-            <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap">
-              <h1 style="margin:0;font-size:1.35rem" class="mono">${unit.assetTag}</h1>
+            <div class="sm-row sm-row-wrap">
+              <h1 class="sm-page-title mono">${unit.assetTag}</h1>
               <span
                 class="badge ${unitStatusBadgeClass(unit.status)}"
                 title="Stored operational condition"
                 >${formatUnitStatus(unit.status)}</span
               >
             </div>
-            <div style="color:var(--sm-text-muted);font-size:0.9rem">
+            <div class="unit-subtitle">
               ${
                 model
                   ? html`<a
@@ -283,10 +282,10 @@ export class SmUnitDetailView extends LitElement {
             </div>
           </div>
         </div>
-        <div style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap">
+        <div class="sm-row sm-row-wrap">
           <div class="barcode-box">
             <div>${unsafeHTML(barcodeSvg)}</div>
-            <span class="mono" style="font-size:0.72rem;font-weight:700">${unit.assetTag}</span>
+            <span class="mono barcode-tag">${unit.assetTag}</span>
           </div>
           <button
             type="button"
@@ -328,14 +327,8 @@ export class SmUnitDetailView extends LitElement {
 
       <div class="where-card">
         <div>
-          <div
-            style="font-size:0.76rem;font-weight:700;text-transform:uppercase;color:var(--sm-text-muted)"
-          >
-            Current Location
-          </div>
-          <div
-            style="margin-top:0.2rem;font-weight:600;display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center"
-          >
+          <div class="where-label">Current Location</div>
+          <div class="where-value">
             <span class="badge">${formatLocationState(locationState.state, unit.mountKind)}</span>
             ${
               locationState.activeEvent
@@ -390,7 +383,7 @@ export class SmUnitDetailView extends LitElement {
                     >
                   </span>`
                 : !locationState.activeEvent && locationState.containerChain.length === 0
-                  ? html`<span style="color:var(--sm-text-muted)">No home location assigned</span>`
+                  ? html`<span class="sm-muted">No home location assigned</span>`
                   : ''
             }
           </div>
@@ -419,7 +412,6 @@ export class SmUnitDetailView extends LitElement {
                   @sm-unit-saved=${async (e: CustomEvent<{ unit?: AssetUnit }>) => {
                     this.editing = false;
                     this.isDirty = false;
-                    await this.store.refresh('units', 'issues');
                     const nextTag = e.detail?.unit?.assetTag;
                     if (nextTag && nextTag !== this.idOrTag) {
                       navigateTo(`/u/${encodeURIComponent(nextTag)}`);

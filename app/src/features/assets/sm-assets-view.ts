@@ -189,12 +189,12 @@ export class SmAssetsView extends LitElement {
     return html`
       <div class="toolbar">
         <div>
-          <h1 style="margin:0;font-size:1.35rem">All Assets (Serialized Units)</h1>
-          <span style="color:var(--sm-text-muted);font-size:0.86rem" class="tabular">
+          <h1 class="sm-page-title">All Assets (Serialized Units)</h1>
+          <span class="sm-muted-sm tabular">
             ${filtered.length} of ${s.units.length} serialized units
           </span>
         </div>
-        <div style="display:flex;gap:0.45rem;flex-wrap:wrap">
+        <div class="sm-row sm-row-wrap">
           <button type="button" class="btn btn-sm" @click=${() => navigateTo('/labels')}>
             Print Labels
           </button>
@@ -266,7 +266,7 @@ export class SmAssetsView extends LitElement {
             <tr>
               ${
                 this.isAdmin
-                  ? html`<th scope="col" style="width:32px">
+                  ? html`<th scope="col" class="select-col">
                       <input
                         type="checkbox"
                         aria-label="Select all visible assets"
@@ -312,7 +312,7 @@ export class SmAssetsView extends LitElement {
                 showCosts
                   ? html`<th
                       scope="col"
-                      style="text-align:right"
+                      class="sm-text-right"
                       aria-sort=${this.sort.ariaSort('cost')}
                     >
                       <button
@@ -332,7 +332,7 @@ export class SmAssetsView extends LitElement {
               const m = modelById.get(u.modelId);
               return html`
                 <tr
-                  style="cursor:pointer"
+                  class="sm-clickable"
                   @click=${() => navigateTo(`/u/${encodeURIComponent(u.assetTag)}`)}
                 >
                   ${
@@ -368,23 +368,17 @@ export class SmAssetsView extends LitElement {
                       ></sm-thumbnail>
                       <div>
                         <strong>${m?.name ?? 'Unknown Model'}</strong>
-                        ${
-                          u.name
-                            ? html`<div style="font-size:0.8rem;color:var(--sm-text-muted)">
-                                ${u.name}
-                              </div>`
-                            : ''
-                        }
+                        ${u.name ? html`<div class="sm-muted-xs">${u.name}</div>` : ''}
                       </div>
                     </div>
                   </td>
-                  <td class="mono" style="font-size:0.84rem">${u.serial ?? '—'}</td>
+                  <td class="mono sm-text-sm">${u.serial ?? '—'}</td>
                   <td>
                     <span class="badge ${unitStatusBadgeClass(u.status)}"
                       >${formatUnitStatus(u.status)}</span
                     >
                   </td>
-                  <td style="font-size:0.86rem">
+                  <td class="loc-cell">
                     ${(() => {
                       const parent = u.parentUnitId ? unitById.get(u.parentUnitId) : undefined;
                       if (!parent) return locationLabel(u);
@@ -394,8 +388,7 @@ export class SmAssetsView extends LitElement {
                       return html`↳
                         <a
                           href=${`/u/${encodeURIComponent(parent.assetTag)}`}
-                          class="link-btn"
-                          style="font-size:inherit"
+                          class="link-btn loc-link"
                           @click=${(e: MouseEvent) => {
                             e.stopPropagation();
                             if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
@@ -410,7 +403,7 @@ export class SmAssetsView extends LitElement {
                   </td>
                   ${
                     showCosts
-                      ? html`<td class="tabular" style="text-align:right">
+                      ? html`<td class="tabular sm-text-right">
                           ${
                             u.purchaseCostCents !== null
                               ? formatCents(u.purchaseCostCents, s.instanceCurrency)
@@ -427,7 +420,7 @@ export class SmAssetsView extends LitElement {
                 ? html`<tr>
                     <td
                       colspan=${5 + (this.isAdmin ? 1 : 0) + (showCosts ? 1 : 0)}
-                      style="text-align:center;color:var(--sm-text-muted)"
+                      class="sm-text-center sm-muted"
                     >
                       No matching assets.
                     </td>

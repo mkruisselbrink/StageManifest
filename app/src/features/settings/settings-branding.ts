@@ -28,8 +28,8 @@ export function renderDisplayPreferencesCard(p: {
   readonly onUnitSystemChange: (next: UnitSystem) => void;
 }): TemplateResult {
   return html`
-    <section class="card" style="display:flex;flex-direction:column;gap:0.85rem">
-      <h2 style="margin:0;font-size:1.05rem">Display Preferences</h2>
+    <section class="card settings-card-stack">
+      <h2 class="sm-card-title">Display Preferences</h2>
       <div class="field">
         <label for="pref-theme">Theme</label>
         <select
@@ -56,7 +56,7 @@ export function renderDisplayPreferencesCard(p: {
           <option value="metric">Metric (kg, m)</option>
         </select>
       </div>
-      <div style="font-size:0.85rem;color:var(--sm-text-muted)">
+      <div class="sm-muted-sm">
         ${
           p.userName
             ? html`Signed in as
@@ -96,16 +96,13 @@ export function renderOrganizationBrandingCard(props: {
 }): TemplateResult {
   return html`
     <section class="card">
-      <h2 style="margin:0 0 0.4rem;font-size:1.05rem">Organization &amp; Print Branding</h2>
-      <p style="margin:0 0 0.75rem;font-size:0.84rem;color:var(--sm-text-muted)">
+      <h2 class="settings-title-spaced">Organization &amp; Print Branding</h2>
+      <p class="settings-sub">
         Shown in the footer of printed Pack Sheets, Event Patch Sheets, and Advancing Packets. Leave
         blank to display <strong>StageManifest</strong>.
       </p>
-      <form
-        style="display:flex;gap:0.5rem;align-items:flex-end;flex-wrap:wrap"
-        @submit=${props.onSubmit}
-      >
-        <div class="field" style="flex:1;min-width:200px">
+      <form class="branding-form" @submit=${props.onSubmit}>
+        <div class="field sm-flex-1-min">
           <label for="org-company-name">Company / Organization Name</label>
           <input
             id="org-company-name"
@@ -121,10 +118,8 @@ export function renderOrganizationBrandingCard(props: {
           ${props.saving ? 'Saving…' : 'Save'}
         </button>
       </form>
-      <div
-        style="margin-top:0.85rem;padding-top:0.75rem;border-top:1px solid var(--sm-border);display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap"
-      >
-        <span style="font-size:0.84rem;color:var(--sm-text-muted)">
+      <div class="branding-footer">
+        <span class="sm-muted-sm">
           Generate Standard Grid, Avery 5160, or Thermal Roll asset barcode sheets.
         </span>
         <button type="button" class="btn btn-sm" @click=${props.onOpenLabels}>
@@ -146,14 +141,14 @@ export function renderAutoTagFormatCard(props: {
   const preview = allocateNextAssetTag(props.existingTags, props.draft);
   return html`
     <section class="card">
-      <h2 style="margin:0 0 0.4rem;font-size:1.05rem">Asset Tag Auto-Allocation</h2>
-      <p style="margin:0 0 0.75rem;font-size:0.84rem;color:var(--sm-text-muted)">
+      <h2 class="settings-title-spaced">Asset Tag Auto-Allocation</h2>
+      <p class="settings-sub">
         Format used when creating units without an explicit asset tag (manual or MCP proposals). Use
         a prefix like <code class="mono">TMP-</code> to avoid colliding with pre-printed numeric
         sticker sheets.
       </p>
-      <form style="display:flex;flex-direction:column;gap:0.65rem" @submit=${props.onSubmit}>
-        <div style="display:grid;grid-template-columns:1fr 110px 90px;gap:0.5rem;align-items:end">
+      <form class="sm-stack-sm" @submit=${props.onSubmit}>
+        <div class="autotag-grid">
           <div class="field">
             <label for="autotag-prefix">Prefix</label>
             <input
@@ -201,10 +196,8 @@ export function renderAutoTagFormatCard(props: {
             />
           </div>
         </div>
-        <div
-          style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap"
-        >
-          <span style="font-size:0.82rem;color:var(--sm-text-muted)">
+        <div class="sm-row-between">
+          <span class="sm-muted-xs">
             Next auto-assigned tag: <strong class="mono">${preview}</strong>
           </span>
           <button type="submit" class="btn btn-primary btn-sm" ?disabled=${props.saving}>
@@ -229,8 +222,8 @@ export function renderChangePasswordCard(props: {
 }): TemplateResult {
   return html`
     <section class="card">
-      <h2 style="margin:0 0 0.75rem;font-size:1.05rem">Change Password</h2>
-      <form style="display:flex;flex-direction:column;gap:0.75rem" @submit=${props.onSubmit}>
+      <h2 class="settings-title-lg">Change Password</h2>
+      <form class="sm-stack" @submit=${props.onSubmit}>
         <div class="field">
           <label for="pw-cur">Current Password</label>
           <input
@@ -287,14 +280,14 @@ export function renderOfflineSyncCard(props: {
   readonly onManageEvents: () => void;
 }): TemplateResult {
   return html`
-    <section class="card" style="display:flex;flex-direction:column;gap:0.55rem">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem">
-        <h2 style="margin:0;font-size:1.05rem">Offline &amp; Sync</h2>
+    <section class="card settings-card-compact">
+      <div class="sm-row-between">
+        <h2 class="sm-card-title">Offline &amp; Sync</h2>
         <span class="badge ${props.offlineMode ? 'badge-warn' : 'badge-ok'}">
           ${props.offlineMode ? 'Offline (Read-Only)' : 'Online'}
         </span>
       </div>
-      <div style="font-size:0.86rem;color:var(--sm-text-muted)">
+      <div class="sm-muted-sm">
         Last synced: <strong class="tabular">${props.lastSyncedLabel || 'Not yet synced'}</strong> ·
         Pinned offline events: <strong class="tabular">${props.pinnedCount}</strong>
       </div>
@@ -314,9 +307,7 @@ export function renderApiTokenList(props: {
   readonly onRequestRevoke: (id: string) => void;
 }): TemplateResult {
   if (props.tokens.length === 0) {
-    return html`<p style="margin:0;font-size:0.86rem;color:var(--sm-text-muted)">
-      No API tokens minted yet.
-    </p>`;
+    return html`<p class="sm-m-0 sm-muted-sm">No API tokens minted yet.</p>`;
   }
   return html`
     <div>
@@ -326,18 +317,13 @@ export function renderApiTokenList(props: {
         );
         return html`
           <div class="tok-row">
-            <div style="min-width:0">
+            <div class="sm-min-w-0">
               <div>
                 <strong>${t.name}</strong>
-                <span
-                  class="mono"
-                  style="font-size:0.8rem;color:var(--sm-text-muted);margin-left:0.35rem"
-                >
-                  ${t.tokenPrefix}…
-                </span>
+                <span class="mono tok-prefix"> ${t.tokenPrefix}… </span>
                 ${isExpired ? html`<span class="badge badge-warn">Expired</span>` : ''}
               </div>
-              <div style="display:flex;gap:0.25rem;flex-wrap:wrap;margin-top:0.25rem">
+              <div class="tok-scopes">
                 ${t.scopes.map(
                   (sc) =>
                     html`<span class="badge ${sc === 'admin' ? 'badge-warn' : ''}"
@@ -345,7 +331,7 @@ export function renderApiTokenList(props: {
                     >`,
                 )}
               </div>
-              <div style="font-size:0.76rem;color:var(--sm-text-muted);margin-top:0.2rem">
+              <div class="tok-meta">
                 Expires: ${props.formatDate(t.expiresAt)} · Last used:
                 ${props.formatDate(t.lastUsedAt)}
               </div>

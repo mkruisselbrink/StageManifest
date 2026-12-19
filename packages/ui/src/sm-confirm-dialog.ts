@@ -37,7 +37,7 @@ export class SmConfirmDialog extends LitElement {
   protected override render() {
     return html`
       <sm-modal heading=${this.heading} ?open=${this.open} @sm-close=${() => this.close(false)}>
-        <p style="margin:0;line-height:1.5">${this.message}</p>
+        <p class="sm-m-0">${this.message}</p>
         <div slot="footer">
           <button type="button" class="btn" autofocus @click=${() => this.close(false)}>
             Cancel

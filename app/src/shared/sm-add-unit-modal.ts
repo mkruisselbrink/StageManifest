@@ -11,13 +11,14 @@
 import { formatCents, type MountKind } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import {
   getDefaultHomeLocationId,
   rememberLastLocationId,
   resolveInheritedLocationId,
 } from '../lib/location-tree.js';
 import { emitToast } from '../lib/toast.js';
+import { addUnitModalStyles } from './sm-add-unit-modal.css.js';
 import '@stagemanifest/ui/define/sm-model-picker';
 import '@stagemanifest/ui/define/sm-unit-picker';
 import '@stagemanifest/ui/define/sm-location-picker';
@@ -25,34 +26,9 @@ import '@stagemanifest/ui/define/sm-supplier-picker';
 import '@stagemanifest/ui/define/sm-money-input';
 import '@stagemanifest/ui/define/sm-modal';
 
-const addUnitCss = css`
-  .form-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-    gap: 0.75rem;
-  }
-  details.opt-section {
-    margin-top: 0.85rem;
-    padding: 0.65rem 0.8rem;
-    border: 1px solid var(--sm-border);
-    border-radius: var(--sm-radius-sm);
-    background: var(--sm-surface-raised);
-  }
-  details.opt-section summary {
-    cursor: pointer;
-    font-weight: 600;
-    font-size: 0.88rem;
-  }
-  .hint {
-    font-size: 0.76rem;
-    color: var(--sm-text-muted);
-    margin-top: 0.2rem;
-  }
-`;
-
 /** Modal dialog for creating one or more `AssetUnit` records (`<sm-add-unit-modal>`). */
 export class SmAddUnitModal extends LitElement {
-  public static override styles = [baseControlStyles, addUnitCss];
+  public static override styles = [baseControlStyles, addUnitModalStyles];
 
   public static override properties = {
     store: { attribute: false },
@@ -136,7 +112,6 @@ export class SmAddUnitModal extends LitElement {
   private async handleCreateLocation(name: string): Promise<void> {
     try {
       const res = await this.store.taxonomy.createLocation({ name });
-      await this.store.refresh('units', 'locations', 'suppliers');
       this.draftLocationId = res.location.id;
       emitToast(this, `Created location "${res.location.name}"`, 'success');
     } catch (err) {
@@ -147,7 +122,6 @@ export class SmAddUnitModal extends LitElement {
   private async handleCreateSupplier(name: string): Promise<void> {
     try {
       const res = await this.store.taxonomy.createSupplier({ name });
-      await this.store.refresh('units', 'locations', 'suppliers');
       this.draftSupplierId = res.supplier.id;
       emitToast(this, `Created supplier "${res.supplier.name}"`, 'success');
     } catch (err) {
@@ -191,7 +165,6 @@ export class SmAddUnitModal extends LitElement {
         rememberLastLocationId(this.draftLocationId);
       }
       this.close();
-      await this.store.refresh('units', 'locations', 'suppliers');
       this.dispatchEvent(new CustomEvent('sm-unit-created', { bubbles: true, composed: true }));
       emitToast(
         this,
@@ -202,7 +175,6 @@ export class SmAddUnitModal extends LitElement {
       );
     } catch (err) {
       if (createdTags.length > 0) {
-        await this.store.refresh('units', 'locations', 'suppliers');
         this.dispatchEvent(new CustomEvent('sm-unit-created', { bubbles: true, composed: true }));
       }
       emitToast(
@@ -237,7 +209,7 @@ export class SmAddUnitModal extends LitElement {
         <form id="add-unit-form" @submit=${this.handleCreateUnit}>
           ${
             serializedModels.length === 0
-              ? html`<p style="margin:0 0 0.75rem;color:var(--sm-warning);font-size:0.86rem">
+              ? html`<p class="empty-models-warn">
                   No serialized equipment models exist yet. Create a serialized model in Catalog
                   first.
                 </p>`
@@ -308,7 +280,7 @@ export class SmAddUnitModal extends LitElement {
                     </div>
                   `
                 : html`
-                    <div class="field" style="grid-column:1 / -1">
+                    <div class="field grid-full">
                       <label for="u-batch-serials"
                         >Serial Numbers (optional, one per line for up to ${this.draftQuantity}
                         units)</label
@@ -385,7 +357,7 @@ export class SmAddUnitModal extends LitElement {
 
           <details class="opt-section">
             <summary>Purchase Details (Optional)</summary>
-            <div class="form-grid" style="margin-top:0.65rem">
+            <div class="form-grid opt-grid">
               <sm-supplier-picker
                 label="Supplier"
                 creatable

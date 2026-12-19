@@ -235,4 +235,49 @@ export const patchSheetStyles = css`
     font-size: 0.74rem;
     color: #333;
   }
+  .in-col-source {
+    width: 16.5%;
+  }
+  .notes-present .in-col-source {
+    width: 15.5%;
+  }
+  .in-col-mic {
+    width: 18.5%;
+  }
+  .notes-present .in-col-mic {
+    width: 16.5%;
+  }
+  .in-col-stand {
+    width: 18.5%;
+  }
+  .notes-present .in-col-stand {
+    width: 17.5%;
+  }
+  .in-col-chain {
+    width: 23%;
+  }
+  .notes-present .in-col-chain {
+    width: 21%;
+  }
+  .out-col-bus {
+    width: 15%;
+  }
+  .notes-present .out-col-bus {
+    width: 14%;
+  }
+  .out-col-console {
+    width: 13%;
+  }
+  .out-col-chain {
+    width: 26%;
+  }
+  .notes-present .out-col-chain {
+    width: 23%;
+  }
+  .out-col-dest {
+    width: 23%;
+  }
+  .notes-present .out-col-dest {
+    width: 21%;
+  }
 `;

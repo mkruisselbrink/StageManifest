@@ -386,7 +386,7 @@ export class SmPortListEditor extends LitElement {
                 <strong class="tabular">×${p.count}</strong>
                 ${displayLabel ? html`<strong>${displayLabel}</strong><span>·</span>` : ''}
                 <span>${connLabel}</span>
-                <span style="color:var(--sm-text-muted)">· ${sigLabels}</span>
+                <span class="sm-muted">· ${sigLabels}</span>
               </span>
               ${
                 this.editing

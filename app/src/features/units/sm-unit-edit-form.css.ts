@@ -17,4 +17,31 @@ export const unitEditFormStyles = css`
     color: var(--sm-text-muted);
     margin-top: 0.2rem;
   }
+  .edit-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.8rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid var(--sm-border);
+  }
+  .spec-overrides {
+    margin-top: 0.9rem;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--sm-border);
+  }
+  .spec-overrides-title {
+    font-size: 0.86rem;
+    font-weight: 700;
+    margin-bottom: 0.55rem;
+  }
+  .notes-field {
+    margin-top: 0.8rem;
+  }
+  .form-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 0.85rem;
+  }
 `;

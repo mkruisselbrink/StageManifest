@@ -28,6 +28,7 @@ import type {
   AppStateSnapshot,
   EventDetailResponse,
   OfflineEventBundle,
+  UpdateInputPatchInput,
 } from '@stagemanifest/state';
 import { html, type TemplateResult } from 'lit';
 import '@stagemanifest/ui/define/sm-model-picker';
@@ -230,7 +231,7 @@ export function buildInputDeviceRouteBody(
   patch: EventInputPatch,
   deviceId: string,
   chVal: string,
-): Record<string, unknown> {
+): UpdateInputPatchInput {
   const dev = devices.find((d) => d.id === deviceId) ?? null;
   const chNum = chVal.trim() ? Math.max(1, Math.trunc(Number(chVal))) : null;
   if (!dev) {
@@ -256,16 +257,15 @@ export function buildInputDeviceRouteBody(
 export function buildInputModelUpdateBody(
   modelsById: ReadonlyMap<string, ItemModel>,
   modelId: string | null,
-): Record<string, unknown> {
+): UpdateInputPatchInput {
   const mod = modelId ? modelsById.get(modelId) : undefined;
-  const body: Record<string, unknown> = { gearModelId: modelId };
   const needs48 =
     mod?.specs.phantomPowerRequired === true ||
     mod?.ports.items.some((pt) => pt.phantomPowerRequired === true);
   if (needs48 || mod?.specs.phantomPowerRequired === false) {
-    body.phantom48v = needs48;
+    return { gearModelId: modelId, phantom48v: needs48 };
   }
-  return body;
+  return { gearModelId: modelId };
 }
 
 /** Renders the zero-friction empty start panel for an event with no acts yet. */
@@ -277,11 +277,11 @@ export function renderPatchEmptyState(
     readonly onEnableBase: () => void;
   },
 ): TemplateResult {
-  return html`<section class="card" style="text-align:center;padding:1.75rem 1rem">
-    <h2 style="margin:0 0 0.4rem">
+  return html`<section class="card patch-empty-card">
+    <h2 class="patch-empty-title">
       ${canEditPatch ? 'Start Your Event Patch List' : 'No Patch List Configured'}
     </h2>
-    <p style="margin:0 0 1rem;color:var(--sm-text-muted);font-size:0.9rem">
+    <p class="patch-empty-sub">
       ${
         canEditPatch
           ? 'Map stage inputs, stereo pairs, shared stands, multi-hop subsnakes/stageboxes, and output mixes. Single-act gigs start right away, or enable a Festival House Base for multi-act bills.'
@@ -290,7 +290,7 @@ export function renderPatchEmptyState(
     </p>
     ${
       canEditPatch
-        ? html`<div style="display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap">
+        ? html`<div class="patch-empty-actions">
             <button
               type="button"
               class="btn btn-primary btn-sm"
@@ -308,4 +308,49 @@ export function renderPatchEmptyState(
         : ''
     }
   </section>`;
+}
+
+/** Groups patch validation issues by `patchId` for a specific act & kind (`input` or `output`). */
+export function groupPatchIssuesById(
+  issues: readonly PatchValidationIssue[],
+  patchKind: 'input' | 'output',
+  actId: string,
+): Map<string, PatchValidationIssue[]> {
+  const byId = new Map<string, PatchValidationIssue[]>();
+  for (const iss of issues) {
+    if (iss.patchKind !== patchKind || !iss.patchId) continue;
+    if (iss.actId && iss.actId !== actId) continue;
+    const list = byId.get(iss.patchId) ?? [];
+    list.push(iss);
+    byId.set(iss.patchId, list);
+  }
+  return byId;
+}
+
+/** Renders the Input Patch section header and add-channel action buttons. */
+export function renderInputPatchHeader(p: {
+  readonly activeCount: number;
+  readonly canEdit: boolean;
+  readonly onAddChannel: () => void;
+  readonly onAddStereoPair: () => void;
+  readonly onAddBlank: () => void;
+}): TemplateResult {
+  return html`
+    <div class="section-head">
+      <h2>Input Patch (${p.activeCount} active)</h2>
+      ${
+        p.canEdit
+          ? html`<div class="act-actions">
+              <button type="button" class="btn btn-primary btn-sm" @click=${p.onAddChannel}>
+                + Add Channel
+              </button>
+              <button type="button" class="btn btn-sm" @click=${p.onAddStereoPair}>
+                + Add Stereo Pair
+              </button>
+              <button type="button" class="btn btn-sm" @click=${p.onAddBlank}>+ 4 Blank</button>
+            </div>`
+          : ''
+      }
+    </div>
+  `;
 }

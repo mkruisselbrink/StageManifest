@@ -8,9 +8,8 @@
 
 import type { LitElement } from 'lit';
 import {
-  LAZY_LOAD_FALLBACK_MESSAGE,
   loadOnce,
-  prefetchOnHover,
+  resolveLazyFallbackMessage,
   type LazyLoadRetryOptions,
 } from 'stagebus/ui/lazy-load';
 import { flushEventPrintSheets } from '../../../lib/print.js';
@@ -68,32 +67,12 @@ export async function printEventTarget(
   try {
     await ensureEventPrintTargetLoaded(target, retryOptions);
   } catch {
-    emitToast(host, LAZY_LOAD_FALLBACK_MESSAGE, 'error');
+    emitToast(host, resolveLazyFallbackMessage(), 'error');
     return false;
   }
   await flushEventPrintSheets(host);
   window.print();
   return true;
-}
-
-/** Loads the custom element module for an event workspace tab (and prefetches its print sheet). */
-export async function ensureEventTabLoaded(
-  tab: EventWorkspaceTab,
-  retryOptions?: LazyLoadRetryOptions,
-): Promise<void> {
-  const key = getEventTabLazyKey(tab);
-  const printKey = getEventPrintLazyKey(getEventPrintTargetForTab(tab));
-  if (key) {
-    await loadOnce(key, () => EVENT_LAZY_LOADERS[key](), retryOptions);
-  }
-  prefetchOnHover(printKey, () => EVENT_LAZY_LOADERS[printKey](), retryOptions);
-}
-
-/** Loads the custom element module for `<sm-advancing-packet-modal>`. */
-export async function ensureAdvancingModalLoaded(
-  retryOptions?: LazyLoadRetryOptions,
-): Promise<void> {
-  await loadOnce('modal:advancing', () => EVENT_LAZY_LOADERS['modal:advancing'](), retryOptions);
 }
 
 /** Loads the custom element module(s) required for the requested event print target. */

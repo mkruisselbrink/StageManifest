@@ -149,7 +149,7 @@ export function renderGearContainerChildren(opts: GearChildrenRenderOpts): Templ
           const hasBlocking = blockingUnitIds.has(cu.id);
           return html`
             <div class="child-row">
-              <span style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap">
+              <span class="sm-row-sm sm-row-wrap">
                 <button
                   type="button"
                   class="link-btn mono"
@@ -173,8 +173,7 @@ export function renderGearContainerChildren(opts: GearChildrenRenderOpts): Templ
                 isAdmin && !viaParent
                   ? html`<button
                       type="button"
-                      class="btn btn-sm"
-                      style="padding:0.12rem 0.45rem;font-size:0.76rem"
+                      class="btn btn-sm child-btn-xs"
                       @click=${() => opts.onToggleUnitExclusion(cu.id, cu.assetTag, ov?.id)}
                     >
                       ${ov ? 'Restore' : 'Exclude'}
@@ -194,7 +193,7 @@ export function renderGearContainerChildren(opts: GearChildrenRenderOpts): Templ
           const label = bm?.name ?? cb.modelId;
           return html`
             <div class="child-row">
-              <span style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap">
+              <span class="sm-row-sm sm-row-wrap">
                 <span>${label}</span>
                 <span class="badge tabular">×${cb.quantity} bulk</span>
                 ${ov ? html`<span class="badge badge-warn">Excluded</span>` : ''}
@@ -204,8 +203,7 @@ export function renderGearContainerChildren(opts: GearChildrenRenderOpts): Templ
                 isAdmin && !viaParent
                   ? html`<button
                       type="button"
-                      class="btn btn-sm"
-                      style="padding:0.12rem 0.45rem;font-size:0.76rem"
+                      class="btn btn-sm child-btn-xs"
                       @click=${() => opts.onToggleBulkExclusion(cb.id, label, ov?.id)}
                     >
                       ${ov ? 'Restore' : 'Exclude'}
@@ -272,7 +270,7 @@ export function renderGearPinBar(opts: GearPinBarOpts): TemplateResult | string 
         isAdmin && lineAssignments.length < item.quantity && pinCandidates.length > 0
           ? isPinning
             ? html`
-                <div style="min-width:220px;flex:0 1 260px">
+                <div class="pin-picker-wrap">
                   <sm-unit-picker
                     .units=${pinCandidates}
                     .models=${models}
@@ -284,12 +282,7 @@ export function renderGearPinBar(opts: GearPinBarOpts): TemplateResult | string 
                 </div>
                 <button type="button" class="btn btn-sm" @click=${opts.onCancelPin}>Cancel</button>
               `
-            : html`<button
-                type="button"
-                class="link-btn"
-                style="font-size:0.78rem"
-                @click=${opts.onStartPin}
-              >
+            : html`<button type="button" class="link-btn pin-start-btn" @click=${opts.onStartPin}>
                 + Pin unit
               </button>`
           : ''

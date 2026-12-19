@@ -107,13 +107,13 @@ export function renderCanvasBanners(p: {
 export function renderCanvasLegend(): TemplateResult {
   return html`
     <div class="canvas-bar" aria-label="Canvas legend">
-      <span style="display:inline-flex;align-items:center;gap:0.75rem;flex-wrap:wrap">
-        <span style="color:light-dark(#2563eb, #60a5fa);font-weight:600">━━ Signal</span>
-        <span style="color:light-dark(#ea580c, #fb923c);font-weight:600">┄┄ AC Power</span>
-        <span style="color:light-dark(#d97706, #fbbf24);font-weight:600">● Warning</span>
-        <span style="color:light-dark(#dc2626, #f87171);font-weight:600">● Error / Short</span>
+      <span class="sp-legend-items">
+        <span class="sp-legend-signal">━━ Signal</span>
+        <span class="sp-legend-power">┄┄ AC Power</span>
+        <span class="sp-legend-warn">● Warning</span>
+        <span class="sp-legend-error">● Error / Short</span>
       </span>
-      <span style="color:var(--sm-text-muted);font-size:0.78rem">
+      <span class="sp-legend-hint">
         Click node/drop to inspect or route · Double-click cable to add bend · Esc to deselect
       </span>
     </div>

@@ -8,7 +8,7 @@
 
 import { DEFAULT_AUTO_TAG_FORMAT } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore, EventDetailResponse } from '@stagemanifest/state';
-import { LAZY_LOAD_FALLBACK_MESSAGE, resetLazyLoadCacheForTests } from 'stagebus/ui/lazy-load';
+import { clearLazyLoadEntry, LAZY_LOAD_FALLBACK_MESSAGE } from 'stagebus/ui/lazy-load';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EVENT_LAZY_LOADERS, printEventTarget } from './event-lazy.js';
 import './sm-event-detail-view.js';
@@ -82,7 +82,17 @@ describe('event-lazy and <sm-event-detail-view> failure handling', () => {
   let origMatchMedia: unknown;
 
   beforeEach(() => {
-    resetLazyLoadCacheForTests();
+    for (const key of [
+      'tab:patch',
+      'tab:stage-plot',
+      'tab:pack',
+      'modal:advancing',
+      'print:pack',
+      'print:patch',
+      'print:advancing',
+    ]) {
+      clearLazyLoadEntry(key);
+    }
     origMatchMedia = window.matchMedia;
     (window as unknown as { matchMedia: unknown }).matchMedia = vi.fn().mockReturnValue({
       matches: false,
@@ -247,5 +257,55 @@ describe('event-lazy and <sm-event-detail-view> failure handling', () => {
       },
       { timeout: 3000 },
     );
+  });
+
+  it('reloads event detail on sm-saved without calling redundant store.refresh("events")', async () => {
+    const refreshSpy = vi.fn().mockResolvedValue(undefined);
+    const getEvent = vi.fn().mockResolvedValue(makeDetail());
+    const snapshot = createSnapshot();
+    const store = {
+      getSnapshot: () => snapshot,
+      subscribe: () => () => {},
+      refresh: refreshSpy,
+      events: {
+        getEvent,
+        getEventReadiness: vi.fn().mockResolvedValue({
+          readiness: {
+            eventId: 'ev-1',
+            status: 'ready',
+            items: [],
+            totalRequired: 0,
+            totalAssigned: 0,
+            totalShortage: 0,
+          },
+          patchSummary: null,
+        }),
+        getEventConflicts: vi.fn().mockResolvedValue({ conflicts: [] }),
+        getEventStagePlots: vi.fn().mockResolvedValue({ acts: [], plots: [] }),
+      },
+      offline: { loadEventBundle: vi.fn().mockResolvedValue(null) },
+    } as unknown as AppStateStore;
+
+    const el = document.createElement('sm-event-detail-view') as SmEventDetailView;
+    el.store = store;
+    el.state = createSnapshot();
+    el.eventId = 'ev-1';
+    el.initialTab = 'plan';
+    document.body.append(el);
+
+    await vi.waitFor(() => {
+      expect(getEvent).toHaveBeenCalledTimes(1);
+    });
+
+    const editModal = el.renderRoot.querySelector('sm-event-edit-modal');
+    expect(editModal).toBeTruthy();
+    editModal!.dispatchEvent(
+      new CustomEvent('sm-event-updated', { bubbles: true, composed: true }),
+    );
+
+    await vi.waitFor(() => {
+      expect(getEvent).toHaveBeenCalledTimes(2);
+    });
+    expect(refreshSpy).not.toHaveBeenCalled();
   });
 });

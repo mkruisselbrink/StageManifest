@@ -149,18 +149,15 @@ export class SmModelSpecsTab extends LitElement {
             : '';
 
     return html`
-      <div style="display:flex;flex-direction:column;gap:1rem">
+      <div class="sm-stack-lg">
         ${
           isEditing
             ? html`
-                <div
-                  class="card"
-                  style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;padding:0.65rem 0.9rem;position:sticky;top:0.5rem;z-index:5;background:var(--sm-surface)"
-                >
-                  <span style="font-size:0.88rem;font-weight:600">
+                <div class="card sticky-save-bar">
+                  <span class="sm-text-sm sm-fw-600">
                     ${isCable ? 'Editing Cable & Interconnect' : 'Editing AV Specs, Ports & Readiness'}
                   </span>
-                  <div style="display:flex;gap:0.45rem">
+                  <div class="sm-row-sm">
                     <button
                       type="button"
                       class="btn btn-sm"
@@ -183,7 +180,8 @@ export class SmModelSpecsTab extends LitElement {
                 </div>
               `
             : this.canEdit
-              ? html`<div style="display:flex;justify-content:flex-end">
+              ? html`<div class="sm-row sm-row-between">
+                  <span></span>
                   <button
                     type="button"
                     class="btn btn-primary btn-sm"
@@ -201,10 +199,8 @@ export class SmModelSpecsTab extends LitElement {
           isCable || this.draftInterconnect
             ? html`
                 <section class="card">
-                  <div
-                    style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.65rem"
-                  >
-                    <h2 style="margin:0;font-size:1.05rem">Interconnect (Cable / Snake / Box)</h2>
+                  <div class="section-head">
+                    <h2 class="sm-card-title">Interconnect (Cable / Snake / Box)</h2>
                   </div>
                   <sm-interconnect-editor
                     ?readonly=${!isEditing}
@@ -248,10 +244,8 @@ export class SmModelSpecsTab extends LitElement {
         ${
           !isCable
             ? html` <section class="card">
-                <div
-                  style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem"
-                >
-                  <h2 style="margin:0;font-size:1.05rem">
+                <div class="section-head">
+                  <h2 class="sm-card-title">
                     Structured AV Specs
                     ${schema ? html`<span class="badge">${schema.label}</span>` : ''}
                   </h2>
@@ -259,7 +253,7 @@ export class SmModelSpecsTab extends LitElement {
 
                 ${
                   !schema
-                    ? html`<p style="margin:0;color:var(--sm-text-muted);font-size:0.88rem">
+                    ? html`<p class="sm-m-0 sm-muted-sm">
                         This category does not have a specialized AV spec schema. Assign a schema
                         key in Taxonomy to enable typed fields.
                       </p>`
@@ -272,7 +266,7 @@ export class SmModelSpecsTab extends LitElement {
                               return html`
                                 <div>
                                   <div class="kv-label">${f.label}</div>
-                                  <div style="font-size:0.9rem;font-weight:500">${formatted}</div>
+                                  <div class="kv-val-sm">${formatted}</div>
                                 </div>
                               `;
                             })}

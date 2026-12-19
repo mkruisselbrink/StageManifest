@@ -12,6 +12,7 @@ import { ApiError, type AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { emitToast } from '../../lib/toast.js';
+import { settingsStyles } from './sm-settings-view.css.js';
 import '@stagemanifest/ui/define/sm-confirm-dialog';
 
 function formatKind(k: ShareLinkRecord['targetKind']): string {
@@ -72,7 +73,7 @@ function summarizeLinkMeta(link: ShareLinkRecord): string {
 
 /** Settings card for auditing, copying, and revoking shareable read-only links. */
 export class SmSettingsShareLinks extends LitElement {
-  public static override styles = [baseControlStyles];
+  public static override styles = [baseControlStyles, settingsStyles];
 
   public static override properties = {
     store: { attribute: false },
@@ -165,13 +166,11 @@ export class SmSettingsShareLinks extends LitElement {
 
   protected override render() {
     return html`
-      <section class="card" style="display:grid;gap:0.75rem">
-        <div
-          style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;flex-wrap:wrap"
-        >
+      <section class="card share-links-card">
+        <div class="sm-row-between sm-row-start">
           <div>
-            <h2 style="margin:0;font-size:1.05rem">Shareable Read-Only Links</h2>
-            <p style="margin:0.25rem 0 0;font-size:0.84rem;color:var(--sm-text-muted)">
+            <h2 class="sm-card-title">Shareable Read-Only Links</h2>
+            <p class="share-links-sub">
               Live, unauthenticated read-only links created from Events, Catalog, or Assets.
               Responses bypass proxy caching and exclude preview bots from human view counts.
             </p>
@@ -188,11 +187,9 @@ export class SmSettingsShareLinks extends LitElement {
 
         ${
           this.loading
-            ? html`<div style="font-size:0.86rem;color:var(--sm-text-muted)">
-                Loading share links…
-              </div>`
+            ? html`<div class="sm-muted-sm">Loading share links…</div>`
             : this.links.length === 0
-              ? html`<div style="font-size:0.86rem;color:var(--sm-text-muted)">
+              ? html`<div class="sm-muted-sm">
                   No share links created yet. Click <strong>Share Link</strong> in any Event,
                   Catalog, or Assets view to generate one.
                 </div>`
@@ -209,7 +206,7 @@ export class SmSettingsShareLinks extends LitElement {
                           <th>Label</th>
                           <th>Type</th>
                           <th>Status</th>
-                          <th style="text-align:center">Views</th>
+                          <th class="sm-text-center">Views</th>
                           <th>Last Opened</th>
                           <th>Actions</th>
                         </tr>
@@ -231,9 +228,7 @@ export class SmSettingsShareLinks extends LitElement {
                             <tr>
                               <td>
                                 <strong>${link.label}</strong>
-                                <div style="font-size:0.76rem;color:var(--sm-text-muted)">
-                                  ${summarizeLinkMeta(link)}
-                                </div>
+                                <div class="sm-muted-xs">${summarizeLinkMeta(link)}</div>
                               </td>
                               <td><span class="badge">${formatKind(link.targetKind)}</span></td>
                               <td>
@@ -241,8 +236,8 @@ export class SmSettingsShareLinks extends LitElement {
                                   ${link.status[0]!.toUpperCase() + link.status.slice(1)}
                                 </span>
                               </td>
-                              <td class="tabular" style="text-align:center">${link.accessCount}</td>
-                              <td style="font-size:0.82rem;color:var(--sm-text-muted)">
+                              <td class="tabular sm-text-center">${link.accessCount}</td>
+                              <td class="sm-muted-sm">
                                 ${
                                   link.lastAccessedAt
                                     ? new Date(link.lastAccessedAt).toLocaleString()
@@ -250,7 +245,7 @@ export class SmSettingsShareLinks extends LitElement {
                                 }
                               </td>
                               <td>
-                                <div style="display:flex;gap:0.35rem;flex-wrap:wrap">
+                                <div class="sm-row-sm sm-row-wrap">
                                   ${
                                     link.status === 'active'
                                       ? html`<button
@@ -294,46 +289,31 @@ export class SmSettingsShareLinks extends LitElement {
                               expanded
                                 ? html`
                                     <tr>
-                                      <td
-                                        colspan="6"
-                                        style="background:var(--sm-surface-raised);padding:0.65rem 0.65rem 0.65rem 0.9rem;border-left:3px solid var(--sm-accent)"
-                                      >
+                                      <td colspan="6" class="share-logs-cell">
                                         ${
                                           loadingLogs
-                                            ? html`<span
-                                                style="font-size:0.82rem;color:var(--sm-text-muted)"
-                                              >
+                                            ? html`<span class="sm-muted-sm">
                                                 Loading access log…
                                               </span>`
                                             : logs.length === 0
-                                              ? html`<span
-                                                  style="font-size:0.82rem;color:var(--sm-text-muted)"
-                                                >
+                                              ? html`<span class="sm-muted-sm">
                                                   No access log entries recorded yet.
                                                 </span>`
-                                              : html`<div
-                                                  style="display:grid;gap:0.35rem;font-size:0.8rem"
-                                                >
+                                              : html`<div class="share-logs-list">
                                                   ${visibleLogs.map(
                                                     (log) => html`
-                                                      <div
-                                                        style="display:flex;gap:0.5rem;align-items:center;min-width:0"
-                                                      >
-                                                        <span
-                                                          class="tabular"
-                                                          style="color:var(--sm-text-muted);flex-shrink:0"
-                                                        >
+                                                      <div class="share-log-row">
+                                                        <span class="tabular sm-muted sm-shrink-0">
                                                           ${new Date(
                                                             log.accessedAt,
                                                           ).toLocaleString()}
                                                         </span>
                                                         <span
-                                                          class="badge ${log.isBot ? 'badge-warn' : ''}"
-                                                          style="flex-shrink:0;min-width:3.6rem;text-align:center"
+                                                          class="badge share-log-badge ${log.isBot ? 'badge-warn' : ''}"
                                                         >
                                                           ${log.isBot ? 'Bot' : 'Human'}
                                                         </span>
-                                                        <strong style="flex-shrink:0">
+                                                        <strong class="sm-shrink-0">
                                                           ${summarizeUserAgent(
                                                             log.userAgent,
                                                             log.isBot,
@@ -341,7 +321,7 @@ export class SmSettingsShareLinks extends LitElement {
                                                         </strong>
                                                         <span
                                                           title=${log.userAgent}
-                                                          style="color:var(--sm-text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0"
+                                                          class="share-log-ua"
                                                         >
                                                           ${log.userAgent || ''}
                                                         </span>

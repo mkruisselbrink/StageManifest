@@ -7,46 +7,10 @@
  */
 
 import { formatAttachmentKind, type Attachment, type AttachmentKind } from '@stagemanifest/core';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { baseControlStyles } from './base-styles.css.js';
-
-const managerCss = css`
-  .upload-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-    margin-bottom: 0.85rem;
-  }
-  .att-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-  }
-  .att-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.55rem 0.75rem;
-    border: 1px solid var(--sm-border);
-    border-radius: var(--sm-radius-sm);
-    background: var(--sm-surface-raised);
-  }
-  .att-meta {
-    display: flex;
-    align-items: center;
-    gap: 0.65rem;
-    min-width: 0;
-  }
-  .att-name {
-    font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-`;
+import { attachmentManagerStyles } from './sm-attachment-manager.css.js';
 
 function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
@@ -92,7 +56,7 @@ function compatibleReclassifyKinds(
 
 /** Attachment uploader and viewer emitting `sm-upload` and `sm-delete`. */
 export class SmAttachmentManager extends LitElement {
-  public static override styles = [baseControlStyles, managerCss];
+  public static override styles = [baseControlStyles, attachmentManagerStyles];
 
   public static override properties = {
     attachments: { attribute: false },
@@ -199,8 +163,7 @@ export class SmAttachmentManager extends LitElement {
                 ${
                   this.allowedKinds.length > 1
                     ? html`<select
-                        class="select"
-                        style="width:auto"
+                        class="select sm-w-auto"
                         aria-label="Attachment kind"
                         .value=${this.selectedKind}
                         @change=${(e: Event) => {
@@ -256,19 +219,18 @@ export class SmAttachmentManager extends LitElement {
                         ></sm-thumbnail>`
                       : html`<span class="badge mono">${fileFormatMonogram(a)}</span>`
                   }
-                  <div style="min-width:0">
+                  <div class="sm-min-w-0">
                     <div class="att-name">${a.filename}</div>
-                    <div class="tabular" style="font-size:0.78rem;color:var(--sm-text-muted)">
+                    <div class="tabular sm-muted-xs">
                       ${showReclassify ? formatBytes(a.byteSize) : `${formatAttachmentKind(a.kind)} · ${formatBytes(a.byteSize)}`}
                     </div>
                   </div>
                 </div>
-                <div style="display:flex;gap:0.4rem;flex-shrink:0;align-items:center">
+                <div class="sm-row-sm sm-shrink-0">
                   ${
                     showReclassify
                       ? html`<select
-                          class="select select-sm"
-                          style="width:auto"
+                          class="select select-sm sm-w-auto"
                           aria-label="Reclassify ${a.filename}"
                           @change=${(e: Event) => {
                             const nextKind = (e.target as HTMLSelectElement)
@@ -320,9 +282,7 @@ export class SmAttachmentManager extends LitElement {
         )}
         ${
           this.attachments.length === 0
-            ? html`<div style="color:var(--sm-text-muted);font-size:0.88rem">
-                No attachments uploaded yet.
-              </div>`
+            ? html`<div class="sm-muted-sm">No attachments uploaded yet.</div>`
             : ''
         }
       </div>

@@ -18,24 +18,11 @@ import type {
   EventReadinessPatchSummary,
 } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import { formatDateTime } from '../../../lib/format/datetime.js';
 import { navigateTo } from '../../../routing/router.js';
 import { emitToast } from '../../../lib/toast.js';
-
-const panelCss = css`
-  .item-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 0.6rem;
-    padding: 0.55rem 0.65rem;
-    border-bottom: 1px solid var(--sm-border);
-  }
-  .item-row:last-child {
-    border-bottom: none;
-  }
-`;
+import { eventReadinessPanelStyles } from './sm-event-readiness-panel.css.js';
 
 function conflictBadgeLabel(
   kind: EventConflict['kind'],
@@ -60,7 +47,7 @@ function conflictBadgeLabel(
 
 /** Readiness (with provenance, house waivers, quick-add suggestions), conflicts & container overrides. */
 export class SmEventReadinessPanel extends LitElement {
-  public static override styles = [baseControlStyles, panelCss];
+  public static override styles = [baseControlStyles, eventReadinessPanelStyles];
 
   public static override properties = {
     store: { attribute: false },
@@ -105,12 +92,10 @@ export class SmEventReadinessPanel extends LitElement {
     const eventById = new Map(s.events.map((e) => [e.id, e]));
 
     return html`
-      <div style="display:flex;flex-direction:column;gap:1rem">
+      <div class="readiness-stack">
         <section class="card">
-          <div
-            style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.6rem"
-          >
-            <h2 style="margin:0;font-size:1.05rem">Cable &amp; RF Readiness</h2>
+          <div class="readiness-head">
+            <h2 class="sm-card-title">Cable &amp; RF Readiness</h2>
             ${
               !s.offlineMode && this.readiness
                 ? html`<span class="badge ${this.readiness.isReady ? 'badge-ok' : 'badge-warn'}">
@@ -125,13 +110,10 @@ export class SmEventReadinessPanel extends LitElement {
             (this.patchSummary.supersededCableKinds.length > 0 ||
               this.patchSummary.errorCount > 0 ||
               this.patchSummary.warningCount > 0)
-              ? html`<div
-                  class="item-row"
-                  style="background:color-mix(in srgb, var(--sm-accent) 7%, var(--sm-surface));border-radius:6px;margin-bottom:0.5rem"
-                >
-                  <div style="min-width:0;flex:1">
+              ? html`<div class="item-row patch-verified-row">
+                  <div class="sm-min-w-0 sm-flex-1">
                     <strong>Length-Verified in Patch List</strong>
-                    <div style="font-size:0.8rem;color:var(--sm-text-muted);margin-top:0.15rem">
+                    <div class="patch-verified-note">
                       ${
                         this.patchSummary.supersededCableKinds.length > 0
                           ? html`${this.patchSummary.supersededCableKinds
@@ -147,7 +129,7 @@ export class SmEventReadinessPanel extends LitElement {
                       }
                     </div>
                   </div>
-                  <div style="display:flex;flex-direction:column;align-items:flex-end;gap:0.3rem">
+                  <div class="readiness-badge-col-tight">
                     <span
                       class="badge ${this.patchSummary.errorCount > 0 ? 'badge-danger' : this.patchSummary.warningCount > 0 ? 'badge-warn' : 'badge-ok'}"
                     >
@@ -175,7 +157,7 @@ export class SmEventReadinessPanel extends LitElement {
           }
           ${
             s.offlineMode
-              ? html`<div style="color:var(--sm-text-muted);font-size:0.88rem">
+              ? html`<div class="readiness-note-muted">
                   Offline — live cable &amp; RF readiness checks are unavailable until reconnected.
                 </div>`
               : this.readiness && this.readiness.items.length > 0
@@ -183,9 +165,9 @@ export class SmEventReadinessPanel extends LitElement {
                     const sources = this.requirementSources(ri.kind);
                     return html`
                       <div class="item-row">
-                        <div style="min-width:0;flex:1">
+                        <div class="sm-min-w-0 sm-flex-1">
                           <strong>${ri.label}</strong>
-                          <div class="tabular" style="font-size:0.8rem;color:var(--sm-text-muted)">
+                          <div class="tabular sm-muted-xs">
                             ${
                               ri.waived > 0
                                 ? html`${ri.netNeeded + ri.waived} needed · ${ri.waived} waived
@@ -195,7 +177,7 @@ export class SmEventReadinessPanel extends LitElement {
                           </div>
                           ${
                             sources.length > 0
-                              ? html`<div style="font-size:0.78rem;color:var(--sm-text-muted)">
+                              ? html`<div class="sm-muted-xs">
                                   Required by: ${sources.join(', ')}
                                 </div>`
                               : ''
@@ -203,10 +185,7 @@ export class SmEventReadinessPanel extends LitElement {
                           ${
                             this.isAdmin && ri.shortfall > 0 && ri.candidateModels.length > 0
                               ? html`
-                                  <div
-                                    class="no-print"
-                                    style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-top:0.35rem"
-                                  >
+                                  <div class="no-print readiness-suggest-row">
                                     ${ri.candidateModels.slice(0, 2).map(
                                       (sug) => html`
                                         <button
@@ -254,9 +233,7 @@ export class SmEventReadinessPanel extends LitElement {
                               : ''
                           }
                         </div>
-                        <div
-                          style="display:flex;flex-direction:column;align-items:flex-end;gap:0.35rem"
-                        >
+                        <div class="readiness-badge-col">
                           <span class="badge ${ri.shortfall === 0 ? 'badge-ok' : 'badge-danger'}">
                             ${ri.shortfall === 0 ? 'OK' : `Short ${ri.shortfall}`}
                           </span>
@@ -318,23 +295,23 @@ export class SmEventReadinessPanel extends LitElement {
                       </div>
                     `;
                   })
-                : html`<div style="color:var(--sm-text-muted);font-size:0.88rem">
+                : html`<div class="readiness-note-muted">
                     No cable or wireless requirements on this event yet.
                   </div>`
           }
         </section>
 
         <section class="card">
-          <h2 style="margin:0 0 0.6rem;font-size:1.05rem">
+          <h2 class="readiness-section-title">
             Availability &amp; Conflicts${s.offlineMode ? '' : ` (${this.conflicts.length})`}
           </h2>
           ${
             s.offlineMode
-              ? html`<div style="color:var(--sm-text-muted);font-size:0.88rem">
+              ? html`<div class="readiness-note-muted">
                   Offline — live scheduling conflict checks are unavailable until reconnected.
                 </div>`
               : this.conflicts.length === 0
-                ? html`<div style="color:var(--sm-success);font-size:0.88rem">
+                ? html`<div class="readiness-note-ok">
                     No scheduling conflicts or blocking unit issues.
                   </div>`
                 : this.conflicts.map((c) => {
@@ -354,7 +331,7 @@ export class SmEventReadinessPanel extends LitElement {
                           </div>
                           ${
                             otherEvents.length > 0
-                              ? html`<div style="font-size:0.8rem;margin-top:0.2rem">
+                              ? html`<div class="overlap-line">
                                   Overlaps with:
                                   ${otherEvents.map(
                                     (ev, idx) => html`

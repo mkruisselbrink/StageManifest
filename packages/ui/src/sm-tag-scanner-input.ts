@@ -7,67 +7,9 @@
  */
 
 import { parseScannedCode } from '@stagemanifest/core';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import { baseControlStyles } from './base-styles.css.js';
-
-const scannerCss = css`
-  .scan-form {
-    display: flex;
-    gap: 0.5rem;
-    align-items: center;
-  }
-  .scan-form input {
-    flex: 1 1 auto;
-    min-width: 0;
-    text-overflow: ellipsis;
-  }
-  .scan-form button {
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-  @media (max-width: 420px) {
-    .scan-form {
-      gap: 0.35rem;
-    }
-    .scan-form button {
-      padding-left: 0.55rem;
-      padding-right: 0.55rem;
-    }
-  }
-  dialog.camera-dialog {
-    padding: 0;
-    border: 1px solid var(--sm-border);
-    border-radius: 12px;
-    background: var(--sm-surface);
-    color: var(--sm-text);
-    max-width: min(440px, 94vw);
-    width: 100%;
-    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
-  }
-  dialog.camera-dialog::backdrop {
-    background: rgba(0, 0, 0, 0.55);
-  }
-  .cam-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0.65rem 0.85rem;
-    border-bottom: 1px solid var(--sm-border);
-  }
-  .cam-body {
-    padding: 0.75rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-  }
-  .cam-video {
-    width: 100%;
-    border-radius: 8px;
-    background: #000;
-    aspect-ratio: 4 / 3;
-    object-fit: cover;
-  }
-`;
+import { tagScannerInputStyles } from './sm-tag-scanner-input.css.js';
 
 interface NativeBarcodeDetector {
   detect(source: CanvasImageSource): Promise<Array<{ rawValue?: string }>>;
@@ -87,7 +29,7 @@ function getBarcodeDetectorCtor(): BarcodeDetectorCtor | null {
 
 /** Asset tag & barcode scanner input emitting `sm-scan` with `ParsedScannedCode`. */
 export class SmTagScannerInput extends LitElement {
-  public static override styles = [baseControlStyles, scannerCss];
+  public static override styles = [baseControlStyles, tagScannerInputStyles];
 
   public static override properties = {
     placeholder: { type: String },
@@ -275,11 +217,9 @@ export class SmTagScannerInput extends LitElement {
                 <div class="cam-body">
                   ${
                     this.cameraError
-                      ? html`<p style="margin:0;color:var(--sm-danger);font-size:0.86rem">
-                          ${this.cameraError}
-                        </p>`
+                      ? html`<p class="sm-m-0 sm-danger-text sm-text-sm">${this.cameraError}</p>`
                       : html`<video class="cam-video" autoplay playsinline muted></video>
-                          <p style="margin:0;color:var(--sm-text-muted);font-size:0.82rem">
+                          <p class="sm-m-0 sm-muted-xs">
                             Point the camera at a StageManifest QR or barcode label.
                           </p>`
                   }

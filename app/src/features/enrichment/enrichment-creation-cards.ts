@@ -119,11 +119,9 @@ export function renderModelCreationCard(p: {
 
   return html`
     <section class="card" data-testid="creation-model-card">
-      <div
-        style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.65rem"
-      >
-        <div style="flex:1 1 300px;min-width:0">
-          <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+      <div class="creation-card-head">
+        <div class="creation-head-main">
+          <div class="creation-title-row">
             <span class="badge badge-ok">New Model</span>
             <strong>${proposal.name}</strong>
             ${proposal.modelNumber ? html`<span class="badge mono">${proposal.modelNumber}</span>` : ''}
@@ -135,13 +133,11 @@ export function renderModelCreationCard(p: {
           </div>
           ${
             proposal.sourceSummary
-              ? html`<div style="font-size:0.82rem;color:var(--sm-text-muted);margin-top:0.2rem">
-                  Source: ${proposal.sourceSummary}
-                </div>`
+              ? html`<div class="creation-source-line">Source: ${proposal.sourceSummary}</div>`
               : ''
           }
         </div>
-        <div style="display:flex;gap:0.4rem;flex-wrap:wrap;flex-shrink:0;margin-left:auto">
+        <div class="creation-actions">
           ${
             linkedTotal > 0
               ? html`<button
@@ -176,22 +172,18 @@ export function renderModelCreationCard(p: {
       ${
         hasDuplicates
           ? html`
-              <div
-                style="padding:0.6rem 0.75rem;margin-bottom:0.75rem;border-radius:var(--sm-radius-sm);border:1px solid var(--sm-border);border-left:4px solid var(--sm-warning);background:var(--sm-surface-2, var(--sm-surface-raised))"
-              >
-                <div style="font-size:0.84rem;font-weight:600;margin-bottom:0.35rem">
+              <div class="creation-dup-callout">
+                <div class="creation-dup-title">
                   Possible existing catalog match${possibleExistingModels.length === 1 ? '' : 'es'}
                 </div>
-                <div style="display:flex;flex-direction:column;gap:0.35rem">
+                <div class="creation-dup-list">
                   ${possibleExistingModels.map(
                     (m, idx) => html`
-                      <div
-                        style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;font-size:0.84rem"
-                      >
+                      <div class="creation-dup-row">
                         <span>
                           <strong>${m.name}</strong>
                           ${m.modelNumber ? html` <span class="mono">(${m.modelNumber})</span>` : ''}
-                          <span style="color:var(--sm-text-muted)"> · ${m.reason}</span>
+                          <span class="sm-muted"> · ${m.reason}</span>
                         </span>
                         <button
                           type="button"
@@ -211,9 +203,7 @@ export function renderModelCreationCard(p: {
           : ''
       }
 
-      <div
-        style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:0.6rem;margin-bottom:0.65rem"
-      >
+      <div class="creation-model-grid">
         <div class="field">
           <label for="cm-name-${proposal.id}">Model Name</label>
           <input
@@ -262,9 +252,7 @@ export function renderModelCreationCard(p: {
         </div>
       </div>
 
-      <div
-        style="display:flex;gap:0.45rem;flex-wrap:wrap;font-size:0.82rem;color:var(--sm-text-muted)"
-      >
+      <div class="creation-meta-row">
         ${
           proposal.defaultReplacementCostCents !== null
             ? html`<span class="badge tabular">
@@ -334,11 +322,9 @@ export function renderUnitCreationCard(p: {
 
   return html`
     <section class="card ${p.nested ? 'linked-child-card' : ''}" data-testid="creation-unit-card">
-      <div
-        style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.65rem"
-      >
-        <div style="flex:1 1 300px;min-width:0">
-          <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+      <div class="creation-card-head">
+        <div class="creation-head-main">
+          <div class="creation-title-row">
             <span class="badge badge-ok">
               New Unit${p.draft.quantity > 1 ? ` ×${p.draft.quantity}` : ''}
             </span>
@@ -355,13 +341,11 @@ export function renderUnitCreationCard(p: {
           </div>
           ${
             proposal.sourceSummary
-              ? html`<div style="font-size:0.82rem;color:var(--sm-text-muted);margin-top:0.2rem">
-                  Source: ${proposal.sourceSummary}
-                </div>`
+              ? html`<div class="creation-source-line">Source: ${proposal.sourceSummary}</div>`
               : ''
           }
         </div>
-        <div style="display:flex;gap:0.4rem;flex-shrink:0;margin-left:auto">
+        <div class="creation-actions">
           <button
             type="button"
             class="btn btn-primary btn-sm"
@@ -426,9 +410,7 @@ export function renderUnitCreationCard(p: {
         ></sm-location-picker>
       </div>
 
-      <div
-        style="display:flex;gap:0.45rem;flex-wrap:wrap;font-size:0.82rem;color:var(--sm-text-muted)"
-      >
+      <div class="creation-meta-row">
         ${proposal.serial ? html`<span class="badge">Serial: <span class="mono">${proposal.serial}</span></span>` : ''}
         ${
           proposal.purchaseCostCents !== null

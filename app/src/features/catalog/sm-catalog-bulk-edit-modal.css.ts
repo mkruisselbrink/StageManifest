@@ -41,4 +41,9 @@ export const catalogBulkEditModalStyles = css`
     font-size: 0.8rem;
     color: var(--sm-text-muted);
   }
+  .modal-footer-end {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
 `;

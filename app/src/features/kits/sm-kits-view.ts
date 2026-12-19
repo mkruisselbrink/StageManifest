@@ -9,37 +9,18 @@
 import { formatWeight, type Kit } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import { navigateTo } from '../../routing/router.js';
 import { renderKitsConfirmDialogs } from './kits-confirm-dialogs.js';
+import { kitsViewStyles } from './sm-kits-view.css.js';
 import { emitToast } from '../../lib/toast.js';
 import '@stagemanifest/ui/define/sm-model-picker';
 import '@stagemanifest/ui/define/sm-unit-picker';
 import '@stagemanifest/ui/define/sm-modal';
 
-const kitsCss = css`
-  .kit-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr));
-    gap: 0.85rem;
-  }
-  .item-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.35rem 0;
-    border-bottom: 1px solid var(--sm-border);
-    font-size: 0.88rem;
-  }
-  .item-row:last-child {
-    border-bottom: none;
-  }
-`;
-
 /** Kits management view (`<sm-kits-view>`). */
 export class SmKitsView extends LitElement {
-  public static override styles = [baseControlStyles, kitsCss];
+  public static override styles = [baseControlStyles, kitsViewStyles];
 
   public static override properties = {
     store: { attribute: false },
@@ -109,7 +90,6 @@ export class SmKitsView extends LitElement {
         description: kit.description,
         items: this.mapKitItems(kit.id),
       });
-      await this.store.refresh('kits');
       emitToast(this, `Duplicated "${kit.name}"`, 'success');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Failed to duplicate kit', 'error');
@@ -151,13 +131,11 @@ export class SmKitsView extends LitElement {
       };
       if (this.editingKitId) {
         await this.store.units.updateKit(this.editingKitId, payload);
-        await this.store.refresh('kits');
         this.showModal = false;
         this.editingKitId = null;
         emitToast(this, `Updated kit "${payload.name}"`, 'success');
       } else {
         await this.store.units.createKit(payload);
-        await this.store.refresh('kits');
         this.showModal = false;
         this.editingKitId = null;
         emitToast(this, `Created kit "${payload.name}"`, 'success');
@@ -172,7 +150,6 @@ export class SmKitsView extends LitElement {
   private async handleDelete(id: string): Promise<void> {
     try {
       await this.store.units.deleteKit(id);
-      await this.store.refresh('kits');
       emitToast(this, 'Deleted kit', 'info');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Failed to delete kit', 'error');
@@ -185,10 +162,8 @@ export class SmKitsView extends LitElement {
     const unitById = new Map(s.units.map((u) => [u.id, u]));
 
     return html`
-      <div
-        style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:0.5rem"
-      >
-        <h1 style="margin:0;font-size:1.35rem">Reusable Gear Kits</h1>
+      <div class="sm-page-head">
+        <h1 class="sm-page-title">Reusable Gear Kits</h1>
         ${
           this.isAdmin
             ? html`<button
@@ -211,8 +186,8 @@ export class SmKitsView extends LitElement {
           );
           return html`
             <div class="card">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem">
-                <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;min-width:0">
+              <div class="sm-row-between">
+                <div class="sm-row-sm sm-row-wrap sm-min-w-0">
                   <strong>${kit.name}</strong>
                   ${
                     totalWeightGrams > 0
@@ -224,7 +199,7 @@ export class SmKitsView extends LitElement {
                 </div>
                 ${
                   this.isAdmin
-                    ? html`<div style="display:flex;gap:0.35rem;flex-shrink:0">
+                    ? html`<div class="sm-row-sm sm-shrink-0">
                         <button
                           type="button"
                           class="btn btn-sm"
@@ -250,20 +225,14 @@ export class SmKitsView extends LitElement {
                     : ''
                 }
               </div>
-              ${
-                kit.description
-                  ? html`<p style="margin:0.35rem 0 0;color:var(--sm-text-muted);font-size:0.85rem">
-                      ${kit.description}
-                    </p>`
-                  : ''
-              }
-              <div style="margin-top:0.75rem">
+              ${kit.description ? html`<p class="kit-desc">${kit.description}</p>` : ''}
+              <div class="sm-mt-md">
                 ${items.map((ki) => {
                   const pinnedUnit = ki.pinnedUnitId ? unitById.get(ki.pinnedUnitId) : null;
                   return html`
                     <div class="item-row">
-                      <div style="min-width:0">
-                        <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap">
+                      <div class="sm-min-w-0">
+                        <div class="sm-row-sm sm-row-wrap">
                           <button
                             type="button"
                             class="link-btn"
@@ -275,8 +244,7 @@ export class SmKitsView extends LitElement {
                             pinnedUnit
                               ? html`<button
                                   type="button"
-                                  class="badge mono"
-                                  style="cursor:pointer"
+                                  class="badge mono sm-clickable"
                                   title="Open pinned unit"
                                   @click=${() =>
                                     navigateTo(`/u/${encodeURIComponent(pinnedUnit.assetTag)}`)}
@@ -286,13 +254,7 @@ export class SmKitsView extends LitElement {
                               : ''
                           }
                         </div>
-                        ${
-                          ki.notes
-                            ? html`<div style="font-size:0.78rem;color:var(--sm-text-muted)">
-                                ${ki.notes}
-                              </div>`
-                            : ''
-                        }
+                        ${ki.notes ? html`<div class="sm-muted-xs">${ki.notes}</div>` : ''}
                       </div>
                       <strong class="tabular">×${ki.quantity}</strong>
                     </div>
@@ -300,20 +262,14 @@ export class SmKitsView extends LitElement {
                 })}
                 ${
                   items.length === 0
-                    ? html`<div style="font-size:0.84rem;color:var(--sm-text-muted)">
-                        No models in this kit yet.
-                      </div>`
+                    ? html`<div class="sm-muted-sm">No models in this kit yet.</div>`
                     : ''
                 }
               </div>
             </div>
           `;
         })}
-        ${
-          s.kits.length === 0
-            ? html`<div class="card" style="color:var(--sm-text-muted)">No kits defined yet.</div>`
-            : ''
-        }
+        ${s.kits.length === 0 ? html`<div class="card sm-muted">No kits defined yet.</div>` : ''}
       </div>
 
       <sm-modal
@@ -323,7 +279,7 @@ export class SmKitsView extends LitElement {
       >
         <form
           id="kit-form"
-          style="display:flex;flex-direction:column;gap:0.75rem"
+          class="sm-stack"
           @input=${() => (this.modalDirty = true)}
           @submit=${this.handleSave}
         >
@@ -350,7 +306,7 @@ export class SmKitsView extends LitElement {
               }}
             />
           </div>
-          <div style="display:grid;grid-template-columns:1fr 80px auto;gap:0.5rem;align-items:end">
+          <div class="kit-add-row">
             <sm-model-picker
               label="Add Model"
               .models=${s.models}
@@ -392,17 +348,11 @@ export class SmKitsView extends LitElement {
                     )
                   : [];
               return html`
-                <div class="item-row" style="flex-direction:column;align-items:stretch;gap:0.35rem">
-                  <div
-                    style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem"
-                  >
+                <div class="item-row draft-item-row">
+                  <div class="sm-row-between">
                     <strong>${m?.name ?? di.modelId}</strong>
-                    <div style="display:flex;gap:0.35rem;align-items:center">
-                      <span
-                        class="tabular"
-                        style="font-size:0.76rem;color:var(--sm-text-muted)"
-                        title="Owned inventory"
-                      >
+                    <div class="sm-row-sm">
+                      <span class="tabular sm-muted-xs" title="Owned inventory">
                         (${
                           m?.trackingMode === 'serialized'
                             ? `${modelUnits.length} owned`
@@ -412,8 +362,7 @@ export class SmKitsView extends LitElement {
                       <input
                         type="number"
                         min="1"
-                        class="input tabular"
-                        style="width:68px;padding:0.2rem 0.4rem"
+                        class="input tabular draft-qty-input"
                         aria-label="Quantity for ${m?.name ?? di.modelId}"
                         ?disabled=${Boolean(di.pinnedUnitId)}
                         .value=${String(di.pinnedUnitId ? 1 : di.quantity)}
@@ -439,11 +388,11 @@ export class SmKitsView extends LitElement {
                       </button>
                     </div>
                   </div>
-                  <div style="display:flex;gap:0.4rem;flex-wrap:wrap">
+                  <div class="sm-row-sm sm-row-wrap">
                     ${
                       modelUnits.length > 0
                         ? html`
-                            <div style="flex:1 1 200px">
+                            <div class="draft-unit-col">
                               <sm-unit-picker
                                 .units=${modelUnits}
                                 .models=${s.allModels}
@@ -469,8 +418,7 @@ export class SmKitsView extends LitElement {
                         : ''
                     }
                     <input
-                      class="input"
-                      style="flex:1 1 160px;padding:0.22rem 0.45rem;font-size:0.8rem"
+                      class="input draft-notes-input"
                       placeholder="Item notes (e.g. Mains, FOH)…"
                       aria-label="Notes for ${m?.name ?? di.modelId}"
                       .value=${di.notes ?? ''}

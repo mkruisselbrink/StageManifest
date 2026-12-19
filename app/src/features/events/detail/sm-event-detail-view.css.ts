@@ -167,4 +167,36 @@ export const eventDetailStyles = css`
       display: none !important;
     }
   }
+  .detail-back-btn {
+    margin-bottom: 0.4rem;
+  }
+  .detail-title {
+    margin: 0;
+    font-size: 1.35rem;
+  }
+  .detail-sub-row {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    margin-top: 0.3rem;
+    flex-wrap: wrap;
+    font-size: 0.88rem;
+  }
+  .detail-venue-line {
+    font-size: 0.86rem;
+    color: var(--sm-text-muted);
+    margin-top: 0.25rem;
+  }
+  .detail-crew-notes {
+    font-size: 0.84rem;
+    margin-top: 0.3rem;
+  }
+  .fallback-msg {
+    margin: 0 0 0.75rem;
+  }
+  .fallback-actions {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
 `;

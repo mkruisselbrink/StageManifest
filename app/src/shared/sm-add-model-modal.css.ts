@@ -69,4 +69,20 @@ export const addModelCss = css`
     gap: 0.3rem;
     cursor: pointer;
   }
+  .opt-body {
+    margin-top: 0.65rem;
+  }
+  .container-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding-top: 1.35rem;
+    font-size: 0.88rem;
+  }
+  .notes-field {
+    margin-top: 0.7rem;
+  }
+  .grid-full {
+    grid-column: 1 / -1;
+  }
 `;

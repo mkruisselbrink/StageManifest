@@ -169,11 +169,9 @@ export class SmUnitEditForm extends LitElement {
           this.dispatchEvent(new CustomEvent('sm-dirty', { bubbles: true, composed: true }))}
         @submit=${this.handleSave}
       >
-        <div
-          style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.8rem;padding-bottom:0.6rem;border-bottom:1px solid var(--sm-border)"
-        >
-          <h2 style="margin:0;font-size:1.05rem">Edit Unit Details</h2>
-          <div style="display:flex;gap:0.45rem">
+        <div class="edit-head">
+          <h2 class="sm-card-title">Edit Unit Details</h2>
+          <div class="sm-row-sm">
             <button
               type="button"
               class="btn btn-sm"
@@ -333,12 +331,8 @@ export class SmUnitEditForm extends LitElement {
         ${
           schema && schema.fields.length > 0
             ? html`
-                <div
-                  style="margin-top:0.9rem;padding-top:0.8rem;border-top:1px solid var(--sm-border)"
-                >
-                  <div style="font-size:0.86rem;font-weight:700;margin-bottom:0.55rem">
-                    Unit Spec Overrides (${schema.label})
-                  </div>
+                <div class="spec-overrides">
+                  <div class="spec-overrides-title">Unit Spec Overrides (${schema.label})</div>
                   <div class="form-grid">
                     ${schema.fields.map((f) => {
                       const val = this.draftSpecOverrides[f.key];
@@ -454,7 +448,7 @@ export class SmUnitEditForm extends LitElement {
             : ''
         }
 
-        <div class="field" style="margin-top:0.8rem">
+        <div class="field notes-field">
           <label for="u-notes">Notes</label>
           <textarea
             id="u-notes"
@@ -464,7 +458,7 @@ export class SmUnitEditForm extends LitElement {
             @input=${(e: Event) => (this.draftNotes = (e.target as HTMLTextAreaElement).value)}
           ></textarea>
         </div>
-        <div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-top:0.85rem">
+        <div class="form-footer">
           <button
             type="button"
             class="btn"

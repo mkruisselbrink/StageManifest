@@ -8,6 +8,8 @@
  */
 
 import {
+  type ModelSpecs,
+  type SpecCustomValue,
   type AcousticProfileSummary,
   type Attachment,
   type AttachmentKind,
@@ -76,6 +78,7 @@ export class SmModelDetailView extends LitElement {
   private wasOffline = false;
   private readonly lazy = new LazyElementController<'acoustics'>(this, {
     loaders: { acoustics: () => ACOUSTICS_CARD_LOADER.load() },
+    tags: { acoustics: 'sm-speaker-acoustics-card' },
   });
 
   protected override updated(changed: Map<string, unknown>): void {
@@ -95,6 +98,12 @@ export class SmModelDetailView extends LitElement {
       void this.loadModel();
     } else if (reconnected && this.modelId) {
       void this.loadModel();
+    }
+    const hasAcousticSummary = Boolean(
+      this.detail?.attachments.some((a) => a.kind === 'wss_speaker' && a.metadata?.acousticSummary),
+    );
+    if (this.tab === 'files' && hasAcousticSummary) {
+      void this.lazy.ensure('acoustics');
     }
   }
 
@@ -169,7 +178,6 @@ export class SmModelDetailView extends LitElement {
         e.detail.data,
         e.detail.contentType,
       );
-      await this.store.refresh('models', 'units', 'bulkStock');
       await this.loadModel();
       emitToast(this, `Uploaded ${e.detail.filename}`, 'success');
     } catch (err) {
@@ -184,7 +192,6 @@ export class SmModelDetailView extends LitElement {
   ): Promise<void> {
     try {
       await this.store.units.reclassifyAttachment(e.detail.attachmentId, e.detail.kind);
-      await this.store.refresh('models', 'units', 'bulkStock');
       await this.loadModel();
       emitToast(this, 'Attachment type updated', 'success');
     } catch (err) {
@@ -199,7 +206,6 @@ export class SmModelDetailView extends LitElement {
   private async handleDeleteAttachment(e: CustomEvent<{ attachmentId: string }>): Promise<void> {
     try {
       await this.store.units.deleteAttachment(e.detail.attachmentId);
-      await this.store.refresh('models', 'units', 'bulkStock');
       await this.loadModel();
       emitToast(this, 'Attachment removed', 'info');
     } catch (err) {
@@ -224,17 +230,22 @@ export class SmModelDetailView extends LitElement {
       .filter((w) => w.code === 'unknown_spec_key')
       .map((w) => w.key);
     if (keys.length === 0) return;
-    const nextSpecs: Record<string, unknown> = { ...this.detail.model.specs };
-    const nextCustom: Record<string, unknown> = { ...(this.detail.model.specs.custom ?? {}) };
-    for (const k of keys) {
-      const v = nextSpecs[k];
-      if (moveToCustom && v !== undefined && nextCustom[k] === undefined) nextCustom[k] = v;
-      delete nextSpecs[k];
+    const keySet = new Set(keys);
+    const nextCustom: Record<string, SpecCustomValue> = {
+      ...(this.detail.model.specs.custom ?? {}),
+    };
+    if (moveToCustom) {
+      for (const k of keys) {
+        const v = Object.getOwnPropertyDescriptor(this.detail.model.specs, k)?.value;
+        if (v !== undefined && nextCustom[k] === undefined) {
+          nextCustom[k] = v as SpecCustomValue;
+        }
+      }
     }
-    nextSpecs.custom = nextCustom;
+    const filteredEntries = Object.entries(this.detail.model.specs).filter(([k]) => !keySet.has(k));
+    const nextSpecs = { ...Object.fromEntries(filteredEntries), custom: nextCustom } as ModelSpecs;
     try {
       await this.store.catalog.updateModel(this.detail.model.id, { specs: nextSpecs });
-      await this.store.refresh('models', 'units', 'bulkStock');
       await this.loadModel();
       emitToast(
         this,
@@ -250,7 +261,6 @@ export class SmModelDetailView extends LitElement {
     if (!this.detail) return;
     try {
       await this.store.catalog.deleteModel(this.detail.model.id);
-      await this.store.refresh('models', 'units', 'bulkStock');
       emitToast(this, isReferenced ? 'Model archived' : 'Model permanently deleted', 'info');
       navigateTo('/catalog');
     } catch (err) {
@@ -262,7 +272,7 @@ export class SmModelDetailView extends LitElement {
     if (!this.detail) {
       return this.loadError
         ? html`<div class="card">
-            <p style="margin:0 0 0.75rem">${this.loadError}</p>
+            <p class="sm-m-0 sm-mb-md">${this.loadError}</p>
             <button type="button" class="btn btn-sm" @click=${() => navigateTo('/catalog')}>
               ← Back to Catalog
             </button>
@@ -280,7 +290,7 @@ export class SmModelDetailView extends LitElement {
       (acousticAtt?.metadata?.acousticSummary as AcousticProfileSummary | undefined) ?? null;
 
     return html`
-      <div style="margin-bottom:0.5rem">
+      <div class="sm-mb-sm">
         <button
           type="button"
           class="btn btn-sm"
@@ -364,7 +374,6 @@ export class SmModelDetailView extends LitElement {
                     this.isDirty = false;
                   })}
                 @sm-model-saved=${async () => {
-                  await this.store.refresh('models', 'units', 'bulkStock');
                   await this.loadModel();
                   this.editing = false;
                   this.isDirty = false;
@@ -402,50 +411,44 @@ export class SmModelDetailView extends LitElement {
                         this.isDirty = false;
                       })}
                     @sm-model-saved=${async () => {
-                      await this.store.refresh('models', 'units', 'bulkStock');
                       await this.loadModel();
                       this.editing = false;
                       this.isDirty = false;
                     }}
                   ></sm-model-specs-tab>
                 `
-              : (() => {
-                  if (acousticSummary) void this.lazy.ensure('acoustics');
-                  return renderModelFilesTab({
-                    attachments,
-                    acousticSummary,
-                    isAdmin: this.isAdmin,
-                    uploading: this.uploading,
-                    acousticsManaged: true,
-                    acousticsFallback: this.lazy.hasError('acoustics')
-                      ? this.lazy.renderFallback('acoustics', { testId: 'acoustics-load-fallback' })
-                      : null,
-                    onUpload: (e) => void this.handleUpload(e),
-                    onReclassify: (e) => void this.handleReclassifyAttachment(e),
-                    onDelete: (e) => void this.handleDeleteAttachment(e),
-                    onApplyAcousticSpecs: async (e: CustomEvent<AcousticProfileSummary>) => {
-                      const sum = e.detail;
-                      try {
-                        await this.store.catalog.updateModel(model.id, {
-                          specs: {
-                            ...model.specs,
-                            maxSplDb: Math.round(sum.maxContinuousSpl1mDb),
-                            coverageHorizontalDeg: Math.round(sum.nominalDispersionDeg.horizontal),
-                            coverageVerticalDeg: Math.round(sum.nominalDispersionDeg.vertical),
-                            freqMinHz: Math.round(sum.passbandHz.low3dB),
-                            freqMaxHz: Math.round(sum.passbandHz.high3dB),
-                          },
-                        });
-                        await this.store.refresh('models', 'units', 'bulkStock');
-                        await this.loadModel();
-                        emitToast(this, 'Applied acoustic specs to model', 'success');
-                      } catch (err) {
-                        const msg = err instanceof Error ? err.message : 'Apply failed';
-                        emitToast(this, msg, 'error');
-                      }
-                    },
-                  });
-                })()
+              : renderModelFilesTab({
+                  attachments,
+                  acousticSummary,
+                  isAdmin: this.isAdmin,
+                  uploading: this.uploading,
+                  acousticsFallback: this.lazy.hasError('acoustics')
+                    ? this.lazy.renderFallback('acoustics', { testId: 'acoustics-load-fallback' })
+                    : null,
+                  onUpload: (e) => void this.handleUpload(e),
+                  onReclassify: (e) => void this.handleReclassifyAttachment(e),
+                  onDelete: (e) => void this.handleDeleteAttachment(e),
+                  onApplyAcousticSpecs: async (e: CustomEvent<AcousticProfileSummary>) => {
+                    const sum = e.detail;
+                    try {
+                      await this.store.catalog.updateModel(model.id, {
+                        specs: {
+                          ...model.specs,
+                          maxSplDb: Math.round(sum.maxContinuousSpl1mDb),
+                          coverageHorizontalDeg: Math.round(sum.nominalDispersionDeg.horizontal),
+                          coverageVerticalDeg: Math.round(sum.nominalDispersionDeg.vertical),
+                          freqMinHz: Math.round(sum.passbandHz.low3dB),
+                          freqMaxHz: Math.round(sum.passbandHz.high3dB),
+                        },
+                      });
+                      await this.loadModel();
+                      emitToast(this, 'Applied acoustic specs to model', 'success');
+                    } catch (err) {
+                      const msg = err instanceof Error ? err.message : 'Apply failed';
+                      emitToast(this, msg, 'error');
+                    }
+                  },
+                })
       }
 
       <sm-model-merge-modal

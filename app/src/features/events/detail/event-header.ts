@@ -16,8 +16,8 @@ export function renderEventLoadFallback(p: {
 }): TemplateResult {
   if (!p.loadError) return html`<div class="card">Loading event…</div>`;
   return html`<div class="card">
-    <p style="margin:0 0 0.75rem">${p.loadError}</p>
-    <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+    <p class="fallback-msg">${p.loadError}</p>
+    <div class="fallback-actions">
       <button type="button" class="btn btn-sm" @click=${p.onBack}>← All Events</button>
       ${
         !p.offlineMode

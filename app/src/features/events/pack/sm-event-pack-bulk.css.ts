@@ -24,4 +24,35 @@ export const eventPackBulkStyles = css`
       display: none !important;
     }
   }
+  .pool-select {
+    width: auto;
+    max-width: 300px;
+    padding: 0.2rem 2.1rem 0.2rem 0.5rem;
+    font-size: 0.8rem;
+  }
+  .bulk-pack-btn {
+    min-width: 86px;
+    justify-content: center;
+  }
+  .bulk-return-btn {
+    min-width: 96px;
+    justify-content: center;
+  }
+  .bulk-heading {
+    margin: 0 0 0.6rem;
+    font-size: 1.05rem;
+  }
+  .bulk-done-msg {
+    margin: 0;
+    color: var(--sm-success);
+    font-size: 0.88rem;
+  }
+  .bulk-info-col {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  .bulk-stats-text {
+    font-size: 0.85rem;
+  }
 `;

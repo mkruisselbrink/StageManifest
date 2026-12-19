@@ -275,4 +275,105 @@ export const eventPatchStyles = css`
       width: 100%;
     }
   }
+  .patch-val-title {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+  }
+  .patch-val-toggle {
+    font-size: 0.8rem;
+    color: var(--sm-text-muted);
+  }
+  .patch-del-act-btn {
+    margin-right: 0.35rem;
+  }
+  .section-head-collapsed {
+    margin-bottom: 0;
+  }
+  .patch-dev-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .patch-dev-summary {
+    font-size: 0.78rem;
+    color: var(--sm-text-muted);
+    margin-top: 0.25rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .patch-dev-empty {
+    font-size: 0.84rem;
+    color: var(--sm-text-muted);
+  }
+  .patch-val-footer {
+    margin-top: 0.5rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .patch-val-note {
+    font-size: 0.78rem;
+    color: var(--sm-text-muted);
+  }
+  .patch-banner-offline {
+    font-size: 0.84rem;
+  }
+  .patch-banner-base {
+    font-size: 0.82rem;
+    padding: 0.45rem 0.7rem;
+  }
+  .patch-empty-card {
+    text-align: center;
+    padding: 1.75rem 1rem;
+  }
+  .patch-empty-title {
+    margin: 0 0 0.4rem;
+  }
+  .patch-empty-sub {
+    margin: 0 0 1rem;
+    color: var(--sm-text-muted);
+    font-size: 0.9rem;
+  }
+  .patch-empty-actions {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .patch-pair-box {
+    padding: 0.65rem 0.75rem;
+    border: 1px solid var(--sm-border);
+    border-radius: var(--sm-radius-sm);
+    background: var(--sm-surface-raised);
+  }
+  .patch-pair-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 500;
+    flex-wrap: wrap;
+  }
+  .patch-hint-xs {
+    font-size: 0.78rem;
+    color: var(--sm-text-muted);
+  }
+  .patch-checks-row {
+    display: flex;
+    gap: 1.2rem;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .patch-check-opt {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.86rem;
+  }
 `;

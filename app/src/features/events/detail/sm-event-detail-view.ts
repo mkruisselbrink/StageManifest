@@ -11,7 +11,7 @@
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
-import { LAZY_LOAD_FALLBACK_MESSAGE, LazyElementController } from 'stagebus/ui/lazy-load';
+import { LazyElementController, resolveLazyFallbackMessage } from 'stagebus/ui/lazy-load';
 import { emitToast } from '../../../lib/toast.js';
 import { replaceRoute } from '../../../routing/router.js';
 import { renderEventShareModal } from '../../../shared/sm-share-link-modal.js';
@@ -99,9 +99,18 @@ export class SmEventDetailView extends LitElement {
       'print:patch': () => EVENT_LAZY_LOADERS['print:patch'](),
       'print:advancing': () => EVENT_LAZY_LOADERS['print:advancing'](),
     },
+    tags: {
+      'tab:patch': 'sm-event-patch-tab',
+      'tab:stage-plot': 'sm-event-stage-plot-tab',
+      'tab:pack': 'sm-event-pack-tab',
+      'modal:advancing': 'sm-advancing-packet-modal',
+      'print:pack': 'sm-event-pack-sheet',
+      'print:patch': 'sm-event-patch-sheet',
+      'print:advancing': 'sm-event-advancing-packet',
+    },
     onError: (key) => {
       if (key === 'modal:advancing') this.showAdvancingModal = false;
-      emitToast(this, LAZY_LOAD_FALLBACK_MESSAGE, 'error');
+      emitToast(this, resolveLazyFallbackMessage(), 'error');
     },
   });
 
@@ -172,7 +181,7 @@ export class SmEventDetailView extends LitElement {
     if (!this.lazy.isReady('modal:advancing')) {
       this.showAdvancingModal = false;
       if (wasLoading && this.lazy.hasError('modal:advancing')) {
-        emitToast(this, LAZY_LOAD_FALLBACK_MESSAGE, 'error');
+        emitToast(this, resolveLazyFallbackMessage(), 'error');
       }
     }
   }
@@ -411,7 +420,7 @@ export class SmEventDetailView extends LitElement {
         onCloseAdvancing: () => (this.showAdvancingModal = false),
         onPrintAdvancing: (d) => void this.handlePrintAdvancing(d),
         onCloseEdit: () => (this.showEditEvent = false),
-        onEventUpdated: () => void this.store.refresh('events').then(() => this.data.reload('all')),
+        onEventUpdated: () => void this.data.reload('all'),
         onCancelTabSwitch: () => (this.pendingTabSwitch = null),
         onConfirmTabSwitch: () => {
           const next = this.pendingTabSwitch;

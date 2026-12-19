@@ -98,12 +98,10 @@ export class SmModelReadonlyOverview extends LitElement {
 
     return html`
       <div class="ro-layout">
-        <div style="display:flex;flex-direction:column;gap:1rem">
+        <div class="sm-stack-lg">
           <section class="card">
-            <div
-              style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.75rem"
-            >
-              <h2 style="margin:0;font-size:1.02rem">Model Summary</h2>
+            <div class="ro-section-head">
+              <h2 class="ro-section-title">Model Summary</h2>
               ${
                 this.canEdit
                   ? html`<button
@@ -176,11 +174,9 @@ export class SmModelReadonlyOverview extends LitElement {
             ${
               m.notes
                 ? html`
-                    <div
-                      style="margin-top:0.9rem;padding-top:0.75rem;border-top:1px solid var(--sm-border)"
-                    >
+                    <div class="ro-notes-wrap">
                       <div class="kv-label">Notes</div>
-                      <div style="white-space:pre-wrap;font-size:0.88rem">${m.notes}</div>
+                      <div class="ro-notes-body">${m.notes}</div>
                     </div>
                   `
                 : ''
@@ -191,10 +187,8 @@ export class SmModelReadonlyOverview extends LitElement {
             m.specs.interconnect || cat?.specSchemaKey === 'cable'
               ? html`
                   <section class="card">
-                    <div
-                      style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.6rem"
-                    >
-                      <h2 style="margin:0;font-size:1.02rem">Interconnect</h2>
+                    <div class="ro-section-head">
+                      <h2 class="ro-section-title">Interconnect</h2>
                       <button
                         type="button"
                         class="btn btn-sm"
@@ -212,7 +206,7 @@ export class SmModelReadonlyOverview extends LitElement {
                             .connectorTypes=${s.connectorTypes}
                             .unitSystem=${s.unitSystem}
                           ></sm-interconnect-editor>`
-                        : html`<p style="margin:0;color:var(--sm-text-muted);font-size:0.86rem">
+                        : html`<p class="sm-m-0 sm-muted-sm">
                             No interconnect details configured yet.
                           </p>`
                     }
@@ -224,10 +218,8 @@ export class SmModelReadonlyOverview extends LitElement {
             cat?.specSchemaKey !== 'cable' || specEntries.length > 0
               ? html`
                   <section class="card">
-                    <div
-                      style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.7rem"
-                    >
-                      <h2 style="margin:0;font-size:1.02rem">
+                    <div class="ro-section-head">
+                      <h2 class="ro-section-title">
                         AV Specifications
                         ${schema ? html`<span class="badge">${schema.label}</span>` : ''}
                       </h2>
@@ -255,9 +247,7 @@ export class SmModelReadonlyOverview extends LitElement {
                               )}
                             </div>
                           `
-                        : html`<p style="margin:0;color:var(--sm-text-muted);font-size:0.86rem">
-                            No specifications recorded yet.
-                          </p>`
+                        : html`<p class="sm-m-0 sm-muted-sm">No specifications recorded yet.</p>`
                     }
                   </section>
                 `
@@ -265,19 +255,19 @@ export class SmModelReadonlyOverview extends LitElement {
           }
         </div>
 
-        <div style="display:flex;flex-direction:column;gap:1rem">
+        <div class="sm-stack-lg">
           <section class="card">
-            <h2 style="margin:0 0 0.6rem;font-size:1rem">
+            <h2 class="ro-section-title sm-mb-sm">
               ${isCable ? 'Event Readiness' : 'Ports & Readiness'}
             </h2>
-            <div style="display:flex;flex-direction:column;gap:0.45rem;font-size:0.85rem">
+            <div class="sm-stack-sm sm-text-sm">
               ${
                 isCable
                   ? ''
                   : html`
                       <div>
                         <span class="kv-label">Ports (${m.ports.items.length})</span>
-                        <div style="display:flex;flex-wrap:wrap;gap:0.3rem;margin-top:0.2rem">
+                        <div class="ro-chip-row">
                           ${
                             m.ports.items.length > 0
                               ? m.ports.items.map((p) => {
@@ -296,7 +286,7 @@ export class SmModelReadonlyOverview extends LitElement {
                                     >${p.count}× ${namePart}${connLabel} (${dirLabel})</span
                                   >`;
                                 })
-                              : html`<span style="color:var(--sm-text-muted)">None declared</span>`
+                              : html`<span class="sm-muted">None declared</span>`
                           }
                         </div>
                       </div>
@@ -304,7 +294,7 @@ export class SmModelReadonlyOverview extends LitElement {
               }
               <div>
                 <span class="kv-label">Needs (${m.requirements.items.length})</span>
-                <div style="display:flex;flex-wrap:wrap;gap:0.3rem;margin-top:0.2rem">
+                <div class="ro-chip-row">
                   ${
                     m.requirements.items.length > 0
                       ? m.requirements.items.map(
@@ -313,13 +303,13 @@ export class SmModelReadonlyOverview extends LitElement {
                               >${getRequirementLabel(r.kind)} ×${r.quantity}</span
                             >`,
                         )
-                      : html`<span style="color:var(--sm-text-muted)">None</span>`
+                      : html`<span class="sm-muted">None</span>`
                   }
                 </div>
               </div>
               <div>
                 <span class="kv-label">Provides (${effectiveProvides.length})</span>
-                <div style="display:flex;flex-wrap:wrap;gap:0.3rem;margin-top:0.2rem">
+                <div class="ro-chip-row">
                   ${
                     effectiveProvides.length > 0
                       ? effectiveProvides.map(
@@ -329,7 +319,7 @@ export class SmModelReadonlyOverview extends LitElement {
                               ${p.capacity})${p.auto ? ' · auto' : ''}</span
                             >`,
                         )
-                      : html`<span style="color:var(--sm-text-muted)">None</span>`
+                      : html`<span class="sm-muted">None</span>`
                   }
                 </div>
               </div>
@@ -337,10 +327,8 @@ export class SmModelReadonlyOverview extends LitElement {
           </section>
 
           <section class="card">
-            <div
-              style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem"
-            >
-              <h2 style="margin:0;font-size:1rem">Manuals &amp; Files (${docs.length})</h2>
+            <div class="sm-row-between sm-mb-sm">
+              <h2 class="ro-section-title">Manuals &amp; Files (${docs.length})</h2>
               <button type="button" class="btn btn-sm" @click=${() => this.openTab('files')}>
                 Manage →
               </button>
@@ -354,7 +342,7 @@ export class SmModelReadonlyOverview extends LitElement {
                           href=${this.store.attachmentFileUrl(a.id)}
                           target="_blank"
                           rel="noopener"
-                          style="color:var(--sm-accent);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"
+                          class="ro-doc-link"
                         >
                           ${a.filename}
                         </a>
@@ -362,7 +350,7 @@ export class SmModelReadonlyOverview extends LitElement {
                       </div>
                     `,
                   )
-                : html`<p style="margin:0;color:var(--sm-text-muted);font-size:0.84rem">
+                : html`<p class="sm-m-0 sm-muted-sm">
                     No manuals or reference files attached yet.
                   </p>`
             }
@@ -412,11 +400,9 @@ export function renderModelAcRatingsCard(p: {
     </div>
   `;
   return html`
-    <section class="card" style="padding:0.9rem 1rem">
-      <div
-        style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.5rem"
-      >
-        <h3 style="margin:0;font-size:0.95rem">Power &amp; Physical Traits</h3>
+    <section class="card ac-card">
+      <div class="ac-head">
+        <h3 class="ac-title">Power &amp; Physical Traits</h3>
         ${
           p.outletCount > 0
             ? html`<span class="badge"
@@ -428,7 +414,7 @@ export function renderModelAcRatingsCard(p: {
       </div>
       ${
         !p.isEditing
-          ? html`<div style="display:flex;gap:1.25rem;flex-wrap:wrap;font-size:0.88rem">
+          ? html`<div class="ac-ro-list">
               <span
                 ><strong>Power Draw (W):</strong>
                 <span class="tabular">${p.model.specs.powerDrawWatts ?? '—'}</span></span
@@ -448,10 +434,7 @@ export function renderModelAcRatingsCard(p: {
                 ></span
               >
             </div>`
-          : html`<div
-              class="form-grid"
-              style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.75rem"
-            >
+          : html`<div class="form-grid ac-form-grid">
               ${numInput('spec-power-watts', 'Power Draw (W)', 'powerDrawWatts', 'e.g. 400')}
               ${numInput('spec-ac-amps', 'AC Current Draw (A)', 'acPowerAmps', 'e.g. 3.3')}
               ${numInput('spec-ac-max-amps', 'Max Pass-Through / Strip (A)', 'acMaxAmps', 'e.g. 15 or 20')}
@@ -476,20 +459,12 @@ export function renderModelHygieneBanner(p: {
   if (!p.warnings || p.warnings.length === 0) return '';
   const hasUnknown = p.warnings.some((w) => w.code === 'unknown_spec_key');
   return html`
-    <section
-      class="card"
-      data-testid="spec-hygiene-banner"
-      style="margin-bottom:0.85rem;padding:0.75rem 1rem;border-left:4px solid var(--sm-warning)"
-    >
-      <div
-        style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.35rem"
-      >
-        <strong style="font-size:0.9rem"
-          >Spec &amp; Port Hygiene Warnings (${p.warnings.length})</strong
-        >
+    <section class="card hygiene-banner" data-testid="spec-hygiene-banner">
+      <div class="hygiene-head">
+        <strong class="sm-text-md">Spec &amp; Port Hygiene Warnings (${p.warnings.length})</strong>
         ${
           p.isAdmin && hasUnknown
-            ? html`<div style="display:flex;gap:0.45rem;flex-wrap:wrap">
+            ? html`<div class="sm-row-sm sm-row-wrap">
                 <button type="button" class="btn btn-sm" @click=${p.onMoveUnknownToCustom}>
                   Move unknown keys to Custom
                 </button>
@@ -500,7 +475,7 @@ export function renderModelHygieneBanner(p: {
             : ''
         }
       </div>
-      <ul style="margin:0;padding-left:1.2rem;font-size:0.84rem;color:var(--sm-text-muted)">
+      <ul class="hygiene-list">
         ${p.warnings.map((w) => html`<li>${w.message}</li>`)}
       </ul>
     </section>

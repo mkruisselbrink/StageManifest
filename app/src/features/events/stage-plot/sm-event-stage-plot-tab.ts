@@ -23,6 +23,7 @@ import type {
   EventStagePlotsResponse,
 } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
+import { emitSmEvent } from '../../../lib/events.js';
 import { emitToast } from '../../../lib/toast.js';
 import { html, LitElement } from 'lit';
 import './sm-stage-plot-canvas.js';
@@ -52,7 +53,13 @@ import { stagePlotStyles } from './sm-stage-plot.css.js';
 
 const MAX_UNDO = 50;
 
-/** Interactive 2D Stage Plot & Power Budgeting tab (`<sm-event-stage-plot-tab>`). */
+/**
+ * Interactive 2D Stage Plot & Power Budgeting tab (`<sm-event-stage-plot-tab>`).
+ *
+ * @fires sm-select-act
+ * @fires sm-stage-plot-saved
+ * @fires sm-stage-plot-reload
+ */
 export class SmEventStagePlotTab extends LitElement {
   public static override styles = [baseControlStyles, stagePlotStyles];
 
@@ -201,10 +208,6 @@ export class SmEventStagePlotTab extends LitElement {
     if (changed.has('stagePlotsData')) this.skipNextServerSync = false;
   }
 
-  private emit(name: string, detail?: unknown): void {
-    this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
-  }
-
   private emitToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
     emitToast(this, message, variant);
   }
@@ -293,7 +296,7 @@ export class SmEventStagePlotTab extends LitElement {
         const res = await saveStagePlotDraft(this.store, this.eventId, act.id, snapshot);
         if (this.draftPlot === snapshot) this.dirty = false;
         this.skipNextServerSync = true;
-        this.emit('sm-stage-plot-saved', res);
+        emitSmEvent(this, 'sm-stage-plot-saved', res);
         if (!isAuto) this.emitToast('Stage Plot saved & Patch List lengths synced', 'success');
       } catch (err) {
         this.saveError = true;
@@ -334,7 +337,7 @@ export class SmEventStagePlotTab extends LitElement {
     );
     if (res) {
       this.skipNextServerSync = false;
-      this.emit('sm-stage-plot-saved', res);
+      emitSmEvent(this, 'sm-stage-plot-saved', res);
     }
   }
 
@@ -346,7 +349,7 @@ export class SmEventStagePlotTab extends LitElement {
         return;
       }
     }
-    this.emit('sm-select-act', { actId });
+    emitSmEvent(this, 'sm-select-act', { actId });
   }
 
   private toggleDisplayUnit(): void {
@@ -382,7 +385,7 @@ export class SmEventStagePlotTab extends LitElement {
         if (
           await createDefaultActWithToast(this.store, this.eventId, (m, v) => this.emitToast(m, v))
         )
-          this.emit('sm-stage-plot-reload');
+          emitSmEvent(this, 'sm-stage-plot-reload');
       });
     }
 
@@ -409,7 +412,7 @@ export class SmEventStagePlotTab extends LitElement {
         const next = this.pendingActId;
         this.pendingActId = null;
         this.dirty = false;
-        if (next) this.emit('sm-select-act', { actId: next });
+        if (next) emitSmEvent(this, 'sm-select-act', { actId: next });
       },
     });
     const catalog = {
@@ -529,7 +532,7 @@ export class SmEventStagePlotTab extends LitElement {
             missingPower,
             (m, v) => this.emitToast(m, v),
           );
-          if (ok) this.emit('sm-stage-plot-reload');
+          if (ok) emitSmEvent(this, 'sm-stage-plot-reload');
         },
       })}
       ${overlays.confirmDialog}

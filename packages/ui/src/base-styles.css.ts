@@ -7,10 +7,10 @@
  * accessible screen-reader helpers, and mobile touch targets.
  */
 
-import { css } from 'lit';
+import { css, type CSSResult } from 'lit';
+import { layoutUtilityStyles } from './layout-styles.css.js';
 
-/** Base Shadow DOM styles shared across `@stagemanifest/ui` and `app` components. */
-export const baseControlStyles = css`
+const coreControlStyles = css`
   *,
   *::before,
   *::after {
@@ -347,3 +347,6 @@ export const baseControlStyles = css`
     }
   }
 `;
+
+/** Base Shadow DOM styles shared across `@stagemanifest/ui` and `app` components. */
+export const baseControlStyles: CSSResult[] = [coreControlStyles, layoutUtilityStyles];

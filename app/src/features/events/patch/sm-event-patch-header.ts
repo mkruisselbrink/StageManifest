@@ -15,6 +15,7 @@ import type {
 } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
+import { emitSmEvent } from '../../../lib/events.js';
 import { eventPatchStyles } from './sm-event-patch-tab.css.js';
 
 function formatPatchDeviceRole(role: EventPatchDeviceRole): string {
@@ -23,7 +24,20 @@ function formatPatchDeviceRole(role: EventPatchDeviceRole): string {
   return 'Subsnake';
 }
 
-/** Act switcher, Named Patch Devices strip, and Validation banner (`<sm-event-patch-header>`). */
+/**
+ * Act switcher, Named Patch Devices strip, and Validation banner (`<sm-event-patch-header>`).
+ *
+ * @fires sm-select-view
+ * @fires sm-open-add-act
+ * @fires sm-open-clone-act
+ * @fires sm-open-rename-act
+ * @fires sm-request-delete-act
+ * @fires sm-enable-festival-base
+ * @fires sm-open-device-modal
+ * @fires sm-request-delete-device
+ * @fires sm-quick-import-device
+ * @fires sm-open-rollup
+ */
 export class SmEventPatchHeader extends LitElement {
   public static override styles = [baseControlStyles, eventPatchStyles];
 
@@ -80,10 +94,6 @@ export class SmEventPatchHeader extends LitElement {
     super.disconnectedCallback();
   }
 
-  private emit(name: string, detail?: unknown): void {
-    this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
-  }
-
   private handleTabKeydown(e: KeyboardEvent, tabIds: readonly string[], idx: number): void {
     let nextIdx = -1;
     if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabIds.length;
@@ -94,7 +104,7 @@ export class SmEventPatchHeader extends LitElement {
     e.preventDefault();
     const targetId = tabIds[nextIdx];
     if (!targetId) return;
-    this.emit('sm-select-view', { view: targetId });
+    emitSmEvent(this, 'sm-select-view', { view: targetId });
     void this.updateComplete.then(() => {
       const buttons = this.renderRoot.querySelectorAll<HTMLButtonElement>('[role="tab"]');
       buttons[nextIdx]?.focus();
@@ -120,7 +130,7 @@ export class SmEventPatchHeader extends LitElement {
     ];
     const hasShortfalls = totalDelta > 0;
     const valBannerContent = html`
-      <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+      <div class="patch-val-title">
         <strong>Hardware &amp; Cable Validation</strong>
         ${
           errCount === 0 && warnCount === 0
@@ -134,7 +144,7 @@ export class SmEventPatchHeader extends LitElement {
       </div>
       ${
         sheet.validation.length > 0
-          ? html`<span style="font-size:0.8rem;color:var(--sm-text-muted)">
+          ? html`<span class="patch-val-toggle">
               ${this.validationExpanded ? 'Hide details ▲' : 'Show details ▼'}
             </span>`
           : ''
@@ -166,7 +176,7 @@ export class SmEventPatchHeader extends LitElement {
                           class="act-tab"
                           tabindex=${selected ? '0' : '-1'}
                           aria-selected=${String(selected)}
-                          @click=${() => this.emit('sm-select-view', { view: r.act.id })}
+                          @click=${() => emitSmEvent(this, 'sm-select-view', { view: r.act.id })}
                           @keydown=${(e: KeyboardEvent) => this.handleTabKeydown(e, tabIds, idx)}
                         >
                           ${r.act.actKind === 'festival_base' ? `★ ${r.act.name}` : r.act.name}
@@ -185,7 +195,7 @@ export class SmEventPatchHeader extends LitElement {
                             class="act-tab"
                             tabindex=${this.selectedView === '__matrix__' ? '0' : '-1'}
                             aria-selected=${String(this.selectedView === '__matrix__')}
-                            @click=${() => this.emit('sm-select-view', { view: '__matrix__' })}
+                            @click=${() => emitSmEvent(this, 'sm-select-view', { view: '__matrix__' })}
                             @keydown=${(e: KeyboardEvent) =>
                               this.handleTabKeydown(e, tabIds, tabIds.length - 1)}
                           >
@@ -205,7 +215,7 @@ export class SmEventPatchHeader extends LitElement {
                     <button
                       type="button"
                       class="btn btn-sm"
-                      @click=${() => this.emit('sm-open-add-act')}
+                      @click=${() => emitSmEvent(this, 'sm-open-add-act')}
                     >
                       + Add Act
                     </button>
@@ -214,7 +224,7 @@ export class SmEventPatchHeader extends LitElement {
                         ? html`<button
                             type="button"
                             class="btn btn-sm"
-                            @click=${() => this.emit('sm-enable-festival-base')}
+                            @click=${() => emitSmEvent(this, 'sm-enable-festival-base')}
                           >
                             Enable Festival Base
                           </button>`
@@ -229,8 +239,8 @@ export class SmEventPatchHeader extends LitElement {
                                     type="button"
                                     class="btn btn-sm"
                                     @click=${() =>
-                                      this.emit('sm-open-clone-act', {
-                                        act: this.activeResolved?.act,
+                                      emitSmEvent(this, 'sm-open-clone-act', {
+                                        act: this.activeResolved!.act,
                                       })}
                                   >
                                     Clone Act
@@ -241,7 +251,9 @@ export class SmEventPatchHeader extends LitElement {
                               type="button"
                               class="btn btn-sm"
                               @click=${() =>
-                                this.emit('sm-open-rename-act', { act: this.activeResolved?.act })}
+                                emitSmEvent(this, 'sm-open-rename-act', {
+                                  act: this.activeResolved!.act,
+                                })}
                             >
                               Rename
                             </button>
@@ -249,11 +261,10 @@ export class SmEventPatchHeader extends LitElement {
                               sheet.acts.length > 1
                                 ? html`<button
                                     type="button"
-                                    class="btn btn-sm btn-danger"
-                                    style="margin-right:0.35rem"
+                                    class="btn btn-sm btn-danger patch-del-act-btn"
                                     @click=${() =>
-                                      this.emit('sm-request-delete-act', {
-                                        actId: this.activeResolved?.act.id,
+                                      emitSmEvent(this, 'sm-request-delete-act', {
+                                        actId: this.activeResolved!.act.id,
                                       })}
                                   >
                                     Delete Act
@@ -269,7 +280,7 @@ export class SmEventPatchHeader extends LitElement {
             <button
               type="button"
               class="btn btn-sm ${this.canSyncPackList && totalDelta > 0 ? 'btn-primary' : ''}"
-              @click=${() => this.emit('sm-open-rollup')}
+              @click=${() => emitSmEvent(this, 'sm-open-rollup')}
             >
               ${this.canSyncPackList ? 'Rollup & Sync' : 'Peak Rollup'}${
                 totalDelta > 0 ? ` (+${totalDelta})` : ''
@@ -279,8 +290,8 @@ export class SmEventPatchHeader extends LitElement {
         </div>
 
         <section class="card">
-          <div class="section-head" style=${this.devicesCollapsed ? 'margin-bottom:0' : ''}>
-            <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;min-width:0">
+          <div class="section-head ${this.devicesCollapsed ? 'section-head-collapsed' : ''}">
+            <div class="patch-dev-heading">
               <h2>
                 ${
                   this.devicesCollapsed
@@ -309,7 +320,7 @@ export class SmEventPatchHeader extends LitElement {
                 ? html`<button
                     type="button"
                     class="btn btn-sm"
-                    @click=${() => this.emit('sm-open-device-modal', { device: null })}
+                    @click=${() => emitSmEvent(this, 'sm-open-device-modal', { device: null })}
                   >
                     + Add Patch Device
                   </button>`
@@ -319,13 +330,11 @@ export class SmEventPatchHeader extends LitElement {
 
           ${
             this.devicesCollapsed && sheet.devices.length > 0
-              ? html`<div
-                  style="font-size:0.78rem;color:var(--sm-text-muted);margin-top:0.25rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"
-                >
+              ? html`<div class="patch-dev-summary">
                   ${sheet.devices.map((d) => d.label).join(' · ')}
                 </div>`
               : sheet.devices.length === 0
-                ? html`<div style="font-size:0.84rem;color:var(--sm-text-muted)">
+                ? html`<div class="patch-dev-empty">
                     No mixers, stageboxes, or subsnakes placed yet. Add devices to enable multi-hop
                     signal routing, channel capacity checks, and cable trunk verification.
                   </div>`
@@ -358,7 +367,7 @@ export class SmEventPatchHeader extends LitElement {
                                     type="button"
                                     class="btn btn-sm"
                                     @click=${() =>
-                                      this.emit('sm-open-device-modal', { device: dev })}
+                                      emitSmEvent(this, 'sm-open-device-modal', { device: dev })}
                                   >
                                     Edit
                                   </button>
@@ -366,7 +375,9 @@ export class SmEventPatchHeader extends LitElement {
                                     type="button"
                                     class="btn btn-sm btn-danger"
                                     @click=${() =>
-                                      this.emit('sm-request-delete-device', { deviceId: dev.id })}
+                                      emitSmEvent(this, 'sm-request-delete-device', {
+                                        deviceId: dev.id,
+                                      })}
                                   >
                                     Remove
                                   </button>
@@ -388,7 +399,10 @@ export class SmEventPatchHeader extends LitElement {
                         type="button"
                         class="btn btn-sm"
                         @click=${() =>
-                          this.emit('sm-quick-import-device', { model, role: suggestedRole })}
+                          emitSmEvent(this, 'sm-quick-import-device', {
+                            model,
+                            role: suggestedRole,
+                          })}
                       >
                         + ${model.name} (${formatPatchDeviceRole(suggestedRole)})
                       </button>
@@ -440,14 +454,10 @@ export class SmEventPatchHeader extends LitElement {
                           </ul>
                           ${
                             hasShortfalls || sheet.validation.length > 8
-                              ? html`<div
-                                  style="margin-top:0.5rem;display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap"
-                                >
+                              ? html`<div class="patch-val-footer">
                                   ${
                                     sheet.validation.length > 8
-                                      ? html`<span
-                                          style="font-size:0.78rem;color:var(--sm-text-muted)"
-                                        >
+                                      ? html`<span class="patch-val-note">
                                           Scroll list to view all ${sheet.validation.length}
                                           diagnostics
                                         </span>`
@@ -458,7 +468,7 @@ export class SmEventPatchHeader extends LitElement {
                                       ? html`<button
                                           type="button"
                                           class="btn btn-sm"
-                                          @click=${() => this.emit('sm-open-rollup')}
+                                          @click=${() => emitSmEvent(this, 'sm-open-rollup')}
                                         >
                                           ${this.canSyncPackList ? 'Open Rollup & Sync →' : 'View Peak Rollup →'}
                                         </button>`

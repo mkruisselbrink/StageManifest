@@ -34,9 +34,7 @@ export function renderCatalogCardGrid(params: {
 }): TemplateResult {
   const { models, catById, mfrById, stockOf, unitSystem } = params;
   if (models.length === 0) {
-    return html`<div class="card" style="text-align:center;color:var(--sm-text-muted)">
-      No matching equipment models.
-    </div>`;
+    return html`<div class="card sm-text-center sm-muted">No matching equipment models.</div>`;
   }
   return html`
     <div class="card-grid">
@@ -56,24 +54,24 @@ export function renderCatalogCardGrid(params: {
               }
             }}
           >
-            <div style="display:flex;gap:0.75rem;align-items:center">
+            <div class="sm-row-lg">
               <sm-thumbnail
                 attachment-id=${m.imageAttachmentId ?? ''}
                 label=${m.name}
                 size="md"
               ></sm-thumbnail>
-              <div style="min-width:0">
-                <strong style="display:block">${m.name}</strong>
+              <div class="sm-min-w-0">
+                <strong class="sm-block">${m.name}</strong>
                 ${
                   mfr || m.modelNumber
-                    ? html`<span style="font-size:0.82rem;color:var(--sm-text-muted)">
+                    ? html`<span class="sm-muted-sm">
                         ${[mfr, m.modelNumber].filter(Boolean).join(' · ')}
                       </span>`
                     : ''
                 }
               </div>
             </div>
-            <div style="display:flex;gap:0.4rem;flex-wrap:wrap" class="tabular">
+            <div class="sm-row-sm sm-row-wrap tabular">
               <span class="badge">${catById.get(m.categoryId)?.name ?? '—'}</span>
               <span class="badge">
                 ${
@@ -124,7 +122,7 @@ export function renderCatalogTable(p: {
           <tr>
             ${
               isAdmin
-                ? html`<th scope="col" style="width:32px">
+                ? html`<th scope="col" class="select-col">
                     <input
                       type="checkbox"
                       aria-label="Select all visible models"
@@ -154,7 +152,7 @@ export function renderCatalogTable(p: {
             const chips = formatModelSpecChips(m);
             return html`
               <tr
-                style="cursor:pointer"
+                class="sm-clickable"
                 @click=${() => navigateTo(`/models/${encodeURIComponent(m.id)}`)}
               >
                 ${
@@ -189,7 +187,7 @@ export function renderCatalogTable(p: {
                         ${m.name}
                       </button>
                       ${m.isContainer ? html`<span class="badge">Container</span>` : ''}
-                      <div style="font-size:0.8rem;color:var(--sm-text-muted)">
+                      <div class="sm-muted-xs">
                         ${
                           [mfr, m.modelNumber].filter(Boolean).join(' · ') ||
                           formatTrackingMode(m.trackingMode)
@@ -216,19 +214,19 @@ export function renderCatalogTable(p: {
                         }
                       </td>`
                 }
-                <td class="tabular" style="text-align:right">
+                <td class="tabular sm-text-right">
                   ${
                     m.trackingMode === 'serialized'
                       ? `${count} ${count === 1 ? 'unit' : 'units'}`
                       : `${count} qty`
                   }
                 </td>
-                <td class="tabular" style="text-align:right">
+                <td class="tabular sm-text-right">
                   ${m.weightGrams !== null ? formatWeight(m.weightGrams, p.unitSystem) : '—'}
                 </td>
                 ${
                   showCosts
-                    ? html`<td class="tabular" style="text-align:right">
+                    ? html`<td class="tabular sm-text-right">
                         ${
                           m.defaultReplacementCostCents !== null
                             ? formatCents(m.defaultReplacementCostCents, p.instanceCurrency)
@@ -251,7 +249,7 @@ export function renderCatalogTable(p: {
                       (specCols ? specCols.length : 1) +
                       (showCosts ? 1 : 0)
                     }
-                    style="text-align:center;color:var(--sm-text-muted)"
+                    class="sm-text-center sm-muted"
                   >
                     ${renderCatalogEmptyActions({
                       isAdmin,

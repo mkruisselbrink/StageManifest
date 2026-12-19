@@ -342,7 +342,7 @@ export class SmEventPatchRowModal extends LitElement {
           </div>
 
           <div class="field-group">
-            <div class="section-head" style="margin-bottom:0.25rem">
+            <div class="section-head hop-section-head">
               <span class="field-label">Custom Multi-Hop Routing Chain Override</span>
               ${
                 defaultHopDevice
@@ -360,7 +360,7 @@ export class SmEventPatchRowModal extends LitElement {
             </div>
             ${
               this.hops.length === 0
-                ? html`<div style="font-size:0.78rem;color:var(--sm-text-muted)">
+                ? html`<div class="patch-hint-xs">
                     Using automatic device upstream links. Add explicit hops only when a fanout or
                     channel breaks the device's default contiguous mapping.
                   </div>`
@@ -369,8 +369,7 @@ export class SmEventPatchRowModal extends LitElement {
                       <div class="hop-row">
                         <span class="badge">${idx + 1}</span>
                         <select
-                          class="cell-select"
-                          style="flex:1 1 160px"
+                          class="cell-select hop-device-select"
                           aria-label="Hop ${idx + 1} device"
                           .value=${hop.deviceId}
                           @change=${(e: Event) => {
@@ -404,8 +403,7 @@ export class SmEventPatchRowModal extends LitElement {
                         />
                         <input
                           type="text"
-                          class="cell-input"
-                          style="flex:0 1 95px"
+                          class="cell-input hop-port-input"
                           aria-label="Hop ${idx + 1} port label"
                           placeholder="Port (opt)"
                           .value=${hop.portLabel ?? ''}

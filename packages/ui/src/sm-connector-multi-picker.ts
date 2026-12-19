@@ -8,68 +8,19 @@
  */
 
 import type { ConnectorTypeRecord } from '@stagemanifest/core';
-import { css, html } from 'lit';
+import { html } from 'lit';
 import { baseControlStyles } from './base-styles.css.js';
 import { comboboxStyles } from './sm-combobox.css.js';
+import { connectorMultiPickerStyles } from './sm-connector-multi-picker.css.js';
 import { SmMultiComboboxBase } from './sm-multi-combobox.js';
-
-const pickerCss = css`
-  .wrap {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-  }
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3rem;
-  }
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    padding: 0.16rem 0.5rem;
-    border-radius: 999px;
-    font-size: 0.78rem;
-    border: 1px solid var(--sm-border-strong);
-    background: var(--sm-surface-raised);
-  }
-  .chip button {
-    background: none;
-    border: none;
-    color: inherit;
-    cursor: pointer;
-    padding: 0;
-    font-size: 0.85rem;
-    line-height: 1;
-  }
-  @media (max-width: 720px) {
-    .chip {
-      padding: 0 0.2rem 0 0.6rem;
-      min-height: 44px;
-    }
-    .chip button {
-      min-width: 44px;
-      min-height: 44px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1rem;
-    }
-  }
-  .fam-header {
-    padding: 0.3rem 0.55rem 0.15rem;
-    font-size: 0.72rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--sm-text-muted);
-  }
-`;
 
 /** Multi-select connector picker emitting `sm-change` with `{ value: readonly string[] }`. */
 export class SmConnectorMultiPicker extends SmMultiComboboxBase<ConnectorTypeRecord> {
-  public static override styles = [baseControlStyles, comboboxStyles, pickerCss];
+  public static override styles = [
+    ...baseControlStyles,
+    comboboxStyles,
+    connectorMultiPickerStyles,
+  ];
 
   public static override properties = {
     ...SmMultiComboboxBase.properties,
@@ -153,7 +104,7 @@ export class SmConnectorMultiPicker extends SmMultiComboboxBase<ConnectorTypeRec
 
     return html`
       <div class="wrap">
-        <label for="conn-combo" style="font-size:0.82rem;font-weight:600">${this.label}</label>
+        <label class="picker-label" for="conn-combo">${this.label}</label>
         ${
           this.value.length > 0
             ? html`
@@ -175,7 +126,7 @@ export class SmConnectorMultiPicker extends SmMultiComboboxBase<ConnectorTypeRec
                   })}
                 </div>
               `
-            : html`<span style="font-size:0.78rem;color:var(--sm-text-muted)">None selected</span>`
+            : html`<span class="sm-muted-xs">None selected</span>`
         }
         <div class="combo-control">
           <input

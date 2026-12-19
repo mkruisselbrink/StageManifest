@@ -14,40 +14,9 @@ import {
   type SignalTypeRecord,
   type SpecSchemaKey,
 } from '@stagemanifest/core';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import { baseControlStyles } from './base-styles.css.js';
-
-const filterBarCss = css`
-  :host {
-    display: block;
-  }
-  .bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-    padding: 0.55rem 0.75rem;
-    border: 1px solid var(--sm-border);
-    border-radius: var(--sm-radius);
-    background: var(--sm-surface-raised);
-  }
-  .facet {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    font-size: 0.8rem;
-  }
-  .facet label {
-    color: var(--sm-text-muted);
-    font-weight: 600;
-    white-space: nowrap;
-  }
-  .facet select {
-    min-width: 115px;
-    padding: 0.25rem 2.1rem 0.25rem 0.5rem;
-    font-size: 0.8rem;
-  }
-`;
+import { specFilterBarStyles } from './sm-spec-filter-bar.css.js';
 
 interface FacetGroup {
   readonly key: string;
@@ -76,7 +45,7 @@ const FACET_ENUM_LABELS: Readonly<Record<string, Readonly<Record<string, string>
 
 /** Renders dynamic facet dropdowns for the active category's spec or interconnect fields. */
 export class SmSpecFilterBar extends LitElement {
-  public static override styles = [baseControlStyles, filterBarCss];
+  public static override styles = [baseControlStyles, specFilterBarStyles];
 
   public static override properties = {
     schemaKey: { type: String },
@@ -207,11 +176,7 @@ export class SmSpecFilterBar extends LitElement {
 
     return html`
       <div class="bar">
-        <span
-          style="font-size:0.75rem;font-weight:700;text-transform:uppercase;color:var(--sm-text-muted)"
-        >
-          ${schema.label} Filters
-        </span>
+        <span class="facet-heading"> ${schema.label} Filters </span>
         ${groups.map((grp) => {
           const cur = this.selectedFacets[grp.key] ?? '';
           return html`

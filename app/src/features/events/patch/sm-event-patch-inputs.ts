@@ -15,16 +15,20 @@ import {
   type EventInputPatch,
   type EventPatchDevice,
   type ItemModel,
+  type PatchStandType,
   type PatchValidationIssue,
   type SpecSchemaKey,
   type StandTypeRecord,
 } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
+import { emitSmEvent } from '../../../lib/events.js';
 import {
   buildInputDeviceRouteBody,
   buildInputModelUpdateBody,
+  groupPatchIssuesById,
   renderInputPatchBadges,
+  renderInputPatchHeader,
   renderRowIssuePill,
   renderStandTypeOptions,
   sortModelsForPatch,
@@ -36,7 +40,17 @@ import '@stagemanifest/ui/define/sm-model-picker';
 
 const INPUT_PREFERRED_SCHEMAS: ReadonlySet<SpecSchemaKey> = new Set(['microphone', 'wireless']);
 
-/** Event Input Patch inline table (`<sm-event-patch-inputs>`). */
+/**
+ * Event Input Patch inline table (`<sm-event-patch-inputs>`).
+ *
+ * @fires sm-add-input
+ * @fires sm-add-blank-inputs
+ * @fires sm-open-stereo-input
+ * @fires sm-update-input
+ * @fires sm-override-input
+ * @fires sm-delete-input
+ * @fires sm-edit-input-details
+ */
 export class SmEventPatchInputs extends LitElement {
   public static override styles = [baseControlStyles, eventPatchStyles, eventPatchTableStyles];
 
@@ -61,10 +75,6 @@ export class SmEventPatchInputs extends LitElement {
   public eventModelIds: ReadonlySet<string> = new Set();
   public issues: readonly PatchValidationIssue[] = [];
   public canEdit = false;
-
-  private emit(name: string, detail?: unknown): void {
-    this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
-  }
 
   private handleDeviceRouteChange(
     patch: EventInputPatch,
@@ -92,7 +102,7 @@ export class SmEventPatchInputs extends LitElement {
         resolvedCh = String(next);
       }
     }
-    this.emit('sm-update-input', {
+    emitSmEvent(this, 'sm-update-input', {
       patchId: patch.id,
       body: buildInputDeviceRouteBody(this.devices, patch, deviceId, resolvedCh),
     });
@@ -140,7 +150,10 @@ export class SmEventPatchInputs extends LitElement {
                     const v = Math.max(1, Math.trunc(Number(input.value) || p.channelNumber));
                     input.value = String(v);
                     if (v !== p.channelNumber) {
-                      this.emit('sm-update-input', { patchId: p.id, body: { channelNumber: v } });
+                      emitSmEvent(this, 'sm-update-input', {
+                        patchId: p.id,
+                        body: { channelNumber: v },
+                      });
                     }
                   }}
                 />`
@@ -159,7 +172,7 @@ export class SmEventPatchInputs extends LitElement {
                   placeholder="e.g. Kick, Lead Vox"
                   .value=${p.sourceName}
                   @change=${(e: Event) =>
-                    this.emit('sm-update-input', {
+                    emitSmEvent(this, 'sm-update-input', {
                       patchId: p.id,
                       body: { sourceName: (e.target as HTMLInputElement).value },
                     })}
@@ -186,7 +199,7 @@ export class SmEventPatchInputs extends LitElement {
                   placeholder="Search mic / DI…"
                   empty-label="— No Mic / DI —"
                   @sm-change=${(e: CustomEvent<{ value: string | null }>) =>
-                    this.emit('sm-update-input', {
+                    emitSmEvent(this, 'sm-update-input', {
                       patchId: p.id,
                       body: buildInputModelUpdateBody(modelsById, e.detail.value || null),
                     })}
@@ -197,7 +210,7 @@ export class SmEventPatchInputs extends LitElement {
           }
         </td>
 
-        <td style="text-align:center">
+        <td class="cell-center">
           <button
             type="button"
             class="phantom-toggle ${p.phantom48v ? 'is-on' : ''}"
@@ -205,7 +218,10 @@ export class SmEventPatchInputs extends LitElement {
             aria-label="Channel ${p.channelNumber} 48V phantom power"
             ?disabled=${!editable}
             @click=${() =>
-              this.emit('sm-update-input', { patchId: p.id, body: { phantom48v: !p.phantom48v } })}
+              emitSmEvent(this, 'sm-update-input', {
+                patchId: p.id,
+                body: { phantom48v: !p.phantom48v },
+              })}
           >
             ${p.phantom48v ? '48V' : 'Off'}
           </button>
@@ -224,7 +240,7 @@ export class SmEventPatchInputs extends LitElement {
                           aria-label="Unlink shared stand"
                           title="Clear shared stand"
                           @click=${() =>
-                            this.emit('sm-update-input', {
+                            emitSmEvent(this, 'sm-update-input', {
                               patchId: p.id,
                               body: { sharedStandWithPatchId: null },
                             })}
@@ -241,9 +257,11 @@ export class SmEventPatchInputs extends LitElement {
                       title=${standDisplay}
                       .value=${p.standType}
                       @change=${(e: Event) =>
-                        this.emit('sm-update-input', {
+                        emitSmEvent(this, 'sm-update-input', {
                           patchId: p.id,
-                          body: { standType: (e.target as HTMLSelectElement).value },
+                          body: {
+                            standType: (e.target as HTMLSelectElement).value as PatchStandType,
+                          },
                         })}
                     >
                       ${renderStandTypeOptions(p.standType, this.standTypes)}
@@ -306,12 +324,12 @@ export class SmEventPatchInputs extends LitElement {
                   <span class="chain-pill">${eff.chain.summary}</span>
                 </div>`
               : !editable && eff.chain.hops.length === 0
-                ? html`<span style="color:var(--sm-text-muted)">—</span>`
+                ? html`<span class="sm-muted">—</span>`
                 : ''
           }
         </td>
 
-        <td style="text-align:center">
+        <td class="cell-center">
           ${
             editable
               ? html`<input
@@ -325,7 +343,7 @@ export class SmEventPatchInputs extends LitElement {
                   .value=${p.cableLengthFt != null ? String(p.cableLengthFt) : ''}
                   @change=${(e: Event) => {
                     const raw = (e.target as HTMLInputElement).value.trim();
-                    this.emit('sm-update-input', {
+                    emitSmEvent(this, 'sm-update-input', {
                       patchId: p.id,
                       body: { cableLengthFt: raw === '' ? null : Number(raw) },
                     });
@@ -347,7 +365,7 @@ export class SmEventPatchInputs extends LitElement {
                   placeholder="Notes"
                   .value=${p.notes}
                   @change=${(e: Event) =>
-                    this.emit('sm-update-input', {
+                    emitSmEvent(this, 'sm-update-input', {
                       patchId: p.id,
                       body: { notes: (e.target as HTMLInputElement).value },
                     })}
@@ -367,7 +385,7 @@ export class SmEventPatchInputs extends LitElement {
                             type="button"
                             class="btn btn-sm"
                             @click=${() =>
-                              this.emit('sm-override-input', {
+                              emitSmEvent(this, 'sm-override-input', {
                                 basePatch: eff.basePatch,
                                 action: 'replace',
                               })}
@@ -378,7 +396,7 @@ export class SmEventPatchInputs extends LitElement {
                             type="button"
                             class="btn btn-sm"
                             @click=${() =>
-                              this.emit('sm-override-input', {
+                              emitSmEvent(this, 'sm-override-input', {
                                 basePatch: eff.basePatch,
                                 action: 'unused',
                               })}
@@ -392,7 +410,8 @@ export class SmEventPatchInputs extends LitElement {
                               ? html`<button
                                   type="button"
                                   class="btn btn-sm"
-                                  @click=${() => this.emit('sm-edit-input-details', { patch: p })}
+                                  @click=${() =>
+                                    emitSmEvent(this, 'sm-edit-input-details', { patch: p })}
                                 >
                                   Details
                                 </button>`
@@ -402,7 +421,7 @@ export class SmEventPatchInputs extends LitElement {
                             type="button"
                             class="btn btn-sm ${eff.origin === 'act_only' ? 'btn-danger' : ''}"
                             @click=${() =>
-                              this.emit('sm-delete-input', {
+                              emitSmEvent(this, 'sm-delete-input', {
                                 patchId: p.id,
                                 confirmRequired:
                                   eff.origin === 'act_only' &&
@@ -436,51 +455,20 @@ export class SmEventPatchInputs extends LitElement {
       INPUT_PREFERRED_SCHEMAS,
       selectedIds,
     );
-    const issuesByPatch = new Map<string, PatchValidationIssue[]>();
-    for (const iss of this.issues) {
-      if (iss.patchKind !== 'input' || !iss.patchId) continue;
-      if (iss.actId && iss.actId !== this.act.id) continue;
-      const list = issuesByPatch.get(iss.patchId) ?? [];
-      list.push(iss);
-      issuesByPatch.set(iss.patchId, list);
-    }
+    const issuesByPatch = groupPatchIssuesById(this.issues, 'input', this.act.id);
 
     return html`
       <section class="card">
-        <div class="section-head">
-          <h2>Input Patch (${this.effectiveInputs.filter((e) => e.isActive).length} active)</h2>
-          ${
-            this.canEdit
-              ? html`<div class="act-actions">
-                  <button
-                    type="button"
-                    class="btn btn-primary btn-sm"
-                    @click=${() => this.emit('sm-add-input')}
-                  >
-                    + Add Channel
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-sm"
-                    @click=${() => this.emit('sm-open-stereo-input')}
-                  >
-                    + Add Stereo Pair
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-sm"
-                    @click=${() => this.emit('sm-add-blank-inputs', { count: 4 })}
-                  >
-                    + 4 Blank
-                  </button>
-                </div>`
-              : ''
-          }
-        </div>
-
+        ${renderInputPatchHeader({
+          activeCount: this.effectiveInputs.filter((e) => e.isActive).length,
+          canEdit: this.canEdit,
+          onAddChannel: () => emitSmEvent(this, 'sm-add-input'),
+          onAddStereoPair: () => emitSmEvent(this, 'sm-open-stereo-input'),
+          onAddBlank: () => emitSmEvent(this, 'sm-add-blank-inputs', { count: 4 }),
+        })}
         ${
           this.effectiveInputs.length === 0
-            ? html`<div style="color:var(--sm-text-muted);font-size:0.88rem;padding:0.5rem 0">
+            ? html`<div class="patch-table-empty">
                 No input channels
                 yet.${this.canEdit ? ' Click "+ Add Channel" or "+ Add Stereo Pair" to begin.' : ''}
               </div>`
@@ -496,14 +484,14 @@ export class SmEventPatchInputs extends LitElement {
                   <thead>
                     <tr>
                       <th class="col-ch" scope="col">Ch</th>
-                      <th scope="col" style="width:13%">Source</th>
-                      <th scope="col" style="width:18%">Mic / DI</th>
-                      <th scope="col" style="width:54px;text-align:center">48V</th>
-                      <th scope="col" style="width:17%">Stand / Mount</th>
-                      <th scope="col" style="width:18%">Stage / Signal Chain</th>
-                      <th scope="col" style="width:68px;text-align:center">Len (ft)</th>
+                      <th scope="col" class="col-in-source">Source</th>
+                      <th scope="col" class="col-in-mic">Mic / DI</th>
+                      <th scope="col" class="col-in-48v">48V</th>
+                      <th scope="col" class="col-in-stand">Stand / Mount</th>
+                      <th scope="col" class="col-in-chain">Stage / Signal Chain</th>
+                      <th scope="col" class="col-patch-len">Len (ft)</th>
                       <th scope="col">Notes</th>
-                      ${this.canEdit ? html`<th scope="col" style="width:114px;text-align:right">Actions</th>` : ''}
+                      ${this.canEdit ? html`<th scope="col" class="col-patch-actions">Actions</th>` : ''}
                     </tr>
                   </thead>
                   <tbody>

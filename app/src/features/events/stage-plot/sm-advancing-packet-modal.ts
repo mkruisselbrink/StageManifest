@@ -6,11 +6,12 @@
 import type { EventAct } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
+import { stagePlotStyles } from './sm-stage-plot.css.js';
 import '@stagemanifest/ui/define/sm-modal';
 
 /** Section-selection modal for the printable Advancing Packet. */
 export class SmAdvancingPacketModal extends LitElement {
-  public static override styles = [baseControlStyles];
+  public static override styles = [baseControlStyles, stagePlotStyles];
 
   public static override properties = {
     open: { type: Boolean },
@@ -41,11 +42,11 @@ export class SmAdvancingPacketModal extends LitElement {
         @sm-close=${() =>
           this.dispatchEvent(new CustomEvent('sm-close', { bubbles: true, composed: true }))}
       >
-        <div style="display:flex;flex-direction:column;gap:0.55rem">
+        <div class="sp-adv-stack">
           ${
             this.acts.length > 1
               ? html`
-                  <div class="field" style="margin-bottom:0.25rem">
+                  <div class="field sp-adv-act-field">
                     <label for="adv-act-select">Act / Stage Plot Layer</label>
                     <select
                       id="adv-act-select"
@@ -68,10 +69,10 @@ export class SmAdvancingPacketModal extends LitElement {
                 `
               : ''
           }
-          <p style="margin:0;font-size:0.86rem;color:var(--sm-text-muted)">
+          <p class="sp-adv-intro">
             Choose which sections to include in the printable advancing packet:
           </p>
-          <label style="display:flex;align-items:center;gap:0.45rem;font-size:0.9rem">
+          <label class="sp-adv-check">
             <input
               type="checkbox"
               .checked=${this.includePlot}
@@ -79,7 +80,7 @@ export class SmAdvancingPacketModal extends LitElement {
             />
             Stage &amp; Mic Setup Plot (vector SVG)
           </label>
-          <label style="display:flex;align-items:center;gap:0.45rem;font-size:0.9rem">
+          <label class="sp-adv-check">
             <input
               type="checkbox"
               .checked=${this.includeBackbonePlot}
@@ -88,7 +89,7 @@ export class SmAdvancingPacketModal extends LitElement {
             />
             Signal Backbone Plot (vector SVG)
           </label>
-          <label style="display:flex;align-items:center;gap:0.45rem;font-size:0.9rem">
+          <label class="sp-adv-check">
             <input
               type="checkbox"
               .checked=${this.includePower}
@@ -96,7 +97,7 @@ export class SmAdvancingPacketModal extends LitElement {
             />
             AC Power Plot &amp; Circuit Schedule
           </label>
-          <label style="display:flex;align-items:center;gap:0.45rem;font-size:0.9rem">
+          <label class="sp-adv-check">
             <input
               type="checkbox"
               .checked=${this.includePatch}

@@ -129,7 +129,6 @@ export class SmContainersView extends LitElement {
       });
       this.addGearTarget = null;
       this.addGearUnitId = '';
-      await this.store.refresh('units');
       emitToast(this, 'Added unit to container', 'success');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Failed to add gear', 'error');
@@ -150,7 +149,6 @@ export class SmContainersView extends LitElement {
       });
       const tag = this.movingUnit.assetTag;
       this.movingUnit = null;
-      await this.store.refresh('units');
       emitToast(this, `Updated placement for ${tag}`, 'success');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Failed to move unit', 'error');
@@ -188,7 +186,7 @@ export class SmContainersView extends LitElement {
     return html`
       <div class="tree-node ${isRoot ? 'tree-root' : ''}">
         <div class="node-card">
-          <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+          <div class="sm-row sm-row-wrap">
             ${
               hasContents
                 ? html`<button
@@ -223,7 +221,7 @@ export class SmContainersView extends LitElement {
             ${hasBlockingIssue ? html`<span class="badge badge-danger">Blocking Issue</span>` : ''}
             ${rootLoc ? html`<span class="node-sub">· ${rootLoc}</span>` : ''}
           </div>
-          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center" class="tabular">
+          <div class="sm-row-sm sm-row-wrap tabular">
             ${
               childCount > 0
                 ? html`<span class="badge">
@@ -259,10 +257,7 @@ export class SmContainersView extends LitElement {
             }
             ${
               this.isAdmin
-                ? html`<div
-                    class="no-print"
-                    style="display:flex;gap:0.4rem;min-width:160px;justify-content:flex-end"
-                  >
+                ? html`<div class="no-print node-actions">
                     ${
                       node.model?.isContainer
                         ? html`<button
@@ -303,13 +298,12 @@ export class SmContainersView extends LitElement {
                   const bm = modelById.get(b.modelId);
                   return html`
                     <div class="tree-node">
-                      <div class="node-card" style="background:var(--sm-surface-raised)">
-                        <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+                      <div class="node-card bulk-node-card">
+                        <div class="sm-row sm-row-wrap">
                           <span class="tree-toggle-spacer no-print" aria-hidden="true"></span>
                           <button
                             type="button"
-                            class="link-btn"
-                            style="color:var(--sm-text)"
+                            class="link-btn bulk-link"
                             @click=${() => navigateTo(`/models/${encodeURIComponent(b.modelId)}`)}
                           >
                             ${bm?.name ?? b.modelId}
@@ -318,14 +312,11 @@ export class SmContainersView extends LitElement {
                             ${bm?.trackingMode === 'consumable' ? 'Consumable' : 'Bulk'}
                           </span>
                         </div>
-                        <div style="display:flex;align-items:center;gap:0.65rem">
+                        <div class="bulk-qty-row">
                           <strong class="tabular">${b.quantity} qty</strong>
                           ${
                             this.isAdmin
-                              ? html`<div
-                                  class="no-print"
-                                  style="display:flex;min-width:160px;justify-content:flex-end"
-                                >
+                              ? html`<div class="no-print node-actions">
                                   <button
                                     type="button"
                                     class="btn btn-sm"
@@ -389,21 +380,17 @@ export class SmContainersView extends LitElement {
       : [];
 
     return html`
-      <div
-        class="no-print"
-        style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;margin-bottom:1rem;flex-wrap:wrap"
-      >
+      <div class="no-print sm-page-head">
         <div>
-          <h1 style="margin:0;font-size:1.35rem">Containers &amp; Racks</h1>
-          <span style="color:var(--sm-text-muted);font-size:0.86rem" class="tabular">
+          <h1 class="sm-page-title">Containers &amp; Racks</h1>
+          <span class="sm-muted-sm tabular">
             ${visibleRoots.length} of ${containerRoots.length} top-level containers / assemblies
           </span>
         </div>
-        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center">
+        <div class="sm-row sm-row-wrap">
           <input
             type="search"
-            class="input"
-            style="width:240px;flex:0 1 240px;min-height:30px;padding:0.25rem 0.6rem"
+            class="input container-search"
             aria-label="Search containers and contents"
             placeholder="Search rack, case, or gear…"
             .value=${this.searchQuery}
@@ -427,7 +414,7 @@ export class SmContainersView extends LitElement {
 
       ${
         visibleRoots.length === 0
-          ? html`<div class="card" style="color:var(--sm-text-muted)">
+          ? html`<div class="card sm-muted">
               ${q ? 'No containers match your search.' : 'No containers or mounted assemblies yet.'}
             </div>`
           : visibleRoots.map((n) => this.renderNode(n, true, q, modelById))
@@ -454,11 +441,7 @@ export class SmContainersView extends LitElement {
         ?open=${this.movingUnit !== null}
         @sm-close=${() => (this.movingUnit = null)}
       >
-        <form
-          id="container-move-form"
-          style="display:flex;flex-direction:column;gap:0.75rem"
-          @submit=${this.handleSaveMove}
-        >
+        <form id="container-move-form" class="sm-stack" @submit=${this.handleSaveMove}>
           <sm-unit-picker
             label="Parent Container / Unit (leave empty for top-level)"
             .units=${parentCandidates}

@@ -233,13 +233,11 @@ export class SmEventGearList extends LitElement {
 
     return html`
       <div class="card">
-        <h2 style="margin:0 0 0.75rem;font-size:1.05rem">Gear List (${planItems.length})</h2>
+        <h2 class="gear-list-title">Gear List (${planItems.length})</h2>
         ${
           this.isAdmin
             ? html`
-                <div
-                  style="display:grid;grid-template-columns:1fr 72px auto;gap:0.45rem;margin-bottom:0.75rem;align-items:end"
-                >
+                <div class="gear-form-grid">
                   <sm-model-picker
                     accessible-label="Choose equipment model"
                     .models=${s.models}
@@ -271,9 +269,7 @@ export class SmEventGearList extends LitElement {
                 ${
                   s.kits.length > 0
                     ? html`
-                        <div
-                          style="display:grid;grid-template-columns:1fr auto;gap:0.45rem;margin-bottom:0.75rem;align-items:end"
-                        >
+                        <div class="kit-form-grid">
                           <sm-kit-picker
                             accessible-label="Apply kit"
                             .kits=${s.kits}
@@ -286,8 +282,7 @@ export class SmEventGearList extends LitElement {
                           ></sm-kit-picker>
                           <button
                             type="button"
-                            class="btn"
-                            style="white-space:nowrap"
+                            class="btn apply-kit-btn"
                             ?disabled=${!this.pickKitId}
                             @click=${() => void this.handleApplyKit()}
                           >
@@ -320,7 +315,7 @@ export class SmEventGearList extends LitElement {
           return html`
             <div class="item-row">
               <div class="item-top">
-                <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap">
+                <div class="sm-row-sm sm-row-wrap">
                   <button
                     type="button"
                     class="link-btn"
@@ -330,7 +325,7 @@ export class SmEventGearList extends LitElement {
                   </button>
                   <span class="badge">${formatItemSource(it.source)}</span>
                 </div>
-                <div style="display:flex;align-items:center;gap:0.35rem">
+                <div class="sm-row-sm">
                   ${
                     this.isAdmin
                       ? html`
@@ -373,9 +368,7 @@ export class SmEventGearList extends LitElement {
                           >
                             −
                           </button>
-                          <span class="tabular" style="min-width:26px;text-align:center">
-                            ×${it.quantity}
-                          </span>
+                          <span class="tabular qty-display"> ×${it.quantity} </span>
                           <button
                             type="button"
                             class="btn btn-sm"

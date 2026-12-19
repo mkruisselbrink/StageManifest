@@ -17,6 +17,7 @@ import {
   type StagePlotNode,
 } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
+import type { SmEmitFn } from '../../../lib/events.js';
 
 /** Renders a compact switcher when 2+ nodes/drops are stacked within 1.5 ft of the selected item. */
 export function renderCoLocatedSpotSwitcher(props: {
@@ -25,7 +26,7 @@ export function renderCoLocatedSpotSwitcher(props: {
   readonly selectedId: string;
   readonly xFt: number;
   readonly yFt: number;
-  readonly emit: (name: string, detail?: unknown) => void;
+  readonly emit: SmEmitFn;
 }): TemplateResult | '' {
   const { effective, selectedKind, selectedId, xFt, yFt, emit } = props;
   const peers: {
@@ -51,24 +52,17 @@ export function renderCoLocatedSpotSwitcher(props: {
   }
   if (peers.length < 2) return '';
   return html`
-    <div
-      style="padding:0.45rem 0.55rem;border:1px solid var(--sm-border);border-radius:var(--sm-radius-sm);background:var(--sm-surface-raised);margin-bottom:0.35rem"
-    >
-      <div
-        style="font-size:0.74rem;font-weight:700;color:var(--sm-text-muted);margin-bottom:0.3rem"
-      >
-        At this spot (${peers.length})
-      </div>
-      <div style="display:flex;flex-wrap:wrap;gap:0.3rem">
+    <div class="sp-spot-box">
+      <div class="sp-spot-title">At this spot (${peers.length})</div>
+      <div class="sp-spot-peers">
         ${peers.map((peer) => {
           const active = peer.kind === selectedKind && peer.id === selectedId;
           return html`<button
             type="button"
-            class="btn btn-sm ${active ? 'btn-primary' : ''}"
-            style="font-size:0.76rem;padding:0.15rem 0.45rem"
+            class="btn btn-sm sp-spot-btn ${active ? 'btn-primary' : ''}"
             @click=${() => emit('sm-select', { kind: peer.kind, id: peer.id })}
           >
-            ${peer.label} <span style="opacity:0.8">(${peer.meta})</span>
+            ${peer.label} <span class="sp-spot-meta">(${peer.meta})</span>
           </button>`;
         })}
       </div>
@@ -80,30 +74,23 @@ export function renderCoLocatedSpotSwitcher(props: {
 export function renderParallelRunsSwitcher(props: {
   readonly effective: EffectiveStagePlot;
   readonly selectedRun: StageCableRun;
-  readonly emit: (name: string, detail?: unknown) => void;
+  readonly emit: SmEmitFn;
 }): TemplateResult | '' {
   const { effective, selectedRun, emit } = props;
   const key = buildParallelRunKey(selectedRun);
   const peers = effective.cableRuns.filter((r) => buildParallelRunKey(r) === key);
   if (peers.length < 2) return '';
   return html`
-    <div
-      style="padding:0.45rem 0.55rem;border:1px solid var(--sm-border);border-radius:var(--sm-radius-sm);background:var(--sm-surface-raised);margin-bottom:0.35rem"
-    >
-      <div
-        style="font-size:0.74rem;font-weight:700;color:var(--sm-text-muted);margin-bottom:0.3rem"
-      >
-        Between these endpoints (${peers.length})
-      </div>
-      <div style="display:flex;flex-wrap:wrap;gap:0.3rem">
+    <div class="sp-spot-box">
+      <div class="sp-spot-title">Between these endpoints (${peers.length})</div>
+      <div class="sp-spot-peers">
         ${peers.map((peer) => {
           const active = peer.id === selectedRun.id;
           const label =
             formatStageCableRunPillLabel(peer) || (peer.kind === 'power' ? 'AC Run' : 'Signal Run');
           return html`<button
             type="button"
-            class="btn btn-sm ${active ? 'btn-primary' : ''}"
-            style="font-size:0.76rem;padding:0.15rem 0.45rem"
+            class="btn btn-sm sp-spot-btn ${active ? 'btn-primary' : ''}"
             @click=${() => emit('sm-select', { kind: 'run', id: peer.id })}
           >
             ${peer.kind === 'power' ? '⚡ ' : ''}${label}
@@ -120,7 +107,7 @@ export function renderLinkedInputsField(props: {
   readonly allPlacedInputIds?: ReadonlySet<string>;
   readonly inputPatches: readonly EventInputPatch[];
   readonly canEdit: boolean;
-  readonly emit: (name: string, detail?: unknown) => void;
+  readonly emit: SmEmitFn;
 }): TemplateResult | '' {
   const { node, allPlacedInputIds, inputPatches, canEdit, emit } = props;
   if (inputPatches.length === 0) return '';
@@ -137,17 +124,17 @@ export function renderLinkedInputsField(props: {
       <label>Linked Patch Channels (${linked.length})</label>
       ${
         linked.length > 0
-          ? html`<div style="display:flex;flex-wrap:wrap;gap:0.25rem;margin-bottom:0.25rem">
+          ? html`<div class="sp-chips-row">
               ${linked.map(
                 (p) =>
-                  html`<span class="badge" style="gap:0.25rem">
+                  html`<span class="badge sp-chip-badge">
                     Ch ${p.channelNumber}: ${p.sourceName}
                     ${
                       canEdit
                         ? html`<button
                             type="button"
+                            class="sp-chip-x"
                             aria-label="Unlink Ch ${p.channelNumber}"
-                            style="border:none;background:none;cursor:pointer;padding:0 0.1rem;font:inherit;color:inherit"
                             @click=${() =>
                               emit('sm-update-node', {
                                 id: node.id,
@@ -197,7 +184,7 @@ export function renderRunPatchSyncField(props: {
   readonly run: StageCableRun;
   readonly inputPatches: readonly EventInputPatch[];
   readonly disabled: boolean;
-  readonly emit: (name: string, detail?: unknown) => void;
+  readonly emit: SmEmitFn;
 }): TemplateResult | '' {
   const { run, inputPatches, disabled, emit } = props;
   if (run.kind !== 'signal' || inputPatches.length === 0) return '';
@@ -233,17 +220,17 @@ export function renderRunPatchSyncField(props: {
       </label>
       ${
         linkedIds.length > 0
-          ? html`<div style="display:flex;flex-wrap:wrap;gap:0.25rem;margin-bottom:0.25rem">
+          ? html`<div class="sp-chips-row">
               ${linkedIds.map((id) => {
                 const row = inputPatches.find((p) => p.id === id);
-                return html`<span class="badge" style="gap:0.25rem">
+                return html`<span class="badge sp-chip-badge">
                   ${row ? `Ch ${row.channelNumber}: ${row.sourceName}` : id}
                   ${
                     !disabled
                       ? html`<button
                           type="button"
+                          class="sp-chip-x"
                           aria-label="Unlink ${row ? `Ch ${row.channelNumber}` : 'channel'}"
-                          style="border:none;background:none;cursor:pointer;padding:0 0.1rem;font:inherit;color:inherit"
                           @click=${() =>
                             applyLinked(
                               linkedIds.filter((x) => x !== id),

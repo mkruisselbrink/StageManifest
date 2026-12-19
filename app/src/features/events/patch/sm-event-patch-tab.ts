@@ -22,13 +22,17 @@ import { cacheManualUrls } from '@stagemanifest/pwa/client';
 import type {
   AppStateSnapshot,
   AppStateStore,
+  CreateInputPatchInput,
   EventDetailResponse,
   OfflineEventBundle,
+  UpdateInputPatchInput,
+  UpdateOutputPatchInput,
 } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import {
-  buildBaseOverrideBody,
+  buildInputBaseOverrideBody,
+  buildOutputBaseOverrideBody,
   executePatchDelete,
   quickImportPatchDevice,
   type PendingPatchDelete,
@@ -296,8 +300,8 @@ export class SmEventPatchTab extends LitElement {
         @sm-add-input=${() => run(() => p.createInputPatch(evId, actId, { sourceName: '', cableLengthFt: 25 }), 'Failed to add channel')}
         @sm-add-blank-inputs=${(e: CustomEvent<{ count: number }>) => run(() => p.createInputPatch(evId, actId, { count: e.detail.count, cableLengthFt: 25 }), 'Failed to add channels')}
         @sm-open-stereo-input=${() => (this.modalMode = 'stereo-input')}
-        @sm-update-input=${(e: CustomEvent<{ patchId: string; body: Record<string, unknown> }>) => run(() => p.updateInputPatch(evId, actId, e.detail.patchId, e.detail.body), 'Failed to update channel')}
-        @sm-override-input=${(e: CustomEvent<{ basePatch: EventInputPatch; action: 'replace' | 'unused' }>) => run(() => p.createInputPatch(evId, actId, buildBaseOverrideBody(e.detail.basePatch, e.detail.action)), 'Failed to override channel')}
+        @sm-update-input=${(e: CustomEvent<{ patchId: string; body: UpdateInputPatchInput }>) => run(() => p.updateInputPatch(evId, actId, e.detail.patchId, e.detail.body), 'Failed to update channel')}
+        @sm-override-input=${(e: CustomEvent<{ basePatch: EventInputPatch; action: 'replace' | 'unused' }>) => run(() => p.createInputPatch(evId, actId, buildInputBaseOverrideBody(e.detail.basePatch, e.detail.action)), 'Failed to override channel')}
         @sm-delete-input=${(e: CustomEvent<{ patchId: string; confirmRequired?: boolean; label?: string }>) => this.handleDeleteRow('input', actId, e.detail)}
         @sm-edit-input-details=${(e: CustomEvent<{ patch: EventInputPatch }>) => this.openRowModal('input', e.detail.patch)}
       ></sm-event-patch-inputs>
@@ -313,8 +317,8 @@ export class SmEventPatchTab extends LitElement {
         ?canEdit=${canEditPatch}
         @sm-add-output=${() => run(() => p.createOutputPatch(evId, actId, { busName: '', mixerDeviceId: mixerId, cableLengthFt: 25 }), 'Failed to add output')}
         @sm-add-stereo-output=${() => run(() => p.createOutputPatch(evId, actId, { busName: nextStereoOutName, mixerDeviceId: mixerId, cableLengthFt: 25, stereoPair: true }), 'Failed to add stereo output')}
-        @sm-update-output=${(e: CustomEvent<{ patchId: string; body: Record<string, unknown> }>) => run(() => p.updateOutputPatch(evId, actId, e.detail.patchId, e.detail.body), 'Failed to update output')}
-        @sm-override-output=${(e: CustomEvent<{ basePatch: EventOutputPatch; action: 'replace' | 'unused' }>) => run(() => p.createOutputPatch(evId, actId, buildBaseOverrideBody(e.detail.basePatch, e.detail.action)), 'Failed to override output')}
+        @sm-update-output=${(e: CustomEvent<{ patchId: string; body: UpdateOutputPatchInput }>) => run(() => p.updateOutputPatch(evId, actId, e.detail.patchId, e.detail.body), 'Failed to update output')}
+        @sm-override-output=${(e: CustomEvent<{ basePatch: EventOutputPatch; action: 'replace' | 'unused' }>) => run(() => p.createOutputPatch(evId, actId, buildOutputBaseOverrideBody(e.detail.basePatch, e.detail.action)), 'Failed to override output')}
         @sm-delete-output=${(e: CustomEvent<{ patchId: string; confirmRequired?: boolean; label?: string }>) => this.handleDeleteRow('output', actId, e.detail)}
         @sm-edit-output-details=${(e: CustomEvent<{ patch: EventOutputPatch }>) => this.openRowModal('output', e.detail.patch)}
       ></sm-event-patch-outputs>
@@ -360,13 +364,13 @@ export class SmEventPatchTab extends LitElement {
       <div class="patch-stack">
         ${
           effectiveOffline && !s.offlineMode
-            ? html`<div class="val-banner has-warnings" role="status" style="font-size:0.84rem">
+            ? html`<div class="val-banner has-warnings patch-banner-offline" role="status">
                 <strong>Offline Cached Patch Sheet</strong> — Server unreachable; viewing pinned
                 read-only venue bundle until reconnected.
               </div>`
             : ''
         }
-        ${activeResolved?.act.actKind === 'festival_base' && canEditPatch ? html`<div class="val-banner all-clear" role="status" style="font-size:0.82rem;padding:0.45rem 0.7rem"><strong>★ Editing Festival House Base</strong> — Shared house channels &amp; outputs cascade automatically to every act unless overridden.</div>` : ''}
+        ${activeResolved?.act.actKind === 'festival_base' && canEditPatch ? html`<div class="val-banner all-clear patch-banner-base" role="status"><strong>★ Editing Festival House Base</strong> — Shared house channels &amp; outputs cascade automatically to every act unless overridden.</div>` : ''}
         <sm-event-patch-header
           .sheet=${sheet}
           .resolvedAll=${resolvedAll}
@@ -478,7 +482,7 @@ export class SmEventPatchTab extends LitElement {
         }}
         @sm-close-device=${() => (this.deviceModalOpen = false)}
         @sm-close-modal=${() => (this.modalMode = 'none')}
-        @sm-save-stereo-input=${(e: CustomEvent<Record<string, unknown>>) =>
+        @sm-save-stereo-input=${(e: CustomEvent<CreateInputPatchInput>) =>
           void this.runAction(async () => {
             const actId = await this.ensureActiveAct();
             await this.store.patch.createInputPatch(ev.id, actId, e.detail);

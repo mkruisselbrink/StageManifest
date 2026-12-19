@@ -10,206 +10,16 @@
 import { renderCode128Svg } from '@stagemanifest/core';
 import type { AppStateSnapshot } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
+import { labelSheetPanelStyles } from './sm-label-sheet-panel.css.js';
 import '@stagemanifest/ui/define/sm-category-picker';
 
 type LabelLayout = 'grid' | 'avery5160' | 'thermal';
 
-const labelCss = css`
-  .controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.55rem;
-    align-items: center;
-    margin-bottom: 0.85rem;
-  }
-  .label-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-    gap: 0.65rem;
-  }
-  .label-grid.avery5160 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.125in;
-  }
-  @media screen and (max-width: 600px) {
-    .label-grid.avery5160 {
-      grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr));
-    }
-  }
-  .label-grid.thermal {
-    grid-template-columns: 1fr;
-    max-width: 2.4in;
-    gap: 0.15in;
-  }
-  .label-card {
-    box-sizing: border-box;
-    border: 1.5px solid var(--sm-accent);
-    border-radius: var(--sm-radius-sm);
-    padding: 0.45rem 0.5rem;
-    background: #ffffff;
-    color: #000000;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: space-between;
-    min-height: 124px;
-    gap: 0.25rem;
-    break-inside: avoid;
-    position: relative;
-    cursor: pointer;
-  }
-  .label-card svg {
-    max-width: 100%;
-    height: auto;
-    display: block;
-  }
-  .label-card.hidden-selected {
-    display: none;
-  }
-  .label-header {
-    min-height: 2.85rem;
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-  }
-  .label-title {
-    font-size: 0.74rem;
-    font-weight: 700;
-    text-align: center;
-    padding: 0 1.65rem;
-    line-height: 1.25;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  .label-subtitle {
-    font-size: 0.68rem;
-    color: #374151;
-    text-align: center;
-    padding: 0 1rem;
-    line-height: 1.2;
-    max-width: 100%;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .label-tag {
-    font-size: 0.78rem;
-    font-weight: 600;
-  }
-  .label-card.unselected {
-    border: 1px dashed #cbd5e1;
-    background: #f8fafc;
-  }
-  .label-card.unselected svg {
-    opacity: 0.3;
-  }
-  .label-pick {
-    position: absolute;
-    top: 0.35rem;
-    left: 0.35rem;
-  }
-  @media print {
-    .no-print,
-    .label-pick,
-    .label-card.unselected {
-      display: none !important;
-    }
-    .label-title,
-    .label-subtitle {
-      padding: 0;
-    }
-    .label-card svg {
-      max-width: 100%;
-      height: auto;
-      display: block;
-    }
-    .label-card.hidden-selected {
-      display: flex !important;
-    }
-    .label-grid.avery5160 {
-      grid-template-columns: repeat(3, 2.625in);
-      gap: 0 0.125in;
-    }
-    .label-grid.avery5160 .label-card {
-      height: 1in;
-      min-height: 0;
-      overflow: hidden;
-      border: none;
-      padding: 0.04in 0.07in;
-      gap: 0.08rem;
-      justify-content: center;
-    }
-    .label-grid.avery5160 .label-header,
-    .label-grid.thermal .label-header {
-      min-height: 0;
-    }
-    .label-grid.avery5160 .label-title {
-      font-size: 0.68rem;
-      line-height: 1.12;
-    }
-    .label-grid.avery5160 .label-subtitle {
-      font-size: 0.62rem;
-      line-height: 1.1;
-    }
-    .label-grid.avery5160 .label-card svg {
-      max-height: 28px;
-      width: auto;
-      max-width: 100%;
-    }
-    .label-grid.avery5160 .label-tag {
-      font-size: 0.7rem;
-      line-height: 1.1;
-    }
-    .label-grid.thermal {
-      display: block;
-      max-width: none;
-      gap: 0;
-    }
-    .label-grid.thermal .label-card {
-      width: 2.25in;
-      height: 1.25in;
-      min-height: 0;
-      overflow: hidden;
-      border: none;
-      padding: 0.05in 0.08in;
-      gap: 0.1rem;
-      page-break-after: always;
-      break-after: page;
-      justify-content: center;
-    }
-    .label-grid.thermal .label-title {
-      font-size: 0.72rem;
-      line-height: 1.15;
-    }
-    .label-grid.thermal .label-subtitle {
-      font-size: 0.64rem;
-      line-height: 1.1;
-    }
-    .label-grid.thermal .label-card svg {
-      max-height: 36px;
-      width: auto;
-      max-width: 100%;
-    }
-    .label-grid.thermal .label-tag {
-      font-size: 0.74rem;
-      line-height: 1.1;
-    }
-    .label-grid.thermal .label-card.last-selected {
-      page-break-after: auto;
-      break-after: auto;
-    }
-  }
-`;
-
 /** Configurable Code128 SVG label sheet panel (`<sm-label-sheet-panel>`). */
 export class SmLabelSheetPanel extends LitElement {
-  public static override styles = [baseControlStyles, labelCss];
+  public static override styles = [baseControlStyles, labelSheetPanelStyles];
 
   public static override properties = {
     state: { attribute: false },
@@ -342,12 +152,11 @@ export class SmLabelSheetPanel extends LitElement {
     };
 
     return html`
-      <div class="card no-print" style="margin-bottom:0.85rem">
+      <div class="card no-print sm-mb-md">
         <div class="controls">
           <input
-            class="input"
+            class="input label-search"
             type="search"
-            style="max-width:240px"
             aria-label="Filter labels"
             placeholder="Filter tag, model, or name…"
             .value=${this.searchQuery}
@@ -365,8 +174,7 @@ export class SmLabelSheetPanel extends LitElement {
               (this.categoryFilter = e.detail.value ?? '')}
           ></sm-category-picker>
           <select
-            class="select"
-            style="width:auto"
+            class="select sm-w-auto"
             aria-label="Label print layout"
             .value=${this.layout}
             @change=${(e: Event) =>
@@ -376,7 +184,7 @@ export class SmLabelSheetPanel extends LitElement {
             <option value="avery5160">Layout: Avery 5160 (3×10 — 2.625″ × 1″)</option>
             <option value="thermal">Layout: Thermal Roll (2.25″ × 1.25″)</option>
           </select>
-          <label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.84rem">
+          <label class="sm-check-label">
             <input
               type="checkbox"
               .checked=${this.includeRetired}
@@ -386,10 +194,8 @@ export class SmLabelSheetPanel extends LitElement {
             Include retired
           </label>
         </div>
-        <div
-          style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;font-size:0.85rem"
-        >
-          <span class="tabular" style="color:var(--sm-text-muted)">
+        <div class="sm-row-between sm-text-sm">
+          <span class="tabular sm-muted">
             Showing ${visibleUnits.length}
             ${this.includeRetired ? '' : 'active '}unit${visibleUnits.length === 1 ? '' : 's'} ·
             <strong>${totalPrintableCount}</strong> selected to print
@@ -404,7 +210,7 @@ export class SmLabelSheetPanel extends LitElement {
                 : ''
             }
           </span>
-          <div style="display:flex;gap:0.4rem">
+          <div class="sm-row-sm">
             <button
               type="button"
               class="btn btn-sm"
@@ -430,10 +236,8 @@ export class SmLabelSheetPanel extends LitElement {
       ${
         visibleUnits.length === 0
           ? html`
-              <section class="card" style="text-align:center;padding:1.5rem">
-                <p style="margin:0 0 0.65rem;color:var(--sm-text-muted)">
-                  No active units match the current filters.
-                </p>
+              <section class="card sm-empty-card">
+                <p class="sm-m-0 sm-mb-sm sm-muted">No active units match the current filters.</p>
                 <button
                   type="button"
                   class="btn btn-sm"

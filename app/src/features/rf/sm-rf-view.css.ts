@@ -73,4 +73,46 @@ export const rfViewStyles = css`
       color: var(--sm-text-muted);
     }
   }
+  .rf-offline-note {
+    margin: -0.5rem 0 0.85rem;
+    font-size: 0.84rem;
+    color: var(--sm-text-muted);
+  }
+  .rf-overlap-card {
+    margin-bottom: 0.9rem;
+    padding: 0.8rem 1rem;
+    border-left: 4px solid var(--sm-warning);
+  }
+  .rf-overlap-title {
+    display: block;
+    margin-bottom: 0.35rem;
+    font-size: 0.92rem;
+  }
+  .rf-overlap-list {
+    margin: 0;
+    padding-left: 1.2rem;
+    font-size: 0.85rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  .rf-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+  .rf-group-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.6rem;
+  }
+  .rf-events-cell {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    justify-content: flex-end;
+  }
 `;

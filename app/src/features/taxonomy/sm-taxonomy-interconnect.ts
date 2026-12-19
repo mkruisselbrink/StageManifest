@@ -11,34 +11,18 @@
 import type { ConnectorGender, ConnectorTypeRecord, SignalTypeRecord } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import { formatConnectorGender } from '../../lib/format/status.js';
 import { handleSpaLinkClick } from '../../routing/router.js';
 import './sm-taxonomy-interconnect-modals.js';
+import { taxonomyInterconnectStyles } from './sm-taxonomy-interconnect.css.js';
 import { emitToast } from '../../lib/toast.js';
 import '@stagemanifest/ui/define/sm-confirm-dialog';
 import '@stagemanifest/ui/define/sm-connector-multi-picker';
 
-const icCss = css`
-  .inline-form {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.55rem;
-    align-items: end;
-    margin-bottom: 1rem;
-  }
-  .filter-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-    margin-bottom: 0.75rem;
-  }
-`;
-
 /** CRUD UI for Signal Types and Connector Types (`<sm-taxonomy-interconnect>`). */
 export class SmTaxonomyInterconnect extends LitElement {
-  public static override styles = [baseControlStyles, icCss];
+  public static override styles = [baseControlStyles, taxonomyInterconnectStyles];
 
   public static override properties = {
     store: { attribute: false },
@@ -112,7 +96,6 @@ export class SmTaxonomyInterconnect extends LitElement {
       this.draftNotes = '';
       this.draftMates = [];
       this.draftWarnMates = [];
-      await this.store.refresh('signalTypes', 'connectorTypes');
       emitToast(this, `Added ${label}`, 'success');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Create failed', 'error');
@@ -123,7 +106,6 @@ export class SmTaxonomyInterconnect extends LitElement {
     try {
       if (this.mode === 'signal_types') await this.store.taxonomy.deleteSignalType(id);
       else await this.store.taxonomy.deleteConnectorType(id);
-      await this.store.refresh('signalTypes', 'connectorTypes');
       emitToast(this, `Deleted ${id}`, 'info');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Delete failed', 'error');
@@ -170,7 +152,7 @@ export class SmTaxonomyInterconnect extends LitElement {
         this.isAdmin
           ? html`
               <form class="card inline-form" @submit=${this.handleCreate}>
-                <div class="field" style="flex:1 1 160px">
+                <div class="field ic-field-label">
                   <label for="ic-label">${isSig ? 'Signal Label' : 'Connector Label'}</label>
                   <input
                     id="ic-label"
@@ -181,7 +163,7 @@ export class SmTaxonomyInterconnect extends LitElement {
                     @input=${(e: Event) => (this.draftLabel = (e.target as HTMLInputElement).value)}
                   />
                 </div>
-                <div class="field" style="flex:0 1 150px">
+                <div class="field ic-field-id">
                   <label for="ic-id">ID (optional)</label>
                   <input
                     id="ic-id"
@@ -191,7 +173,7 @@ export class SmTaxonomyInterconnect extends LitElement {
                     @input=${(e: Event) => (this.draftId = (e.target as HTMLInputElement).value)}
                   />
                 </div>
-                <div class="field" style="flex:0 1 140px">
+                <div class="field ic-field-grp">
                   <label for="ic-grp">${isSig ? 'Group' : 'Family'}</label>
                   <input
                     id="ic-grp"
@@ -204,7 +186,7 @@ export class SmTaxonomyInterconnect extends LitElement {
                 ${
                   isSig
                     ? html`
-                        <div class="field" style="flex:1 1 180px">
+                        <div class="field ic-field-notes">
                           <label for="ic-notes">Notes</label>
                           <input
                             id="ic-notes"
@@ -234,7 +216,7 @@ export class SmTaxonomyInterconnect extends LitElement {
                             </option>
                           </select>
                         </div>
-                        <div style="flex:1 1 260px">
+                        <div class="ic-field-mates">
                           <sm-connector-multi-picker
                             label="Mates With"
                             .connectorTypes=${s.connectorTypes}
@@ -254,17 +236,15 @@ export class SmTaxonomyInterconnect extends LitElement {
 
       <div class="filter-bar">
         <input
-          class="input"
+          class="input ic-search"
           type="search"
-          style="width:280px;max-width:100%"
           aria-label="Filter ${isSig ? 'signal types' : 'connector types'}"
           placeholder=${isSig ? 'Search signals…' : 'Search connectors or families…'}
           .value=${this.searchQuery}
           @input=${(e: Event) => (this.searchQuery = (e.target as HTMLInputElement).value)}
         />
         <select
-          class="select"
-          style="width:auto"
+          class="select sm-w-auto"
           aria-label="Filter by ${isSig ? 'group' : 'family'}"
           .value=${this.groupFilter}
           @change=${(e: Event) => (this.groupFilter = (e.target as HTMLSelectElement).value)}
@@ -274,7 +254,7 @@ export class SmTaxonomyInterconnect extends LitElement {
         </select>
         ${
           !isSig
-            ? html`<span style="font-size:0.8rem;color:var(--sm-text-muted)">
+            ? html`<span class="sm-muted-xs">
                 <span class="badge badge-warning">warn</span> = mechanically fits, but check signal
                 compatibility (e.g. TS ↔ TRS).
               </span>`
@@ -312,13 +292,11 @@ export class SmTaxonomyInterconnect extends LitElement {
                           </a>
                         </td>
                         <td><span class="badge">${st.groupName}</span></td>
-                        <td style="color:var(--sm-text-muted);font-size:0.84rem">
-                          ${st.notes || '—'}
-                        </td>
+                        <td class="sm-muted-sm">${st.notes || '—'}</td>
                         ${
                           this.isAdmin
                             ? html`<td>
-                                <div style="display:flex;gap:0.35rem">
+                                <div class="sm-row-sm">
                                   <button
                                     type="button"
                                     class="btn btn-sm"
@@ -362,7 +340,7 @@ export class SmTaxonomyInterconnect extends LitElement {
                           <span class="badge">${ct.family}</span>
                           <span class="badge">${formatConnectorGender(ct.gender)}</span>
                         </td>
-                        <td class="mono" style="font-size:0.8rem">
+                        <td class="mono sm-text-xs">
                           ${ct.matesWith.join(', ') || '—'}
                           ${
                             ct.warnMatesWith.length > 0
@@ -378,7 +356,7 @@ export class SmTaxonomyInterconnect extends LitElement {
                         ${
                           this.isAdmin
                             ? html`<td>
-                                <div style="display:flex;gap:0.35rem">
+                                <div class="sm-row-sm">
                                   <button
                                     type="button"
                                     class="btn btn-sm"

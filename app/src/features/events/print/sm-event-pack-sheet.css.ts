@@ -101,4 +101,24 @@ export const packSheetStyles = css`
     padding-top: 0.45rem;
     margin-top: 0.5rem;
   }
+  .sheet-head-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 0.4rem;
+  }
+  .sheet-title {
+    margin: 0;
+    font-size: 1.35rem;
+  }
+  .sheet-kind-status {
+    font-size: 0.82rem;
+    text-transform: uppercase;
+  }
+  .crew-notes-box {
+    padding: 0.5rem 0.7rem;
+    border: 1px solid #999;
+    margin-bottom: 0.85rem;
+    font-size: 0.85rem;
+  }
 `;

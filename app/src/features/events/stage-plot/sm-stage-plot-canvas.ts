@@ -22,6 +22,7 @@ import {
 } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
+import { emitSmEvent } from '../../../lib/events.js';
 import {
   buildStageGridSvg,
   renderCanvasBanners,
@@ -51,7 +52,21 @@ export interface StagePlotRouteMode {
   readonly label: string;
 }
 
-/** Interactive SVG stage canvas (`<sm-stage-plot-canvas>`). */
+/**
+ * Interactive SVG stage canvas (`<sm-stage-plot-canvas>`).
+ *
+ * @fires sm-zoom-change
+ * @fires sm-select
+ * @fires sm-move-item
+ * @fires sm-insert-waypoint
+ * @fires sm-move-waypoint
+ * @fires sm-remove-waypoint
+ * @fires sm-complete-route
+ * @fires sm-cancel-route
+ * @fires sm-cancel-calibrate
+ * @fires sm-start-tap-route
+ * @fires sm-calibrate-points
+ */
 export class SmStagePlotCanvas extends LitElement {
   public static override styles = [baseControlStyles, stagePlotStyles];
 
@@ -150,29 +165,19 @@ export class SmStagePlotCanvas extends LitElement {
     };
   }
 
-  private emitEvt(name: string, detail?: unknown): void {
-    this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
-  }
-
   private emitSelect(sel: StagePlotSelection): void {
-    this.emitEvt('sm-select', sel);
+    emitSmEvent(this, 'sm-select', sel);
   }
 
   private emitMove(kind: 'node' | 'power_drop', id: string, xFt: number, yFt: number): void {
-    this.emitEvt('sm-move-item', { kind, id, xFt, yFt });
+    emitSmEvent(this, 'sm-move-item', { kind, id, xFt, yFt });
   }
 
   private emitCompleteRoute(targetKind: 'node' | 'power_drop', targetId: string): void {
     const waypoints = [...this.routeWaypoints];
     this.routeWaypoints = [];
     this.routeCursor = null;
-    this.dispatchEvent(
-      new CustomEvent('sm-complete-route', {
-        detail: { targetKind, targetId, waypoints },
-        bubbles: true,
-        composed: true,
-      }),
-    );
+    emitSmEvent(this, 'sm-complete-route', { targetKind, targetId, waypoints });
   }
 
   private handlePointerDownItem(
@@ -276,13 +281,7 @@ export class SmStagePlotCanvas extends LitElement {
       } else {
         const p1 = this.calibP1;
         this.calibP1 = null;
-        this.dispatchEvent(
-          new CustomEvent('sm-calibrate-points', {
-            detail: { p1Norm: p1, p2Norm: { x: nx, y: ny } },
-            bubbles: true,
-            composed: true,
-          }),
-        );
+        emitSmEvent(this, 'sm-calibrate-points', { p1Norm: p1, p2Norm: { x: nx, y: ny } });
       }
       return;
     }
@@ -343,57 +342,57 @@ export class SmStagePlotCanvas extends LitElement {
     const circuitByDropId = new Map(this.circuits.map((c) => [c.powerDropId, c]));
 
     const runProps = {
-      runs: visibleRuns,
-      nodesById,
-      dropsById,
-      tapPosByKey,
-      verByRunId,
-      selection: this.selection,
-      showSignal: this.showSignal && this.viewMode !== 'power_only',
-      showPower:
-        this.showPower && this.viewMode !== 'stage_setup' && this.viewMode !== 'signal_backbone',
-      canEdit: this.canEdit,
+      data: {
+        runs: visibleRuns,
+        nodesById,
+        dropsById,
+        tapPosByKey,
+        verByRunId,
+        occupiedBoxes,
+      },
+      view: {
+        selection: this.selection,
+        showSignal: this.showSignal && this.viewMode !== 'power_only',
+        showPower:
+          this.showPower && this.viewMode !== 'stage_setup' && this.viewMode !== 'signal_backbone',
+        canEdit: this.canEdit,
+        cableLabelMode: this.cableLabelMode,
+      },
       sx,
       sy,
-      occupiedBoxes,
-      cableLabelMode: this.cableLabelMode,
-      onSelectRun: (runId: string, e?: MouseEvent, polyPts?: readonly StagePointFt[]) => {
-        const now = Date.now();
-        const isDbl =
-          this.canEdit &&
-          e &&
-          polyPts &&
-          this.lastRunClick.id === runId &&
-          now - this.lastRunClick.at < 450;
-        this.lastRunClick = { id: runId, at: isDbl ? 0 : now };
-        if (isDbl) {
-          const raw = this.clientToStageFt(e.clientX, e.clientY);
-          if (raw) {
-            const pt = this.clampAndSnap(raw.xFt, raw.yFt);
-            const index = findNearestSegmentIndex(polyPts, pt);
-            this.emitSelect({ kind: 'run', id: runId });
-            this.dispatchEvent(
-              new CustomEvent('sm-insert-waypoint', {
-                detail: { runId, pt, index },
-                bubbles: true,
-                composed: true,
-              }),
-            );
-            return;
+      actions: {
+        onSelectRun: (runId: string, e?: MouseEvent, polyPts?: readonly StagePointFt[]) => {
+          const now = Date.now();
+          const isDbl =
+            this.canEdit &&
+            e &&
+            polyPts &&
+            this.lastRunClick.id === runId &&
+            now - this.lastRunClick.at < 450;
+          this.lastRunClick = { id: runId, at: isDbl ? 0 : now };
+          if (isDbl) {
+            const raw = this.clientToStageFt(e.clientX, e.clientY);
+            if (raw) {
+              const pt = this.clampAndSnap(raw.xFt, raw.yFt);
+              const index = findNearestSegmentIndex(polyPts, pt);
+              this.emitSelect({ kind: 'run', id: runId });
+              emitSmEvent(this, 'sm-insert-waypoint', { runId, pt, index });
+              return;
+            }
           }
-        }
-        this.emitSelect({ kind: 'run', id: runId });
+          this.emitSelect({ kind: 'run', id: runId });
+        },
+        onStartTapRoute: (runId: string, tapIndex: number, label: string) =>
+          emitSmEvent(this, 'sm-start-tap-route', { runId, tapIndex, label }),
+        onPointerDownWaypoint: (e: PointerEvent, runId: string, index: number) => {
+          if (e.button !== 0) return;
+          this.draggingWaypoint = { runId, index };
+          (e.currentTarget as Element).setPointerCapture(e.pointerId);
+        },
+        onPointerEndWaypoint: () => this.handlePointerEnd(),
+        onRemoveWaypoint: (runId: string, index: number) =>
+          emitSmEvent(this, 'sm-remove-waypoint', { runId, index }),
       },
-      onStartTapRoute: (runId: string, tapIndex: number, label: string) =>
-        this.emitEvt('sm-start-tap-route', { runId, tapIndex, label }),
-      onPointerDownWaypoint: (e: PointerEvent, runId: string, index: number) => {
-        if (e.button !== 0) return;
-        this.draggingWaypoint = { runId, index };
-        (e.currentTarget as Element).setPointerCapture(e.pointerId);
-      },
-      onPointerEndWaypoint: () => this.handlePointerEnd(),
-      onRemoveWaypoint: (runId: string, index: number) =>
-        this.emitEvt('sm-remove-waypoint', { runId, index }),
     };
     const svgStyle =
       this.zoom === 1
@@ -415,10 +414,10 @@ export class SmStagePlotCanvas extends LitElement {
           routeMode: this.routeMode,
           calibrating: this.calibrating,
           hasCalibP1: Boolean(this.calibP1),
-          onCancelRoute: () => this.emitEvt('sm-cancel-route'),
+          onCancelRoute: () => emitSmEvent(this, 'sm-cancel-route'),
           onCancelCalibrate: () => {
             this.calibP1 = null;
-            this.emitEvt('sm-cancel-calibrate');
+            emitSmEvent(this, 'sm-cancel-calibrate');
           },
         })}
 
@@ -427,10 +426,10 @@ export class SmStagePlotCanvas extends LitElement {
           @keydown=${(e: KeyboardEvent) => {
             if (e.key !== 'Escape') return;
             this.emitSelect(null);
-            if (this.routeMode) this.emitEvt('sm-cancel-route');
+            if (this.routeMode) emitSmEvent(this, 'sm-cancel-route');
             if (this.calibrating) {
               this.calibP1 = null;
-              this.emitEvt('sm-cancel-calibrate');
+              emitSmEvent(this, 'sm-cancel-calibrate');
             }
           }}
         >
@@ -447,7 +446,7 @@ export class SmStagePlotCanvas extends LitElement {
                 0.6,
                 Math.min(2, Math.round((this.zoom + (e.deltaY < 0 ? 0.1 : -0.1)) * 100) / 100),
               );
-              this.emitEvt('sm-zoom-change', next);
+              emitSmEvent(this, 'sm-zoom-change', next);
             }}
             @pointermove=${(e: PointerEvent) => {
               if (this.draggingId && this.dragKind) {
@@ -461,7 +460,7 @@ export class SmStagePlotCanvas extends LitElement {
               if (!pt) return;
               const snapped = this.clampAndSnap(pt.xFt, pt.yFt);
               if (this.draggingWaypoint) {
-                this.emitEvt('sm-move-waypoint', { ...this.draggingWaypoint, pt: snapped });
+                emitSmEvent(this, 'sm-move-waypoint', { ...this.draggingWaypoint, pt: snapped });
               } else {
                 this.routeCursor = snapped;
               }
@@ -486,7 +485,10 @@ export class SmStagePlotCanvas extends LitElement {
               sx,
               sy,
             })}
-            ${renderCanvasCableRunStrokes({ ...runProps, filterMode: 'unselected' })}
+            ${renderCanvasCableRunStrokes({
+              ...runProps,
+              view: { ...runProps.view, filterMode: 'unselected' },
+            })}
             ${renderStageNodesAndDropsSvg({
               showPower: this.showPower,
               showStage: this.showStage,
@@ -509,9 +511,15 @@ export class SmStagePlotCanvas extends LitElement {
               onPointerEnd: () => this.handlePointerEnd(),
               onKeydown: (e, kind, id, xFt, yFt) => this.handleItemKeydown(e, kind, id, xFt, yFt),
             })}
-            ${renderCanvasCableRunStrokes({ ...runProps, filterMode: 'selected' })}
+            ${renderCanvasCableRunStrokes({
+              ...runProps,
+              view: { ...runProps.view, filterMode: 'selected' },
+            })}
             ${renderCanvasCableRunLabels(runProps)}
-            ${renderCanvasCableRunStrokes({ ...runProps, filterMode: 'selected_handles' })}
+            ${renderCanvasCableRunStrokes({
+              ...runProps,
+              view: { ...runProps.view, filterMode: 'selected_handles' },
+            })}
             ${renderRouteAndCalibOverlay({
               effective: eff,
               routeMode: this.routeMode,

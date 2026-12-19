@@ -187,7 +187,6 @@ export class SmEnrichmentView extends LitElement {
         [...selectedAttachments],
         [...selectedReclassifications],
       );
-      await this.store.refresh('models', 'units', 'enrichmentCount');
       await this.load();
       const parts: string[] = [];
       if (selectedFields.size > 0) parts.push(`${selectedFields.size} field(s)`);
@@ -240,7 +239,6 @@ export class SmEnrichmentView extends LitElement {
         Boolean(item.diff?.isStale && confirmedStale),
         [...selectedAttachments],
       );
-      await this.store.refresh('models', 'units', 'enrichmentCount');
       await this.load();
       const parts: string[] = [];
       if (selectedFields.size > 0) parts.push(`${selectedFields.size} field(s)`);
@@ -275,7 +273,6 @@ export class SmEnrichmentView extends LitElement {
           selectedReclassificationsById: this.selectedReclassificationsById,
         },
       );
-      await this.store.refresh('models', 'units', 'enrichmentCount');
       await this.load();
       const staleNote = skippedStaleIds.length
         ? ` (${skippedStaleIds.length} stale skipped — review individually)`
@@ -310,7 +307,7 @@ export class SmEnrichmentView extends LitElement {
       visibleUnits.every((u) => this.selectedBatchUnitIds.has(u.proposal.id));
 
     return html`
-      <h1 style="margin:0 0 0.75rem;font-size:1.35rem">AI Enrichment Review Queue</h1>
+      <h1 class="enr-page-title">AI Enrichment Review Queue</h1>
       ${
         !this.loading
           ? renderEnrichmentFilterAndBatchBar({
@@ -358,13 +355,11 @@ export class SmEnrichmentView extends LitElement {
         this.loading
           ? html`<div class="card">Loading pending proposals…</div>`
           : totalVisible === 0
-            ? html`<div class="card" style="color:var(--sm-text-muted)">
-                No pending AI enrichment proposals.
-              </div>`
+            ? html`<div class="card sm-muted">No pending AI enrichment proposals.</div>`
             : visibleCount === 0
               ? ''
               : html`
-                  <div style="display:flex;flex-direction:column;gap:0.85rem">
+                  <div class="enr-list">
                     ${visibleUnits.map((item) => {
                       const allFields = item.diff?.changes.map((c) => c.fieldPath) ?? [];
                       const selectedFields =

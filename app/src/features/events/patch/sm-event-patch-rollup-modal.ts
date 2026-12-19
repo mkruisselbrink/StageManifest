@@ -9,17 +9,12 @@
 
 import type { EventPatchRollup, StageEvent } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import { formatEventStatus } from '../../../lib/format/status.js';
+import { eventPatchRollupModalStyles } from './sm-event-patch-rollup-modal.css.js';
 import { eventPatchStyles } from './sm-event-patch-tab.css.js';
 import { eventPatchTableStyles } from './sm-event-patch-table.css.js';
 import '@stagemanifest/ui/define/sm-modal';
-
-const rollupModalStyles = css`
-  sm-modal {
-    --sm-modal-max-width: 780px;
-  }
-`;
 
 /** Cross-act peak gear, stand, and cable rollup preview + pack-list sync modal. */
 export class SmEventPatchRollupModal extends LitElement {
@@ -27,7 +22,7 @@ export class SmEventPatchRollupModal extends LitElement {
     baseControlStyles,
     eventPatchStyles,
     eventPatchTableStyles,
-    rollupModalStyles,
+    eventPatchRollupModalStyles,
   ];
 
   public static override properties = {
@@ -130,18 +125,18 @@ export class SmEventPatchRollupModal extends LitElement {
   private renderLockBanner() {
     if (this.canSyncPackList) return '';
     if (this.offlineMode) {
-      return html`<div class="val-banner has-warnings" style="font-size:0.82rem">
+      return html`<div class="val-banner has-warnings rollup-banner">
         <strong>Offline Venue Mode</strong> — Pack List Sync is unavailable until reconnected.
       </div>`;
     }
     if (!this.isAdmin) {
-      return html`<div class="val-banner has-warnings" style="font-size:0.82rem">
+      return html`<div class="val-banner has-warnings rollup-banner">
         <strong>Read-Only Crew Access</strong> — Only Admins can sync rollup lines to the Event Pack
         List.
       </div>`;
     }
     const statusLabel = this.event ? formatEventStatus(this.event.status) : 'Locked';
-    return html`<div class="val-banner has-warnings" style="font-size:0.82rem">
+    return html`<div class="val-banner has-warnings rollup-banner">
       Pack List Sync is available while the event is <strong>Planned</strong> or
       <strong>Packing</strong> (current status: <strong>${statusLabel}</strong>).
     </div>`;
@@ -162,7 +157,7 @@ export class SmEventPatchRollupModal extends LitElement {
             ? html`<div>Loading rollup…</div>`
             : html`
                 <div class="patch-stack">
-                  <div style="font-size:0.84rem;color:var(--sm-text-muted)">
+                  <div class="rollup-intro">
                     Calculates peak concurrent gear, stands, and cables across all acts (reusable
                     gear is pooled across acts, shared house gear is counted once, and dedicated
                     pre-wired rigs are summed). Syncing is strictly additive and never removes
@@ -172,12 +167,12 @@ export class SmEventPatchRollupModal extends LitElement {
                   ${this.renderLockBanner()}
 
                   <div>
-                    <h3 style="margin:0 0 0.4rem;font-size:0.94rem">
+                    <h3 class="rollup-heading">
                       Gear &amp; Patch Devices (${r.gearDemand.length})
                     </h3>
                     ${
                       r.gearDemand.length === 0
-                        ? html`<div style="font-size:0.82rem;color:var(--sm-text-muted)">
+                        ? html`<div class="rollup-empty">
                             No company-owned gear assigned to patch rows yet.
                           </div>`
                         : html`<div
@@ -189,11 +184,11 @@ export class SmEventPatchRollupModal extends LitElement {
                             <table class="patch-table patch-table-compact">
                               <thead>
                                 <tr>
-                                  <th scope="col" style="width:38px">Sync</th>
+                                  <th scope="col" class="rollup-sync-col">Sync</th>
                                   <th scope="col">Model</th>
-                                  <th scope="col" style="text-align:right">Peak Needed</th>
-                                  <th scope="col" style="text-align:right">On Pack List</th>
-                                  <th scope="col" style="text-align:right">Delta</th>
+                                  <th scope="col" class="rollup-num-col">Peak Needed</th>
+                                  <th scope="col" class="rollup-num-col">On Pack List</th>
+                                  <th scope="col" class="rollup-num-col">Delta</th>
                                 </tr>
                               </thead>
                               <tbody>
@@ -225,13 +220,9 @@ export class SmEventPatchRollupModal extends LitElement {
                                         <strong>${g.modelName}</strong>
                                         <div class="cell-sub">${g.reason}</div>
                                       </td>
-                                      <td class="tabular" style="text-align:right">
-                                        ${g.peakNeededQty}
-                                      </td>
-                                      <td class="tabular" style="text-align:right">
-                                        ${g.packedQty}
-                                      </td>
-                                      <td class="tabular" style="text-align:right;font-weight:600">
+                                      <td class="tabular rollup-num-col">${g.peakNeededQty}</td>
+                                      <td class="tabular rollup-num-col">${g.packedQty}</td>
+                                      <td class="tabular rollup-delta-cell">
                                         ${g.deltaToAdd > 0 ? `+${g.deltaToAdd}` : '0'}
                                       </td>
                                     </tr>
@@ -244,13 +235,13 @@ export class SmEventPatchRollupModal extends LitElement {
                   </div>
 
                   <div>
-                    <h3 style="margin:0 0 0.4rem;font-size:0.94rem">
+                    <h3 class="rollup-heading">
                       Stands &amp; Mounting (${r.standDemand.length} types — shared stands counted
                       once)
                     </h3>
                     ${
                       r.standDemand.length === 0
-                        ? html`<div style="font-size:0.82rem;color:var(--sm-text-muted)">
+                        ? html`<div class="rollup-empty">
                             No company-owned stands required yet.
                           </div>`
                         : html`<div
@@ -262,12 +253,12 @@ export class SmEventPatchRollupModal extends LitElement {
                             <table class="patch-table patch-table-compact">
                               <thead>
                                 <tr>
-                                  <th scope="col" style="width:38px">Sync</th>
+                                  <th scope="col" class="rollup-sync-col">Sync</th>
                                   <th scope="col">Stand Type &amp; Notes</th>
                                   <th scope="col">Catalog Model to Add</th>
-                                  <th scope="col" style="text-align:right">Peak</th>
-                                  <th scope="col" style="text-align:right">Packed</th>
-                                  <th scope="col" style="text-align:right">Delta</th>
+                                  <th scope="col" class="rollup-num-col">Peak</th>
+                                  <th scope="col" class="rollup-num-col">Packed</th>
+                                  <th scope="col" class="rollup-num-col">Delta</th>
                                 </tr>
                               </thead>
                               <tbody>
@@ -348,19 +339,14 @@ export class SmEventPatchRollupModal extends LitElement {
                                                       </div>`
                                                     : ''
                                                 }`
-                                            : html`<span
-                                                style="color:var(--sm-text-muted);font-size:0.78rem"
+                                            : html`<span class="rollup-muted-xs"
                                                 >No catalog stand models</span
                                               >`
                                         }
                                       </td>
-                                      <td class="tabular" style="text-align:right">
-                                        ${s.peakNeededQty}
-                                      </td>
-                                      <td class="tabular" style="text-align:right">
-                                        ${s.packedMatchingQty}
-                                      </td>
-                                      <td class="tabular" style="text-align:right;font-weight:600">
+                                      <td class="tabular rollup-num-col">${s.peakNeededQty}</td>
+                                      <td class="tabular rollup-num-col">${s.packedMatchingQty}</td>
+                                      <td class="tabular rollup-delta-cell">
                                         ${s.deltaToAdd > 0 ? `+${s.deltaToAdd}` : '0'}
                                       </td>
                                     </tr>
@@ -372,9 +358,7 @@ export class SmEventPatchRollupModal extends LitElement {
                     }
                     ${
                       (r.externalStandSummary?.length ?? 0) > 0
-                        ? html`<div
-                            style="margin-top:0.4rem;font-size:0.78rem;color:var(--sm-text-muted)"
-                          >
+                        ? html`<div class="rollup-ext-note">
                             <strong>Venue / Artist provided (not synced to Pack List):</strong>
                             ${r.externalStandSummary
                               .map((s) => {
@@ -389,7 +373,7 @@ export class SmEventPatchRollupModal extends LitElement {
                   </div>
 
                   <div>
-                    <h3 style="margin:0 0 0.4rem;font-size:0.94rem">
+                    <h3 class="rollup-heading">
                       Cable &amp; Trunk Runs (${r.cableRuns.length} verified runs)
                     </h3>
                     ${
@@ -403,10 +387,10 @@ export class SmEventPatchRollupModal extends LitElement {
                             <table class="patch-table patch-table-compact">
                               <thead>
                                 <tr>
-                                  <th scope="col" style="width:38px">Sync</th>
+                                  <th scope="col" class="rollup-sync-col">Sync</th>
                                   <th scope="col">Suggested Warehouse Cable</th>
                                   <th scope="col">Covers Peak Unmet Runs</th>
-                                  <th scope="col" style="text-align:right">Add Qty</th>
+                                  <th scope="col" class="rollup-num-col">Add Qty</th>
                                 </tr>
                               </thead>
                               <tbody>
@@ -431,12 +415,12 @@ export class SmEventPatchRollupModal extends LitElement {
                                         />
                                       </td>
                                       <td><strong>${cs.modelName}</strong></td>
-                                      <td style="font-size:0.78rem;color:var(--sm-text-muted)">
+                                      <td class="rollup-muted-xs">
                                         ${cs.runs.slice(0, 3).join(', ')}${
                                           cs.runs.length > 3 ? ` +${cs.runs.length - 3} more` : ''
                                         }
                                       </td>
-                                      <td class="tabular" style="text-align:right;font-weight:600">
+                                      <td class="tabular rollup-delta-cell">
                                         +${cs.quantityToAdd}
                                       </td>
                                     </tr>
@@ -445,7 +429,7 @@ export class SmEventPatchRollupModal extends LitElement {
                               </tbody>
                             </table>
                           </div>`
-                        : html`<div style="font-size:0.82rem;color:var(--sm-text-muted)">
+                        : html`<div class="rollup-empty">
                             ${
                               r.cableRuns.every(
                                 (c) =>

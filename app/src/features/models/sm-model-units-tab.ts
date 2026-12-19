@@ -10,60 +10,20 @@
 import { formatCents, type AssetUnit, type BulkStock, type ItemModel } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import { formatUnitStatus, unitStatusBadgeClass } from '../../lib/format/status.js';
 import { formatLocationPath, resolveInheritedLocationId } from '../../lib/location-tree.js';
 import { navigateTo } from '../../routing/router.js';
 import '../../shared/sm-bulk-pool-modal.js';
 import { emitToast } from '../../lib/toast.js';
+import { modelUnitsTabStyles } from './sm-model-units-tab.css.js';
 import '@stagemanifest/ui/define/sm-unit-picker';
 import '@stagemanifest/ui/define/sm-location-picker';
 import '@stagemanifest/ui/define/sm-modal';
 
-const unitsTabCss = css`
-  .qty-inline {
-    width: 68px;
-    min-height: 30px;
-    height: 30px;
-    text-align: center;
-    padding: 0.2rem 0.35rem;
-    appearance: textfield;
-    -moz-appearance: textfield;
-  }
-  .qty-inline::-webkit-outer-spin-button,
-  .qty-inline::-webkit-inner-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
-  }
-  .pool-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 0;
-    border-bottom: 1px solid var(--sm-border);
-  }
-  .pool-row:last-of-type {
-    border-bottom: none;
-    padding-bottom: 0.1rem;
-  }
-  .pool-action-slot {
-    min-width: 108px;
-    display: inline-flex;
-    justify-content: flex-end;
-  }
-  .pool-action-slot > button {
-    width: 100%;
-    justify-content: center;
-  }
-  .num-col {
-    text-align: right;
-  }
-`;
-
 /** Units table or inline Bulk Stock pool manager for one `ItemModel` (`<sm-model-units-tab>`). */
 export class SmModelUnitsTab extends LitElement {
-  public static override styles = [baseControlStyles, unitsTabCss];
+  public static override styles = [baseControlStyles, modelUnitsTabStyles];
 
   public static override properties = {
     store: { attribute: false },
@@ -104,7 +64,6 @@ export class SmModelUnitsTab extends LitElement {
         targetContainerUnitId: this.transferToMode === 'container' ? this.transferToId : null,
         quantity: Math.max(1, Math.min(src.quantity, Math.trunc(this.transferQty))),
       });
-      await this.store.refresh('units', 'bulkStock');
       this.transferPool = null;
       emitToast(this, 'Transferred bulk stock', 'success');
     } catch (err) {
@@ -117,7 +76,6 @@ export class SmModelUnitsTab extends LitElement {
   private async handleDeletePool(pool: BulkStock): Promise<void> {
     try {
       await this.store.units.deleteBulkStock(pool.id);
-      await this.store.refresh('units', 'bulkStock');
       emitToast(this, 'Removed empty bulk stock pool', 'info');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Remove failed', 'error');
@@ -141,7 +99,6 @@ export class SmModelUnitsTab extends LitElement {
         containerUnitId: pool.containerUnitId,
         quantity: clean,
       });
-      await this.store.refresh('units', 'bulkStock');
     } catch (err) {
       if (inputEl) inputEl.value = String(pool.quantity);
       emitToast(this, err instanceof Error ? err.message : 'Failed to update stock pool', 'error');
@@ -156,13 +113,11 @@ export class SmModelUnitsTab extends LitElement {
       const bulkPools = s.bulkStock.filter((b) => b.modelId === this.model.id);
       return html`
         <div class="card">
-          <div
-            style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.65rem"
-          >
+          <div class="tab-head">
             <strong
               >Bulk Stock Pools (${bulkPools.reduce((a, b) => a + b.quantity, 0)} total)</strong
             >
-            <div style="display:flex;gap:0.4rem">
+            <div class="sm-row-sm">
               ${
                 this.isAdmin && !this.model.archivedAt
                   ? html`<button
@@ -192,7 +147,7 @@ export class SmModelUnitsTab extends LitElement {
                         : 'Unassigned'
                   }
                 </span>
-                <div style="display:flex;align-items:center;gap:0.4rem">
+                <div class="sm-row-sm">
                   ${
                     this.isAdmin
                       ? html`
@@ -263,9 +218,7 @@ export class SmModelUnitsTab extends LitElement {
           })}
           ${
             bulkPools.length === 0
-              ? html`<p style="margin:0;color:var(--sm-text-muted);font-size:0.88rem">
-                  No stock pools recorded for this model yet.
-                </p>`
+              ? html`<p class="sm-m-0 sm-muted-sm">No stock pools recorded for this model yet.</p>`
               : ''
           }
         </div>
@@ -283,13 +236,9 @@ export class SmModelUnitsTab extends LitElement {
           ?open=${this.transferPool !== null}
           @sm-close=${() => (this.transferPool = null)}
         >
-          <form
-            id="model-transfer-form"
-            style="display:flex;flex-direction:column;gap:0.75rem"
-            @submit=${this.handleTransferSubmit}
-          >
-            <div style="display:flex;gap:1rem;font-size:0.88rem">
-              <label>
+          <form id="model-transfer-form" class="sm-stack" @submit=${this.handleTransferSubmit}>
+            <div class="holder-radios">
+              <label class="sm-check-label">
                 <input
                   type="radio"
                   name="tr-dest"
@@ -301,7 +250,7 @@ export class SmModelUnitsTab extends LitElement {
                 />
                 Storage Location
               </label>
-              <label>
+              <label class="sm-check-label">
                 <input
                   type="radio"
                   name="tr-dest"
@@ -369,9 +318,7 @@ export class SmModelUnitsTab extends LitElement {
 
     return html`
       <div class="card">
-        <div
-          style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.65rem"
-        >
+        <div class="tab-head">
           <strong>Serialized Units (${this.units.length})</strong>
         </div>
         <div class="table-wrap" tabindex="0">
@@ -390,7 +337,7 @@ export class SmModelUnitsTab extends LitElement {
               ${this.units.map(
                 (u) => html`
                   <tr
-                    style="cursor:pointer"
+                    class="sm-clickable"
                     @click=${() => navigateTo(`/u/${encodeURIComponent(u.assetTag)}`)}
                   >
                     <td class="mono">
@@ -441,14 +388,11 @@ export class SmModelUnitsTab extends LitElement {
               ${
                 this.units.length === 0
                   ? html`<tr>
-                      <td
-                        colspan=${this.isAdmin ? 6 : 5}
-                        style="text-align:center;color:var(--sm-text-muted)"
-                      >
+                      <td colspan=${this.isAdmin ? 6 : 5} class="sm-text-center sm-muted">
                         No serialized units for this model yet.
                         ${
                           this.isAdmin && !this.model.archivedAt
-                            ? html`<div style="margin-top:0.5rem">
+                            ? html`<div class="sm-mt-sm">
                                 <button
                                   type="button"
                                   class="btn btn-primary btn-sm"

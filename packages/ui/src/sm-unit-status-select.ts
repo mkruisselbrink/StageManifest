@@ -8,8 +8,9 @@
  */
 
 import type { UnitStatus } from '@stagemanifest/core';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import { baseControlStyles } from './base-styles.css.js';
+import { unitStatusSelectStyles } from './sm-unit-status-select.css.js';
 
 const UNIT_STATUS_OPTIONS: ReadonlyArray<{
   readonly value: UnitStatus;
@@ -21,36 +22,9 @@ const UNIT_STATUS_OPTIONS: ReadonlyArray<{
   { value: 'retired', label: 'Retired' },
 ];
 
-const unitStatusSelectCss = css`
-  :host {
-    display: inline-block;
-  }
-  :host([full-width]) {
-    display: block;
-  }
-  .field-wrap {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-  }
-  .field-wrap label {
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: var(--sm-text-muted);
-  }
-  select.compact {
-    width: auto;
-    min-height: 30px;
-    padding: 0.2rem 1.8rem 0.2rem 0.5rem;
-  }
-  select.auto-width {
-    width: auto;
-  }
-`;
-
 /** Reusable UnitStatus `<select>` emitting `sm-change` with `{ value: UnitStatus | '' }`. */
 export class SmUnitStatusSelect extends LitElement {
-  public static override styles = [baseControlStyles, unitStatusSelectCss];
+  public static override styles = [baseControlStyles, unitStatusSelectStyles];
 
   public static override properties = {
     value: { type: String },

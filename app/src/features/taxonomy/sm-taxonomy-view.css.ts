@@ -22,4 +22,21 @@ export const taxonomyViewCss = css`
     align-items: end;
     margin-bottom: 1rem;
   }
+  .tax-field-grow {
+    flex: 1 1 200px;
+  }
+  .tax-field-sm {
+    flex: 1 1 180px;
+  }
+  .tax-filter-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.65rem;
+  }
+  .tax-filter-search {
+    max-width: 260px;
+  }
 `;

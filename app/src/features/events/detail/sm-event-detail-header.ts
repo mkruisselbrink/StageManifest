@@ -10,6 +10,7 @@ import type { StageEvent } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import '@stagemanifest/ui/define/sm-tabs';
 import { html, LitElement, type TemplateResult } from 'lit';
+import { emitSmEvent } from '../../../lib/events.js';
 import { formatDateRange } from '../../../lib/format/datetime.js';
 import { formatEventKind } from '../../../lib/format/status.js';
 import { eventDetailStyles } from './sm-event-detail-view.css.js';
@@ -64,7 +65,20 @@ function renderLifecycleStepper(status: StageEvent['status']): TemplateResult {
   `;
 }
 
-/** Event Detail summary header, lifecycle stepper, action bar, and tabs (`<sm-event-detail-header>`). */
+/**
+ * Event Detail summary header, lifecycle stepper, action bar, and tabs (`<sm-event-detail-header>`).
+ *
+ * @fires sm-back
+ * @fires sm-edit
+ * @fires sm-import-wss
+ * @fires sm-export-wss
+ * @fires sm-toggle-pin
+ * @fires sm-refresh-pin
+ * @fires sm-print
+ * @fires sm-open-advancing
+ * @fires sm-open-share
+ * @fires sm-tab-change
+ */
 export class SmEventDetailHeader extends LitElement {
   public static override styles = [baseControlStyles, eventDetailStyles];
 
@@ -88,10 +102,6 @@ export class SmEventDetailHeader extends LitElement {
     printDisabled: false,
   };
 
-  private emit(name: string, detail?: unknown): void {
-    this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
-  }
-
   protected override render() {
     const { event, flags } = this;
     if (!event) return html``;
@@ -108,12 +118,16 @@ export class SmEventDetailHeader extends LitElement {
                         type="file"
                         accept=".json"
                         class="sr-only"
-                        @change=${(e: Event) => this.emit('sm-import-wss', { event: e })}
+                        @change=${(e: Event) => emitSmEvent(this, 'sm-import-wss', { event: e })}
                       />
                     </label>`
                   : ''
               }
-              <button type="button" class="btn btn-sm" @click=${() => this.emit('sm-export-wss')}>
+              <button
+                type="button"
+                class="btn btn-sm"
+                @click=${() => emitSmEvent(this, 'sm-export-wss')}
+              >
                 Export WSS
               </button>
             `
@@ -124,7 +138,7 @@ export class SmEventDetailHeader extends LitElement {
           ? html`<button
                 type="button"
                 class="btn btn-sm"
-                @click=${() => this.emit('sm-toggle-pin')}
+                @click=${() => emitSmEvent(this, 'sm-toggle-pin')}
               >
                 ${flags.isPinned ? '✓ Pinned Offline' : 'Pin Offline'}
               </button>
@@ -133,7 +147,7 @@ export class SmEventDetailHeader extends LitElement {
                   ? html`<button
                       type="button"
                       class="btn btn-sm"
-                      @click=${() => this.emit('sm-refresh-pin')}
+                      @click=${() => emitSmEvent(this, 'sm-refresh-pin')}
                     >
                       Refresh Offline
                     </button>`
@@ -141,7 +155,11 @@ export class SmEventDetailHeader extends LitElement {
               }`
           : ''
       }
-      <button type="button" class="btn btn-sm" @click=${() => this.emit('sm-open-advancing')}>
+      <button
+        type="button"
+        class="btn btn-sm"
+        @click=${() => emitSmEvent(this, 'sm-open-advancing')}
+      >
         Advancing Packet
       </button>
       ${
@@ -149,7 +167,7 @@ export class SmEventDetailHeader extends LitElement {
           ? html`<button
               type="button"
               class="btn btn-sm"
-              @click=${() => this.emit('sm-open-share')}
+              @click=${() => emitSmEvent(this, 'sm-open-share')}
             >
               Share Link
             </button>`
@@ -162,23 +180,20 @@ export class SmEventDetailHeader extends LitElement {
         <div>
           <button
             type="button"
-            class="btn btn-sm"
-            style="margin-bottom:0.4rem"
-            @click=${() => this.emit('sm-back')}
+            class="btn btn-sm detail-back-btn"
+            @click=${() => emitSmEvent(this, 'sm-back')}
           >
             ← All Events
           </button>
-          <h1 style="margin:0;font-size:1.35rem">${event.name}</h1>
-          <div
-            style="display:flex;gap:0.5rem;align-items:center;margin-top:0.3rem;flex-wrap:wrap;font-size:0.88rem"
-          >
+          <h1 class="detail-title">${event.name}</h1>
+          <div class="detail-sub-row">
             <span class="badge">${formatEventKind(event.eventKind)}</span>
-            <span class="tabular" style="color:var(--sm-text-muted)">
+            <span class="tabular sm-muted">
               ${formatDateRange(event.startAt, event.endAt, this.instanceTimezone)}
             </span>
           </div>
           ${renderLifecycleStepper(event.status)}
-          <div style="font-size:0.86rem;color:var(--sm-text-muted);margin-top:0.25rem">
+          <div class="detail-venue-line">
             ${[
               event.venue,
               event.address,
@@ -192,7 +207,7 @@ export class SmEventDetailHeader extends LitElement {
           </div>
           ${
             event.crewNotes
-              ? html`<div style="font-size:0.84rem;margin-top:0.3rem">
+              ? html`<div class="detail-crew-notes">
                   <strong>Crew notes:</strong> ${event.crewNotes}
                 </div>`
               : ''
@@ -203,7 +218,11 @@ export class SmEventDetailHeader extends LitElement {
           ${
             flags.isAdmin
               ? html`
-                  <button type="button" class="btn btn-sm" @click=${() => this.emit('sm-edit')}>
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    @click=${() => emitSmEvent(this, 'sm-edit')}
+                  >
                     ${flags.isClosed ? 'Edit Notes' : 'Edit Event'}
                   </button>
                 `
@@ -213,7 +232,7 @@ export class SmEventDetailHeader extends LitElement {
             type="button"
             class="btn btn-sm"
             ?disabled=${flags.printDisabled}
-            @click=${() => this.emit('sm-print')}
+            @click=${() => emitSmEvent(this, 'sm-print')}
           >
             ${
               this.tab === 'patch'
@@ -259,7 +278,7 @@ export class SmEventDetailHeader extends LitElement {
         ]}
         @sm-tab-change=${(e: CustomEvent<{ tab: EventHeaderTab }>) => {
           e.stopPropagation();
-          this.emit('sm-tab-change', e.detail);
+          emitSmEvent(this, 'sm-tab-change', e.detail);
         }}
       ></sm-tabs>
     `;

@@ -55,13 +55,13 @@ export class SmEventPatchMatrix extends LitElement {
   ) {
     const visible = this.onlyChanged ? rows.filter((r) => r.hasAnyChange) : rows;
     if (visible.length === 0) {
-      return html`<p style="color:var(--sm-text-muted);font-size:0.86rem;margin:0.4rem 0">
+      return html`<p class="matrix-empty">
         No ${this.onlyChanged ? 'changed ' : ''}${title.toLowerCase()} slots.
       </p>`;
     }
 
     return html`
-      <h3 style="margin:0.85rem 0 0.45rem;font-size:0.95rem">${title}</h3>
+      <h3 class="matrix-section-title">${title}</h3>
       <div tabindex="0" role="region" aria-label="${title} Changeover Matrix" class="table-wrap">
         <table class="patch-table" style="min-width:${Math.max(560, 80 + acts.length * 185)}px">
           <thead>
@@ -69,9 +69,9 @@ export class SmEventPatchMatrix extends LitElement {
               <th class="col-ch" scope="col">${slotHeader}</th>
               ${acts.map(
                 (a) =>
-                  html`<th scope="col" style="min-width:175px">
+                  html`<th scope="col" class="matrix-act-col">
                     ${a.name}
-                    ${a.actKind === 'festival_base' ? html`<span class="badge" style="margin-left:0.25rem">Base</span>` : ''}
+                    ${a.actKind === 'festival_base' ? html`<span class="badge matrix-base-badge">Base</span>` : ''}
                   </th>`,
               )}
             </tr>
@@ -84,7 +84,7 @@ export class SmEventPatchMatrix extends LitElement {
                   ${acts.map((act) => {
                     const cell = row.cellsByActId[act.id];
                     if (!cell || cell.status === 'empty') {
-                      return html`<td style="color:var(--sm-text-muted)">—</td>`;
+                      return html`<td class="sm-muted">—</td>`;
                     }
                     const cls = `matrix-cell-${cell.status}`;
                     const isUnused = cell.status === 'unused';
@@ -95,10 +95,7 @@ export class SmEventPatchMatrix extends LitElement {
                         </div>
                         ${
                           cell.detail
-                            ? html`<div
-                                class=${isUnused ? 'unused-text' : ''}
-                                style="font-size:0.76rem;margin-top:0.15rem"
-                              >
+                            ? html`<div class="matrix-detail ${isUnused ? 'unused-text' : ''}">
                                 ${cell.detail}
                               </div>`
                             : ''
@@ -110,7 +107,7 @@ export class SmEventPatchMatrix extends LitElement {
                         }
                         ${
                           cell.changes.length > 0
-                            ? html`<div style="margin-top:0.2rem">
+                            ? html`<div class="matrix-changes-wrap">
                                 ${cell.changes.map(
                                   (ch) =>
                                     html`<span
@@ -120,9 +117,7 @@ export class SmEventPatchMatrix extends LitElement {
                                 )}
                               </div>`
                             : cell.status === 'unchanged'
-                              ? html`<div style="font-size:0.72rem;margin-top:0.15rem">
-                                  Same as base
-                                </div>`
+                              ? html`<div class="matrix-same-base">Same as base</div>`
                               : ''
                         }
                       </td>
@@ -152,14 +147,12 @@ export class SmEventPatchMatrix extends LitElement {
         <div class="section-head">
           <div>
             <h2>Festival Changeover Matrix</h2>
-            <div style="font-size:0.8rem;color:var(--sm-text-muted);margin-top:0.2rem">
+            <div class="matrix-sub">
               Compare every channel across acts — swaps, guest additions, and unused house slots are
               highlighted for fast stage turnovers.
             </div>
           </div>
-          <label
-            style="display:inline-flex;align-items:center;gap:0.4rem;font-size:0.84rem;cursor:pointer"
-          >
+          <label class="sm-check-label">
             <input
               type="checkbox"
               .checked=${this.onlyChanged}
@@ -171,13 +164,11 @@ export class SmEventPatchMatrix extends LitElement {
           </label>
         </div>
 
-        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.5rem;font-size:0.78rem">
+        <div class="matrix-legend">
           <span class="badge badge-warn">Swap / Override</span>
           <span class="badge badge-accent">Guest Addition</span>
           <span class="badge">Unused Slot</span>
-          <span style="color:var(--sm-text-muted);align-self:center"
-            >Muted = unchanged from base</span
-          >
+          <span class="matrix-legend-note">Muted = unchanged from base</span>
         </div>
 
         ${this.renderRows('Inputs', 'Ch', matrix.inputRows, matrix.acts)}

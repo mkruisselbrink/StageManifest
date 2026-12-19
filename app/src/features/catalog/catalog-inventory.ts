@@ -14,7 +14,7 @@ export function renderCatalogEmptyActions(p: {
 }): TemplateResult {
   return html`
     No matching equipment models.
-    <div style="margin-top:0.5rem;display:flex;gap:0.5rem;justify-content:center">
+    <div class="empty-actions">
       <button type="button" class="btn btn-sm" @click=${p.onReset}>Reset filters</button>
       ${
         p.isAdmin

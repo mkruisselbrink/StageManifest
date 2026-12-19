@@ -82,12 +82,10 @@ export class SmEventPackBulk extends LitElement {
 
     return html`
       <div class="card">
-        <h2 style="margin:0 0 0.6rem;font-size:1.05rem">
-          Bulk &amp; Consumable Items (${this.bulkItems.length})
-        </h2>
+        <h2 class="bulk-heading">Bulk &amp; Consumable Items (${this.bulkItems.length})</h2>
         ${
           visibleBulkItems.length === 0 && this.remainingOnly
-            ? html`<p style="margin:0;color:var(--sm-success);font-size:0.88rem">
+            ? html`<p class="bulk-done-msg">
                 All bulk &amp; consumable items in this phase are checked off.
               </p>`
             : ''
@@ -115,8 +113,8 @@ export class SmEventPackBulk extends LitElement {
 
           return html`
             <div class="item-row">
-              <div style="display:flex;flex-direction:column;gap:0.25rem">
-                <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap">
+              <div class="bulk-info-col">
+                <div class="sm-row-sm sm-row-wrap">
                   <button
                     type="button"
                     class="link-btn"
@@ -134,12 +132,12 @@ export class SmEventPackBulk extends LitElement {
                       : ''
                   }
                   ${overStock ? html`<span class="badge badge-warn">Exceeds pool (${maxAvail})</span>` : ''}
-                  <span class="tabular" style="font-size:0.85rem">
+                  <span class="tabular bulk-stats-text">
                     Packed: <strong>${it.packedQuantity}/${it.quantity}</strong>
                     ${
                       isConsumable
                         ? html` ·
-                            <span style="color:var(--sm-text-muted)"
+                            <span class="sm-muted"
                               >${this.isClosed ? 'deducted from stock' : 'decremented on close'}</span
                             >`
                         : showReturnStats
@@ -153,9 +151,8 @@ export class SmEventPackBulk extends LitElement {
                   !isContainerChild && pools.length > 1 && this.canPack
                     ? html`
                         <select
-                          class="select"
+                          class="select pool-select"
                           aria-label="Source stock pool for ${m?.name ?? it.modelId}"
-                          style="width:auto;max-width:300px;padding:0.2rem 2.1rem 0.2rem 0.5rem;font-size:0.8rem"
                           .value=${it.sourceBulkStockId ?? ''}
                           @change=${(e: Event) =>
                             void this.updateBulkItem(it.id, {
@@ -182,7 +179,7 @@ export class SmEventPackBulk extends LitElement {
                 }
               </div>
 
-              <div class="no-print" style="display:flex;gap:0.35rem;align-items:center">
+              <div class="no-print sm-row-sm">
                 ${
                   this.canPack
                     ? html`
@@ -212,8 +209,7 @@ export class SmEventPackBulk extends LitElement {
                         </button>
                         <button
                           type="button"
-                          class="btn btn-sm ${it.packedQuantity >= it.quantity ? 'btn-success' : ''}"
-                          style="min-width:86px;justify-content:center"
+                          class="btn btn-sm bulk-pack-btn ${it.packedQuantity >= it.quantity ? 'btn-success' : ''}"
                           @click=${() =>
                             void this.updateBulkItem(it.id, { packedQuantity: it.quantity })}
                         >
@@ -254,8 +250,7 @@ export class SmEventPackBulk extends LitElement {
                         </button>
                         <button
                           type="button"
-                          class="btn btn-sm ${it.returnedQuantity >= it.packedQuantity && it.packedQuantity > 0 ? 'btn-success' : ''}"
-                          style="min-width:96px;justify-content:center"
+                          class="btn btn-sm bulk-return-btn ${it.returnedQuantity >= it.packedQuantity && it.packedQuantity > 0 ? 'btn-success' : ''}"
                           ?disabled=${it.packedQuantity <= 0}
                           @click=${() =>
                             void this.updateBulkItem(it.id, {

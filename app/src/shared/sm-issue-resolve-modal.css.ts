@@ -27,4 +27,10 @@ export const issueResolveModalStyles = css`
     color: var(--sm-text-muted);
     margin-top: 0.12rem;
   }
+  .summary-title {
+    margin-top: 0.2rem;
+  }
+  .chk-box {
+    margin-top: 0.2rem;
+  }
 `;

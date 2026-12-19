@@ -387,7 +387,7 @@ export class SmInterconnectEditor extends LitElement {
       return html`
         <div class="diagram">
           <span class="badge badge-accent">${kindLabel}</span>
-          <strong style="font-size:0.9rem">${summary}</strong>
+          <strong class="diagram-summary-ro">${summary}</strong>
           ${cur.signalTypes.map((id) => html`<span class="badge">${sigById.get(id) ?? id}</span>`)}
         </div>
         ${renderMidTapsEditor({
@@ -422,7 +422,7 @@ export class SmInterconnectEditor extends LitElement {
           <span class="badge badge-accent">${kindLabel}</span>
           ${
             hasAnyConnector
-              ? html`<span style="font-size:0.86rem;font-weight:600">${summary}</span>`
+              ? html`<span class="diagram-summary">${summary}</span>`
               : html`<span class="diagram-muted">
                   Choose End A connector below — End B and signal types auto-fill.
                 </span>`

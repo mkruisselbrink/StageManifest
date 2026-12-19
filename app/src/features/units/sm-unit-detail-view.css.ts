@@ -48,4 +48,41 @@ export const unitDetailStyles = css`
     flex-direction: column;
     align-items: center;
   }
+  .barcode-tag {
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+  .back-bar {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 0.6rem;
+    flex-wrap: wrap;
+  }
+  .hero-main {
+    display: flex;
+    gap: 0.9rem;
+    align-items: center;
+  }
+  .photo-link {
+    display: inline-flex;
+    border-radius: var(--sm-radius-sm, 6px);
+  }
+  .unit-subtitle {
+    color: var(--sm-text-muted);
+    font-size: 0.9rem;
+  }
+  .where-label {
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--sm-text-muted);
+  }
+  .where-value {
+    margin-top: 0.2rem;
+    font-weight: 600;
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    align-items: center;
+  }
 `;

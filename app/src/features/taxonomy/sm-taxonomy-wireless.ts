@@ -14,52 +14,17 @@ import {
 } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { css, html, LitElement, type TemplateResult } from 'lit';
+import { html, LitElement, type TemplateResult } from 'lit';
 import { handleSpaLinkClick } from '../../routing/router.js';
 import { renderExternalUrl, renderTaxonomyRowLink } from './taxonomy-links.js';
+import { taxonomyWirelessStyles } from './sm-taxonomy-wireless.css.js';
 import { emitToast } from '../../lib/toast.js';
 import '@stagemanifest/ui/define/sm-confirm-dialog';
 import '@stagemanifest/ui/define/sm-modal';
 
-const wirelessCss = css`
-  .inline-form {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.55rem;
-    align-items: end;
-    margin-bottom: 1rem;
-  }
-  .filter-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-    margin-bottom: 0.75rem;
-  }
-  .edit-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    gap: 0.75rem;
-  }
-  .compat-grid {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    margin-top: 0.35rem;
-  }
-  .compat-chip {
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    min-height: 30px;
-    padding: 0.2rem 0.55rem;
-  }
-`;
-
 /** CRUD UI for user-editable Wireless System Families (`<sm-taxonomy-wireless>`). */
 export class SmTaxonomyWireless extends LitElement {
-  public static override styles = [baseControlStyles, wirelessCss];
+  public static override styles = [baseControlStyles, taxonomyWirelessStyles];
 
   public static override properties = {
     store: { attribute: false },
@@ -108,7 +73,6 @@ export class SmTaxonomyWireless extends LitElement {
       this.draftLabel = '';
       this.draftId = '';
       this.draftNotes = '';
-      await this.store.refresh('wirelessFamilies');
       emitToast(this, `Added wireless family "${label}"`, 'success');
     } catch (err) {
       emitToast(
@@ -148,7 +112,6 @@ export class SmTaxonomyWireless extends LitElement {
         notes: this.editNotes.trim(),
       });
       this.editing = null;
-      await this.store.refresh('wirelessFamilies');
       emitToast(this, 'Wireless family updated (reverse compatibility synced)', 'success');
     } catch (err) {
       emitToast(
@@ -168,7 +131,6 @@ export class SmTaxonomyWireless extends LitElement {
     this.busy = true;
     try {
       await this.store.taxonomy.deleteWirelessFamily(target.id);
-      await this.store.refresh('wirelessFamilies');
       emitToast(this, `Deleted wireless family "${target.label}"`, 'info');
     } catch (err) {
       emitToast(
@@ -207,7 +169,7 @@ export class SmTaxonomyWireless extends LitElement {
         this.isAdmin
           ? html`
               <form class="card inline-form" @submit=${this.handleCreate}>
-                <div class="field" style="flex:1 1 200px">
+                <div class="field wf-field-label">
                   <label for="wf-label">New wireless family</label>
                   <input
                     id="wf-label"
@@ -218,7 +180,7 @@ export class SmTaxonomyWireless extends LitElement {
                     @input=${(e: Event) => (this.draftLabel = (e.target as HTMLInputElement).value)}
                   />
                 </div>
-                <div class="field" style="flex:0 1 180px">
+                <div class="field wf-field-id">
                   <label for="wf-id">ID slug (optional)</label>
                   <input
                     id="wf-id"
@@ -228,7 +190,7 @@ export class SmTaxonomyWireless extends LitElement {
                     @input=${(e: Event) => (this.draftId = (e.target as HTMLInputElement).value)}
                   />
                 </div>
-                <div class="field" style="flex:1 1 200px">
+                <div class="field wf-field-label">
                   <label for="wf-notes">Notes</label>
                   <input
                     id="wf-notes"
@@ -249,14 +211,13 @@ export class SmTaxonomyWireless extends LitElement {
       <div class="filter-bar">
         <input
           type="search"
-          class="input"
-          style="max-width:280px"
+          class="input wf-search"
           aria-label="Filter wireless families"
           placeholder="Filter wireless families…"
           .value=${this.searchQuery}
           @input=${(e: Event) => (this.searchQuery = (e.target as HTMLInputElement).value)}
         />
-        <span style="font-size:0.82rem;color:var(--sm-text-muted)">
+        <span class="sm-muted-sm">
           ${visible.length} of ${families.length} wireless
           families${
             this.isAdmin
@@ -275,14 +236,14 @@ export class SmTaxonomyWireless extends LitElement {
               <th scope="col">Compatible With</th>
               <th scope="col">Models</th>
               <th scope="col">Notes</th>
-              ${this.isAdmin ? html`<th scope="col" style="width:140px">Actions</th>` : ''}
+              ${this.isAdmin ? html`<th scope="col" class="wf-actions-col">Actions</th>` : ''}
             </tr>
           </thead>
           <tbody>
             ${
               visible.length === 0
                 ? html`<tr>
-                    <td colspan=${this.isAdmin ? 5 : 4} style="color:var(--sm-text-muted)">
+                    <td colspan=${this.isAdmin ? 5 : 4} class="sm-muted">
                       No wireless families match your filter.
                     </td>
                   </tr>`
@@ -291,7 +252,7 @@ export class SmTaxonomyWireless extends LitElement {
                     const catalogHref = `/catalog?q=${encodeURIComponent(wf.label)}`;
                     return html`
                       <tr>
-                        <td style="white-space:nowrap">
+                        <td class="wf-nowrap">
                           <a
                             href=${catalogHref}
                             class="link-btn"
@@ -300,11 +261,11 @@ export class SmTaxonomyWireless extends LitElement {
                             ${wf.label}
                           </a>
                         </td>
-                        <td style="white-space:nowrap">
+                        <td class="wf-nowrap">
                           ${
                             wf.compatibleWith.length === 0
-                              ? html`<span style="color:var(--sm-text-muted)">—</span>`
-                              : html`<div style="display:flex;gap:0.3rem;flex-wrap:wrap">
+                              ? html`<span class="sm-muted">—</span>`
+                              : html`<div class="sm-row-sm sm-row-wrap">
                                   ${wf.compatibleWith.map(
                                     (cid) =>
                                       html`<span class="badge">${labelById.get(cid) ?? cid}</span>`,
@@ -313,13 +274,11 @@ export class SmTaxonomyWireless extends LitElement {
                           }
                         </td>
                         <td class="tabular">${count}</td>
-                        <td style="font-size:0.84rem;color:var(--sm-text-muted)">
-                          ${wf.notes || '—'}
-                        </td>
+                        <td class="sm-muted-sm">${wf.notes || '—'}</td>
                         ${
                           this.isAdmin
                             ? html`<td>
-                                <div style="display:flex;gap:0.35rem">
+                                <div class="sm-row-sm">
                                   <button
                                     type="button"
                                     class="btn btn-sm"
@@ -360,10 +319,7 @@ export class SmTaxonomyWireless extends LitElement {
         ${
           this.editing
             ? html`
-                <form
-                  style="display:flex;flex-direction:column;gap:0.85rem"
-                  @submit=${this.handleSaveEdit}
-                >
+                <form class="sm-stack" @submit=${this.handleSaveEdit}>
                   <div class="edit-grid">
                     <div class="field">
                       <label for="wf-edit-label">Label</label>
@@ -398,10 +354,8 @@ export class SmTaxonomyWireless extends LitElement {
                         (this.editNotes = (e.target as HTMLInputElement).value)}
                     />
                   </div>
-                  <fieldset class="field" style="border:none;padding:0;margin:0">
-                    <legend
-                      style="font-size:0.82rem;font-weight:600;color:var(--sm-text-muted);padding:0"
-                    >
+                  <fieldset class="field wf-fieldset">
+                    <legend class="wf-legend">
                       Compatible Families (bidirectional — updates counterpart automatically)
                     </legend>
                     <div class="compat-grid">
@@ -422,7 +376,7 @@ export class SmTaxonomyWireless extends LitElement {
                         })}
                     </div>
                   </fieldset>
-                  <div style="display:flex;justify-content:flex-end;gap:0.5rem">
+                  <div class="wf-form-actions">
                     <button type="button" class="btn btn-sm" @click=${() => (this.editing = null)}>
                       Cancel
                     </button>

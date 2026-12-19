@@ -285,13 +285,8 @@ export class SmEventPatchDeviceModal extends LitElement {
 
           ${
             showPairTailsOption
-              ? html`<div
-                  class="patch-stack"
-                  style="padding:0.65rem 0.75rem;border:1px solid var(--sm-border);border-radius:var(--sm-radius-sm);background:var(--sm-surface-raised)"
-                >
-                  <label
-                    style="display:flex;align-items:center;gap:0.5rem;font-weight:500;flex-wrap:wrap"
-                  >
+              ? html`<div class="patch-stack patch-pair-box">
+                  <label class="patch-pair-toggle">
                     <input
                       type="checkbox"
                       .checked=${this.pairTails}
@@ -365,7 +360,7 @@ export class SmEventPatchDeviceModal extends LitElement {
                                 </div>`
                               : ''
                           }
-                          <div style="font-size:0.78rem;color:var(--sm-text-muted)">
+                          <div class="patch-hint-xs">
                             Creates both devices wired as
                             <strong>${this.devLabel.trim() || 'CAT Box'}</strong>
                             —(${this.devTrunkFt || '50'} ft Cat6)—▶

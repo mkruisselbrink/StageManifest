@@ -148,4 +148,49 @@ export const shareViewStyles = css`
       font-size: 1rem;
     }
   }
+  .share-error-card {
+    max-width: 520px;
+    margin: 3rem auto;
+    text-align: center;
+    display: grid;
+    gap: 0.65rem;
+  }
+  .share-error-title {
+    margin: 0;
+    font-size: 1.3rem;
+  }
+  .share-company {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--sm-accent);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .share-title {
+    margin: 0.15rem 0 0;
+    font-size: 1.4rem;
+  }
+  .share-search {
+    max-width: 300px;
+  }
+  .share-table-card {
+    padding: 0;
+    overflow: hidden;
+  }
+  .adv-header-card {
+    display: grid;
+    gap: 0.65rem;
+  }
+  .adv-title {
+    margin: 0;
+    font-size: 1.25rem;
+  }
+  .adv-section-title {
+    margin: 0;
+    font-size: 1rem;
+  }
+  .adv-output-title {
+    margin: 0.35rem 0 0;
+    font-size: 1rem;
+  }
 `;

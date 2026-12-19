@@ -46,4 +46,9 @@ export const shareLinkModalStyles = css`
     display: grid;
     gap: 0.5rem;
   }
+  .modal-footer-end {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
 `;

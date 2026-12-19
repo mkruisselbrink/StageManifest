@@ -23,19 +23,17 @@ export function renderBulkFilterBar(p: {
 }): TemplateResult {
   const s = p.state;
   return html`
-    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;margin-bottom:0.85rem">
+    <div class="filter-bar">
       <input
         type="search"
-        class="input"
-        style="max-width:240px"
+        class="input filter-search"
         aria-label="Search bulk stock"
         placeholder="Search model or location…"
         .value=${p.searchQuery}
         @input=${(e: Event) => p.onSearch((e.target as HTMLInputElement).value)}
       />
       <select
-        class="select"
-        style="width:auto"
+        class="select sm-w-auto"
         aria-label="Filter by tracking type"
         .value=${p.typeFilter}
         @change=${(e: Event) => p.onType((e.target as HTMLSelectElement).value)}
@@ -45,8 +43,7 @@ export function renderBulkFilterBar(p: {
         <option value="consumable">Consumable</option>
       </select>
       <select
-        class="select"
-        style="width:auto;max-width:240px"
+        class="select filter-holder"
         aria-label="Filter by location or container"
         .value=${p.holderFilter}
         @change=${(e: Event) => p.onHolder((e.target as HTMLSelectElement).value)}
@@ -65,7 +62,7 @@ export function renderBulkFilterBar(p: {
               </option>`,
           )}
       </select>
-      <label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.84rem">
+      <label class="sm-check-label">
         <input
           type="checkbox"
           .checked=${p.hideZero}

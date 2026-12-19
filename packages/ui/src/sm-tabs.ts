@@ -6,9 +6,10 @@
  * `tabindex` and Arrow/Home/End keyboard navigation via `stagebus/ui`.
  */
 
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import { handleTablistKeydown } from 'stagebus/ui/keyboard';
 import { baseControlStyles } from './base-styles.css.js';
+import { tabsStyles } from './sm-tabs.css.js';
 
 /** Tab item descriptor for `<sm-tabs>`. */
 export interface SmTabItem {
@@ -18,34 +19,9 @@ export interface SmTabItem {
   readonly controls?: string;
 }
 
-const tabsCss = css`
-  :host {
-    display: block;
-  }
-  .tablist {
-    display: flex;
-    gap: 0.4rem;
-    flex-wrap: wrap;
-    align-items: center;
-  }
-  .tablist.underline {
-    gap: 0.35rem;
-    border-bottom: 1px solid var(--sm-border);
-    padding-bottom: 0.5rem;
-    margin-bottom: 0.9rem;
-    overflow-x: auto;
-    flex-wrap: nowrap;
-  }
-  .tablist.underline button[aria-selected='true'] {
-    background: var(--sm-accent);
-    color: #fff;
-    border-color: var(--sm-accent);
-  }
-`;
-
 /** Accessible horizontal tablist emitting `sm-tab-change` with `{ tab: string }`. */
 export class SmTabs extends LitElement {
-  public static override styles = [baseControlStyles, tabsCss];
+  public static override styles = [baseControlStyles, tabsStyles];
 
   public static override properties = {
     tabs: { attribute: false },

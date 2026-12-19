@@ -11,6 +11,7 @@ import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import '@stagemanifest/ui/define/sm-confirm-dialog';
 import { html, LitElement } from 'lit';
+import { emitSmEvent } from '../../lib/events.js';
 import '../../shared/sm-catalog-modals.js';
 import '../../shared/sm-share-link-modal.js';
 import { renderAssetsBatchMoveModal } from './assets-batch-bar.js';
@@ -27,7 +28,14 @@ export interface AssetsModalFilters {
   readonly q: string;
 }
 
-/** Modal cluster for `<sm-assets-view>` (`<sm-assets-modals>`). */
+/**
+ * Modal cluster for `<sm-assets-view>` (`<sm-assets-modals>`).
+ *
+ * @fires sm-close
+ * @fires sm-clear-selection
+ * @fires sm-batch-move
+ * @fires sm-confirm-retire
+ */
 export class SmAssetsModals extends LitElement {
   public static override styles = [baseControlStyles];
 
@@ -57,10 +65,6 @@ export class SmAssetsModals extends LitElement {
     }
   }
 
-  private emit(name: string, detail?: unknown): void {
-    this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
-  }
-
   protected override render() {
     const s = this.state;
     if (!s) return html``;
@@ -77,7 +81,7 @@ export class SmAssetsModals extends LitElement {
           locationId: this.filters.locationId || null,
           q: this.filters.q || null,
         }}
-        @sm-close=${() => this.emit('sm-close')}
+        @sm-close=${() => emitSmEvent(this, 'sm-close')}
       ></sm-share-link-modal>
 
       <sm-assets-bulk-edit-modal
@@ -87,15 +91,15 @@ export class SmAssetsModals extends LitElement {
         .selectedTags=${s.units
           .filter((u) => this.selectedIds.has(u.id))
           .map((u) => (u.name ? `${u.assetTag} (${u.name})` : u.assetTag))}
-        @sm-applied=${() => this.emit('sm-clear-selection')}
-        @sm-close=${() => this.emit('sm-close')}
+        @sm-applied=${() => emitSmEvent(this, 'sm-clear-selection')}
+        @sm-close=${() => emitSmEvent(this, 'sm-close')}
       ></sm-assets-bulk-edit-modal>
 
       <sm-catalog-modals
         .store=${this.store}
         .state=${s}
         ?openUnit=${this.activeModal === 'add-unit'}
-        @sm-modals-close=${() => this.emit('sm-close')}
+        @sm-modals-close=${() => emitSmEvent(this, 'sm-close')}
       ></sm-catalog-modals>
 
       ${renderAssetsBatchMoveModal({
@@ -109,11 +113,11 @@ export class SmAssetsModals extends LitElement {
           this.batchMoveTargetId = '';
         },
         onTargetChange: (id) => (this.batchMoveTargetId = id),
-        onClose: () => this.emit('sm-close'),
+        onClose: () => emitSmEvent(this, 'sm-close'),
         onSubmit: (e: Event) => {
           e.preventDefault();
           if (!this.batchMoveTargetId) return;
-          this.emit('sm-batch-move', {
+          emitSmEvent(this, 'sm-batch-move', {
             mode: this.batchMoveMode,
             targetId: this.batchMoveTargetId,
           });
@@ -126,8 +130,8 @@ export class SmAssetsModals extends LitElement {
         confirm-label="Retire Assets"
         danger
         ?open=${this.activeModal === 'retire'}
-        @sm-cancel=${() => this.emit('sm-close')}
-        @sm-confirm=${() => this.emit('sm-confirm-retire')}
+        @sm-cancel=${() => emitSmEvent(this, 'sm-close')}
+        @sm-confirm=${() => emitSmEvent(this, 'sm-confirm-retire')}
       ></sm-confirm-dialog>
     `;
   }

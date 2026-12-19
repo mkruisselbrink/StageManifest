@@ -108,23 +108,17 @@ export function renderSharedInventorySection(p: {
       });
 
     return html`
-      <div
-        class="no-print"
-        style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap"
-      >
+      <div class="no-print sm-row-between">
         <input
           type="search"
-          class="input"
-          style="max-width:300px"
+          class="input share-search"
           placeholder="Filter shared units…"
           .value=${p.searchQuery}
           @input=${(e: Event) => p.onSearch((e.target as HTMLInputElement).value)}
         />
-        <span style="font-size:0.84rem;color:var(--sm-text-muted)">
-          ${rows.length} of ${inv.units.length} units
-        </span>
+        <span class="sm-muted-sm"> ${rows.length} of ${inv.units.length} units </span>
       </div>
-      <div class="card" style="padding:0;overflow:hidden">
+      <div class="card share-table-card">
         <div class="table-wrap" tabindex="0" role="region" aria-label="Shared assets table">
           <table>
             <thead>
@@ -196,7 +190,7 @@ export function renderSharedInventorySection(p: {
                   sc.includeCosts
                     ? html`<th
                         scope="col"
-                        style="text-align:right"
+                        class="sm-text-right"
                         aria-sort=${ariaSortValue(p.unitSortKey, 'cost', p.unitSortDir)}
                       >
                         <button
@@ -216,7 +210,7 @@ export function renderSharedInventorySection(p: {
               ${
                 rows.length === 0
                   ? html`<tr>
-                      <td colspan="8" style="text-align:center;color:var(--sm-text-muted)">
+                      <td colspan="8" class="sm-text-center sm-muted">
                         No matching units in this shared view.
                       </td>
                     </tr>`
@@ -237,7 +231,7 @@ export function renderSharedInventorySection(p: {
                           ${sc.includeSerials ? html`<td class="mono">${u.serial || '—'}</td>` : ''}
                           ${
                             sc.includeCosts
-                              ? html`<td class="tabular" style="text-align:right">
+                              ? html`<td class="tabular sm-text-right">
                                   ${
                                     u.purchaseCostCents !== null
                                       ? formatCents(u.purchaseCostCents, p.currency)
@@ -292,23 +286,17 @@ export function renderSharedInventorySection(p: {
     });
 
   return html`
-    <div
-      class="no-print"
-      style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap"
-    >
+    <div class="no-print sm-row-between">
       <input
         type="search"
-        class="input"
-        style="max-width:300px"
+        class="input share-search"
         placeholder="Filter shared catalog…"
         .value=${p.searchQuery}
         @input=${(e: Event) => p.onSearch((e.target as HTMLInputElement).value)}
       />
-      <span style="font-size:0.84rem;color:var(--sm-text-muted)">
-        ${rows.length} of ${inv.models.length} models
-      </span>
+      <span class="sm-muted-sm"> ${rows.length} of ${inv.models.length} models </span>
     </div>
-    <div class="card" style="padding:0;overflow:hidden">
+    <div class="card share-table-card">
       <div class="table-wrap" tabindex="0" role="region" aria-label="Shared catalog table">
         <table>
           <thead>
@@ -332,7 +320,7 @@ export function renderSharedInventorySection(p: {
               </th>
               <th
                 scope="col"
-                style="text-align:right"
+                class="sm-text-right"
                 aria-sort=${ariaSortValue(p.modelSortKey, 'stock', p.modelSortDir)}
               >
                 <button type="button" class="sort-btn" @click=${() => p.onToggleModelSort('stock')}>
@@ -341,7 +329,7 @@ export function renderSharedInventorySection(p: {
               </th>
               <th
                 scope="col"
-                style="text-align:right"
+                class="sm-text-right"
                 aria-sort=${ariaSortValue(p.modelSortKey, 'weight', p.modelSortDir)}
               >
                 <button
@@ -356,7 +344,7 @@ export function renderSharedInventorySection(p: {
                 sc.includeCosts
                   ? html`<th
                       scope="col"
-                      style="text-align:right"
+                      class="sm-text-right"
                       aria-sort=${ariaSortValue(p.modelSortKey, 'cost', p.modelSortDir)}
                     >
                       <button
@@ -376,7 +364,7 @@ export function renderSharedInventorySection(p: {
             ${
               rows.length === 0
                 ? html`<tr>
-                    <td colspan="6" style="text-align:center;color:var(--sm-text-muted)">
+                    <td colspan="6" class="sm-text-center sm-muted">
                       No matching catalog models in this shared view.
                     </td>
                   </tr>`
@@ -385,7 +373,7 @@ export function renderSharedInventorySection(p: {
                       <tr>
                         <td>
                           <strong>${m.name}</strong>
-                          <div style="font-size:0.8rem;color:var(--sm-text-muted)">
+                          <div class="sm-muted-xs">
                             ${
                               [m.manufacturerName, m.modelNumber].filter(Boolean).join(' · ') ||
                               formatTrackingMode(m.trackingMode as 'serialized')
@@ -393,19 +381,19 @@ export function renderSharedInventorySection(p: {
                           </div>
                         </td>
                         <td>${m.categoryName}</td>
-                        <td class="tabular" style="text-align:right">
+                        <td class="tabular sm-text-right">
                           ${
                             m.trackingMode === 'serialized'
                               ? `${m.quantity} units`
                               : `${m.quantity} qty`
                           }
                         </td>
-                        <td class="tabular" style="text-align:right">
+                        <td class="tabular sm-text-right">
                           ${m.weightGrams !== null ? formatWeight(m.weightGrams, 'imperial') : '—'}
                         </td>
                         ${
                           sc.includeCosts
-                            ? html`<td class="tabular" style="text-align:right">
+                            ? html`<td class="tabular sm-text-right">
                                 ${
                                   m.defaultReplacementCostCents !== null
                                     ? formatCents(m.defaultReplacementCostCents, p.currency)

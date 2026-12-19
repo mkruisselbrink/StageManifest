@@ -297,4 +297,62 @@ export const eventPatchTableStyles = css`
       justify-content: center;
     }
   }
+  .patch-table-empty {
+    color: var(--sm-text-muted);
+    font-size: 0.88rem;
+    padding: 0.5rem 0;
+  }
+  .cell-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  .cell-center {
+    text-align: center;
+  }
+  .col-in-source {
+    width: 13%;
+  }
+  .col-in-mic {
+    width: 18%;
+  }
+  .col-in-48v {
+    width: 54px;
+    text-align: center;
+  }
+  .col-in-stand {
+    width: 17%;
+  }
+  .col-in-chain {
+    width: 18%;
+  }
+  .col-out-bus {
+    width: 14%;
+  }
+  .col-out-console {
+    width: 17%;
+  }
+  .col-out-chain {
+    width: 19%;
+  }
+  .col-out-dest {
+    width: 19%;
+  }
+  .col-patch-len {
+    width: 68px;
+    text-align: center;
+  }
+  .col-patch-actions {
+    width: 114px;
+    text-align: right;
+  }
+  .hop-section-head {
+    margin-bottom: 0.25rem;
+  }
+  .hop-device-select {
+    flex: 1 1 160px;
+  }
+  .hop-port-input {
+    flex: 0 1 95px;
+  }
 `;

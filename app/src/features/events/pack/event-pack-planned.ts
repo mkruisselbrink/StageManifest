@@ -39,7 +39,7 @@ export function renderPlannedPackPreview(
       <strong>Event is still in Planned status.</strong> Click <strong>Start Packing</strong> above
       to lock in a pack snapshot and expand racked/contained gear for barcode and bulk check-off.
     </div>
-    <h2 style="margin:0 0 0.5rem;font-size:1rem">Planned Gear Preview (${items.length})</h2>
+    <h2 class="planned-heading">Planned Gear Preview (${items.length})</h2>
     ${items.map((it) => {
       const m = modelById.get(it.modelId);
       const pinnedUnits = assignments.filter((a) => a.eventItemId === it.id).map((a) => a.unitId);
@@ -92,9 +92,7 @@ export function renderPlannedPackPreview(
     })}
     ${
       items.length === 0
-        ? html`<p style="margin:0;color:var(--sm-text-muted);font-size:0.86rem">
-            Add gear on the Plan &amp; Readiness tab first.
-          </p>`
+        ? html`<p class="planned-empty">Add gear on the Plan &amp; Readiness tab first.</p>`
         : ''
     }
   `;

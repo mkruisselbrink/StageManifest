@@ -87,4 +87,42 @@ export const dashboardViewStyles = css`
   th.sortable:hover {
     color: var(--sm-text);
   }
+  .table-card {
+    padding: 0;
+    overflow: hidden;
+  }
+  .table-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid var(--sm-border);
+  }
+  .table-wrap-flush {
+    border: none;
+    border-radius: 0;
+  }
+  .side-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.5rem;
+  }
+  .side-title {
+    margin: 0;
+    font-size: 1rem;
+  }
+  .side-title-spaced {
+    margin: 0 0 0.5rem;
+    font-size: 1rem;
+  }
+  .activity-row {
+    flex-direction: column;
+    align-items: start;
+    gap: 0.15rem;
+  }
+  .activity-time {
+    font-size: 0.75rem;
+    color: var(--sm-text-muted);
+  }
 `;

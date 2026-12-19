@@ -22,7 +22,7 @@ import {
   type UnitCreationDraft,
   type UnitCreationRow,
 } from './enrichment-creation-cards.js';
-import { creationsCss } from './enrichment-creation-details.js';
+import { creationsCss } from './sm-enrichment-creations.css.js';
 import {
   renderBulkCreationCard,
   renderKitProposalCard,
@@ -159,7 +159,6 @@ export class SmEnrichmentCreations extends LitElement {
         trackingMode: d?.trackingMode ?? row.proposal.trackingMode,
         approveLinked,
       });
-      await this.store.refresh('models', 'units', 'bulkStock', 'kits', 'enrichmentCount');
       await this.reload();
       const extra =
         res.createdUnits.length > 0 || res.updatedBulkStock.length > 0
@@ -180,7 +179,6 @@ export class SmEnrichmentCreations extends LitElement {
         row.proposal.id,
         targetModelId,
       );
-      await this.store.refresh('models', 'units', 'bulkStock', 'kits', 'enrichmentCount');
       await this.reload();
       emitToast(
         this,
@@ -213,7 +211,6 @@ export class SmEnrichmentCreations extends LitElement {
         await this.store.enrichment.rejectBulkStockProposal(target.row.proposal.id);
         emitToast(this, 'Rejected bulk stock proposal', 'info');
       }
-      await this.store.refresh('models', 'units', 'bulkStock', 'kits', 'enrichmentCount');
       await this.reload();
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Reject failed', 'error');
@@ -231,7 +228,6 @@ export class SmEnrichmentCreations extends LitElement {
         assetTag: d?.assetTag.trim() || null,
         homeLocationId: d?.homeLocationId || null,
       });
-      await this.store.refresh('models', 'units', 'bulkStock', 'kits', 'enrichmentCount');
       await this.reload();
       const tags = res.units.map((u) => u.assetTag).join(', ');
       emitToast(this, `Created ${res.units.length} unit(s): ${tags}`, 'success');
@@ -251,7 +247,6 @@ export class SmEnrichmentCreations extends LitElement {
         quantity: d?.quantity ?? row.proposal.quantity,
         locationId: d?.locationId || null,
       });
-      await this.store.refresh('models', 'units', 'bulkStock', 'kits', 'enrichmentCount');
       await this.reload();
       emitToast(this, `Updated bulk stock pool (qty ${res.bulkStock.quantity})`, 'success');
     } catch (err) {
@@ -265,7 +260,6 @@ export class SmEnrichmentCreations extends LitElement {
     this.busy = true;
     try {
       const res = await this.store.enrichment.approveKitProposal(row.proposal.id);
-      await this.store.refresh('models', 'units', 'bulkStock', 'kits', 'enrichmentCount');
       await this.reload();
       emitToast(
         this,
@@ -355,7 +349,7 @@ export class SmEnrichmentCreations extends LitElement {
       : '';
 
     return html`
-      <div style="display:flex;flex-direction:column;gap:0.85rem;margin-bottom:0.85rem">
+      <div class="creation-list">
         ${this.modelRows.map((row) => {
           const childUnits = this.unitRows.filter(
             (u) => u.proposal.modelCreationProposalId === row.proposal.id,

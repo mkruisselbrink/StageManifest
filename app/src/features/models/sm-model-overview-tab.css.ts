@@ -51,4 +51,51 @@ export const modelOverviewStyles = css`
   .att-row:last-child {
     border-bottom: none;
   }
+  .edit-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.85rem;
+    padding-bottom: 0.65rem;
+    border-bottom: 1px solid var(--sm-border);
+  }
+  .container-check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding-top: 1.4rem;
+  }
+  .ro-section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.7rem;
+  }
+  .ro-section-title {
+    margin: 0;
+    font-size: 1.02rem;
+  }
+  .ro-notes-wrap {
+    margin-top: 0.9rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--sm-border);
+  }
+  .ro-notes-body {
+    white-space: pre-wrap;
+    font-size: 0.88rem;
+  }
+  .ro-chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin-top: 0.2rem;
+  }
+  .ro-doc-link {
+    color: var(--sm-accent);
+    text-decoration: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 `;

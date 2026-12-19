@@ -9,7 +9,7 @@
 
 import { DEFAULT_AUTO_TAG_FORMAT, type Attachment, type ItemModel } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore, ModelDetailResponse } from '@stagemanifest/state';
-import { LAZY_LOAD_FALLBACK_MESSAGE, resetLazyLoadCacheForTests } from 'stagebus/ui/lazy-load';
+import { clearLazyLoadEntry, LAZY_LOAD_FALLBACK_MESSAGE } from 'stagebus/ui/lazy-load';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ACOUSTICS_CARD_LOADER } from './model-charts-card.js';
 import './sm-model-detail-view.js';
@@ -116,7 +116,7 @@ function makeModelDetail(): ModelDetailResponse {
 
 describe('<sm-model-detail-view> acoustics lazy-load resilience', () => {
   beforeEach(() => {
-    resetLazyLoadCacheForTests();
+    clearLazyLoadEntry('acoustics');
   });
 
   afterEach(() => {

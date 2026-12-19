@@ -9,11 +9,12 @@
 import type { IssueSeverity, UnitIssue } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import { formatShortDate } from '../../lib/format/datetime.js';
 import { navigateTo } from '../../routing/router.js';
 import '../../shared/sm-issue-resolve-modal.js';
 import { emitToast } from '../../lib/toast.js';
+import { issuesViewStyles } from './sm-issues-view.css.js';
 import '@stagemanifest/ui/define/sm-unit-picker';
 import '@stagemanifest/ui/define/sm-modal';
 
@@ -24,41 +25,9 @@ interface AffectedEventRef {
   readonly status: string;
 }
 
-const issuesCss = css`
-  .filter-bar {
-    display: flex;
-    gap: 0.45rem;
-    margin-bottom: 0.85rem;
-    flex-wrap: wrap;
-    align-items: center;
-  }
-  .filter-bar .select,
-  .filter-bar .input {
-    min-height: 30px;
-    padding-top: 0.2rem;
-    padding-bottom: 0.2rem;
-  }
-  @media (max-width: 640px) {
-    .issues-table thead {
-      display: none;
-    }
-    .issues-table tr {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-      padding: 0.65rem;
-      border-bottom: 1px solid var(--sm-border);
-    }
-    .issues-table td {
-      border: none;
-      padding: 0.1rem 0;
-    }
-  }
-`;
-
 /** Unit maintenance issue list and reporting dialog (`<sm-issues-view>`). */
 export class SmIssuesView extends LitElement {
-  public static override styles = [baseControlStyles, issuesCss];
+  public static override styles = [baseControlStyles, issuesViewStyles];
 
   public static override properties = {
     store: { attribute: false },
@@ -129,7 +98,6 @@ export class SmIssuesView extends LitElement {
       this.showCreate = false;
       this.draftTitle = '';
       this.draftDescription = '';
-      await this.store.refresh('issues', 'units');
       await this.loadAffectedEvents();
       emitToast(this, 'Issue reported', 'success');
     } catch (err) {
@@ -159,10 +127,8 @@ export class SmIssuesView extends LitElement {
     });
 
     return html`
-      <div
-        style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;flex-wrap:wrap;gap:0.5rem"
-      >
-        <h1 style="margin:0;font-size:1.35rem">Maintenance &amp; Issues</h1>
+      <div class="issues-head">
+        <h1 class="sm-page-title">Maintenance &amp; Issues</h1>
         ${
           !s.offlineMode
             ? html`<button
@@ -205,8 +171,7 @@ export class SmIssuesView extends LitElement {
           All (${s.issues.length})
         </button>
         <select
-          class="select"
-          style="width:auto"
+          class="select sm-w-auto"
           aria-label="Filter by severity"
           .value=${this.severityFilter}
           @change=${(e: Event) => {
@@ -220,8 +185,7 @@ export class SmIssuesView extends LitElement {
         </select>
         <input
           type="search"
-          class="input"
-          style="min-width:240px;max-width:280px"
+          class="input issues-search"
           aria-label="Search issues"
           placeholder="Search tag, model, or issue…"
           .value=${this.searchQuery}
@@ -261,7 +225,7 @@ export class SmIssuesView extends LitElement {
                             >
                               ${u.assetTag}
                             </button>
-                            <div style="font-size:0.82rem;color:var(--sm-text-muted)">
+                            <div class="sm-muted-sm">
                               ${u.name ? `${modelName ?? ''} · ${u.name}` : (modelName ?? '')}
                             </div>
                           `
@@ -271,17 +235,11 @@ export class SmIssuesView extends LitElement {
                   <td>
                     <strong>${iss.title}</strong>
                     ${
-                      iss.description
-                        ? html`<div style="font-size:0.82rem;color:var(--sm-text-muted)">
-                            ${iss.description}
-                          </div>`
-                        : ''
+                      iss.description ? html`<div class="sm-muted-sm">${iss.description}</div>` : ''
                     }
                     ${
                       iss.resolutionNotes
-                        ? html`<div style="font-size:0.8rem;color:var(--sm-success)">
-                            Resolution: ${iss.resolutionNotes}
-                          </div>`
+                        ? html`<div class="issue-res-note">Resolution: ${iss.resolutionNotes}</div>`
                         : ''
                     }
                   </td>
@@ -312,22 +270,18 @@ export class SmIssuesView extends LitElement {
                   <td>
                     ${
                       affected.length === 0
-                        ? html`<span style="color:var(--sm-text-muted)">None</span>`
+                        ? html`<span class="sm-muted">None</span>`
                         : affected.map(
                             (ev) => html`
                               <div>
                                 <button
                                   type="button"
-                                  class="link-btn"
-                                  style="font-size:0.84rem"
+                                  class="link-btn sm-text-sm"
                                   @click=${() => navigateTo(`/events/${encodeURIComponent(ev.id)}`)}
                                 >
                                   ${ev.name}
                                 </button>
-                                <span
-                                  class="tabular"
-                                  style="font-size:0.76rem;color:var(--sm-text-muted)"
-                                >
+                                <span class="tabular sm-muted-xs">
                                   (${formatShortDate(ev.startAt, s.instanceTimezone)})
                                 </span>
                               </div>
@@ -354,7 +308,6 @@ export class SmIssuesView extends LitElement {
                                   await this.store.units.updateIssue(iss.id, {
                                     status: 'open',
                                   });
-                                  await this.store.refresh('issues', 'units');
                                   await this.loadAffectedEvents();
                                   emitToast(this, 'Issue reopened', 'info');
                                 } catch (err) {
@@ -377,9 +330,7 @@ export class SmIssuesView extends LitElement {
             ${
               filtered.length === 0
                 ? html`<tr>
-                    <td colspan="6" style="text-align:center;color:var(--sm-text-muted)">
-                      No matching issues.
-                    </td>
+                    <td colspan="6" class="sm-text-center sm-muted">No matching issues.</td>
                   </tr>`
                 : ''
             }
@@ -392,11 +343,7 @@ export class SmIssuesView extends LitElement {
         ?open=${this.showCreate}
         @sm-close=${() => (this.showCreate = false)}
       >
-        <form
-          id="issue-form"
-          style="display:flex;flex-direction:column;gap:0.75rem"
-          @submit=${this.handleCreate}
-        >
+        <form id="issue-form" class="sm-stack" @submit=${this.handleCreate}>
           <sm-unit-picker
             label="Unit"
             .units=${s.units}

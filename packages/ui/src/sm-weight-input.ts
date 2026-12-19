@@ -13,22 +13,15 @@ import {
   type UnitSystem,
   type WeightInputUnit,
 } from '@stagemanifest/core';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import { baseControlStyles } from './base-styles.css.js';
+import { weightInputStyles } from './sm-weight-input.css.js';
 
 const GRAMS_PER_OZ = 28.349523125;
 
-const rowCss = css`
-  .row {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 0.45rem;
-  }
-`;
-
 /** Weight input emitting `sm-change` with `{ weightGrams: number | null }`. */
 export class SmWeightInput extends LitElement {
-  public static override styles = [baseControlStyles, rowCss];
+  public static override styles = [baseControlStyles, weightInputStyles];
 
   public static override properties = {
     label: { type: String },

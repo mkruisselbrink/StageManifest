@@ -15,6 +15,7 @@ import type {
 } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
+import { emitSmEvent } from '../../../lib/events.js';
 import { stagePlotStyles } from './sm-stage-plot.css.js';
 
 /** Layer & asset presence flags shown in `<sm-stage-plot-toolbar>`. */
@@ -42,7 +43,23 @@ const VIEW_MODES: readonly { readonly id: StagePlotViewMode; readonly label: str
   { id: 'power_only', label: 'AC Power' },
 ];
 
-/** Stage Plot workspace toolbar (`<sm-stage-plot-toolbar>`). */
+/**
+ * Stage Plot workspace toolbar (`<sm-stage-plot-toolbar>`).
+ *
+ * @fires sm-undo
+ * @fires sm-redo
+ * @fires sm-select-act
+ * @fires sm-toggle-unit
+ * @fires sm-zoom-change
+ * @fires sm-view-mode-change
+ * @fires sm-cable-label-mode-change
+ * @fires sm-toggle-base
+ * @fires sm-upload-underlay
+ * @fires sm-toggle-calibrate
+ * @fires sm-import-wss
+ * @fires sm-save
+ * @fires sm-export-svg
+ */
 export class SmStagePlotToolbar extends LitElement {
   public static override styles = [baseControlStyles, stagePlotStyles];
 
@@ -78,10 +95,6 @@ export class SmStagePlotToolbar extends LitElement {
     canRedo: false,
   };
 
-  private emit(name: string, detail?: unknown): void {
-    this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
-  }
-
   protected override render() {
     if (!this.activeAct) return html``;
     const { layers, status } = this;
@@ -89,19 +102,16 @@ export class SmStagePlotToolbar extends LitElement {
     return html`
       <div class="toolbar">
         <div class="toolbar-group">
-          <label style="font-size:0.8rem;font-weight:600;color:var(--sm-text-muted)" for="sp-act">
-            Act:
-          </label>
+          <label class="sp-act-label" for="sp-act"> Act: </label>
           <select
             id="sp-act"
-            class="select"
-            style="width:auto;min-width:150px;padding:0.28rem 1.85rem 0.28rem 0.5rem;font-size:0.82rem;height:30px"
+            class="select sp-act-select"
             .value=${this.activeAct.id}
             @change=${(e: Event) => {
               const el = e.target as HTMLSelectElement;
               const nextId = el.value;
               if (status.dirty) el.value = this.activeAct.id;
-              this.emit('sm-select-act', { actId: nextId });
+              emitSmEvent(this, 'sm-select-act', { actId: nextId });
             }}
           >
             ${this.acts.map((a) => {
@@ -115,7 +125,11 @@ export class SmStagePlotToolbar extends LitElement {
             })}
           </select>
 
-          <button type="button" class="btn btn-sm" @click=${() => this.emit('sm-toggle-unit')}>
+          <button
+            type="button"
+            class="btn btn-sm"
+            @click=${() => emitSmEvent(this, 'sm-toggle-unit')}
+          >
             Units: ${this.displayUnit}
           </button>
 
@@ -123,7 +137,8 @@ export class SmStagePlotToolbar extends LitElement {
             type="button"
             class="btn btn-sm"
             @click=${() =>
-              this.emit(
+              emitSmEvent(
+                this,
                 'sm-zoom-change',
                 Math.max(0.6, Math.round((this.zoom - 0.15) * 100) / 100),
               )}
@@ -134,7 +149,7 @@ export class SmStagePlotToolbar extends LitElement {
           <button
             type="button"
             class="btn btn-sm"
-            @click=${() => this.emit('sm-zoom-change', 1)}
+            @click=${() => emitSmEvent(this, 'sm-zoom-change', 1)}
             aria-label="Reset zoom"
           >
             ${Math.round(this.zoom * 100)}%
@@ -143,7 +158,11 @@ export class SmStagePlotToolbar extends LitElement {
             type="button"
             class="btn btn-sm"
             @click=${() =>
-              this.emit('sm-zoom-change', Math.min(2, Math.round((this.zoom + 0.15) * 100) / 100))}
+              emitSmEvent(
+                this,
+                'sm-zoom-change',
+                Math.min(2, Math.round((this.zoom + 0.15) * 100) / 100),
+              )}
             aria-label="Zoom in"
           >
             +
@@ -157,18 +176,18 @@ export class SmStagePlotToolbar extends LitElement {
                 type="button"
                 class="btn btn-sm ${this.viewMode === m.id ? 'btn-primary' : ''}"
                 aria-pressed=${this.viewMode === m.id ? 'true' : 'false'}
-                @click=${() => this.emit('sm-view-mode-change', m.id)}
+                @click=${() => emitSmEvent(this, 'sm-view-mode-change', m.id)}
               >
                 ${m.label}
               </button>`,
           )}
           <select
-            class="select"
+            class="select sp-label-mode-select"
             aria-label="Cable label style"
-            style="width:auto;padding:0.2rem 1.65rem 0.2rem 0.45rem;font-size:0.78rem;height:28px"
             .value=${this.cableLabelMode}
             @change=${(e: Event) =>
-              this.emit(
+              emitSmEvent(
+                this,
                 'sm-cable-label-mode-change',
                 (e.target as HTMLSelectElement).value as StagePlotCableLabelMode,
               )}
@@ -189,7 +208,7 @@ export class SmStagePlotToolbar extends LitElement {
                     type="checkbox"
                     .checked=${layers.showBase}
                     @change=${(e: Event) =>
-                      this.emit('sm-toggle-base', (e.target as HTMLInputElement).checked)}
+                      emitSmEvent(this, 'sm-toggle-base', (e.target as HTMLInputElement).checked)}
                   />
                   Festival Base
                 </label>`
@@ -207,7 +226,7 @@ export class SmStagePlotToolbar extends LitElement {
                       type="file"
                       accept="image/png,image/jpeg,image/webp,image/svg+xml"
                       class="sr-only"
-                      @change=${(e: Event) => this.emit('sm-upload-underlay', { event: e })}
+                      @change=${(e: Event) => emitSmEvent(this, 'sm-upload-underlay', { event: e })}
                     />
                   </label>
                   ${
@@ -215,7 +234,7 @@ export class SmStagePlotToolbar extends LitElement {
                       ? html`<button
                           type="button"
                           class="btn btn-sm"
-                          @click=${() => this.emit('sm-toggle-calibrate')}
+                          @click=${() => emitSmEvent(this, 'sm-toggle-calibrate')}
                         >
                           ${status.calibrating ? 'Calibrating…' : 'Calibrate Scale'}
                         </button>`
@@ -224,14 +243,18 @@ export class SmStagePlotToolbar extends LitElement {
                   <button
                     type="button"
                     class="btn btn-sm"
-                    @click=${() => this.emit('sm-import-wss')}
+                    @click=${() => emitSmEvent(this, 'sm-import-wss')}
                   >
                     Sync WSS Speakers
                   </button>
                 `
               : ''
           }
-          <button type="button" class="btn btn-sm" @click=${() => this.emit('sm-export-svg')}>
+          <button
+            type="button"
+            class="btn btn-sm"
+            @click=${() => emitSmEvent(this, 'sm-export-svg')}
+          >
             Export SVG
           </button>
           ${
@@ -243,7 +266,7 @@ export class SmStagePlotToolbar extends LitElement {
                     title="Undo (Ctrl/Cmd+Z)"
                     aria-label="Undo"
                     ?disabled=${!status.canUndo}
-                    @click=${() => this.emit('sm-undo')}
+                    @click=${() => emitSmEvent(this, 'sm-undo')}
                   >
                     <svg
                       width="14"
@@ -266,7 +289,7 @@ export class SmStagePlotToolbar extends LitElement {
                     title="Redo (Ctrl/Cmd+Shift+Z)"
                     aria-label="Redo"
                     ?disabled=${!status.canRedo}
-                    @click=${() => this.emit('sm-redo')}
+                    @click=${() => emitSmEvent(this, 'sm-redo')}
                   >
                     <svg
                       width="14"
@@ -294,7 +317,7 @@ export class SmStagePlotToolbar extends LitElement {
                   ? html`<button
                       type="button"
                       class="btn btn-sm btn-danger-outline"
-                      @click=${() => this.emit('sm-save')}
+                      @click=${() => emitSmEvent(this, 'sm-save')}
                     >
                       Retry Save
                     </button>`
@@ -302,7 +325,7 @@ export class SmStagePlotToolbar extends LitElement {
                     ? html`<button
                         type="button"
                         class="btn btn-sm btn-primary"
-                        @click=${() => this.emit('sm-save')}
+                        @click=${() => emitSmEvent(this, 'sm-save')}
                       >
                         Save Now
                       </button>`

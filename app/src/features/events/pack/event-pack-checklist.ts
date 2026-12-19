@@ -65,7 +65,7 @@ export function renderPackActiveChecklist(p: {
     ${
       p.canPack || p.canReturn
         ? html`
-            <div class="no-print" style="margin-bottom:0.65rem">
+            <div class="no-print scan-wrap">
               <sm-tag-scanner-input
                 retain-focus
                 placeholder=${p.canPack ? 'Scan tag…' : 'Scan return tag…'}
@@ -74,7 +74,7 @@ export function renderPackActiveChecklist(p: {
               ></sm-tag-scanner-input>
               ${
                 p.lastScanBanner
-                  ? html`<div style="margin-top:0.35rem;font-size:0.82rem">
+                  ? html`<div class="scan-banner">
                       <span
                         class="badge ${
                           p.lastScanBanner.kind === 'ok'

@@ -231,15 +231,15 @@ export class SmEventPatchSheet extends LitElement {
               ${
                 activeResolved.inputs.length === 0
                   ? html`<p class="sub">No input channels defined.</p>`
-                  : html`<table>
+                  : html`<table class=${hasInputNotes ? 'notes-present' : ''}>
                       <thead>
                         <tr>
                           <th class="col-num">Ch</th>
-                          <th style="width:${hasInputNotes ? '15.5%' : '16.5%'}">Source</th>
-                          <th style="width:${hasInputNotes ? '16.5%' : '18.5%'}">Mic / DI</th>
+                          <th class="in-col-source">Source</th>
+                          <th class="in-col-mic">Mic / DI</th>
                           <th class="col-48v">48V</th>
-                          <th style="width:${hasInputNotes ? '17.5%' : '18.5%'}">Stand / Mount</th>
-                          <th style="width:${hasInputNotes ? '21%' : '23%'}">Signal Chain</th>
+                          <th class="in-col-stand">Stand / Mount</th>
+                          <th class="in-col-chain">Signal Chain</th>
                           <th class="col-len">Cable</th>
                           <th>Notes</th>
                         </tr>
@@ -292,14 +292,14 @@ export class SmEventPatchSheet extends LitElement {
                         Output / Mix Patch — ${activeResolved.act.name}
                         (${activeResolved.outputs.filter((o) => o.isActive).length} active)
                       </h2>
-                      <table>
+                      <table class=${hasOutputNotes ? 'notes-present' : ''}>
                         <thead>
                           <tr>
                             <th class="col-num">Out</th>
-                            <th style="width:${hasOutputNotes ? '14%' : '15%'}">Bus / Mix</th>
-                            <th style="width:13%">Console Out</th>
-                            <th style="width:${hasOutputNotes ? '23%' : '26%'}">Return Chain</th>
-                            <th style="width:${hasOutputNotes ? '21%' : '23%'}">Destination</th>
+                            <th class="out-col-bus">Bus / Mix</th>
+                            <th class="out-col-console">Console Out</th>
+                            <th class="out-col-chain">Return Chain</th>
+                            <th class="out-col-dest">Destination</th>
                             <th class="col-len">Cable</th>
                             <th>Notes</th>
                           </tr>

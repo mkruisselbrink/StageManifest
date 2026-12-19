@@ -3,10 +3,10 @@
 
 /** Shared Shadow DOM styles for the Stage Plot workspace, SVG canvas, inspector, and power schedule. */
 
-import { css } from 'lit';
+import { css, type CSSResult } from 'lit';
+import { stagePlotExtrasStyles } from './sm-stage-plot-extras.css.js';
 
-/** Styles for `<sm-event-stage-plot-tab>`, `<sm-stage-plot-canvas>`, and `<sm-stage-plot-inspector>`. */
-export const stagePlotStyles = css`
+const stagePlotCoreStyles = css`
   :host {
     display: block;
   }
@@ -337,3 +337,6 @@ export const stagePlotStyles = css`
     gap: 0.5rem;
   }
 `;
+
+/** Styles for `<sm-event-stage-plot-tab>`, `<sm-stage-plot-canvas>`, and `<sm-stage-plot-inspector>`. */
+export const stagePlotStyles: CSSResult[] = [stagePlotCoreStyles, stagePlotExtrasStyles];

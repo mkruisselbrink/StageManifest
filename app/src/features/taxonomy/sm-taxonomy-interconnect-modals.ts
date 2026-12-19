@@ -10,12 +10,19 @@ import type { ConnectorGender, ConnectorTypeRecord, SignalTypeRecord } from '@st
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
+import { emitSmEvent } from '../../lib/events.js';
+import { emitToast } from '../../lib/toast.js';
+import { taxonomyInterconnectStyles } from './sm-taxonomy-interconnect.css.js';
 import '@stagemanifest/ui/define/sm-connector-multi-picker';
 import '@stagemanifest/ui/define/sm-modal';
 
-/** Edit modals for Signal Types & Connector Types (`<sm-taxonomy-interconnect-modals>`). */
+/**
+ * Edit modals for Signal Types & Connector Types (`<sm-taxonomy-interconnect-modals>`).
+ *
+ * @fires sm-close-modals
+ */
 export class SmTaxonomyInterconnectModals extends LitElement {
-  public static override styles = [baseControlStyles];
+  public static override styles = [baseControlStyles, taxonomyInterconnectStyles];
 
   public static override properties = {
     store: { attribute: false },
@@ -43,10 +50,6 @@ export class SmTaxonomyInterconnectModals extends LitElement {
     }
   }
 
-  private emit(name: string, detail?: unknown): void {
-    this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
-  }
-
   private async handleSave(e: Event): Promise<void> {
     e.preventDefault();
     this.saving = true;
@@ -57,7 +60,7 @@ export class SmTaxonomyInterconnectModals extends LitElement {
           groupName: this.draftSignal.groupName.trim() || 'Other',
           notes: this.draftSignal.notes,
         });
-        this.emit('sm-toast', { message: `Updated ${this.draftSignal.label}`, variant: 'success' });
+        emitToast(this, `Updated ${this.draftSignal.label}`, 'success');
       } else if (this.draftConnector) {
         await this.store.taxonomy.updateConnectorType(this.draftConnector.id, {
           label: this.draftConnector.label.trim(),
@@ -66,18 +69,11 @@ export class SmTaxonomyInterconnectModals extends LitElement {
           matesWith: this.draftConnector.matesWith,
           warnMatesWith: this.draftConnector.warnMatesWith,
         });
-        this.emit('sm-toast', {
-          message: `Updated ${this.draftConnector.label}`,
-          variant: 'success',
-        });
+        emitToast(this, `Updated ${this.draftConnector.label}`, 'success');
       }
-      await this.store.refresh('signalTypes', 'connectorTypes');
-      this.emit('sm-close-modals');
+      emitSmEvent(this, 'sm-close-modals');
     } catch (err) {
-      this.emit('sm-toast', {
-        message: err instanceof Error ? err.message : 'Update failed',
-        variant: 'error',
-      });
+      emitToast(this, err instanceof Error ? err.message : 'Update failed', 'error');
     } finally {
       this.saving = false;
     }
@@ -91,16 +87,12 @@ export class SmTaxonomyInterconnectModals extends LitElement {
           this.draftSignal ? `Edit Signal Type (${this.draftSignal.id})` : 'Edit Signal Type'
         }
         ?open=${this.draftSignal !== null}
-        @sm-close=${() => this.emit('sm-close-modals')}
+        @sm-close=${() => emitSmEvent(this, 'sm-close-modals')}
       >
         ${
           this.draftSignal
             ? html`
-                <form
-                  id="edit-sig-form"
-                  style="display:flex;flex-direction:column;gap:0.75rem"
-                  @submit=${this.handleSave}
-                >
+                <form id="edit-sig-form" class="sm-stack" @submit=${this.handleSave}>
                   <div class="field">
                     <label for="es-label">Label</label>
                     <input
@@ -147,7 +139,7 @@ export class SmTaxonomyInterconnectModals extends LitElement {
             : ''
         }
         <div slot="footer">
-          <button type="button" class="btn" @click=${() => this.emit('sm-close-modals')}>
+          <button type="button" class="btn" @click=${() => emitSmEvent(this, 'sm-close-modals')}>
             Cancel
           </button>
           <button
@@ -166,16 +158,12 @@ export class SmTaxonomyInterconnectModals extends LitElement {
           this.draftConnector ? `Edit Connector (${this.draftConnector.id})` : 'Edit Connector'
         }
         ?open=${this.draftConnector !== null}
-        @sm-close=${() => this.emit('sm-close-modals')}
+        @sm-close=${() => emitSmEvent(this, 'sm-close-modals')}
       >
         ${
           this.draftConnector
             ? html`
-                <form
-                  id="edit-conn-form"
-                  style="display:flex;flex-direction:column;gap:0.75rem"
-                  @submit=${this.handleSave}
-                >
+                <form id="edit-conn-form" class="sm-stack" @submit=${this.handleSave}>
                   <div class="field">
                     <label for="ec-label">Label</label>
                     <input
@@ -190,7 +178,7 @@ export class SmTaxonomyInterconnectModals extends LitElement {
                         })}
                     />
                   </div>
-                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem">
+                  <div class="ic-edit-grid">
                     <div class="field">
                       <label for="ec-fam">Family</label>
                       <input
@@ -256,7 +244,7 @@ export class SmTaxonomyInterconnectModals extends LitElement {
             : ''
         }
         <div slot="footer">
-          <button type="button" class="btn" @click=${() => this.emit('sm-close-modals')}>
+          <button type="button" class="btn" @click=${() => emitSmEvent(this, 'sm-close-modals')}>
             Cancel
           </button>
           <button

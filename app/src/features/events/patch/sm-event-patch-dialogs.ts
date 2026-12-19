@@ -23,10 +23,18 @@ import type {
   StageEvent,
   StandTypeRecord,
 } from '@stagemanifest/core';
-import type { AppStateStore } from '@stagemanifest/state';
+import type {
+  AppStateStore,
+  CreateEventActInput,
+  CreateInputPatchInput,
+  CreatePatchDeviceInput,
+  UpdateInputPatchInput,
+  UpdateOutputPatchInput,
+} from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import '@stagemanifest/ui/define/sm-confirm-dialog';
 import { html, LitElement } from 'lit';
+import { emitSmEvent } from '../../../lib/events.js';
 import { emitToast } from '../../../lib/toast.js';
 import {
   getPatchDeleteDialogCopy,
@@ -76,7 +84,18 @@ export interface PatchDialogsState {
   readonly pendingDelete: PendingPatchDelete | null;
 }
 
-/** Patch workspace modal cluster (`<sm-event-patch-dialogs>`). */
+/**
+ * Patch workspace modal cluster (`<sm-event-patch-dialogs>`).
+ *
+ * @fires sm-close-device
+ * @fires sm-close-modal
+ * @fires sm-save-stereo-input
+ * @fires sm-close-row
+ * @fires sm-close-rollup
+ * @fires sm-patch-mutated
+ * @fires sm-cancel-delete
+ * @fires sm-confirm-delete
+ */
 export class SmEventPatchDialogs extends LitElement {
   public static override styles = [baseControlStyles];
 
@@ -100,10 +119,6 @@ export class SmEventPatchDialogs extends LitElement {
   public dialogState!: Omit<PatchDialogsState, 'rollupSyncing'>;
   private rollupSyncing = false;
 
-  private emit(name: string, detail?: unknown): void {
-    this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
-  }
-
   private async runDialogMutation(fn: () => Promise<void>, fallbackErr: string): Promise<void> {
     try {
       await fn();
@@ -114,8 +129,8 @@ export class SmEventPatchDialogs extends LitElement {
 
   private handleSaveDevice(d: {
     deviceId: string | null;
-    body: Record<string, unknown>;
-    companionTailsBody?: Record<string, unknown>;
+    body: CreatePatchDeviceInput;
+    companionTailsBody?: CreatePatchDeviceInput;
   }): void {
     void this.runDialogMutation(async () => {
       const msg = await savePatchDevice(
@@ -126,19 +141,19 @@ export class SmEventPatchDialogs extends LitElement {
         d.companionTailsBody,
       );
       emitToast(this, msg, 'success');
-      this.emit('sm-close-device');
-      this.emit('sm-patch-mutated');
+      emitSmEvent(this, 'sm-close-device');
+      emitSmEvent(this, 'sm-patch-mutated');
     }, 'Failed to save device');
   }
 
-  private handleSaveStereoInput(body: Record<string, unknown>): void {
-    this.emit('sm-save-stereo-input', body);
+  private handleSaveStereoInput(body: CreateInputPatchInput): void {
+    emitSmEvent(this, 'sm-save-stereo-input', body);
   }
 
   private handleSaveAct(d: {
     editingActId: string | null;
     cloningActId: string | null;
-    body: Record<string, unknown>;
+    body: CreateEventActInput;
   }): void {
     void this.runDialogMutation(async () => {
       const res = await saveEventAct(
@@ -149,23 +164,23 @@ export class SmEventPatchDialogs extends LitElement {
         d.body,
       );
       emitToast(this, res.toast, 'success');
-      this.emit('sm-close-modal');
-      this.emit('sm-patch-mutated', { selectedActId: res.selectedActId });
+      emitSmEvent(this, 'sm-close-modal');
+      emitSmEvent(this, 'sm-patch-mutated', { selectedActId: res.selectedActId });
     }, 'Failed to save act');
   }
 
   private handleSaveRow(d: {
     kind: 'input' | 'output';
     patchId: string;
-    body: Record<string, unknown>;
+    body: UpdateInputPatchInput | UpdateOutputPatchInput;
   }): void {
     if (!this.activeResolved) return;
     const actId = this.activeResolved.act.id;
     void this.runDialogMutation(async () => {
       await savePatchRowDetails(this.store, this.event.id, actId, d.kind, d.patchId, d.body);
       emitToast(this, 'Saved patch row details', 'success');
-      this.emit('sm-close-row');
-      this.emit('sm-patch-mutated');
+      emitSmEvent(this, 'sm-close-row');
+      emitSmEvent(this, 'sm-patch-mutated');
     }, 'Failed to save details');
   }
 
@@ -176,8 +191,8 @@ export class SmEventPatchDialogs extends LitElement {
     void this.runDialogMutation(async () => {
       const res = await this.store.patch.syncEventPatchRollup(this.event.id, items);
       emitToast(this, `Synced ${res.syncedCount} line(s) to Event Pack List`, 'success');
-      this.emit('sm-close-rollup');
-      this.emit('sm-patch-mutated', { refreshEvent: true });
+      emitSmEvent(this, 'sm-close-rollup');
+      emitSmEvent(this, 'sm-patch-mutated', { refreshEvent: true });
     }, 'Failed to sync pack list').finally(() => {
       this.rollupSyncing = false;
     });
@@ -204,13 +219,13 @@ export class SmEventPatchDialogs extends LitElement {
         .kitItems=${cat.kitItems}
         @sm-close=${(e: Event) => {
           e.stopPropagation();
-          this.emit('sm-close-device');
+          emitSmEvent(this, 'sm-close-device');
         }}
         @sm-save-device=${(
           e: CustomEvent<{
             deviceId: string | null;
-            body: Record<string, unknown>;
-            companionTailsBody?: Record<string, unknown>;
+            body: CreatePatchDeviceInput;
+            companionTailsBody?: CreatePatchDeviceInput;
           }>,
         ) => {
           e.stopPropagation();
@@ -229,9 +244,9 @@ export class SmEventPatchDialogs extends LitElement {
         .standTypes=${cat.standTypes}
         @sm-close=${(e: Event) => {
           e.stopPropagation();
-          this.emit('sm-close-modal');
+          emitSmEvent(this, 'sm-close-modal');
         }}
-        @sm-save-stereo-input=${(e: CustomEvent<Record<string, unknown>>) => {
+        @sm-save-stereo-input=${(e: CustomEvent<CreateInputPatchInput>) => {
           e.stopPropagation();
           this.handleSaveStereoInput(e.detail);
         }}
@@ -239,7 +254,7 @@ export class SmEventPatchDialogs extends LitElement {
           e: CustomEvent<{
             editingActId: string | null;
             cloningActId: string | null;
-            body: Record<string, unknown>;
+            body: CreateEventActInput;
           }>,
         ) => {
           e.stopPropagation();
@@ -258,13 +273,13 @@ export class SmEventPatchDialogs extends LitElement {
         .signalTypes=${cat.signalTypes}
         @sm-close=${(e: Event) => {
           e.stopPropagation();
-          this.emit('sm-close-row');
+          emitSmEvent(this, 'sm-close-row');
         }}
         @sm-save-row-details=${(
           e: CustomEvent<{
             kind: 'input' | 'output';
             patchId: string;
-            body: Record<string, unknown>;
+            body: UpdateInputPatchInput | UpdateOutputPatchInput;
           }>,
         ) => {
           e.stopPropagation();
@@ -282,7 +297,7 @@ export class SmEventPatchDialogs extends LitElement {
         ?syncing=${this.rollupSyncing}
         @sm-close=${(e: Event) => {
           e.stopPropagation();
-          this.emit('sm-close-rollup');
+          emitSmEvent(this, 'sm-close-rollup');
         }}
         @sm-sync-rollup=${(
           e: CustomEvent<{
@@ -302,11 +317,11 @@ export class SmEventPatchDialogs extends LitElement {
         ?open=${d.pendingDelete !== null}
         @sm-cancel=${(e: Event) => {
           e.stopPropagation();
-          this.emit('sm-cancel-delete');
+          emitSmEvent(this, 'sm-cancel-delete');
         }}
         @sm-confirm=${(e: Event) => {
           e.stopPropagation();
-          this.emit('sm-confirm-delete');
+          emitSmEvent(this, 'sm-confirm-delete');
         }}
       ></sm-confirm-dialog>
     `;

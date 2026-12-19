@@ -15,7 +15,7 @@ import {
   type UnitCreationProposal,
   type UnitSystem,
 } from '@stagemanifest/core';
-import { css, html, type TemplateResult } from 'lit';
+import { html, type TemplateResult } from 'lit';
 import { formatUnitStatus } from '../../lib/format/status.js';
 import { formatMountKind } from '../../lib/format/location.js';
 import {
@@ -24,94 +24,6 @@ import {
   formatPortListLines,
   humanFieldPath,
 } from './enrichment-formatters.js';
-
-/** Shared styles for `<sm-enrichment-creations>` layout grids and proposed field detail panels. */
-export const creationsCss = css`
-  .linked-child-card {
-    margin-left: 1.25rem;
-    border-left: 3px solid var(--sm-border);
-  }
-  .creation-unit-grid {
-    display: grid;
-    grid-template-columns: 1fr 110px 1fr;
-    gap: 0.6rem;
-    margin-bottom: 0.65rem;
-  }
-  .creation-bulk-grid {
-    display: grid;
-    grid-template-columns: 160px 110px 1fr;
-    gap: 0.6rem;
-  }
-  .creation-details {
-    margin-top: 0.65rem;
-    padding: 0.55rem 0.7rem;
-    border-radius: var(--sm-radius-sm);
-    border: 1px solid var(--sm-border);
-    background: var(--sm-surface-2, var(--sm-surface-raised));
-  }
-  .creation-details-summary {
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: var(--sm-text-muted);
-    cursor: pointer;
-    user-select: none;
-  }
-  .creation-details-body {
-    margin-top: 0.5rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.55rem;
-  }
-  .creation-kv-grid {
-    margin: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-    gap: 0.45rem 0.85rem;
-  }
-  .creation-kv-item dt {
-    font-size: 0.72rem;
-    color: var(--sm-text-muted);
-    margin: 0;
-  }
-  .creation-kv-item dd {
-    font-size: 0.84rem;
-    font-weight: 500;
-    margin: 0.1rem 0 0;
-    word-break: break-word;
-  }
-  .creation-subblock {
-    border-top: 1px solid var(--sm-border);
-    padding-top: 0.45rem;
-  }
-  .creation-subblock-label {
-    font-size: 0.72rem;
-    font-weight: 600;
-    color: var(--sm-text-muted);
-    margin-bottom: 0.25rem;
-  }
-  .creation-plain-list {
-    margin: 0;
-    padding-left: 1.1rem;
-    font-size: 0.83rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-  }
-  .creation-chip-row {
-    display: flex;
-    gap: 0.35rem;
-    flex-wrap: wrap;
-  }
-  @media (max-width: 640px) {
-    .linked-child-card {
-      margin-left: 0.5rem;
-    }
-    .creation-unit-grid,
-    .creation-bulk-grid {
-      grid-template-columns: 1fr;
-    }
-  }
-`;
 
 /** Shared lookup maps for rendering human-readable creation proposal fields. */
 export interface CreationFieldFormatContext {
@@ -251,14 +163,13 @@ export function renderModelCreationDetails(
           interconnect
             ? html`
                 <div
-                  class="creation-subblock"
-                  style=${entries.length === 0 ? 'border-top:none;padding-top:0' : ''}
+                  class="creation-subblock ${entries.length === 0 ? 'creation-subblock-first' : ''}"
                 >
                   <div class="creation-subblock-label">Interconnect Spec</div>
-                  <div style="font-size:0.85rem;font-weight:600">${interconnect.summary}</div>
+                  <div class="creation-interconnect-summary">${interconnect.summary}</div>
                   ${
                     interconnect.signals.length > 0
-                      ? html`<div class="creation-chip-row" style="margin-top:0.3rem">
+                      ? html`<div class="creation-chip-row creation-subblock-gap">
                           ${interconnect.signals.map(
                             (sig) => html`<span class="badge">${sig}</span>`,
                           )}
@@ -267,7 +178,7 @@ export function renderModelCreationDetails(
                   }
                   ${
                     interconnect.midTapLines.length > 0
-                      ? html`<ul class="creation-plain-list" style="margin-top:0.3rem">
+                      ? html`<ul class="creation-plain-list creation-subblock-gap">
                           ${interconnect.midTapLines.map((line) => html`<li>${line}</li>`)}
                         </ul>`
                       : ''
@@ -335,7 +246,7 @@ export function renderModelCreationDetails(
             ? html`
                 <div class="creation-subblock">
                   <div class="creation-subblock-label">Notes</div>
-                  <div style="font-size:0.83rem;white-space:pre-wrap">${notes}</div>
+                  <div class="creation-notes-body">${notes}</div>
                 </div>
               `
             : ''
@@ -421,7 +332,7 @@ export function renderUnitCreationDetails(
             ? html`
                 <div class="creation-subblock">
                   <div class="creation-subblock-label">Notes</div>
-                  <div style="font-size:0.83rem;white-space:pre-wrap">${notes}</div>
+                  <div class="creation-notes-body">${notes}</div>
                 </div>
               `
             : ''

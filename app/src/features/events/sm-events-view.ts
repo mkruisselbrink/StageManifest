@@ -123,11 +123,10 @@ export class SmEventsView extends LitElement {
         class="card event-card ${unavailableOffline ? 'offline-unavailable' : ''}"
         @click=${() => this.openEvent(ev.id)}
       >
-        <div style="display:flex;justify-content:space-between;align-items:start;gap:0.5rem">
+        <div class="events-card-head">
           <button
             type="button"
-            class="link-btn"
-            style="font-size:1rem"
+            class="link-btn events-card-title"
             @click=${(e: Event) => {
               e.stopPropagation();
               this.openEvent(ev.id);
@@ -139,25 +138,21 @@ export class SmEventsView extends LitElement {
             ${formatEventStatus(ev.status)}
           </span>
         </div>
-        <div style="font-size:0.85rem;color:var(--sm-text-muted)">
+        <div class="sm-muted-sm">
           ${ev.venue || 'No venue'} ${ev.client ? `· ${ev.client}` : ''}
         </div>
-        <div class="tabular" style="font-size:0.82rem;color:var(--sm-text-muted)">
-          ${formatDateRange(ev.startAt, ev.endAt, tz)}
-        </div>
+        <div class="tabular sm-muted-sm">${formatDateRange(ev.startAt, ev.endAt, tz)}</div>
         ${
           overlaps.length > 0
-            ? html`<div style="display:flex;gap:0.35rem;flex-wrap:wrap">
+            ? html`<div class="sm-row-sm sm-row-wrap">
                 <span class="badge badge-warning" title=${`Overlaps with: ${overlaps.join(', ')}`}>
                   Overlaps: ${overlaps[0]}${overlaps.length > 1 ? ` +${overlaps.length - 1}` : ''}
                 </span>
               </div>`
             : ''
         }
-        <div
-          style="display:flex;justify-content:space-between;align-items:center;margin-top:0.25rem"
-        >
-          <div style="display:flex;gap:0.4rem;flex-wrap:wrap">
+        <div class="events-card-footer">
+          <div class="events-badges-row">
             <span class="badge">${formatEventKind(ev.eventKind)}</span>
             ${
               isPinned
@@ -167,7 +162,7 @@ export class SmEventsView extends LitElement {
                   : ''
             }
           </div>
-          <div style="display:flex;gap:0.35rem">
+          <div class="sm-row-sm">
             ${
               !this.state.offlineMode
                 ? html`<button
@@ -232,15 +227,12 @@ export class SmEventsView extends LitElement {
       .sort((a, b) => b.startAt.localeCompare(a.startAt));
 
     return html`
-      <div
-        style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;margin-bottom:1rem;flex-wrap:wrap"
-      >
-        <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap">
-          <h1 style="margin:0;font-size:1.35rem">Events &amp; Pack Lists</h1>
+      <div class="events-toolbar">
+        <div class="events-toolbar-group">
+          <h1 class="events-page-title">Events &amp; Pack Lists</h1>
           <input
             type="search"
-            class="input"
-            style="max-width:220px"
+            class="input events-search"
             aria-label="Search events"
             placeholder="Search event, venue, client…"
             .value=${this.searchQuery}
@@ -249,8 +241,7 @@ export class SmEventsView extends LitElement {
             }}
           />
           <select
-            class="select"
-            style="width:auto"
+            class="select sm-w-auto"
             aria-label="Filter by event kind"
             .value=${this.kindFilter}
             @change=${(e: Event) => {
@@ -263,7 +254,7 @@ export class SmEventsView extends LitElement {
             <option value="repair">Repairs</option>
           </select>
         </div>
-        <div style="display:flex;gap:0.45rem;flex-wrap:wrap">
+        <div class="sm-row-wrap">
           ${
             !s.offlineMode && upcoming.length > 0
               ? html`<button
@@ -312,9 +303,7 @@ export class SmEventsView extends LitElement {
       }
       ${
         filtered.length === 0
-          ? html`<div class="card" style="color:var(--sm-text-muted)">
-              No events match this filter yet.
-            </div>`
+          ? html`<div class="card sm-muted">No events match this filter yet.</div>`
           : ''
       }
 

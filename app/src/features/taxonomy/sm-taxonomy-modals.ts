@@ -21,6 +21,8 @@ import {
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
+import { emitSmEvent } from '../../lib/events.js';
+import { emitToast } from '../../lib/toast.js';
 import { renderLocationMergeModal } from './taxonomy-merge-modal.js';
 import { taxonomyModalsCss } from './sm-taxonomy-modals.css.js';
 import '@stagemanifest/ui/define/sm-location-picker';
@@ -34,7 +36,11 @@ export type TaxonomyEditTarget =
   | { readonly kind: 'supplier'; readonly item: Supplier }
   | { readonly kind: 'location'; readonly item: Location };
 
-/** Modals for editing taxonomy items and deleting/merging locations (`<sm-taxonomy-modals>`). */
+/**
+ * Modals for editing taxonomy items and deleting/merging locations (`<sm-taxonomy-modals>`).
+ *
+ * @fires sm-close-modals
+ */
 export class SmTaxonomyModals extends LitElement {
   public static override styles = [baseControlStyles, taxonomyModalsCss];
 
@@ -97,10 +103,6 @@ export class SmTaxonomyModals extends LitElement {
     }
   }
 
-  private emit(name: string, detail?: unknown): void {
-    this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
-  }
-
   private async handleSaveEdit(e: Event): Promise<void> {
     e.preventDefault();
     if (!this.editTarget || !this.draftName.trim()) return;
@@ -137,22 +139,10 @@ export class SmTaxonomyModals extends LitElement {
           notes: this.draftNotes.trim(),
         });
       }
-      await this.store.refresh(
-        'categories',
-        'manufacturers',
-        'suppliers',
-        'locations',
-        'models',
-        'units',
-        'bulkStock',
-      );
-      this.emit('sm-toast', { message: `Updated ${this.draftName.trim()}`, variant: 'success' });
-      this.emit('sm-close-modals');
+      emitToast(this, `Updated ${this.draftName.trim()}`, 'success');
+      emitSmEvent(this, 'sm-close-modals');
     } catch (err) {
-      this.emit('sm-toast', {
-        message: err instanceof Error ? err.message : 'Update failed',
-        variant: 'error',
-      });
+      emitToast(this, err instanceof Error ? err.message : 'Update failed', 'error');
     } finally {
       this.saving = false;
     }
@@ -176,27 +166,19 @@ export class SmTaxonomyModals extends LitElement {
         },
       });
       const { updatedCount } = await this.store.taxonomy.applyCategoryDefaultPorts(catId);
-      await this.store.refresh(
-        'categories',
-        'manufacturers',
-        'suppliers',
-        'locations',
-        'models',
-        'units',
-        'bulkStock',
+      emitToast(
+        this,
+        updatedCount > 0
+          ? `Applied default ports to ${updatedCount} ${updatedCount === 1 ? 'model' : 'models'}`
+          : 'All models in this category already have ports configured',
+        updatedCount > 0 ? 'success' : 'info',
       );
-      this.emit('sm-toast', {
-        message:
-          updatedCount > 0
-            ? `Applied default ports to ${updatedCount} ${updatedCount === 1 ? 'model' : 'models'}`
-            : 'All models in this category already have ports configured',
-        variant: updatedCount > 0 ? 'success' : 'info',
-      });
     } catch (err) {
-      this.emit('sm-toast', {
-        message: err instanceof Error ? err.message : 'Failed to apply default ports',
-        variant: 'error',
-      });
+      emitToast(
+        this,
+        err instanceof Error ? err.message : 'Failed to apply default ports',
+        'error',
+      );
     } finally {
       this.saving = false;
     }
@@ -208,25 +190,10 @@ export class SmTaxonomyModals extends LitElement {
     this.saving = true;
     try {
       await this.store.taxonomy.deleteLocation(this.mergeDeleteLocation.id, this.mergeTargetId);
-      await this.store.refresh(
-        'categories',
-        'manufacturers',
-        'suppliers',
-        'locations',
-        'models',
-        'units',
-        'bulkStock',
-      );
-      this.emit('sm-toast', {
-        message: `Merged & deleted location "${this.mergeDeleteLocation.name}"`,
-        variant: 'info',
-      });
-      this.emit('sm-close-modals');
+      emitToast(this, `Merged & deleted location "${this.mergeDeleteLocation.name}"`, 'info');
+      emitSmEvent(this, 'sm-close-modals');
     } catch (err) {
-      this.emit('sm-toast', {
-        message: err instanceof Error ? err.message : 'Merge & delete failed',
-        variant: 'error',
-      });
+      emitToast(this, err instanceof Error ? err.message : 'Merge & delete failed', 'error');
     } finally {
       this.saving = false;
     }
@@ -272,15 +239,11 @@ export class SmTaxonomyModals extends LitElement {
     return html`
       <sm-modal
         heading=${t ? `Edit ${t.kind.charAt(0).toUpperCase() + t.kind.slice(1)}` : 'Edit'}
-        style=${showCatPorts ? '--sm-modal-max-width:760px' : ''}
+        class=${showCatPorts ? 'sm-modal-wide' : ''}
         ?open=${t !== null}
-        @sm-close=${() => this.emit('sm-close-modals')}
+        @sm-close=${() => emitSmEvent(this, 'sm-close-modals')}
       >
-        <form
-          id="tax-edit-form"
-          style="display:flex;flex-direction:column;gap:0.75rem"
-          @submit=${this.handleSaveEdit}
-        >
+        <form id="tax-edit-form" class="sm-stack" @submit=${this.handleSaveEdit}>
           <div class="field">
             <label for="te-name">Name</label>
             <input
@@ -470,7 +433,7 @@ export class SmTaxonomyModals extends LitElement {
           }
         </form>
         <div slot="footer">
-          <button type="button" class="btn" @click=${() => this.emit('sm-close-modals')}>
+          <button type="button" class="btn" @click=${() => emitSmEvent(this, 'sm-close-modals')}>
             Cancel
           </button>
           <button
@@ -493,7 +456,7 @@ export class SmTaxonomyModals extends LitElement {
           this.mergeTargetId = nextId;
         },
         onSubmit: (e) => void this.handleMergeDelete(e),
-        onClose: () => this.emit('sm-close-modals'),
+        onClose: () => emitSmEvent(this, 'sm-close-modals'),
       })}
     `;
   }

@@ -106,13 +106,9 @@ export class SmIssueResolveModal extends LitElement {
                 <div class="summary-box">
                   <strong class="mono">${unit?.assetTag ?? iss.unitId}</strong>
                   ${model ? ` · ${model.name}` : ''}
-                  <div style="margin-top:0.2rem">${iss.title}</div>
+                  <div class="summary-title">${iss.title}</div>
                 </div>
-                <form
-                  id="resolve-issue-form"
-                  style="display:flex;flex-direction:column;gap:0.75rem"
-                  @submit=${this.handleSubmit}
-                >
+                <form id="resolve-issue-form" class="sm-stack" @submit=${this.handleSubmit}>
                   <div class="field">
                     <label for="res-notes">Resolution Notes (optional)</label>
                     <textarea
@@ -131,7 +127,7 @@ export class SmIssueResolveModal extends LitElement {
                           <label class="chk-row">
                             <input
                               type="checkbox"
-                              style="margin-top:0.2rem"
+                              class="chk-box"
                               .checked=${this.markUnitAvailable}
                               @change=${(e: Event) =>
                                 (this.markUnitAvailable = (e.target as HTMLInputElement).checked)}

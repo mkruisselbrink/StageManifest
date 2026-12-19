@@ -27,11 +27,7 @@ export function renderContainerAddGearModal(p: {
       ?open=${p.target !== null}
       @sm-close=${p.onClose}
     >
-      <form
-        id="container-add-gear-form"
-        style="display:flex;flex-direction:column;gap:0.75rem"
-        @submit=${p.onSubmit}
-      >
+      <form id="container-add-gear-form" class="sm-stack" @submit=${p.onSubmit}>
         <sm-unit-picker
           label="Select Unit to Place Inside"
           .units=${p.candidates}

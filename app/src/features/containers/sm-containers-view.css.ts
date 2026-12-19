@@ -69,4 +69,27 @@ export const containersViewStyles = css`
       display: none !important;
     }
   }
+  .node-actions {
+    display: flex;
+    gap: 0.4rem;
+    min-width: 160px;
+    justify-content: flex-end;
+  }
+  .bulk-node-card {
+    background: var(--sm-surface-raised);
+  }
+  .bulk-link {
+    color: var(--sm-text);
+  }
+  .bulk-qty-row {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+  }
+  .container-search {
+    width: 240px;
+    flex: 0 1 240px;
+    min-height: 30px;
+    padding: 0.25rem 0.6rem;
+  }
 `;

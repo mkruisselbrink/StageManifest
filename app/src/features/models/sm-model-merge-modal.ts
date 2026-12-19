@@ -132,7 +132,7 @@ export class SmModelMergeModal extends LitElement {
     ];
     return html`
       <div class="impact-card">
-        <div style="font-weight:600;font-size:0.9rem">
+        <div class="impact-title">
           Impact Preview: "${p.sourceModel.name}" → "${p.targetModel.name}"
         </div>
         <div class="impact-grid">
@@ -147,7 +147,7 @@ export class SmModelMergeModal extends LitElement {
         </div>
         ${
           c.coLocatedBulkPools > 0
-            ? html`<div style="font-size:0.82rem;color:var(--sm-text-muted)">
+            ? html`<div class="sm-muted-sm">
                 ${c.coLocatedBulkPools} co-located bulk pool${c.coLocatedBulkPools === 1 ? '' : 's'}
                 will automatically sum quantities into the target model's existing pool.
               </div>`
@@ -178,7 +178,7 @@ export class SmModelMergeModal extends LitElement {
                   })}
                 </ul>
               `
-            : html`<div style="font-size:0.82rem;color:var(--sm-text-muted)">
+            : html`<div class="sm-muted-xs">
                 Target model already has all specs & metadata populated from source.
               </div>`
         }
@@ -219,18 +219,18 @@ export class SmModelMergeModal extends LitElement {
 
           ${
             this.compatibleModels.length === 0
-              ? html`<div style="font-size:0.82rem;color:var(--sm-text-muted)">
+              ? html`<div class="sm-muted-xs">
                   No compatible active target models found (targets must share the same serialized
                   vs. bulk/consumable tracking mode).
                 </div>`
               : ''
           }
-          ${this.loadingPreview ? html`<div style="font-size:0.85rem">Calculating impact…</div>` : ''}
+          ${this.loadingPreview ? html`<div class="sm-text-sm">Calculating impact…</div>` : ''}
           ${this.previewError ? html`<div class="err-box">${this.previewError}</div>` : ''}
           ${this.preview ? this.renderPreviewCard(this.preview) : ''}
         </div>
 
-        <div slot="footer" style="display:flex;justify-content:flex-end;gap:0.5rem">
+        <div slot="footer" class="modal-footer-end">
           <button
             type="button"
             class="btn"
@@ -281,7 +281,7 @@ export function renderModelDetailHero(p: {
                 target="_blank"
                 rel="noopener"
                 title="Open full-size photo"
-                style="display:inline-flex;border-radius:var(--sm-radius,10px)"
+                class="hero-photo-link"
               >
                 <sm-thumbnail
                   attachment-id=${model.imageAttachmentId}
@@ -292,8 +292,8 @@ export function renderModelDetailHero(p: {
             : html`<sm-thumbnail attachment-id="" label=${model.name} size="lg"></sm-thumbnail>`
         }
         <div>
-          <h1 style="margin:0;font-size:1.4rem">${model.name}</h1>
-          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.35rem">
+          <h1 class="hero-title">${model.name}</h1>
+          <div class="hero-badges">
             ${
               cat
                 ? html`<a
@@ -322,7 +322,7 @@ export function renderModelDetailHero(p: {
       ${
         p.isAdmin
           ? html`
-              <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+              <div class="sm-row sm-row-wrap">
                 <button type="button" class="btn btn-sm" @click=${p.onDuplicate}>
                   Duplicate Model
                 </button>

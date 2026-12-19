@@ -17,35 +17,19 @@ import type {
 } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import { formatMountKind } from '../../lib/format/location.js';
 import { formatDateTime } from '../../lib/format/datetime.js';
 import { navigateTo } from '../../routing/router.js';
 import '../../shared/sm-issue-resolve-modal.js';
 import { emitToast } from '../../lib/toast.js';
+import { unitSidebarStyles } from './sm-unit-sidebar.css.js';
 import '@stagemanifest/ui/define/sm-attachment-manager';
 import '@stagemanifest/ui/define/sm-modal';
 
-const sideCss = css`
-  .act-row {
-    padding: 0.4rem 0;
-    border-bottom: 1px solid var(--sm-border);
-    font-size: 0.84rem;
-  }
-  .act-row:last-child {
-    border-bottom: none;
-  }
-  details > summary {
-    cursor: pointer;
-    font-weight: 600;
-    font-size: 1rem;
-    user-select: none;
-  }
-`;
-
 /** Unit detail sidebar displaying child units, issues + report modal, photos, and activity. */
 export class SmUnitSidebar extends LitElement {
-  public static override styles = [baseControlStyles, sideCss];
+  public static override styles = [baseControlStyles, unitSidebarStyles];
 
   public static override properties = {
     store: { attribute: false },
@@ -143,7 +127,6 @@ export class SmUnitSidebar extends LitElement {
       this.issueDescription = '';
       this.issueSeverity = 'warning';
       this.activityLoaded = false;
-      await this.store.refresh('issues', 'units');
       this.dispatchEvent(new CustomEvent('sm-unit-refresh', { bubbles: true, composed: true }));
       const det = this.renderRoot.querySelector<HTMLDetailsElement>('details.activity-details');
       if (det?.open) void this.loadActivity();
@@ -187,21 +170,15 @@ export class SmUnitSidebar extends LitElement {
     const canReport = !this.state.offlineMode;
 
     return html`
-      <div style="display:flex;flex-direction:column;gap:1rem">
+      <div class="side-stack">
         <section class="card">
-          <h2 style="margin:0 0 0.6rem;font-size:1rem">
-            Mounted / Attached Children (${this.childUnits.length})
-          </h2>
+          <h2 class="side-title">Mounted / Attached Children (${this.childUnits.length})</h2>
           ${
             this.childUnits.length === 0
-              ? html`<div style="color:var(--sm-text-muted);font-size:0.86rem">
-                  No child units mounted or attached.
-                </div>`
+              ? html`<div class="sm-muted-sm">No child units mounted or attached.</div>`
               : this.childUnits.map(
                   (c) => html`
-                    <div
-                      style="display:flex;justify-content:space-between;align-items:center;padding:0.4rem 0;border-bottom:1px solid var(--sm-border)"
-                    >
+                    <div class="side-row">
                       <button
                         type="button"
                         class="link-btn"
@@ -220,15 +197,12 @@ export class SmUnitSidebar extends LitElement {
         </section>
 
         <section class="card">
-          <div
-            style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.6rem;flex-wrap:wrap"
-          >
-            <h2 style="margin:0;font-size:1rem">Unit Issues (${this.issues.length})</h2>
-            <div style="display:flex;gap:0.4rem;align-items:center">
+          <div class="side-head">
+            <h2 class="side-title-flush">Unit Issues (${this.issues.length})</h2>
+            <div class="sm-row-sm">
               <button
                 type="button"
-                class="link-btn"
-                style="font-size:0.82rem"
+                class="link-btn sm-text-sm"
                 @click=${() => navigateTo('/issues')}
               >
                 View all →
@@ -248,30 +222,22 @@ export class SmUnitSidebar extends LitElement {
           </div>
           ${
             this.issues.length === 0
-              ? html`<div style="color:var(--sm-text-muted);font-size:0.86rem">No issues.</div>`
+              ? html`<div class="sm-muted-sm">No issues.</div>`
               : this.issues.map(
                   (i) => html`
-                    <div
-                      style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;padding:0.4rem 0;border-bottom:1px solid var(--sm-border);flex-wrap:wrap"
-                    >
+                    <div class="side-row">
                       <div>
                         <div>${i.title}</div>
                         ${
-                          i.description
-                            ? html`<div style="font-size:0.78rem;color:var(--sm-text-muted)">
-                                ${i.description}
-                              </div>`
-                            : ''
+                          i.description ? html`<div class="sm-muted-xs">${i.description}</div>` : ''
                         }
                         ${
                           i.resolutionNotes
-                            ? html`<div style="font-size:0.76rem;color:var(--sm-success)">
-                                Resolution: ${i.resolutionNotes}
-                              </div>`
+                            ? html`<div class="issue-res">Resolution: ${i.resolutionNotes}</div>`
                             : ''
                         }
                       </div>
-                      <div style="display:flex;gap:0.3rem;align-items:center;flex-wrap:wrap">
+                      <div class="sm-row-sm sm-row-wrap">
                         <span
                           class="badge ${
                             i.severity === 'blocking'
@@ -305,7 +271,7 @@ export class SmUnitSidebar extends LitElement {
         </section>
 
         <section class="card">
-          <h2 style="margin:0 0 0.6rem;font-size:1rem">Unit Photos &amp; Files</h2>
+          <h2 class="side-title">Unit Photos &amp; Files</h2>
           <sm-attachment-manager
             .attachments=${this.attachments}
             .allowedKinds=${this.isAdmin ? ['photo', 'receipt', 'other'] : ['photo']}
@@ -352,24 +318,19 @@ export class SmUnitSidebar extends LitElement {
                     }}
                   >
                     <summary>Activity Timeline</summary>
-                    <div style="margin-top:0.6rem">
+                    <div class="act-body">
                       ${
                         this.activityLoading
-                          ? html`<div style="font-size:0.84rem;color:var(--sm-text-muted)">
-                              Loading activity…
-                            </div>`
+                          ? html`<div class="sm-muted-sm">Loading activity…</div>`
                           : this.activity.length === 0
-                            ? html`<div style="font-size:0.84rem;color:var(--sm-text-muted)">
+                            ? html`<div class="sm-muted-sm">
                                 No recorded activity for this unit yet.
                               </div>`
                             : this.activity.map(
                                 (a) => html`
                                   <div class="act-row">
                                     <div>${a.summary || a.action}</div>
-                                    <div
-                                      class="tabular"
-                                      style="font-size:0.75rem;color:var(--sm-text-muted)"
-                                    >
+                                    <div class="tabular act-time">
                                       ${formatDateTime(a.createdAt, this.state.instanceTimezone)}
                                     </div>
                                   </div>
@@ -389,11 +350,7 @@ export class SmUnitSidebar extends LitElement {
         ?open=${this.showReportIssue}
         @sm-close=${() => (this.showReportIssue = false)}
       >
-        <form
-          id="unit-issue-form"
-          style="display:flex;flex-direction:column;gap:0.75rem"
-          @submit=${this.handleReportIssue}
-        >
+        <form id="unit-issue-form" class="sm-stack" @submit=${this.handleReportIssue}>
           <div class="field">
             <label for="u-iss-title">Issue Title</label>
             <input

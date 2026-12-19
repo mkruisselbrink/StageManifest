@@ -127,9 +127,9 @@ export class SmDashboardView extends LitElement {
     const arrow = (k: CatSortKey) => this.sort.arrow(k);
 
     return html`
-      <div style="margin-bottom:1rem">
-        <h1 style="margin:0;font-size:1.35rem">Inventory Dashboard</h1>
-        <span style="color:var(--sm-text-muted);font-size:0.86rem">
+      <div class="sm-mb-lg">
+        <h1 class="sm-page-title">Inventory Dashboard</h1>
+        <span class="sm-muted-sm">
           Overview across categories, assets, bulk stock, and upcoming events
         </span>
       </div>
@@ -161,18 +161,16 @@ export class SmDashboardView extends LitElement {
         </button>
         <button type="button" class="card kpi-card" @click=${() => navigateTo('/issues')}>
           <span class="kpi-label">Open Issues</span>
-          <span class="kpi-num tabular" style=${openIssues > 0 ? 'color:var(--sm-warning)' : ''}>
+          <span class="kpi-num tabular ${openIssues > 0 ? 'sm-warn-text' : ''}">
             ${openIssues}
           </span>
         </button>
       </section>
 
       <div class="main-grid">
-        <section class="card" style="padding:0;overflow:hidden">
-          <div
-            style="display:flex;justify-content:space-between;align-items:center;padding:0.85rem 1rem;border-bottom:1px solid var(--sm-border)"
-          >
-            <h2 style="margin:0;font-size:1.05rem">Categories Overview</h2>
+        <section class="card table-card">
+          <div class="table-card-head">
+            <h2 class="sm-card-title">Categories Overview</h2>
             ${
               isAdmin
                 ? html`<button
@@ -185,7 +183,7 @@ export class SmDashboardView extends LitElement {
                 : ''
             }
           </div>
-          <div class="table-wrap" style="border:none;border-radius:0" tabindex="0">
+          <div class="table-wrap table-wrap-flush" tabindex="0">
             <table>
               <thead>
                 <tr>
@@ -195,11 +193,7 @@ export class SmDashboardView extends LitElement {
                     </button>
                   </th>
                   <th scope="col">Schema</th>
-                  <th
-                    scope="col"
-                    style="text-align:right"
-                    aria-sort=${this.sort.ariaSort('models')}
-                  >
+                  <th scope="col" class="sm-text-right" aria-sort=${this.sort.ariaSort('models')}>
                     <button
                       type="button"
                       class="sort-btn"
@@ -208,7 +202,7 @@ export class SmDashboardView extends LitElement {
                       Models${arrow('models')}
                     </button>
                   </th>
-                  <th scope="col" style="text-align:right" aria-sort=${this.sort.ariaSort('units')}>
+                  <th scope="col" class="sm-text-right" aria-sort=${this.sort.ariaSort('units')}>
                     <button
                       type="button"
                       class="sort-btn"
@@ -217,7 +211,7 @@ export class SmDashboardView extends LitElement {
                       Units${arrow('units')}
                     </button>
                   </th>
-                  <th scope="col" style="text-align:right" aria-sort=${this.sort.ariaSort('bulk')}>
+                  <th scope="col" class="sm-text-right" aria-sort=${this.sort.ariaSort('bulk')}>
                     <button type="button" class="sort-btn" @click=${() => this.sort.toggle('bulk')}>
                       Bulk${arrow('bulk')}
                     </button>
@@ -226,7 +220,7 @@ export class SmDashboardView extends LitElement {
                     showCosts
                       ? html`<th
                           scope="col"
-                          style="text-align:right"
+                          class="sm-text-right"
                           aria-sort=${this.sort.ariaSort('value')}
                         >
                           <button
@@ -261,10 +255,10 @@ export class SmDashboardView extends LitElement {
                             ? html`<span class="badge">
                                 ${formatSchemaLabel(row.cat.specSchemaKey)}
                               </span>`
-                            : html`<span style="color:var(--sm-text-muted)">—</span>`
+                            : html`<span class="sm-muted">—</span>`
                         }
                       </td>
-                      <td class="tabular" style="text-align:right">
+                      <td class="tabular sm-text-right">
                         <button
                           type="button"
                           class="link-btn"
@@ -274,7 +268,7 @@ export class SmDashboardView extends LitElement {
                           ${row.modelCount}
                         </button>
                       </td>
-                      <td class="tabular" style="text-align:right">
+                      <td class="tabular sm-text-right">
                         <button
                           type="button"
                           class="link-btn"
@@ -284,10 +278,10 @@ export class SmDashboardView extends LitElement {
                           ${row.unitCount}
                         </button>
                       </td>
-                      <td class="tabular" style="text-align:right">${row.bulkQty || '—'}</td>
+                      <td class="tabular sm-text-right">${row.bulkQty || '—'}</td>
                       ${
                         showCosts
-                          ? html`<td class="tabular" style="text-align:right">
+                          ? html`<td class="tabular sm-text-right">
                               ${
                                 row.valueCents > 0
                                   ? formatCents(row.valueCents, s.instanceCurrency)
@@ -306,16 +300,13 @@ export class SmDashboardView extends LitElement {
 
         <div class="side-stack">
           <section class="card">
-            <div
-              style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem"
-            >
-              <h2 style="margin:0;font-size:1rem">Metadata &amp; Directory</h2>
+            <div class="side-head">
+              <h2 class="side-title">Metadata &amp; Directory</h2>
               ${
                 isAdmin
                   ? html`<button
                       type="button"
-                      class="link-btn"
-                      style="font-size:0.84rem"
+                      class="link-btn sm-text-sm"
                       @click=${() => navigateTo('/taxonomy')}
                     >
                       Manage →
@@ -374,14 +365,11 @@ export class SmDashboardView extends LitElement {
           </section>
 
           <section class="card">
-            <div
-              style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem"
-            >
-              <h2 style="margin:0;font-size:1rem">Upcoming Events</h2>
+            <div class="side-head">
+              <h2 class="side-title">Upcoming Events</h2>
               <button
                 type="button"
-                class="link-btn"
-                style="font-size:0.84rem"
+                class="link-btn sm-text-sm"
                 @click=${() => navigateTo('/events')}
               >
                 All →
@@ -389,13 +377,11 @@ export class SmDashboardView extends LitElement {
             </div>
             ${
               activeEvents.length === 0
-                ? html`<div style="color:var(--sm-text-muted);font-size:0.86rem">
-                    No upcoming events.
-                  </div>`
+                ? html`<div class="sm-muted-sm">No upcoming events.</div>`
                 : activeEvents.slice(0, 5).map(
                     (ev) => html`
                       <div class="mini-row">
-                        <div style="min-width:0">
+                        <div class="sm-min-w-0">
                           <button
                             type="button"
                             class="link-btn"
@@ -403,7 +389,7 @@ export class SmDashboardView extends LitElement {
                           >
                             ${ev.name}
                           </button>
-                          <div class="tabular" style="font-size:0.76rem;color:var(--sm-text-muted)">
+                          <div class="tabular sm-muted-xs">
                             ${formatShortDate(ev.startAt, s.instanceTimezone)}${ev.venue ? ` · ${ev.venue}` : ''}
                           </div>
                         </div>
@@ -417,18 +403,13 @@ export class SmDashboardView extends LitElement {
           </section>
 
           <section class="card">
-            <h2 style="margin:0 0 0.5rem;font-size:1rem">Recent Activity</h2>
+            <h2 class="side-title-spaced">Recent Activity</h2>
             ${
               this.recentActivity.length === 0
-                ? html`<div style="color:var(--sm-text-muted);font-size:0.86rem">
-                    No recent activity recorded.
-                  </div>`
+                ? html`<div class="sm-muted-sm">No recent activity recorded.</div>`
                 : this.recentActivity.map(
                     (a) => html`
-                      <div
-                        class="mini-row"
-                        style="flex-direction:column;align-items:start;gap:0.15rem"
-                      >
+                      <div class="mini-row activity-row">
                         <span>
                           ${a.summary.replace(
                             /\b(planned|packing|packed|on_site|returned|cancelled)\s*->\s*(planned|packing|packed|on_site|returned|cancelled)\b/g,
@@ -436,7 +417,7 @@ export class SmDashboardView extends LitElement {
                               `${formatEventStatus(from)}\u00A0→\u00A0${formatEventStatus(to)}`,
                           )}
                         </span>
-                        <span style="font-size:0.75rem;color:var(--sm-text-muted)" class="tabular">
+                        <span class="activity-time tabular">
                           ${formatDateTime(a.createdAt, s.instanceTimezone)}
                         </span>
                       </div>

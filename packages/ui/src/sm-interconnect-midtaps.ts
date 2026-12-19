@@ -29,7 +29,7 @@ export function renderMidTapsEditor(props: {
   if (readonly) {
     if (midTaps.length === 0) return '';
     return html`
-      <div style="margin-top:0.5rem;font-size:0.84rem;color:var(--sm-text-muted)">
+      <div class="midtaps-readonly">
         <strong>Mid-cable taps:</strong>
         ${midTaps
           .map((t) => {
@@ -44,11 +44,9 @@ export function renderMidTapsEditor(props: {
   }
 
   return html`
-    <div style="margin-top:0.65rem;padding-top:0.55rem;border-top:1px solid var(--sm-border)">
-      <div
-        style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap"
-      >
-        <span style="font-size:0.82rem;font-weight:600;color:var(--sm-text-muted)">
+    <div class="midtaps-section">
+      <div class="midtaps-head">
+        <span class="midtaps-title">
           Mid-Cable Taps ${midTaps.length > 0 ? `(${midTaps.length})` : '(multi-tap stringers)'}
         </span>
         <button
@@ -71,25 +69,22 @@ export function renderMidTapsEditor(props: {
       ${
         midTaps.length > 0
           ? html`
-              <div style="display:flex;flex-direction:column;gap:0.4rem;margin-top:0.45rem">
-                <div
-                  style="display:flex;gap:0.4rem;align-items:center;font-size:0.75rem;font-weight:600;color:var(--sm-text-muted)"
-                >
-                  <span style="width:72px">Offset (${unitLabel})</span>
-                  <span style="width:58px">Qty</span>
-                  <span style="flex:1;min-width:170px">Connector</span>
-                  <span style="width:28px"></span>
+              <div class="midtaps-list">
+                <div class="midtaps-col-head">
+                  <span class="midtap-offset">Offset (${unitLabel})</span>
+                  <span class="midtap-qty">Qty</span>
+                  <span class="midtap-conn">Connector</span>
+                  <span class="midtap-remove-spacer"></span>
                 </div>
                 ${midTaps.map((tap, idx) => {
                   const conn = tap.connectors[0] ?? { connectorType: 'nema-5-15-f', count: 1 };
                   return html`
-                    <div style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap">
+                    <div class="midtaps-row">
                       <input
-                        class="input tabular"
+                        class="input tabular midtap-offset"
                         type="number"
                         min="0.1"
                         step="any"
-                        style="width:72px"
                         aria-label="Tap offset in ${isMetric ? 'meters' : 'feet'}"
                         .value=${String(toDisplay(tap.offsetFt))}
                         @input=${(e: Event) => {
@@ -105,11 +100,10 @@ export function renderMidTapsEditor(props: {
                         }}
                       />
                       <input
-                        class="input tabular"
+                        class="input tabular midtap-qty"
                         type="number"
                         min="1"
                         max="16"
-                        style="width:58px"
                         aria-label="Outlets at tap"
                         .value=${String(conn.count)}
                         @input=${(e: Event) => {
@@ -129,8 +123,7 @@ export function renderMidTapsEditor(props: {
                         }}
                       />
                       <select
-                        class="select"
-                        style="min-width:170px;flex:1"
+                        class="select midtap-conn"
                         aria-label="Tap connector type"
                         .value=${conn.connectorType}
                         @change=${(e: Event) => {

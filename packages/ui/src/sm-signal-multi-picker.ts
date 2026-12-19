@@ -17,7 +17,7 @@ import { signalMultiPickerCss } from './sm-signal-multi-picker.css.js';
 
 /** Multi-select searchable Signal Type token combobox emitting `sm-change` with `{ value }`. */
 export class SmSignalMultiPicker extends SmMultiComboboxBase<SignalTypeRecord> {
-  public static override styles = [baseControlStyles, comboboxStyles, signalMultiPickerCss];
+  public static override styles = [...baseControlStyles, comboboxStyles, signalMultiPickerCss];
 
   public static override properties = {
     ...SmMultiComboboxBase.properties,

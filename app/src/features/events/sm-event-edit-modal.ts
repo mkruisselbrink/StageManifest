@@ -326,7 +326,7 @@ export class SmEventEditModal extends LitElement {
                   }
                 `
           }
-          <div class="field" style="margin-top:0.75rem">
+          <div class="field field-gap-lg">
             <label for="ev-cnotes">Crew Notes (shown on Pack Sheet)</label>
             <textarea
               id="ev-cnotes"
@@ -337,7 +337,7 @@ export class SmEventEditModal extends LitElement {
                 (this.draftCrewNotes = (e.target as HTMLTextAreaElement).value)}
             ></textarea>
           </div>
-          <div class="field" style="margin-top:0.6rem">
+          <div class="field field-gap-md">
             <label for="ev-notes">Internal Notes</label>
             <textarea
               id="ev-notes"

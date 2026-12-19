@@ -34,4 +34,45 @@ export const eventsViewStyles = css`
   .section-heading:first-of-type {
     margin-top: 0;
   }
+  .events-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+  }
+  .events-toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+  .events-page-title {
+    margin: 0;
+    font-size: 1.35rem;
+  }
+  .events-search {
+    max-width: 220px;
+  }
+  .events-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    gap: 0.5rem;
+  }
+  .events-card-title {
+    font-size: 1rem;
+  }
+  .events-card-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 0.25rem;
+  }
+  .events-badges-row {
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
 `;

@@ -53,7 +53,7 @@ function renderDiffCell(
   categoryLabels?: ReadonlyMap<string, string>,
 ) {
   if (emphasize && val === null) {
-    return html`<span class="badge badge-danger" style="font-weight:600">Remove key</span>`;
+    return html`<span class="badge badge-danger sm-fw-600">Remove key</span>`;
   }
   if (fieldPath === 'manufacturerId' && typeof val === 'string') {
     const label = manufacturerLabels?.get(val) ?? val;
@@ -68,9 +68,7 @@ function renderDiffCell(
     if (lines !== null) {
       if (lines.length === 0) return html`—`;
       return html`
-        <ul
-          style=${`margin:0;padding-left:1.1rem;display:flex;flex-direction:column;gap:0.2rem;${emphasize ? 'font-weight:600;' : ''}`}
-        >
+        <ul class="enr-ports-list ${emphasize ? 'is-emphasized' : ''}">
           ${lines.map((line) => html`<li>${line}</li>`)}
         </ul>
       `;
@@ -119,10 +117,8 @@ export function renderModelProposalCard(p: {
 
   return html`
     <section class="card">
-      <div
-        style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap"
-      >
-        <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap">
+      <div class="enr-card-head">
+        <div class="enr-row-wrap">
           <input
             type="checkbox"
             aria-label="Select model proposal ${item.modelName ?? item.proposal.modelId}"
@@ -143,7 +139,7 @@ export function renderModelProposalCard(p: {
               : ''
           }
         </div>
-        <div style="display:flex;gap:0.45rem">
+        <div class="enr-row-actions">
           <button
             type="button"
             class="btn btn-primary btn-sm"
@@ -155,7 +151,7 @@ export function renderModelProposalCard(p: {
           <button type="button" class="btn btn-danger btn-sm" @click=${p.onReject}>Reject</button>
         </div>
       </div>
-      <p style="font-size:0.85rem;color:var(--sm-text-muted);margin:0.4rem 0">
+      <p class="enr-source-compact">
         ${item.proposal.sourceSummary || 'No source summary provided.'}
       </p>
       ${
@@ -165,7 +161,7 @@ export function renderModelProposalCard(p: {
                 <table class="diff-table">
                   <thead>
                     <tr>
-                      <th scope="col" style="width:42px">
+                      <th scope="col" class="enr-check-col">
                         <input
                           type="checkbox"
                           aria-label="Select all fields for ${item.modelName ?? item.proposal.modelId}"
@@ -196,15 +192,11 @@ export function renderModelProposalCard(p: {
                             <strong>${humanFieldPath(c.fieldPath)}</strong>
                             ${
                               c.fieldPath.startsWith('specs.custom.')
-                                ? html`<div style="font-size:0.74rem;color:var(--sm-text-muted)">
-                                    Custom attribute
-                                  </div>`
+                                ? html`<div class="sm-muted-xs">Custom attribute</div>`
                                 : ''
                             }
                           </td>
-                          <td
-                            style=${c.proposedValue === null ? 'text-decoration:line-through;color:var(--sm-text-muted)' : ''}
-                          >
+                          <td class=${c.proposedValue === null ? 'sm-line-through sm-muted' : ''}>
                             ${renderDiffCell(
                               c.fieldPath,
                               c.currentValue,
@@ -250,17 +242,15 @@ export function renderModelProposalCard(p: {
       ${
         reclassifications.length > 0
           ? html`
-              <div style="margin-top:0.85rem">
-                <div
-                  style="font-size:0.82rem;font-weight:600;color:var(--sm-text-muted);margin-bottom:0.4rem"
-                >
+              <div class="enr-sub-block">
+                <div class="enr-sub-heading">
                   Proposed Attachment Reclassifications (${reclassifications.length})
                 </div>
                 <div class="table-wrap" tabindex="0">
                   <table>
                     <thead>
                       <tr>
-                        <th scope="col" style="width:42px">
+                        <th scope="col" class="enr-check-col">
                           <input
                             type="checkbox"
                             aria-label="Select all attachment reclassifications for ${item.modelName ?? item.proposal.modelId}"
@@ -292,13 +282,13 @@ export function renderModelProposalCard(p: {
                               />
                             </td>
                             <td>
-                              <div style="display:flex;align-items:center;gap:0.55rem">
+                              <div class="enr-att-cell">
                                 ${
                                   r.mimeType.startsWith('image/')
                                     ? html`<img
                                         src="/api/attachments/${encodeURIComponent(r.attachmentId)}/file"
                                         alt=""
-                                        style="width:44px;height:44px;object-fit:contain;background:#fff;border-radius:6px;border:1px solid var(--sm-border);flex-shrink:0"
+                                        class="enr-att-thumb-md"
                                       />`
                                     : ''
                                 }
@@ -306,7 +296,7 @@ export function renderModelProposalCard(p: {
                                   href="/api/attachments/${encodeURIComponent(r.attachmentId)}/file"
                                   target="_blank"
                                   rel="noopener"
-                                  style="color:var(--sm-accent);text-decoration:none;font-weight:600"
+                                  class="enr-att-link"
                                 >
                                   ${r.filename}
                                 </a>
@@ -316,7 +306,7 @@ export function renderModelProposalCard(p: {
                               <span class="badge">${formatAttachmentKind(r.currentKind)}</span>
                             </td>
                             <td>
-                              <span class="badge badge-info" style="font-weight:600">
+                              <span class="badge badge-info sm-fw-600">
                                 ${formatAttachmentKind(r.proposedKind)}
                               </span>
                             </td>

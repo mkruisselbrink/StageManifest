@@ -16,6 +16,8 @@ import {
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
+import { emitSmEvent } from '../../lib/events.js';
+import { emitToast } from '../../lib/toast.js';
 import { modelOverviewStyles } from './sm-model-overview-tab.css.js';
 import './sm-model-readonly-overview.js';
 import '@stagemanifest/ui/define/sm-category-picker';
@@ -28,6 +30,9 @@ import '@stagemanifest/ui/define/sm-weight-input';
  *
  * @fires sm-start-edit
  * @fires sm-open-tab
+ * @fires sm-dirty
+ * @fires sm-cancel-edit
+ * @fires sm-model-saved
  */
 export class SmModelOverviewTab extends LitElement {
   public static override styles = [baseControlStyles, modelOverviewStyles];
@@ -97,10 +102,6 @@ export class SmModelOverviewTab extends LitElement {
     }
   }
 
-  private emit(name: string, detail?: unknown): void {
-    this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
-  }
-
   private async handleSave(e: Event): Promise<void> {
     e.preventDefault();
     if (!this.model || !this.draftName.trim()) return;
@@ -118,13 +119,10 @@ export class SmModelOverviewTab extends LitElement {
         wssBuiltinSpeakerId: this.draftWssBuiltinId || null,
         notes: this.draftNotes,
       });
-      this.emit('sm-model-saved');
-      this.emit('sm-toast', { message: 'Model saved', variant: 'success' });
+      emitSmEvent(this, 'sm-model-saved');
+      emitToast(this, 'Model saved', 'success');
     } catch (err) {
-      this.emit('sm-toast', {
-        message: err instanceof Error ? err.message : 'Failed to save model',
-        variant: 'error',
-      });
+      emitToast(this, err instanceof Error ? err.message : 'Failed to save model', 'error');
     } finally {
       this.saving = false;
     }
@@ -153,17 +151,19 @@ export class SmModelOverviewTab extends LitElement {
     return html`
       <form
         class="card"
-        @input=${() => this.emit('sm-dirty')}
-        @change=${() => this.emit('sm-dirty')}
-        @sm-change=${() => this.emit('sm-dirty')}
+        @input=${() => emitSmEvent(this, 'sm-dirty')}
+        @change=${() => emitSmEvent(this, 'sm-dirty')}
+        @sm-change=${() => emitSmEvent(this, 'sm-dirty')}
         @submit=${this.handleSave}
       >
-        <div
-          style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.85rem;padding-bottom:0.65rem;border-bottom:1px solid var(--sm-border)"
-        >
-          <strong style="font-size:0.95rem">Edit Model Overview</strong>
-          <div style="display:flex;gap:0.45rem">
-            <button type="button" class="btn btn-sm" @click=${() => this.emit('sm-cancel-edit')}>
+        <div class="edit-head">
+          <strong class="sm-text-md">Edit Model Overview</strong>
+          <div class="sm-row-sm">
+            <button
+              type="button"
+              class="btn btn-sm"
+              @click=${() => emitSmEvent(this, 'sm-cancel-edit')}
+            >
               Cancel
             </button>
             <button type="submit" class="btn btn-primary btn-sm" ?disabled=${this.saving}>
@@ -206,18 +206,15 @@ export class SmModelOverviewTab extends LitElement {
                 const res = await this.store.taxonomy.createManufacturer({
                   name: e.detail.name,
                 });
-                await this.store.refresh('manufacturers');
                 this.draftManufacturerId = res.manufacturer.id;
-                this.emit('sm-dirty');
-                this.emit('sm-toast', {
-                  message: `Created manufacturer "${res.manufacturer.name}"`,
-                  variant: 'success',
-                });
+                emitSmEvent(this, 'sm-dirty');
+                emitToast(this, `Created manufacturer "${res.manufacturer.name}"`, 'success');
               } catch (err) {
-                this.emit('sm-toast', {
-                  message: err instanceof Error ? err.message : 'Failed to create manufacturer',
-                  variant: 'error',
-                });
+                emitToast(
+                  this,
+                  err instanceof Error ? err.message : 'Failed to create manufacturer',
+                  'error',
+                );
               }
             }}
           ></sm-manufacturer-picker>
@@ -249,7 +246,7 @@ export class SmModelOverviewTab extends LitElement {
             </select>
             ${
               trackingLocked
-                ? html`<span style="font-size:0.75rem;color:var(--sm-text-muted)">
+                ? html`<span class="sm-muted-xs">
                     Locked while units, stock pools, or kits reference this model.
                   </span>`
                 : ''
@@ -293,7 +290,7 @@ export class SmModelOverviewTab extends LitElement {
                 </div>`
               : ''
           }
-          <label style="display:flex;align-items:center;gap:0.5rem;padding-top:1.4rem">
+          <label class="container-check">
             <input
               type="checkbox"
               .checked=${this.draftIsContainer}
@@ -303,7 +300,7 @@ export class SmModelOverviewTab extends LitElement {
             Is a Container / Rack
           </label>
         </div>
-        <div class="field" style="margin-top:0.85rem">
+        <div class="field sm-mt-md">
           <label for="md-notes">Notes</label>
           <textarea
             id="md-notes"

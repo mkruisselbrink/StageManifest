@@ -7,75 +7,15 @@
  */
 
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { css, html, LitElement } from 'lit';
-
-const loginCss = css`
-  .wrap {
-    min-height: 100dvh;
-    display: grid;
-    place-items: center;
-    padding: 1.5rem;
-  }
-  .panel {
-    width: 100%;
-    max-width: 400px;
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-  }
-  .brand {
-    margin: 0;
-    font-size: 1.45rem;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-  }
-  .sub {
-    margin: 0.25rem 0 0;
-    color: var(--sm-text-muted);
-    font-size: 0.9rem;
-  }
-  .error {
-    padding: 0.65rem 0.8rem;
-    border-radius: var(--sm-radius-sm);
-    background: var(--sm-danger-bg);
-    border: 1px solid var(--sm-danger);
-    color: var(--sm-danger);
-    font-size: 0.88rem;
-  }
-  .hint {
-    padding: 0.75rem;
-    border-radius: var(--sm-radius-sm);
-    background: var(--sm-surface-raised);
-    border: 1px solid var(--sm-border);
-    font-size: 0.84rem;
-    color: var(--sm-text-muted);
-  }
-  pre {
-    margin: 0.5rem 0 0;
-    padding: 0.55rem 0.65rem;
-    background: var(--sm-bg);
-    border: 1px solid var(--sm-border);
-    border-radius: var(--sm-radius-sm);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    font-family: var(--sm-font-mono);
-    font-size: 0.78rem;
-    line-height: 1.45;
-    color: var(--sm-text);
-  }
-  .hint-actions {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 0.5rem;
-  }
-`;
+import { html, LitElement } from 'lit';
+import { loginViewStyles } from './sm-login-view.css.js';
 
 const FIRST_USER_CMD =
   'npm run cli -- user create --email you@example.com --name "Admin" --role admin --password "..."';
 
 /** Authentication form view emitting `sm-login` with `{ email, password }`. */
 export class SmLoginView extends LitElement {
-  public static override styles = [baseControlStyles, loginCss];
+  public static override styles = [baseControlStyles, loginViewStyles];
 
   public static override properties = {
     hasUsers: { type: Boolean },
@@ -148,7 +88,7 @@ export class SmLoginView extends LitElement {
           }
           ${this.errorMessage ? html`<div class="error" role="alert">${this.errorMessage}</div>` : ''}
 
-          <form style="display:flex;flex-direction:column;gap:0.85rem" @submit=${this.handleSubmit}>
+          <form class="login-form" @submit=${this.handleSubmit}>
             <div class="field">
               <label for="login-email">Email</label>
               <input

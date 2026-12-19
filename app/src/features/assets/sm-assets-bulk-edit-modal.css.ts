@@ -47,4 +47,9 @@ export const assetsBulkEditModalStyles = css`
     color: var(--sm-text-muted);
     cursor: pointer;
   }
+  .modal-footer-end {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
 `;

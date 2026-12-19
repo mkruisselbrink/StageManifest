@@ -112,6 +112,68 @@ export const interconnectCss = css`
     cursor: pointer;
     white-space: nowrap;
   }
+  .diagram-summary-ro {
+    font-size: 0.9rem;
+  }
+  .diagram-summary {
+    font-size: 0.86rem;
+    font-weight: 600;
+  }
+  .midtaps-readonly {
+    margin-top: 0.5rem;
+    font-size: 0.84rem;
+    color: var(--sm-text-muted);
+  }
+  .midtaps-section {
+    margin-top: 0.65rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--sm-border);
+  }
+  .midtaps-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .midtaps-title {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--sm-text-muted);
+  }
+  .midtaps-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    margin-top: 0.45rem;
+  }
+  .midtaps-col-head {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--sm-text-muted);
+  }
+  .midtaps-row {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .midtap-offset {
+    width: 72px;
+  }
+  .midtap-qty {
+    width: 58px;
+  }
+  .midtap-conn {
+    flex: 1;
+    min-width: 170px;
+  }
+  .midtap-remove-spacer {
+    width: 28px;
+  }
   @container (max-width: 600px) {
     .meta-row {
       grid-template-columns: 1fr;

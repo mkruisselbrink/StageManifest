@@ -20,6 +20,7 @@ import {
 } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
+import { emitSmEvent } from '../../../lib/events.js';
 import {
   renderRowIssuePill,
   sortModelsForPatch,
@@ -31,7 +32,16 @@ import '@stagemanifest/ui/define/sm-model-picker';
 
 const OUTPUT_PREFERRED_SCHEMAS: ReadonlySet<SpecSchemaKey> = new Set(['speaker', 'wireless']);
 
-/** Event Output / Mix Patch inline table (`<sm-event-patch-outputs>`). */
+/**
+ * Event Output / Mix Patch inline table (`<sm-event-patch-outputs>`).
+ *
+ * @fires sm-add-output
+ * @fires sm-add-stereo-output
+ * @fires sm-update-output
+ * @fires sm-override-output
+ * @fires sm-delete-output
+ * @fires sm-edit-output-details
+ */
 export class SmEventPatchOutputs extends LitElement {
   public static override styles = [baseControlStyles, eventPatchStyles, eventPatchTableStyles];
 
@@ -55,13 +65,9 @@ export class SmEventPatchOutputs extends LitElement {
   public issues: readonly PatchValidationIssue[] = [];
   public canEdit = false;
 
-  private emit(name: string, detail?: unknown): void {
-    this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
-  }
-
   private handleReturnChange(patch: EventOutputPatch, deviceId: string, chVal: string): void {
     const chNum = chVal.trim() ? Math.max(1, Math.trunc(Number(chVal))) : null;
-    this.emit('sm-update-output', {
+    emitSmEvent(this, 'sm-update-output', {
       patchId: patch.id,
       body: { returnDeviceId: deviceId || null, returnChannel: deviceId ? (chNum ?? 1) : null },
     });
@@ -107,7 +113,10 @@ export class SmEventPatchOutputs extends LitElement {
                     const v = Math.max(1, Math.trunc(Number(input.value) || p.outputNumber));
                     input.value = String(v);
                     if (v !== p.outputNumber) {
-                      this.emit('sm-update-output', { patchId: p.id, body: { outputNumber: v } });
+                      emitSmEvent(this, 'sm-update-output', {
+                        patchId: p.id,
+                        body: { outputNumber: v },
+                      });
                     }
                   }}
                 />`
@@ -126,7 +135,7 @@ export class SmEventPatchOutputs extends LitElement {
                   placeholder="e.g. Main L, Wedge 1"
                   .value=${p.busName}
                   @change=${(e: Event) =>
-                    this.emit('sm-update-output', {
+                    emitSmEvent(this, 'sm-update-output', {
                       patchId: p.id,
                       body: { busName: (e.target as HTMLInputElement).value },
                     })}
@@ -147,7 +156,7 @@ export class SmEventPatchOutputs extends LitElement {
         <td>
           ${
             editable
-              ? html`<div style="display:flex;flex-direction:column;gap:0.25rem">
+              ? html`<div class="cell-stack">
                   ${
                     mixers.length > 0
                       ? html`<select
@@ -156,7 +165,7 @@ export class SmEventPatchOutputs extends LitElement {
                           title=${selectedMixerName}
                           .value=${p.mixerDeviceId ?? ''}
                           @change=${(e: Event) =>
-                            this.emit('sm-update-output', {
+                            emitSmEvent(this, 'sm-update-output', {
                               patchId: p.id,
                               body: {
                                 mixerDeviceId: (e.target as HTMLSelectElement).value || null,
@@ -181,7 +190,7 @@ export class SmEventPatchOutputs extends LitElement {
                     placeholder="Out ${p.outputNumber}"
                     .value=${p.mixerOutputLabel}
                     @change=${(e: Event) =>
-                      this.emit('sm-update-output', {
+                      emitSmEvent(this, 'sm-update-output', {
                         patchId: p.id,
                         body: { mixerOutputLabel: (e.target as HTMLInputElement).value },
                       })}
@@ -243,7 +252,7 @@ export class SmEventPatchOutputs extends LitElement {
                   <span class="chain-pill">${eff.chain.summary}</span>
                 </div>`
               : !editable && eff.chain.hops.length === 0
-                ? html`<span style="color:var(--sm-text-muted)">—</span>`
+                ? html`<span class="sm-muted">—</span>`
                 : ''
           }
         </td>
@@ -251,7 +260,7 @@ export class SmEventPatchOutputs extends LitElement {
         <td>
           ${
             editable
-              ? html`<div style="display:flex;flex-direction:column;gap:0.25rem">
+              ? html`<div class="cell-stack">
                   <input
                     type="text"
                     class="cell-input"
@@ -259,7 +268,7 @@ export class SmEventPatchOutputs extends LitElement {
                     placeholder="e.g. FOH Left, DS Center"
                     .value=${p.destinationLabel}
                     @change=${(e: Event) =>
-                      this.emit('sm-update-output', {
+                      emitSmEvent(this, 'sm-update-output', {
                         patchId: p.id,
                         body: { destinationLabel: (e.target as HTMLInputElement).value },
                       })}
@@ -276,7 +285,7 @@ export class SmEventPatchOutputs extends LitElement {
                     placeholder="Search speaker / IEM…"
                     empty-label="— Speaker / IEM Model —"
                     @sm-change=${(e: CustomEvent<{ value: string | null }>) =>
-                      this.emit('sm-update-output', {
+                      emitSmEvent(this, 'sm-update-output', {
                         patchId: p.id,
                         body: { destinationModelId: e.detail.value || null },
                       })}
@@ -293,7 +302,7 @@ export class SmEventPatchOutputs extends LitElement {
           }
         </td>
 
-        <td style="text-align:center">
+        <td class="cell-center">
           ${
             editable
               ? html`<input
@@ -307,7 +316,7 @@ export class SmEventPatchOutputs extends LitElement {
                   .value=${p.cableLengthFt != null ? String(p.cableLengthFt) : ''}
                   @change=${(e: Event) => {
                     const raw = (e.target as HTMLInputElement).value.trim();
-                    this.emit('sm-update-output', {
+                    emitSmEvent(this, 'sm-update-output', {
                       patchId: p.id,
                       body: { cableLengthFt: raw === '' ? null : Number(raw) },
                     });
@@ -329,7 +338,7 @@ export class SmEventPatchOutputs extends LitElement {
                   placeholder="Notes"
                   .value=${p.notes}
                   @change=${(e: Event) =>
-                    this.emit('sm-update-output', {
+                    emitSmEvent(this, 'sm-update-output', {
                       patchId: p.id,
                       body: { notes: (e.target as HTMLInputElement).value },
                     })}
@@ -349,7 +358,7 @@ export class SmEventPatchOutputs extends LitElement {
                             type="button"
                             class="btn btn-sm"
                             @click=${() =>
-                              this.emit('sm-override-output', {
+                              emitSmEvent(this, 'sm-override-output', {
                                 basePatch: eff.basePatch,
                                 action: 'replace',
                               })}
@@ -360,7 +369,7 @@ export class SmEventPatchOutputs extends LitElement {
                             type="button"
                             class="btn btn-sm"
                             @click=${() =>
-                              this.emit('sm-override-output', {
+                              emitSmEvent(this, 'sm-override-output', {
                                 basePatch: eff.basePatch,
                                 action: 'unused',
                               })}
@@ -374,7 +383,8 @@ export class SmEventPatchOutputs extends LitElement {
                               ? html`<button
                                   type="button"
                                   class="btn btn-sm"
-                                  @click=${() => this.emit('sm-edit-output-details', { patch: p })}
+                                  @click=${() =>
+                                    emitSmEvent(this, 'sm-edit-output-details', { patch: p })}
                                 >
                                   Details
                                 </button>`
@@ -384,7 +394,7 @@ export class SmEventPatchOutputs extends LitElement {
                             type="button"
                             class="btn btn-sm ${eff.origin === 'act_only' ? 'btn-danger' : ''}"
                             @click=${() =>
-                              this.emit('sm-delete-output', {
+                              emitSmEvent(this, 'sm-delete-output', {
                                 patchId: p.id,
                                 confirmRequired:
                                   eff.origin === 'act_only' &&
@@ -445,14 +455,14 @@ export class SmEventPatchOutputs extends LitElement {
                   <button
                     type="button"
                     class="btn btn-primary btn-sm"
-                    @click=${() => this.emit('sm-add-output')}
+                    @click=${() => emitSmEvent(this, 'sm-add-output')}
                   >
                     + Add Output
                   </button>
                   <button
                     type="button"
                     class="btn btn-sm"
-                    @click=${() => this.emit('sm-add-stereo-output')}
+                    @click=${() => emitSmEvent(this, 'sm-add-stereo-output')}
                   >
                     + Stereo Out
                   </button>
@@ -477,7 +487,7 @@ export class SmEventPatchOutputs extends LitElement {
 
         ${
           this.effectiveOutputs.length === 0
-            ? html`<div style="color:var(--sm-text-muted);font-size:0.88rem;padding:0.5rem 0">
+            ? html`<div class="patch-table-empty">
                 No output buses patched
                 yet.${this.canEdit ? ' Add Main L/R, subs, wedges, or IEM mixes.' : ''}
               </div>`
@@ -493,13 +503,13 @@ export class SmEventPatchOutputs extends LitElement {
                   <thead>
                     <tr>
                       <th class="col-ch" scope="col">Out</th>
-                      <th scope="col" style="width:14%">Bus / Mix</th>
-                      <th scope="col" style="width:17%">Console Output</th>
-                      <th scope="col" style="width:19%">Return Chain</th>
-                      <th scope="col" style="width:19%">Destination Gear</th>
-                      <th scope="col" style="width:68px;text-align:center">Len (ft)</th>
+                      <th scope="col" class="col-out-bus">Bus / Mix</th>
+                      <th scope="col" class="col-out-console">Console Output</th>
+                      <th scope="col" class="col-out-chain">Return Chain</th>
+                      <th scope="col" class="col-out-dest">Destination Gear</th>
+                      <th scope="col" class="col-patch-len">Len (ft)</th>
                       <th scope="col">Notes</th>
-                      ${this.canEdit ? html`<th scope="col" style="width:114px;text-align:right">Actions</th>` : ''}
+                      ${this.canEdit ? html`<th scope="col" class="col-patch-actions">Actions</th>` : ''}
                     </tr>
                   </thead>
                   <tbody>

@@ -24,27 +24,42 @@ import { svg, type SVGTemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import type { StagePlotSelection } from './sm-stage-plot-canvas.js';
 
-/** Props shared by cable run stroke & label renderers. */
-export interface CanvasCableRunsProps {
+/** Cable run geometry, endpoints, and verification lookups for canvas rendering. */
+export interface CanvasCableRunData {
   readonly runs: readonly StageCableRun[];
   readonly nodesById: ReadonlyMap<string, StagePlotNode>;
   readonly dropsById: ReadonlyMap<string, StagePowerDrop>;
   readonly tapPosByKey: ReadonlyMap<string, StagePointFt>;
   readonly verByRunId: ReadonlyMap<string, StagePlotCableRunVerification>;
+  readonly occupiedBoxes?: readonly SvgLabelBox[];
+}
+
+/** Visibility, selection, and label display state for canvas cable run rendering. */
+export interface CanvasCableRunView {
   readonly selection: StagePlotSelection;
   readonly showSignal: boolean;
   readonly showPower: boolean;
   readonly canEdit: boolean;
-  readonly sx: (xFt: number) => number;
-  readonly sy: (yFt: number) => number;
+  readonly cableLabelMode?: StagePlotCableLabelMode;
+  readonly filterMode?: 'unselected' | 'selected' | 'selected_handles' | 'all';
+}
+
+/** Pointer and selection callbacks for canvas cable runs and waypoints. */
+export interface CanvasCableRunActions {
   readonly onSelectRun: (runId: string, e?: MouseEvent, polyPts?: readonly StagePointFt[]) => void;
   readonly onStartTapRoute: (runId: string, tapIndex: number, label: string) => void;
   readonly onPointerDownWaypoint?: (e: PointerEvent, runId: string, index: number) => void;
   readonly onPointerEndWaypoint?: () => void;
   readonly onRemoveWaypoint?: (runId: string, index: number) => void;
-  readonly occupiedBoxes?: readonly SvgLabelBox[];
-  readonly cableLabelMode?: StagePlotCableLabelMode;
-  readonly filterMode?: 'unselected' | 'selected' | 'selected_handles' | 'all';
+}
+
+/** Props shared by cable run stroke & label renderers. */
+export interface CanvasCableRunsProps {
+  readonly data: CanvasCableRunData;
+  readonly view: CanvasCableRunView;
+  readonly sx: (xFt: number) => number;
+  readonly sy: (yFt: number) => number;
+  readonly actions: CanvasCableRunActions;
 }
 
 function runStrokeColor(
@@ -82,25 +97,18 @@ export function renderCanvasCableRunStrokes(
   props: CanvasCableRunsProps,
 ): readonly (SVGTemplateResult | string)[] {
   const {
-    runs,
-    nodesById,
-    dropsById,
-    tapPosByKey,
-    verByRunId,
-    selection,
-    showSignal,
-    showPower,
-    canEdit,
+    data: { runs, nodesById, dropsById, tapPosByKey, verByRunId },
+    view: { selection, showSignal, showPower, canEdit, filterMode },
     sx,
     sy,
-    onSelectRun,
-    onStartTapRoute,
+    actions,
   } = props;
+  const { onSelectRun, onStartTapRoute } = actions;
 
   const elements: (SVGTemplateResult | string)[] = [];
   const parallelSlots = buildParallelSlotMap(runs, showSignal, showPower);
 
-  const mode = props.filterMode ?? 'all';
+  const mode = filterMode ?? 'all';
   for (const run of runs) {
     if (run.kind === 'signal' && !showSignal) continue;
     if (run.kind === 'power' && !showPower) continue;
@@ -127,8 +135,7 @@ export function renderCanvasCableRunStrokes(
     if (mode !== 'selected_handles') {
       elements.push(svg`
         <g
-          class="stage-interactive"
-          style="cursor:pointer"
+          class="stage-interactive sp-cursor-pointer"
           tabindex="0"
           role="button"
           aria-label="${formatStageCableRunPillLabel(run, ver?.length.roundedUpFt) || `${kindText}${lenTag}`}"
@@ -180,14 +187,13 @@ export function renderCanvasCableRunStrokes(
       run.waypoints.forEach((wp, idx) => {
         elements.push(svg`
           <circle
-            class="stage-interactive"
+            class="stage-interactive sp-cursor-grab"
             cx=${sx(wp.xFt)}
             cy=${sy(wp.yFt)}
             r="5.5"
             fill="light-dark(#ffffff, #0f172a)"
             stroke="light-dark(#2563eb, #60a5fa)"
             stroke-width="2"
-            style="cursor:grab"
             tabindex="0"
             role="button"
             aria-label="Waypoint ${idx + 1} — drag to move, Delete or Shift+click to remove"
@@ -195,17 +201,17 @@ export function renderCanvasCableRunStrokes(
               if (e.button !== 0) return;
               e.stopPropagation();
               if (e.shiftKey) {
-                props.onRemoveWaypoint?.(run.id, idx);
+                actions.onRemoveWaypoint?.(run.id, idx);
               } else {
-                props.onPointerDownWaypoint?.(e, run.id, idx);
+                actions.onPointerDownWaypoint?.(e, run.id, idx);
               }
             }}
-            @lostpointercapture=${() => props.onPointerEndWaypoint?.()}
+            @lostpointercapture=${() => actions.onPointerEndWaypoint?.()}
             @keydown=${(e: KeyboardEvent) => {
               if (e.key === 'Delete' || e.key === 'Backspace') {
                 e.preventDefault();
                 e.stopPropagation();
-                props.onRemoveWaypoint?.(run.id, idx);
+                actions.onRemoveWaypoint?.(run.id, idx);
               }
             }}
             @click=${(e: MouseEvent) => e.stopPropagation()}
@@ -220,7 +226,7 @@ export function renderCanvasCableRunStrokes(
     for (const tap of ver?.taps ?? []) {
       elements.push(svg`
         <circle
-          class="stage-interactive"
+          class="stage-interactive sp-cursor-crosshair"
           cx=${sx(tap.xFt)}
           cy=${sy(tap.yFt)}
           r="5"
@@ -230,7 +236,6 @@ export function renderCanvasCableRunStrokes(
           fill="light-dark(#fff7ed, #431407)"
           stroke="light-dark(#ea580c, #fb923c)"
           stroke-width="1.8"
-          style="cursor:crosshair"
           @click=${(e: MouseEvent) => {
             e.stopPropagation();
             if (!canEdit) return;
@@ -261,20 +266,14 @@ export function renderCanvasCableRunStrokes(
 /** Renders cable run labels inside crisp rounded pills in a dedicated top SVG layer at the true polyline midpoint. */
 export function renderCanvasCableRunLabels(props: CanvasCableRunsProps): SVGTemplateResult {
   const {
-    runs,
-    nodesById,
-    dropsById,
-    tapPosByKey,
-    verByRunId,
-    selection,
-    showSignal,
-    showPower,
+    data: { runs, nodesById, dropsById, tapPosByKey, verByRunId, occupiedBoxes },
+    view: { selection, showSignal, showPower, cableLabelMode },
     sx,
     sy,
-    onSelectRun,
+    actions: { onSelectRun },
   } = props;
 
-  const occupied: SvgLabelBox[] = [...(props.occupiedBoxes ?? [])];
+  const occupied: SvgLabelBox[] = [...(occupiedBoxes ?? [])];
   const parallelSlots = buildParallelSlotMap(runs, showSignal, showPower);
   const orderedRuns = [...runs].sort((a, b) => {
     const aSel = selection?.kind === 'run' && selection.id === a.id ? 1 : 0;
@@ -301,7 +300,7 @@ export function renderCanvasCableRunLabels(props: CanvasCableRunsProps): SVGTemp
       const label = formatStageCableLabel(
         run,
         ver?.length.roundedUpFt,
-        props.cableLabelMode ?? 'compact',
+        cableLabelMode ?? 'compact',
         isSelected,
       );
       if (!label) return '';
@@ -320,7 +319,7 @@ export function renderCanvasCableRunLabels(props: CanvasCableRunsProps): SVGTemp
 
       return svg`
       <g
-        style="cursor:pointer"
+        class="sp-cursor-pointer"
         @click=${(e: MouseEvent) => {
           e.stopPropagation();
           onSelectRun(run.id, e, rawPts);

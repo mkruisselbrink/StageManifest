@@ -141,11 +141,8 @@ export class SmShareView extends LitElement {
       const isTransient = this.errorCode >= 500 || this.errorCode === 0;
       return html`
         <div class="page">
-          <div
-            class="card"
-            style="max-width:520px;margin:3rem auto;text-align:center;display:grid;gap:0.65rem"
-          >
-            <h1 style="margin:0;font-size:1.3rem">
+          <div class="card share-error-card">
+            <h1 class="share-error-title">
               ${
                 this.errorCode === 410
                   ? 'Shared Link Unavailable'
@@ -154,7 +151,7 @@ export class SmShareView extends LitElement {
                     : 'Shared Link Not Found'
               }
             </h1>
-            <p style="margin:0;color:var(--sm-text-muted)">${this.errorMessage}</p>
+            <p class="sm-m-0 sm-muted">${this.errorMessage}</p>
             ${
               isTransient
                 ? html`<div>
@@ -178,14 +175,10 @@ export class SmShareView extends LitElement {
       <div class="page">
         <header class="header">
           <div>
-            <div
-              style="font-size:0.82rem;font-weight:700;color:var(--sm-accent);text-transform:uppercase;letter-spacing:0.04em"
-            >
-              ${p.meta.companyName || 'StageManifest'}
-            </div>
-            <h1 style="margin:0.15rem 0 0;font-size:1.4rem">${p.meta.label}</h1>
+            <div class="share-company">${p.meta.companyName || 'StageManifest'}</div>
+            <h1 class="share-title">${p.meta.label}</h1>
           </div>
-          <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap">
+          <div class="sm-row sm-row-wrap">
             <span class="badge badge-info">Read-Only Shared Link</span>
             ${
               p.meta.expiresAt

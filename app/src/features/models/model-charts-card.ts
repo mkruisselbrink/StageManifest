@@ -13,7 +13,6 @@ import {
   type AttachmentKind,
 } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
-import { loadOnce } from 'stagebus/ui/lazy-load';
 import '@stagemanifest/ui/define/sm-attachment-manager';
 
 /** Dynamic loader wrapper for the `@stagemanifest/ui/acoustics` card chunk. */
@@ -21,19 +20,12 @@ export const ACOUSTICS_CARD_LOADER = {
   load: (): Promise<unknown> => import('@stagemanifest/ui/acoustics'),
 };
 
-function ensureAcousticsCardLoaded(): void {
-  void loadOnce('ui:acoustics', () => ACOUSTICS_CARD_LOADER.load()).catch(() => {
-    // Fallback UI is surfaced when managed by LazyElementController.
-  });
-}
-
 /** Renders the complete `Files & Acoustics` tab for `<sm-model-detail-view>`. */
 export function renderModelFilesTab(p: {
   readonly attachments: readonly Attachment[];
   readonly acousticSummary: AcousticProfileSummary | null;
   readonly isAdmin: boolean;
   readonly uploading: boolean;
-  readonly acousticsManaged?: boolean;
   readonly acousticsFallback?: TemplateResult | null;
   readonly onUpload: (
     e: CustomEvent<{
@@ -47,11 +39,8 @@ export function renderModelFilesTab(p: {
   readonly onDelete: (e: CustomEvent<{ attachmentId: string }>) => void;
   readonly onApplyAcousticSpecs: (e: CustomEvent<AcousticProfileSummary>) => void;
 }): TemplateResult {
-  if (p.acousticSummary && !p.acousticsManaged) {
-    ensureAcousticsCardLoaded();
-  }
   return html`
-    <div style="display:flex;flex-direction:column;gap:1rem">
+    <div class="sm-stack-lg">
       <div class="card">
         <sm-attachment-manager
           .attachments=${p.attachments}
@@ -94,22 +83,18 @@ export function renderAcousticChartsCard(attachments: readonly Attachment[]): Te
 
   return html`
     <section class="card" aria-label="Acoustic Reference Charts">
-      <h3 style="margin:0 0 0.75rem;font-size:1rem">Acoustic Reference Charts</h3>
-      <div
-        style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0.85rem"
-      >
+      <h3 class="sm-section-title">Acoustic Reference Charts</h3>
+      <div class="charts-grid">
         ${charts.map(
           (chart) => html`
-            <figure
-              style="margin:0;padding:0.65rem;border:1px solid var(--sm-border);border-radius:var(--sm-radius-sm);background:var(--sm-surface-raised);display:flex;flex-direction:column;gap:0.45rem"
-            >
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem">
+            <figure class="chart-figure">
+              <div class="sm-row-between">
                 <span class="badge">${formatAttachmentKind(chart.kind)}</span>
                 <a
                   href="/api/attachments/${encodeURIComponent(chart.id)}/file"
                   target="_blank"
                   rel="noopener"
-                  style="font-size:0.8rem;color:var(--sm-accent);text-decoration:none"
+                  class="chart-link"
                 >
                   Open full size ↗
                 </a>
@@ -118,20 +103,16 @@ export function renderAcousticChartsCard(attachments: readonly Attachment[]): Te
                 href="/api/attachments/${encodeURIComponent(chart.id)}/file"
                 target="_blank"
                 rel="noopener"
-                style="display:block;border-radius:6px;overflow:hidden;background:#fff;border:1px solid var(--sm-border)"
+                class="chart-frame"
               >
                 <img
                   src="/api/attachments/${encodeURIComponent(chart.id)}/file"
                   alt="${formatAttachmentKind(chart.kind)}: ${chart.filename}"
                   loading="lazy"
-                  style="display:block;width:100%;max-height:280px;object-fit:contain"
+                  class="chart-img"
                 />
               </a>
-              <figcaption
-                style="font-size:0.78rem;color:var(--sm-text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap"
-              >
-                ${chart.filename}
-              </figcaption>
+              <figcaption class="chart-caption">${chart.filename}</figcaption>
             </figure>
           `,
         )}

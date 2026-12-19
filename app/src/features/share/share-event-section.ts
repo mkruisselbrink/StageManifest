@@ -106,13 +106,11 @@ export function renderSharedEventAdvancing(p: {
       : '';
 
   return html`
-    <div class="card" style="display:grid;gap:0.65rem">
-      <div
-        style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;flex-wrap:wrap"
-      >
+    <div class="card adv-header-card">
+      <div class="sm-row-between sm-row-start">
         <div>
-          <h2 style="margin:0;font-size:1.25rem">${data.event.name}</h2>
-          <div style="font-size:0.86rem;color:var(--sm-text-muted);margin-top:0.2rem">
+          <h2 class="adv-title">${data.event.name}</h2>
+          <div class="sm-muted-sm sm-mt-xs">
             ${data.event.venue || 'Venue TBD'} · ${dateDisplay}
           </div>
         </div>
@@ -120,7 +118,7 @@ export function renderSharedEventAdvancing(p: {
           data.singleActOnly && currentAct
             ? html`<span class="badge badge-info">${actBadgeLabel}</span>`
             : data.acts.length > 1
-              ? html`<div class="no-print" style="display:flex;gap:0.35rem;flex-wrap:wrap">
+              ? html`<div class="no-print sm-row-sm sm-row-wrap">
                   ${data.acts.map(
                     (a) => html`
                       <button
@@ -136,10 +134,10 @@ export function renderSharedEventAdvancing(p: {
               : ''
         }
       </div>
-      ${data.event.notes ? html`<p style="margin:0;font-size:0.86rem">${data.event.notes}</p>` : ''}
+      ${data.event.notes ? html`<p class="sm-m-0 sm-text-sm">${data.event.notes}</p>` : ''}
       ${
         currentAct?.act.notes
-          ? html`<p style="margin:0;font-size:0.84rem;color:var(--sm-text-muted)">
+          ? html`<p class="sm-m-0 sm-muted-sm">
               <strong>${currentAct.act.name} Notes:</strong> ${currentAct.act.notes}
             </p>`
           : ''
@@ -206,10 +204,7 @@ export function renderSharedEventAdvancing(p: {
         ? html`
             <div class="card print-section ${p.activeTab === 'stage-plot' ? '' : 'is-hidden'}">
               <h3 class="print-only-heading">Stage Plot</h3>
-              <div
-                class="no-print"
-                style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap"
-              >
+              <div class="no-print sm-row-between">
                 <div class="seg-group" role="group" aria-label="Stage plot layer">
                   <button
                     type="button"
@@ -254,23 +249,23 @@ export function renderSharedEventAdvancing(p: {
       hasPower && currentAct?.powerSchedule
         ? html`
             <div class="card print-section ${p.activeTab === 'power' ? '' : 'is-hidden'}">
-              <h3 style="margin:0;font-size:1rem">AC Power Circuit Schedule</h3>
+              <h3 class="adv-section-title">AC Power Circuit Schedule</h3>
               <div class="table-wrap">
                 <table>
                   <thead>
                     <tr>
                       <th>Circuit Drop</th>
-                      <th style="text-align:right">Breaker</th>
-                      <th style="text-align:right">Load (A)</th>
-                      <th style="text-align:right">Load (W)</th>
-                      <th style="text-align:right">Utilization</th>
+                      <th class="sm-text-right">Breaker</th>
+                      <th class="sm-text-right">Load (A)</th>
+                      <th class="sm-text-right">Load (W)</th>
+                      <th class="sm-text-right">Utilization</th>
                     </tr>
                   </thead>
                   <tbody>
                     ${
                       currentAct.powerSchedule.circuits.length === 0
                         ? html`<tr>
-                            <td colspan="5" style="text-align:center;color:var(--sm-text-muted)">
+                            <td colspan="5" class="sm-text-center sm-muted">
                               No AC power drops configured for this act.
                             </td>
                           </tr>`
@@ -278,16 +273,12 @@ export function renderSharedEventAdvancing(p: {
                             (c) => html`
                               <tr>
                                 <td><strong>${c.label}</strong></td>
-                                <td class="tabular" style="text-align:right">
+                                <td class="tabular sm-text-right">
                                   ${c.breakerAmps}A · ${c.voltage}V
                                 </td>
-                                <td class="tabular" style="text-align:right">
-                                  ${c.totalAmps.toFixed(1)}A
-                                </td>
-                                <td class="tabular" style="text-align:right">
-                                  ${Math.round(c.totalWatts)}W
-                                </td>
-                                <td class="tabular" style="text-align:right">
+                                <td class="tabular sm-text-right">${c.totalAmps.toFixed(1)}A</td>
+                                <td class="tabular sm-text-right">${Math.round(c.totalWatts)}W</td>
+                                <td class="tabular sm-text-right">
                                   <span
                                     class="badge ${c.status === 'overload_100pct' ? 'badge-danger' : c.status === 'warning_80pct' ? 'badge-warn' : ''}"
                                   >
@@ -309,7 +300,7 @@ export function renderSharedEventAdvancing(p: {
       hasPatch && currentAct?.patch
         ? html`
             <div class="card print-section ${p.activeTab === 'patch' ? '' : 'is-hidden'}">
-              <h3 style="margin:0;font-size:1rem">
+              <h3 class="adv-section-title">
                 Input Patch (${currentAct.patch.effectiveInputs.length})
               </h3>
               <div class="table-wrap">
@@ -321,7 +312,7 @@ export function renderSharedEventAdvancing(p: {
                       <th>48V</th>
                       <th>Stand / Mount</th>
                       <th>Routing</th>
-                      <th style="text-align:right">Cable</th>
+                      <th class="sm-text-right">Cable</th>
                       ${scope.includeNotes ? html`<th>Notes</th>` : ''}
                     </tr>
                   </thead>
@@ -329,7 +320,7 @@ export function renderSharedEventAdvancing(p: {
                     ${
                       currentAct.patch.effectiveInputs.length === 0
                         ? html`<tr>
-                            <td colspan="7" style="text-align:center;color:var(--sm-text-muted)">
+                            <td colspan="7" class="sm-text-center sm-muted">
                               No input channels patched for this act.
                             </td>
                           </tr>`
@@ -349,10 +340,8 @@ export function renderSharedEventAdvancing(p: {
                                     currentAct.patch!.effectiveInputs,
                                   )}
                                 </td>
-                                <td style="font-size:0.84rem;color:var(--sm-text-muted)">
-                                  ${ei.chain.summary || '—'}
-                                </td>
-                                <td class="tabular" style="text-align:right">
+                                <td class="sm-muted-sm">${ei.chain.summary || '—'}</td>
+                                <td class="tabular sm-text-right">
                                   ${ei.patch.cableLengthFt ? `${ei.patch.cableLengthFt} ft` : '—'}
                                 </td>
                                 ${scope.includeNotes ? html`<td>${ei.patch.notes || '—'}</td>` : ''}
@@ -366,7 +355,7 @@ export function renderSharedEventAdvancing(p: {
               ${
                 currentAct.patch.effectiveOutputs.length > 0
                   ? html`
-                      <h3 style="margin:0.35rem 0 0;font-size:1rem">
+                      <h3 class="adv-output-title">
                         Output Patch (${currentAct.patch.effectiveOutputs.length})
                       </h3>
                       <div class="table-wrap">
@@ -376,7 +365,7 @@ export function renderSharedEventAdvancing(p: {
                               <th>Out</th>
                               <th>Bus / Destination</th>
                               <th>Routing</th>
-                              <th style="text-align:right">Cable</th>
+                              <th class="sm-text-right">Cable</th>
                               ${scope.includeNotes ? html`<th>Notes</th>` : ''}
                             </tr>
                           </thead>
@@ -394,10 +383,8 @@ export function renderSharedEventAdvancing(p: {
                                         .join(' · ') || '—'
                                     }
                                   </td>
-                                  <td style="font-size:0.84rem;color:var(--sm-text-muted)">
-                                    ${eo.chain.summary || '—'}
-                                  </td>
-                                  <td class="tabular" style="text-align:right">
+                                  <td class="sm-muted-sm">${eo.chain.summary || '—'}</td>
+                                  <td class="tabular sm-text-right">
                                     ${eo.patch.cableLengthFt ? `${eo.patch.cableLengthFt} ft` : '—'}
                                   </td>
                                   ${
@@ -422,14 +409,14 @@ export function renderSharedEventAdvancing(p: {
       hasPack && data.packList
         ? html`
             <div class="card print-section ${p.activeTab === 'pack' ? '' : 'is-hidden'}">
-              <h3 style="margin:0;font-size:1rem">Event Pack List (${data.packList.length})</h3>
+              <h3 class="adv-section-title">Event Pack List (${data.packList.length})</h3>
               <div class="table-wrap">
                 <table>
                   <thead>
                     <tr>
                       <th>Equipment Model</th>
                       <th>Category</th>
-                      <th style="text-align:right">Qty</th>
+                      <th class="sm-text-right">Qty</th>
                       ${scope.includeNotes ? html`<th>Notes</th>` : ''}
                     </tr>
                   </thead>
@@ -437,7 +424,7 @@ export function renderSharedEventAdvancing(p: {
                     ${
                       data.packList.length === 0
                         ? html`<tr>
-                            <td colspan="4" style="text-align:center;color:var(--sm-text-muted)">
+                            <td colspan="4" class="sm-text-center sm-muted">
                               No planned equipment items on this event.
                             </td>
                           </tr>`
@@ -446,7 +433,7 @@ export function renderSharedEventAdvancing(p: {
                               <tr>
                                 <td><strong>${it.modelName}</strong></td>
                                 <td>${it.categoryName}</td>
-                                <td class="tabular" style="text-align:right">${it.quantity}</td>
+                                <td class="tabular sm-text-right">${it.quantity}</td>
                                 ${scope.includeNotes ? html`<td>${it.notes || '—'}</td>` : ''}
                               </tr>
                             `,

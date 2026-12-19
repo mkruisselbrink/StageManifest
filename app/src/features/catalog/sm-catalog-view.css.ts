@@ -106,4 +106,24 @@ export const catalogStyles = css`
   th.sortable:hover {
     color: var(--sm-text);
   }
+  .select-col {
+    width: 32px;
+  }
+  .empty-actions {
+    margin-top: 0.5rem;
+    display: flex;
+    gap: 0.5rem;
+    justify-content: center;
+  }
+  .batch-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+    padding: 0.5rem 0.75rem;
+    margin-bottom: 0.75rem;
+    border-radius: var(--sm-radius);
+    border: 1px solid var(--sm-accent);
+    background: var(--sm-surface-2);
+  }
 `;

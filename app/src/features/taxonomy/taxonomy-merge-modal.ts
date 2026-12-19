@@ -48,12 +48,8 @@ export function renderLocationMergeModal(props: LocationMergeModalProps) {
       ?open=${location !== null}
       @sm-close=${onClose}
     >
-      <form
-        id="loc-merge-form"
-        style="display:flex;flex-direction:column;gap:0.75rem"
-        @submit=${onSubmit}
-      >
-        <p style="margin:0;font-size:0.88rem">
+      <form id="loc-merge-form" class="sm-stack" @submit=${onSubmit}>
+        <p class="sm-m-0 sm-text-sm">
           ${
             impactParts.length > 0
               ? html`Deleting <strong>${location?.name}</strong> will move

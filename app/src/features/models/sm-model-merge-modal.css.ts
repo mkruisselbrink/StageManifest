@@ -82,4 +82,13 @@ export const modelMergeModalStyles = css`
     font-size: 0.86rem;
     cursor: pointer;
   }
+  .modal-footer-end {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+  .impact-title {
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
 `;

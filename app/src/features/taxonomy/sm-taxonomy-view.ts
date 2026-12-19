@@ -127,7 +127,6 @@ export class SmTaxonomyView extends LitElement {
         });
       }
       this.draftName = this.draftUrl = this.draftNotes = this.draftParentLocationId = '';
-      await this.store.refresh('categories', 'manufacturers', 'suppliers', 'locations');
       emitToast(this, `Added ${name}`, 'success');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Create failed', 'error');
@@ -156,7 +155,7 @@ export class SmTaxonomyView extends LitElement {
   ) {
     if (!isAdmin) return '';
     return html`<td>
-      <div style="display:flex;gap:0.35rem">
+      <div class="sm-row-sm">
         <button type="button" class="btn btn-sm" @click=${onEdit}>Edit</button>
         <button
           type="button"
@@ -177,7 +176,7 @@ export class SmTaxonomyView extends LitElement {
     const schemaKeys = Object.keys(CATEGORY_SPEC_SCHEMAS) as SpecSchemaKey[];
 
     return html`
-      <h1 style="margin:0 0 0.85rem;font-size:1.35rem">Taxonomy &amp; Directory</h1>
+      <h1 class="sm-page-title sm-mb-md">Taxonomy &amp; Directory</h1>
 
       <div class="tabs">
         ${(
@@ -238,7 +237,7 @@ export class SmTaxonomyView extends LitElement {
                     isAdmin
                       ? html`
                           <form class="card inline-form" @submit=${this.handleCreate}>
-                            <div class="field" style="flex:1 1 200px">
+                            <div class="field tax-field-grow">
                               <label for="tax-name">
                                 New
                                 ${this.tab === 'categories' ? 'category' : this.tab.slice(0, -1)}
@@ -293,7 +292,7 @@ export class SmTaxonomyView extends LitElement {
                                   `
                                 : this.tab === 'manufacturers' || this.tab === 'suppliers'
                                   ? html`
-                                      <div class="field" style="flex:1 1 180px">
+                                      <div class="field tax-field-sm">
                                         <label for="tax-url">Website URL</label>
                                         <input
                                           id="tax-url"
@@ -306,7 +305,7 @@ export class SmTaxonomyView extends LitElement {
                                       </div>
                                     `
                                   : html`
-                                      <div style="flex:1 1 200px">
+                                      <div class="tax-field-grow">
                                         <sm-location-picker
                                           label="Parent Location (optional)"
                                           .locations=${s.locations}
@@ -319,7 +318,7 @@ export class SmTaxonomyView extends LitElement {
                                           }}
                                         ></sm-location-picker>
                                       </div>
-                                      <div class="field" style="flex:1 1 180px">
+                                      <div class="field tax-field-sm">
                                         <label for="tax-notes">Notes</label>
                                         <input
                                           id="tax-notes"

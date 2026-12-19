@@ -48,17 +48,13 @@ export function renderModelStagedAttachments(p: {
   if (p.attachments.length === 0) return '';
   const allChecked = p.attachments.length > 0 && p.selectedAtts.size === p.attachments.length;
   return html`
-    <div style="margin-top:0.85rem">
-      <div
-        style="font-size:0.82rem;font-weight:600;color:var(--sm-text-muted);margin-bottom:0.4rem"
-      >
-        Proposed Attachments (${p.attachments.length})
-      </div>
+    <div class="enr-sub-block">
+      <div class="enr-sub-heading">Proposed Attachments (${p.attachments.length})</div>
       <div class="table-wrap" tabindex="0">
         <table>
           <thead>
             <tr>
-              <th scope="col" style="width:42px">
+              <th scope="col" class="enr-check-col">
                 <input
                   type="checkbox"
                   aria-label="Select all attachments for ${p.modelLabel}"
@@ -88,27 +84,23 @@ export function renderModelStagedAttachments(p: {
                     />
                   </td>
                   <td>
-                    <div style="display:flex;align-items:center;gap:0.55rem">
+                    <div class="enr-att-cell">
                       ${
                         isRasterImageAttachmentKind(att.kind)
-                          ? html`<img
-                              src=${previewUrl}
-                              alt=""
-                              style="width:36px;height:36px;object-fit:cover;border-radius:6px;border:1px solid var(--sm-border);flex-shrink:0"
-                            />`
+                          ? html`<img src=${previewUrl} alt="" class="enr-att-thumb-sm" />`
                           : ''
                       }
-                      <div style="min-width:0">
+                      <div class="sm-min-w-0">
                         <strong>${att.filename}</strong>
                         ${
                           att.sourceUrl
-                            ? html`<div style="font-size:0.76rem;color:var(--sm-text-muted)">
+                            ? html`<div class="sm-muted-xs">
                                 Source:
                                 <a
                                   href=${att.sourceUrl}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  style="color:var(--sm-accent);text-decoration:none"
+                                  class="enr-source-link"
                                 >
                                   ${host ?? att.sourceUrl}
                                 </a>
@@ -125,8 +117,7 @@ export function renderModelStagedAttachments(p: {
                       href=${previewUrl}
                       target="_blank"
                       rel="noopener"
-                      class="btn btn-sm"
-                      style="text-decoration:none"
+                      class="btn btn-sm enr-preview-btn"
                     >
                       Preview ↗
                     </a>
@@ -160,9 +151,7 @@ export function renderEnrichmentFilterAndBatchBar(p: {
   const creationCount = p.creationCount ?? 0;
   const totalCount = p.modelCount + p.unitCount + creationCount;
   return html`
-    <div
-      style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.85rem"
-    >
+    <div class="enr-filter-bar">
       <sm-tabs
         label="Proposal type"
         active-tab=${p.filterTab}
@@ -179,10 +168,8 @@ export function renderEnrichmentFilterAndBatchBar(p: {
       ${
         p.visibleCount > 0
           ? html`
-              <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap">
-                <label
-                  style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.84rem;cursor:pointer"
-                >
+              <div class="enr-row-wrap">
+                <label class="sm-check-label">
                   <input
                     type="checkbox"
                     .checked=${p.allVisibleSelected}
@@ -259,10 +246,8 @@ export function renderUnitProposalCard(p: {
 
   return html`
     <section class="card">
-      <div
-        style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap"
-      >
-        <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap">
+      <div class="enr-card-head">
+        <div class="enr-row-wrap">
           <input
             type="checkbox"
             aria-label="Select unit proposal ${tagLabel}"
@@ -277,17 +262,11 @@ export function renderUnitProposalCard(p: {
           >
             ${tagLabel}${item.unitName ? ` · ${item.unitName}` : ''}
           </button>
-          ${
-            item.modelName
-              ? html`<span style="font-size:0.86rem;color:var(--sm-text-muted)">
-                  ${item.modelName}
-                </span>`
-              : ''
-          }
+          ${item.modelName ? html`<span class="sm-muted-sm"> ${item.modelName} </span>` : ''}
           ${isStale ? html`<span class="badge badge-warn">Stale (unit edited)</span>` : ''}
         </div>
 
-        <div style="display:flex;gap:0.45rem;flex-wrap:wrap">
+        <div class="enr-row-actions">
           <button
             type="button"
             class="btn btn-primary btn-sm"
@@ -300,7 +279,7 @@ export function renderUnitProposalCard(p: {
         </div>
       </div>
 
-      <p style="font-size:0.85rem;color:var(--sm-text-muted);margin:0.4rem 0 0.6rem">
+      <p class="enr-source-line">
         ${item.proposal.sourceSummary ? `Source: ${item.proposal.sourceSummary}` : 'No source summary provided.'}
       </p>
 
@@ -308,10 +287,10 @@ export function renderUnitProposalCard(p: {
         changes.length > 0
           ? html`
               <div class="table-wrap" tabindex="0">
-                <table class="diff-table" style="table-layout:fixed">
+                <table class="diff-table enr-unit-table">
                   <thead>
                     <tr>
-                      <th scope="col" style="width:42px">
+                      <th scope="col" class="enr-check-col">
                         <input
                           type="checkbox"
                           aria-label="Select all fields for unit ${tagLabel}"
@@ -321,9 +300,9 @@ export function renderUnitProposalCard(p: {
                             p.onSetAllFields(allFields, (e.target as HTMLInputElement).checked)}
                         />
                       </th>
-                      <th scope="col" style="width:28%">Unit Field</th>
-                      <th scope="col" style="width:34%">Current</th>
-                      <th scope="col" style="width:38%">Proposed</th>
+                      <th scope="col" class="enr-col-field">Unit Field</th>
+                      <th scope="col" class="enr-col-current">Current</th>
+                      <th scope="col" class="enr-col-proposed">Proposed</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -334,7 +313,7 @@ export function renderUnitProposalCard(p: {
                         ch.currentValue !== undefined &&
                         String(ch.currentValue).trim() !== '';
                       return html`
-                        <tr style=${isChecked ? '' : 'opacity:0.55'}>
+                        <tr class=${isChecked ? '' : 'sm-dim'}>
                           <td>
                             <input
                               type="checkbox"
@@ -347,15 +326,13 @@ export function renderUnitProposalCard(p: {
                             <strong>${humanFieldPath(ch.fieldPath)}</strong>
                             ${
                               isOverwrite
-                                ? html`<span
-                                    class="badge badge-warn"
-                                    style="margin-left:0.4rem;font-size:0.68rem"
+                                ? html`<span class="badge badge-warn enr-overwrite-badge"
                                     >Overwrite</span
                                   >`
                                 : ''
                             }
                           </td>
-                          <td style="color:var(--sm-text-muted)">
+                          <td class="sm-muted">
                             ${formatDiffValue(
                               ch.fieldPath,
                               ch.currentValue,
@@ -405,7 +382,7 @@ export function renderUnitProposalCard(p: {
       }
       ${
         totalItems === 0
-          ? html`<div style="font-size:0.84rem;color:var(--sm-text-muted)">
+          ? html`<div class="sm-muted-sm">
               No effective changes — this unit already matches the proposed values. You can reject
               this proposal.
             </div>`
@@ -414,17 +391,13 @@ export function renderUnitProposalCard(p: {
       ${
         staged.length > 0
           ? html`
-              <div style="display:flex;flex-direction:column;gap:0.4rem;margin-top:0.85rem">
-                <div style="font-size:0.82rem;font-weight:600;color:var(--sm-text-muted)">
-                  Proposed Unit Attachments (${staged.length})
-                </div>
+              <div class="enr-unit-att-list">
+                <div class="enr-unit-att-heading">Proposed Unit Attachments (${staged.length})</div>
                 ${staged.map((att) => {
                   const fileUrl = `/api/unit-enrichment-proposals/attachments/${encodeURIComponent(att.id)}/file`;
                   const isImg = att.mimeType.startsWith('image/');
                   return html`
-                    <div
-                      style="display:flex;align-items:center;gap:0.6rem;padding:0.45rem 0.6rem;border-radius:var(--sm-radius-sm);border:1px solid var(--sm-border);background:var(--sm-surface-2)"
-                    >
+                    <div class="enr-unit-att-row">
                       <input
                         type="checkbox"
                         aria-label="Approve attachment ${att.filename}"
@@ -436,13 +409,13 @@ export function renderUnitProposalCard(p: {
                           ? html`<img
                               src=${fileUrl}
                               alt=${att.filename}
-                              style="width:40px;height:40px;object-fit:cover;border-radius:4px;border:1px solid var(--sm-border)"
+                              class="enr-unit-att-img"
                             />`
                           : ''
                       }
-                      <div style="flex:1;min-width:0">
-                        <div style="font-size:0.86rem;font-weight:600">${att.filename}</div>
-                        <div style="font-size:0.78rem;color:var(--sm-text-muted)">
+                      <div class="sm-flex-1 sm-min-w-0">
+                        <div class="enr-unit-att-name">${att.filename}</div>
+                        <div class="enr-unit-att-meta">
                           ${formatAttachmentKind(att.kind)} ·
                           ${formatByteSize(att.byteSize)}${
                             att.sourceUrl ? ` · ${formatSourceHost(att.sourceUrl)}` : ''

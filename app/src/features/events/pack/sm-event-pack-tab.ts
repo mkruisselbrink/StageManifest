@@ -126,7 +126,6 @@ export class SmEventPackTab extends LitElement {
       this.incompleteItems = [];
       this.confirmRevertPlanned = false;
       this.confirmCancelEvent = false;
-      await this.store.refresh('events', 'units', 'bulkStock');
       this.emitRefresh();
       emitToast(this, `Event moved to ${formatEventStatus(targetStatus)}`, 'success');
     } catch (err) {
@@ -397,7 +396,7 @@ export class SmEventPackTab extends LitElement {
     });
 
     return html`
-      <div style="display:flex;flex-direction:column;gap:1rem">
+      <div class="pack-tab-stack">
         <div class="card">
           ${renderPackTransitionHeader({
             status: event.status,

@@ -203,9 +203,9 @@ export class SmShareLinkModal extends LitElement {
             ? html`
                 <div class="stack">
                   <div class="url-box">
-                    <strong style="font-size:0.9rem">Live Read-Only Link Created</strong>
+                    <strong class="sm-text-md">Live Read-Only Link Created</strong>
                     <input class="input mono" readonly .value=${url} />
-                    <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+                    <div class="sm-row sm-row-wrap">
                       <button
                         type="button"
                         class="btn btn-primary btn-sm"
@@ -213,18 +213,12 @@ export class SmShareLinkModal extends LitElement {
                       >
                         Copy URL
                       </button>
-                      <a
-                        class="btn btn-sm"
-                        href=${url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style="text-decoration:none"
-                      >
+                      <a class="btn btn-sm" href=${url} target="_blank" rel="noopener noreferrer">
                         Open Shared View ↗
                       </a>
                     </div>
                   </div>
-                  <div style="font-size:0.82rem;color:var(--sm-text-muted)">
+                  <div class="sm-muted-sm">
                     Manage usage logs or revoke this link at any time in
                     <strong>Settings → Share Links</strong>.
                   </div>
@@ -438,7 +432,7 @@ export class SmShareLinkModal extends LitElement {
               `
         }
 
-        <div slot="footer" style="display:flex;justify-content:flex-end;gap:0.5rem">
+        <div slot="footer" class="modal-footer-end">
           <button
             type="button"
             class="btn"

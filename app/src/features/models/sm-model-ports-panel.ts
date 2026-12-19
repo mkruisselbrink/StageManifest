@@ -14,31 +14,13 @@ import type {
   SpecCustomValue,
 } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
+import { modelPortsPanelStyles } from './sm-model-ports-panel.css.js';
 import '@stagemanifest/ui/define/sm-port-list-editor';
-
-const panelCss = css`
-  .row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.45rem 0.65rem;
-    border: 1px solid var(--sm-border);
-    border-radius: var(--sm-radius-sm);
-    background: var(--sm-surface-raised);
-    font-size: 0.86rem;
-  }
-  .stack {
-    display: flex;
-    flex-direction: column;
-    gap: 0.45rem;
-  }
-`;
 
 /** Renders and edits `ModelPort[]` and `specs.custom` entries (`<sm-model-ports-panel>`). */
 export class SmModelPortsPanel extends LitElement {
-  public static override styles = [baseControlStyles, panelCss];
+  public static override styles = [baseControlStyles, modelPortsPanelStyles];
 
   public static override properties = {
     ports: { attribute: false },
@@ -77,14 +59,14 @@ export class SmModelPortsPanel extends LitElement {
     const customEntries = Object.entries(this.customSpecs);
 
     return html`
-      <div style="display:flex;flex-direction:column;gap:1rem">
+      <div class="sm-stack-lg">
         ${
           this.hidePorts
             ? ''
             : html`
                 <section class="card">
-                  <h2 style="margin:0 0 0.25rem;font-size:1.05rem">Physical I/O Ports</h2>
-                  <p style="margin:0 0 0.65rem;font-size:0.84rem;color:var(--sm-text-muted)">
+                  <h2 class="panel-title">Physical I/O Ports</h2>
+                  <p class="panel-sub">
                     Hardware jacks on this device for patch lists and cable run verification.
                   </p>
                   <sm-port-list-editor
@@ -102,7 +84,7 @@ export class SmModelPortsPanel extends LitElement {
         }
 
         <section class="card">
-          <h2 style="margin:0 0 0.65rem;font-size:1.05rem">Custom Attributes</h2>
+          <h2 class="sm-section-title">Custom Attributes</h2>
           <div class="stack">
             ${customEntries.map(
               ([k, v]) => html`
@@ -131,17 +113,13 @@ export class SmModelPortsPanel extends LitElement {
             )}
             ${
               customEntries.length === 0
-                ? html`<div style="color:var(--sm-text-muted);font-size:0.85rem">
-                    No custom attributes.
-                  </div>`
+                ? html`<div class="sm-muted-sm">No custom attributes.</div>`
                 : ''
             }
             ${
               this.editing
                 ? html`
-                    <div
-                      style="display:grid;grid-template-columns:1fr 1fr auto;gap:0.4rem;margin-top:0.4rem"
-                    >
+                    <div class="custom-add-row">
                       <input
                         class="input"
                         aria-label="Custom attribute name"

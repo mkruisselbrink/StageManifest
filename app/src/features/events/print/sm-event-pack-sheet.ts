@@ -275,11 +275,9 @@ export class SmEventPackSheet extends LitElement {
     };
 
     return html`
-      <div
-        style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:0.4rem"
-      >
-        <h1 style="margin:0;font-size:1.35rem">${event.name} — Pack Sheet</h1>
-        <span style="font-size:0.82rem;text-transform:uppercase">
+      <div class="sheet-head-bar">
+        <h1 class="sheet-title">${event.name} — Pack Sheet</h1>
+        <span class="sheet-kind-status">
           ${formatEventKind(event.eventKind)} · ${formatEventStatus(event.status)}
         </span>
       </div>
@@ -301,11 +299,7 @@ export class SmEventPackSheet extends LitElement {
 
       ${
         event.crewNotes
-          ? html`<div
-              style="padding:0.5rem 0.7rem;border:1px solid #999;margin-bottom:0.85rem;font-size:0.85rem"
-            >
-              <strong>Crew Notes:</strong> ${event.crewNotes}
-            </div>`
+          ? html`<div class="crew-notes-box"><strong>Crew Notes:</strong> ${event.crewNotes}</div>`
           : ''
       }
       ${

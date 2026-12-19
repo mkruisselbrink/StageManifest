@@ -8,21 +8,14 @@
 
 import type { AppStateSnapshot } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import { navigateTo } from '../../routing/router.js';
+import { labelsViewStyles } from './sm-labels-view.css.js';
 import './sm-label-sheet-panel.js';
-
-const viewCss = css`
-  @media print {
-    .no-print {
-      display: none !important;
-    }
-  }
-`;
 
 /** Standalone Printable Code128 Labels workspace (`<sm-labels-view>`). */
 export class SmLabelsView extends LitElement {
-  public static override styles = [baseControlStyles, viewCss];
+  public static override styles = [baseControlStyles, labelsViewStyles];
 
   public static override properties = {
     state: { attribute: false },
@@ -34,13 +27,10 @@ export class SmLabelsView extends LitElement {
 
   protected override render() {
     return html`
-      <div
-        class="no-print"
-        style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;margin-bottom:1rem;flex-wrap:wrap"
-      >
+      <div class="no-print sm-page-head">
         <div>
-          <h1 style="margin:0;font-size:1.35rem">Printable Code128 Labels</h1>
-          <span style="color:var(--sm-text-muted);font-size:0.86rem">
+          <h1 class="sm-page-title">Printable Code128 Labels</h1>
+          <span class="sm-muted-sm">
             Generate Standard Grid, Avery 5160, or Thermal Roll asset tag sheets
           </span>
         </div>

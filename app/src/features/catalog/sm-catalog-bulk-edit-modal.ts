@@ -22,9 +22,7 @@ export function renderCatalogBatchBar(p: {
   readonly onClear: () => void;
 }): TemplateResult {
   return html`
-    <div
-      style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap;padding:0.5rem 0.75rem;margin-bottom:0.75rem;border-radius:var(--sm-radius);border:1px solid var(--sm-accent);background:var(--sm-surface-2)"
-    >
+    <div class="batch-bar">
       <strong class="tabular">${p.count} model${p.count === 1 ? '' : 's'} selected</strong>
       <button type="button" class="btn btn-primary btn-sm" @click=${p.onOpenBulkEdit}>
         Bulk Edit…
@@ -176,7 +174,7 @@ export class SmCatalogBulkEditModal extends LitElement {
             </select>
           </div>
 
-          <label class="check-row" style=${unportedCount === 0 ? 'opacity:0.55' : ''}>
+          <label class="check-row ${unportedCount === 0 ? 'sm-dim' : ''}">
             <input
               type="checkbox"
               ?disabled=${unportedCount === 0}
@@ -188,7 +186,7 @@ export class SmCatalogBulkEditModal extends LitElement {
           </label>
         </form>
 
-        <div slot="footer" style="display:flex;justify-content:flex-end;gap:0.5rem">
+        <div slot="footer" class="modal-footer-end">
           <button
             type="button"
             class="btn"

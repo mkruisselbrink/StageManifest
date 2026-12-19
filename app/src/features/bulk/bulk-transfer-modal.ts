@@ -10,20 +10,27 @@ import '@stagemanifest/ui/define/sm-unit-picker';
 import '@stagemanifest/ui/define/sm-location-picker';
 import '@stagemanifest/ui/define/sm-modal';
 
-/** Props for `renderBulkTransferModal`. */
-export interface BulkTransferModalProps {
-  readonly source: BulkStock | null;
+/** Catalog and holder lookups needed by `renderBulkTransferModal`. */
+export interface BulkTransferCatalogData {
   readonly modelById: ReadonlyMap<string, ItemModel>;
   readonly unitById: ReadonlyMap<string, AssetUnit>;
   readonly locations: readonly Location[];
   readonly models: readonly ItemModel[];
   readonly targetContainers: readonly AssetUnit[];
+}
+
+/** Controlled form state for the Bulk Stock Transfer modal. */
+export interface BulkTransferFormState {
   readonly mode: 'location' | 'container';
   readonly targetLocId: string;
   readonly targetContainerId: string;
   readonly qty: number;
   readonly destValid: boolean;
   readonly busy: boolean;
+}
+
+/** Action callbacks for `renderBulkTransferModal`. */
+export interface BulkTransferActions {
   readonly onClose: () => void;
   readonly onSubmit: (e: Event) => void;
   readonly onQty: (qty: number) => void;
@@ -32,34 +39,36 @@ export interface BulkTransferModalProps {
   readonly onContainer: (id: string) => void;
 }
 
+/** Props for `renderBulkTransferModal`. */
+export interface BulkTransferModalProps {
+  readonly source: BulkStock | null;
+  readonly catalog: BulkTransferCatalogData;
+  readonly form: BulkTransferFormState;
+  readonly actions: BulkTransferActions;
+}
+
 /** Renders the validated Bulk & Consumable Stock transfer modal. */
 export function renderBulkTransferModal(p: BulkTransferModalProps): TemplateResult {
-  const src = p.source;
+  const { source: src, catalog, form, actions } = p;
   const fromLabel = !src
     ? ''
     : src.locationId
-      ? formatLocationPath(src.locationId, p.locations)
+      ? formatLocationPath(src.locationId, catalog.locations)
       : src.containerUnitId
-        ? `Container: ${p.unitById.get(src.containerUnitId)?.name ?? p.unitById.get(src.containerUnitId)?.assetTag ?? 'Container'}`
+        ? `Container: ${catalog.unitById.get(src.containerUnitId)?.name ?? catalog.unitById.get(src.containerUnitId)?.assetTag ?? 'Container'}`
         : 'Unassigned';
 
   return html`
-    <sm-modal heading="Transfer Stock" ?open=${src !== null} @sm-close=${p.onClose}>
+    <sm-modal heading="Transfer Stock" ?open=${src !== null} @sm-close=${actions.onClose}>
       ${
         src
-          ? html`<div
-              style="padding:0.55rem 0.75rem;margin-bottom:0.75rem;border-radius:var(--sm-radius-sm);background:var(--sm-surface-raised);border:1px solid var(--sm-border);font-size:0.86rem"
-            >
-              <strong>${p.modelById.get(src.modelId)?.name ?? src.modelId}</strong> · From:
+          ? html`<div class="sm-callout sm-mb-md">
+              <strong>${catalog.modelById.get(src.modelId)?.name ?? src.modelId}</strong> · From:
               <strong>${fromLabel}</strong> (${src.quantity} available)
             </div>`
           : ''
       }
-      <form
-        id="bulk-tx-form"
-        style="display:flex;flex-direction:column;gap:0.75rem"
-        @submit=${p.onSubmit}
-      >
+      <form id="bulk-tx-form" class="sm-stack" @submit=${actions.onSubmit}>
         <div class="field">
           <label for="tx-qty">Quantity to transfer (max ${src?.quantity ?? 0})</label>
           <input
@@ -69,69 +78,71 @@ export function renderBulkTransferModal(p: BulkTransferModalProps): TemplateResu
             min="1"
             max=${src?.quantity ?? 1}
             required
-            .value=${String(p.qty)}
+            .value=${String(form.qty)}
             @input=${(e: Event) =>
-              p.onQty(Math.max(1, Math.trunc(Number((e.target as HTMLInputElement).value) || 1)))}
+              actions.onQty(
+                Math.max(1, Math.trunc(Number((e.target as HTMLInputElement).value) || 1)),
+              )}
           />
         </div>
-        <div style="display:flex;gap:1rem;font-size:0.88rem">
-          <label style="display:inline-flex;align-items:center;gap:0.35rem;cursor:pointer">
+        <div class="holder-radios">
+          <label class="sm-check-label">
             <input
               type="radio"
               name="tx-dest-mode"
-              .checked=${p.mode === 'location'}
-              @change=${() => p.onMode('location')}
+              .checked=${form.mode === 'location'}
+              @change=${() => actions.onMode('location')}
             />
             Storage Location
           </label>
-          <label style="display:inline-flex;align-items:center;gap:0.35rem;cursor:pointer">
+          <label class="sm-check-label">
             <input
               type="radio"
               name="tx-dest-mode"
-              .checked=${p.mode === 'container'}
-              @change=${() => p.onMode('container')}
+              .checked=${form.mode === 'container'}
+              @change=${() => actions.onMode('container')}
             />
             Inside Container
           </label>
         </div>
         ${
-          p.mode === 'location'
+          form.mode === 'location'
             ? html`<sm-location-picker
                 label="Target Location"
-                .locations=${p.locations}
+                .locations=${catalog.locations}
                 .excludeIds=${src?.locationId ? [src.locationId] : []}
-                .value=${p.targetLocId}
+                .value=${form.targetLocId}
                 @sm-change=${(e: CustomEvent<{ value: string | null }>) =>
-                  p.onLocation(e.detail.value ?? '')}
+                  actions.onLocation(e.detail.value ?? '')}
               ></sm-location-picker>`
             : html`<sm-unit-picker
                 label="Target Container"
-                .units=${p.targetContainers}
-                .models=${p.models}
+                .units=${catalog.targetContainers}
+                .models=${catalog.models}
                 containers-first
-                .value=${p.targetContainerId}
+                .value=${form.targetContainerId}
                 @sm-change=${(e: CustomEvent<{ value: string | null }>) =>
-                  p.onContainer(e.detail.value ?? '')}
+                  actions.onContainer(e.detail.value ?? '')}
               ></sm-unit-picker>`
         }
         ${
-          !p.destValid
+          !form.destValid
             ? html`<div class="inline-error">
-                Select a target ${p.mode === 'location' ? 'location' : 'container'} and valid
+                Select a target ${form.mode === 'location' ? 'location' : 'container'} and valid
                 quantity to transfer.
               </div>`
             : ''
         }
       </form>
       <div slot="footer">
-        <button type="button" class="btn" @click=${p.onClose}>Cancel</button>
+        <button type="button" class="btn" @click=${actions.onClose}>Cancel</button>
         <button
           type="submit"
           form="bulk-tx-form"
           class="btn btn-primary"
-          ?disabled=${!p.destValid || p.busy}
+          ?disabled=${!form.destValid || form.busy}
         >
-          ${p.busy ? 'Transferring…' : 'Transfer'}
+          ${form.busy ? 'Transferring…' : 'Transfer'}
         </button>
       </div>
     </sm-modal>

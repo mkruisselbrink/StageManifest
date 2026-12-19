@@ -362,7 +362,7 @@ export function renderStageNodesAndDropsSvg(p: {
         const col = nodeColors(node.kind);
         const isSel = p.selection?.kind === 'node' && p.selection.id === node.id;
         return svg`
-          <g style="pointer-events:none">
+          <g class="sp-no-pointer">
             ${
               lbl.leaderLine
                 ? svg`<line x1=${lbl.leaderLine.x1} y1=${lbl.leaderLine.y1} x2=${lbl.leaderLine.x2} y2=${lbl.leaderLine.y2} stroke=${col.stroke} stroke-width="0.9" stroke-dasharray="2 2" opacity="0.65" />`

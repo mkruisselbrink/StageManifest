@@ -20,6 +20,7 @@ import type {
 } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
+import { emitSmEvent, type SmEmitFn } from '../../../lib/events.js';
 import { formatPatchInputGroupLabel, groupUnplacedPatchInputs } from './stage-plot-auto.js';
 import type { StagePlotSelection } from './sm-stage-plot-canvas.js';
 import {
@@ -76,18 +77,16 @@ export class SmStagePlotInspector extends LitElement {
   public showUnderlay = true;
   public hiddenBaseItems: readonly HiddenBaseItemSummary[] = [];
 
-  private readonly emit = (name: string, detail?: unknown): void => {
-    this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
-  };
+  private readonly emit: SmEmitFn = (name, ...args) => emitSmEvent(this, name, ...args);
 
   private renderNodeEditor(node: StagePlotNode & { readonly origin: string }) {
     const dis = !this.canEdit;
     const isInherited = node.origin === 'inherited_base';
     return html`
       <div class="inspector-section">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem">
+        <div class="sp-head-row">
           <h3>Stage Node</h3>
-          <div style="display:flex;align-items:center;gap:0.3rem">
+          <div class="sp-head-actions">
             ${isInherited ? html`<span class="badge">Base layer</span>` : ''}
             <button
               type="button"
@@ -229,7 +228,7 @@ export class SmStagePlotInspector extends LitElement {
               @change=${(e: Event) =>
                 this.emit('sm-update-node', {
                   id: node.id,
-                  patch: { owner: (e.target as HTMLSelectElement).value },
+                  patch: { owner: (e.target as HTMLSelectElement).value as StagePlotNode['owner'] },
                 })}
             >
               <option value="ours">Ours</option>
@@ -289,7 +288,7 @@ export class SmStagePlotInspector extends LitElement {
         ${
           this.canEdit
             ? html`
-                <div style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-top:0.2rem">
+                <div class="sp-btn-row">
                   <button
                     type="button"
                     class="btn btn-sm btn-primary"
@@ -363,10 +362,8 @@ export class SmStagePlotInspector extends LitElement {
         totalUnplaced > 0
           ? html`
               <div class="inspector-section">
-                <div
-                  style="display:flex;justify-content:space-between;align-items:center;gap:0.35rem"
-                >
-                  <div style="display:flex;align-items:center;gap:0.35rem">
+                <div class="sp-unplaced-head">
+                  <div class="sp-unplaced-title">
                     <h3>Place from Patch List</h3>
                     <span class="badge tabular">${totalUnplaced}</span>
                   </div>

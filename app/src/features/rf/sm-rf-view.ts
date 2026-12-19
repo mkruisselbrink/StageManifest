@@ -201,15 +201,12 @@ export class SmRfView extends LitElement {
     );
 
     return html`
-      <div
-        style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:1rem"
-      >
-        <h1 style="margin:0;font-size:1.35rem">RF &amp; Wireless Overview</h1>
+      <div class="sm-page-head">
+        <h1 class="sm-page-title">RF &amp; Wireless Overview</h1>
         ${
           eventOptions.size > 0
             ? html`<select
-                class="select"
-                style="width:auto"
+                class="select sm-w-auto"
                 aria-label="Filter RF units by event"
                 .value=${this.eventFilter}
                 @change=${(e: Event) => {
@@ -226,7 +223,7 @@ export class SmRfView extends LitElement {
       </div>
       ${
         this.state?.offlineMode
-          ? html`<p style="margin:-0.5rem 0 0.85rem;font-size:0.84rem;color:var(--sm-text-muted)">
+          ? html`<p class="rf-offline-note">
               Offline — showing cached wireless inventory (live event assignments unavailable
               offline).
             </p>`
@@ -235,17 +232,11 @@ export class SmRfView extends LitElement {
       ${
         !this.loading && visibleOverlaps.length > 0
           ? html`
-              <section
-                class="card"
-                data-testid="rf-overlap-warnings"
-                style="margin-bottom:0.9rem;padding:0.8rem 1rem;border-left:4px solid var(--sm-warning)"
-              >
-                <strong style="display:block;margin-bottom:0.35rem;font-size:0.92rem">
+              <section class="card rf-overlap-card" data-testid="rf-overlap-warnings">
+                <strong class="rf-overlap-title">
                   Frequency Overlap Warnings (${visibleOverlaps.length})
                 </strong>
-                <ul
-                  style="margin:0;padding-left:1.2rem;font-size:0.85rem;display:flex;flex-direction:column;gap:0.25rem"
-                >
+                <ul class="rf-overlap-list">
                   ${visibleOverlaps.map(
                     (ov) => html`
                       <li class="tabular">
@@ -268,7 +259,7 @@ export class SmRfView extends LitElement {
         this.loading
           ? html`<div class="card">Loading RF inventory…</div>`
           : visibleGroups.length === 0
-            ? html`<div class="card" style="color:var(--sm-text-muted)">
+            ? html`<div class="card sm-muted">
                 ${
                   this.eventFilter
                     ? 'No wireless units assigned to this event.'
@@ -276,7 +267,7 @@ export class SmRfView extends LitElement {
                 }
               </div>`
             : html`
-                <div style="display:flex;flex-direction:column;gap:0.9rem">
+                <div class="rf-groups">
                   ${visibleGroups.map((g) => {
                     const unmatchedMic =
                       (g.micRxChannels > 0 && g.micTxCount === 0) ||
@@ -286,10 +277,8 @@ export class SmRfView extends LitElement {
                       (g.iemRxCount > 0 && g.iemTxChannels === 0);
                     return html`
                       <section class="card">
-                        <div
-                          style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.6rem"
-                        >
-                          <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+                        <div class="rf-group-head">
+                          <div class="sm-row sm-row-wrap">
                             <strong>${formatFamilyName(g, this.state?.wirelessFamilies)}</strong>
                             <span class="badge mono">Band ${g.band}</span>
                             ${
@@ -319,7 +308,7 @@ export class SmRfView extends LitElement {
                                 : ''
                             }
                           </div>
-                          <div style="display:flex;gap:0.4rem;flex-wrap:wrap" class="tabular">
+                          <div class="sm-row-sm sm-row-wrap tabular">
                             ${
                               g.micRxChannels > 0 || g.micTxCount > 0
                                 ? html`<span class="badge">Mic RX: ${g.micRxChannels} ch</span>
@@ -416,15 +405,12 @@ export class SmRfView extends LitElement {
                                         ${
                                           u.assignedEvents.length === 0
                                             ? '—'
-                                            : html`<span
-                                                style="display:inline-flex;flex-wrap:wrap;gap:0.35rem;justify-content:flex-end"
-                                              >
+                                            : html`<span class="rf-events-cell">
                                                 ${u.assignedEvents.map(
                                                   (ev) => html`
                                                     <a
                                                       href=${`/events/${encodeURIComponent(ev.id)}`}
-                                                      class="link-btn"
-                                                      style="font-size:0.84rem"
+                                                      class="link-btn sm-text-sm"
                                                       @click=${(e: MouseEvent) =>
                                                         handleSpaLinkClick(
                                                           e,

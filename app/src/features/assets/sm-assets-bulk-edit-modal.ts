@@ -223,9 +223,7 @@ export class SmAssetsBulkEditModal extends LitElement {
           }
           ${
             this.customSpecIncomplete
-              ? html`<div style="font-size:0.78rem;color:var(--sm-danger)">
-                  ${this.customSpecIncomplete}
-                </div>`
+              ? html`<div class="sm-text-xs sm-danger-text">${this.customSpecIncomplete}</div>`
               : ''
           }
 
@@ -241,7 +239,7 @@ export class SmAssetsBulkEditModal extends LitElement {
           </div>
         </form>
 
-        <div slot="footer" style="display:flex;justify-content:flex-end;gap:0.5rem">
+        <div slot="footer" class="modal-footer-end">
           <button
             type="button"
             class="btn"

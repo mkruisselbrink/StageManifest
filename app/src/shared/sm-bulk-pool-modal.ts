@@ -11,43 +11,22 @@
 import type { BulkStock } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import {
   formatLocationPath,
   getDefaultHomeLocationId,
   rememberLastLocationId,
 } from '../lib/location-tree.js';
 import { emitToast } from '../lib/toast.js';
+import { bulkPoolModalStyles } from './sm-bulk-pool-modal.css.js';
 import '@stagemanifest/ui/define/sm-model-picker';
 import '@stagemanifest/ui/define/sm-unit-picker';
 import '@stagemanifest/ui/define/sm-location-picker';
 import '@stagemanifest/ui/define/sm-modal';
 
-const poolModalCss = css`
-  .pool-callout {
-    padding: 0.6rem 0.75rem;
-    border-radius: var(--sm-radius-sm);
-    background: var(--sm-surface-raised);
-    border: 1px solid var(--sm-border);
-    font-size: 0.85rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.45rem;
-  }
-  .mode-row {
-    display: flex;
-    gap: 0.4rem;
-    flex-wrap: wrap;
-  }
-  .preview-line {
-    font-size: 0.84rem;
-    color: var(--sm-text-muted);
-  }
-`;
-
 /** Reusable Add / Adjust Bulk Stock Pool modal (`<sm-bulk-pool-modal>`). */
 export class SmBulkPoolModal extends LitElement {
-  public static override styles = [baseControlStyles, poolModalCss];
+  public static override styles = [baseControlStyles, bulkPoolModalStyles];
 
   public static override properties = {
     store: { attribute: false },
@@ -142,7 +121,6 @@ export class SmBulkPoolModal extends LitElement {
           this.draftHolderMode === 'container' ? this.draftContainerId || null : null,
         quantity: nextQty,
       });
-      await this.store.refresh('bulkStock');
       this.close();
       emitToast(
         this,
@@ -185,11 +163,7 @@ export class SmBulkPoolModal extends LitElement {
         ?open=${this.open}
         @sm-close=${this.close}
       >
-        <form
-          id="bulk-pool-form"
-          style="display:flex;flex-direction:column;gap:0.75rem"
-          @submit=${this.handleSubmit}
-        >
+        <form id="bulk-pool-form" class="sm-stack" @submit=${this.handleSubmit}>
           ${
             !this.lockedModelId
               ? html`
@@ -205,8 +179,8 @@ export class SmBulkPoolModal extends LitElement {
                 `
               : ''
           }
-          <div style="display:flex;gap:1rem;font-size:0.88rem">
-            <label style="display:inline-flex;align-items:center;gap:0.35rem;cursor:pointer">
+          <div class="holder-radios">
+            <label class="sm-check-label">
               <input
                 type="radio"
                 name="pool-holder-mode"
@@ -215,7 +189,7 @@ export class SmBulkPoolModal extends LitElement {
               />
               Storage Location
             </label>
-            <label style="display:inline-flex;align-items:center;gap:0.35rem;cursor:pointer">
+            <label class="sm-check-label">
               <input
                 type="radio"
                 name="pool-holder-mode"

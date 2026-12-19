@@ -45,4 +45,13 @@ export const assetsStyles = css`
     align-items: center;
     gap: 0.6rem;
   }
+  .select-col {
+    width: 32px;
+  }
+  .loc-cell {
+    font-size: 0.86rem;
+  }
+  .loc-link {
+    font-size: inherit;
+  }
 `;

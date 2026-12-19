@@ -15,7 +15,18 @@ import {
   type EventPatchDeviceRole,
   type ItemModel,
 } from '@stagemanifest/core';
-import type { AppStateStore } from '@stagemanifest/state';
+import type {
+  AppStateStore,
+  CloneEventActInput,
+  CreateEventActInput,
+  CreateInputPatchInput,
+  CreateOutputPatchInput,
+  CreatePatchDeviceInput,
+  UpdateEventActInput,
+  UpdateInputPatchInput,
+  UpdateOutputPatchInput,
+  UpdatePatchDeviceInput,
+} from '@stagemanifest/state';
 
 /** Filters active catalog models and sorts mixers, stageboxes, and multi-channel snakes/boxes first. */
 export function sortPatchDeviceModels(
@@ -41,12 +52,62 @@ export function sortPatchDeviceModels(
     );
 }
 
-/** Builds an act-level `replace` or `unused` override DTO from a `festival_base` row. */
-export function buildBaseOverrideBody(
-  base: EventInputPatch | EventOutputPatch,
+/** Builds an act-level `replace` or `unused` override DTO from a `festival_base` input row. */
+export function buildInputBaseOverrideBody(
+  base: EventInputPatch,
   action: 'replace' | 'unused',
-): Record<string, unknown> {
-  return { ...base, basePatchId: base.id, overrideAction: action };
+): CreateInputPatchInput {
+  return {
+    channelNumber: base.channelNumber,
+    sourceName: base.sourceName,
+    gearModelId: base.gearModelId,
+    gearOwner: base.gearOwner,
+    phantom48v: base.phantom48v,
+    standType: base.standType,
+    standNote: base.standNote,
+    sharedStandWithPatchId: base.sharedStandWithPatchId,
+    standOwner: base.standOwner,
+    entryDeviceId: base.entryDeviceId,
+    entryChannel: base.entryChannel,
+    routingHops: base.routingHops,
+    mixerDeviceId: base.mixerDeviceId,
+    mixerChannel: base.mixerChannel,
+    signalType: base.signalType,
+    cableModelId: base.cableModelId,
+    cableLengthFt: base.cableLengthFt,
+    changeoverMode: base.changeoverMode,
+    notes: base.notes,
+    sortOrder: base.sortOrder,
+    basePatchId: base.id,
+    overrideAction: action,
+  };
+}
+
+/** Builds an act-level `replace` or `unused` override DTO from a `festival_base` output row. */
+export function buildOutputBaseOverrideBody(
+  base: EventOutputPatch,
+  action: 'replace' | 'unused',
+): CreateOutputPatchInput {
+  return {
+    outputNumber: base.outputNumber,
+    busName: base.busName,
+    mixerDeviceId: base.mixerDeviceId,
+    mixerOutputLabel: base.mixerOutputLabel,
+    routingHops: base.routingHops,
+    returnDeviceId: base.returnDeviceId,
+    returnChannel: base.returnChannel,
+    destinationLabel: base.destinationLabel,
+    destinationModelId: base.destinationModelId,
+    destinationOwner: base.destinationOwner,
+    signalType: base.signalType,
+    cableModelId: base.cableModelId,
+    cableLengthFt: base.cableLengthFt,
+    changeoverMode: base.changeoverMode,
+    notes: base.notes,
+    sortOrder: base.sortOrder,
+    basePatchId: base.id,
+    overrideAction: action,
+  };
 }
 
 /** Creates a quick-imported patch device from an Event Pack List model, wiring CAT boxes into free CAT tails or primary mixer. */
@@ -108,8 +169,8 @@ export function buildPairedCatDevicePayloads(p: {
   readonly trunkLengthFt: string;
   readonly notes: string;
 }): {
-  readonly body: Record<string, unknown>;
-  readonly companionTailsBody: Record<string, unknown>;
+  readonly body: CreatePatchDeviceInput;
+  readonly companionTailsBody: CreatePatchDeviceInput;
 } {
   const boxCaps = getDeviceChannelCapabilities(
     { role: 'subsnake' } as EventPatchDevice,
@@ -147,11 +208,11 @@ export async function savePatchDevice(
   store: AppStateStore,
   eventId: string,
   deviceId: string | null,
-  body: Record<string, unknown>,
-  companionTailsBody?: Record<string, unknown>,
+  body: CreatePatchDeviceInput,
+  companionTailsBody?: CreatePatchDeviceInput,
 ): Promise<string> {
   if (deviceId) {
-    await store.patch.updatePatchDevice(eventId, deviceId, body);
+    await store.patch.updatePatchDevice(eventId, deviceId, body as UpdatePatchDeviceInput);
     return 'Updated patch device';
   }
   if (companionTailsBody) {
@@ -172,14 +233,14 @@ export async function saveEventAct(
   eventId: string,
   editingActId: string | null,
   cloningActId: string | null,
-  body: Record<string, unknown>,
+  body: CreateEventActInput,
 ): Promise<{ readonly selectedActId?: string; readonly toast: string }> {
   if (editingActId) {
-    await store.patch.updateEventAct(eventId, editingActId, body);
+    await store.patch.updateEventAct(eventId, editingActId, body as UpdateEventActInput);
     return { toast: 'Updated act' };
   }
   if (cloningActId) {
-    const res = await store.patch.cloneEventAct(eventId, cloningActId, body);
+    const res = await store.patch.cloneEventAct(eventId, cloningActId, body as CloneEventActInput);
     return { selectedActId: res.act.id, toast: `Cloned act "${res.act.name}"` };
   }
   const res = await store.patch.createEventAct(eventId, body);
@@ -254,11 +315,11 @@ export async function savePatchRowDetails(
   actId: string,
   kind: 'input' | 'output',
   patchId: string,
-  body: Record<string, unknown>,
+  body: UpdateInputPatchInput | UpdateOutputPatchInput,
 ): Promise<void> {
   if (kind === 'input') {
-    await store.patch.updateInputPatch(eventId, actId, patchId, body);
+    await store.patch.updateInputPatch(eventId, actId, patchId, body as UpdateInputPatchInput);
   } else {
-    await store.patch.updateOutputPatch(eventId, actId, patchId, body);
+    await store.patch.updateOutputPatch(eventId, actId, patchId, body as UpdateOutputPatchInput);
   }
 }

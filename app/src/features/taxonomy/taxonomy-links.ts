@@ -35,13 +35,10 @@ export function renderTaxonomyFilterBar(p: {
   readonly onSearch: (v: string) => void;
 }): TemplateResult {
   return html`
-    <div
-      style="display:flex;justify-content:space-between;align-items:center;gap:0.65rem;flex-wrap:wrap;margin-bottom:0.65rem"
-    >
+    <div class="tax-filter-bar">
       <input
         type="search"
-        class="input"
-        style="max-width:260px"
+        class="input tax-filter-search"
         aria-label="Filter taxonomy entries"
         placeholder="Filter by name…"
         .value=${p.searchQuery}
@@ -49,7 +46,7 @@ export function renderTaxonomyFilterBar(p: {
       />
       ${
         p.isCategories
-          ? html`<span style="font-size:0.82rem;color:var(--sm-text-muted)">
+          ? html`<span class="sm-muted-sm">
               Tip: click <strong>Edit</strong> on a category to configure default I/O ports
               inherited by new models.
             </span>`

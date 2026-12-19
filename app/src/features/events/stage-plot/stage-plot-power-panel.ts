@@ -40,11 +40,9 @@ export function renderStagePlotPowerPanel(props: {
 
   return html`
     <section class="power-panel" aria-label="Power Circuit Schedule and Verification">
-      <div
-        style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap"
-      >
-        <h3 style="margin:0;font-size:0.95rem">AC Power Schedule &amp; Cable Verification</h3>
-        <div style="display:flex;gap:0.4rem;flex-wrap:wrap">
+      <div class="sp-power-head">
+        <h3 class="sp-power-title">AC Power Schedule &amp; Cable Verification</h3>
+        <div class="sp-power-badges">
           <span class="badge tabular"
             >${actCircuits.length} circuit${actCircuits.length === 1 ? '' : 's'}</span
           >
@@ -80,12 +78,12 @@ export function renderStagePlotPowerPanel(props: {
 
       ${
         actCircuits.length === 0
-          ? html`<p style="margin:0.45rem 0 0;font-size:0.84rem;color:var(--sm-text-muted)">
+          ? html`<p class="sp-power-empty">
               No venue power drops placed yet. Add a Venue Power Drop from the right-hand panel to
               track circuit load (80% amber / 100% red breaker alerts) and AC cord verification.
             </p>`
           : html`
-              <div style="overflow-x:auto">
+              <div class="sp-power-table-wrap">
                 <table class="power-table">
                   <thead>
                     <tr>
@@ -102,7 +100,7 @@ export function renderStagePlotPowerPanel(props: {
                       const pct = Math.min(100, Math.max(0, c.loadPercent));
                       return html`
                         <tr
-                          style=${props.onSelectDrop ? 'cursor:pointer' : ''}
+                          class=${props.onSelectDrop ? 'sp-cursor-pointer' : ''}
                           title=${props.onSelectDrop ? 'Click to highlight this venue power drop on the stage plot' : ''}
                           @click=${() => props.onSelectDrop?.(c.powerDropId)}
                         >
@@ -111,9 +109,7 @@ export function renderStagePlotPowerPanel(props: {
                               <strong>${c.label}</strong>
                               ${
                                 c.circuitLabel
-                                  ? html`<div style="font-size:0.76rem;color:var(--sm-text-muted)">
-                                      ${c.circuitLabel}
-                                    </div>`
+                                  ? html`<div class="sp-power-sub">${c.circuitLabel}</div>`
                                   : ''
                               }
                             </div>
@@ -124,7 +120,7 @@ export function renderStagePlotPowerPanel(props: {
                           <td data-label="Outlets" class="tabular">
                             <span>
                               ${c.directUsedOutlets} / ${c.outletCount}
-                              <span style="font-size:0.75rem;color:var(--sm-text-muted)">
+                              <span class="sp-power-conn">
                                 (${connLabelById.get(c.connectorType) ?? c.connectorType})
                               </span>
                             </span>
@@ -140,10 +136,7 @@ export function renderStagePlotPowerPanel(props: {
                           <td data-label="Continuous Draw" class="tabular">
                             ${c.totalAmps.toFixed(1)}A · ${Math.round(c.totalWatts)}W
                           </td>
-                          <td
-                            data-label="Downstream Gear"
-                            style="font-size:0.8rem;color:var(--sm-text-muted)"
-                          >
+                          <td data-label="Downstream Gear" class="sp-power-gear">
                             ${c.downstreamLabels.length > 0 ? c.downstreamLabels.join(', ') : '—'}
                           </td>
                         </tr>

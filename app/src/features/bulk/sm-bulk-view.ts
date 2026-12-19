@@ -10,43 +10,20 @@
 import type { BulkStock } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { css, html, LitElement } from 'lit';
+import { html, LitElement } from 'lit';
 import { formatLocationPath } from '../../lib/location-tree.js';
 import { SortController } from '../../lib/sort-controller.js';
 import { navigateTo } from '../../routing/router.js';
 import '../../shared/sm-bulk-pool-modal.js';
 import { renderBulkTransferModal } from './bulk-transfer-modal.js';
 import { filterAndSortBulkPools, renderBulkFilterBar } from './bulk-filter-bar.js';
+import { bulkViewStyles } from './sm-bulk-view.css.js';
 import { emitToast } from '../../lib/toast.js';
 import '@stagemanifest/ui/define/sm-thumbnail';
 
-const bulkCss = css`
-  .qty-cell {
-    text-align: right;
-  }
-  .qty-inline {
-    width: 68px;
-    text-align: center;
-    padding: 0.2rem 0.35rem;
-    min-height: 30px;
-    height: 30px;
-    appearance: textfield;
-    -moz-appearance: textfield;
-  }
-  .qty-inline::-webkit-outer-spin-button,
-  .qty-inline::-webkit-inner-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
-  }
-  .inline-error {
-    color: var(--sm-danger);
-    font-size: 0.82rem;
-  }
-`;
-
 /** Bulk and consumable stock pool management view (`<sm-bulk-view>`). */
 export class SmBulkView extends LitElement {
-  public static override styles = [baseControlStyles, bulkCss];
+  public static override styles = [baseControlStyles, bulkViewStyles];
 
   public static override properties = {
     store: { attribute: false },
@@ -111,7 +88,6 @@ export class SmBulkView extends LitElement {
         containerUnitId: pool.containerUnitId,
         quantity: clean,
       });
-      await this.store.refresh('bulkStock');
     } catch (err) {
       if (inputEl) inputEl.value = String(pool.quantity);
       emitToast(this, err instanceof Error ? err.message : 'Update failed', 'error');
@@ -121,7 +97,6 @@ export class SmBulkView extends LitElement {
   private async handleDeletePool(pool: BulkStock): Promise<void> {
     try {
       await this.store.units.deleteBulkStock(pool.id);
-      await this.store.refresh('bulkStock');
       emitToast(this, 'Removed empty bulk stock pool', 'info');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Remove failed', 'error');
@@ -153,7 +128,6 @@ export class SmBulkView extends LitElement {
         quantity: this.transferQty,
       });
       this.transferSource = null;
-      await this.store.refresh('bulkStock');
       emitToast(this, 'Transferred stock', 'success');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Transfer failed', 'error');
@@ -214,12 +188,10 @@ export class SmBulkView extends LitElement {
           );
 
     return html`
-      <div
-        style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:0.5rem"
-      >
+      <div class="sm-page-head">
         <div>
-          <h1 style="margin:0;font-size:1.35rem">Bulk &amp; Consumable Stock</h1>
-          <span style="color:var(--sm-text-muted);font-size:0.86rem" class="tabular">
+          <h1 class="sm-page-title">Bulk &amp; Consumable Stock</h1>
+          <span class="sm-muted-sm tabular">
             ${sortedPools.length} of ${s.bulkStock.length} stock pools ·
             ${sortedPools.reduce((a, b) => a + b.quantity, 0)} items shown
           </span>
@@ -285,7 +257,7 @@ export class SmBulkView extends LitElement {
               return html`
                 <tr>
                   <td>
-                    <div style="display:flex;align-items:center;gap:0.6rem">
+                    <div class="pool-thumb-row">
                       <sm-thumbnail
                         attachment-id=${m?.imageAttachmentId ?? ''}
                         label=${m?.name ?? pool.modelId}
@@ -301,10 +273,7 @@ export class SmBulkView extends LitElement {
                         </button>
                         ${
                           totals && totals.pools > 1
-                            ? html`<div
-                                class="tabular"
-                                style="font-size:0.78rem;color:var(--sm-text-muted)"
-                              >
+                            ? html`<div class="tabular sm-muted-xs">
                                 Model total: ${totals.qty} across ${totals.pools} pools
                               </div>`
                             : ''
@@ -344,7 +313,7 @@ export class SmBulkView extends LitElement {
                   ${
                     this.isAdmin
                       ? html`<td>
-                          <div style="display:flex;gap:0.35rem;flex-wrap:wrap">
+                          <div class="sm-row-sm sm-row-wrap">
                             <button
                               type="button"
                               class="btn btn-sm"
@@ -397,18 +366,14 @@ export class SmBulkView extends LitElement {
             ${
               sortedPools.length === 0
                 ? html`<tr>
-                    <td
-                      colspan=${this.isAdmin ? 5 : 4}
-                      style="text-align:center;color:var(--sm-text-muted)"
-                    >
+                    <td colspan=${this.isAdmin ? 5 : 4} class="sm-text-center sm-muted">
                       ${
                         s.bulkStock.length === 0
                           ? 'No bulk or consumable stock pools yet.'
                           : html`No stock pools match the current filters.
                               <button
                                 type="button"
-                                class="btn btn-sm"
-                                style="margin-left:0.5rem"
+                                class="btn btn-sm reset-filter-btn"
                                 @click=${() => {
                                   this.searchQuery = '';
                                   this.typeFilter = '';
@@ -436,23 +401,29 @@ export class SmBulkView extends LitElement {
 
       ${renderBulkTransferModal({
         source: this.transferSource,
-        modelById,
-        unitById,
-        locations: s.locations,
-        models: s.allModels,
-        targetContainers,
-        mode: this.transferMode,
-        targetLocId: this.transferLocId,
-        targetContainerId: this.transferContainerId,
-        qty: this.transferQty,
-        destValid: transferDestValid,
-        busy: this.transferring,
-        onClose: () => (this.transferSource = null),
-        onSubmit: (e) => void this.handleTransfer(e),
-        onQty: (q) => (this.transferQty = q),
-        onMode: (m) => (this.transferMode = m),
-        onLocation: (id) => (this.transferLocId = id),
-        onContainer: (id) => (this.transferContainerId = id),
+        catalog: {
+          modelById,
+          unitById,
+          locations: s.locations,
+          models: s.allModels,
+          targetContainers,
+        },
+        form: {
+          mode: this.transferMode,
+          targetLocId: this.transferLocId,
+          targetContainerId: this.transferContainerId,
+          qty: this.transferQty,
+          destValid: transferDestValid,
+          busy: this.transferring,
+        },
+        actions: {
+          onClose: () => (this.transferSource = null),
+          onSubmit: (e) => void this.handleTransfer(e),
+          onQty: (q) => (this.transferQty = q),
+          onMode: (m) => (this.transferMode = m),
+          onLocation: (id) => (this.transferLocId = id),
+          onContainer: (id) => (this.transferContainerId = id),
+        },
       })}
     `;
   }

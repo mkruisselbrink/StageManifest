@@ -31,6 +31,7 @@ import type {
 } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
+import { emitSmEvent } from '../../../lib/events.js';
 import { emitToast } from '../../../lib/toast.js';
 import './sm-stage-plot-canvas.js';
 import type { StagePlotRouteMode, StagePlotSelection } from './sm-stage-plot-canvas.js';
@@ -93,7 +94,18 @@ export interface StagePlotWorkspaceViewOptions {
   readonly hiddenBaseItems: readonly HiddenBaseItemSummary[];
 }
 
-/** Stage Plot 2-column canvas + inspector workspace (`<sm-stage-plot-workspace>`). */
+/**
+ * Stage Plot 2-column canvas + inspector workspace (`<sm-stage-plot-workspace>`).
+ *
+ * @fires sm-update-draft
+ * @fires sm-select
+ * @fires sm-route-mode-change
+ * @fires sm-zoom-change
+ * @fires sm-snap-change
+ * @fires sm-underlay-visibility-change
+ * @fires sm-calibrating-change
+ * @fires sm-calibrate-points
+ */
 export class SmStagePlotWorkspace extends LitElement {
   public static override styles = [baseControlStyles, stagePlotStyles];
 
@@ -119,15 +131,11 @@ export class SmStagePlotWorkspace extends LitElement {
   public patchContext!: StagePlotWorkspacePatchContext;
   public viewOptions!: StagePlotWorkspaceViewOptions;
 
-  private emit(name: string, detail?: unknown): void {
-    this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
-  }
-
   private emitUpdateDraft(
     mutator: (p: EventStagePlot) => EventStagePlot,
     coalesceKey?: string,
   ): void {
-    this.emit('sm-update-draft', { mutator, coalesceKey });
+    emitSmEvent(this, 'sm-update-draft', { mutator, coalesceKey });
   }
 
   private handleCompleteRoute(d: {
@@ -145,10 +153,10 @@ export class SmStagePlotWorkspace extends LitElement {
       { kind: d.targetKind, id: d.targetId },
       d.waypoints,
     );
-    this.emit('sm-route-mode-change', null);
+    emitSmEvent(this, 'sm-route-mode-change', null);
     if (!res) return;
     this.emitUpdateDraft(() => res.plot);
-    this.emit('sm-select', { kind: 'run', id: res.id });
+    emitSmEvent(this, 'sm-select', { kind: 'run', id: res.id });
   }
 
   private handlePlaceAllPatch(): void {
@@ -226,11 +234,11 @@ export class SmStagePlotWorkspace extends LitElement {
           ?calibrating=${v.calibrating}
           @sm-zoom-change=${(e: CustomEvent<number>) => {
             e.stopPropagation();
-            this.emit('sm-zoom-change', e.detail);
+            emitSmEvent(this, 'sm-zoom-change', e.detail);
           }}
           @sm-select=${(e: CustomEvent<StagePlotSelection>) => {
             e.stopPropagation();
-            this.emit('sm-select', e.detail);
+            emitSmEvent(this, 'sm-select', e.detail);
           }}
           @sm-move-item=${(
             e: CustomEvent<{ kind: 'node' | 'power_drop'; id: string; xFt: number; yFt: number }>,
@@ -278,12 +286,12 @@ export class SmStagePlotWorkspace extends LitElement {
               waypoints: StagePointFt[];
             }>,
           ) => this.handleCompleteRoute(e.detail)}
-          @sm-cancel-route=${() => this.emit('sm-route-mode-change', null)}
-          @sm-cancel-calibrate=${() => this.emit('sm-calibrating-change', false)}
+          @sm-cancel-route=${() => emitSmEvent(this, 'sm-route-mode-change', null)}
+          @sm-cancel-calibrate=${() => emitSmEvent(this, 'sm-calibrating-change', false)}
           @sm-start-tap-route=${(
             e: CustomEvent<{ runId: string; tapIndex: number; label: string }>,
           ) =>
-            this.emit('sm-route-mode-change', {
+            emitSmEvent(this, 'sm-route-mode-change', {
               kind: 'power',
               from: { kind: 'run_tap', runId: e.detail.runId, tapIndex: e.detail.tapIndex },
               label: e.detail.label,
@@ -295,7 +303,7 @@ export class SmStagePlotWorkspace extends LitElement {
             }>,
           ) => {
             e.stopPropagation();
-            this.emit('sm-calibrate-points', e.detail);
+            emitSmEvent(this, 'sm-calibrate-points', e.detail);
           }}
         ></sm-stage-plot-canvas>
 
@@ -315,19 +323,19 @@ export class SmStagePlotWorkspace extends LitElement {
           .hiddenBaseItems=${v.hiddenBaseItems}
           @sm-select=${(e: CustomEvent<StagePlotSelection>) => {
             e.stopPropagation();
-            this.emit('sm-select', e.detail);
+            emitSmEvent(this, 'sm-select', e.detail);
           }}
           @sm-add-node=${(e: CustomEvent<{ kind: StagePlotNodeKind; label: string }>) => {
             if (!this.draftPlot) return;
             const res = addGenericStageNode(this.draftPlot, e.detail.kind, e.detail.label);
             this.emitUpdateDraft(() => res.plot);
-            this.emit('sm-select', { kind: 'node', id: res.id });
+            emitSmEvent(this, 'sm-select', { kind: 'node', id: res.id });
           }}
           @sm-add-drop=${() => {
             if (!this.draftPlot) return;
             const res = addVenuePowerDrop(this.draftPlot);
             this.emitUpdateDraft(() => res.plot);
-            this.emit('sm-select', { kind: 'power_drop', id: res.id });
+            emitSmEvent(this, 'sm-select', { kind: 'power_drop', id: res.id });
           }}
           @sm-place-patch-device=${(e: CustomEvent<EventPatchDevice>) => {
             if (!this.draftPlot) return;
@@ -358,7 +366,7 @@ export class SmStagePlotWorkspace extends LitElement {
               from: StageCableRunStartEndpoint;
               label: string;
             }>,
-          ) => this.emit('sm-route-mode-change', e.detail)}
+          ) => emitSmEvent(this, 'sm-route-mode-change', e.detail)}
           @sm-update-node=${(e: CustomEvent<{ id: string; patch: Partial<StagePlotNode> }>) => {
             const d = e.detail;
             this.emitUpdateDraft(
@@ -385,14 +393,14 @@ export class SmStagePlotWorkspace extends LitElement {
             const res = splitBundledCableRun(this.draftPlot, this.eff, e.detail.id, ctx.effInputs);
             if (!res) return;
             this.emitUpdateDraft(() => res.plot);
-            this.emit('sm-select', { kind: 'run', id: res.firstId });
+            emitSmEvent(this, 'sm-select', { kind: 'run', id: res.firstId });
             emitToast(this, 'Split bundled cable run into individual runs', 'info');
           }}
           @sm-patch-plot=${(e: CustomEvent<Partial<EventStagePlot>>) =>
             this.emitUpdateDraft((p) => ({ ...p, ...e.detail }))}
-          @sm-toggle-snap=${(e: CustomEvent<boolean>) => this.emit('sm-snap-change', e.detail)}
+          @sm-toggle-snap=${(e: CustomEvent<boolean>) => emitSmEvent(this, 'sm-snap-change', e.detail)}
           @sm-toggle-underlay=${(e: CustomEvent<boolean>) =>
-            this.emit('sm-underlay-visibility-change', e.detail)}
+            emitSmEvent(this, 'sm-underlay-visibility-change', e.detail)}
           @sm-remove-underlay=${() =>
             this.emitUpdateDraft((p) => ({
               ...p,
@@ -407,7 +415,7 @@ export class SmStagePlotWorkspace extends LitElement {
             e: CustomEvent<{ kind: 'node' | 'power_drop' | 'run'; id: string }>,
           ) => {
             this.emitUpdateDraft((p) => deletePlotItem(p, e.detail.kind, e.detail.id, this.eff));
-            this.emit('sm-select', null);
+            emitSmEvent(this, 'sm-select', null);
           }}
         ></sm-stage-plot-inspector>
       </div>
