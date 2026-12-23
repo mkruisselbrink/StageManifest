@@ -16,7 +16,13 @@ import {
 } from '@stagemanifest/core';
 import { desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { eventActs, events, shareLinkAccessLogs, shareLinks } from '../db/schema.js';
+import {
+  eventActs,
+  eventEmbeddedDocuments,
+  events,
+  shareLinkAccessLogs,
+  shareLinks,
+} from '../db/schema.js';
 import { requireAuth, requireAuthMiddleware } from '../http/auth-context.js';
 import { HttpError } from '../http/errors.js';
 import type { AppHono } from '../http/app-env.js';
@@ -134,8 +140,21 @@ export function registerShareLinkRoutes(app: AppHono): void {
           .from(eventActs)
           .where(eq(eventActs.id, actId))
           .get();
-        if (!act || act.eventId !== eventId) {
-          throw new HttpError(404, 'not_found', 'Act not found on this event.');
+        const hasLegacyAct = Boolean(act && act.eventId === eventId);
+        if (!hasLegacyAct) {
+          const docs = db.orm
+            .select({ derivedExports: eventEmbeddedDocuments.derivedExports })
+            .from(eventEmbeddedDocuments)
+            .where(eq(eventEmbeddedDocuments.eventId, eventId))
+            .all();
+          const hasEmbeddedAct = docs.some(
+            (d) =>
+              (d.derivedExports?.patchSheet?.acts.some((a) => a.actId === actId) ?? false) ||
+              (d.derivedExports?.plotSvgs?.some((p) => p.actId === actId) ?? false),
+          );
+          if (!hasEmbeddedAct) {
+            throw new HttpError(404, 'not_found', 'Act not found on this event.');
+          }
         }
       }
     } else {

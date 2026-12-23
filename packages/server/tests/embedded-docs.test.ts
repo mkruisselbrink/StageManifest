@@ -1,0 +1,575 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * Integration tests for Slice 4 embedded documents backend:
+ * - `STAGEPLOT_APP_URL` parsing & dynamic `SPA_CSP` `frame-src`
+ * - `/api/events/:id/documents*` CRUD, validation, SVG XSS rejection, 409 optimistic concurrency
+ * - Summary-only `PATCH .../summary` preserving `documentJson` and `revision`
+ * - Strict `removedAssetIds` ownership check & unreferenced blob cleanup
+ * - `stage_underlay` magic-byte verification & `embed-context` asset/cost filtering
+ * - Readiness aggregation, `share_links` embedded `actId` validation, offline bundle, and event duplication
+ */
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type {
+  EmbeddedDerivedExports,
+  EmbeddedDocumentRecord,
+  EventDemandSummary,
+  EventEmbedContextResponse,
+  EventReadinessReport,
+} from '@stagemanifest/core';
+import { describe, expect, it } from 'vitest';
+import { loadServerConfig } from '../src/config.js';
+import { buildSpaCsp, createAppServer } from '../src/server.js';
+import { dispatch, useTestServer } from './test-fixtures.js';
+
+const setupServer = useTestServer('sm-emb-docs-');
+
+// Minimal valid 1x1 PNG bytes
+const VALID_PNG = Buffer.from(
+  '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082',
+  'hex',
+);
+
+function makeSummary(partial: Partial<EventDemandSummary> = {}): EventDemandSummary {
+  return {
+    schemaVersion: 1,
+    appKind: 'stageplot',
+    generatorVersion: 1,
+    title: 'Main Stage',
+    linkedModelDemands: [],
+    cableRunDemands: [],
+    capabilityDemands: [],
+    preflight: { errorCount: 0, warningCount: 0, highlights: [] },
+    unlinkedAdvisories: [],
+    ...partial,
+  };
+}
+
+function makeDerivedExports(actId = 'act-1', actName = 'Headliner'): EmbeddedDerivedExports {
+  return {
+    schemaVersion: 1,
+    patchSheet: {
+      acts: [
+        {
+          actId,
+          actName,
+          actKind: 'act',
+          inputs: [
+            {
+              ch: 1,
+              source: 'Lead Vox',
+              micType: 'SM58',
+              stand: 'Tall Boom',
+              phantom48v: false,
+              nodeHop: 'SB1-1',
+              owner: 'ours',
+            },
+          ],
+          outputs: [],
+          nodes: [],
+          powerCircuits: [],
+        },
+      ],
+    },
+    plotSvgs: [
+      {
+        actId,
+        actName,
+        colorMode: 'print_bw',
+        svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="10" height="10" fill="#000000"/></svg>',
+      },
+    ],
+  };
+}
+
+describe('Embedded Documents Backend & Readiness (Slice 4)', () => {
+  it('validates STAGEPLOT_APP_URL cleanly and injects frame-src into SPA CSP only when configured', async () => {
+    const emptyCfg = loadServerConfig({ DATA_DIR: os.tmpdir(), PORT: '0' });
+    expect(emptyCfg.stageplotAppUrl).toBe('');
+    expect(emptyCfg.stageplotAppOrigin).toBe('');
+    expect(buildSpaCsp('')).not.toContain('frame-src');
+
+    expect(() =>
+      loadServerConfig({ DATA_DIR: os.tmpdir(), PORT: '0', STAGEPLOT_APP_URL: 'not-a-url' }),
+    ).toThrow(/Invalid STAGEPLOT_APP_URL/);
+    expect(() =>
+      loadServerConfig({
+        DATA_DIR: os.tmpdir(),
+        PORT: '0',
+        STAGEPLOT_APP_URL: 'javascript:alert(1)',
+      }),
+    ).toThrow(/Invalid STAGEPLOT_APP_URL protocol/);
+
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-csp-test-'));
+    try {
+      const staticDir = path.join(tmpRoot, 'dist');
+      fs.mkdirSync(staticDir, { recursive: true });
+      fs.writeFileSync(path.join(staticDir, 'index.html'), '<!doctype html><html></html>');
+
+      const handle = createAppServer(
+        loadServerConfig({
+          DATA_DIR: tmpRoot,
+          PORT: '0',
+          STATIC_DIR: staticDir,
+          STAGEPLOT_APP_URL: 'https://stageplot.example.com/app/',
+          SCRYPT_COST_N: '16384',
+        }),
+        { quiet: true },
+      );
+      try {
+        const res = await dispatch(handle, 'GET', '/');
+        expect(res.status).toBe(200);
+        expect(res.headers['content-security-policy']).toContain(
+          "frame-src 'self' https://stageplot.example.com",
+        );
+      } finally {
+        await handle.close();
+      }
+    } finally {
+      fs.rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('enforces CRUD, RBAC, payload validation, 409 concurrency, and summary-only PATCH', async () => {
+    const { handle, adminHeaders, crewHeaders } = await setupServer();
+
+    const evId = (
+      await dispatch(handle, 'POST', '/api/events', {
+        headers: adminHeaders,
+        json: {
+          name: 'Rock Night',
+          startAt: '2026-08-01T18:00:00.000Z',
+          endAt: '2026-08-01T23:00:00.000Z',
+        },
+      })
+    ).json<{ event: { id: string } }>().event.id;
+
+    // Crew cannot create embedded docs
+    const crewCreate = await dispatch(handle, 'POST', `/api/events/${evId}/documents`, {
+      headers: crewHeaders,
+      json: { appKind: 'stageplot', label: 'Main Stage' },
+    });
+    expect(crewCreate.status).toBe(403);
+
+    // Invalid SVG in derivedExports (<script>) is rejected
+    const badSvgCreate = await dispatch(handle, 'POST', `/api/events/${evId}/documents`, {
+      headers: adminHeaders,
+      json: {
+        appKind: 'stageplot',
+        label: 'Main Stage',
+        documentJson: '{"version":1}',
+        summary: makeSummary(),
+        derivedExports: {
+          schemaVersion: 1,
+          plotSvgs: [
+            {
+              actId: 'act-1',
+              actName: 'Band',
+              colorMode: 'print_bw',
+              svg: '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+            },
+          ],
+        },
+      },
+    });
+    expect(badSvgCreate.status).toBe(400);
+
+    // Create valid document
+    const createdRes = await dispatch(handle, 'POST', `/api/events/${evId}/documents`, {
+      headers: adminHeaders,
+      json: {
+        appKind: 'stageplot',
+        label: 'Main Stage',
+        documentJson: '{"stage":{"widthFt":32}}',
+        summary: makeSummary(),
+        derivedExports: makeDerivedExports('act-headliner', 'Headliner'),
+      },
+    });
+    expect(createdRes.status).toBe(201);
+    const created = createdRes.json<{ document: EmbeddedDocumentRecord }>().document;
+    expect(created.revision).toBe(1);
+    expect(created.documentSha256).toHaveLength(64);
+
+    // Crew can list & read documents
+    const listRes = await dispatch(handle, 'GET', `/api/events/${evId}/documents`, {
+      headers: crewHeaders,
+    });
+    expect(listRes.status).toBe(200);
+    const listed = listRes.json<{ documents: Array<Record<string, unknown>> }>().documents;
+    expect(listed).toHaveLength(1);
+    expect(listed[0]?.documentJson).toBeUndefined();
+
+    const getRes = await dispatch(handle, 'GET', `/api/events/${evId}/documents/${created.id}`, {
+      headers: crewHeaders,
+    });
+    expect(getRes.status).toBe(200);
+    expect(getRes.json<{ document: EmbeddedDocumentRecord }>().document.documentJson).toBe(
+      '{"stage":{"widthFt":32}}',
+    );
+
+    // PUT save succeeds at baseRevision = 1 -> increments revision to 2
+    const saveRes = await dispatch(handle, 'PUT', `/api/events/${evId}/documents/${created.id}`, {
+      headers: adminHeaders,
+      json: {
+        baseRevision: 1,
+        documentJson: '{"stage":{"widthFt":40}}',
+        summary: makeSummary({ title: 'Main Stage v2' }),
+        derivedExports: makeDerivedExports('act-headliner', 'Headliner'),
+      },
+    });
+    expect(saveRes.status).toBe(200);
+    const savedBody = saveRes.json<{
+      document: EmbeddedDocumentRecord;
+      readiness: { isReady: boolean; shortfallCount: number };
+    }>();
+    expect(savedBody.document.revision).toBe(2);
+    expect(savedBody.readiness).toEqual({ isReady: true, shortfallCount: 0 });
+
+    // Stale PUT with baseRevision = 1 -> 409 Conflict
+    const staleRes = await dispatch(handle, 'PUT', `/api/events/${evId}/documents/${created.id}`, {
+      headers: adminHeaders,
+      json: {
+        baseRevision: 1,
+        documentJson: '{"stage":{"widthFt":99}}',
+        summary: makeSummary(),
+      },
+    });
+    expect(staleRes.status).toBe(409);
+    expect(staleRes.json<{ error: { code: string } }>().error.code).toBe('revision_conflict');
+
+    // Summary-only PATCH preserves documentJson & revision
+    const patchRes = await dispatch(
+      handle,
+      'PATCH',
+      `/api/events/${evId}/documents/${created.id}/summary`,
+      {
+        headers: adminHeaders,
+        json: {
+          baseRevision: 2,
+          summary: makeSummary({ generatorVersion: 2, title: 'Refreshed Summary' }),
+        },
+      },
+    );
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.json<{ revision: number }>().revision).toBe(2);
+
+    const afterPatch = (
+      await dispatch(handle, 'GET', `/api/events/${evId}/documents/${created.id}`, {
+        headers: adminHeaders,
+      })
+    ).json<{ document: EmbeddedDocumentRecord }>().document;
+    expect(afterPatch.revision).toBe(2);
+    expect(afterPatch.documentJson).toBe('{"stage":{"widthFt":40}}');
+    expect(afterPatch.summary.generatorVersion).toBe(2);
+    expect(afterPatch.summary.title).toBe('Refreshed Summary');
+
+    // Stale summary PATCH -> 409
+    const stalePatch = await dispatch(
+      handle,
+      'PATCH',
+      `/api/events/${evId}/documents/${created.id}/summary`,
+      {
+        headers: adminHeaders,
+        json: { baseRevision: 1, summary: makeSummary() },
+      },
+    );
+    expect(stalePatch.status).toBe(409);
+
+    // Delete document
+    const delRes = await dispatch(handle, 'DELETE', `/api/events/${evId}/documents/${created.id}`, {
+      headers: adminHeaders,
+    });
+    expect(delRes.status).toBe(204);
+  });
+
+  it('enforces stage_underlay magic bytes, removedAssetIds ownership, and embed-context isolation', async () => {
+    const { handle, dataDir, adminHeaders, uploadHeaders } = await setupServer();
+
+    const catId = (
+      await dispatch(handle, 'POST', '/api/categories', {
+        headers: adminHeaders,
+        json: { name: 'Speakers' },
+      })
+    ).json<{ category: { id: string } }>().category.id;
+    const modelId = (
+      await dispatch(handle, 'POST', '/api/models', {
+        headers: adminHeaders,
+        json: {
+          name: 'K12.2',
+          categoryId: catId,
+          defaultReplacementCostCents: 89900,
+          specs: { schemaVersion: 1, custom: {}, powerDrawWatts: 350, acMaxAmps: 3.1 },
+        },
+      })
+    ).json<{ model: { id: string } }>().model.id;
+
+    // Upload a photo and a sensitive receipt to the model
+    const modelPhotoId = (
+      await dispatch(
+        handle,
+        'POST',
+        `/api/models/${modelId}/attachments?kind=photo&filename=k12.png`,
+        { headers: uploadHeaders('admin'), body: VALID_PNG },
+      )
+    ).json<{ attachment: { id: string } }>().attachment.id;
+
+    await dispatch(
+      handle,
+      'POST',
+      `/api/models/${modelId}/attachments?kind=receipt&filename=invoice.pdf`,
+      { headers: uploadHeaders('admin'), body: Buffer.from('%PDF-1.4 secret invoice') },
+    );
+
+    const evAId = (
+      await dispatch(handle, 'POST', '/api/events', {
+        headers: adminHeaders,
+        json: {
+          name: 'Event A',
+          startAt: '2026-09-01T10:00:00.000Z',
+          endAt: '2026-09-01T18:00:00.000Z',
+        },
+      })
+    ).json<{ event: { id: string } }>().event.id;
+    const evBId = (
+      await dispatch(handle, 'POST', '/api/events', {
+        headers: adminHeaders,
+        json: {
+          name: 'Event B',
+          startAt: '2026-09-02T10:00:00.000Z',
+          endAt: '2026-09-02T18:00:00.000Z',
+        },
+      })
+    ).json<{ event: { id: string } }>().event.id;
+
+    await dispatch(handle, 'POST', `/api/events/${evAId}/items`, {
+      headers: adminHeaders,
+      json: { modelId, quantity: 2 },
+    });
+
+    // Reject non-image bytes for stage_underlay
+    const badUnderlay = await dispatch(
+      handle,
+      'POST',
+      `/api/events/${evAId}/attachments?kind=stage_underlay&filename=evil.png`,
+      { headers: uploadHeaders('admin'), body: Buffer.from('<svg>not-png</svg>') },
+    );
+    expect(badUnderlay.status).toBe(400);
+
+    // Reject stage_underlay on a model
+    const modelUnderlay = await dispatch(
+      handle,
+      'POST',
+      `/api/models/${modelId}/attachments?kind=stage_underlay&filename=floor.png`,
+      { headers: uploadHeaders('admin'), body: VALID_PNG },
+    );
+    expect(modelUnderlay.status).toBe(400);
+
+    // Valid stage_underlay upload on Event A & Event B
+    const underlayA = (
+      await dispatch(
+        handle,
+        'POST',
+        `/api/events/${evAId}/attachments?kind=stage_underlay&filename=stage-a.png`,
+        { headers: uploadHeaders('admin'), body: VALID_PNG },
+      )
+    ).json<{ attachment: { id: string; sha256: string; storagePath: string } }>().attachment;
+
+    const underlayBId = (
+      await dispatch(
+        handle,
+        'POST',
+        `/api/events/${evBId}/attachments?kind=stage_underlay&filename=stage-b.png`,
+        { headers: uploadHeaders('admin'), body: VALID_PNG },
+      )
+    ).json<{ attachment: { id: string } }>().attachment.id;
+
+    // Also upload a non-underlay wss_project attachment on Event A (must be excluded from embed-context.eventAssets)
+    await dispatch(
+      handle,
+      'POST',
+      `/api/events/${evAId}/attachments?kind=wss_project&filename=room.wss-project.json`,
+      { headers: uploadHeaders('admin'), body: Buffer.from('{"format":"wss-project-v1"}') },
+    );
+
+    // Create a companion speakersim doc + primary stageplot doc on Event A
+    await dispatch(handle, 'POST', `/api/events/${evAId}/documents`, {
+      headers: adminHeaders,
+      json: {
+        appKind: 'speakersim',
+        label: 'PA Sim',
+        documentJson: '{"sim":true}',
+        summary: makeSummary({ appKind: 'speakersim', title: 'PA Sim' }),
+      },
+    });
+    const spDocId = (
+      await dispatch(handle, 'POST', `/api/events/${evAId}/documents`, {
+        headers: adminHeaders,
+        json: {
+          appKind: 'stageplot',
+          label: 'Main Stage',
+          documentJson: '{"plot":true}',
+          summary: makeSummary(),
+        },
+      })
+    ).json<{ document: EmbeddedDocumentRecord }>().document.id;
+
+    // Verify embed-context
+    const ctxRes = await dispatch(
+      handle,
+      'GET',
+      `/api/events/${evAId}/embed-context?appKind=stageplot`,
+      { headers: adminHeaders },
+    );
+    expect(ctxRes.status).toBe(200);
+    const ctx = ctxRes.json<EventEmbedContextResponse>();
+    expect(ctx.eventAssets.map((a) => a.assetId)).toEqual([underlayA.id]);
+    expect(ctx.companionDocuments.map((d) => d.appKind)).toEqual(['speakersim']);
+    expect(ctx.catalogContext.packedItems).toHaveLength(1);
+    expect(ctx.catalogContext.packedItems[0]?.packedQuantity).toBe(2);
+    expect(ctx.catalogContext.packedItems[0]?.powerDrawWatts).toBe(350);
+    expect(ctx.catalogContext.packedItems[0]?.attachments?.map((a) => a.assetId)).toEqual([
+      modelPhotoId,
+    ]);
+    expect(JSON.stringify(ctx)).not.toContain('89900');
+
+    // Attempt to remove Event B's underlay or Model's photo via Event A's save -> 403
+    for (const forbiddenId of [underlayBId, modelPhotoId]) {
+      const badRemove = await dispatch(handle, 'PUT', `/api/events/${evAId}/documents/${spDocId}`, {
+        headers: adminHeaders,
+        json: {
+          baseRevision: 1,
+          documentJson: '{"plot":true}',
+          removedAssetIds: [forbiddenId],
+          summary: makeSummary(),
+        },
+      });
+      expect(badRemove.status).toBe(403);
+    }
+
+    // Now delete Event B's underlay via Event B or DB so Event A's PNG sha becomes unreferenced when Event A removes it
+    await dispatch(handle, 'DELETE', `/api/attachments/${underlayBId}`, { headers: adminHeaders });
+    await dispatch(handle, 'DELETE', `/api/attachments/${modelPhotoId}`, { headers: adminHeaders });
+
+    const goodRemove = await dispatch(handle, 'PUT', `/api/events/${evAId}/documents/${spDocId}`, {
+      headers: adminHeaders,
+      json: {
+        baseRevision: 1,
+        documentJson: '{"plot":false}',
+        removedAssetIds: [underlayA.id],
+        summary: makeSummary(),
+      },
+    });
+    expect(goodRemove.status).toBe(200);
+    expect(fs.existsSync(path.join(dataDir, 'uploads', underlayA.storagePath))).toBe(false);
+  });
+
+  it('integrates embedded summaries into readiness, share links, offline bundles, and event duplication', async () => {
+    const { handle, adminHeaders } = await setupServer();
+
+    const catId = (
+      await dispatch(handle, 'POST', '/api/categories', {
+        headers: adminHeaders,
+        json: { name: 'Microphones' },
+      })
+    ).json<{ category: { id: string } }>().category.id;
+    const micId = (
+      await dispatch(handle, 'POST', '/api/models', {
+        headers: adminHeaders,
+        json: {
+          name: 'SM58',
+          categoryId: catId,
+          defaultReplacementCostCents: 9900,
+        },
+      })
+    ).json<{ model: { id: string } }>().model.id;
+
+    const evId = (
+      await dispatch(handle, 'POST', '/api/events', {
+        headers: adminHeaders,
+        json: {
+          name: 'Summer Fest',
+          startAt: '2026-07-15T12:00:00.000Z',
+          endAt: '2026-07-15T23:00:00.000Z',
+        },
+      })
+    ).json<{ event: { id: string } }>().event.id;
+
+    await dispatch(handle, 'POST', `/api/events/${evId}/items`, {
+      headers: adminHeaders,
+      json: { modelId: micId, quantity: 2 },
+    });
+
+    // Embedded stageplot demands 4 SM58s (shortfall of 2) and defines actId 'emb-act-headliner'
+    await dispatch(handle, 'POST', `/api/events/${evId}/documents`, {
+      headers: adminHeaders,
+      json: {
+        appKind: 'stageplot',
+        label: 'Main Stage',
+        documentJson: '{"acts":[{"id":"emb-act-headliner"}]}',
+        summary: makeSummary({
+          linkedModelDemands: [{ modelId: micId, modelName: 'SM58', quantity: 4 }],
+        }),
+        derivedExports: makeDerivedExports('emb-act-headliner', 'Headliner'),
+      },
+    });
+
+    // Readiness reflects embedded model shortfall
+    const readinessRes = await dispatch(handle, 'GET', `/api/events/${evId}/readiness`, {
+      headers: adminHeaders,
+    });
+    expect(readinessRes.status).toBe(200);
+    const readiness = readinessRes.json<{ readiness: EventReadinessReport }>().readiness;
+    expect(readiness.isReady).toBe(false);
+    expect(readiness.embeddedModelDemands?.[0]).toMatchObject({
+      modelId: micId,
+      requiredQuantity: 4,
+      packedQuantity: 2,
+      shortfall: 2,
+    });
+
+    // Share link accepts embedded actId from derived_exports_json
+    const shareRes = await dispatch(handle, 'POST', '/api/share-links', {
+      headers: adminHeaders,
+      json: {
+        label: 'Headliner Advancing',
+        targetKind: 'event_advancing',
+        eventId: evId,
+        actId: 'emb-act-headliner',
+      },
+    });
+    expect(shareRes.status).toBe(201);
+
+    // Offline bundle includes embeddedDocuments and strips all cost fields
+    const bundleRes = await dispatch(handle, 'GET', `/api/offline/event-bundle/${evId}`, {
+      headers: adminHeaders,
+    });
+    expect(bundleRes.status).toBe(200);
+    const bundle = bundleRes.json<{
+      embeddedDocuments: EmbeddedDocumentRecord[];
+      models: Array<{ defaultReplacementCostCents: number | null }>;
+    }>();
+    expect(bundle.embeddedDocuments).toHaveLength(1);
+    expect(bundle.embeddedDocuments[0]?.label).toBe('Main Stage');
+    expect(bundle.models.every((m) => m.defaultReplacementCostCents === null)).toBe(true);
+
+    // Event duplication clones event_embedded_documents with revision = 1
+    const dupRes = await dispatch(handle, 'POST', `/api/events/${evId}/duplicate`, {
+      headers: adminHeaders,
+      json: { name: 'Summer Fest Day 2' },
+    });
+    expect(dupRes.status).toBe(201);
+    const dupId = dupRes.json<{ event: { id: string } }>().event.id;
+    const dupDocsRes = await dispatch(handle, 'GET', `/api/events/${dupId}/documents`, {
+      headers: adminHeaders,
+    });
+    expect(dupDocsRes.status).toBe(200);
+    const dupDocs = dupDocsRes.json<{ documents: Array<{ label: string; revision: number }> }>()
+      .documents;
+    expect(dupDocs).toHaveLength(1);
+    expect(dupDocs[0]).toMatchObject({ label: 'Main Stage', revision: 1 });
+  });
+});

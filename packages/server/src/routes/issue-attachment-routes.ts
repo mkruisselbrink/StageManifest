@@ -73,6 +73,13 @@ async function handleAttachmentUpload(
   if (!ALLOWED_ATTACHMENT_KINDS.has(kind)) {
     throw new HttpError(400, 'invalid_input', `Unsupported attachment kind "${kind}".`);
   }
+  if (kind === 'stage_underlay' && entityType !== 'event') {
+    throw new HttpError(
+      400,
+      'invalid_input',
+      'stage_underlay attachments are only valid on events.',
+    );
+  }
   const action =
     entityType === 'unit' && kind === 'photo'
       ? 'attachments:write_unit_photo'

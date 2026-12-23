@@ -11,7 +11,6 @@ import { sql } from 'drizzle-orm';
 import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { users } from './schema-catalog.js';
 import { events } from './schema-events.js';
-import { eventActs } from './schema-patch.js';
 
 /** Live, revocable, unauthenticated read-only share links. */
 export const shareLinks = sqliteTable(
@@ -22,7 +21,7 @@ export const shareLinks = sqliteTable(
     label: text('label').notNull(),
     targetKind: text('target_kind').$type<ShareLinkTargetKind>().notNull(),
     eventId: text('event_id').references(() => events.id, { onDelete: 'cascade' }),
-    actId: text('act_id').references(() => eventActs.id, { onDelete: 'cascade' }),
+    actId: text('act_id'),
     scope: text('scope_json', { mode: 'json' }).$type<ShareLinkScope>().notNull().default({}),
     expiresAt: text('expires_at'),
     revokedAt: text('revoked_at'),

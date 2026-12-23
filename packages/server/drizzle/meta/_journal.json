@@ -141,6 +141,13 @@
       "when": 1798100000000,
       "tag": "0019_kit_proposals",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1798200000000,
+      "tag": "0020_event_embedded_documents",
+      "breakpoints": true
     }
   ]
 }

@@ -21,6 +21,7 @@ import { registerEnrichmentCountRoutes } from './enrichment-count-routes.js';
 import { registerEnrichmentProposalRoutes } from './enrichment-proposal-routes.js';
 import { registerEventAnalysisRoutes } from './event-analysis-routes.js';
 import { registerEventAssignmentRoutes } from './event-assignment-routes.js';
+import { registerEventEmbeddedDocsRoutes } from './event-embedded-docs-routes.js';
 import { registerEventItemsRoutes } from './event-items-routes.js';
 import { registerEventPatchOutputRoutes } from './event-patch-output-routes.js';
 import { registerEventPatchRoutes } from './event-patch-routes.js';
@@ -67,6 +68,7 @@ const API_ROUTE_REGISTRARS: readonly RouteRegistrar[] = [
   registerEventAssignmentRoutes,
   registerEventOverrideRoutes,
   registerEventAnalysisRoutes,
+  registerEventEmbeddedDocsRoutes,
   registerEventPatchRoutes,
   registerEventPatchRowRoutes,
   registerEventPatchOutputRoutes,

@@ -27,6 +27,8 @@ export interface ServerConfig {
   readonly maxUploadBytes: number;
   readonly staticDir: string | null;
   readonly scryptCostN: number;
+  readonly stageplotAppUrl: string;
+  readonly stageplotAppOrigin: string;
 }
 
 const RawEnvSchema = z.object({
@@ -44,6 +46,7 @@ const RawEnvSchema = z.object({
   MAX_UPLOAD_MB: z.string().optional(),
   STATIC_DIR: z.string().optional(),
   SCRYPT_COST_N: z.string().optional(),
+  STAGEPLOT_APP_URL: z.string().optional(),
 });
 
 function parseCidrSource(raw: string | undefined): string[] {
@@ -61,6 +64,29 @@ function parseCidrSource(raw: string | undefined): string[] {
     .split(/[,\s]+/)
     .map((s) => s.trim())
     .filter(Boolean);
+}
+
+function parseOptionalHttpUrl(
+  raw: string | undefined,
+  envKey: string,
+): { readonly url: string; readonly origin: string } {
+  const trimmed = raw?.trim() ?? '';
+  if (!trimmed) {
+    return { url: '', origin: '' };
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error(`Invalid ${envKey}: "${trimmed}"`);
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(`Invalid ${envKey} protocol "${parsed.protocol}": expected http: or https:`);
+  }
+  return {
+    url: trimmed.replace(/\/+$/, ''),
+    origin: parsed.origin,
+  };
 }
 
 /**
@@ -104,6 +130,8 @@ export function loadServerConfig(
       ? defaultStaticDir
       : null;
 
+  const stageplotApp = parseOptionalHttpUrl(parsedEnv.STAGEPLOT_APP_URL, 'STAGEPLOT_APP_URL');
+
   return {
     host,
     port,
@@ -123,5 +151,7 @@ export function loadServerConfig(
     maxUploadBytes: Math.round(maxUploadMb * 1024 * 1024),
     staticDir: resolvedStaticDir,
     scryptCostN: Number.isFinite(scryptCostN) && scryptCostN >= 16384 ? scryptCostN : 131072,
+    stageplotAppUrl: stageplotApp.url,
+    stageplotAppOrigin: stageplotApp.origin,
   };
 }

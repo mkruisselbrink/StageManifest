@@ -31,6 +31,7 @@ import {
 import { readValidatedJsonBody } from '../http/validation.js';
 import { persistMaterializedSnapshot } from './event-items-routes.js';
 import { cloneEventPatchData } from '../services/event-patch-loader.js';
+import { cloneEventEmbeddedDocuments } from '../services/event-readiness-service.js';
 
 function parseEventWindow(raw: {
   startAt: string;
@@ -336,6 +337,7 @@ export function registerEventRoutes(app: AppHono): void {
           .run();
       }
       cloneEventPatchData(tx, src.id, newId, now, datesChanged);
+      cloneEventEmbeddedDocuments(tx, src.id, newId, now, principal.userId);
       recordActivity(db, {
         entityType: 'event',
         entityId: newId,

@@ -17,6 +17,7 @@ import {
   bulkStock,
   categories,
   connectorTypes,
+  eventEmbeddedDocuments,
   itemModels,
   signalTypes,
   standTypes,
@@ -29,7 +30,7 @@ describe('SQLite schema, Drizzle ORM driver, migrations, Snipe-IT persistence & 
     const db = openDatabase(':memory:');
     try {
       const applied = runMigrations(db);
-      expect(applied).toHaveLength(20);
+      expect(applied).toHaveLength(21);
       expect(runMigrations(db)).toEqual([]); // idempotent
 
       // Built-in signal_types, connector_types & stand_types are seeded idempotently
@@ -139,6 +140,53 @@ describe('SQLite schema, Drizzle ORM driver, migrations, Snipe-IT persistence & 
           .run(),
       ).toThrow();
 
+      // event_embedded_documents enforces app_kind and revision CHECK constraints
+      db.run(
+        `INSERT INTO events (id, name, start_at, end_at, created_at, updated_at)
+         VALUES ('ev-emb', 'Embed Gig', '2026-07-01T10:00:00.000Z', '2026-07-01T18:00:00.000Z', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+      );
+      expect(() =>
+        db.run(
+          `INSERT INTO event_embedded_documents (id, event_id, app_kind, document_json, document_sha256, summary_json, updated_at)
+           VALUES ('ed-bad', 'ev-emb', 'invalid_app', '{}', 'abc', '{}', '2026-01-01T00:00:00.000Z')`,
+        ),
+      ).toThrow();
+      db.orm
+        .insert(eventEmbeddedDocuments)
+        .values({
+          id: 'ed-1',
+          eventId: 'ev-emb',
+          appKind: 'stageplot',
+          label: 'Main Stage',
+          sortOrder: 0,
+          revision: 1,
+          documentJson: '{}',
+          documentSha256: 'abc',
+          summary: {
+            schemaVersion: 1,
+            appKind: 'stageplot',
+            generatorVersion: 1,
+            title: 'Main Stage',
+            linkedModelDemands: [],
+            cableRunDemands: [],
+            capabilityDemands: [],
+            preflight: { errorCount: 0, warningCount: 0, highlights: [] },
+            unlinkedAdvisories: [],
+          },
+          summarySha256: 'def',
+          derivedExports: null,
+          updatedAt: '2026-01-01T00:00:00.000Z',
+          updatedByUserId: 'u1',
+        })
+        .run();
+      const insertedDoc = db.orm
+        .select()
+        .from(eventEmbeddedDocuments)
+        .where(eq(eventEmbeddedDocuments.id, 'ed-1'))
+        .get();
+      expect(insertedDoc?.label).toBe('Main Stage');
+      expect(insertedDoc?.revision).toBe(1);
+
       // Nested Drizzle + adapter transactions use SAVEPOINTs and roll back cleanly
       expect(() =>
         db.orm.transaction((tx) => {
@@ -211,8 +259,8 @@ describe('SQLite schema, Drizzle ORM driver, migrations, Snipe-IT persistence & 
       );
 
       // runMigrations detects schema_migrations v4, stamps __drizzle_migrations baseline,
-      // applies subsequent forward migrations (0001..0019), preserves rows, and backfills mic default ports
-      expect(runMigrations(db)).toHaveLength(19);
+      // applies subsequent forward migrations (0001..0020), preserves rows, and backfills mic default ports
+      expect(runMigrations(db)).toHaveLength(20);
       const backfilledKinds = db.all<{ id: string; kind: string }>(
         `SELECT id, kind FROM attachments WHERE entity_id = 'legacy-mic-m1' ORDER BY id ASC`,
       );
@@ -253,7 +301,7 @@ describe('SQLite schema, Drizzle ORM driver, migrations, Snipe-IT persistence & 
       expect(db.orm.select().from(signalTypes).all().length).toBeGreaterThanOrEqual(20);
       expect(
         db.get<{ cnt: number }>('SELECT COUNT(*) AS cnt FROM "__drizzle_migrations"')?.cnt,
-      ).toBe(20);
+      ).toBe(21);
     } finally {
       db.close();
     }

@@ -13,6 +13,7 @@ import type {
   Category,
   DerivedUnitLocation,
   EffectiveStagePlot,
+  EmbeddedDocumentRecord,
   EventAct,
   EventContainerOverride,
   EventInputPatch,
@@ -77,6 +78,7 @@ export interface OfflineEventBundle {
   readonly inputPatches?: readonly EventInputPatch[];
   readonly outputPatches?: readonly EventOutputPatch[];
   readonly stagePlots?: readonly EventStagePlot[];
+  readonly embeddedDocuments?: readonly EmbeddedDocumentRecord[];
 }
 
 /** Summary of Stage Plot verification returned alongside `GET /api/events/:id/readiness`. */

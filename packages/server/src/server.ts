@@ -25,8 +25,15 @@ import { listAppRoutes, type AppEnv, type AppHono } from './http/app-env.js';
 import { HttpError } from './http/errors.js';
 import { registerAllApiRoutes } from './routes/index.js';
 
-const SPA_CSP =
+const BASE_SPA_CSP =
   "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'";
+
+/** Builds the SPA Content-Security-Policy header, adding `frame-src 'self' <origin>` when configured. */
+export function buildSpaCsp(stageplotAppOrigin: string): string {
+  return stageplotAppOrigin
+    ? `${BASE_SPA_CSP}; frame-src 'self' ${stageplotAppOrigin}`
+    : BASE_SPA_CSP;
+}
 
 /** Running StageManifest server handle with Hono app introspection and clean shutdown. */
 export interface AppServerHandle {
@@ -100,7 +107,7 @@ function resolveSafeStaticTarget(
   return { rootReal, relPath };
 }
 
-function applyStaticHeaders(headers: Headers, relPath: string): void {
+function applyStaticHeaders(headers: Headers, relPath: string, stageplotAppOrigin: string): void {
   const ext = path.extname(relPath).toLowerCase();
   const isHtml = ext === '.html';
   const isSw = path.basename(relPath) === 'sw.js';
@@ -108,12 +115,12 @@ function applyStaticHeaders(headers: Headers, relPath: string): void {
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('Cache-Control', isHtml || isSw ? 'no-cache' : 'public, max-age=31536000, immutable');
   if (isHtml) {
-    headers.set('Content-Security-Policy', SPA_CSP);
+    headers.set('Content-Security-Policy', buildSpaCsp(stageplotAppOrigin));
     headers.set('Referrer-Policy', 'same-origin');
   }
 }
 
-function registerStaticServing(app: AppHono, staticDir: string): void {
+function registerStaticServing(app: AppHono, staticDir: string, stageplotAppOrigin: string): void {
   const etagMiddleware = etag();
   app.use('*', async (c, next) => {
     if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
@@ -139,7 +146,7 @@ function registerStaticServing(app: AppHono, staticDir: string): void {
         c.res = res;
       }
       if (c.res.status >= 200 && c.res.status < 300) {
-        applyStaticHeaders(c.res.headers, target.relPath);
+        applyStaticHeaders(c.res.headers, target.relPath, stageplotAppOrigin);
         if (c.req.path.startsWith('/share/')) {
           c.res.headers.set('Cache-Control', 'no-store, max-age=0');
           c.res.headers.set('X-Robots-Tag', 'noindex, nofollow');
@@ -243,7 +250,7 @@ export function createAppServer(
   registerAllApiRoutes(app, rateLimiter);
 
   if (config.staticDir) {
-    registerStaticServing(app, config.staticDir);
+    registerStaticServing(app, config.staticDir, config.stageplotAppOrigin);
   }
 
   app.notFound((c) => {

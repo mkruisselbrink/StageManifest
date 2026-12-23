@@ -40,7 +40,10 @@ export function isVerifiedGllBytes(bytes: Uint8Array): boolean {
  * throwing a 400 `HttpError` on mismatch.
  */
 export function validateAttachmentPayloadForKind(kind: AttachmentKind, data: Uint8Array): void {
-  if (isRasterImageAttachmentKind(kind) && !isVerifiedImageBytes(data)) {
+  if (
+    (isRasterImageAttachmentKind(kind) || kind === 'stage_underlay') &&
+    !isVerifiedImageBytes(data)
+  ) {
     throw new HttpError(
       400,
       'invalid_image_file',
@@ -94,6 +97,13 @@ export function reclassifyAttachmentInTx(
   }
   if (existing.kind === newKind) {
     return { attachment: existing, previousKind: existing.kind, changed: false };
+  }
+  if (newKind === 'stage_underlay' && existing.entityType !== 'event') {
+    throw new HttpError(
+      400,
+      'invalid_reclassification',
+      'stage_underlay attachments are only valid on events.',
+    );
   }
 
   const fullPath = path.join(uploadsDir, existing.storagePath);

@@ -128,7 +128,19 @@ All API endpoints return JSON with `Cache-Control: private, no-store` and `X-Con
 | `GET`    | `/api/events/:id/conflicts`                       | Evaluate sweep-line concurrency, double-bookings, overdue, blocking issues, and loose-bulk warnings.                                                                                                                         |
 | `POST`   | `/api/events/:id/wss-import`                      | Import speaker quantities from a WebSpeakerSim `.wss-project.json` file (`admin`).                                                                                                                                           |
 | `GET`    | `/api/events/:id/wss-export`                      | Export event speakers into a WebSpeakerSim `.wss-project.json` bundle.                                                                                                                                                       |
-| `GET`    | `/api/offline/event-bundle/:eventId`              | Download a cost-free read-only venue bundle (including `acts`, `patchDevices`, `inputPatches`, `outputPatches`, and patch-referenced model attachments) for offline PWA pinning.                                             |
+| `GET`    | `/api/offline/event-bundle/:eventId`              | Download a cost-free read-only venue bundle (including `acts`, `patchDevices`, `inputPatches`, `outputPatches`, `embeddedDocuments`, and patch/event-referenced attachments) for offline PWA pinning.                        |
+
+## Embedded Stage Documents (`WebStagePlot` & `WebSpeakerSim`)
+
+| Method   | Path                                       | Description                                                                                                                                                                                      |
+| -------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET`    | `/api/events/:id/documents`                | List embedded documents (`stageplot`, `speakersim`) for an event with `summary` and `derivedExports` (`events:read`, optional `?appKind=`).                                                      |
+| `POST`   | `/api/events/:id/documents`                | Create a new named embedded document for an event with validated `summary` and optional `derivedExports` (`admin`).                                                                              |
+| `GET`    | `/api/events/:id/documents/:docId`         | Retrieve a single embedded document including opaque `documentJson`, `revision`, `summary`, and `derivedExports` (`events:read`).                                                                |
+| `PUT`    | `/api/events/:id/documents/:docId`         | Atomically save `documentJson`, `summary`, and `derivedExports` with strict `baseRevision` (`409` on conflict), validated `stage_underlay` asset cleanup, and readiness recomputation (`admin`). |
+| `PATCH`  | `/api/events/:id/documents/:docId/summary` | Refresh `summary` and `derivedExports` without mutating `documentJson` or incrementing `revision` (`admin`, `409` on `baseRevision` mismatch).                                                   |
+| `DELETE` | `/api/events/:id/documents/:docId`         | Delete an embedded document from an event (`admin`).                                                                                                                                             |
+| `GET`    | `/api/events/:id/embed-context`            | Fetch `stageplotAppUrl`, `eventContext`, `catalogContext` (packed gear + catalog models), event `stage_underlay` assets, and companion documents (`events:read`).                                |
 
 ## Event Patch Lists, Multi-Act / Festival Base & Rollups
 

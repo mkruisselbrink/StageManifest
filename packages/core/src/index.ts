@@ -122,6 +122,7 @@ export type {
   StageEvent,
   UnitBindingMode,
 } from './types/events.js';
+export * from './types/embedded-docs.js';
 export type {
   ShareLinkAccessLogRecord,
   ShareLinkRecord,
@@ -239,6 +240,11 @@ export {
   type FlowDemandNode,
   type FlowSupplyNode,
 } from './readiness/max-flow.js';
+export {
+  aggregateEmbeddedReadiness,
+  type AggregateEmbeddedReadinessInput,
+  type EmbeddedAggregationResult,
+} from './readiness/embedded-aggregation.js';
 export {
   solveEventReadiness,
   type EventReadinessReport,

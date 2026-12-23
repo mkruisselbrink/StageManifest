@@ -6,7 +6,12 @@
  * exact Edmonds-Karp bipartite b-matching.
  */
 
-import { deriveInterconnectCapabilities } from 'stagebus/interconnect';
+import {
+  DEFAULT_CONNECTOR_TYPES,
+  deriveInterconnectCapabilities,
+  type ConnectorTypeRecord,
+  type InventoryCableSupply,
+} from 'stagebus/interconnect';
 import { expandPlannedEventContainers } from '../containers/expand-event.js';
 import {
   buildWirelessCompatibilityMap,
@@ -15,12 +20,23 @@ import {
 import { getEffectiveUnitSpecs } from '../specs/effective-specs.js';
 import type { AssetUnit, BulkStock, ItemModel } from '../types/catalog.js';
 import type {
+  EmbeddedCableRunStatus,
+  EmbeddedModelDemandStatus,
+  EmbeddedPreflightSummary,
+  EmbeddedReadinessAdvisory,
+  EmbeddedSummaryInput,
+} from '../types/embedded-docs.js';
+import type {
   EventContainerOverride,
   EventItem,
   EventRequirementOverride,
   EventUnitAssignment,
   StageEvent,
 } from '../types/events.js';
+import {
+  aggregateEmbeddedReadiness,
+  type EmbeddedAggregationResult,
+} from './embedded-aggregation.js';
 import {
   solveBipartiteAllocation,
   type FlowAllocation,
@@ -65,6 +81,14 @@ export interface EventReadinessReport {
   readonly items: readonly RequirementReadinessItem[];
   /** Legacy cable requirement kinds superseded by exact Patch List cable runs (Two-Tier Readiness). */
   readonly supersededKinds?: readonly string[];
+  /** Reconciled model quantity demands from embedded stage documents. */
+  readonly embeddedModelDemands?: readonly EmbeddedModelDemandStatus[];
+  /** Physical cable run matches from embedded stage documents. */
+  readonly embeddedCableRuns?: readonly EmbeddedCableRunStatus[];
+  /** Unlinked gear and unknown capability advisories from embedded stage documents. */
+  readonly embeddedAdvisories?: readonly EmbeddedReadinessAdvisory[];
+  /** Aggregated preflight diagnostic summary across embedded stage documents. */
+  readonly embeddedPreflight?: EmbeddedPreflightSummary;
 }
 
 /** Inputs required by `solveEventReadiness`. */
@@ -85,6 +109,10 @@ export interface SolveEventReadinessInput {
   readonly supersededShortfalls?: ReadonlySet<string>;
   /** Optional wireless family taxonomy records for cross-compatible family matching (e.g. EW-D + EW-DX). */
   readonly wirelessFamilies?: readonly WirelessFamilyRecord[];
+  /** Optional embedded document demand summaries (`stageplot`, `speakersim`). */
+  readonly embeddedSummaries?: readonly EmbeddedSummaryInput[];
+  /** Optional connector type catalog used when matching embedded cable run demands. */
+  readonly connectorTypes?: readonly ConnectorTypeRecord[];
 }
 
 interface EffectiveGearEntry {
@@ -323,6 +351,39 @@ export function solveEventReadiness(input: SolveEventReadinessInput): EventReadi
     }
   }
 
+  let embeddedAgg: EmbeddedAggregationResult | null = null;
+  if (input.embeddedSummaries && input.embeddedSummaries.length > 0) {
+    const packedQtyByModelId = new Map<string, number>();
+    for (const entry of gear) {
+      packedQtyByModelId.set(
+        entry.model.id,
+        (packedQtyByModelId.get(entry.model.id) ?? 0) + entry.quantity,
+      );
+    }
+    const cableSupply: InventoryCableSupply[] = [];
+    for (const [modelId, qty] of packedQtyByModelId.entries()) {
+      const model = modelsById.get(modelId);
+      if (!model?.specs.interconnect || qty <= 0) continue;
+      cableSupply.push({
+        modelId: model.id,
+        modelName: model.name,
+        quantity: qty,
+        interconnect: model.specs.interconnect,
+      });
+    }
+    embeddedAgg = aggregateEmbeddedReadiness({
+      embeddedSummaries: input.embeddedSummaries,
+      packedQtyByModelId,
+      modelsById,
+      cableSupply,
+      connectorTypes: input.connectorTypes ?? DEFAULT_CONNECTOR_TYPES,
+      compatMap,
+    });
+    for (const [kind, cap] of embeddedAgg.capabilityDemandsByKind.entries()) {
+      addDemand(kind, cap.quantity, false, null, cap.label);
+    }
+  }
+
   const waiverByKind = new Map<string, number>();
   for (const w of input.waivers) {
     if (w.eventId !== input.event.id) continue;
@@ -332,7 +393,10 @@ export function solveEventReadiness(input: SolveEventReadinessInput): EventReadi
     );
   }
 
-  const superseded = input.supersededRequirementKinds ?? new Set<string>();
+  const superseded = new Set<string>([
+    ...(input.supersededRequirementKinds ?? []),
+    ...(embeddedAgg?.supersededRequirementKinds ?? []),
+  ]);
   const allKinds = Array.from(rawNeededByKind.keys())
     .filter((k) => !superseded.has(k))
     .sort();
@@ -441,12 +505,29 @@ export function solveEventReadiness(input: SolveEventReadinessInput): EventReadi
     };
   });
 
-  const hasSupersededShortfalls = (input.supersededShortfalls?.size ?? 0) > 0;
+  const mergedSupersededShortfalls = new Set<string>([
+    ...(input.supersededShortfalls ?? []),
+    ...(embeddedAgg?.supersededShortfalls ?? []),
+  ]);
+  const hasSupersededShortfalls = mergedSupersededShortfalls.size > 0;
+  const hasEmbeddedModelShortfalls =
+    embeddedAgg?.embeddedModelDemands.some((m) => m.shortfall > 0) ?? false;
 
   return {
     eventId: input.event.id,
-    isReady: items.every((i) => i.shortfall === 0) && !hasSupersededShortfalls,
+    isReady:
+      items.every((i) => i.shortfall === 0) &&
+      !hasSupersededShortfalls &&
+      !hasEmbeddedModelShortfalls,
     items,
     ...(appliedSupersededKinds.length > 0 ? { supersededKinds: appliedSupersededKinds } : {}),
+    ...(embeddedAgg
+      ? {
+          embeddedModelDemands: embeddedAgg.embeddedModelDemands,
+          embeddedCableRuns: embeddedAgg.embeddedCableRuns,
+          embeddedAdvisories: embeddedAgg.embeddedAdvisories,
+          embeddedPreflight: embeddedAgg.embeddedPreflight,
+        }
+      : {}),
   };
 }

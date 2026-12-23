@@ -14,22 +14,20 @@ import {
   evaluateEventConflicts,
   parseWssProjectSpeakers,
   parseWssSpeakerJson,
-  solveEventReadiness,
+  type EmbeddedDocumentRecord,
   type EventSpeakerExportItem,
   type WssSpeakerJson,
 } from '@stagemanifest/core';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import {
   attachments,
-  connectorTypes,
   eventContainerOverrides,
+  eventEmbeddedDocuments,
   eventItems,
   eventRequirementOverrides,
   events,
   eventUnitAssignments,
   locations,
-  signalTypes,
-  wirelessFamilies,
 } from '../db/schema.js';
 import { requireAuthMiddleware } from '../http/auth-context.js';
 import { loadCatalogGraph } from '../http/mappers.js';
@@ -38,10 +36,8 @@ import type { AppHono } from '../http/app-env.js';
 import { UpsertWaiverSchema, WssImportSchema } from '../http/schemas-events.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import { assertEventPlanMutable } from '../services/event-assignment-guards.js';
-import {
-  computeEventPatchSheetFromData,
-  loadEventPatchRows,
-} from '../services/event-patch-loader.js';
+import { loadEventPatchRows } from '../services/event-patch-loader.js';
+import { computeEventReadinessForServer } from '../services/event-readiness-service.js';
 import { loadEventStagePlotsWithVerification } from '../services/event-stage-plot-loader.js';
 
 /** Registers readiness, waivers, conflicts, WSS project import/export, and offline bundle routes. */
@@ -57,96 +53,8 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
       .where(eq(events.id, c.req.param('id')))
       .get();
     if (!event) throw new HttpError(404, 'not_found', 'Event not found.');
-    const graph = loadCatalogGraph(db, false);
-    const items = db.orm.select().from(eventItems).where(eq(eventItems.eventId, event.id)).all();
-    const assignments = db.orm
-      .select()
-      .from(eventUnitAssignments)
-      .where(eq(eventUnitAssignments.eventId, event.id))
-      .all();
-    const containerOverrides = db.orm
-      .select()
-      .from(eventContainerOverrides)
-      .where(eq(eventContainerOverrides.eventId, event.id))
-      .all();
-    const waivers = db.orm
-      .select()
-      .from(eventRequirementOverrides)
-      .where(eq(eventRequirementOverrides.eventId, event.id))
-      .all();
-
-    const patchRows = loadEventPatchRows(db, event.id);
-    const hasPatchData =
-      patchRows.acts.length > 0 ||
-      patchRows.devices.length > 0 ||
-      patchRows.inputPatches.length > 0 ||
-      patchRows.outputPatches.length > 0;
-    const patchSheet = hasPatchData
-      ? computeEventPatchSheetFromData({
-          event,
-          acts: patchRows.acts,
-          devices: patchRows.devices,
-          inputPatches: patchRows.inputPatches,
-          outputPatches: patchRows.outputPatches,
-          eventItems: items,
-          assignments,
-          containerOverrides,
-          categories: graph.categories,
-          models: graph.models,
-          units: graph.units,
-          bulkStock: graph.bulkStock,
-          connectorTypes: db.orm.select().from(connectorTypes).all(),
-          signalTypes: db.orm.select().from(signalTypes).all(),
-        })
-      : null;
-
-    const stagePlotData = loadEventStagePlotsWithVerification(db, event.id);
-    const supersededKinds = new Set<string>([
-      ...(patchSheet?.rollup.supersededCableRequirementKinds ?? []),
-      ...stagePlotData.verification.supersededRequirementKinds,
-    ]);
-    const supersededShortfalls = new Set<string>([
-      ...(patchSheet?.rollup.supersededCableShortfallKinds ?? []),
-      ...stagePlotData.verification.supersededShortfalls,
-    ]);
-
-    const allFamilies = db.orm.select().from(wirelessFamilies).all();
-    const report = solveEventReadiness({
-      event,
-      eventItems: items,
-      assignments,
-      containerOverrides,
-      waivers,
-      models: graph.models,
-      units: graph.units,
-      bulkStock: graph.bulkStock,
-      supersededRequirementKinds: supersededKinds.size > 0 ? supersededKinds : undefined,
-      supersededShortfalls: supersededShortfalls.size > 0 ? supersededShortfalls : undefined,
-      wirelessFamilies: allFamilies,
-    });
-    const patchSummary = patchSheet
-      ? {
-          actCount: patchSheet.acts.length,
-          deviceCount: patchSheet.devices.length,
-          totalCableRuns: patchSheet.rollup.cableRuns.length,
-          errorCount: patchSheet.validation.filter((v) => v.severity === 'error').length,
-          warningCount: patchSheet.validation.filter((v) => v.severity === 'warning').length,
-          supersededCableKinds: patchSheet.rollup.supersededCableRequirementKinds,
-        }
-      : null;
-    const stagePlotSummary =
-      stagePlotData.plots.length > 0
-        ? {
-            plotCount: stagePlotData.plots.length,
-            circuitCount: stagePlotData.verification.circuits.length,
-            runCount: stagePlotData.verification.runs.length,
-            errorCount: stagePlotData.verification.issues.filter((i) => i.severity === 'error')
-              .length,
-            warningCount: stagePlotData.verification.issues.filter((i) => i.severity === 'warning')
-              .length,
-          }
-        : null;
-    return c.json({ readiness: report, patchSummary, stagePlotSummary }, 200);
+    const { readiness, patchSummary, stagePlotSummary } = computeEventReadinessForServer(db, event);
+    return c.json({ readiness, patchSummary, stagePlotSummary }, 200);
   });
 
   app.put('/api/events/:id/waivers/:kind', canPlanWrite, async (c) => {
@@ -389,6 +297,27 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
       if (out.cableModelId) modelIds.add(out.cableModelId);
     }
     const stagePlotData = loadEventStagePlotsWithVerification(db, event.id);
+    const embeddedDocs: EmbeddedDocumentRecord[] = db.orm
+      .select()
+      .from(eventEmbeddedDocuments)
+      .where(eq(eventEmbeddedDocuments.eventId, event.id))
+      .orderBy(asc(eventEmbeddedDocuments.sortOrder), asc(eventEmbeddedDocuments.updatedAt))
+      .all()
+      .map((row) => ({
+        id: row.id,
+        eventId: row.eventId,
+        appKind: row.appKind,
+        label: row.label,
+        sortOrder: row.sortOrder,
+        revision: row.revision,
+        documentJson: row.documentJson,
+        documentSha256: row.documentSha256,
+        summary: row.summary,
+        summarySha256: row.summarySha256,
+        derivedExports: row.derivedExports ?? null,
+        updatedAt: row.updatedAt,
+        updatedByUserId: row.updatedByUserId,
+      }));
     const bundleAttachments = db.orm
       .select()
       .from(attachments)
@@ -400,6 +329,7 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
           'frequency_response_chart',
           'polar_pattern_chart',
           'gll_data',
+          'stage_underlay',
           'other',
         ]),
       )
@@ -434,6 +364,7 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
         inputPatches: patchRows.inputPatches,
         outputPatches: patchRows.outputPatches,
         stagePlots: stagePlotData.plots,
+        embeddedDocuments: embeddedDocs,
       },
       200,
     );
