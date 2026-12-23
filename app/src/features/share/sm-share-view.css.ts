@@ -35,7 +35,8 @@ export const shareViewStyles = css`
     background: #ffffff;
     padding: 0.5rem;
   }
-  .svg-frame svg {
+  .svg-frame svg,
+  .svg-frame .embedded-svg-img {
     display: block;
     max-width: 100%;
     height: auto;

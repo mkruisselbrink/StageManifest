@@ -19,6 +19,7 @@ export class SmAdvancingPacketModal extends LitElement {
     includeBackbonePlot: { type: Boolean },
     includePower: { type: Boolean },
     includePatch: { type: Boolean },
+    hasEmbeddedPlots: { type: Boolean },
     acts: { attribute: false },
     selectedActId: { type: String },
   };
@@ -28,6 +29,7 @@ export class SmAdvancingPacketModal extends LitElement {
   public includeBackbonePlot = true;
   public includePower = true;
   public includePatch = true;
+  public hasEmbeddedPlots = false;
   public acts: readonly EventAct[] = [];
   public selectedActId = '';
 
@@ -78,17 +80,23 @@ export class SmAdvancingPacketModal extends LitElement {
               .checked=${this.includePlot}
               @change=${(e: Event) => (this.includePlot = (e.target as HTMLInputElement).checked)}
             />
-            Stage &amp; Mic Setup Plot (vector SVG)
+            ${this.hasEmbeddedPlots ? 'Stage Plot (vector SVG)' : 'Stage & Mic Setup Plot (vector SVG)'}
           </label>
-          <label class="sp-adv-check">
-            <input
-              type="checkbox"
-              .checked=${this.includeBackbonePlot}
-              @change=${(e: Event) =>
-                (this.includeBackbonePlot = (e.target as HTMLInputElement).checked)}
-            />
-            Signal Backbone Plot (vector SVG)
-          </label>
+          ${
+            !this.hasEmbeddedPlots
+              ? html`
+                  <label class="sp-adv-check">
+                    <input
+                      type="checkbox"
+                      .checked=${this.includeBackbonePlot}
+                      @change=${(e: Event) =>
+                        (this.includeBackbonePlot = (e.target as HTMLInputElement).checked)}
+                    />
+                    Signal Backbone Plot (vector SVG)
+                  </label>
+                `
+              : ''
+          }
           <label class="sp-adv-check">
             <input
               type="checkbox"
@@ -121,7 +129,7 @@ export class SmAdvancingPacketModal extends LitElement {
           class="btn btn-primary btn-sm"
           ?disabled=${
             !this.includePlot &&
-            !this.includeBackbonePlot &&
+            (!this.includeBackbonePlot || this.hasEmbeddedPlots) &&
             !this.includePower &&
             !this.includePatch
           }
@@ -130,7 +138,7 @@ export class SmAdvancingPacketModal extends LitElement {
               new CustomEvent('sm-print-advancing', {
                 detail: {
                   includePlot: this.includePlot,
-                  includeBackbonePlot: this.includeBackbonePlot,
+                  includeBackbonePlot: this.hasEmbeddedPlots ? false : this.includeBackbonePlot,
                   includePower: this.includePower,
                   includePatch: this.includePatch,
                   actId: resolvedActId,

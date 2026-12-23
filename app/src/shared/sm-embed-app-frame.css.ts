@@ -1,0 +1,147 @@
+// Copyright (C) 2026 StageManifest Contributors
+// SPDX-License-Identifier: MIT
+
+/** Styles for `<sm-embed-app-frame>` host container, toolbar, fullscreen shell, and offline fallbacks. */
+
+import { css } from 'lit';
+
+/** Styles for `<sm-embed-app-frame>`. */
+export const embedAppFrameStyles = css`
+  :host {
+    display: block;
+  }
+
+  .embed-shell {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--sm-border);
+    border-radius: 10px;
+    background: var(--sm-surface);
+    overflow: hidden;
+  }
+
+  .embed-shell.is-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 950;
+    border-radius: 0;
+    border: none;
+  }
+
+  .embed-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--sm-border);
+    background: var(--sm-surface-raised, var(--sm-surface));
+  }
+
+  .embed-toolbar-left,
+  .embed-toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .embed-iframe {
+    width: 100%;
+    height: min(76vh, 840px);
+    min-height: 520px;
+    border: none;
+    display: block;
+    background: var(--sm-bg, #ffffff);
+  }
+
+  .embed-shell.is-fullscreen .embed-iframe {
+    flex: 1 1 auto;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .embed-fallback {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    padding: 1rem;
+  }
+
+  .embed-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.7rem 0.9rem;
+    border-radius: 8px;
+    border: 1px solid var(--sm-border);
+    background: light-dark(rgba(15, 23, 42, 0.04), rgba(255, 255, 255, 0.06));
+  }
+
+  .embed-banner-warn {
+    border-color: var(--sm-warn, #d97706);
+    background: color-mix(in srgb, var(--sm-warn, #d97706) 10%, var(--sm-surface));
+  }
+
+  .embed-banner-danger {
+    border-color: var(--sm-danger, #dc2626);
+    background: color-mix(in srgb, var(--sm-danger, #dc2626) 10%, var(--sm-surface));
+  }
+
+  .svg-preview-card {
+    border: 1px solid var(--sm-border);
+    border-radius: 8px;
+    padding: 0.75rem;
+    background: light-dark(#ffffff, #f8fafc);
+    color: #0f172a;
+  }
+
+  .svg-preview-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+
+  .embedded-svg-img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 620px;
+    object-fit: contain;
+  }
+
+  .derived-act-block {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+
+  .derived-act-block h3,
+  .derived-act-block h4 {
+    margin: 0.35rem 0 0;
+  }
+
+  .file-trigger {
+    position: relative;
+    cursor: pointer;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+`;

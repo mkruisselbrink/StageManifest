@@ -8,11 +8,12 @@
  */
 
 import { createId, resolveEffectiveActPatches, type ShareLinkScope } from '@stagemanifest/core';
-import { desc, eq, inArray, sql } from 'drizzle-orm';
+import { asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
   assetUnits,
   bulkStock,
   categories,
+  eventEmbeddedDocuments,
   eventItems,
   events,
   instanceSettings,
@@ -334,6 +335,48 @@ export function registerPublicShareRoutes(app: AppHono): void {
       });
     }
 
+    const embeddedDocRows = db.orm
+      .select()
+      .from(eventEmbeddedDocuments)
+      .where(eq(eventEmbeddedDocuments.eventId, ev.id))
+      .orderBy(asc(eventEmbeddedDocuments.sortOrder), asc(eventEmbeddedDocuments.updatedAt))
+      .all();
+
+    const embeddedStages = embeddedDocRows
+      .filter((doc) => doc.derivedExports)
+      .map((doc) => {
+        const exports = doc.derivedExports!;
+        const acts = (exports.patchSheet?.acts ?? [])
+          .filter((a) => !link.actId || a.actId === link.actId)
+          .map((act) => ({
+            actId: act.actId,
+            actName: act.actName,
+            actKind: act.actKind,
+            inputs: includePatchList
+              ? act.inputs.map((inp) => ({ ...inp, ...(scope.includeNotes ? {} : { notes: '' }) }))
+              : [],
+            outputs: includePatchList
+              ? act.outputs.map((out) => ({
+                  ...out,
+                  ...(scope.includeNotes ? {} : { notes: '' }),
+                }))
+              : [],
+            nodes: includePatchList ? act.nodes : [],
+            powerCircuits: includePowerSchedule ? act.powerCircuits : [],
+          }));
+        const plotSvgs = includeStagePlot
+          ? (exports.plotSvgs ?? []).filter((p) => !link.actId || p.actId === link.actId)
+          : [];
+        return {
+          documentId: doc.id,
+          label: doc.label,
+          appKind: doc.appKind,
+          acts,
+          plotSvgs,
+        };
+      })
+      .filter((st) => st.acts.length > 0 || st.plotSvgs.length > 0);
+
     return c.json(
       {
         meta,
@@ -352,6 +395,7 @@ export function registerPublicShareRoutes(app: AppHono): void {
             ? patchData.devices.map((d) => ({ ...d, notes: scope.includeNotes ? d.notes : '' }))
             : [],
           acts: resolvedActs,
+          embeddedStages,
           packList,
         },
       },

@@ -65,7 +65,8 @@ export const eventAdvancingPacketStyles = css`
       padding: 0.35rem;
       margin-bottom: 0.75rem;
     }
-    .svg-frame svg {
+    .svg-frame svg,
+    .svg-frame .embedded-svg-img {
       width: 100%;
       height: auto;
       max-height: 6.5in;

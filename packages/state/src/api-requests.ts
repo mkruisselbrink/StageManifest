@@ -8,8 +8,11 @@
 
 import type {
   ConnectorGender,
+  EmbedAppKind,
+  EmbeddedDerivedExports,
   EnrichmentStatus,
   EventActKind,
+  EventDemandSummary,
   EventKind,
   EventPatchDeviceRole,
   InternalProvision,
@@ -459,3 +462,31 @@ export interface CreateOutputPatchInput {
 
 /** Patch payload for `PATCH /api/events/:id/acts/:actId/outputs/:patchId`. */
 export type UpdateOutputPatchInput = Omit<CreateOutputPatchInput, 'stereoPair'>;
+
+/** Request payload for `POST /api/events/:id/documents`. */
+export interface CreateEmbeddedDocumentInput {
+  readonly appKind: EmbedAppKind;
+  readonly label: string;
+  readonly sortOrder?: number;
+  readonly documentJson?: string;
+  readonly summary?: EventDemandSummary;
+  readonly derivedExports?: EmbeddedDerivedExports | null;
+}
+
+/** Request payload for `PUT /api/events/:id/documents/:docId`. */
+export interface SaveEmbeddedDocumentInput {
+  readonly baseRevision: number | null;
+  readonly documentJson: string;
+  readonly removedAssetIds?: readonly string[];
+  readonly label?: string;
+  readonly sortOrder?: number;
+  readonly summary: EventDemandSummary;
+  readonly derivedExports?: EmbeddedDerivedExports | null;
+}
+
+/** Request payload for `PATCH /api/events/:id/documents/:docId/summary`. */
+export interface UpdateEmbeddedSummaryInput {
+  readonly baseRevision: number;
+  readonly summary: EventDemandSummary;
+  readonly derivedExports?: EmbeddedDerivedExports | null;
+}

@@ -73,4 +73,20 @@ export const eventReadinessPanelStyles = css`
     color: var(--sm-success);
     font-size: 0.88rem;
   }
+  .embedded-subblock {
+    margin-top: 0.75rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--sm-border);
+  }
+  .embedded-subhead {
+    margin: 0 0 0.35rem;
+    font-size: 0.92rem;
+    color: var(--sm-text-muted);
+  }
+  .embedded-sublist {
+    margin-top: 0.35rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
 `;

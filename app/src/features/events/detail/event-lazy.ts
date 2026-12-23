@@ -30,7 +30,7 @@ export type EventLazyKey =
 /** Lazy chunk loaders keyed by `EventLazyKey` for `LazyElementController` and `loadOnce`. */
 export const EVENT_LAZY_LOADERS: Record<EventLazyKey, () => Promise<unknown>> = {
   'tab:patch': () => import('../patch/sm-event-patch-tab.js'),
-  'tab:stage-plot': () => import('../stage-plot/sm-event-stage-plot-tab.js'),
+  'tab:stage-plot': () => import('./sm-event-stage-plot-host.js'),
   'tab:pack': () => import('../pack/sm-event-pack-tab.js'),
   'modal:advancing': () => import('../stage-plot/sm-advancing-packet-modal.js'),
   'print:pack': () => import('../print/sm-event-pack-sheet.js'),

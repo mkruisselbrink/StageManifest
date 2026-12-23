@@ -6,11 +6,17 @@
  * `@media print` overlays, and confirmation/edit dialogs.
  */
 
-import type { EventPatchSheetPayload, ItemModel, StageEvent } from '@stagemanifest/core';
+import type {
+  EmbeddedDocumentSummaryResponse,
+  EventPatchSheetPayload,
+  ItemModel,
+  StageEvent,
+} from '@stagemanifest/core';
 import type {
   AppStateSnapshot,
   EventDetailResponse,
   EventStagePlotsResponse,
+  OfflineEventBundle,
 } from '@stagemanifest/state';
 import { html, type TemplateResult } from 'lit';
 import '@stagemanifest/ui/define/sm-confirm-dialog';
@@ -24,6 +30,7 @@ export function renderEventPrintOverlays(p: {
   readonly models: readonly ItemModel[];
   readonly patchSheet: EventPatchSheetPayload | null;
   readonly stagePlotsData: EventStagePlotsResponse | null;
+  readonly embeddedDocs: readonly EmbeddedDocumentSummaryResponse[];
   readonly selectedActId: string;
   readonly patchPrintView?: string;
   readonly advOpts: {
@@ -53,6 +60,7 @@ export function renderEventPrintOverlays(p: {
       .event=${p.event}
       .models=${p.models}
       .stagePlotsData=${p.stagePlotsData}
+      .embeddedDocs=${p.embeddedDocs}
       .patchSheet=${p.patchSheet}
       .selectedActId=${p.selectedActId}
       ?includeStagePlot=${p.printTarget === 'stage-plot' ? true : p.advOpts.plot}
@@ -75,6 +83,7 @@ export function renderEventDetailDialogs(p: {
     readonly patch: boolean;
   };
   readonly acts: readonly { readonly id: string; readonly name: string }[];
+  readonly hasEmbeddedPlots: boolean;
   readonly selectedActId: string;
   readonly showEditEvent: boolean;
   readonly pendingTabSwitchOpen: boolean;
@@ -102,6 +111,7 @@ export function renderEventDetailDialogs(p: {
       ?includeBackbonePlot=${p.advOpts.backbone}
       ?includePower=${p.advOpts.power}
       ?includePatch=${p.advOpts.patch}
+      ?hasEmbeddedPlots=${p.hasEmbeddedPlots}
       .acts=${p.acts}
       .selectedActId=${p.selectedActId}
       @sm-close=${p.onCloseAdvancing}
@@ -154,17 +164,14 @@ export function renderEventTabPanel(p: {
   readonly readiness: unknown;
   readonly patchSummary: unknown;
   readonly conflicts: readonly unknown[];
-  readonly offlineBundle: unknown;
+  readonly offlineBundle: OfflineEventBundle | null;
   readonly patchSheet: EventPatchSheetPayload | null;
-  readonly stagePlotsData: EventStagePlotsResponse | null;
-  readonly selectedActId: string;
   readonly onRefresh: (packOnly?: boolean) => void;
   readonly onRemoveItem: (itemId: string) => void;
   readonly onOpenPatchTab: () => void;
+  readonly onOpenStagePlotTab: () => void;
   readonly onPatchSheetLoaded: (sheet: EventPatchSheetPayload, selectedActId: string) => void;
-  readonly onSelectAct: (actId: string) => void;
-  readonly onStagePlotSaved: (data: EventStagePlotsResponse) => void;
-  readonly onOpenAdvancing: () => void;
+  readonly onStagePlotSaved: () => void;
 }): TemplateResult {
   if (p.tab === 'plan') {
     return html`
@@ -188,6 +195,7 @@ export function renderEventTabPanel(p: {
           ?isAdmin=${p.canEditPlan}
           @sm-event-refresh=${() => p.onRefresh()}
           @sm-open-patch-tab=${p.onOpenPatchTab}
+          @sm-open-stage-plot-tab=${p.onOpenStagePlotTab}
         ></sm-event-readiness-panel>
       </div>
     `;
@@ -208,20 +216,14 @@ export function renderEventTabPanel(p: {
   }
   if (p.tab === 'stage-plot') {
     return html`
-      <sm-event-stage-plot-tab
+      <sm-event-stage-plot-host
         .store=${p.store}
         .state=${p.state}
         .eventId=${p.eventId}
         ?canEdit=${p.canEditPlot}
-        .eventItems=${p.detail.items}
-        .patchSheet=${p.patchSheet}
-        .stagePlotsData=${p.stagePlotsData}
-        .selectedActId=${p.selectedActId}
-        @sm-select-act=${(e: CustomEvent<{ actId: string }>) => p.onSelectAct(e.detail.actId)}
-        @sm-stage-plot-saved=${(e: CustomEvent<EventStagePlotsResponse>) =>
-          p.onStagePlotSaved(e.detail)}
-        @sm-stage-plot-reload=${() => p.onRefresh()}
-      ></sm-event-stage-plot-tab>
+        .offlineBundle=${p.offlineBundle}
+        @sm-stage-plot-saved=${() => p.onStagePlotSaved()}
+      ></sm-event-stage-plot-host>
     `;
   }
   return html`

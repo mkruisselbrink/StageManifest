@@ -20,6 +20,11 @@ import {
 import { html, type TemplateResult } from 'lit';
 import { downloadTextFile } from 'stagebus/utils';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
+import type { SvgBlobUrlCache } from '../../shared/svg-blob-url.js';
+import {
+  renderSharedEmbeddedAdvancing,
+  type SharedEmbeddedStagePayload,
+} from './share-embedded-section.js';
 
 /** Shape of one act block returned by `GET /api/share/:token` for `event_advancing`. */
 export interface SharedActPayload {
@@ -53,6 +58,7 @@ export interface SharedEventAdvancingPayload {
   readonly singleActOnly: boolean;
   readonly devices: readonly EventPatchDevice[];
   readonly acts: readonly SharedActPayload[];
+  readonly embeddedStages?: readonly SharedEmbeddedStagePayload[];
   readonly packList:
     | readonly {
         readonly modelName: string;
@@ -74,21 +80,44 @@ export function renderSharedEventAdvancing(p: {
   readonly selectedActId: string;
   readonly activeTab: 'stage-plot' | 'power' | 'patch' | 'pack';
   readonly plotMode: 'combined' | 'stage_setup' | 'power_backbone';
+  readonly embedColorMode?: 'print_bw' | 'print_color';
+  readonly svgCache?: SvgBlobUrlCache;
   readonly onSelectAct: (actId: string) => void;
   readonly onSelectTab: (tab: 'stage-plot' | 'power' | 'patch' | 'pack') => void;
   readonly onPlotMode: (mode: 'combined' | 'stage_setup' | 'power_backbone') => void;
+  readonly onEmbedColorMode?: (mode: 'print_bw' | 'print_color') => void;
 }): TemplateResult {
   const { data, scope } = p;
+  const startDate = new Date(data.event.startAt).toLocaleDateString();
+  const endDate = new Date(data.event.endAt).toLocaleDateString();
+  const dateDisplay = startDate === endDate ? startDate : `${startDate} – ${endDate}`;
+
+  if (data.embeddedStages && data.embeddedStages.length > 0 && p.svgCache) {
+    return renderSharedEmbeddedAdvancing({
+      eventName: data.event.name,
+      stages: data.embeddedStages,
+      scope,
+      selectedActId: p.selectedActId,
+      activeTab: p.activeTab,
+      colorMode: p.embedColorMode ?? 'print_bw',
+      svgCache: p.svgCache,
+      onSelectAct: p.onSelectAct,
+      onSelectTab: p.onSelectTab,
+      onColorMode: (mode) => p.onEmbedColorMode?.(mode),
+      packList: data.packList,
+      singleActOnly: data.singleActOnly,
+      eventVenue: data.event.venue,
+      dateDisplay,
+      eventNotes: data.event.notes,
+    });
+  }
+
   const currentAct = data.acts.find((a) => a.act.id === p.selectedActId) ?? data.acts[0] ?? null;
 
   const hasPlot = (scope.includeStagePlot ?? true) && Boolean(currentAct?.stagePlot);
   const hasPower = (scope.includePowerSchedule ?? true) && Boolean(currentAct?.powerSchedule);
   const hasPatch = (scope.includePatchList ?? true) && Boolean(currentAct?.patch);
   const hasPack = Boolean(scope.includePackList && data.packList);
-
-  const startDate = new Date(data.event.startAt).toLocaleDateString();
-  const endDate = new Date(data.event.endAt).toLocaleDateString();
-  const dateDisplay = startDate === endDate ? startDate : `${startDate} – ${endDate}`;
   const actBadgeLabel = currentAct
     ? /^act\b/i.test(currentAct.act.name.trim())
       ? currentAct.act.name

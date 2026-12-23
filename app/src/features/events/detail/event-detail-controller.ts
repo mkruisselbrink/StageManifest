@@ -8,6 +8,7 @@
  */
 
 import type {
+  EmbeddedDocumentSummaryResponse,
   EventConflict,
   EventPatchSheetPayload,
   EventReadinessReport,
@@ -24,7 +25,7 @@ import type {
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 
 /** Explicit refresh scope for `EventDetailController.reload()`. */
-export type EventDetailReloadPart = 'all' | 'pack' | 'patch';
+export type EventDetailReloadPart = 'all' | 'pack' | 'patch' | 'readiness';
 
 /** Single data owner controller for the Event Detail workspace. */
 export class EventDetailController implements ReactiveController {
@@ -36,6 +37,7 @@ export class EventDetailController implements ReactiveController {
   public offlineBundle: OfflineEventBundle | null = null;
   public patchSheet: EventPatchSheetPayload | null = null;
   public stagePlotsData: EventStagePlotsResponse | null = null;
+  public embeddedDocs: readonly EmbeddedDocumentSummaryResponse[] = [];
 
   private readonly host: ReactiveControllerHost;
   private readonly getContext: () => {
@@ -91,10 +93,11 @@ export class EventDetailController implements ReactiveController {
     this.offlineBundle = null;
     this.patchSheet = null;
     this.stagePlotsData = null;
+    this.embeddedDocs = [];
     this.loadError = '';
   }
 
-  /** Reloads the requested event data slice (`'all'`, `'pack'`, or `'patch'`). */
+  /** Reloads the requested event data slice (`'all'`, `'pack'`, `'patch'`, or `'readiness'`). */
   public async reload(part: EventDetailReloadPart = 'all'): Promise<void> {
     if (part === 'pack') {
       await this.reloadPackOnly();
@@ -102,6 +105,10 @@ export class EventDetailController implements ReactiveController {
     }
     if (part === 'patch') {
       await this.reloadPatchSheet();
+      return;
+    }
+    if (part === 'readiness') {
+      await this.reloadReadinessOnly();
       return;
     }
     await this.reloadAll();
@@ -123,6 +130,7 @@ export class EventDetailController implements ReactiveController {
 
   private applyOfflineBundle(bundle: OfflineEventBundle): void {
     this.offlineBundle = bundle;
+    this.embeddedDocs = (bundle.embeddedDocuments ?? []).filter((d) => d.appKind === 'stageplot');
     this.detail = {
       event: bundle.event,
       items: bundle.items,
@@ -163,6 +171,30 @@ export class EventDetailController implements ReactiveController {
     this.host.requestUpdate();
   }
 
+  private async reloadReadinessOnly(): Promise<void> {
+    const { store, eventId } = this.getContext();
+    if (!eventId || this.isEffectiveOffline) return;
+    const seq = this.loadSeq;
+    const reqEventId = eventId;
+    try {
+      const [r, c, emb] = await Promise.all([
+        store.events.getEventReadiness(eventId),
+        store.events.getEventConflicts(eventId),
+        store.events.listEmbeddedDocuments?.(eventId, 'stageplot')?.catch(() => ({
+          documents: [],
+        })) ?? Promise.resolve({ documents: [] }),
+      ]);
+      if (seq !== this.loadSeq || reqEventId !== this.getContext().eventId) return;
+      this.readiness = r.readiness;
+      this.patchSummary = r.patchSummary ?? null;
+      this.conflicts = c.conflicts;
+      this.embeddedDocs = emb.documents;
+      this.host.requestUpdate();
+    } catch {
+      // Non-fatal readiness refresh error.
+    }
+  }
+
   private async reloadAll(): Promise<void> {
     const { store, state, eventId } = this.getContext();
     if (!eventId) return;
@@ -185,11 +217,14 @@ export class EventDetailController implements ReactiveController {
     }
 
     try {
-      const [detail, r, c, sp] = await Promise.all([
+      const [detail, r, c, sp, emb] = await Promise.all([
         store.events.getEvent(eventId),
         store.events.getEventReadiness(eventId),
         store.events.getEventConflicts(eventId),
         store.events.getEventStagePlots(eventId).catch(() => null),
+        store.events.listEmbeddedDocuments?.(eventId, 'stageplot')?.catch(() => ({
+          documents: [],
+        })) ?? Promise.resolve({ documents: [] }),
       ]);
       if (seq !== this.loadSeq) return;
       this.offlineBundle = null;
@@ -199,6 +234,7 @@ export class EventDetailController implements ReactiveController {
       this.patchSummary = r.patchSummary ?? null;
       this.conflicts = c.conflicts;
       this.stagePlotsData = sp;
+      this.embeddedDocs = emb.documents;
       this.host.requestUpdate();
       if (state.pinnedEventIds.includes(eventId)) {
         void store.refreshPinnedEvent(eventId, this.cacheManuals);

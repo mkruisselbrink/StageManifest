@@ -8,6 +8,7 @@
  * printable Pack Sheet.
  */
 
+import type { EventAct } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
@@ -101,7 +102,7 @@ export class SmEventDetailView extends LitElement {
     },
     tags: {
       'tab:patch': 'sm-event-patch-tab',
-      'tab:stage-plot': 'sm-event-stage-plot-tab',
+      'tab:stage-plot': 'sm-event-stage-plot-host',
       'tab:pack': 'sm-event-pack-tab',
       'modal:advancing': 'sm-advancing-packet-modal',
       'print:pack': 'sm-event-pack-sheet',
@@ -213,9 +214,51 @@ export class SmEventDetailView extends LitElement {
   }
 
   private getStagePlotTab() {
-    return this.renderRoot.querySelector('sm-event-stage-plot-tab') as
+    return this.renderRoot.querySelector('sm-event-stage-plot-host') as
       | (HTMLElement & { hasUnsavedChanges?: () => boolean; saveNow?: () => Promise<boolean> })
       | null;
+  }
+
+  private getAdvancingActs(): readonly EventAct[] {
+    const out: EventAct[] = [];
+    const seen = new Set<string>();
+    for (const doc of this.data.embeddedDocs) {
+      for (const act of doc.derivedExports?.patchSheet?.acts ?? []) {
+        if (seen.has(act.actId)) continue;
+        seen.add(act.actId);
+        out.push({
+          id: act.actId,
+          eventId: this.eventId,
+          name:
+            this.data.embeddedDocs.length > 1 && doc.label !== act.actName
+              ? `${doc.label}: ${act.actName}`
+              : act.actName,
+          actKind: act.actKind === 'festival_base' ? 'festival_base' : 'act',
+          sortOrder: out.length,
+          setStartAt: null,
+          setEndAt: null,
+          notes: '',
+          createdAt: doc.updatedAt,
+        });
+      }
+      for (const svg of doc.derivedExports?.plotSvgs ?? []) {
+        if (seen.has(svg.actId)) continue;
+        seen.add(svg.actId);
+        out.push({
+          id: svg.actId,
+          eventId: this.eventId,
+          name: svg.actName,
+          actKind: 'act',
+          sortOrder: out.length,
+          setStartAt: null,
+          setEndAt: null,
+          notes: '',
+          createdAt: doc.updatedAt,
+        });
+      }
+    }
+    if (out.length > 0) return out;
+    return this.data.stagePlotsData?.acts ?? this.data.patchSheet?.acts ?? [];
   }
 
   private flushOrPromptLeave(
@@ -310,6 +353,9 @@ export class SmEventDetailView extends LitElement {
     const isPinned = s.pinnedEventIds.includes(event.id);
     const printDisabled = this.tab === 'patch' && this.data.patchSheet === null;
 
+    const hasEmbeddedPlots = this.data.embeddedDocs.length > 0;
+    const advancingActs = this.getAdvancingActs();
+
     return html`
       <div class="screen-only">
         <sm-event-detail-header
@@ -365,23 +411,18 @@ export class SmEventDetailView extends LitElement {
               conflicts: this.data.conflicts,
               offlineBundle: this.data.offlineBundle,
               patchSheet: this.data.patchSheet,
-              stagePlotsData: this.data.stagePlotsData,
-              selectedActId: this.patchSelectedActId,
               onRefresh: (packOnly) => void this.data.reload(packOnly ? 'pack' : 'all'),
               onRemoveItem: (id) => (this.confirmRemoveItemId = id),
               onOpenPatchTab: () => this.requestTabSwitch('patch'),
+              onOpenStagePlotTab: () => this.requestTabSwitch('stage-plot'),
               onPatchSheetLoaded: (sheet, actId) => {
                 this.data.patchSheet = sheet;
                 this.patchSelectedView = actId || '';
                 if (actId && actId !== '__matrix__') this.patchSelectedActId = actId;
               },
-              onSelectAct: (actId) => (this.patchSelectedActId = actId),
-              onStagePlotSaved: (data) => {
-                this.data.stagePlotsData = data;
-                void this.data.reload('all');
-                void this.data.reload('patch');
+              onStagePlotSaved: () => {
+                void this.data.reload('readiness');
               },
-              onOpenAdvancing: () => void this.openAdvancing(),
             });
           })()}
         </div>
@@ -391,7 +432,7 @@ export class SmEventDetailView extends LitElement {
         open: this.showShareModal,
         store: this.store,
         event,
-        acts: this.data.stagePlotsData?.acts ?? this.data.patchSheet?.acts ?? [],
+        acts: advancingActs,
         onClose: () => (this.showShareModal = false),
       })}
       ${renderEventPrintOverlays({
@@ -402,6 +443,7 @@ export class SmEventDetailView extends LitElement {
         models: this.data.offlineBundle?.models ?? s.allModels,
         patchSheet: this.data.patchSheet,
         stagePlotsData: this.data.stagePlotsData,
+        embeddedDocs: this.data.embeddedDocs,
         selectedActId: this.patchSelectedActId,
         patchPrintView: this.patchSelectedView,
         advOpts: this.advOpts,
@@ -411,7 +453,8 @@ export class SmEventDetailView extends LitElement {
         event,
         showAdvancingModal: this.showAdvancingModal,
         advOpts: this.advOpts,
-        acts: this.data.stagePlotsData?.acts ?? this.data.patchSheet?.acts ?? [],
+        acts: advancingActs,
+        hasEmbeddedPlots,
         selectedActId: this.patchSelectedActId,
         showEditEvent: this.showEditEvent,
         pendingTabSwitchOpen: this.pendingTabSwitch !== null,

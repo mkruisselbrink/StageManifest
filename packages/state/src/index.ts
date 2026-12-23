@@ -5,6 +5,7 @@
 
 export { AuthApi } from './api/auth.js';
 export { CatalogApi } from './api/catalog.js';
+export { EmbeddedDocsApi } from './api/embedded-docs.js';
 export { EnrichmentApi } from './api/enrichment.js';
 export { EventsApi } from './api/events.js';
 export { PatchApi } from './api/patch.js';
@@ -32,6 +33,7 @@ export type {
   CloneEventActInput,
   CreateCategoryInput,
   CreateConnectorTypeInput,
+  CreateEmbeddedDocumentInput,
   CreateEventActInput,
   CreateInputPatchInput,
   CreateKitInput,
@@ -46,10 +48,12 @@ export type {
   CreateUnitInput,
   CreateWirelessFamilyInput,
   KitItemInput,
+  SaveEmbeddedDocumentInput,
   SaveStagePlotInput,
   TransferBulkStockInput,
   UpdateCategoryInput,
   UpdateConnectorTypeInput,
+  UpdateEmbeddedSummaryInput,
   UpdateEventActInput,
   UpdateEventInput,
   UpdateInputPatchInput,

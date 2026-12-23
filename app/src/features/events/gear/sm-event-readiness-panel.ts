@@ -8,6 +8,7 @@
 
 import {
   getRequirementLabel,
+  type EmbeddedModelDemandStatus,
   type EventConflict,
   type EventReadinessReport,
 } from '@stagemanifest/core';
@@ -22,6 +23,10 @@ import { html, LitElement } from 'lit';
 import { formatDateTime } from '../../../lib/format/datetime.js';
 import { navigateTo } from '../../../routing/router.js';
 import { emitToast } from '../../../lib/toast.js';
+import {
+  renderEmbeddedPreflightRow,
+  renderEmbeddedReadinessSections,
+} from './readiness-embedded.js';
 import { eventReadinessPanelStyles } from './sm-event-readiness-panel.css.js';
 
 function conflictBadgeLabel(
@@ -69,6 +74,21 @@ export class SmEventReadinessPanel extends LitElement {
 
   private emitRefresh(): void {
     this.dispatchEvent(new CustomEvent('sm-event-refresh', { bubbles: true, composed: true }));
+  }
+
+  private async addEmbeddedModelShortfall(demand: EmbeddedModelDemandStatus): Promise<void> {
+    if (demand.shortfall <= 0) return;
+    try {
+      await this.store.events.addEventItem(this.detail.event.id, {
+        modelId: demand.modelId,
+        quantity: demand.shortfall,
+        source: 'requirement',
+      });
+      this.emitRefresh();
+      emitToast(this, `Added ${demand.shortfall}× ${demand.modelName}`, 'success');
+    } catch (err) {
+      emitToast(this, err instanceof Error ? err.message : 'Failed to add item', 'error');
+    }
   }
 
   private requirementSources(kind: string): string[] {
@@ -153,6 +173,18 @@ export class SmEventReadinessPanel extends LitElement {
                     </button>
                   </div>
                 </div>`
+              : ''
+          }
+          ${
+            !s.offlineMode && this.readiness
+              ? renderEmbeddedPreflightRow(this.readiness, () =>
+                  this.dispatchEvent(
+                    new CustomEvent('sm-open-stage-plot-tab', {
+                      bubbles: true,
+                      composed: true,
+                    }),
+                  ),
+                )
               : ''
           }
           ${
@@ -295,9 +327,22 @@ export class SmEventReadinessPanel extends LitElement {
                       </div>
                     `;
                   })
-                : html`<div class="readiness-note-muted">
-                    No cable or wireless requirements on this event yet.
-                  </div>`
+                : !this.readiness?.embeddedModelDemands?.length &&
+                    !this.readiness?.embeddedCableRuns?.length &&
+                    !this.readiness?.embeddedAdvisories?.length
+                  ? html`<div class="readiness-note-muted">
+                      No cable or wireless requirements on this event yet.
+                    </div>`
+                  : ''
+          }
+          ${
+            !s.offlineMode && this.readiness
+              ? renderEmbeddedReadinessSections({
+                  readiness: this.readiness,
+                  isAdmin: this.isAdmin,
+                  onAddModelShortfall: (m) => void this.addEmbeddedModelShortfall(m),
+                })
+              : ''
           }
         </section>
 

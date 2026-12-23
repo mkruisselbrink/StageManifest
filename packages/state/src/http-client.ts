@@ -20,6 +20,7 @@ import {
 } from './api-types.js';
 import { AuthApi } from './api/auth.js';
 import { CatalogApi } from './api/catalog.js';
+import { EmbeddedDocsApi } from './api/embedded-docs.js';
 import { EnrichmentApi } from './api/enrichment.js';
 import { EventsApi } from './api/events.js';
 import { PatchApi } from './api/patch.js';
@@ -49,6 +50,7 @@ export class StageManifestClient {
   public readonly catalog: CatalogApi;
   public readonly units: UnitsApi;
   public readonly events: EventsApi;
+  public readonly embeddedDocs: EmbeddedDocsApi;
   public readonly patch: PatchApi;
   public readonly enrichment: EnrichmentApi;
   public readonly shares: SharesApi;
@@ -60,6 +62,7 @@ export class StageManifestClient {
     this.catalog = new CatalogApi(this.transport);
     this.units = new UnitsApi(this.transport);
     this.events = new EventsApi(this.transport);
+    this.embeddedDocs = new EmbeddedDocsApi(this.transport);
     this.patch = new PatchApi(this.transport);
     this.enrichment = new EnrichmentApi(this.transport);
     this.shares = new SharesApi(this.transport);

@@ -3,22 +3,30 @@
 
 /**
  * Printable `@media print` Advancing Packet (`<sm-event-advancing-packet>`)
- * combining vector Stage Plot SVG(s), AC Power Circuit Schedule, and optional
- * Input/Output Patch Sheet with clean page breaks.
+ * rendering stored embedded stage plot SVGs (`<img src="blob:...">`) + derived
+ * AC Power & Patch Sheet tables across all stage documents (with legacy fallback).
  */
 
 import {
   DEFAULT_CONNECTOR_TYPES,
   filterStagePlotForMode,
   renderStagePlotSvg,
+  type EmbeddedDocumentRecord,
+  type EmbeddedDocumentSummaryResponse,
   type EventPatchSheetPayload,
   type ItemModel,
   type StageEvent,
 } from '@stagemanifest/core';
 import type { AppStateSnapshot, EventStagePlotsResponse } from '@stagemanifest/state';
-import { html, LitElement } from 'lit';
+import { html, LitElement, type TemplateResult } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { formatDateRange } from '../../../lib/format/datetime.js';
+import {
+  pickPlotSvgForAct,
+  renderDerivedPatchActTables,
+  renderDerivedPlotSvgImg,
+} from '../../../shared/embedded-preview.js';
+import { SvgBlobUrlCache } from '../../../shared/svg-blob-url.js';
 import { eventAdvancingPacketStyles } from './sm-event-advancing-packet.css.js';
 import './sm-event-patch-sheet.js';
 
@@ -32,6 +40,7 @@ export class SmEventAdvancingPacket extends LitElement {
     event: { attribute: false },
     models: { attribute: false },
     stagePlotsData: { attribute: false },
+    embeddedDocs: { attribute: false },
     patchSheet: { attribute: false },
     selectedActId: { type: String },
     includeStagePlot: { type: Boolean },
@@ -45,6 +54,7 @@ export class SmEventAdvancingPacket extends LitElement {
   public event: StageEvent | null = null;
   public models: readonly ItemModel[] = [];
   public stagePlotsData: EventStagePlotsResponse | null = null;
+  public embeddedDocs: readonly (EmbeddedDocumentRecord | EmbeddedDocumentSummaryResponse)[] = [];
   public patchSheet: EventPatchSheetPayload | null = null;
   public selectedActId = '';
   public includeStagePlot = true;
@@ -52,8 +62,122 @@ export class SmEventAdvancingPacket extends LitElement {
   public includePowerSchedule = true;
   public includePatchSheet = true;
 
+  private readonly svgCache = new SvgBlobUrlCache(this);
+
+  private renderEmbeddedPacket(
+    dateLine: string,
+    footerBrand: string,
+  ): TemplateResult | readonly TemplateResult[] {
+    const stageDocs = this.embeddedDocs.filter(
+      (d) => d.appKind === 'stageplot' && d.derivedExports,
+    );
+    const activeKeys = new Set<string>();
+    const pages: TemplateResult[] = [];
+
+    for (const doc of stageDocs) {
+      const exports = doc.derivedExports!;
+      const acts = exports.patchSheet?.acts ?? [];
+      const plotSvgs = exports.plotSvgs ?? [];
+      const actIds = new Set<string>([
+        ...acts.map((a) => a.actId),
+        ...plotSvgs.map((p) => p.actId),
+      ]);
+      const targetActIds =
+        this.selectedActId && actIds.has(this.selectedActId)
+          ? [this.selectedActId]
+          : Array.from(actIds);
+
+      for (const actId of targetActIds) {
+        const actObj = acts.find((a) => a.actId === actId) ?? null;
+        const svgObj = this.includeStagePlot
+          ? pickPlotSvgForAct(plotSvgs, actId, 'print_bw')
+          : null;
+        const actLabel = actObj?.actName ?? svgObj?.actName ?? doc.label;
+        const stageHeading = `${doc.label}${actLabel !== doc.label ? ` — ${actLabel}` : ''}`;
+
+        if (svgObj || (actObj && this.includePowerSchedule)) {
+          const cacheKey = `pkt:${doc.id}:${actId}:${svgObj?.colorMode ?? 'none'}`;
+          if (svgObj) activeKeys.add(cacheKey);
+          pages.push(html`
+            <section class="packet-page">
+              <div class="packet-header">
+                <h1>${this.event!.name} — ${stageHeading}</h1>
+                <div class="packet-meta">
+                  <div>${dateLine}</div>
+                  ${this.event!.venue ? html`<div>${this.event!.venue}</div>` : ''}
+                </div>
+              </div>
+              ${
+                svgObj
+                  ? html`<div class="svg-frame">
+                      ${renderDerivedPlotSvgImg(svgObj, this.svgCache, cacheKey, stageHeading)}
+                    </div>`
+                  : ''
+              }
+              ${
+                actObj && this.includePowerSchedule
+                  ? renderDerivedPatchActTables(actObj, {
+                      includePower: true,
+                      includePatch: false,
+                    })
+                  : ''
+              }
+              <div class="footer-bar">
+                <span>${footerBrand} · ${doc.label}</span>
+                <span>${this.event!.name}</span>
+              </div>
+            </section>
+          `);
+        }
+
+        if (actObj && this.includePatchSheet) {
+          pages.push(html`
+            <section class="packet-page">
+              <div class="packet-header">
+                <h1>${this.event!.name} — Patch Sheet (${stageHeading})</h1>
+                <div class="packet-meta">
+                  <div>${dateLine}</div>
+                  ${this.event!.venue ? html`<div>${this.event!.venue}</div>` : ''}
+                </div>
+              </div>
+              ${renderDerivedPatchActTables(actObj, {
+                includePower: false,
+                includePatch: true,
+              })}
+              <div class="footer-bar">
+                <span>${footerBrand} · Patch Sheet</span>
+                <span>${this.event!.name}</span>
+              </div>
+            </section>
+          `);
+        }
+      }
+    }
+
+    this.svgCache.retainKeys(activeKeys);
+    return pages;
+  }
+
   protected override render() {
     if (!this.active || !this.event) return html``;
+
+    const dateLine = formatDateRange(
+      this.event.startAt,
+      this.event.endAt,
+      this.state?.instanceTimezone ?? 'UTC',
+    );
+    const footerBrand = this.state?.companyName?.trim() || 'StageManifest';
+
+    const hasEmbeddedExports = this.embeddedDocs.some(
+      (d) =>
+        d.appKind === 'stageplot' &&
+        ((d.derivedExports?.plotSvgs?.length ?? 0) > 0 ||
+          (d.derivedExports?.patchSheet?.acts.length ?? 0) > 0),
+    );
+    if (hasEmbeddedExports) {
+      return this.renderEmbeddedPacket(dateLine, footerBrand);
+    }
+
     const effPlots = this.stagePlotsData?.effectivePlots ?? [];
     const targetPlot = effPlots.find((p) => p.actId === this.selectedActId) ?? effPlots[0] ?? null;
     const circuits = (this.stagePlotsData?.verification.circuits ?? []).filter(
@@ -69,12 +193,6 @@ export class SmEventAdvancingPacket extends LitElement {
       ).map((c) => [c.id, c.label.replace(/\s*\((Male|Female)\)$/i, '')]),
     );
 
-    const dateLine = formatDateRange(
-      this.event.startAt,
-      this.event.endAt,
-      this.state?.instanceTimezone ?? 'UTC',
-    );
-    const footerBrand = this.state?.companyName?.trim() || 'StageManifest';
     const splitPlots = this.includeStagePlot && this.includeBackbonePlot;
     const mixerDeviceIds = new Set(
       (this.patchSheet?.devices ?? []).filter((d) => d.role === 'mixer').map((d) => d.id),

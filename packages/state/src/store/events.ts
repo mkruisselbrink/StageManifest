@@ -5,8 +5,13 @@
 
 import type {
   ContainerOverrideAction,
+  EmbedAppKind,
+  EmbedReadinessStatus,
+  EmbeddedDocumentRecord,
+  EmbeddedDocumentSummaryResponse,
   EventConflict,
   EventContainerOverride,
+  EventEmbedContextResponse,
   EventItem,
   EventItemSource,
   EventKind,
@@ -24,7 +29,13 @@ import type {
   EventReadinessStagePlotSummary,
   EventStagePlotsResponse,
 } from '../api-types.js';
-import type { SaveStagePlotInput, UpdateEventInput } from '../api-requests.js';
+import type {
+  CreateEmbeddedDocumentInput,
+  SaveEmbeddedDocumentInput,
+  SaveStagePlotInput,
+  UpdateEmbeddedSummaryInput,
+  UpdateEventInput,
+} from '../api-requests.js';
 import type { StoreDomainContext } from './context.js';
 
 /** Domain facade for event lifecycle, pack lists, assignments, waivers, WSS, and stage plots. */
@@ -240,5 +251,61 @@ export class StoreEventsActions {
     projectJson?: string,
   ): Promise<EventStagePlotsResponse & { readonly importedCount: number }> {
     return this.ctx.client.events.importWssToStagePlot(eventId, actId, projectJson);
+  }
+
+  public listEmbeddedDocuments(
+    eventId: string,
+    appKind?: EmbedAppKind,
+  ): Promise<{ readonly documents: readonly EmbeddedDocumentSummaryResponse[] }> {
+    return this.ctx.client.embeddedDocs.listEmbeddedDocuments(eventId, appKind);
+  }
+
+  public getEmbeddedDocument(
+    eventId: string,
+    docId: string,
+  ): Promise<{ readonly document: EmbeddedDocumentRecord }> {
+    return this.ctx.client.embeddedDocs.getEmbeddedDocument(eventId, docId);
+  }
+
+  public createEmbeddedDocument(
+    eventId: string,
+    body: CreateEmbeddedDocumentInput,
+  ): Promise<{ readonly document: EmbeddedDocumentRecord }> {
+    return this.ctx.client.embeddedDocs.createEmbeddedDocument(eventId, body);
+  }
+
+  public saveEmbeddedDocument(
+    eventId: string,
+    docId: string,
+    body: SaveEmbeddedDocumentInput,
+  ): Promise<{
+    readonly document: EmbeddedDocumentRecord;
+    readonly readiness: EmbedReadinessStatus;
+  }> {
+    return this.ctx.client.embeddedDocs.saveEmbeddedDocument(eventId, docId, body);
+  }
+
+  public updateEmbeddedDocumentSummary(
+    eventId: string,
+    docId: string,
+    body: UpdateEmbeddedSummaryInput,
+  ): Promise<{
+    readonly document: EmbeddedDocumentSummaryResponse;
+    readonly revision: number;
+    readonly summarySha256: string;
+    readonly readiness: EmbedReadinessStatus;
+  }> {
+    return this.ctx.client.embeddedDocs.updateEmbeddedDocumentSummary(eventId, docId, body);
+  }
+
+  public deleteEmbeddedDocument(eventId: string, docId: string): Promise<void> {
+    return this.ctx.client.embeddedDocs.deleteEmbeddedDocument(eventId, docId);
+  }
+
+  public getEventEmbedContext(
+    eventId: string,
+    appKind?: EmbedAppKind,
+  ): Promise<EventEmbedContextResponse> {
+    return this.ctx.client.embeddedDocs.getEventEmbedContext(eventId, appKind);
   }
 }

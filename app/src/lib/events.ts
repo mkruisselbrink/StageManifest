@@ -9,6 +9,9 @@ import type {
   AttachmentKind,
   Category,
   EffectiveStagePlot,
+  EmbedReadinessStatus,
+  EmbeddedDocumentRecord,
+  EmbeddedDocumentSummaryResponse,
   EventAct,
   EventInputPatch,
   EventOutputPatch,
@@ -18,6 +21,7 @@ import type {
   EventStagePlot,
   EventStatus,
   EventUnitAssignment,
+  HostAssetDescriptor,
   InterconnectSpec,
   InternalProvision,
   ItemModel,
@@ -155,6 +159,17 @@ export interface SmEventMap {
   'sm-open-tab': CustomEvent<{ readonly tab: 'overview' | 'units' | 'specs' | 'files' }>;
   'sm-tab-change': CustomEvent<{ readonly tab: string }>;
   'sm-open-patch-tab': CustomEvent<void>;
+  'sm-open-stage-plot-tab': CustomEvent<void>;
+  'sm-embed-saved': CustomEvent<{
+    readonly document: EmbeddedDocumentRecord;
+    readonly readiness: EmbedReadinessStatus;
+  }>;
+  'sm-embed-summary-updated': CustomEvent<{
+    readonly document: EmbeddedDocumentSummaryResponse;
+    readonly readiness: EmbedReadinessStatus;
+  }>;
+  'sm-embed-dirty-changed': CustomEvent<{ readonly dirty: boolean }>;
+  'sm-embed-asset-uploaded': CustomEvent<{ readonly asset: HostAssetDescriptor }>;
   'sm-patch-sheet-loaded': CustomEvent<{
     readonly sheet: EventPatchSheetPayload;
     readonly selectedActId: string;
