@@ -7,6 +7,7 @@
  * SPA CSP headers, and static asset serving with `ETag` / `Range` support.
  */
 
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import type http from 'node:http';
 import path from 'node:path';
@@ -115,13 +116,31 @@ function applyStaticHeaders(headers: Headers, relPath: string, stageplotAppOrigi
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('Cache-Control', isHtml || isSw ? 'no-cache' : 'public, max-age=31536000, immutable');
   if (isHtml) {
+    // Keep the tiny SPA HTML shell out of CDN edge caches (e.g. Cloudflare) because its
+    // Content-Security-Policy depends on runtime server env, while browsers revalidate via ETag.
+    headers.set('CDN-Cache-Control', 'no-store');
     headers.set('Content-Security-Policy', buildSpaCsp(stageplotAppOrigin));
     headers.set('Referrer-Policy', 'same-origin');
   }
 }
 
+function buildHeaderBoundDigest(
+  headerSalt: string,
+): (body: Uint8Array<ArrayBuffer>) => ArrayBuffer {
+  const saltBytes = Buffer.from(`\0${headerSalt}`, 'utf8');
+  return (body: Uint8Array<ArrayBuffer>): ArrayBuffer => {
+    const digest = crypto.createHash('sha256').update(body).update(saltBytes).digest();
+    return new Uint8Array(digest).buffer;
+  };
+}
+
 function registerStaticServing(app: AppHono, staticDir: string, stageplotAppOrigin: string): void {
-  const etagMiddleware = etag();
+  const spaCsp = buildSpaCsp(stageplotAppOrigin);
+  const assetEtagMiddleware = etag();
+  const htmlEtagMiddleware = etag({
+    generateDigest: buildHeaderBoundDigest(spaCsp),
+  });
+
   app.use('*', async (c, next) => {
     if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
       return next();
@@ -139,20 +158,38 @@ function registerStaticServing(app: AppHono, staticDir: string, stageplotAppOrig
       root: target.rootReal,
       path: target.relPath,
     });
+    const isHtml = path.extname(target.relPath).toLowerCase() === '.html';
+    const isShareRoute = c.req.path.startsWith('/share/');
 
-    await etagMiddleware(c, async () => {
+    const applyResponseHeaders = () => {
+      applyStaticHeaders(c.res.headers, target.relPath, stageplotAppOrigin);
+      if (isShareRoute) {
+        c.res.headers.set('Cache-Control', 'no-store, max-age=0');
+        c.res.headers.set('X-Robots-Tag', 'noindex, nofollow');
+      }
+    };
+
+    const serveTarget = async () => {
       const res = await staticHandler(c, async () => {});
       if (res) {
         c.res = res;
       }
       if (c.res.status >= 200 && c.res.status < 300) {
-        applyStaticHeaders(c.res.headers, target.relPath, stageplotAppOrigin);
-        if (c.req.path.startsWith('/share/')) {
-          c.res.headers.set('Cache-Control', 'no-store, max-age=0');
-          c.res.headers.set('X-Robots-Tag', 'noindex, nofollow');
-        }
+        applyResponseHeaders();
       }
-    });
+    };
+
+    if (isShareRoute) {
+      await serveTarget();
+      return;
+    }
+
+    const activeEtag = isHtml ? htmlEtagMiddleware : assetEtagMiddleware;
+    await activeEtag(c, serveTarget);
+    if (c.res.status === 304) {
+      // Hono's etag() builds a bare 304 response containing only ETag; re-attach cache & security headers.
+      applyResponseHeaders();
+    }
   });
 }
 

@@ -110,6 +110,30 @@ describe('Embedded Documents Backend & Readiness (Slice 4)', () => {
       fs.mkdirSync(staticDir, { recursive: true });
       fs.writeFileSync(path.join(staticDir, 'index.html'), '<!doctype html><html></html>');
 
+      // 1. Capture ETag before STAGEPLOT_APP_URL is configured
+      const unconfigured = createAppServer(
+        loadServerConfig({
+          DATA_DIR: tmpRoot,
+          PORT: '0',
+          STATIC_DIR: staticDir,
+          SCRYPT_COST_N: '16384',
+        }),
+        { quiet: true },
+      );
+      let prevEtag: string;
+      try {
+        const beforeRes = await dispatch(unconfigured, 'GET', '/');
+        expect(beforeRes.status).toBe(200);
+        expect(beforeRes.headers['content-security-policy']).not.toContain('frame-src');
+        expect(beforeRes.headers['cdn-cache-control']).toBe('no-store');
+        prevEtag = String(beforeRes.headers['etag'] ?? '');
+        expect(prevEtag).toBeTruthy();
+      } finally {
+        await unconfigured.close();
+      }
+
+      // 2. Restart with STAGEPLOT_APP_URL set (same byte-identical index.html):
+      //    ETag must change so stale caches sending If-None-Match get 200 OK + fresh CSP.
       const handle = createAppServer(
         loadServerConfig({
           DATA_DIR: tmpRoot,
@@ -121,9 +145,23 @@ describe('Embedded Documents Backend & Readiness (Slice 4)', () => {
         { quiet: true },
       );
       try {
-        const res = await dispatch(handle, 'GET', '/');
+        const res = await dispatch(handle, 'GET', '/', {
+          headers: { 'If-None-Match': prevEtag },
+        });
         expect(res.status).toBe(200);
+        expect(res.headers['etag']).toBeTruthy();
+        expect(res.headers['etag']).not.toBe(prevEtag);
+        expect(res.headers['cdn-cache-control']).toBe('no-store');
         expect(res.headers['content-security-policy']).toContain(
+          "frame-src 'self' https://stageplot.example.com",
+        );
+
+        // Matching the new ETag returns 304 while preserving the updated CSP
+        const revalidated = await dispatch(handle, 'GET', '/', {
+          headers: { 'If-None-Match': String(res.headers['etag']) },
+        });
+        expect(revalidated.status).toBe(304);
+        expect(revalidated.headers['content-security-policy']).toContain(
           "frame-src 'self' https://stageplot.example.com",
         );
       } finally {

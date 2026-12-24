@@ -91,10 +91,22 @@ describe('Hono HTTP layer, static serving & error handling', () => {
     expect(indexRes.bodyText).toContain('StageManifest');
     expect(indexRes.headers['content-type']).toContain('text/html');
     expect(indexRes.headers['cache-control']).toBe('no-cache');
+    expect(indexRes.headers['cdn-cache-control']).toBe('no-store');
     expect(indexRes.headers['content-security-policy']).toContain("frame-ancestors 'none'");
     expect(indexRes.headers['referrer-policy']).toBe('same-origin');
     expect(indexRes.headers['x-content-type-options']).toBe('nosniff');
     expect(indexRes.headers['x-request-id']).toBeTruthy();
+    const indexEtag = indexRes.headers['etag'] as string;
+    expect(indexEtag).toBeTruthy();
+
+    // Conditional revalidation on index.html retains CSP and cache headers on 304
+    const indexNotMod = await dispatch(handle, 'GET', '/', {
+      headers: { 'If-None-Match': indexEtag },
+    });
+    expect(indexNotMod.status).toBe(304);
+    expect(indexNotMod.headers['cache-control']).toBe('no-cache');
+    expect(indexNotMod.headers['cdn-cache-control']).toBe('no-store');
+    expect(indexNotMod.headers['content-security-policy']).toContain("frame-ancestors 'none'");
 
     // Service worker must never be cached immutably
     const swRes = await dispatch(handle, 'GET', '/sw.js');
@@ -111,6 +123,7 @@ describe('Hono HTTP layer, static serving & error handling', () => {
     const jsRes = await dispatch(handle, 'GET', '/assets/app-abc123.js');
     expect(jsRes.status).toBe(200);
     expect(jsRes.headers['cache-control']).toContain('immutable');
+    expect(jsRes.headers['cdn-cache-control']).toBeUndefined();
     const etag = jsRes.headers['etag'] as string;
     expect(etag).toBeTruthy();
 
@@ -119,6 +132,7 @@ describe('Hono HTTP layer, static serving & error handling', () => {
     });
     expect(notModRes.status).toBe(304);
     expect(notModRes.bodyBuffer.byteLength).toBe(0);
+    expect(notModRes.headers['cache-control']).toContain('immutable');
     expect(notModRes.headers['x-request-id']).toBeTruthy();
 
     const headRes = await dispatch(handle, 'HEAD', '/assets/app-abc123.js');
