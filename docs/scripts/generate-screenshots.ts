@@ -323,7 +323,7 @@ try {
   while ((await toastClose.count()) > 0 && (await toastClose.first().isVisible())) {
     await toastClose.first().click();
   }
-  await page.locator('sm-embed-app-frame').scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(150);
   await page.screenshot({ path: path.join(outDir, 'event-stage-plot.png') });
 

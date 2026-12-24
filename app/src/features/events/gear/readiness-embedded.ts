@@ -114,7 +114,7 @@ export function renderEmbeddedPreflightRow(
       ? `${pf.errorCount} error${pf.errorCount === 1 ? '' : 's'}`
       : pf.warningCount > 0
         ? `${pf.warningCount} warning${pf.warningCount === 1 ? '' : 's'}`
-        : 'Preflight OK';
+        : 'Pre-Flight OK';
 
   return html`
     <div class="item-row patch-verified-row" data-testid="embedded-preflight-summary">
@@ -125,7 +125,7 @@ export function renderEmbeddedPreflightRow(
           ${
             pf.errorCount > 0 || pf.warningCount > 0
               ? ` · ${pf.errorCount} errors, ${pf.warningCount} warnings`
-              : ' · No pre-flight errors or warnings.'
+              : ' · No Pre-Flight errors or warnings.'
           }
         </div>
         ${
@@ -136,7 +136,7 @@ export function renderEmbeddedPreflightRow(
                     (h) => html`
                       <div class="embedded-highlight-row sm-muted-xs">
                         <span class="badge">
-                          ${h.docLabel}${h.actName ? ` · ${h.actName}` : ''}
+                          <strong>${h.docLabel}</strong>${h.actName ? ` · ${h.actName}` : ''}
                         </span>
                         <span>${h.title}</span>
                       </div>
@@ -247,7 +247,22 @@ export function renderEmbeddedReadinessSections(p: {
                         }
                       </div>
                     </div>
-                    <span class="badge ${badge.cls}">${badge.text}</span>
+                    <div class="readiness-badge-col-tight">
+                      <span class="badge ${badge.cls}">${badge.text}</span>
+                      ${
+                        run.status === 'too_short' || run.status === 'missing'
+                          ? html`
+                              <button
+                                type="button"
+                                class="link-btn sm-text-xs no-print"
+                                @click=${onOpenStagePlot}
+                              >
+                                Open Stage Plot →
+                              </button>
+                            `
+                          : ''
+                      }
+                    </div>
                   </div>
                 `;
               })}
@@ -280,7 +295,16 @@ export function renderEmbeddedReadinessSections(p: {
                         }
                       </div>
                     </div>
-                    <span class="badge badge-warn">Unlinked Gear</span>
+                    <div class="readiness-badge-col-tight">
+                      <span class="badge badge-warn">Unlinked Gear</span>
+                      <button
+                        type="button"
+                        class="link-btn sm-text-xs no-print"
+                        @click=${onOpenStagePlot}
+                      >
+                        Link model →
+                      </button>
+                    </div>
                   </div>
                 `,
               )}

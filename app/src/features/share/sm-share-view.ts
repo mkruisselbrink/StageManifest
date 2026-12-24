@@ -145,11 +145,23 @@ export class SmShareView extends LitElement {
     }
     if (this.errorMessage || !this.payload) {
       const isTransient = this.errorCode >= 500 || this.errorCode === 0;
+      const badgeLabel =
+        this.errorCode === 410 ? 'Revoked' : isTransient ? 'Unavailable' : 'Not Found';
       return html`
         <div class="page">
+          <header class="header">
+            <div>
+              <div class="share-company">StageManifest</div>
+              <h1 class="share-title">Shared Advancing Link</h1>
+            </div>
+            <div class="share-header-actions">
+              <span class="badge ${this.errorCode === 410 ? 'badge-warn' : 'badge-danger'}">
+                ${badgeLabel}
+              </span>
+            </div>
+          </header>
           <div class="card share-error-card">
-            <div class="share-company">StageManifest</div>
-            <h1 class="share-error-title">
+            <h2 class="share-error-title">
               ${
                 this.errorCode === 410
                   ? 'Shared Link Unavailable'
@@ -157,13 +169,19 @@ export class SmShareView extends LitElement {
                     ? 'Unable to Load Shared Link'
                     : 'Shared Link Not Found'
               }
-            </h1>
+            </h2>
             <p class="sm-m-0 sm-muted">${this.errorMessage}</p>
             ${
               !isTransient
-                ? html`<p class="sm-m-0 sm-muted-sm">
-                    Contact the event organizer if you need an updated advancing link.
-                  </p>`
+                ? html`
+                    <p class="sm-m-0 sm-muted-sm">
+                      Ask the production manager or event organizer for a new advancing link, or
+                      sign in if you have a crew account.
+                    </p>
+                    <div>
+                      <a class="btn btn-sm" href="/">Sign in to StageManifest →</a>
+                    </div>
+                  `
                 : html`<div>
                     <button
                       type="button"
@@ -187,7 +205,7 @@ export class SmShareView extends LitElement {
             <div class="share-company">${p.meta.companyName || 'StageManifest'}</div>
             <h1 class="share-title">${p.meta.label}</h1>
           </div>
-          <div class="sm-row sm-row-wrap">
+          <div class="share-header-actions">
             <span class="badge badge-info">Read-Only Shared Link</span>
             ${
               p.meta.expiresAt
@@ -196,7 +214,11 @@ export class SmShareView extends LitElement {
                   </span>`
                 : ''
             }
-            <button type="button" class="btn btn-sm no-print" @click=${() => window.print()}>
+            <button
+              type="button"
+              class="btn btn-sm no-print share-print-btn"
+              @click=${() => window.print()}
+            >
               Print
             </button>
           </div>

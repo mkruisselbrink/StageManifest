@@ -112,6 +112,7 @@ const coreControlStyles = css`
     background: var(--sm-accent-fill);
     border-color: var(--sm-accent-fill);
     color: var(--sm-accent-text);
+    font-weight: 600;
   }
   .btn-primary:disabled {
     background: var(--sm-border-strong);

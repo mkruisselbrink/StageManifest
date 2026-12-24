@@ -14,7 +14,7 @@ export const eventStagePlotHostStyles = css`
   .sp-host-stack {
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
+    gap: 0.45rem;
   }
 
   .sp-doc-bar {
@@ -23,7 +23,7 @@ export const eventStagePlotHostStyles = css`
     justify-content: space-between;
     gap: 0.65rem;
     flex-wrap: wrap;
-    padding: 0.5rem 0.75rem;
+    padding: 0.4rem 0.65rem;
   }
 
   .sp-desktop-bar {

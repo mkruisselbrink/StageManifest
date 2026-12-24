@@ -6,7 +6,7 @@ Two-origin embedded WebStagePlot editor, multi-stage document switching, live Ev
 
 - **Back to index:** [CUJ Index](README.md)
 - **Executable spec:** [`docs/scripts/cuj-embedded-stageplot.ts`](../../docs/scripts/cuj-embedded-stageplot.ts)
-- **Coverage:** 2 journeys · 8 Retina screenshots
+- **Coverage:** 2 journeys · 9 Retina screenshots
 
 ---
 
@@ -28,13 +28,15 @@ Two-origin embedded WebStagePlot editor, multi-stage document switching, live Ev
 
 ## CUJ-14 — Unified Advancing Packet, Mobile Layout & Crew Offline Stage Plot Preview (`/events/:id` (`Advancing Packet`, `@media print`, Crew Offline))
 
-1. **Advancing Packet Configuration & `@media print`:** Open **Advancing Packet**, select `Main Stage: Headliner` from the Stage Plot / Act picker (omitting `VIP Courtyard`), toggle **Stage Plot (vector SVG)**, **AC Power Circuit Schedule**, and **Input / Output Patch Sheet**, and print US Letter Portrait output.
-2. **Mobile (`390×844`) & Crew Offline Venue Preview:** Verify zero horizontal page overflow at `390×844`, sign in as `crew`, click **Pin Offline**, go offline (`Offline — Read-Only Venue Mode`), and confirm **Stage Plot & Patch** renders stored `derivedExports.plotSvgs` (`<img src="blob:...">`) + `patchSheet` tables with `"Offline preview — connect once to load the interactive WebStagePlot editor"`.
+1. **Advancing Packet Configuration & `@media print`:** Open **Advancing Packet**, select `Main Stage: Headliner` from the Stage Plot / Act picker (omitting `VIP Courtyard`), toggle **Stage Plot (vector SVG)**, **AC Power Circuit Schedule**, and **Input / Output Patch List**, and print US Letter Portrait output.
+2. **Mobile (`390×844`) & Crew Offline Venue Preview:** Verify zero horizontal page overflow at `390×844`, sign in as `crew`, click **Pin Offline**, go offline (`Offline — Read-Only Venue Mode`), and confirm **Stage Plot & Patch** renders stored `derivedExports.plotSvgs` (`<img src="blob:...">`) + `patchSheet` tables with `"Offline preview — connect once to load the interactive Stage Plot editor"`.
 
 ![CUJ-14a Print Advancing Packet Modal with Act / Stage Layer Picker](images/cuj14-advancing-modal.png)
 
-![CUJ-14b Printable Advancing Packet — Vector Stage Plot, AC Circuits & Patch Sheet (@media print)](images/cuj14-advancing-print.png)
+![CUJ-14b Printable Advancing Packet — Vector Stage Plot, AC Circuits & Patch List (@media print)](images/cuj14-advancing-print.png)
 
 ![CUJ-14c Mobile (390×844) Event Stage Plot & Patch Tab](images/cuj14-stageplot-mobile.png)
 
 ![CUJ-14d Crew Offline Read-Only Stored Stage Plot & Patch Preview](images/cuj14-offline-stageplot-preview.png)
+
+![CUJ-14e Crew Offline Read-Only Patch List Preview](images/cuj14-offline-stageplot-patch.png)

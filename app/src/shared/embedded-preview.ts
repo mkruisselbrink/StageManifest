@@ -50,6 +50,20 @@ function formatRoutingArrows(chain: string | null | undefined): string {
   return chain.replace(/\s*->\s*/g, ' → ');
 }
 
+const SHORT_ORPHAN_TOKEN_RE =
+  /(\b(?:Ch|Out)\s+\d+(?:-\d+)?|-?\d+(?:\.\d+)?\s+(?:dB|Hz|kHz|ft|m|A|W|V)\b|\bTall\s+Boom\b)/g;
+
+function renderNoOrphanText(
+  text: string | null | undefined,
+): Array<string | TemplateResult> | string {
+  if (!text) return '—';
+  const parts = text.split(SHORT_ORPHAN_TOKEN_RE);
+  if (parts.length === 1) return text;
+  return parts.map((part, idx) =>
+    idx % 2 === 1 ? html`<span class="sm-nowrap">${part}</span>` : part,
+  );
+}
+
 /** Handles WAI-ARIA ArrowLeft/ArrowRight/Home/End navigation across a `role="tablist"`. */
 export function handleTabListKeydown<T extends string>(
   e: KeyboardEvent,
@@ -145,10 +159,10 @@ export function renderDerivedPatchActTables(
                               <tr>
                                 <td><strong>${c.label}</strong></td>
                                 <td>${formatCircuitRole(c.role)}</td>
-                                <td class="tabular sm-text-right">
+                                <td class="tabular sm-text-right sm-nowrap">
                                   ${c.breakerAmps}A / ${c.voltage}V
                                 </td>
-                                <td class="tabular sm-text-right">
+                                <td class="tabular sm-text-right sm-nowrap">
                                   ${c.totalAmps.toFixed(1)}A · ${Math.round(c.totalWatts)}W
                                 </td>
                                 <td class="tabular sm-text-right">
@@ -201,13 +215,13 @@ export function renderDerivedPatchActTables(
                                 <td class="tabular"><strong>${row.ch}</strong></td>
                                 <td>${row.source || '—'}</td>
                                 <td>${row.micType || '—'}</td>
-                                <td>${row.stand || '—'}</td>
+                                <td>${renderNoOrphanText(row.stand)}</td>
                                 <td class="sm-text-center">
                                   ${row.phantom48v ? html`<span class="badge">48V</span>` : '—'}
                                 </td>
-                                <td>${formatRoutingArrows(row.nodeHop)}</td>
+                                <td>${renderNoOrphanText(formatRoutingArrows(row.nodeHop))}</td>
                                 <td>${formatPatchOwner(row.owner)}</td>
-                                <td>${row.notes || '—'}</td>
+                                <td>${renderNoOrphanText(row.notes)}</td>
                               </tr>
                             `,
                           )
@@ -236,13 +250,13 @@ export function renderDerivedPatchActTables(
                             ${act.outputs.map(
                               (out) => html`
                                 <tr>
-                                  <td class="tabular"><strong>${out.out}</strong></td>
+                                  <td class="tabular sm-nowrap"><strong>${out.out}</strong></td>
                                   <td>${out.busName || '—'}</td>
                                   <td>${out.format || '—'}</td>
                                   <td>${out.destination || '—'}</td>
-                                  <td>${formatRoutingArrows(out.nodeHop)}</td>
+                                  <td>${renderNoOrphanText(formatRoutingArrows(out.nodeHop))}</td>
                                   <td>${formatPatchOwner(out.owner)}</td>
-                                  <td>${out.notes || '—'}</td>
+                                  <td>${renderNoOrphanText(out.notes)}</td>
                                 </tr>
                               `,
                             )}
@@ -363,7 +377,7 @@ export function renderOfflineDerivedPreview(p: {
                 aria-selected=${activeSection === 'plot'}
                 aria-controls="${p.docId}-offpanel"
                 tabindex=${activeSection === 'plot' ? '0' : '-1'}
-                class="btn btn-sm ${activeSection === 'plot' ? 'btn-primary' : ''}"
+                class="offline-tab ${activeSection === 'plot' ? 'active' : ''}"
                 @click=${() => p.onSelectSection('plot')}
               >
                 Stage Plot
@@ -379,7 +393,7 @@ export function renderOfflineDerivedPreview(p: {
                 aria-selected=${activeSection === 'power'}
                 aria-controls="${p.docId}-offpanel"
                 tabindex=${activeSection === 'power' ? '0' : '-1'}
-                class="btn btn-sm ${activeSection === 'power' ? 'btn-primary' : ''}"
+                class="offline-tab ${activeSection === 'power' ? 'active' : ''}"
                 @click=${() => p.onSelectSection('power')}
               >
                 AC Power Schedule
@@ -395,7 +409,7 @@ export function renderOfflineDerivedPreview(p: {
                 aria-selected=${activeSection === 'patch'}
                 aria-controls="${p.docId}-offpanel"
                 tabindex=${activeSection === 'patch' ? '0' : '-1'}
-                class="btn btn-sm ${activeSection === 'patch' ? 'btn-primary' : ''}"
+                class="offline-tab ${activeSection === 'patch' ? 'active' : ''}"
                 @click=${() => p.onSelectSection('patch')}
               >
                 Patch List

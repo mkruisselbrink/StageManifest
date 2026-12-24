@@ -2,7 +2,7 @@
 
 # StageManifest Critical User Journeys (CUJ-1 – CUJ-23)
 
-Reproducible end-to-end **mutating** verification and visual walkthrough of all **23** Critical User Journeys (**99** Retina screenshots). Each domain guide below is generated directly from its co-located Playwright runner in `docs/scripts/` so descriptions, shot lists, and assertions stay 1:1 synchronized.
+Reproducible end-to-end **mutating** verification and visual walkthrough of all **23** Critical User Journeys (**101** Retina screenshots). Each domain guide below is generated directly from its co-located Playwright runner in `docs/scripts/` so descriptions, shot lists, and assertions stay 1:1 synchronized.
 
 Regenerate all Retina screenshots and Markdown guides locally at any time (`docs/cujs/images/` is gitignored):
 
@@ -23,8 +23,8 @@ npm run docs:cujs:render
 | [Inventory, Catalog, Cables, Assets & Containers](inventory.md)                                   | CUJ-1 – CUJ-6   |          32 | [`docs/scripts/cuj-inventory.ts`](../../docs/scripts/cuj-inventory.ts)                                     |
 | [Kits, Event Planning, Pack/Return & Offline Mode](events-and-packing.md)                         | CUJ-7 – CUJ-9   |          16 | [`docs/scripts/cuj-events-and-packing.ts`](../../docs/scripts/cuj-events-and-packing.ts)                   |
 | [RF Overview, Issues, Taxonomy, Valuation, Enrichment & Crew RBAC](admin-and-rbac.md)             | CUJ-10 – CUJ-12 |          22 | [`docs/scripts/cuj-admin-and-rbac.ts`](../../docs/scripts/cuj-admin-and-rbac.ts)                           |
-| [Embedded WebStagePlot Studio, Readiness Reconciliation & Advancing](embedded-stageplot.md)       | CUJ-13 – CUJ-14 |           8 | [`docs/scripts/cuj-embedded-stageplot.ts`](../../docs/scripts/cuj-embedded-stageplot.ts)                   |
-| [Catalog Hygiene, Stand Types, Enrichment, Sharing & RF Overlaps](catalog-hygiene-and-sharing.md) | CUJ-15 – CUJ-23 |          21 | [`docs/scripts/cuj-catalog-hygiene-and-sharing.ts`](../../docs/scripts/cuj-catalog-hygiene-and-sharing.ts) |
+| [Embedded WebStagePlot Studio, Readiness Reconciliation & Advancing](embedded-stageplot.md)       | CUJ-13 – CUJ-14 |           9 | [`docs/scripts/cuj-embedded-stageplot.ts`](../../docs/scripts/cuj-embedded-stageplot.ts)                   |
+| [Catalog Hygiene, Stand Types, Enrichment, Sharing & RF Overlaps](catalog-hygiene-and-sharing.md) | CUJ-15 – CUJ-23 |          22 | [`docs/scripts/cuj-catalog-hygiene-and-sharing.ts`](../../docs/scripts/cuj-catalog-hygiene-and-sharing.ts) |
 
 ## Journey Directory
 
@@ -52,7 +52,7 @@ npm run docs:cujs:render
 ### [Embedded WebStagePlot Studio, Readiness Reconciliation & Advancing](embedded-stageplot.md)
 
 - **CUJ-13** — Embedded WebStagePlot Studio, Multi-Stage Switching & Readiness Reconciliation (`/events/:id?tab=stage-plot` & `?tab=plan`) · 4 shots
-- **CUJ-14** — Unified Advancing Packet, Mobile Layout & Crew Offline Stage Plot Preview (`/events/:id` (`Advancing Packet`, `@media print`, Crew Offline)) · 4 shots
+- **CUJ-14** — Unified Advancing Packet, Mobile Layout & Crew Offline Stage Plot Preview (`/events/:id` (`Advancing Packet`, `@media print`, Crew Offline)) · 5 shots
 
 ### [Catalog Hygiene, Stand Types, Enrichment, Sharing & RF Overlaps](catalog-hygiene-and-sharing.md)
 
@@ -60,7 +60,7 @@ npm run docs:cujs:render
 - **CUJ-16** — Transactional Model Merge (`/models/:id` → `Merge…`) · 1 shot
 - **CUJ-17** — Targeted Bulk Edit (`/assets` & `/catalog`) · 2 shots
 - **CUJ-18** — Unit-Level & Batch AI Enrichment (`/enrichment` → `Units` & Batch Review) · 1 shot
-- **CUJ-19** — Shareable & Revocable Read-Only Links (`/events/:id` → `/share/:token` → `/settings`) · 7 shots
+- **CUJ-19** — Shareable & Revocable Read-Only Links (`/events/:id` → `/share/:token` → `/settings`) · 8 shots
 - **CUJ-20** — Typed AV Specs, Hygiene Cleanup & Metadata Enrichment (`/models/:id`, `/enrichment`) · 3 shots
 - **CUJ-21** — Numeric RF MHz Overlap Detection & Empty Bulk Pool / Model Deletion (`/rf`, `/models/:id`) · 3 shots
 - **CUJ-22** — MCP Creation Proposals: New Models, Linked Units, Bulk Stock & Duplicate Retargeting (`/enrichment`) · 1 shot

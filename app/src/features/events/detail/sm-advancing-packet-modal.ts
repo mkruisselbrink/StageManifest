@@ -107,7 +107,7 @@ export class SmAdvancingPacketModal extends LitElement {
               .checked=${this.includePatch}
               @change=${(e: Event) => (this.includePatch = (e.target as HTMLInputElement).checked)}
             />
-            Input / Output Patch Sheet
+            Input / Output Patch List
           </label>
         </div>
         <button

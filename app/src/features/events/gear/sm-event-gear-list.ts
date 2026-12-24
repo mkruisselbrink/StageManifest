@@ -248,7 +248,7 @@ export class SmEventGearList extends LitElement {
                     }}
                   ></sm-model-picker>
                   <input
-                    class="input tabular"
+                    class="input tabular gear-qty-input"
                     type="number"
                     min="1"
                     aria-label="Quantity"

@@ -6,7 +6,7 @@ User-editable Stand & Mount Types taxonomy, transactional Model Merge, targeted 
 
 - **Back to index:** [CUJ Index](README.md)
 - **Executable spec:** [`docs/scripts/cuj-catalog-hygiene-and-sharing.ts`](../../docs/scripts/cuj-catalog-hygiene-and-sharing.ts)
-- **Coverage:** 9 journeys · 21 Retina screenshots
+- **Coverage:** 9 journeys · 22 Retina screenshots
 
 ---
 
@@ -58,15 +58,17 @@ User-editable Stand & Mount Types taxonomy, transactional Model Merge, targeted 
 
 ![CUJ-19b Public Unauthenticated Single-Act Event Advancing Share View](images/cuj19-share-public-event.png)
 
-![CUJ-19c Public Share View — Single-Act Patch List & AC Power Schedule](images/cuj19-share-public-patch.png)
+![CUJ-19c Public Share View — Single-Act AC Power Circuit Schedule](images/cuj19-share-public-power.png)
 
-![CUJ-19d Mobile (390×844) Public Unauthenticated Share View (Stage Plot)](images/cuj19-share-public-mobile.png)
+![CUJ-19d Public Share View — Single-Act Input & Output Patch List](images/cuj19-share-public-patch.png)
 
-![CUJ-19e Mobile (390×844) Public Unauthenticated Share View (Patch List)](images/cuj19-share-public-mobile-patch.png)
+![CUJ-19e Mobile (390×844) Public Unauthenticated Share View (Stage Plot)](images/cuj19-share-public-mobile.png)
 
-![CUJ-19f Settings Shareable Read-Only Links Audit Table & Access Log](images/cuj19-share-settings.png)
+![CUJ-19f Mobile (390×844) Public Unauthenticated Share View (Patch List)](images/cuj19-share-public-mobile-patch.png)
 
-![CUJ-19g Revoked Share Link Public Error Screen (410 Gone)](images/cuj19-share-revoked.png)
+![CUJ-19g Settings Shareable Read-Only Links Audit Table & Access Log](images/cuj19-share-settings.png)
+
+![CUJ-19h Revoked Share Link Public Error Screen (410 Gone)](images/cuj19-share-revoked.png)
 
 ---
 

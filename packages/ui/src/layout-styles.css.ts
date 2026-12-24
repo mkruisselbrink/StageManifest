@@ -147,6 +147,9 @@ export const layoutUtilityStyles = css`
   .sm-text-center {
     text-align: center;
   }
+  .sm-nowrap {
+    white-space: nowrap;
+  }
   .sm-clickable {
     cursor: pointer;
   }

@@ -258,45 +258,45 @@ export function renderSharedEmbeddedAdvancing(p: {
                     current.stageLabel !== current.actName ? ` — ${current.actName}` : ''
                   }
                 </h3>
-                <div class="no-print sm-row-between">
-                  <div>
-                    ${
-                      hasBw && hasColor
-                        ? html`
-                            <div class="seg-group" role="group" aria-label="Plot color mode">
-                              <button
-                                type="button"
-                                class="seg-btn ${p.colorMode === 'print_bw' ? 'active' : ''}"
-                                @click=${() => p.onColorMode('print_bw')}
-                              >
-                                B&amp;W Print
-                              </button>
-                              <button
-                                type="button"
-                                class="seg-btn ${p.colorMode === 'print_color' ? 'active' : ''}"
-                                @click=${() => p.onColorMode('print_color')}
-                              >
-                                Color
-                              </button>
-                            </div>
-                          `
-                        : ''
-                    }
-                  </div>
-                  <button
-                    type="button"
-                    class="btn btn-sm"
-                    @click=${() =>
-                      downloadTextFile(
-                        activeSvg.svg,
-                        `${slugify(p.eventName)}-${slugify(current.stageLabel)}-${slugify(current.actName)}.svg`,
-                        'image/svg+xml;charset=utf-8',
-                      )}
-                  >
-                    Export SVG
-                  </button>
-                </div>
                 <div class="svg-frame">
+                  <div class="no-print svg-frame-head">
+                    <div>
+                      ${
+                        hasBw && hasColor
+                          ? html`
+                              <div class="seg-group" role="group" aria-label="Plot color mode">
+                                <button
+                                  type="button"
+                                  class="seg-btn ${p.colorMode === 'print_bw' ? 'active' : ''}"
+                                  @click=${() => p.onColorMode('print_bw')}
+                                >
+                                  B&amp;W Print
+                                </button>
+                                <button
+                                  type="button"
+                                  class="seg-btn ${p.colorMode === 'print_color' ? 'active' : ''}"
+                                  @click=${() => p.onColorMode('print_color')}
+                                >
+                                  Color
+                                </button>
+                              </div>
+                            `
+                          : ''
+                      }
+                    </div>
+                    <button
+                      type="button"
+                      class="btn btn-sm"
+                      @click=${() =>
+                        downloadTextFile(
+                          activeSvg.svg,
+                          `${slugify(p.eventName)}-${slugify(current.stageLabel)}-${slugify(current.actName)}.svg`,
+                          'image/svg+xml;charset=utf-8',
+                        )}
+                    >
+                      Export SVG
+                    </button>
+                  </div>
                   ${renderDerivedPlotSvgImg(
                     activeSvg,
                     p.svgCache,

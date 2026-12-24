@@ -25,10 +25,10 @@ const SM_TOKEN_ALIASES = `
   --sm-text-muted: var(--sbus-text-muted);
   --sm-placeholder: var(--sbus-placeholder);
   --sm-accent: var(--sbus-accent-bright);
-  --sm-accent-fill: var(--sbus-accent);
-  --sm-accent-fill-hover: var(--sbus-accent-hover);
+  --sm-accent-fill: light-dark(var(--sbus-accent), var(--sbus-accent-bright));
+  --sm-accent-fill-hover: light-dark(var(--sbus-accent-hover), #de9d67);
   --sm-accent-bg: var(--sbus-accent-bg);
-  --sm-accent-text: var(--sbus-text-on-accent);
+  --sm-accent-text: light-dark(var(--sbus-text-on-accent), #15181c);
   --sm-info: var(--sbus-info);
   --sm-info-bg: var(--sbus-info-bg);
   --sm-success: var(--sbus-success);

@@ -107,24 +107,28 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
           caption: 'CUJ-19b Public Unauthenticated Single-Act Event Advancing Share View',
         },
         {
+          shot: 'cuj19-share-public-power',
+          caption: 'CUJ-19c Public Share View — Single-Act AC Power Circuit Schedule',
+        },
+        {
           shot: 'cuj19-share-public-patch',
-          caption: 'CUJ-19c Public Share View — Single-Act Patch List & AC Power Schedule',
+          caption: 'CUJ-19d Public Share View — Single-Act Input & Output Patch List',
         },
         {
           shot: 'cuj19-share-public-mobile',
-          caption: 'CUJ-19d Mobile (390×844) Public Unauthenticated Share View (Stage Plot)',
+          caption: 'CUJ-19e Mobile (390×844) Public Unauthenticated Share View (Stage Plot)',
         },
         {
           shot: 'cuj19-share-public-mobile-patch',
-          caption: 'CUJ-19e Mobile (390×844) Public Unauthenticated Share View (Patch List)',
+          caption: 'CUJ-19f Mobile (390×844) Public Unauthenticated Share View (Patch List)',
         },
         {
           shot: 'cuj19-share-settings',
-          caption: 'CUJ-19f Settings Shareable Read-Only Links Audit Table & Access Log',
+          caption: 'CUJ-19g Settings Shareable Read-Only Links Audit Table & Access Log',
         },
         {
           shot: 'cuj19-share-revoked',
-          caption: 'CUJ-19g Revoked Share Link Public Error Screen (410 Gone)',
+          caption: 'CUJ-19h Revoked Share Link Public Error Screen (410 Gone)',
         },
       ],
     },
@@ -403,6 +407,10 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
   await pubPage.getByRole('tab', { name: 'AC Power Schedule' }).click();
   await expect(pubPage.getByText('SR 20A')).toBeVisible();
   await expect(pubPage.getByText('83%')).toBeVisible();
+  await pubPage.screenshot({
+    path: `${process.cwd()}/docs/cujs/images/cuj19-share-public-power.png`,
+    fullPage: true,
+  });
   await pubPage.getByRole('tab', { name: 'Patch List' }).click();
   await expect(pubPage.getByText('Headliner Sax')).toBeVisible();
   await expect(pubPage.getByText('DX168 Ch 2 → FOH SQ-5 Ch 2')).toBeVisible();
@@ -424,6 +432,11 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
   });
   await pubPage.getByRole('tab', { name: 'Patch List' }).click();
   await expect(pubPage.getByText('Foam windscreen fitted')).toBeVisible();
+  await pubPage.waitForTimeout(100);
+  const patchMobileOverflow = await pubPage.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth + 2,
+  );
+  expect(patchMobileOverflow).toBe(false);
   await pubPage.screenshot({
     path: `${process.cwd()}/docs/cujs/images/cuj19-share-public-mobile-patch.png`,
     fullPage: true,
@@ -435,8 +448,8 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
   const shareCard = page.locator('sm-settings-share-links');
   await expect(shareCard.getByText('Summer Park — Headliner Advancing')).toBeVisible();
   await shareCard.getByRole('button', { name: 'Access Log' }).first().click();
-  await expect(shareCard.getByText('Human')).toBeVisible();
-  await expect(shareCard.getByText('Bot')).toBeVisible();
+  await expect(shareCard.getByText('Human', { exact: true }).first()).toBeVisible();
+  await expect(shareCard.getByText('Bot', { exact: true }).first()).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 0));
   await snapFull('cuj19-share-settings');
   await shareCard.getByRole('button', { name: 'Revoke' }).first().click();
@@ -452,7 +465,8 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
     });
   const revPage = await revContext.newPage();
   await revPage.goto(shareUrl);
-  await expect(revPage.getByText(/revoked|no longer active|410/i)).toBeVisible();
+  await expect(revPage.getByRole('heading', { name: 'Shared Link Unavailable' })).toBeVisible();
+  await expect(revPage.getByText(/revoked|no longer active|410/i).first()).toBeVisible();
   await revPage.screenshot({
     path: `${process.cwd()}/docs/cujs/images/cuj19-share-revoked.png`,
   });

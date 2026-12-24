@@ -327,7 +327,7 @@ export class SmShareLinkModal extends LitElement {
                                       e.target as HTMLInputElement
                                     ).checked)}
                                 />
-                                Stage Plot & SVG
+                                Stage Plot (SVG)
                               </label>
                               <label class="check-row">
                                 <input
@@ -429,6 +429,10 @@ export class SmShareLinkModal extends LitElement {
                         Include Internal Notes
                       </label>
                     </div>
+                  </div>
+                  <div class="sm-muted-xs">
+                    Existing links can be audited or revoked anytime in
+                    <strong>Settings → Share Links</strong>.
                   </div>
                 </form>
               `

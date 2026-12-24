@@ -17,7 +17,12 @@ export const shareViewStyles = css`
     margin: 0 auto;
     padding: 1.5rem 1.25rem 3rem;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
+  }
+  .page > *,
+  #share-tabpanel {
+    min-width: 0;
   }
   .header {
     display: flex;
@@ -28,12 +33,49 @@ export const shareViewStyles = css`
     padding-bottom: 0.85rem;
     border-bottom: 1px solid var(--sm-border);
   }
+  .share-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+  }
   .svg-frame {
     overflow: auto;
     border: 1px solid var(--sm-border);
     border-radius: var(--sm-radius);
     background: #ffffff;
-    padding: 0.5rem;
+    padding: 0.6rem;
+    color: #0f172a;
+  }
+  .svg-frame-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    padding-bottom: 0.5rem;
+    margin-bottom: 0.5rem;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .svg-frame-head .btn {
+    background: #ffffff;
+    color: #0f172a;
+    border-color: #cbd5e1;
+  }
+  .svg-frame-head .btn:hover {
+    background: #f1f5f9;
+  }
+  .svg-frame-head .seg-group {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+  }
+  .svg-frame-head .seg-btn {
+    color: #475569;
+  }
+  .svg-frame-head .seg-btn.active {
+    background: #ffffff;
+    color: #a36535;
+    box-shadow: inset 0 0 0 1px rgba(163, 101, 53, 0.35);
   }
   .svg-frame svg,
   .svg-frame .embedded-svg-img {
@@ -106,10 +148,36 @@ export const shareViewStyles = css`
   }
   .print-section {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
     gap: 0.75rem;
+  }
+  .print-section > *,
+  .derived-act-block,
+  .derived-act-block > * {
+    min-width: 0;
   }
   .print-section.is-hidden {
     display: none;
+  }
+  @media (max-width: 640px) {
+    .page {
+      padding: 1rem 0.75rem 2.5rem;
+    }
+    .share-header-actions {
+      width: 100%;
+    }
+    .share-print-btn {
+      margin-left: auto;
+    }
+    .share-tabs {
+      padding-right: 0.9rem;
+      mask-image: linear-gradient(to right, #000 94%, transparent);
+    }
+    .share-tab {
+      padding: 0.45rem 0.65rem;
+      font-size: 0.84rem;
+    }
   }
   .print-only-heading {
     display: none;

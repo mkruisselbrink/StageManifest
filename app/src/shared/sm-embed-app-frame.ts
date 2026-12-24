@@ -48,6 +48,7 @@ export class SmEmbedAppFrame extends LitElement {
     mode: { type: String },
     theme: { type: String },
     offlineMode: { type: Boolean },
+    hideToolbar: { type: Boolean, attribute: 'hide-toolbar' },
     fullscreen: { state: true },
     iframeFailed: { state: true },
     offlineActId: { state: true },
@@ -62,6 +63,7 @@ export class SmEmbedAppFrame extends LitElement {
   public mode: EmbedMode = 'edit';
   public theme: EmbedTheme = 'light';
   public offlineMode = false;
+  public hideToolbar = false;
 
   private fullscreen = false;
   private iframeFailed = false;
@@ -216,10 +218,11 @@ export class SmEmbedAppFrame extends LitElement {
     const showOfflineOrFailed = this.offlineMode || this.iframeFailed;
     const showUnconfigured = !this.offlineMode && ctx !== null && !urlConfigured;
     const showToolbar =
-      showOfflineOrFailed ||
-      showUnconfigured ||
-      this.embedCtrl.protocolMismatch ||
-      !this.activeIframeSrc;
+      !this.hideToolbar &&
+      (showOfflineOrFailed ||
+        showUnconfigured ||
+        this.embedCtrl.protocolMismatch ||
+        !this.activeIframeSrc);
 
     return html`
       <div class="embed-shell ${this.fullscreen ? 'is-fullscreen' : ''}">
@@ -273,8 +276,7 @@ export class SmEmbedAppFrame extends LitElement {
                     <div class="embed-fallback" data-testid="embed-offline-fallback">
                       <div class="embed-banner">
                         <span>
-                          Offline preview — connect once to load the interactive WebStagePlot
-                          editor.
+                          Offline preview — connect once to load the interactive Stage Plot editor.
                         </span>
                         ${
                           !this.offlineMode

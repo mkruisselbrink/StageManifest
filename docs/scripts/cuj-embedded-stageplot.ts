@@ -281,8 +281,8 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
       title: 'Unified Advancing Packet, Mobile Layout & Crew Offline Stage Plot Preview',
       routes: '`/events/:id` (`Advancing Packet`, `@media print`, Crew Offline)',
       steps: [
-        '**Advancing Packet Configuration & `@media print`:** Open **Advancing Packet**, select `Main Stage: Headliner` from the Stage Plot / Act picker (omitting `VIP Courtyard`), toggle **Stage Plot (vector SVG)**, **AC Power Circuit Schedule**, and **Input / Output Patch Sheet**, and print US Letter Portrait output.',
-        '**Mobile (`390×844`) & Crew Offline Venue Preview:** Verify zero horizontal page overflow at `390×844`, sign in as `crew`, click **Pin Offline**, go offline (`Offline — Read-Only Venue Mode`), and confirm **Stage Plot & Patch** renders stored `derivedExports.plotSvgs` (`<img src="blob:...">`) + `patchSheet` tables with `"Offline preview — connect once to load the interactive WebStagePlot editor"`.',
+        '**Advancing Packet Configuration & `@media print`:** Open **Advancing Packet**, select `Main Stage: Headliner` from the Stage Plot / Act picker (omitting `VIP Courtyard`), toggle **Stage Plot (vector SVG)**, **AC Power Circuit Schedule**, and **Input / Output Patch List**, and print US Letter Portrait output.',
+        '**Mobile (`390×844`) & Crew Offline Venue Preview:** Verify zero horizontal page overflow at `390×844`, sign in as `crew`, click **Pin Offline**, go offline (`Offline — Read-Only Venue Mode`), and confirm **Stage Plot & Patch** renders stored `derivedExports.plotSvgs` (`<img src="blob:...">`) + `patchSheet` tables with `"Offline preview — connect once to load the interactive Stage Plot editor"`.',
       ],
       shots: [
         {
@@ -292,7 +292,7 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
         {
           shot: 'cuj14-advancing-print',
           caption:
-            'CUJ-14b Printable Advancing Packet — Vector Stage Plot, AC Circuits & Patch Sheet (@media print)',
+            'CUJ-14b Printable Advancing Packet — Vector Stage Plot, AC Circuits & Patch List (@media print)',
         },
         {
           shot: 'cuj14-stageplot-mobile',
@@ -301,6 +301,10 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
         {
           shot: 'cuj14-offline-stageplot-preview',
           caption: 'CUJ-14d Crew Offline Read-Only Stored Stage Plot & Patch Preview',
+        },
+        {
+          shot: 'cuj14-offline-stageplot-patch',
+          caption: 'CUJ-14e Crew Offline Read-Only Patch List Preview',
         },
       ],
     },
@@ -662,11 +666,15 @@ export async function runEmbeddedStagePlotJourneys(
   await page.getByRole('tab', { name: 'Stage Plot & Patch' }).click();
   await expect(page.getByText(/Offline — Read-Only Venue Mode/)).toBeVisible();
   await expect(
-    page.getByText('Offline preview — connect once to load the interactive WebStagePlot editor'),
+    page.getByText('Offline preview — connect once to load the interactive Stage Plot editor'),
   ).toBeVisible();
   await expect(page.locator('sm-embed-app-frame img.embedded-svg-img').first()).toBeVisible();
   await dismissToasts();
   await snap('cuj14-offline-stageplot-preview');
+
+  await page.locator('sm-embed-app-frame').getByRole('tab', { name: 'Patch List' }).click();
+  await expect(page.locator('sm-embed-app-frame').getByText('Lead Vox')).toBeVisible();
+  await snap('cuj14-offline-stageplot-patch');
 
   // Restore online Admin session cleanly for CUJ-15..23
   await ctx.setOffline(false);

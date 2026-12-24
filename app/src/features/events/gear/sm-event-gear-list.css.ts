@@ -21,7 +21,7 @@ export const gearListStyles = css`
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.5rem;
     flex-wrap: nowrap;
   }
   .item-top > .sm-row-sm:first-child {
@@ -31,6 +31,7 @@ export const gearListStyles = css`
   .item-top > .sm-row-sm:last-child {
     margin-left: auto;
     flex-shrink: 0;
+    gap: 0.25rem;
   }
   @media (max-width: 520px) {
     .item-top {
@@ -141,10 +142,13 @@ export const gearListStyles = css`
   }
   .gear-form-grid {
     display: grid;
-    grid-template-columns: 1fr 72px auto;
+    grid-template-columns: 1fr 60px auto;
     gap: 0.45rem;
     margin-bottom: 0.75rem;
     align-items: end;
+  }
+  .gear-qty-input {
+    text-align: center;
   }
   .kit-form-grid {
     display: grid;

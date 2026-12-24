@@ -12,8 +12,8 @@ export const eventDetailStyles = css`
   .header-row {
     display: flex;
     flex-direction: column;
-    gap: 0.65rem;
-    margin-bottom: 1rem;
+    gap: 0.45rem;
+    margin-bottom: 0.65rem;
   }
   .header-actions {
     display: flex;
@@ -24,7 +24,7 @@ export const eventDetailStyles = css`
   .header-actions-primary,
   .header-actions-secondary {
     display: flex;
-    gap: 0.45rem;
+    gap: 0.4rem;
     flex-wrap: wrap;
     align-items: center;
   }
@@ -32,8 +32,18 @@ export const eventDetailStyles = css`
     padding-left: 0.55rem;
     border-left: 1px solid var(--sm-border);
   }
+  .btn-quiet {
+    background: transparent;
+    border-color: var(--sm-border);
+    color: var(--sm-text-muted);
+  }
+  .btn-quiet:hover:not(:disabled) {
+    background: var(--sm-surface-hover);
+    border-color: var(--sm-control-border);
+    color: var(--sm-text);
+  }
   .detail-mobile-meta {
-    margin-top: 0.45rem;
+    margin-top: 0.55rem;
   }
   .detail-mobile-meta summary {
     cursor: pointer;
@@ -42,23 +52,27 @@ export const eventDetailStyles = css`
     user-select: none;
     padding: 0.15rem 0;
   }
-  .mobile-more {
+  .mobile-more,
+  .desktop-tools {
     display: inline-block;
     position: relative;
   }
-  .mobile-more summary {
+  .mobile-more summary,
+  .desktop-tools summary {
     list-style: none;
     cursor: pointer;
   }
-  .mobile-more summary::-webkit-details-marker {
+  .mobile-more summary::-webkit-details-marker,
+  .desktop-tools summary::-webkit-details-marker {
     display: none;
   }
-  .mobile-more-menu {
+  .mobile-more-menu,
+  .desktop-tools-menu {
     position: absolute;
     left: 0;
     top: calc(100% + 0.3rem);
     z-index: 30;
-    min-width: 11.5rem;
+    min-width: 12.5rem;
     background: var(--sm-surface);
     border: 1px solid var(--sm-border);
     border-radius: 8px;
@@ -68,7 +82,8 @@ export const eventDetailStyles = css`
     flex-direction: column;
     gap: 0.25rem;
   }
-  .mobile-more-menu .btn {
+  .mobile-more-menu .btn,
+  .desktop-tools-menu .btn {
     width: 100%;
     justify-content: flex-start;
     text-align: left;
@@ -78,7 +93,7 @@ export const eventDetailStyles = css`
     align-items: center;
     gap: 0.25rem;
     flex-wrap: wrap;
-    margin-top: 0.35rem;
+    margin-top: 0.25rem;
     font-size: 0.76rem;
   }
   .lc-step {
@@ -165,28 +180,28 @@ export const eventDetailStyles = css`
     }
   }
   .detail-back-btn {
-    margin-bottom: 0.4rem;
+    margin-bottom: 0.25rem;
   }
   .detail-title {
     margin: 0;
-    font-size: 1.35rem;
+    font-size: 1.3rem;
   }
   .detail-sub-row {
     display: flex;
     gap: 0.5rem;
     align-items: center;
-    margin-top: 0.3rem;
+    margin-top: 0.2rem;
     flex-wrap: wrap;
     font-size: 0.88rem;
   }
   .detail-venue-line {
     font-size: 0.86rem;
     color: var(--sm-text-muted);
-    margin-top: 0.25rem;
+    margin-top: 0.18rem;
   }
   .detail-crew-notes {
     font-size: 0.84rem;
-    margin-top: 0.3rem;
+    margin-top: 0.2rem;
   }
   .fallback-msg {
     margin: 0 0 0.75rem;

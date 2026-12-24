@@ -106,51 +106,80 @@ export class SmEventDetailHeader extends LitElement {
     const { event, flags } = this;
     if (!event) return html``;
 
+    const wssActions =
+      flags.isAdmin && event.eventKind === 'gig'
+        ? html`
+            ${
+              flags.canEditPlan
+                ? html`<label
+                    class="btn btn-sm file-trigger"
+                    title="Import WebSpeakerSim project (.wss-project.json)"
+                  >
+                    Import .wss-project.json
+                    <input
+                      type="file"
+                      accept=".json"
+                      class="sr-only"
+                      @change=${(e: Event) => emitSmEvent(this, 'sm-import-wss', { event: e })}
+                    />
+                  </label>`
+                : ''
+            }
+            <button
+              type="button"
+              class="btn btn-sm"
+              title="Export WebSpeakerSim project (.wss-project.json)"
+              @click=${() => emitSmEvent(this, 'sm-export-wss')}
+            >
+              Export .wss-project.json
+            </button>
+          `
+        : '';
+
     const secondaryActions = html`
       ${
         flags.isAdmin
           ? html`
-              <button type="button" class="btn btn-sm" @click=${() => emitSmEvent(this, 'sm-edit')}>
+              <button
+                type="button"
+                class="btn btn-sm ${flags.isCompactMobile ? '' : 'btn-quiet'}"
+                @click=${() => emitSmEvent(this, 'sm-edit')}
+              >
                 ${flags.isClosed ? 'Edit Notes' : 'Edit Event'}
               </button>
             `
           : ''
       }
       ${
-        flags.isAdmin && event.eventKind === 'gig'
-          ? html`
-              ${
-                flags.canEditPlan
-                  ? html`<label
-                      class="btn btn-sm file-trigger"
-                      title="Import WebSpeakerSim project (.wss-project.json)"
-                    >
-                      Import WSS
-                      <input
-                        type="file"
-                        accept=".json"
-                        class="sr-only"
-                        @change=${(e: Event) => emitSmEvent(this, 'sm-import-wss', { event: e })}
-                      />
-                    </label>`
-                  : ''
-              }
-              <button
-                type="button"
-                class="btn btn-sm"
-                title="Export WebSpeakerSim project (.wss-project.json)"
-                @click=${() => emitSmEvent(this, 'sm-export-wss')}
-              >
-                Export WSS
-              </button>
-            `
-          : ''
+        flags.isCompactMobile
+          ? wssActions
+          : wssActions
+            ? html`
+                <details class="desktop-tools">
+                  <summary
+                    class="btn btn-sm btn-quiet"
+                    title="Import or export WebSpeakerSim project (.wss-project.json)"
+                  >
+                    SpeakerSim (.wss) ▾
+                  </summary>
+                  <div
+                    class="desktop-tools-menu"
+                    @click=${(e: Event) => {
+                      const details = (e.currentTarget as HTMLElement).closest('details');
+                      if (details) details.open = false;
+                    }}
+                  >
+                    ${wssActions}
+                  </div>
+                </details>
+              `
+            : ''
       }
       ${
         !flags.offlineMode
           ? html`<button
                 type="button"
-                class="btn btn-sm"
+                class="btn btn-sm ${flags.isCompactMobile ? '' : 'btn-quiet'}"
                 @click=${() => emitSmEvent(this, 'sm-toggle-pin')}
               >
                 ${flags.isPinned ? '✓ Pinned Offline' : 'Pin Offline'}
@@ -159,7 +188,7 @@ export class SmEventDetailHeader extends LitElement {
                 flags.isPinned
                   ? html`<button
                       type="button"
-                      class="btn btn-sm"
+                      class="btn btn-sm ${flags.isCompactMobile ? '' : 'btn-quiet'}"
                       @click=${() => emitSmEvent(this, 'sm-refresh-pin')}
                     >
                       Refresh Offline
@@ -264,7 +293,7 @@ export class SmEventDetailHeader extends LitElement {
               flags.isAdmin
                 ? html`<button
                     type="button"
-                    class="btn btn-sm btn-primary"
+                    class="btn btn-sm"
                     @click=${() => emitSmEvent(this, 'sm-open-share')}
                   >
                     Share Link

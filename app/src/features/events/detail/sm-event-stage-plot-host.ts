@@ -336,6 +336,7 @@ export class SmEventStagePlotHost extends LitElement {
                     .mode=${canMutate ? 'edit' : 'view'}
                     .theme=${resolveEmbedTheme(this.state?.theme)}
                     ?offlineMode=${this.isEffectiveOffline}
+                    ?hide-toolbar=${true}
                     @sm-embed-dirty-changed=${(e: CustomEvent<{ dirty: boolean }>) => {
                       this.embedDirty = Boolean(e.detail?.dirty);
                     }}

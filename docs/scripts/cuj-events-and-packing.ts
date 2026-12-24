@@ -51,7 +51,7 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
       steps: [
         '**Events & Pack Lists** (`/events`) groups events into **Upcoming & Active** and **Past & Closed**, displays full `Start – End` windows, surfaces `Overlaps: Courtyard Jazz Quartet` warning pills on overlapping shows, and provides **Duplicate** and **+ New Event**.',
         'Submitting **+ New Event** creates `Repair Bench: EW-D Ch 2` (`Repair` kind) live; applying `Small Acoustic PA` via the searchable `<sm-kit-picker>` merges kit items with pinned `00005`; **Back to Planned** confirmation and duplicating + confirmed **Cancel Event** (enforcing closed-event notes-only immutability) populate **Past & Closed**.',
-        'Opening **Civic Center Summer Gala** shows the formatted window with timezone abbreviation (`PDT`), venue, address, client, contact, crew notes, verified **Export WSS** / **Import WSS** round-trip, humanized `Manual` source pills, inline unit pinning & line notes, unified inline `▸ Contains 2 units + 1 bulk pool` container disclosure with health badges, **Event & Stage Plot Readiness**, and **Availability & Conflicts**.',
+        'Opening **Civic Center Summer Gala** shows the formatted window with timezone abbreviation (`PDT`), venue, address, client, contact, crew notes, verified **SpeakerSim (.wss)** export/import round-trip, humanized `Manual` source pills, inline unit pinning & line notes, unified inline `▸ Contains 2 units + 1 bulk pool` container disclosure with health badges, **Event & Stage Plot Readiness**, and **Availability & Conflicts**.',
         'Clicking **Edit Event** opens the unified timezone-consistent event metadata & crew notes editor.',
         'Clicking **Waive (House)** on `Speaker Stand` shows `2 needed · 2 waived (house)` + **Clear Waiver**, and expanding `▾ Contains 2 units + 1 bulk pool` directly under the Gear List lets admins **Exclude** broken `00012 (EW-D Ch 2)` (`Needs Repair`, `Blocking Issue`) cleanly without a duplicate side panel.',
       ],
@@ -215,9 +215,10 @@ export async function runEventLifecycleJourneys(
   await snapFull('cuj08-event-plan');
 
   // Real WSS Export -> verify JSON -> real WSS Import round-trip
+  await page.locator('details.desktop-tools summary').click();
   const [wssDownload] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Export WSS' }).click(),
+    page.getByRole('button', { name: 'Export .wss-project.json' }).click(),
   ]);
   const wssPath = await wssDownload.path();
   expect(wssPath).toBeTruthy();

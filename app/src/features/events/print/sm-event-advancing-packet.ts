@@ -13,6 +13,7 @@ import type {
   StageEvent,
 } from '@stagemanifest/core';
 import type { AppStateSnapshot } from '@stagemanifest/state';
+import { layoutUtilityStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement, type TemplateResult } from 'lit';
 import { formatDateRange } from '../../../lib/format/datetime.js';
 import {
@@ -25,7 +26,7 @@ import { eventAdvancingPacketStyles } from './sm-event-advancing-packet.css.js';
 
 /** Multi-page `@media print` Advancing Packet (`<sm-event-advancing-packet>`). */
 export class SmEventAdvancingPacket extends LitElement {
-  public static override styles = [eventAdvancingPacketStyles];
+  public static override styles = [layoutUtilityStyles, eventAdvancingPacketStyles];
 
   public static override properties = {
     active: { type: Boolean, reflect: true },
@@ -128,7 +129,7 @@ export class SmEventAdvancingPacket extends LitElement {
           pages.push(html`
             <section class="packet-page">
               <div class="packet-header">
-                <h1>${this.event.name} — Patch Sheet (${stageHeading})</h1>
+                <h1>${this.event.name} — Patch List (${stageHeading})</h1>
                 <div class="packet-meta">
                   <div>${dateLine}</div>
                   ${this.event.venue ? html`<div>${this.event.venue}</div>` : ''}
@@ -139,7 +140,7 @@ export class SmEventAdvancingPacket extends LitElement {
                 includePatch: true,
               })}
               <div class="footer-bar">
-                <span>${footerBrand} · Patch Sheet</span>
+                <span>${footerBrand} · Patch List</span>
                 <span>${this.event.name}</span>
               </div>
             </section>
