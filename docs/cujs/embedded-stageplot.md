@@ -28,7 +28,7 @@ Two-origin embedded WebStagePlot editor, multi-stage document switching, live Ev
 
 ## CUJ-14 — Unified Advancing Packet, Mobile Layout & Crew Offline Stage Plot Preview (`/events/:id` (`Advancing Packet`, `@media print`, Crew Offline))
 
-1. **Advancing Packet Configuration & `@media print`:** Open **Advancing Packet**, select `Main Stage: Headliner` from the Act / Stage Plot Layer picker (omitting `VIP Courtyard`), toggle **Stage Plot (vector SVG)**, **AC Power Plot & Circuit Schedule**, and **Input / Output Patch Sheet**, and print US Letter Portrait output.
+1. **Advancing Packet Configuration & `@media print`:** Open **Advancing Packet**, select `Main Stage: Headliner` from the Stage Plot / Act picker (omitting `VIP Courtyard`), toggle **Stage Plot (vector SVG)**, **AC Power Circuit Schedule**, and **Input / Output Patch Sheet**, and print US Letter Portrait output.
 2. **Mobile (`390×844`) & Crew Offline Venue Preview:** Verify zero horizontal page overflow at `390×844`, sign in as `crew`, click **Pin Offline**, go offline (`Offline — Read-Only Venue Mode`), and confirm **Stage Plot & Patch** renders stored `derivedExports.plotSvgs` (`<img src="blob:...">`) + `patchSheet` tables with `"Offline preview — connect once to load the interactive WebStagePlot editor"`.
 
 ![CUJ-14a Print Advancing Packet Modal with Act / Stage Layer Picker](images/cuj14-advancing-modal.png)

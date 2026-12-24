@@ -93,7 +93,7 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
       title: 'Shareable & Revocable Read-Only Links',
       routes: '`/events/:id` → `/share/:token` → `/settings`',
       steps: [
-        '**Create Single-Act Share Link:** From `Summer Park Festival`, click **Share Link**, label it `Summer Park — Headliner Advancing`, scope it to the single Headliner act (excluding other acts and redacting internal notes by default), and click **Create & Copy Link**.',
+        '**Create Single-Act Share Link:** From `Summer Park Festival`, click **Share Link**, label it `Summer Park — Headliner Advancing`, scope it to the single Headliner act (excluding other acts), check **Include Internal Notes** (unchecked/redacted by default) so patch notes display in the shared packet, and click **Create & Copy Link**.',
         '**Unauthenticated Public Read-Only View (`/share/:token`):** Open the generated link in a fresh unauthenticated browser context confirming the branded read-only header, zero sidebar/admin chrome, single-act embedded Stage Plot SVG (`<img src="blob:...">`) with **Export SVG**, Print B&amp;W / Color toggle, AC Power Schedule, Patch List, and `Cache-Control: no-store`.',
         '**Usage Audit & Instant Revoke (`/settings`):** Open **Settings → Shareable Read-Only Links**, verify `Views: 1`, expand **Access Log** confirming the `Human` visit entry, click **Revoke**, and confirm status flips to `Revoked` (returning `410 Gone` immediately).',
       ],
@@ -364,6 +364,7 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
   const actOptions = await actSelect.locator('option').allInnerTexts();
   const headlinerOpt = actOptions.find((t) => t.includes('Headliner'));
   if (headlinerOpt) await actSelect.selectOption({ label: headlinerOpt });
+  await shareModal.getByLabel('Include Internal Notes').check();
   await snap('cuj19-share-modal');
 
   await shareModal.getByRole('button', { name: 'Create & Copy Link' }).click();
