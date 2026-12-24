@@ -16,6 +16,7 @@ import type { AppStateSnapshot, AppStateStore, OfflineEventBundle } from '@stage
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { emitToast } from '../../../lib/toast.js';
+import { resolveEmbedTheme } from '../../../shared/embed-host-controller.js';
 import '../../../shared/sm-embed-app-frame.js';
 import type { SmEmbedAppFrame } from '../../../shared/sm-embed-app-frame.js';
 import { eventStagePlotHostStyles } from './sm-event-stage-plot-host.css.js';
@@ -250,10 +251,14 @@ export class SmEventStagePlotHost extends LitElement {
     }
   }
 
-  private async refreshEmbedContext(): Promise<void> {
-    if (this.isEffectiveOffline) return;
+  /** Refreshes `embedContext.catalogContext` from the server and pushes `catalog-updated` live. */
+  public async refreshCatalogContext(): Promise<void> {
+    if (!this.eventId || !this.store || this.isEffectiveOffline) return;
+    if (!this.embedContext && this.loading) return;
     try {
-      this.embedContext = await this.store.events.getEventEmbedContext(this.eventId, 'stageplot');
+      const ctx = await this.store.events.getEventEmbedContext(this.eventId, 'stageplot');
+      this.embedContext = ctx;
+      this.getFrame()?.sendCatalogUpdated(ctx.catalogContext);
     } catch {
       // Non-fatal; active doc remains mounted.
     }
@@ -381,7 +386,7 @@ export class SmEventStagePlotHost extends LitElement {
                   .documentRecord=${this.activeDoc}
                   .embedContext=${this.embedContext}
                   .mode=${canMutate ? 'edit' : 'view'}
-                  .theme=${this.state?.theme ?? 'light'}
+                  .theme=${resolveEmbedTheme(this.state?.theme)}
                   ?offlineMode=${this.isEffectiveOffline}
                   @sm-embed-saved=${(e: CustomEvent<{ document: EmbeddedDocumentRecord }>) => {
                     const savedDoc = e.detail.document;
@@ -417,7 +422,7 @@ export class SmEventStagePlotHost extends LitElement {
                     this.docs = this.docs.map((d) => (d.id === updated.id ? updated : d));
                     this.emitSavedSignal();
                   }}
-                  @sm-embed-asset-uploaded=${() => void this.refreshEmbedContext()}
+                  @sm-embed-asset-uploaded=${() => void this.refreshCatalogContext()}
                 ></sm-embed-app-frame>
               `
             : ''

@@ -19,7 +19,11 @@ import { html, LitElement, type TemplateResult } from 'lit';
 import type { EmbedMode, EmbedTheme } from 'stagebus/embed';
 import { emitSmEvent } from '../lib/events.js';
 import { emitToast } from '../lib/toast.js';
-import { EmbedHostController, resolveEmbedTarget } from './embed-host-controller.js';
+import {
+  EmbedHostController,
+  resolveEmbedTarget,
+  resolveEmbedTheme,
+} from './embed-host-controller.js';
 import { renderDerivedPatchActTables, renderDerivedPlotSvgImg } from './embedded-preview.js';
 import { embedAppFrameStyles } from './sm-embed-app-frame.css.js';
 import { SvgBlobUrlCache } from './svg-blob-url.js';
@@ -70,7 +74,7 @@ export class SmEmbedAppFrame extends LitElement {
       documentRecord: this.documentRecord,
       embedContext: this.embedContext,
       mode: this.mode,
-      theme: this.theme,
+      theme: resolveEmbedTheme(this.theme),
     }),
     onDocumentSaved: (doc, readiness) => {
       this.documentRecord = doc;

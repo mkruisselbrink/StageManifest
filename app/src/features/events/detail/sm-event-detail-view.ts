@@ -8,7 +8,6 @@
  * printable Pack Sheet.
  */
 
-import type { EventAct } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
@@ -21,6 +20,7 @@ import '../gear/sm-event-readiness-panel.js';
 import '../sm-event-edit-modal.js';
 import { EventDetailController } from './event-detail-controller.js';
 import {
+  deriveAdvancingActs,
   exportEventWssFile,
   importEventWssFile,
   removeEventLineItem,
@@ -72,6 +72,7 @@ export class SmEventDetailView extends LitElement {
   public initialTab: '' | 'plan' | 'patch' | 'stage-plot' | 'pack' = '';
 
   private tab: 'plan' | 'patch' | 'stage-plot' | 'pack' = 'plan';
+  private stagePlotMounted = false;
   private pendingTabSwitch: 'plan' | 'patch' | 'stage-plot' | 'pack' | '__back__' | null = null;
   private tabInitialized = false;
   private patchSelectedActId = '';
@@ -123,6 +124,11 @@ export class SmEventDetailView extends LitElement {
       onPatchSheetLoaded: (sh) => {
         if (!this.patchSelectedActId && sh.acts[0]) this.patchSelectedActId = sh.acts[0].id;
       },
+      onCatalogContextInvalidated: () => {
+        if (!this.data.isEffectiveOffline) {
+          void this.getStagePlotTab()?.refreshCatalogContext?.();
+        }
+      },
       onToast: (msg, variant) => emitToast(this, msg, variant),
     },
   );
@@ -139,6 +145,15 @@ export class SmEventDetailView extends LitElement {
   public override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.mediaQueryList?.removeEventListener('change', this.handleMediaChange);
+  }
+
+  protected override willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has('eventId')) {
+      this.stagePlotMounted = this.initialTab === 'stage-plot';
+    }
+    if (this.tab === 'stage-plot') {
+      this.stagePlotMounted = true;
+    }
   }
 
   protected override updated(changed: Map<string, unknown>): void {
@@ -215,50 +230,20 @@ export class SmEventDetailView extends LitElement {
 
   private getStagePlotTab() {
     return this.renderRoot.querySelector('sm-event-stage-plot-host') as
-      | (HTMLElement & { hasUnsavedChanges?: () => boolean; saveNow?: () => Promise<boolean> })
+      | (HTMLElement & {
+          hasUnsavedChanges?: () => boolean;
+          saveNow?: () => Promise<boolean>;
+          refreshCatalogContext?: () => Promise<void>;
+        })
       | null;
   }
 
-  private getAdvancingActs(): readonly EventAct[] {
-    const out: EventAct[] = [];
-    const seen = new Set<string>();
-    for (const doc of this.data.embeddedDocs) {
-      for (const act of doc.derivedExports?.patchSheet?.acts ?? []) {
-        if (seen.has(act.actId)) continue;
-        seen.add(act.actId);
-        out.push({
-          id: act.actId,
-          eventId: this.eventId,
-          name:
-            this.data.embeddedDocs.length > 1 && doc.label !== act.actName
-              ? `${doc.label}: ${act.actName}`
-              : act.actName,
-          actKind: act.actKind === 'festival_base' ? 'festival_base' : 'act',
-          sortOrder: out.length,
-          setStartAt: null,
-          setEndAt: null,
-          notes: '',
-          createdAt: doc.updatedAt,
-        });
-      }
-      for (const svg of doc.derivedExports?.plotSvgs ?? []) {
-        if (seen.has(svg.actId)) continue;
-        seen.add(svg.actId);
-        out.push({
-          id: svg.actId,
-          eventId: this.eventId,
-          name: svg.actName,
-          actKind: 'act',
-          sortOrder: out.length,
-          setStartAt: null,
-          setEndAt: null,
-          notes: '',
-          createdAt: doc.updatedAt,
-        });
-      }
-    }
-    if (out.length > 0) return out;
-    return this.data.stagePlotsData?.acts ?? this.data.patchSheet?.acts ?? [];
+  private getAdvancingActs() {
+    return deriveAdvancingActs(
+      this.eventId,
+      this.data.embeddedDocs,
+      this.data.stagePlotsData?.acts ?? this.data.patchSheet?.acts ?? [],
+    );
   }
 
   private flushOrPromptLeave(
@@ -400,6 +385,7 @@ export class SmEventDetailView extends LitElement {
             }
             return renderEventTabPanel({
               tab: this.tab,
+              stagePlotMounted: this.stagePlotMounted,
               store: this.store,
               state: s,
               detail: this.data.detail,

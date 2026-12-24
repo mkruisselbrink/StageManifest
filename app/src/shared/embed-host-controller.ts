@@ -25,11 +25,26 @@ import {
   type EmbedUpdateSummaryResult,
 } from 'stagebus/embed';
 
+/** Normalizes a StageManifest theme preference (`'light' | 'dark' | 'system'`) to `EmbedTheme`. */
+export function resolveEmbedTheme(rawTheme: string | undefined): EmbedTheme {
+  if (rawTheme === 'dark') return 'dark';
+  if (rawTheme === 'light') return 'light';
+  if (
+    rawTheme === 'system' &&
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-color-scheme: dark)').matches
+  ) {
+    return 'dark';
+  }
+  return 'light';
+}
+
 /** Resolves the iframe target URL and strict origin from `STAGEPLOT_APP_URL`. */
 export function resolveEmbedTarget(
   rawUrl: string,
   mode: EmbedMode,
-  theme: EmbedTheme,
+  theme: EmbedTheme | 'system',
 ): { readonly src: string; readonly origin: string } | null {
   const trimmed = rawUrl.trim();
   if (!trimmed) return null;
@@ -38,7 +53,7 @@ export function resolveEmbedTarget(
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
     parsed.searchParams.set('embed', '1');
     parsed.searchParams.set('mode', mode);
-    parsed.searchParams.set('theme', theme);
+    parsed.searchParams.set('theme', resolveEmbedTheme(theme));
     return { src: parsed.toString(), origin: parsed.origin };
   } catch {
     return null;
@@ -81,6 +96,7 @@ export class EmbedHostController implements ReactiveController {
   private readonly host: ReactiveControllerHost;
   private readonly cb: EmbedHostControllerCallbacks;
   private embedHost: EmbedHost | null = null;
+  private lastPushedCatalogContext: HostCatalogContext | null = null;
   private readonly uploadedAssets = new Map<string, HostAssetDescriptor>();
   private pendingSaveResolvers: Array<(ok: boolean) => void> = [];
 
@@ -137,6 +153,7 @@ export class EmbedHostController implements ReactiveController {
       this.embedHost = null;
     }
     this.connected = false;
+    this.lastPushedCatalogContext = null;
   }
 
   /** Resets session state and mounts a fresh `EmbedHost` for `expectedOrigin`. */
@@ -177,12 +194,15 @@ export class EmbedHostController implements ReactiveController {
     });
   }
 
-  public sendThemeChanged(theme: EmbedTheme): void {
-    this.embedHost?.sendThemeChanged(theme);
+  public sendThemeChanged(theme: EmbedTheme | 'system'): void {
+    this.embedHost?.sendThemeChanged(resolveEmbedTheme(theme));
   }
 
   public sendCatalogUpdated(catalogContext: HostCatalogContext): boolean {
-    return this.embedHost?.sendCatalogUpdated(catalogContext) ?? false;
+    if (!this.embedHost?.isConnected) return false;
+    if (this.lastPushedCatalogContext === catalogContext) return true;
+    this.lastPushedCatalogContext = catalogContext;
+    return this.embedHost.sendCatalogUpdated(catalogContext);
   }
 
   public sendImportDocument(filename: string, text: string): boolean {
@@ -222,11 +242,12 @@ export class EmbedHostController implements ReactiveController {
     if (!doc || !ctx) {
       throw new EmbedRpcError('NOT_READY', 'Document or embed context unavailable.');
     }
+    this.lastPushedCatalogContext = ctx.catalogContext;
     return {
       documentId: doc.id,
       revision: doc.revision,
       mode,
-      theme,
+      theme: resolveEmbedTheme(theme),
       documentJson: doc.documentJson,
       storedSummaryMeta: {
         generatorVersion: doc.summary.generatorVersion,

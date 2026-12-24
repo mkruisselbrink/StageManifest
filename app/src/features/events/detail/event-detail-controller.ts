@@ -48,6 +48,7 @@ export class EventDetailController implements ReactiveController {
   private readonly callbacks: {
     readonly onEventLoaded: (status: string) => void;
     readonly onPatchSheetLoaded?: (sheet: EventPatchSheetPayload) => void;
+    readonly onCatalogContextInvalidated?: () => void;
     readonly onToast: (message: string, variant: 'info' | 'success' | 'error') => void;
   };
   private loadSeq = 0;
@@ -66,6 +67,7 @@ export class EventDetailController implements ReactiveController {
     callbacks: {
       readonly onEventLoaded: (status: string) => void;
       readonly onPatchSheetLoaded?: (sheet: EventPatchSheetPayload) => void;
+      readonly onCatalogContextInvalidated?: () => void;
       readonly onToast: (message: string, variant: 'info' | 'success' | 'error') => void;
     },
   ) {
@@ -152,6 +154,7 @@ export class EventDetailController implements ReactiveController {
       const detail = await store.events.getEvent(eventId);
       if (seq !== this.loadSeq || reqEventId !== this.getContext().eventId) return;
       this.detail = detail;
+      this.callbacks.onCatalogContextInvalidated?.();
       this.host.requestUpdate();
     } catch {
       if (seq !== this.loadSeq || reqEventId !== this.getContext().eventId) return;
@@ -189,6 +192,7 @@ export class EventDetailController implements ReactiveController {
       this.patchSummary = r.patchSummary ?? null;
       this.conflicts = c.conflicts;
       this.embeddedDocs = emb.documents;
+      this.callbacks.onCatalogContextInvalidated?.();
       this.host.requestUpdate();
     } catch {
       // Non-fatal readiness refresh error.
@@ -235,6 +239,7 @@ export class EventDetailController implements ReactiveController {
       this.conflicts = c.conflicts;
       this.stagePlotsData = sp;
       this.embeddedDocs = emb.documents;
+      this.callbacks.onCatalogContextInvalidated?.();
       this.host.requestUpdate();
       if (state.pinnedEventIds.includes(eventId)) {
         void store.refreshPinnedEvent(eventId, this.cacheManuals);

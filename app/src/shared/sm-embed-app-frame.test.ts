@@ -376,5 +376,30 @@ describe('<sm-embed-app-frame>', () => {
     });
     expect(sumRes.ok).toBe(true);
     expect(updateEmbeddedDocumentSummary).toHaveBeenCalledTimes(1);
+
+    // 7. Updating embedContext pushes catalog-updated once without reloading iframe
+    const updatedCtx = makeContext('https://stageplot.example.com');
+    const nextCatalog = {
+      packedItems: [
+        {
+          modelId: 'm-1',
+          modelName: 'QSC K12.2',
+          categoryName: 'PA Speakers',
+          packedQuantity: 3,
+          availableQuantity: 4,
+        },
+      ],
+      catalogModels: [],
+    };
+    el.embedContext = { ...updatedCtx, catalogContext: nextCatalog };
+    await el.updateComplete;
+    await vi.waitFor(() => {
+      expect(guestIncoming).toContainEqual({
+        type: 'catalog-updated',
+        catalogContext: nextCatalog,
+      });
+    });
+    expect(initMessages).toHaveLength(1);
+    expect(el.renderRoot.querySelector('iframe')).toBe(iframe);
   });
 });

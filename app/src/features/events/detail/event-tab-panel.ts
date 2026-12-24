@@ -155,6 +155,7 @@ export function renderEventDetailDialogs(p: {
 /** Renders the active Event Detail tab panel (Plan, Patch, Stage Plot, or Pack). */
 export function renderEventTabPanel(p: {
   readonly tab: 'plan' | 'patch' | 'stage-plot' | 'pack';
+  readonly stagePlotMounted: boolean;
   readonly store: unknown;
   readonly state: AppStateSnapshot;
   readonly detail: EventDetailResponse;
@@ -173,66 +174,79 @@ export function renderEventTabPanel(p: {
   readonly onPatchSheetLoaded: (sheet: EventPatchSheetPayload, selectedActId: string) => void;
   readonly onStagePlotSaved: () => void;
 }): TemplateResult {
-  if (p.tab === 'plan') {
-    return html`
-      <div class="split">
-        <sm-event-gear-list
-          .store=${p.store}
-          .state=${p.state}
-          .detail=${p.detail}
-          ?isAdmin=${p.canEditPlan}
-          @sm-event-refresh=${() => p.onRefresh()}
-          @sm-request-remove-item=${(e: CustomEvent<{ itemId: string }>) =>
-            p.onRemoveItem(e.detail.itemId)}
-        ></sm-event-gear-list>
-        <sm-event-readiness-panel
-          .store=${p.store}
-          .state=${p.state}
-          .detail=${p.detail}
-          .readiness=${p.readiness}
-          .patchSummary=${p.patchSummary}
-          .conflicts=${p.conflicts}
-          ?isAdmin=${p.canEditPlan}
-          @sm-event-refresh=${() => p.onRefresh()}
-          @sm-open-patch-tab=${p.onOpenPatchTab}
-          @sm-open-stage-plot-tab=${p.onOpenStagePlotTab}
-        ></sm-event-readiness-panel>
-      </div>
-    `;
-  }
-  if (p.tab === 'patch') {
-    return html`
-      <sm-event-patch-tab
-        .store=${p.store}
-        .state=${p.state}
-        .detail=${p.detail}
-        .offlineBundle=${p.offlineBundle}
-        @sm-event-refresh=${() => p.onRefresh()}
-        @sm-patch-sheet-loaded=${(
-          e: CustomEvent<{ sheet: EventPatchSheetPayload; selectedActId: string }>,
-        ) => p.onPatchSheetLoaded(e.detail.sheet, e.detail.selectedActId)}
-      ></sm-event-patch-tab>
-    `;
-  }
-  if (p.tab === 'stage-plot') {
-    return html`
-      <sm-event-stage-plot-host
-        .store=${p.store}
-        .state=${p.state}
-        .eventId=${p.eventId}
-        ?canEdit=${p.canEditPlot}
-        .offlineBundle=${p.offlineBundle}
-        @sm-stage-plot-saved=${() => p.onStagePlotSaved()}
-      ></sm-event-stage-plot-host>
-    `;
-  }
   return html`
-    <sm-event-pack-tab
-      .store=${p.store}
-      .state=${p.state}
-      .detail=${p.detail}
-      @sm-event-refresh=${(e: CustomEvent<{ packOnly?: boolean }>) =>
-        p.onRefresh(Boolean(e.detail?.packOnly))}
-    ></sm-event-pack-tab>
+    ${
+      p.tab === 'plan'
+        ? html`
+            <div class="split">
+              <sm-event-gear-list
+                .store=${p.store}
+                .state=${p.state}
+                .detail=${p.detail}
+                ?isAdmin=${p.canEditPlan}
+                @sm-event-refresh=${() => p.onRefresh()}
+                @sm-request-remove-item=${(e: CustomEvent<{ itemId: string }>) =>
+                  p.onRemoveItem(e.detail.itemId)}
+              ></sm-event-gear-list>
+              <sm-event-readiness-panel
+                .store=${p.store}
+                .state=${p.state}
+                .detail=${p.detail}
+                .readiness=${p.readiness}
+                .patchSummary=${p.patchSummary}
+                .conflicts=${p.conflicts}
+                ?isAdmin=${p.canEditPlan}
+                @sm-event-refresh=${() => p.onRefresh()}
+                @sm-open-patch-tab=${p.onOpenPatchTab}
+                @sm-open-stage-plot-tab=${p.onOpenStagePlotTab}
+              ></sm-event-readiness-panel>
+            </div>
+          `
+        : ''
+    }
+    ${
+      p.tab === 'patch'
+        ? html`
+            <sm-event-patch-tab
+              .store=${p.store}
+              .state=${p.state}
+              .detail=${p.detail}
+              .offlineBundle=${p.offlineBundle}
+              @sm-event-refresh=${() => p.onRefresh()}
+              @sm-patch-sheet-loaded=${(
+                e: CustomEvent<{ sheet: EventPatchSheetPayload; selectedActId: string }>,
+              ) => p.onPatchSheetLoaded(e.detail.sheet, e.detail.selectedActId)}
+            ></sm-event-patch-tab>
+          `
+        : ''
+    }
+    ${
+      p.stagePlotMounted
+        ? html`
+            <sm-event-stage-plot-host
+              ?hidden=${p.tab !== 'stage-plot'}
+              .store=${p.store}
+              .state=${p.state}
+              .eventId=${p.eventId}
+              ?canEdit=${p.canEditPlot}
+              .offlineBundle=${p.offlineBundle}
+              @sm-stage-plot-saved=${() => p.onStagePlotSaved()}
+            ></sm-event-stage-plot-host>
+          `
+        : ''
+    }
+    ${
+      p.tab === 'pack'
+        ? html`
+            <sm-event-pack-tab
+              .store=${p.store}
+              .state=${p.state}
+              .detail=${p.detail}
+              @sm-event-refresh=${(e: CustomEvent<{ packOnly?: boolean }>) =>
+                p.onRefresh(Boolean(e.detail?.packOnly))}
+            ></sm-event-pack-tab>
+          `
+        : ''
+    }
   `;
 }

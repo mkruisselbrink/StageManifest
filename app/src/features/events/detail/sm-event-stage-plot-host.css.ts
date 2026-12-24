@@ -7,6 +7,10 @@ import { css } from 'lit';
 
 /** Styles for `<sm-event-stage-plot-host>`. */
 export const eventStagePlotHostStyles = css`
+  :host([hidden]) {
+    display: none !important;
+  }
+
   .sp-host-stack {
     display: flex;
     flex-direction: column;
