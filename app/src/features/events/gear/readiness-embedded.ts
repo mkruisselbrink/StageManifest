@@ -116,6 +116,9 @@ export function renderEmbeddedPreflightRow(
         ? `${pf.warningCount} warning${pf.warningCount === 1 ? '' : 's'}`
         : 'Pre-Flight OK';
 
+  const errLabel = `${pf.errorCount} error${pf.errorCount === 1 ? '' : 's'}`;
+  const warnLabel = `${pf.warningCount} warning${pf.warningCount === 1 ? '' : 's'}`;
+
   return html`
     <div class="item-row patch-verified-row" data-testid="embedded-preflight-summary">
       <div class="sm-min-w-0 sm-flex-1">
@@ -124,7 +127,7 @@ export function renderEmbeddedPreflightRow(
           ${pf.documentCount} embedded stage document${pf.documentCount === 1 ? '' : 's'}
           ${
             pf.errorCount > 0 || pf.warningCount > 0
-              ? ` · ${pf.errorCount} errors, ${pf.warningCount} warnings`
+              ? ` · ${errLabel}, ${warnLabel}`
               : ' · No Pre-Flight errors or warnings.'
           }
         </div>

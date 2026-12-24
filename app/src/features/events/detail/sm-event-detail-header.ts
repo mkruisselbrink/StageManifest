@@ -106,6 +106,8 @@ export class SmEventDetailHeader extends LitElement {
     const { event, flags } = this;
     if (!event) return html``;
 
+    const hasSecondaryActions = flags.isAdmin || !flags.offlineMode;
+
     const wssActions =
       flags.isAdmin && event.eventKind === 'gig'
         ? html`
@@ -277,7 +279,7 @@ export class SmEventDetailHeader extends LitElement {
               ${this.tab === 'stage-plot' ? 'Print Stage Plot' : 'Print Pack Sheet'}
             </button>
             ${
-              !flags.isCompactMobile
+              !flags.isCompactMobile || !hasSecondaryActions
                 ? html`
                     <button
                       type="button"
@@ -302,7 +304,7 @@ export class SmEventDetailHeader extends LitElement {
             }
           </div>
           ${
-            flags.isCompactMobile
+            flags.isCompactMobile && hasSecondaryActions
               ? html`<details class="mobile-more">
                   <summary class="btn btn-sm">Tools ▾</summary>
                   <div
@@ -322,7 +324,9 @@ export class SmEventDetailHeader extends LitElement {
                     ${secondaryActions}
                   </div>
                 </details>`
-              : html`<div class="header-actions-secondary">${secondaryActions}</div>`
+              : !flags.isCompactMobile && hasSecondaryActions
+                ? html`<div class="header-actions-secondary">${secondaryActions}</div>`
+                : ''
           }
         </div>
       </div>

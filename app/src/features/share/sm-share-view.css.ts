@@ -234,16 +234,35 @@ export const shareViewStyles = css`
     border-radius: 3px;
   }
   @media print {
+    :host {
+      background: #ffffff !important;
+      color: #0f172a !important;
+      min-height: 0;
+    }
     .no-print {
       display: none !important;
     }
     .page {
       padding: 0;
       max-width: none;
+      background: #ffffff;
+      color: #0f172a;
+    }
+    .card {
+      background: #ffffff !important;
+      color: #0f172a !important;
+      border-color: #cbd5e1 !important;
+      box-shadow: none !important;
+    }
+    th {
+      background: #f1f5f9 !important;
+      color: #0f172a !important;
+    }
+    td {
+      color: #0f172a !important;
     }
     .print-section.is-hidden {
       display: grid !important;
-      break-inside: avoid;
       margin-top: 0.85rem;
     }
     .print-only-heading {

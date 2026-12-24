@@ -134,152 +134,165 @@ export class SmEventReadinessPanel extends LitElement {
                   Offline — live cable &amp; RF readiness checks are unavailable until reconnected.
                 </div>`
               : this.readiness && this.readiness.items.length > 0
-                ? this.readiness.items.map((ri) => {
-                    const sources = this.requirementSources(ri.kind);
-                    return html`
-                      <div class="item-row">
-                        <div class="sm-min-w-0 sm-flex-1">
-                          <strong>${ri.label}</strong>
-                          <div class="tabular sm-muted-xs">
+                ? html`
+                    ${
+                      this.readiness.embeddedModelDemands?.length ||
+                      this.readiness.embeddedCableRuns?.length ||
+                      this.readiness.embeddedAdvisories?.length
+                        ? html`<h3 class="embedded-subhead">Model &amp; Cable Requirements</h3>`
+                        : ''
+                    }
+                    ${this.readiness.items.map((ri) => {
+                      const sources = this.requirementSources(ri.kind);
+                      return html`
+                        <div class="item-row">
+                          <div class="sm-min-w-0 sm-flex-1">
+                            <strong>${ri.label}</strong>
+                            <div class="tabular sm-muted-xs">
+                              ${
+                                ri.waived > 0
+                                  ? html`${ri.netNeeded + ri.waived} needed · ${ri.waived} waived
+                                    (house)${ri.covered > 0 ? ` · ${ri.covered} covered` : ''}`
+                                  : html`Covered ${ri.covered} / ${ri.netNeeded}`
+                              }
+                            </div>
                             ${
-                              ri.waived > 0
-                                ? html`${ri.netNeeded + ri.waived} needed · ${ri.waived} waived
-                                  (house)${ri.covered > 0 ? ` · ${ri.covered} covered` : ''}`
-                                : html`Covered ${ri.covered} / ${ri.netNeeded}`
+                              sources.length > 0
+                                ? html`<div class="sm-muted-xs">
+                                    Required by: ${sources.join(', ')}
+                                  </div>`
+                                : ''
                             }
-                          </div>
-                          ${
-                            sources.length > 0
-                              ? html`<div class="sm-muted-xs">
-                                  Required by: ${sources.join(', ')}
-                                </div>`
-                              : ''
-                          }
-                          ${
-                            this.isAdmin && ri.shortfall > 0 && ri.candidateModels.length > 0
-                              ? html`
-                                  <div class="no-print readiness-suggest-row">
-                                    ${ri.candidateModels.slice(0, 2).map(
-                                      (sug) => html`
-                                        <button
-                                          type="button"
-                                          class="btn btn-sm"
-                                          @click=${async () => {
-                                            try {
-                                              const cap = Math.max(1, sug.capacityPerUnit);
-                                              const unitsNeeded = Math.ceil(ri.shortfall / cap);
-                                              await this.store.events.addEventItem(eventId, {
-                                                modelId: sug.modelId,
-                                                quantity: Math.max(
-                                                  1,
-                                                  Math.min(
-                                                    unitsNeeded,
-                                                    sug.availableQuantity || unitsNeeded,
-                                                  ),
-                                                ),
-                                                source: 'requirement',
-                                              });
-                                              this.emitRefresh();
-                                              emitToast(this, `Added ${sug.modelName}`, 'success');
-                                            } catch (err) {
-                                              emitToast(
-                                                this,
-                                                err instanceof Error
-                                                  ? err.message
-                                                  : 'Failed to add item',
-                                                'error',
-                                              );
-                                            }
-                                          }}
-                                        >
-                                          + Add ${sug.modelName}
-                                          ${
-                                            sug.introducesRequirements.length > 0
-                                              ? ` (+needs ${sug.introducesRequirements.map((r) => r.label).join(', ')})`
-                                              : ''
-                                          }
-                                        </button>
-                                      `,
-                                    )}
-                                  </div>
-                                `
-                              : this.isAdmin && ri.shortfall > 0
+                            ${
+                              this.isAdmin && ri.shortfall > 0 && ri.candidateModels.length > 0
                                 ? html`
                                     <div class="no-print readiness-suggest-row">
-                                      <button
-                                        type="button"
-                                        class="link-btn sm-text-xs"
-                                        @click=${() => navigateTo('/catalog')}
-                                      >
-                                        Find in Catalog →
-                                      </button>
+                                      ${ri.candidateModels.slice(0, 2).map(
+                                        (sug) => html`
+                                          <button
+                                            type="button"
+                                            class="btn btn-sm"
+                                            @click=${async () => {
+                                              try {
+                                                const cap = Math.max(1, sug.capacityPerUnit);
+                                                const unitsNeeded = Math.ceil(ri.shortfall / cap);
+                                                await this.store.events.addEventItem(eventId, {
+                                                  modelId: sug.modelId,
+                                                  quantity: Math.max(
+                                                    1,
+                                                    Math.min(
+                                                      unitsNeeded,
+                                                      sug.availableQuantity || unitsNeeded,
+                                                    ),
+                                                  ),
+                                                  source: 'requirement',
+                                                });
+                                                this.emitRefresh();
+                                                emitToast(
+                                                  this,
+                                                  `Added ${sug.modelName}`,
+                                                  'success',
+                                                );
+                                              } catch (err) {
+                                                emitToast(
+                                                  this,
+                                                  err instanceof Error
+                                                    ? err.message
+                                                    : 'Failed to add item',
+                                                  'error',
+                                                );
+                                              }
+                                            }}
+                                          >
+                                            + Add ${sug.modelName}
+                                            ${
+                                              sug.introducesRequirements.length > 0
+                                                ? ` (+needs ${sug.introducesRequirements.map((r) => r.label).join(', ')})`
+                                                : ''
+                                            }
+                                          </button>
+                                        `,
+                                      )}
                                     </div>
                                   `
-                                : ''
-                          }
-                        </div>
-                        <div class="readiness-badge-col">
-                          <span class="badge ${ri.shortfall === 0 ? 'badge-ok' : 'badge-danger'}">
-                            ${ri.shortfall === 0 ? 'OK' : `Short ${ri.shortfall}`}
-                          </span>
-                          ${
-                            this.isAdmin && ri.shortfall > 0
-                              ? html`<button
-                                  type="button"
-                                  class="btn btn-sm no-print"
-                                  @click=${async () => {
-                                    try {
-                                      await this.store.events.setWaiver(
-                                        eventId,
-                                        ri.kind,
-                                        ri.waived + ri.shortfall,
-                                        'House / venue provided',
-                                      );
-                                      this.emitRefresh();
-                                      emitToast(
-                                        this,
-                                        `Waived ${ri.label} (house provided)`,
-                                        'info',
-                                      );
-                                    } catch (err) {
-                                      emitToast(
-                                        this,
-                                        err instanceof Error ? err.message : 'Failed to waive',
-                                        'error',
-                                      );
-                                    }
-                                  }}
-                                >
-                                  Waive (House)
-                                </button>`
-                              : this.isAdmin && ri.waived > 0
+                                : this.isAdmin && ri.shortfall > 0
+                                  ? html`
+                                      <div class="no-print readiness-suggest-row">
+                                        <button
+                                          type="button"
+                                          class="link-btn sm-text-xs"
+                                          @click=${() => navigateTo('/catalog')}
+                                        >
+                                          Find in Catalog →
+                                        </button>
+                                      </div>
+                                    `
+                                  : ''
+                            }
+                          </div>
+                          <div class="readiness-badge-col">
+                            <span class="badge ${ri.shortfall === 0 ? 'badge-ok' : 'badge-danger'}">
+                              ${ri.shortfall === 0 ? 'OK' : `Short ${ri.shortfall}`}
+                            </span>
+                            ${
+                              this.isAdmin && ri.shortfall > 0
                                 ? html`<button
                                     type="button"
                                     class="btn btn-sm no-print"
                                     @click=${async () => {
                                       try {
-                                        await this.store.events.deleteWaiver(eventId, ri.kind);
+                                        await this.store.events.setWaiver(
+                                          eventId,
+                                          ri.kind,
+                                          ri.waived + ri.shortfall,
+                                          'House / venue provided',
+                                        );
                                         this.emitRefresh();
-                                        emitToast(this, `Cleared waiver for ${ri.label}`, 'info');
+                                        emitToast(
+                                          this,
+                                          `Waived ${ri.label} (house provided)`,
+                                          'info',
+                                        );
                                       } catch (err) {
                                         emitToast(
                                           this,
-                                          err instanceof Error
-                                            ? err.message
-                                            : 'Failed to clear waiver',
+                                          err instanceof Error ? err.message : 'Failed to waive',
                                           'error',
                                         );
                                       }
                                     }}
                                   >
-                                    Clear Waiver
+                                    Waive (House)
                                   </button>`
-                                : ''
-                          }
+                                : this.isAdmin && ri.waived > 0
+                                  ? html`<button
+                                      type="button"
+                                      class="btn btn-sm no-print"
+                                      @click=${async () => {
+                                        try {
+                                          await this.store.events.deleteWaiver(eventId, ri.kind);
+                                          this.emitRefresh();
+                                          emitToast(this, `Cleared waiver for ${ri.label}`, 'info');
+                                        } catch (err) {
+                                          emitToast(
+                                            this,
+                                            err instanceof Error
+                                              ? err.message
+                                              : 'Failed to clear waiver',
+                                            'error',
+                                          );
+                                        }
+                                      }}
+                                    >
+                                      Clear Waiver
+                                    </button>`
+                                  : ''
+                            }
+                          </div>
                         </div>
-                      </div>
-                    `;
-                  })
+                      `;
+                    })}
+                  `
                 : !this.readiness?.embeddedModelDemands?.length &&
                     !this.readiness?.embeddedCableRuns?.length &&
                     !this.readiness?.embeddedAdvisories?.length

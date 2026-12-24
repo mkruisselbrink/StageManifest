@@ -145,8 +145,14 @@ export class SmShareView extends LitElement {
     }
     if (this.errorMessage || !this.payload) {
       const isTransient = this.errorCode >= 500 || this.errorCode === 0;
-      const badgeLabel =
-        this.errorCode === 410 ? 'Revoked' : isTransient ? 'Unavailable' : 'Not Found';
+      const isExpired = this.errorCode === 410 && /expired/i.test(this.errorMessage);
+      const badgeLabel = isExpired
+        ? 'Expired'
+        : this.errorCode === 410
+          ? 'Revoked'
+          : isTransient
+            ? 'Unavailable'
+            : 'Not Found';
       return html`
         <div class="page">
           <header class="header">

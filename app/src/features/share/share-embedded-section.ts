@@ -343,7 +343,7 @@ export function renderSharedEmbeddedAdvancing(p: {
                       <tr>
                         <th>Equipment Model</th>
                         <th>Category</th>
-                        <th class="sm-text-right">Qty</th>
+                        <th class="sm-text-center">Qty</th>
                         ${p.scope.includeNotes ? html`<th>Notes</th>` : ''}
                       </tr>
                     </thead>
@@ -360,7 +360,7 @@ export function renderSharedEmbeddedAdvancing(p: {
                                 <tr>
                                   <td><strong>${it.modelName}</strong></td>
                                   <td>${it.categoryName}</td>
-                                  <td class="tabular sm-text-right">${it.quantity}</td>
+                                  <td class="tabular sm-text-center">${it.quantity}</td>
                                   ${p.scope.includeNotes ? html`<td>${it.notes || '—'}</td>` : ''}
                                 </tr>
                               `,

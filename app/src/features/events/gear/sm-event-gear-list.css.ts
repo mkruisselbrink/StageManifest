@@ -24,10 +24,19 @@ export const gearListStyles = css`
     gap: 0.5rem;
     flex-wrap: nowrap;
   }
-  .item-top > .sm-row-sm:first-child {
+  .gear-item-title-row {
     min-width: 0;
     flex: 1 1 auto;
-    gap: 0.3rem;
+    gap: 0.35rem;
+    flex-wrap: nowrap;
+  }
+  .gear-item-title-row .link-btn {
+    min-width: 0;
+    font-size: 0.92rem;
+    line-height: 1.25;
+  }
+  .gear-item-title-row .badge {
+    flex-shrink: 0;
   }
   .item-top > .sm-row-sm:last-child {
     margin-left: auto;
@@ -37,8 +46,21 @@ export const gearListStyles = css`
   .item-top > .sm-row-sm:last-child .btn-sm {
     padding: 0.22rem 0.45rem;
   }
+  .gear-remove-btn {
+    margin-inline-start: 0.35rem;
+    color: var(--sm-text-muted);
+    border-color: var(--sm-border);
+  }
+  .gear-remove-btn:hover:not(:disabled) {
+    color: var(--sm-danger);
+    border-color: var(--sm-danger);
+    background: var(--sm-danger-bg);
+  }
   @media (max-width: 520px) {
     .item-top {
+      flex-wrap: wrap;
+    }
+    .gear-item-title-row {
       flex-wrap: wrap;
     }
   }

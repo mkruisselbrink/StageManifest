@@ -187,9 +187,13 @@ export const embedAppFrameStyles = css`
   }
 
   @media (max-width: 640px) {
+    .offline-section-tabs {
+      padding-right: 1.1rem;
+      mask-image: linear-gradient(to right, #000 88%, transparent);
+    }
     .offline-tab {
-      padding: 0.38rem 0.52rem;
-      font-size: 0.8rem;
+      padding: 0.35rem 0.5rem;
+      font-size: 0.78rem;
     }
     .mobile-scroll-hint {
       display: block;

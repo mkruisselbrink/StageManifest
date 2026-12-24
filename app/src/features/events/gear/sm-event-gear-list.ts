@@ -315,7 +315,7 @@ export class SmEventGearList extends LitElement {
           return html`
             <div class="item-row">
               <div class="item-top">
-                <div class="sm-row-sm sm-row-wrap">
+                <div class="sm-row-sm gear-item-title-row">
                   <button
                     type="button"
                     class="link-btn"
@@ -379,7 +379,7 @@ export class SmEventGearList extends LitElement {
                           </button>
                           <button
                             type="button"
-                            class="btn btn-sm"
+                            class="btn btn-sm gear-remove-btn"
                             aria-label="Remove ${m?.name ?? it.modelId} from event"
                             @click=${() =>
                               this.dispatchEvent(

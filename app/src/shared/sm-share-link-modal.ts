@@ -358,7 +358,11 @@ export class SmShareLinkModal extends LitElement {
                                   @change=${(e: Event) =>
                                     (this.includePackList = (e.target as HTMLInputElement).checked)}
                                 />
-                                Event Pack List
+                                ${
+                                  this.selectedActId
+                                    ? 'Event Pack List (full event)'
+                                    : 'Event Pack List'
+                                }
                               </label>
                             </div>
                           </div>

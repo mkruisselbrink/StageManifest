@@ -138,6 +138,10 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
           shot: 'cuj19-share-revoked',
           caption: 'CUJ-19j Revoked Share Link Public Error Screen (410 Gone)',
         },
+        {
+          shot: 'cuj19-share-expired',
+          caption: 'CUJ-19k Expired Share Link Public Error Screen (410 Gone)',
+        },
       ],
     },
     {
@@ -364,7 +368,8 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
   db.run(`INSERT OR IGNORE INTO share_links
     (id, token, label, target_kind, event_id, act_id, scope_json, expires_at, revoked_at, access_count, last_accessed_at, created_at)
     VALUES
-    ('sl-cuj19-revoked', 'sm_share_cuj19_revoked_catalog', 'Client Rental Catalog — Q3 Draft', 'filtered_catalog', NULL, NULL, '{"detailLevel":"models"}', NULL, '${revokedTime}', 4, '${revokedTime}', '${earlier}')`);
+    ('sl-cuj19-revoked', 'sm_share_cuj19_revoked_catalog', 'Client Rental Catalog — Q3 Draft', 'filtered_catalog', NULL, NULL, '{"detailLevel":"models"}', NULL, '${revokedTime}', 4, '${revokedTime}', '${earlier}'),
+    ('sl-cuj19-expired', 'sm_share_cuj19_expired_adv', 'Summer Park — Early Advance Draft', 'event_advancing', 'evt-fest', NULL, '{"includeStagePlot":true,"includePowerSchedule":true,"includePatchList":true}', '${revokedTime}', NULL, 2, '${revokedTime}', '${earlier}')`);
 
   await page.goto(`${baseUrl}/events/evt-fest`);
   await expect(page.getByRole('heading', { name: 'Summer Park Festival' })).toBeVisible();
@@ -376,7 +381,7 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
   const actOptions = await actSelect.locator('option').allInnerTexts();
   const headlinerOpt = actOptions.find((t) => t.includes('Headliner'));
   if (headlinerOpt) await actSelect.selectOption({ label: headlinerOpt });
-  await shareModal.getByLabel('Event Pack List').check();
+  await shareModal.getByLabel(/Event Pack List/).check();
   await shareModal.getByLabel('Include Internal Notes').check();
   await snap('cuj19-share-modal');
 
@@ -497,6 +502,13 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
   await expect(revPage.getByText(/revoked|no longer active|410/i).first()).toBeVisible();
   await revPage.screenshot({
     path: `${process.cwd()}/docs/cujs/images/cuj19-share-revoked.png`,
+  });
+  await revPage.goto(`${baseUrl}/share/sm_share_cuj19_expired_adv`);
+  await expect(revPage.getByRole('heading', { name: 'Shared Link Unavailable' })).toBeVisible();
+  await expect(revPage.getByText('Expired', { exact: true })).toBeVisible();
+  await expect(revPage.getByText('This shared link has expired.')).toBeVisible();
+  await revPage.screenshot({
+    path: `${process.cwd()}/docs/cujs/images/cuj19-share-expired.png`,
   });
   await revContext.close();
 

@@ -100,11 +100,19 @@ export const eventReadinessPanelStyles = css`
     gap: 0.25rem;
   }
   .embedded-highlight-row {
-    display: block;
-    line-height: 1.45;
+    display: flex;
+    align-items: baseline;
+    gap: 0.45rem;
+    flex-wrap: nowrap;
+    line-height: 1.4;
   }
   .embedded-highlight-row .badge {
-    margin-right: 0.35rem;
-    vertical-align: baseline;
+    flex-shrink: 0;
+  }
+  @media (max-width: 520px) {
+    .embedded-highlight-row {
+      flex-wrap: wrap;
+      gap: 0.25rem 0.45rem;
+    }
   }
 `;

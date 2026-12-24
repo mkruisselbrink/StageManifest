@@ -6,7 +6,7 @@ Two-origin embedded WebStagePlot editor, multi-stage document switching, live Ev
 
 - **Back to index:** [CUJ Index](README.md)
 - **Executable spec:** [`docs/scripts/cuj-embedded-stageplot.ts`](../../docs/scripts/cuj-embedded-stageplot.ts)
-- **Coverage:** 2 journeys · 12 Retina screenshots
+- **Coverage:** 2 journeys · 15 Retina screenshots
 
 ---
 
@@ -18,15 +18,19 @@ Two-origin embedded WebStagePlot editor, multi-stage document switching, live Ev
 
 ![CUJ-13a Embedded WebStagePlot Studio & Multi-Stage Switcher](images/cuj13-embedded-stageplot-studio.png)
 
-![CUJ-13b Embedded WebStagePlot 2. Tech Pack View (Patch, Nodes & Power)](images/cuj13-embedded-tech-pack.png)
+![CUJ-13b Embedded WebStagePlot Expanded Patch Drawer](images/cuj13-embedded-patch-drawer.png)
 
-![CUJ-13c Plan & Readiness Reconciliation with Embedded Model Demands](images/cuj13-readiness-reconciliation.png)
+![CUJ-13c Embedded WebStagePlot 2. Tech Pack View (Patch, Nodes & Power)](images/cuj13-embedded-tech-pack.png)
 
-![CUJ-13d Plan & Readiness Pre-Flight Warnings, Length-Verified Cable Runs & Unlinked Advisories](images/cuj13-readiness-warnings-advisories.png)
+![CUJ-13d Plan & Readiness Reconciliation with Embedded Model Demands](images/cuj13-readiness-reconciliation.png)
 
-![CUJ-13e Stage Plot & Patch in Dark Mode](images/cuj13-stageplot-dark.png)
+![CUJ-13e Plan & Readiness Pre-Flight Warnings, Length-Verified Cable Runs & Unlinked Advisories](images/cuj13-readiness-warnings-advisories.png)
 
-![CUJ-13f Plan & Readiness Shortfalls & Conflicts in Dark Mode](images/cuj13-readiness-dark.png)
+![CUJ-13f Plan & Readiness Blocking Pre-Flight Error State](images/cuj13-readiness-error.png)
+
+![CUJ-13g Stage Plot & Patch in Dark Mode](images/cuj13-stageplot-dark.png)
+
+![CUJ-13h Plan & Readiness Shortfalls & Conflicts in Dark Mode](images/cuj13-readiness-dark.png)
 
 ---
 
@@ -43,6 +47,8 @@ Two-origin embedded WebStagePlot editor, multi-stage document switching, live Ev
 
 ![CUJ-14d Crew Offline Read-Only Stored Stage Plot & Patch Preview](images/cuj14-offline-stageplot-preview.png)
 
-![CUJ-14e Crew Offline Read-Only Patch List Preview](images/cuj14-offline-stageplot-patch.png)
+![CUJ-14e Crew Offline Read-Only AC Power Schedule Preview](images/cuj14-offline-stageplot-power.png)
 
-![CUJ-14f Mobile (390×844) Crew Offline Stored Stage Plot Preview](images/cuj14-offline-mobile.png)
+![CUJ-14f Crew Offline Read-Only Patch List Preview](images/cuj14-offline-stageplot-patch.png)
+
+![CUJ-14g Mobile (390×844) Crew Offline Stored Stage Plot Preview](images/cuj14-offline-mobile.png)

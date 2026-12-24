@@ -143,8 +143,8 @@ export function renderDerivedPatchActTables(
                     <tr>
                       <th>Circuit</th>
                       <th>Role</th>
-                      <th class="sm-text-right">Breaker</th>
-                      <th class="sm-text-right">Load</th>
+                      <th>Breaker</th>
+                      <th>Load</th>
                       <th class="sm-text-right">Utilization</th>
                       <th>Downstream Gear</th>
                     </tr>
@@ -162,10 +162,8 @@ export function renderDerivedPatchActTables(
                               <tr>
                                 <td><strong>${c.label}</strong></td>
                                 <td>${formatCircuitRole(c.role)}</td>
-                                <td class="tabular sm-text-right sm-nowrap">
-                                  ${c.breakerAmps}A / ${c.voltage}V
-                                </td>
-                                <td class="tabular sm-text-right sm-nowrap">
+                                <td class="tabular sm-nowrap">${c.breakerAmps}A / ${c.voltage}V</td>
+                                <td class="tabular sm-nowrap">
                                   ${c.totalAmps.toFixed(1)}A · ${Math.round(c.totalWatts)}W
                                 </td>
                                 <td class="tabular sm-text-right">

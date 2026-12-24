@@ -262,25 +262,33 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
           caption: 'CUJ-13a Embedded WebStagePlot Studio & Multi-Stage Switcher',
         },
         {
+          shot: 'cuj13-embedded-patch-drawer',
+          caption: 'CUJ-13b Embedded WebStagePlot Expanded Patch Drawer',
+        },
+        {
           shot: 'cuj13-embedded-tech-pack',
-          caption: 'CUJ-13b Embedded WebStagePlot 2. Tech Pack View (Patch, Nodes & Power)',
+          caption: 'CUJ-13c Embedded WebStagePlot 2. Tech Pack View (Patch, Nodes & Power)',
         },
         {
           shot: 'cuj13-readiness-reconciliation',
-          caption: 'CUJ-13c Plan & Readiness Reconciliation with Embedded Model Demands',
+          caption: 'CUJ-13d Plan & Readiness Reconciliation with Embedded Model Demands',
         },
         {
           shot: 'cuj13-readiness-warnings-advisories',
           caption:
-            'CUJ-13d Plan & Readiness Pre-Flight Warnings, Length-Verified Cable Runs & Unlinked Advisories',
+            'CUJ-13e Plan & Readiness Pre-Flight Warnings, Length-Verified Cable Runs & Unlinked Advisories',
+        },
+        {
+          shot: 'cuj13-readiness-error',
+          caption: 'CUJ-13f Plan & Readiness Blocking Pre-Flight Error State',
         },
         {
           shot: 'cuj13-stageplot-dark',
-          caption: 'CUJ-13e Stage Plot & Patch in Dark Mode',
+          caption: 'CUJ-13g Stage Plot & Patch in Dark Mode',
         },
         {
           shot: 'cuj13-readiness-dark',
-          caption: 'CUJ-13f Plan & Readiness Shortfalls & Conflicts in Dark Mode',
+          caption: 'CUJ-13h Plan & Readiness Shortfalls & Conflicts in Dark Mode',
         },
       ],
     },
@@ -311,12 +319,16 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
           caption: 'CUJ-14d Crew Offline Read-Only Stored Stage Plot & Patch Preview',
         },
         {
+          shot: 'cuj14-offline-stageplot-power',
+          caption: 'CUJ-14e Crew Offline Read-Only AC Power Schedule Preview',
+        },
+        {
           shot: 'cuj14-offline-stageplot-patch',
-          caption: 'CUJ-14e Crew Offline Read-Only Patch List Preview',
+          caption: 'CUJ-14f Crew Offline Read-Only Patch List Preview',
         },
         {
           shot: 'cuj14-offline-mobile',
-          caption: 'CUJ-14f Mobile (390×844) Crew Offline Stored Stage Plot Preview',
+          caption: 'CUJ-14g Mobile (390×844) Crew Offline Stored Stage Plot Preview',
         },
       ],
     },
@@ -463,6 +475,18 @@ export async function runEmbeddedStagePlotJourneys(
       .catch(() => {});
     await snap('cuj13-embedded-stageplot-studio');
 
+    const expandDrawerBtn = frame.getByRole('button', { name: /Expand/ });
+    if (await expandDrawerBtn.isVisible()) {
+      await expandDrawerBtn.click();
+      await page.waitForTimeout(150);
+      await snap('cuj13-embedded-patch-drawer');
+      const collapseDrawerBtn = frame.getByRole('button', { name: /Collapse/ });
+      if (await collapseDrawerBtn.isVisible()) {
+        await collapseDrawerBtn.click();
+        await page.waitForTimeout(100);
+      }
+    }
+
     const techPackBtn = frame.getByText('2. Tech Pack', { exact: true });
     if (await techPackBtn.isVisible()) {
       await techPackBtn.click();
@@ -603,6 +627,41 @@ export async function runEmbeddedStagePlotJourneys(
   await dismissToasts();
   await snapFull('cuj13-readiness-warnings-advisories');
 
+  // Also verify blocking Error Pre-Flight state (1 error, 2 warnings), then restore warnings-only summary
+  const errorSummaryJson = JSON.stringify({
+    ...JSON.parse(enrichedSummaryJson),
+    preflight: {
+      errorCount: 1,
+      warningCount: 2,
+      highlights: [
+        {
+          severity: 'error',
+          code: 'AC_OVERLOAD_105',
+          title: 'SR 20A circuit overloaded at 105% (>100% breaker limit)',
+          actName: 'Headliner',
+        },
+        {
+          severity: 'warning',
+          code: 'AC_LOAD_83',
+          title: 'SL 20A circuit at 83% (>80% continuous)',
+          actName: 'Headliner',
+        },
+      ],
+    },
+  });
+  db.run(
+    `UPDATE event_embedded_documents SET summary_json = ? WHERE event_id = 'evt-fest' AND sort_order = 0`,
+    errorSummaryJson,
+  );
+  await page.goto(`${baseUrl}/events/evt-fest?tab=plan`);
+  await expect(page.locator('[data-testid="embedded-preflight-summary"]')).toContainText('1 error');
+  await dismissToasts();
+  await snapFull('cuj13-readiness-error');
+  db.run(
+    `UPDATE event_embedded_documents SET summary_json = ? WHERE event_id = 'evt-fest' AND sort_order = 0`,
+    enrichedSummaryJson,
+  );
+
   await page.goto(`${baseUrl}/events/evt-fest?tab=stage-plot`);
   await expect(page.getByRole('heading', { name: 'Summer Park Festival' })).toBeVisible();
 
@@ -696,6 +755,10 @@ export async function runEmbeddedStagePlotJourneys(
   await expect(page.locator('sm-embed-app-frame img.embedded-svg-img').first()).toBeVisible();
   await dismissToasts();
   await snap('cuj14-offline-stageplot-preview');
+
+  await page.locator('sm-embed-app-frame').getByRole('tab', { name: 'AC Power Schedule' }).click();
+  await expect(page.locator('sm-embed-app-frame').getByText('SL 20A')).toBeVisible();
+  await snap('cuj14-offline-stageplot-power');
 
   await page.locator('sm-embed-app-frame').getByRole('tab', { name: 'Patch List' }).click();
   await expect(page.locator('sm-embed-app-frame').getByText('Lead Vox')).toBeVisible();

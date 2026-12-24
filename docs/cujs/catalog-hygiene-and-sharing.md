@@ -6,7 +6,7 @@ User-editable Stand & Mount Types taxonomy, transactional Model Merge, targeted 
 
 - **Back to index:** [CUJ Index](README.md)
 - **Executable spec:** [`docs/scripts/cuj-catalog-hygiene-and-sharing.ts`](../../docs/scripts/cuj-catalog-hygiene-and-sharing.ts)
-- **Coverage:** 9 journeys · 24 Retina screenshots
+- **Coverage:** 9 journeys · 25 Retina screenshots
 
 ---
 
@@ -73,6 +73,8 @@ User-editable Stand & Mount Types taxonomy, transactional Model Merge, targeted 
 ![CUJ-19i Settings Shareable Read-Only Links Audit Table & Access Log](images/cuj19-share-settings.png)
 
 ![CUJ-19j Revoked Share Link Public Error Screen (410 Gone)](images/cuj19-share-revoked.png)
+
+![CUJ-19k Expired Share Link Public Error Screen (410 Gone)](images/cuj19-share-expired.png)
 
 ---
 
