@@ -358,10 +358,18 @@ export function renderSharedEmbeddedAdvancing(p: {
                           : p.packList.map(
                               (it) => html`
                                 <tr>
-                                  <td><strong>${it.modelName}</strong></td>
-                                  <td>${it.categoryName}</td>
-                                  <td class="tabular sm-text-center">${it.quantity}</td>
-                                  ${p.scope.includeNotes ? html`<td>${it.notes || '—'}</td>` : ''}
+                                  <td data-label="Equipment Model">
+                                    <strong>${it.modelName}</strong>
+                                  </td>
+                                  <td data-label="Category">${it.categoryName}</td>
+                                  <td data-label="Qty" class="tabular sm-text-center">
+                                    ${it.quantity}
+                                  </td>
+                                  ${
+                                    p.scope.includeNotes
+                                      ? html`<td data-label="Notes">${it.notes || '—'}</td>`
+                                      : ''
+                                  }
                                 </tr>
                               `,
                             )

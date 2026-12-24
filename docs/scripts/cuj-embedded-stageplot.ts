@@ -41,6 +41,35 @@ const FEST_HEADLINER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0
   <rect x="275" y="344" width="170" height="20" rx="4" fill="#0f172a"/><text x="360" y="358" text-anchor="middle" font-family="sans-serif" font-size="10" font-weight="700" fill="#ffffff">▼ AUDIENCE / FOH ▼</text>
 </svg>`;
 
+const FEST_BASE_SVG_BW = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400">
+  <rect width="720" height="400" fill="#ffffff"/>
+  <rect x="40" y="28" width="640" height="240" rx="8" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+  <rect x="280" y="18" width="160" height="20" rx="4" fill="#0f172a"/><text x="360" y="32" text-anchor="middle" font-family="sans-serif" font-size="10" font-weight="700" fill="#ffffff">BACKSTAGE / UPSTAGE</text>
+  <rect x="40" y="280" width="640" height="92" rx="6" fill="#ffffff" stroke="#475569" stroke-dasharray="6 4"/>
+  <text x="360" y="58" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#0f172a">Amphitheater Main Stage (Festival Base)</text>
+  <circle cx="130" cy="110" r="16" fill="#ffffff" stroke="#0f172a" stroke-width="2"/><text x="130" y="144" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#0f172a">Main L (Everse 8)</text>
+  <circle cx="590" cy="110" r="16" fill="#ffffff" stroke="#0f172a" stroke-width="2"/><text x="590" y="144" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#0f172a">Main R (Everse 8)</text>
+  <rect x="101" y="190" width="118" height="32" rx="5" fill="#ffffff" stroke="#0f172a" stroke-width="1.5"/><text x="160" y="210" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#0f172a">DX168 Stagebox</text>
+  <rect x="298" y="140" width="124" height="32" rx="5" fill="#ffffff" stroke="#0f172a" stroke-width="1.5"/><text x="360" y="160" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#0f172a">Lead Vox (SM58)</text>
+  <rect x="305" y="294" width="110" height="36" rx="6" fill="#ffffff" stroke="#0f172a" stroke-width="1.5"/><text x="360" y="316" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#0f172a">FOH SQ-5</text>
+  <rect x="275" y="344" width="170" height="20" rx="4" fill="#0f172a"/><text x="360" y="358" text-anchor="middle" font-family="sans-serif" font-size="10" font-weight="700" fill="#ffffff">▼ AUDIENCE / FOH ▼</text>
+</svg>`;
+
+const FEST_HEADLINER_SVG_BW = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400">
+  <rect width="720" height="400" fill="#ffffff"/>
+  <rect x="40" y="28" width="640" height="240" rx="8" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+  <rect x="280" y="18" width="160" height="20" rx="4" fill="#0f172a"/><text x="360" y="32" text-anchor="middle" font-family="sans-serif" font-size="10" font-weight="700" fill="#ffffff">BACKSTAGE / UPSTAGE</text>
+  <rect x="40" y="280" width="640" height="92" rx="6" fill="#ffffff" stroke="#475569" stroke-dasharray="6 4"/>
+  <text x="360" y="58" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#0f172a">Summer Park Festival — Headliner Stage Plot</text>
+  <circle cx="130" cy="110" r="16" fill="#ffffff" stroke="#0f172a" stroke-width="2"/><text x="130" y="144" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#0f172a">Main L (Everse 8)</text>
+  <circle cx="590" cy="110" r="16" fill="#ffffff" stroke="#0f172a" stroke-width="2"/><text x="590" y="144" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#0f172a">Main R (Everse 8)</text>
+  <rect x="101" y="190" width="118" height="32" rx="5" fill="#ffffff" stroke="#0f172a" stroke-width="1.5"/><text x="160" y="210" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#0f172a">DX168 Stagebox</text>
+  <rect x="210" y="120" width="112" height="30" rx="5" fill="#ffffff" stroke="#0f172a" stroke-width="1.5"/><text x="266" y="139" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#0f172a">Headliner Sax</text>
+  <rect x="348" y="140" width="124" height="30" rx="5" fill="#ffffff" stroke="#0f172a" stroke-width="1.5"/><text x="410" y="159" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#0f172a">Lead Vox (SM58)</text>
+  <rect x="305" y="294" width="110" height="36" rx="6" fill="#ffffff" stroke="#0f172a" stroke-width="1.5"/><text x="360" y="316" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#0f172a">FOH SQ-5</text>
+  <rect x="275" y="344" width="170" height="20" rx="4" fill="#0f172a"/><text x="360" y="358" text-anchor="middle" font-family="sans-serif" font-size="10" font-weight="700" fill="#ffffff">▼ AUDIENCE / FOH ▼</text>
+</svg>`;
+
 function buildFestDerivedExports() {
   return {
     schemaVersion: 1,
@@ -48,8 +77,20 @@ function buildFestDerivedExports() {
       {
         actId: 'act-base',
         actName: 'Festival Base',
+        colorMode: 'print_bw',
+        svg: FEST_BASE_SVG_BW,
+      },
+      {
+        actId: 'act-base',
+        actName: 'Festival Base',
         colorMode: 'print_color',
         svg: FEST_BASE_SVG,
+      },
+      {
+        actId: 'act-headliner',
+        actName: 'Headliner',
+        colorMode: 'print_bw',
+        svg: FEST_HEADLINER_SVG_BW,
       },
       {
         actId: 'act-headliner',
@@ -447,6 +488,21 @@ export async function runEmbeddedStagePlotJourneys(
     await frame.getByRole('option', { name: /Shure SM58 Vocal Mic/ }).click();
     await expect(frame.locator('[data-testid="wsp-model-linked-badge"]')).toBeVisible();
 
+    const preSaveExpand = frame.getByRole('button', { name: /Expand/ });
+    if (await preSaveExpand.isVisible()) {
+      await preSaveExpand.click();
+      const addChBtn = frame.getByRole('button', { name: '+ Add Channel' });
+      if (await addChBtn.isVisible()) {
+        await addChBtn.click();
+        await page.waitForTimeout(100);
+      }
+      const preSaveCollapse = frame.getByRole('button', { name: /Collapse/ });
+      if (await preSaveCollapse.isVisible()) {
+        await preSaveCollapse.click();
+        await page.waitForTimeout(100);
+      }
+    }
+
     await Promise.all([
       page.waitForResponse(
         (res) =>
@@ -646,6 +702,12 @@ export async function runEmbeddedStagePlotJourneys(
           title: 'SL 20A circuit at 83% (>80% continuous)',
           actName: 'Headliner',
         },
+        {
+          severity: 'warning',
+          code: 'CABLE_SLACK',
+          title: 'Verify 50 ft stage-right snake slack',
+          actName: 'Headliner',
+        },
       ],
     },
   });
@@ -691,7 +753,7 @@ export async function runEmbeddedStagePlotJourneys(
   // CUJ-14a/b: Advancing Packet modal & US Letter @media print (scoped strictly to Main Stage: Headliner)
   await page.goto(`${baseUrl}/events/evt-fest?tab=stage-plot`);
   await page.getByRole('button', { name: 'Advancing Packet', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Print Advancing Packet' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Advancing Packet' })).toBeVisible();
   const actSelect = page.getByLabel('Stage Plot / Act');
   if (await actSelect.isVisible()) {
     const headlinerVal = await actSelect
@@ -758,10 +820,14 @@ export async function runEmbeddedStagePlotJourneys(
 
   await page.locator('sm-embed-app-frame').getByRole('tab', { name: 'AC Power Schedule' }).click();
   await expect(page.locator('sm-embed-app-frame').getByText('SL 20A')).toBeVisible();
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(100);
   await snap('cuj14-offline-stageplot-power');
 
   await page.locator('sm-embed-app-frame').getByRole('tab', { name: 'Patch List' }).click();
   await expect(page.locator('sm-embed-app-frame').getByText('Lead Vox')).toBeVisible();
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(100);
   await snap('cuj14-offline-stageplot-patch');
 
   await page.locator('sm-embed-app-frame').getByRole('tab', { name: 'Stage Plot' }).click();

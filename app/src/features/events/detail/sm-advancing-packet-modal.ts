@@ -46,7 +46,7 @@ export class SmAdvancingPacketModal extends LitElement {
       this.selectedActId === '' || validKeys.has(this.selectedActId) ? this.selectedActId : '';
     return html`
       <sm-modal
-        heading="Print Advancing Packet"
+        heading="Advancing Packet"
         ?open=${this.open}
         @sm-close=${() =>
           this.dispatchEvent(new CustomEvent('sm-close', { bubbles: true, composed: true }))}

@@ -53,15 +53,15 @@ function formatRoutingArrows(chain: string | null | undefined): string {
 const SHORT_ORPHAN_TOKEN_RE =
   /(\b(?:Ch|Out)\s+\d+(?:-\d+)?|-?\d+(?:\.\d+)?\s+(?:dB|Hz|kHz|ft|m|A|W|V)\b|\bTall\s+Boom\b)/g;
 
-function renderNoOrphanText(
-  text: string | null | undefined,
-): Array<string | TemplateResult> | string {
+function renderNoOrphanText(text: string | null | undefined): TemplateResult | string {
   if (!text) return '—';
   const parts = text.split(SHORT_ORPHAN_TOKEN_RE);
   if (parts.length === 1) return text;
-  return parts.map((part, idx) =>
-    idx % 2 === 1 ? html`<span class="sm-nowrap">${part}</span>` : part,
-  );
+  return html`<span
+    >${parts.map((part, idx) =>
+      idx % 2 === 1 ? html`<span class="sm-nowrap">${part}</span>` : part,
+    )}</span
+  >`;
 }
 
 /** Handles WAI-ARIA ArrowLeft/ArrowRight/Home/End navigation across a `role="tablist"`. */
@@ -160,20 +160,24 @@ export function renderDerivedPatchActTables(
                         : act.powerCircuits.map(
                             (c) => html`
                               <tr>
-                                <td><strong>${c.label}</strong></td>
-                                <td>${formatCircuitRole(c.role)}</td>
-                                <td class="tabular sm-nowrap">${c.breakerAmps}A / ${c.voltage}V</td>
-                                <td class="tabular sm-nowrap">
+                                <td data-label="Circuit"><strong>${c.label}</strong></td>
+                                <td data-label="Role">${formatCircuitRole(c.role)}</td>
+                                <td data-label="Breaker" class="tabular sm-nowrap">
+                                  ${c.breakerAmps}A / ${c.voltage}V
+                                </td>
+                                <td data-label="Load" class="tabular sm-nowrap">
                                   ${c.totalAmps.toFixed(1)}A · ${Math.round(c.totalWatts)}W
                                 </td>
-                                <td class="tabular sm-text-right">
+                                <td data-label="Utilization" class="tabular sm-text-right">
                                   <span
                                     class="badge ${c.loadPercent >= 100 ? 'badge-danger' : c.loadPercent >= 80 ? 'badge-warn' : ''}"
                                   >
                                     ${Math.round(c.loadPercent)}%
                                   </span>
                                 </td>
-                                <td>${c.downstreamLabels.join(', ') || '—'}</td>
+                                <td data-label="Downstream Gear">
+                                  ${c.downstreamLabels.join(', ') || '—'}
+                                </td>
                               </tr>
                             `,
                           )
@@ -216,16 +220,18 @@ export function renderDerivedPatchActTables(
                         : act.inputs.map(
                             (row) => html`
                               <tr>
-                                <td class="tabular"><strong>${row.ch}</strong></td>
-                                <td>${row.source || '—'}</td>
-                                <td>${row.micType || '—'}</td>
-                                <td>${renderNoOrphanText(row.stand)}</td>
-                                <td class="sm-text-center">
+                                <td data-label="Ch" class="tabular"><strong>${row.ch}</strong></td>
+                                <td data-label="Source">${row.source || '—'}</td>
+                                <td data-label="Mic / DI">${row.micType || '—'}</td>
+                                <td data-label="Stand">${renderNoOrphanText(row.stand)}</td>
+                                <td data-label="48V" class="sm-text-center">
                                   ${row.phantom48v ? html`<span class="badge">48V</span>` : '—'}
                                 </td>
-                                <td>${renderNoOrphanText(formatRoutingArrows(row.nodeHop))}</td>
-                                <td>${formatPatchOwner(row.owner)}</td>
-                                <td>${renderNoOrphanText(row.notes)}</td>
+                                <td data-label="Routing">
+                                  ${renderNoOrphanText(formatRoutingArrows(row.nodeHop))}
+                                </td>
+                                <td data-label="Owner">${formatPatchOwner(row.owner)}</td>
+                                <td data-label="Notes">${renderNoOrphanText(row.notes)}</td>
                               </tr>
                             `,
                           )
@@ -257,13 +263,17 @@ export function renderDerivedPatchActTables(
                             ${act.outputs.map(
                               (out) => html`
                                 <tr>
-                                  <td class="tabular sm-nowrap"><strong>${out.out}</strong></td>
-                                  <td>${out.busName || '—'}</td>
-                                  <td>${out.format || '—'}</td>
-                                  <td>${out.destination || '—'}</td>
-                                  <td>${renderNoOrphanText(formatRoutingArrows(out.nodeHop))}</td>
-                                  <td>${formatPatchOwner(out.owner)}</td>
-                                  <td>${renderNoOrphanText(out.notes)}</td>
+                                  <td data-label="Out" class="tabular sm-nowrap">
+                                    <strong>${out.out}</strong>
+                                  </td>
+                                  <td data-label="Bus">${out.busName || '—'}</td>
+                                  <td data-label="Format">${out.format || '—'}</td>
+                                  <td data-label="Destination">${out.destination || '—'}</td>
+                                  <td data-label="Routing">
+                                    ${renderNoOrphanText(formatRoutingArrows(out.nodeHop))}
+                                  </td>
+                                  <td data-label="Owner">${formatPatchOwner(out.owner)}</td>
+                                  <td data-label="Notes">${renderNoOrphanText(out.notes)}</td>
                                 </tr>
                               `,
                             )}

@@ -88,11 +88,11 @@ export function formatEventKind(kind: EventKind | string): string {
 export function formatItemSource(source: string): string {
   switch (source) {
     case 'manual':
-      return 'Manual';
+      return 'Manually Added';
     case 'kit':
       return 'Kit';
     case 'requirement':
-      return 'Required';
+      return 'Stage Plot';
     case 'wss_import':
       return 'WSS Import';
     case 'container_child':

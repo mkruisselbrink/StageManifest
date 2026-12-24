@@ -270,16 +270,22 @@ export class SmEventDetailHeader extends LitElement {
 
         <div class="header-actions">
           <div class="header-actions-primary">
-            <button
-              type="button"
-              class="btn btn-sm"
-              ?disabled=${flags.printDisabled}
-              @click=${() => emitSmEvent(this, 'sm-print')}
-            >
-              ${this.tab === 'stage-plot' ? 'Print Stage Plot' : 'Print Pack Sheet'}
-            </button>
             ${
-              !flags.isCompactMobile || !hasSecondaryActions
+              this.tab !== 'stage-plot'
+                ? html`
+                    <button
+                      type="button"
+                      class="btn btn-sm"
+                      ?disabled=${flags.printDisabled}
+                      @click=${() => emitSmEvent(this, 'sm-print')}
+                    >
+                      Print Pack Sheet
+                    </button>
+                  `
+                : ''
+            }
+            ${
+              this.tab === 'stage-plot' || !flags.isCompactMobile || !hasSecondaryActions
                 ? html`
                     <button
                       type="button"
@@ -314,13 +320,19 @@ export class SmEventDetailHeader extends LitElement {
                       if (details) details.open = false;
                     }}
                   >
-                    <button
-                      type="button"
-                      class="btn btn-sm"
-                      @click=${() => emitSmEvent(this, 'sm-open-advancing')}
-                    >
-                      Advancing Packet
-                    </button>
+                    ${
+                      this.tab !== 'stage-plot'
+                        ? html`
+                            <button
+                              type="button"
+                              class="btn btn-sm"
+                              @click=${() => emitSmEvent(this, 'sm-open-advancing')}
+                            >
+                              Advancing Packet
+                            </button>
+                          `
+                        : ''
+                    }
                     ${secondaryActions}
                   </div>
                 </details>`

@@ -115,10 +115,10 @@ const coreControlStyles = css`
     font-weight: 600;
   }
   .btn-primary:disabled {
-    background: var(--sm-border-strong);
-    border-color: var(--sm-border-strong);
-    color: var(--sm-text-muted);
-    opacity: 0.75;
+    background: light-dark(var(--sm-border-strong), #2c313b);
+    border-color: light-dark(var(--sm-border-strong), #444b59);
+    color: light-dark(var(--sm-text-muted), #9ca3af);
+    opacity: 0.85;
     filter: none;
   }
   .btn-primary:hover:not(:disabled) {

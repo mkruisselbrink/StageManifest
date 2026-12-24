@@ -31,20 +31,32 @@ export const eventReadinessPanelStyles = css`
   }
   .patch-verified-note {
     font-size: 0.8rem;
-    color: var(--sm-text-muted);
+    color: light-dark(var(--sm-text-muted), #b8c0cc);
     margin-top: 0.15rem;
+  }
+  .patch-verified-row .sm-muted-xs {
+    color: light-dark(var(--sm-text-muted), #c4cbd6);
   }
   .readiness-badge-col {
     display: flex;
     flex-direction: column;
     align-items: flex-end;
     gap: 0.35rem;
+    flex-shrink: 0;
   }
   .readiness-badge-col-tight {
     display: flex;
     flex-direction: column;
     align-items: flex-end;
     gap: 0.3rem;
+    flex-shrink: 0;
+  }
+  .readiness-action-row {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.35rem;
+    flex-wrap: wrap;
   }
   .readiness-suggest-row {
     display: flex;

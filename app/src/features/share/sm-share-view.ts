@@ -161,7 +161,15 @@ export class SmShareView extends LitElement {
               <h1 class="share-title">Shared Advancing Link</h1>
             </div>
             <div class="share-header-actions">
-              <span class="badge ${this.errorCode === 410 ? 'badge-warn' : 'badge-danger'}">
+              <span
+                class="badge ${
+                  isExpired
+                    ? 'badge-warn'
+                    : this.errorCode === 410
+                      ? 'badge-danger'
+                      : 'badge-danger'
+                }"
+              >
                 ${badgeLabel}
               </span>
             </div>

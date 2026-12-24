@@ -413,6 +413,8 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
     pubPage.getByRole('heading', { name: 'Summer Park — Headliner Advancing' }),
   ).toBeVisible();
   await expect(pubPage.locator('img.embedded-svg-img').first()).toBeVisible();
+  await expect(pubPage.getByRole('button', { name: 'B&W Print' })).toBeVisible();
+  await expect(pubPage.getByRole('button', { name: 'Color' })).toBeVisible();
   await pubPage.screenshot({
     path: `${process.cwd()}/docs/cujs/images/cuj19-share-public-event.png`,
     fullPage: true,

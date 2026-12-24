@@ -51,9 +51,9 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
       steps: [
         '**Events & Pack Lists** (`/events`) groups events into **Upcoming & Active** and **Past & Closed**, displays full `Start – End` windows, surfaces `Overlaps: Courtyard Jazz Quartet` warning pills on overlapping shows, and provides **Duplicate** and **+ New Event**.',
         'Submitting **+ New Event** creates `Repair Bench: EW-D Ch 2` (`Repair` kind) live; applying `Small Acoustic PA` via the searchable `<sm-kit-picker>` merges kit items with pinned `00005`; **Back to Planned** confirmation and duplicating + confirmed **Cancel Event** (enforcing closed-event notes-only immutability) populate **Past & Closed**.',
-        'Opening **Civic Center Summer Gala** shows the formatted window with timezone abbreviation (`PDT`), venue, address, client, contact, crew notes, verified **SpeakerSim (.wss)** export/import round-trip, humanized `Manual` source pills, inline unit pinning & line notes, unified inline `▸ Contains 2 units + 1 bulk pool` container disclosure with health badges, **Event & Stage Plot Readiness**, and **Availability & Conflicts**.',
+        'Opening **Civic Center Summer Gala** shows the formatted window with timezone abbreviation (`PDT`), venue, address, client, contact, crew notes, verified **SpeakerSim (.wss)** export/import round-trip, humanized `Manually Added` source pills, inline unit pinning & line notes, unified inline `▸ Contains 2 units + 1 bulk pool` container disclosure with health badges, **Event & Stage Plot Readiness**, and **Availability & Conflicts**.',
         'Clicking **Edit Event** opens the unified timezone-consistent event metadata & crew notes editor.',
-        'Clicking **Waive (House)** on `Speaker Stand` shows `2 needed · 2 waived (house)` + **Clear Waiver**, and expanding `▾ Contains 2 units + 1 bulk pool` directly under the Gear List lets admins **Exclude** broken `00012 (EW-D Ch 2)` (`Needs Repair`, `Blocking Issue`) cleanly without a duplicate side panel.',
+        'Clicking **House-Supplied** on `Speaker Stand` shows `2 needed · 2 waived (house)` + **Clear Waiver**, and expanding `▸ Contains 2 units + 1 bulk pool` directly under the Gear List lets admins **Exclude** broken `00012 (EW-D Ch 2)` (`Needs Repair`, `Blocking Issue`) cleanly without a duplicate side panel.',
       ],
       shots: [
         {
@@ -264,7 +264,7 @@ export async function runEventLifecycleJourneys(
   await expect(page.getByText('Note: FOH center booth')).toBeVisible();
 
   // Waive house Speaker Stands and verify clearer readiness wording
-  await page.getByRole('button', { name: 'Waive (House)' }).nth(1).click();
+  await page.getByRole('button', { name: 'House-Supplied' }).nth(1).click();
   await page.getByRole('button', { name: 'Clear Waiver' }).waitFor();
   await expect(page.getByText(/2 needed · 2 waived\s+\(house\)/)).toBeVisible();
 
