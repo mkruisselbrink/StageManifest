@@ -45,8 +45,13 @@ export const shareViewStyles = css`
   .share-tabs {
     display: flex;
     gap: 0.25rem;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
     border-bottom: 1px solid var(--sm-border);
+  }
+  .share-tabs::-webkit-scrollbar {
+    display: none;
   }
   .share-tab {
     background: transparent;
@@ -59,6 +64,8 @@ export const shareViewStyles = css`
     font-weight: 600;
     color: var(--sm-text-muted);
     cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
     border-radius: var(--sm-radius) var(--sm-radius) 0 0;
   }
   .share-tab:hover {

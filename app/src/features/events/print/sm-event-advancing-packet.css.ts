@@ -31,26 +31,41 @@ export const eventAdvancingPacketStyles = css`
       page-break-after: auto;
       break-after: auto;
     }
-    .load-warn {
-      background: #fef3c7;
+    .badge {
+      display: inline-block;
+      padding: 0.08rem 0.4rem;
+      border-radius: 999px;
+      border: 1px solid #64748b;
+      background: #f8fafc;
+      color: #0f172a;
+      font-size: 0.68rem;
       font-weight: 700;
+      white-space: nowrap;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
-    .load-overload {
+    .badge-warn {
+      border-color: #b45309;
+      background: #fef3c7;
+      color: #78350f;
+    }
+    .badge-danger {
+      border-color: #b91c1c;
       background: #fee2e2;
-      font-weight: 700;
+      color: #7f1d1d;
     }
     .packet-header {
       display: flex;
       justify-content: space-between;
       align-items: baseline;
-      gap: 0.75rem;
+      gap: 1rem;
       border-bottom: 2px solid #0f172a;
       padding-bottom: 0.35rem;
       margin-bottom: 0.65rem;
     }
     .packet-header h1 {
       margin: 0;
-      font-size: 1.02rem;
+      font-size: 0.98rem;
       line-height: 1.25;
       flex: 1 1 auto;
       min-width: 0;

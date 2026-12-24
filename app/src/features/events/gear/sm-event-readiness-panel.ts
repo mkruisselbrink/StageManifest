@@ -282,6 +282,13 @@ export class SmEventReadinessPanel extends LitElement {
                   readiness: this.readiness,
                   isAdmin: this.isAdmin,
                   onAddModelShortfall: (m) => void this.addEmbeddedModelShortfall(m),
+                  onOpenStagePlot: () =>
+                    this.dispatchEvent(
+                      new CustomEvent('sm-open-stage-plot-tab', {
+                        bubbles: true,
+                        composed: true,
+                      }),
+                    ),
                 })
               : ''
           }

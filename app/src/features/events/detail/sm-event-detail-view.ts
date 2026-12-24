@@ -354,7 +354,17 @@ export class SmEventDetailView extends LitElement {
             this.requestTabSwitch(e.detail.tab)}
         ></sm-event-detail-header>
 
-        <div id="ev-tabpanel" role="tabpanel" aria-labelledby="ev-tab-${this.tab}">
+        <div
+          id="ev-tabpanel"
+          role="tabpanel"
+          aria-label=${
+            this.tab === 'plan'
+              ? 'Plan & Readiness'
+              : this.tab === 'stage-plot'
+                ? 'Stage Plot & Patch'
+                : 'Pack & Return'
+          }
+        >
           ${(() => {
             const tabKey = getEventTabLazyKey(this.tab);
             if (tabKey && this.lazy.hasError(tabKey)) {

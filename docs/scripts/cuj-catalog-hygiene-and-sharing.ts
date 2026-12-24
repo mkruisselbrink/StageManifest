@@ -112,15 +112,19 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
         },
         {
           shot: 'cuj19-share-public-mobile',
-          caption: 'CUJ-19d Mobile (390×844) Public Unauthenticated Share View',
+          caption: 'CUJ-19d Mobile (390×844) Public Unauthenticated Share View (Stage Plot)',
+        },
+        {
+          shot: 'cuj19-share-public-mobile-patch',
+          caption: 'CUJ-19e Mobile (390×844) Public Unauthenticated Share View (Patch List)',
         },
         {
           shot: 'cuj19-share-settings',
-          caption: 'CUJ-19e Settings Shareable Read-Only Links Audit Table & Access Log',
+          caption: 'CUJ-19f Settings Shareable Read-Only Links Audit Table & Access Log',
         },
         {
           shot: 'cuj19-share-revoked',
-          caption: 'CUJ-19f Revoked Share Link Public Error Screen (410 Gone)',
+          caption: 'CUJ-19g Revoked Share Link Public Error Screen (410 Gone)',
         },
       ],
     },
@@ -415,6 +419,12 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
   expect(shareMobileOverflow).toBe(false);
   await pubPage.screenshot({
     path: `${process.cwd()}/docs/cujs/images/cuj19-share-public-mobile.png`,
+    fullPage: true,
+  });
+  await pubPage.getByRole('tab', { name: 'Patch List' }).click();
+  await expect(pubPage.getByText('Foam windscreen fitted')).toBeVisible();
+  await pubPage.screenshot({
+    path: `${process.cwd()}/docs/cujs/images/cuj19-share-public-mobile-patch.png`,
     fullPage: true,
   });
   await pubContext.close();

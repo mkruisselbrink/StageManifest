@@ -73,6 +73,7 @@ function buildFestDerivedExports() {
               stand: 'Tall Boom',
               nodeHop: 'DX168 Ch 1 -> FOH SQ-5 Ch 1',
               owner: 'ours',
+              notes: 'Foam windscreen fitted',
             },
           ],
           outputs: [
@@ -83,6 +84,7 @@ function buildFestDerivedExports() {
               destination: 'EV Everse 8 Mains',
               nodeHop: 'SQ-5 LR',
               owner: 'ours',
+              notes: 'House main LR matrix',
             },
           ],
           nodes: [
@@ -123,6 +125,7 @@ function buildFestDerivedExports() {
               stand: 'Tall Boom',
               nodeHop: 'DX168 Ch 1 -> FOH SQ-5 Ch 1',
               owner: 'ours',
+              notes: 'Foam windscreen fitted',
             },
             {
               ch: 2,
@@ -132,6 +135,7 @@ function buildFestDerivedExports() {
               stand: 'Tall Boom',
               nodeHop: 'DX168 Ch 2 -> FOH SQ-5 Ch 2',
               owner: 'ours',
+              notes: 'Clip shockmount, -10 dB pad',
             },
           ],
           outputs: [
@@ -142,6 +146,7 @@ function buildFestDerivedExports() {
               destination: 'EV Everse 8 Mains',
               nodeHop: 'SQ-5 LR',
               owner: 'ours',
+              notes: 'House main LR matrix',
             },
             {
               out: 'Mix 1',
@@ -150,6 +155,7 @@ function buildFestDerivedExports() {
               destination: 'Stage Center Monitor',
               nodeHop: 'DX168 Out 1',
               owner: 'ours',
+              notes: 'Pre-fader center wedge',
             },
           ],
           nodes: [
@@ -275,7 +281,7 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
       title: 'Unified Advancing Packet, Mobile Layout & Crew Offline Stage Plot Preview',
       routes: '`/events/:id` (`Advancing Packet`, `@media print`, Crew Offline)',
       steps: [
-        '**Advancing Packet Configuration & `@media print`:** Open **Advancing Packet**, select `Main Stage: Headliner` from the Act / Stage Plot Layer picker (omitting `VIP Courtyard`), toggle **Stage Plot (vector SVG)**, **AC Power Plot & Circuit Schedule**, and **Input / Output Patch Sheet**, and print US Letter Portrait output.',
+        '**Advancing Packet Configuration & `@media print`:** Open **Advancing Packet**, select `Main Stage: Headliner` from the Stage Plot / Act picker (omitting `VIP Courtyard`), toggle **Stage Plot (vector SVG)**, **AC Power Circuit Schedule**, and **Input / Output Patch Sheet**, and print US Letter Portrait output.',
         '**Mobile (`390×844`) & Crew Offline Venue Preview:** Verify zero horizontal page overflow at `390×844`, sign in as `crew`, click **Pin Offline**, go offline (`Offline — Read-Only Venue Mode`), and confirm **Stage Plot & Patch** renders stored `derivedExports.plotSvgs` (`<img src="blob:...">`) + `patchSheet` tables with `"Offline preview — connect once to load the interactive WebStagePlot editor"`.',
       ],
       shots: [
@@ -435,6 +441,10 @@ export async function runEmbeddedStagePlotJourneys(
       timeout: 15_000,
     });
     await dismissToasts();
+    await frame
+      .getByText('Saved to StageManifest')
+      .waitFor({ state: 'hidden', timeout: 5000 })
+      .catch(() => {});
     await snap('cuj13-embedded-stageplot-studio');
   } else {
     const now = new Date().toISOString();
@@ -557,6 +567,10 @@ export async function runEmbeddedStagePlotJourneys(
   await expect(page.locator('[data-testid="embedded-preflight-summary"]')).toContainText(
     '2 warnings',
   );
+  await expect(page.locator('[data-testid="embedded-cable-runs"]')).toContainText('×2');
+  await expect(page.locator('[data-testid="embedded-cable-runs"]')).toContainText(
+    'XLR-3M → XLR-3F',
+  );
   await expect(page.locator('[data-testid="embedded-cable-runs"]')).toContainText('Too Short');
   await expect(page.locator('[data-testid="embedded-advisories"]')).toContainText(
     'Guest Keyboard Mono DI',
@@ -590,7 +604,7 @@ export async function runEmbeddedStagePlotJourneys(
   await page.goto(`${baseUrl}/events/evt-fest?tab=stage-plot`);
   await page.getByRole('button', { name: 'Advancing Packet', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Print Advancing Packet' })).toBeVisible();
-  const actSelect = page.getByLabel('Act / Stage Plot Layer');
+  const actSelect = page.getByLabel('Stage Plot / Act');
   if (await actSelect.isVisible()) {
     const headlinerVal = await actSelect
       .locator('option')

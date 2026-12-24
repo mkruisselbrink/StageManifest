@@ -21,11 +21,21 @@ export const gearListStyles = css`
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 0.5rem;
-    flex-wrap: wrap;
+    gap: 0.75rem;
+    flex-wrap: nowrap;
+  }
+  .item-top > .sm-row-sm:first-child {
+    min-width: 0;
+    flex: 1 1 auto;
   }
   .item-top > .sm-row-sm:last-child {
     margin-left: auto;
+    flex-shrink: 0;
+  }
+  @media (max-width: 520px) {
+    .item-top {
+      flex-wrap: wrap;
+    }
   }
   .pin-bar {
     display: flex;

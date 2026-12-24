@@ -32,20 +32,15 @@ export const eventDetailStyles = css`
     padding-left: 0.55rem;
     border-left: 1px solid var(--sm-border);
   }
-  .btn-subtle {
-    background: transparent;
-    color: var(--sm-text-muted);
-    border-color: var(--sm-border);
-  }
-  .btn-subtle:hover:not(:disabled) {
-    color: var(--sm-text);
-    background: var(--sm-surface-hover);
+  .detail-mobile-meta {
+    margin-top: 0.45rem;
   }
   .detail-mobile-meta summary {
     cursor: pointer;
-    font-size: 0.8rem;
+    font-size: 0.82rem;
     color: var(--sm-text-muted);
     user-select: none;
+    padding: 0.15rem 0;
   }
   .mobile-more {
     display: inline-block;
@@ -113,34 +108,6 @@ export const eventDetailStyles = css`
     opacity: 0.55;
     font-size: 0.7rem;
   }
-  .tabs {
-    display: flex;
-    gap: 0.35rem;
-    margin-bottom: 1rem;
-    border-bottom: 1px solid var(--sm-border);
-    padding-bottom: 0;
-  }
-  .tabs [role='tab'] {
-    flex-shrink: 0;
-    white-space: nowrap;
-    border-radius: 6px 6px 0 0;
-    border: 1px solid transparent;
-    border-bottom: 2px solid transparent;
-    background: transparent;
-    color: var(--sm-text-muted);
-    font-weight: 500;
-    margin-bottom: -1px;
-  }
-  .tabs [role='tab']:hover {
-    color: var(--sm-text);
-    background: var(--sm-surface-raised);
-  }
-  .tabs [role='tab'][aria-selected='true'] {
-    color: var(--sm-accent);
-    border-bottom-color: var(--sm-accent);
-    background: light-dark(#eff6ff, #172554);
-    font-weight: 700;
-  }
   .split {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
@@ -148,8 +115,18 @@ export const eventDetailStyles = css`
   }
   @media (max-width: 640px) {
     .header-row {
-      gap: 0.3rem;
+      gap: 0.35rem;
       margin-bottom: 0.45rem;
+    }
+    .header-actions {
+      flex-wrap: nowrap;
+      gap: 0.35rem;
+    }
+    .header-actions-primary {
+      flex: 1 1 auto;
+      flex-wrap: nowrap;
+      gap: 0.35rem;
+      min-width: 0;
     }
     .detail-back-btn {
       margin-bottom: 0.15rem;
@@ -180,22 +157,6 @@ export const eventDetailStyles = css`
     }
     .lc-arrow {
       font-size: 0.64rem;
-    }
-    .tabs {
-      margin-bottom: 0.65rem;
-      overflow-x: auto;
-      flex-wrap: nowrap;
-      scrollbar-width: none;
-      gap: 0.1rem;
-      padding-right: 1.5rem;
-      mask-image: linear-gradient(to right, #000 88%, transparent);
-    }
-    .tabs [role='tab'] {
-      padding: 0.45rem 0.5rem;
-      font-size: 0.78rem;
-    }
-    .tabs::-webkit-scrollbar {
-      display: none;
     }
   }
   @media print {

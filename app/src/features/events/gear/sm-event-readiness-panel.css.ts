@@ -83,10 +83,26 @@ export const eventReadinessPanelStyles = css`
     font-size: 0.92rem;
     color: var(--sm-text-muted);
   }
+  .embedded-subhead-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.35rem;
+  }
+  .embedded-subhead-row .embedded-subhead {
+    margin-bottom: 0;
+  }
   .embedded-sublist {
     margin-top: 0.35rem;
     display: flex;
     flex-direction: column;
-    gap: 0.15rem;
+    gap: 0.25rem;
+  }
+  .embedded-highlight-row {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
   }
 `;

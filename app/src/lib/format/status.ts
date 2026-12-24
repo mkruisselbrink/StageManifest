@@ -92,7 +92,7 @@ export function formatItemSource(source: string): string {
     case 'kit':
       return 'Kit';
     case 'requirement':
-      return 'Readiness';
+      return 'Required';
     case 'wss_import':
       return 'WSS Import';
     case 'container_child':

@@ -49,8 +49,8 @@ export const embedAppFrameStyles = css`
 
   .embed-iframe {
     width: 100%;
-    height: min(76vh, 840px);
-    min-height: 520px;
+    height: clamp(460px, 66vh, 840px);
+    min-height: 440px;
     border: none;
     display: block;
     background: var(--sm-bg, #ffffff);
@@ -58,8 +58,8 @@ export const embedAppFrameStyles = css`
 
   @media (max-width: 640px) {
     .embed-iframe {
-      height: min(72dvh, 660px);
-      min-height: 420px;
+      height: min(68dvh, 620px);
+      min-height: 400px;
     }
   }
 

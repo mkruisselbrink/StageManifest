@@ -9,6 +9,7 @@
 
 import type { ShareLinkScope } from '@stagemanifest/core';
 import { type TemplateResult } from 'lit';
+import { formatDateRange } from '../../lib/format/datetime.js';
 import type { SvgBlobUrlCache } from '../../shared/svg-blob-url.js';
 import {
   renderSharedEmbeddedAdvancing,
@@ -51,9 +52,7 @@ export function renderSharedEventAdvancing(p: {
   readonly onEmbedColorMode: (mode: 'print_bw' | 'print_color') => void;
 }): TemplateResult {
   const { data, scope } = p;
-  const startDate = new Date(data.event.startAt).toLocaleDateString();
-  const endDate = new Date(data.event.endAt).toLocaleDateString();
-  const dateDisplay = startDate === endDate ? startDate : `${startDate} – ${endDate}`;
+  const dateDisplay = formatDateRange(data.event.startAt, data.event.endAt);
 
   return renderSharedEmbeddedAdvancing({
     eventName: data.event.name,

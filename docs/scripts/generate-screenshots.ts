@@ -311,7 +311,10 @@ try {
       ),
       frame.locator('[data-testid="wsp-save-btn"]').click(),
     ]);
-    await page.waitForTimeout(250);
+    await frame
+      .getByText('Saved to StageManifest')
+      .waitFor({ state: 'hidden', timeout: 5000 })
+      .catch(() => {});
   } else {
     await page.locator('sm-embed-app-frame img.embedded-svg-img').first().waitFor();
   }
@@ -320,6 +323,7 @@ try {
   while ((await toastClose.count()) > 0 && (await toastClose.first().isVisible())) {
     await toastClose.first().click();
   }
+  await page.locator('sm-embed-app-frame').scrollIntoViewIfNeeded();
   await page.waitForTimeout(150);
   await page.screenshot({ path: path.join(outDir, 'event-stage-plot.png') });
 

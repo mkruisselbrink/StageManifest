@@ -252,7 +252,7 @@ export function renderSharedEmbeddedAdvancing(p: {
       ${
         hasPlot && current && activeSvg
           ? html`
-              <div class="card print-section ${p.activeTab === 'stage-plot' ? '' : 'is-hidden'}">
+              <div class="print-section ${p.activeTab === 'stage-plot' ? '' : 'is-hidden'}">
                 <h3 class="print-only-heading">
                   ${current.stageLabel}${
                     current.stageLabel !== current.actName ? ` — ${current.actName}` : ''

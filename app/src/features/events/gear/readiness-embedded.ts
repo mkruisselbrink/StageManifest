@@ -14,6 +14,18 @@ import type {
 } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
 
+function cableRunBadge(run: EmbeddedCableRunStatus): {
+  readonly cls: string;
+  readonly text: string;
+} {
+  if (run.status === 'missing') return { cls: 'badge-danger', text: 'Missing' };
+  if (run.status === 'too_short') return { cls: 'badge-danger', text: 'Too Short' };
+  if (run.status === 'oversized_warning' || run.connectorWarning) {
+    return { cls: 'badge-warn', text: run.connectorWarning ? 'Adapter' : 'Oversized' };
+  }
+  return { cls: 'badge-ok', text: 'OK' };
+}
+
 function formatDomainGroupLabel(group: string): string {
   switch (group) {
     case 'pa_speakers':
@@ -31,16 +43,61 @@ function formatDomainGroupLabel(group: string): string {
   }
 }
 
-function cableRunBadge(run: EmbeddedCableRunStatus): {
-  readonly cls: string;
-  readonly text: string;
-} {
-  if (run.status === 'missing') return { cls: 'badge-danger', text: 'Missing' };
-  if (run.status === 'too_short') return { cls: 'badge-danger', text: 'Too Short' };
-  if (run.status === 'oversized_warning' || run.connectorWarning) {
-    return { cls: 'badge-warn', text: run.connectorWarning ? 'Adapter' : 'Oversized' };
+function formatConnectorSlug(slug: string): string {
+  const map: Record<string, string> = {
+    'xlr-3m': 'XLR-3M',
+    'xlr-3f': 'XLR-3F',
+    'xlr-combo-f': 'XLR/TRS Combo F',
+    'trs-14': 'TRS 1/4"',
+    'ts-14': 'TS 1/4"',
+    nl4: 'NL4',
+    nl2: 'NL2',
+    'ethercon-m': 'EtherCON M',
+    'ethercon-f': 'EtherCON F',
+    'rj45-m': 'RJ45 M',
+    'rj45-f': 'RJ45 F',
+    'iec-c13-f': 'IEC C13',
+    'iec-c14-m': 'IEC C14',
+    'nema-5-15-m': 'NEMA 5-15P',
+    'nema-5-15-f': 'NEMA 5-15R',
+    'powercon-blue': 'powerCON Blue',
+    'powercon-white': 'powerCON White',
+    'powercon-true1-m': 'powerCON TRUE1 M',
+    'powercon-true1-f': 'powerCON TRUE1 F',
+  };
+  if (map[slug]) return map[slug]!;
+  return slug
+    .split('-')
+    .filter(Boolean)
+    .map((part) => (/^[a-z0-9]+$/i.test(part) && part.length <= 4 ? part.toUpperCase() : part))
+    .join('-');
+}
+
+interface GroupedCableRun {
+  readonly sample: EmbeddedCableRunStatus;
+  readonly count: number;
+}
+
+function groupCableRuns(runs: readonly EmbeddedCableRunStatus[]): readonly GroupedCableRun[] {
+  const groups = new Map<string, { sample: EmbeddedCableRunStatus; count: number }>();
+  for (const run of runs) {
+    const key = [
+      run.docId,
+      run.label,
+      run.requiredLengthFt,
+      run.sourceConnectorType,
+      run.destinationConnectorType,
+      run.status,
+      run.connectorWarning ?? '',
+      run.matchedModelName ?? '',
+      run.allocatedLengthFt ?? '',
+      run.longestAvailableFt ?? '',
+    ].join('|');
+    const existing = groups.get(key);
+    if (existing) existing.count += 1;
+    else groups.set(key, { sample: run, count: 1 });
   }
-  return { cls: 'badge-ok', text: 'OK' };
+  return Array.from(groups.values());
 }
 
 /** Renders the `embeddedPreflight` summary row with a link to the Stage Plot tab. */
@@ -75,15 +132,16 @@ export function renderEmbeddedPreflightRow(
           pf.highlights.length > 0
             ? html`
                 <div class="embedded-sublist">
-                  ${pf.highlights
-                    .slice(0, 4)
-                    .map(
-                      (h) => html`
-                        <div class="sm-muted-xs">
-                          [${h.docLabel}${h.actName ? ` · ${h.actName}` : ''}] ${h.title}
-                        </div>
-                      `,
-                    )}
+                  ${pf.highlights.slice(0, 4).map(
+                    (h) => html`
+                      <div class="embedded-highlight-row sm-muted-xs">
+                        <span class="badge">
+                          ${h.docLabel}${h.actName ? ` · ${h.actName}` : ''}
+                        </span>
+                        <span>${h.title}</span>
+                      </div>
+                    `,
+                  )}
                 </div>
               `
             : ''
@@ -104,10 +162,11 @@ export function renderEmbeddedReadinessSections(p: {
   readonly readiness: EventReadinessReport;
   readonly isAdmin: boolean;
   readonly onAddModelShortfall: (demand: EmbeddedModelDemandStatus) => void;
+  readonly onOpenStagePlot: () => void;
 }): TemplateResult {
-  const { readiness, isAdmin, onAddModelShortfall } = p;
+  const { readiness, isAdmin, onAddModelShortfall, onOpenStagePlot } = p;
   const modelDemands = readiness.embeddedModelDemands ?? [];
-  const cableRuns = readiness.embeddedCableRuns ?? [];
+  const cableRuns = groupCableRuns(readiness.embeddedCableRuns ?? []);
   const advisories = readiness.embeddedAdvisories ?? [];
 
   return html`
@@ -125,25 +184,25 @@ export function renderEmbeddedReadinessSections(p: {
                         Planned ${m.packedQuantity} / ${m.requiredQuantity}
                         needed${m.domainGroup ? ` · Group: ${formatDomainGroupLabel(m.domainGroup)}` : ''}
                       </div>
+                    </div>
+                    <div class="readiness-badge-col">
+                      <span class="badge ${m.shortfall === 0 ? 'badge-ok' : 'badge-danger'}">
+                        ${m.shortfall === 0 ? 'OK' : `Short ${m.shortfall}`}
+                      </span>
                       ${
                         isAdmin && m.shortfall > 0
                           ? html`
-                              <div class="no-print readiness-suggest-row">
-                                <button
-                                  type="button"
-                                  class="btn btn-sm"
-                                  @click=${() => onAddModelShortfall(m)}
-                                >
-                                  + Add ${m.shortfall} to Event
-                                </button>
-                              </div>
+                              <button
+                                type="button"
+                                class="btn btn-sm no-print"
+                                @click=${() => onAddModelShortfall(m)}
+                              >
+                                + Add ${m.shortfall} to Event
+                              </button>
                             `
                           : ''
                       }
                     </div>
-                    <span class="badge ${m.shortfall === 0 ? 'badge-ok' : 'badge-danger'}">
-                      ${m.shortfall === 0 ? 'OK' : `Short ${m.shortfall}`}
-                    </span>
                   </div>
                 `,
               )}
@@ -155,16 +214,28 @@ export function renderEmbeddedReadinessSections(p: {
       cableRuns.length > 0
         ? html`
             <div class="embedded-subblock" data-testid="embedded-cable-runs">
-              <h3 class="embedded-subhead">Length-Verified Stage Cable Runs</h3>
-              ${cableRuns.map((run) => {
+              <div class="embedded-subhead-row">
+                <h3 class="embedded-subhead">Length-Verified Stage Cable Runs</h3>
+                <button
+                  type="button"
+                  class="link-btn sm-text-xs no-print"
+                  @click=${onOpenStagePlot}
+                >
+                  Open Stage Plot →
+                </button>
+              </div>
+              ${cableRuns.map(({ sample: run, count }) => {
                 const badge = cableRunBadge(run);
                 return html`
                   <div class="item-row">
                     <div class="sm-min-w-0 sm-flex-1">
-                      <strong>${run.label}</strong>
+                      <strong>
+                        ${run.label}${count > 1 ? html` <span class="badge">×${count}</span>` : ''}
+                      </strong>
                       <div class="tabular sm-muted-xs">
-                        ${run.docLabel} · ${run.requiredLengthFt} ft (${run.sourceConnectorType} →
-                        ${run.destinationConnectorType})
+                        ${run.docLabel} · ${run.requiredLengthFt} ft
+                        (${formatConnectorSlug(run.sourceConnectorType)} →
+                        ${formatConnectorSlug(run.destinationConnectorType)})
                       </div>
                       <div class="sm-muted-xs">
                         ${
@@ -188,7 +259,16 @@ export function renderEmbeddedReadinessSections(p: {
       advisories.length > 0
         ? html`
             <div class="embedded-subblock" data-testid="embedded-advisories">
-              <h3 class="embedded-subhead">Stage Plot Advisories (${advisories.length})</h3>
+              <div class="embedded-subhead-row">
+                <h3 class="embedded-subhead">Stage Plot Advisories (${advisories.length})</h3>
+                <button
+                  type="button"
+                  class="link-btn sm-text-xs no-print"
+                  @click=${onOpenStagePlot}
+                >
+                  Open Stage Plot →
+                </button>
+              </div>
               ${advisories.map(
                 (adv) => html`
                   <div class="item-row">
@@ -196,14 +276,11 @@ export function renderEmbeddedReadinessSections(p: {
                       <strong>${adv.label}</strong>
                       <div class="sm-muted-xs">
                         ${adv.docLabel}${adv.actName ? ` · ${adv.actName}` : ''}${
-                          adv.quantity ? ` · Qty ${adv.quantity}` : ''
+                          adv.reason ? ` — ${adv.reason}` : ''
                         }
                       </div>
-                      ${adv.reason ? html`<div class="sm-muted-xs">${adv.reason}</div>` : ''}
                     </div>
-                    <span class="badge badge-warn">
-                      ${adv.kind === 'unknown_capability' ? 'Unknown Capability' : 'Unlinked Gear'}
-                    </span>
+                    <span class="badge badge-warn">Unlinked Gear</span>
                   </div>
                 `,
               )}

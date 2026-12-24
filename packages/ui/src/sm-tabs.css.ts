@@ -23,6 +23,14 @@ export const tabsStyles = css`
     margin-bottom: 0.9rem;
     overflow-x: auto;
     flex-wrap: nowrap;
+    scrollbar-width: none;
+  }
+  .tablist.underline::-webkit-scrollbar {
+    display: none;
+  }
+  .tablist.underline button {
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .tablist.underline button[aria-selected='true'] {
     background: var(--sm-accent);

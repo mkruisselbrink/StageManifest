@@ -114,8 +114,11 @@ const coreControlStyles = css`
     color: var(--sm-accent-text);
   }
   .btn-primary:disabled {
-    opacity: 0.45;
-    filter: grayscale(0.2);
+    background: var(--sm-border-strong);
+    border-color: var(--sm-border-strong);
+    color: var(--sm-text-muted);
+    opacity: 0.75;
+    filter: none;
   }
   .btn-primary:hover:not(:disabled) {
     background: var(--sm-accent-fill-hover);

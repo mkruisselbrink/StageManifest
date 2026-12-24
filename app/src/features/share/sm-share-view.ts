@@ -148,6 +148,7 @@ export class SmShareView extends LitElement {
       return html`
         <div class="page">
           <div class="card share-error-card">
+            <div class="share-company">StageManifest</div>
             <h1 class="share-error-title">
               ${
                 this.errorCode === 410
@@ -159,8 +160,11 @@ export class SmShareView extends LitElement {
             </h1>
             <p class="sm-m-0 sm-muted">${this.errorMessage}</p>
             ${
-              isTransient
-                ? html`<div>
+              !isTransient
+                ? html`<p class="sm-m-0 sm-muted-sm">
+                    Contact the event organizer if you need an updated advancing link.
+                  </p>`
+                : html`<div>
                     <button
                       type="button"
                       class="btn btn-primary btn-sm"
@@ -169,7 +173,6 @@ export class SmShareView extends LitElement {
                       Retry
                     </button>
                   </div>`
-                : ''
             }
           </div>
         </div>

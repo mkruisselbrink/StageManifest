@@ -110,11 +110,7 @@ export class SmEventDetailHeader extends LitElement {
       ${
         flags.isAdmin
           ? html`
-              <button
-                type="button"
-                class="btn btn-sm btn-subtle"
-                @click=${() => emitSmEvent(this, 'sm-edit')}
-              >
+              <button type="button" class="btn btn-sm" @click=${() => emitSmEvent(this, 'sm-edit')}>
                 ${flags.isClosed ? 'Edit Notes' : 'Edit Event'}
               </button>
             `
@@ -126,7 +122,7 @@ export class SmEventDetailHeader extends LitElement {
               ${
                 flags.canEditPlan
                   ? html`<label
-                      class="btn btn-sm btn-subtle file-trigger"
+                      class="btn btn-sm file-trigger"
                       title="Import WebSpeakerSim project (.wss-project.json)"
                     >
                       Import WSS
@@ -141,7 +137,7 @@ export class SmEventDetailHeader extends LitElement {
               }
               <button
                 type="button"
-                class="btn btn-sm btn-subtle"
+                class="btn btn-sm"
                 title="Export WebSpeakerSim project (.wss-project.json)"
                 @click=${() => emitSmEvent(this, 'sm-export-wss')}
               >
@@ -154,7 +150,7 @@ export class SmEventDetailHeader extends LitElement {
         !flags.offlineMode
           ? html`<button
                 type="button"
-                class="btn btn-sm btn-subtle"
+                class="btn btn-sm"
                 @click=${() => emitSmEvent(this, 'sm-toggle-pin')}
               >
                 ${flags.isPinned ? '✓ Pinned Offline' : 'Pin Offline'}
@@ -163,7 +159,7 @@ export class SmEventDetailHeader extends LitElement {
                 flags.isPinned
                   ? html`<button
                       type="button"
-                      class="btn btn-sm btn-subtle"
+                      class="btn btn-sm"
                       @click=${() => emitSmEvent(this, 'sm-refresh-pin')}
                     >
                       Refresh Offline
@@ -251,13 +247,19 @@ export class SmEventDetailHeader extends LitElement {
             >
               ${this.tab === 'stage-plot' ? 'Print Stage Plot' : 'Print Pack Sheet'}
             </button>
-            <button
-              type="button"
-              class="btn btn-sm"
-              @click=${() => emitSmEvent(this, 'sm-open-advancing')}
-            >
-              Advancing Packet
-            </button>
+            ${
+              !flags.isCompactMobile
+                ? html`
+                    <button
+                      type="button"
+                      class="btn btn-sm"
+                      @click=${() => emitSmEvent(this, 'sm-open-advancing')}
+                    >
+                      Advancing Packet
+                    </button>
+                  `
+                : ''
+            }
             ${
               flags.isAdmin
                 ? html`<button
@@ -273,7 +275,7 @@ export class SmEventDetailHeader extends LitElement {
           ${
             flags.isCompactMobile
               ? html`<details class="mobile-more">
-                  <summary class="btn btn-sm">More ▾</summary>
+                  <summary class="btn btn-sm">Tools ▾</summary>
                   <div
                     class="mobile-more-menu"
                     @click=${(e: Event) => {
@@ -281,6 +283,13 @@ export class SmEventDetailHeader extends LitElement {
                       if (details) details.open = false;
                     }}
                   >
+                    <button
+                      type="button"
+                      class="btn btn-sm"
+                      @click=${() => emitSmEvent(this, 'sm-open-advancing')}
+                    >
+                      Advancing Packet
+                    </button>
                     ${secondaryActions}
                   </div>
                 </details>`
@@ -294,14 +303,9 @@ export class SmEventDetailHeader extends LitElement {
         variant="underline"
         active-tab=${this.tab}
         .tabs=${[
-          { id: 'plan', label: 'Plan & Readiness', tabId: 'ev-tab-plan', controls: 'ev-tabpanel' },
-          {
-            id: 'stage-plot',
-            label: 'Stage Plot & Patch',
-            tabId: 'ev-tab-stage-plot',
-            controls: 'ev-tabpanel',
-          },
-          { id: 'pack', label: 'Pack & Return', tabId: 'ev-tab-pack', controls: 'ev-tabpanel' },
+          { id: 'plan', label: 'Plan & Readiness' },
+          { id: 'stage-plot', label: 'Stage Plot & Patch' },
+          { id: 'pack', label: 'Pack & Return' },
         ]}
         @sm-tab-change=${(e: CustomEvent<{ tab: EventHeaderTab }>) => {
           e.stopPropagation();

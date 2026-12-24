@@ -56,7 +56,7 @@ export class SmAdvancingPacketModal extends LitElement {
             this.acts.length > 0
               ? html`
                   <div class="field sp-adv-act-field">
-                    <label for="adv-act-select">Act / Stage Plot Layer</label>
+                    <label for="adv-act-select">Stage Plot / Act</label>
                     <select
                       id="adv-act-select"
                       class="select"
@@ -99,7 +99,7 @@ export class SmAdvancingPacketModal extends LitElement {
               .checked=${this.includePower}
               @change=${(e: Event) => (this.includePower = (e.target as HTMLInputElement).checked)}
             />
-            AC Power Plot &amp; Circuit Schedule
+            AC Power Circuit Schedule
           </label>
           <label class="sp-adv-check">
             <input

@@ -181,7 +181,7 @@ export function renderDerivedPatchActTables(
                       <th>Source</th>
                       <th>Mic / DI</th>
                       <th>Stand</th>
-                      <th>48V</th>
+                      <th class="sm-text-center">48V</th>
                       <th>Routing</th>
                       <th>Owner</th>
                       <th>Notes</th>
@@ -202,10 +202,10 @@ export function renderDerivedPatchActTables(
                                 <td>${row.source || '—'}</td>
                                 <td>${row.micType || '—'}</td>
                                 <td>${row.stand || '—'}</td>
-                                <td>
+                                <td class="sm-text-center">
                                   ${row.phantom48v ? html`<span class="badge">48V</span>` : '—'}
                                 </td>
-                                <td class="sm-muted-sm">${formatRoutingArrows(row.nodeHop)}</td>
+                                <td>${formatRoutingArrows(row.nodeHop)}</td>
                                 <td>${formatPatchOwner(row.owner)}</td>
                                 <td>${row.notes || '—'}</td>
                               </tr>
@@ -240,7 +240,7 @@ export function renderDerivedPatchActTables(
                                   <td>${out.busName || '—'}</td>
                                   <td>${out.format || '—'}</td>
                                   <td>${out.destination || '—'}</td>
-                                  <td class="sm-muted-sm">${formatRoutingArrows(out.nodeHop)}</td>
+                                  <td>${formatRoutingArrows(out.nodeHop)}</td>
                                   <td>${formatPatchOwner(out.owner)}</td>
                                   <td>${out.notes || '—'}</td>
                                 </tr>
