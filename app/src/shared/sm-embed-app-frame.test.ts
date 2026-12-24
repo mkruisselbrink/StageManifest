@@ -163,8 +163,13 @@ describe('<sm-embed-app-frame>', () => {
     expect(el.renderRoot.querySelector('iframe')).toBeNull();
     const fb = el.renderRoot.querySelector('[data-testid="embed-offline-fallback"]');
     expect(fb?.textContent).toContain('Offline preview');
-    expect(fb?.textContent).toContain('Lead Vox');
     expect(fb?.querySelector('img.embedded-svg-img')).toBeTruthy();
+
+    const patchTab = el.renderRoot.querySelector<HTMLButtonElement>('#doc-1-offtab-patch');
+    expect(patchTab).toBeTruthy();
+    patchTab?.click();
+    await el.updateComplete;
+    expect(fb?.textContent).toContain('Lead Vox');
   });
 
   it('shows protocol mismatch UI when guest supportedProtocolVersions excludes v1', async () => {
@@ -249,9 +254,14 @@ describe('<sm-embed-app-frame>', () => {
     el.embedContext = makeContext('https://stageplot.example.com');
 
     const savedEvents: unknown[] = [];
+    const dirtyEvents: boolean[] = [];
     el.addEventListener('sm-embed-saved', (e) => savedEvents.push((e as CustomEvent).detail));
+    el.addEventListener('sm-embed-dirty-changed', (e) =>
+      dirtyEvents.push(Boolean((e as CustomEvent<{ dirty: boolean }>).detail.dirty)),
+    );
     document.body.append(el);
     await el.updateComplete;
+    expect(el.renderRoot.querySelector('.embed-toolbar')).toBeNull();
 
     const iframe = el.renderRoot.querySelector('iframe')!;
     const initMessages: Array<{ data: unknown; origin: string; ports: Transferable[] }> = [];
@@ -305,7 +315,7 @@ describe('<sm-embed-app-frame>', () => {
     guestPort.postMessage({ type: 'dirty-changed', dirty: true });
     await vi.waitFor(() => {
       expect(el.hasUnsavedChanges()).toBe(true);
-      expect(el.renderRoot.querySelector('[data-testid="embed-dirty-badge"]')).toBeTruthy();
+      expect(dirtyEvents).toContain(true);
     });
 
     guestPort.postMessage({ type: 'toggle-fullscreen' });

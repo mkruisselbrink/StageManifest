@@ -64,7 +64,13 @@ export class SmEventAdvancingPacket extends LitElement {
     const activeKeys = new Set<string>();
     const pages: TemplateResult[] = [];
 
+    const sepIdx = this.selectedActId.indexOf('::');
+    const selectedDocId = sepIdx >= 0 ? this.selectedActId.slice(0, sepIdx) : '';
+    const selectedActKey = sepIdx >= 0 ? this.selectedActId.slice(sepIdx + 2) : this.selectedActId;
+
     for (const doc of stageDocs) {
+      if (selectedDocId && doc.id !== selectedDocId) continue;
+
       const exports = doc.derivedExports!;
       const acts = exports.patchSheet?.acts ?? [];
       const plotSvgs = exports.plotSvgs ?? [];
@@ -72,10 +78,8 @@ export class SmEventAdvancingPacket extends LitElement {
         ...acts.map((a) => a.actId),
         ...plotSvgs.map((p) => p.actId),
       ]);
-      const targetActIds =
-        this.selectedActId && actIds.has(this.selectedActId)
-          ? [this.selectedActId]
-          : Array.from(actIds);
+      if (selectedActKey && !actIds.has(selectedActKey)) continue;
+      const targetActIds = selectedActKey ? [selectedActKey] : Array.from(actIds);
 
       for (const actId of targetActIds) {
         const actObj = acts.find((a) => a.actId === actId) ?? null;

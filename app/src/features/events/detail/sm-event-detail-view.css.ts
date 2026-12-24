@@ -21,6 +21,32 @@ export const eventDetailStyles = css`
     flex-wrap: wrap;
     align-items: center;
   }
+  .header-actions-primary,
+  .header-actions-secondary {
+    display: flex;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .header-actions-secondary {
+    padding-left: 0.55rem;
+    border-left: 1px solid var(--sm-border);
+  }
+  .btn-subtle {
+    background: transparent;
+    color: var(--sm-text-muted);
+    border-color: var(--sm-border);
+  }
+  .btn-subtle:hover:not(:disabled) {
+    color: var(--sm-text);
+    background: var(--sm-surface-hover);
+  }
+  .detail-mobile-meta summary {
+    cursor: pointer;
+    font-size: 0.8rem;
+    color: var(--sm-text-muted);
+    user-select: none;
+  }
   .mobile-more {
     display: inline-block;
     position: relative;
@@ -122,8 +148,18 @@ export const eventDetailStyles = css`
   }
   @media (max-width: 640px) {
     .header-row {
-      gap: 0.45rem;
-      margin-bottom: 0.6rem;
+      gap: 0.3rem;
+      margin-bottom: 0.45rem;
+    }
+    .detail-back-btn {
+      margin-bottom: 0.15rem;
+    }
+    .detail-title {
+      font-size: 1.12rem;
+    }
+    .header-actions-secondary {
+      padding-left: 0;
+      border-left: none;
     }
     .lifecycle-stepper {
       flex-wrap: nowrap;

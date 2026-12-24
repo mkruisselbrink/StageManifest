@@ -107,7 +107,7 @@ export class SmEventReadinessPanel extends LitElement {
       <div class="readiness-stack">
         <section class="card">
           <div class="readiness-head">
-            <h2 class="sm-card-title">Cable &amp; RF Readiness</h2>
+            <h2 class="sm-card-title">Event &amp; Stage Plot Readiness</h2>
             ${
               !s.offlineMode && this.readiness
                 ? html`<span class="badge ${this.readiness.isReady ? 'badge-ok' : 'badge-warn'}">

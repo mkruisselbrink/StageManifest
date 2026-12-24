@@ -43,14 +43,18 @@ export const eventAdvancingPacketStyles = css`
       display: flex;
       justify-content: space-between;
       align-items: baseline;
+      gap: 0.75rem;
       border-bottom: 2px solid #0f172a;
       padding-bottom: 0.35rem;
       margin-bottom: 0.65rem;
     }
     .packet-header h1 {
       margin: 0;
-      font-size: 1.05rem;
+      font-size: 1.02rem;
       line-height: 1.25;
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow-wrap: break-word;
     }
     .packet-meta {
       font-size: 0.78rem;

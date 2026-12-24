@@ -11,8 +11,13 @@ import '@stagemanifest/ui/define/sm-modal';
 /** Lightweight act summary option displayed in the Advancing Packet modal. */
 export interface AdvancingActOption {
   readonly id: string;
+  readonly docId?: string;
   readonly name: string;
   readonly actKind?: string;
+}
+
+function optionKey(opt: AdvancingActOption): string {
+  return opt.docId ? `${opt.docId}::${opt.id}` : opt.id;
 }
 
 /** Section-selection modal for the printable Advancing Packet. */
@@ -36,9 +41,9 @@ export class SmAdvancingPacketModal extends LitElement {
   public selectedActId = '';
 
   protected override render() {
-    const resolvedActId = this.acts.some((a) => a.id === this.selectedActId)
-      ? this.selectedActId
-      : (this.acts[0]?.id ?? '');
+    const validKeys = new Set(this.acts.map(optionKey));
+    const resolvedActId =
+      this.selectedActId === '' || validKeys.has(this.selectedActId) ? this.selectedActId : '';
     return html`
       <sm-modal
         heading="Print Advancing Packet"
@@ -48,7 +53,7 @@ export class SmAdvancingPacketModal extends LitElement {
       >
         <div class="sp-adv-stack">
           ${
-            this.acts.length > 1
+            this.acts.length > 0
               ? html`
                   <div class="field sp-adv-act-field">
                     <label for="adv-act-select">Act / Stage Plot Layer</label>
@@ -59,12 +64,16 @@ export class SmAdvancingPacketModal extends LitElement {
                       @change=${(e: Event) =>
                         (this.selectedActId = (e.target as HTMLSelectElement).value)}
                     >
+                      <option value="" ?selected=${resolvedActId === ''}>
+                        All Stages &amp; Acts
+                      </option>
                       ${this.acts.map((a) => {
+                        const key = optionKey(a);
                         const label =
                           a.actKind === 'festival_base'
                             ? `★ ${a.name}${/\bbase\b/i.test(a.name) ? '' : ' (Base)'}`
                             : a.name;
-                        return html`<option value=${a.id} ?selected=${a.id === resolvedActId}>
+                        return html`<option value=${key} ?selected=${key === resolvedActId}>
                           ${label}
                         </option>`;
                       })}
@@ -98,7 +107,7 @@ export class SmAdvancingPacketModal extends LitElement {
               .checked=${this.includePatch}
               @change=${(e: Event) => (this.includePatch = (e.target as HTMLInputElement).checked)}
             />
-            Input / Output Patch Sheet &amp; Stand Summary
+            Input / Output Patch Sheet
           </label>
         </div>
         <button

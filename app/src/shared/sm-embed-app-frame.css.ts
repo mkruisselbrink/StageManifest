@@ -56,6 +56,13 @@ export const embedAppFrameStyles = css`
     background: var(--sm-bg, #ffffff);
   }
 
+  @media (max-width: 640px) {
+    .embed-iframe {
+      height: min(72dvh, 660px);
+      min-height: 420px;
+    }
+  }
+
   .embed-shell.is-fullscreen .embed-iframe {
     flex: 1 1 auto;
     height: 100%;
@@ -143,5 +150,24 @@ export const embedAppFrameStyles = css`
 
   .tabular {
     font-variant-numeric: tabular-nums;
+  }
+
+  .offline-preview-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .offline-act-pills,
+  .offline-section-tabs,
+  .offline-color-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+
+  .offline-color-toggle {
+    margin-left: auto;
   }
 `;

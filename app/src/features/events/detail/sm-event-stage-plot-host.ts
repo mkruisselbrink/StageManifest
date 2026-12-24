@@ -21,6 +21,7 @@ import '../../../shared/sm-embed-app-frame.js';
 import type { SmEmbedAppFrame } from '../../../shared/sm-embed-app-frame.js';
 import { eventStagePlotHostStyles } from './sm-event-stage-plot-host.css.js';
 import './sm-stage-plot-doc-modals.js';
+import { renderStagePlotDocBar } from './stage-plot-doc-bar.js';
 
 /**
  * Multi-stage embedded Stage Plot host (`<sm-event-stage-plot-host>`).
@@ -48,6 +49,7 @@ export class SmEventStagePlotHost extends LitElement {
     renameLabel: { state: true },
     confirmDeleteDocId: { state: true },
     pendingDocSwitchId: { state: true },
+    embedDirty: { state: true },
     busy: { state: true },
   };
 
@@ -68,6 +70,7 @@ export class SmEventStagePlotHost extends LitElement {
   private renameLabel = '';
   private confirmDeleteDocId: string | null = null;
   private pendingDocSwitchId: string | null = null;
+  private embedDirty = false;
   private busy = false;
   private loadSeq = 0;
 
@@ -77,6 +80,11 @@ export class SmEventStagePlotHost extends LitElement {
 
   private getFrame(): SmEmbedAppFrame | null {
     return this.renderRoot.querySelector('sm-embed-app-frame') as SmEmbedAppFrame | null;
+  }
+
+  /** Returns the currently selected embedded stage plot document ID, if any. */
+  public getActiveDocId(): string | null {
+    return this.activeDoc?.id ?? null;
   }
 
   /** Returns `true` when the active embedded stage plot has unsaved changes. */
@@ -137,8 +145,10 @@ export class SmEventStagePlotHost extends LitElement {
         const full = await this.store.events.getEmbeddedDocument(this.eventId, targetId);
         if (seq !== this.loadSeq) return;
         this.activeDoc = full.document;
+        this.embedDirty = false;
       } else {
         this.activeDoc = null;
+        this.embedDirty = false;
       }
     } catch (err) {
       if (seq !== this.loadSeq) return;
@@ -174,6 +184,7 @@ export class SmEventStagePlotHost extends LitElement {
     try {
       const res = await this.store.events.getEmbeddedDocument(this.eventId, docId);
       this.activeDoc = res.document;
+      this.embedDirty = false;
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Failed to switch stage plot', 'error');
     } finally {
@@ -181,7 +192,7 @@ export class SmEventStagePlotHost extends LitElement {
     }
   }
 
-  private async createStageDoc(label: string): Promise<void> {
+  private async createStageDoc(label: string, silent = false): Promise<void> {
     const trimmed = label.trim();
     if (!trimmed || this.busy) return;
     this.busy = true;
@@ -194,7 +205,7 @@ export class SmEventStagePlotHost extends LitElement {
       this.createLabel = '';
       await this.loadAll(res.document.id);
       this.emitSavedSignal();
-      emitToast(this, `Created stage plot "${res.document.label}"`, 'success');
+      if (!silent) emitToast(this, `Created stage plot "${res.document.label}"`, 'success');
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Failed to create stage plot', 'error');
     } finally {
@@ -287,143 +298,85 @@ export class SmEventStagePlotHost extends LitElement {
     const defaultNewLabel = `Stage ${this.docs.length + 1}`;
     const deleteTarget = this.docs.find((d) => d.id === this.confirmDeleteDocId);
 
+    const activeDocId = this.activeDoc?.id ?? '';
+
     return html`
       <div class="sp-host-stack">
-        ${
-          this.docs.length > 0
-            ? html`
-                <div class="card sp-doc-bar">
-                  <div class="sp-doc-tabs" role="tablist" aria-label="Stage Plot documents">
-                    ${this.docs.map(
-                      (doc) => html`
-                        <button
-                          type="button"
-                          role="tab"
-                          aria-selected=${this.activeDoc?.id === doc.id}
-                          class="btn btn-sm ${this.activeDoc?.id === doc.id ? 'btn-primary' : ''}"
-                          @click=${() => void this.selectDoc(doc.id)}
-                        >
-                          ${doc.label}
-                        </button>
-                      `,
-                    )}
-                    ${
-                      canMutate
-                        ? html`
-                            <button
-                              type="button"
-                              class="btn btn-sm"
-                              @click=${() => {
-                                this.createLabel = defaultNewLabel;
-                                this.showCreateModal = true;
-                              }}
-                            >
-                              + Add Stage Plot
-                            </button>
-                          `
-                        : ''
-                    }
-                  </div>
-                  ${
-                    canMutate && this.activeDoc
-                      ? html`
-                          <div class="sp-doc-actions">
-                            <button
-                              type="button"
-                              class="btn btn-sm"
-                              @click=${() => {
-                                this.renamingDocId = this.activeDoc!.id;
-                                this.renameLabel = this.activeDoc!.label;
-                              }}
-                            >
-                              Rename
-                            </button>
-                            <button
-                              type="button"
-                              class="btn btn-sm btn-danger"
-                              @click=${() => (this.confirmDeleteDocId = this.activeDoc!.id)}
-                            >
-                              Delete
-                            </button>
-                          </div>
-                        `
-                      : ''
-                  }
-                </div>
-              `
-            : html`
-                <div class="card sp-empty-card">
-                  <div class="sm-muted-sm">
-                    ${
-                      canMutate
-                        ? 'No stage plots have been added to this event yet.'
-                        : 'No stage plots have been created for this event.'
-                    }
-                  </div>
-                  ${
-                    canMutate
-                      ? html`
-                          <button
-                            type="button"
-                            class="btn btn-primary btn-sm"
-                            ?disabled=${this.busy}
-                            @click=${() => void this.createStageDoc('Main Stage')}
-                          >
-                            + Create Main Stage Plot
-                          </button>
-                        `
-                      : ''
-                  }
-                </div>
-              `
-        }
+        ${renderStagePlotDocBar({
+          docs: this.docs,
+          activeDoc: this.activeDoc,
+          canMutate,
+          embedDirty: this.embedDirty,
+          busy: this.busy,
+          onSelectDoc: (docId) => void this.selectDoc(docId),
+          onOpenCreate: () => {
+            this.createLabel = defaultNewLabel;
+            this.showCreateModal = true;
+          },
+          onCreateMain: () => void this.createStageDoc('Main Stage', true),
+          onOpenRename: (docId, label) => {
+            this.renamingDocId = docId;
+            this.renameLabel = label;
+          },
+          onOpenDelete: (docId) => (this.confirmDeleteDocId = docId),
+        })}
         ${
           this.activeDoc
             ? html`
-                <sm-embed-app-frame
-                  .store=${this.store}
-                  .eventId=${this.eventId}
-                  .documentRecord=${this.activeDoc}
-                  .embedContext=${this.embedContext}
-                  .mode=${canMutate ? 'edit' : 'view'}
-                  .theme=${resolveEmbedTheme(this.state?.theme)}
-                  ?offlineMode=${this.isEffectiveOffline}
-                  @sm-embed-saved=${(e: CustomEvent<{ document: EmbeddedDocumentRecord }>) => {
-                    const savedDoc = e.detail.document;
-                    this.activeDoc = savedDoc;
-                    this.docs = this.docs.map((d) =>
-                      d.id === savedDoc.id
-                        ? {
-                            ...d,
-                            label: savedDoc.label,
-                            revision: savedDoc.revision,
-                            summary: savedDoc.summary,
-                            summarySha256: savedDoc.summarySha256,
-                            derivedExports: savedDoc.derivedExports,
-                            updatedAt: savedDoc.updatedAt,
-                          }
-                        : d,
-                    );
-                    this.emitSavedSignal();
-                  }}
-                  @sm-embed-summary-updated=${(
-                    e: CustomEvent<{ document: EmbeddedDocumentSummaryResponse }>,
-                  ) => {
-                    const updated = e.detail.document;
-                    if (this.activeDoc?.id === updated.id) {
-                      this.activeDoc = {
-                        ...this.activeDoc,
-                        summary: updated.summary,
-                        summarySha256: updated.summarySha256,
-                        derivedExports: updated.derivedExports,
-                        updatedAt: updated.updatedAt,
-                      };
-                    }
-                    this.docs = this.docs.map((d) => (d.id === updated.id ? updated : d));
-                    this.emitSavedSignal();
-                  }}
-                  @sm-embed-asset-uploaded=${() => void this.refreshCatalogContext()}
-                ></sm-embed-app-frame>
+                <div
+                  id="sp-doc-tabpanel"
+                  role="tabpanel"
+                  aria-labelledby=${activeDocId ? `sp-doc-tab-${activeDocId}` : ''}
+                >
+                  <sm-embed-app-frame
+                    .store=${this.store}
+                    .eventId=${this.eventId}
+                    .documentRecord=${this.activeDoc}
+                    .embedContext=${this.embedContext}
+                    .mode=${canMutate ? 'edit' : 'view'}
+                    .theme=${resolveEmbedTheme(this.state?.theme)}
+                    ?offlineMode=${this.isEffectiveOffline}
+                    @sm-embed-dirty-changed=${(e: CustomEvent<{ dirty: boolean }>) => {
+                      this.embedDirty = Boolean(e.detail?.dirty);
+                    }}
+                    @sm-embed-saved=${(e: CustomEvent<{ document: EmbeddedDocumentRecord }>) => {
+                      const savedDoc = e.detail.document;
+                      this.activeDoc = savedDoc;
+                      this.embedDirty = false;
+                      this.docs = this.docs.map((d) =>
+                        d.id === savedDoc.id
+                          ? {
+                              ...d,
+                              label: savedDoc.label,
+                              revision: savedDoc.revision,
+                              summary: savedDoc.summary,
+                              summarySha256: savedDoc.summarySha256,
+                              derivedExports: savedDoc.derivedExports,
+                              updatedAt: savedDoc.updatedAt,
+                            }
+                          : d,
+                      );
+                      this.emitSavedSignal();
+                    }}
+                    @sm-embed-summary-updated=${(
+                      e: CustomEvent<{ document: EmbeddedDocumentSummaryResponse }>,
+                    ) => {
+                      const updated = e.detail.document;
+                      if (this.activeDoc?.id === updated.id) {
+                        this.activeDoc = {
+                          ...this.activeDoc,
+                          summary: updated.summary,
+                          summarySha256: updated.summarySha256,
+                          derivedExports: updated.derivedExports,
+                          updatedAt: updated.updatedAt,
+                        };
+                      }
+                      this.docs = this.docs.map((d) => (d.id === updated.id ? updated : d));
+                      this.emitSavedSignal();
+                    }}
+                    @sm-embed-asset-uploaded=${() => void this.refreshCatalogContext()}
+                  ></sm-embed-app-frame>
+                </div>
               `
             : ''
         }

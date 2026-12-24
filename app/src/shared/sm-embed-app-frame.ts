@@ -25,7 +25,7 @@ import {
   resolveEmbedTarget,
   resolveEmbedTheme,
 } from './embed-host-controller.js';
-import { renderDerivedPatchActTables, renderDerivedPlotSvgImg } from './embedded-preview.js';
+import { renderOfflineDerivedPreview } from './embedded-preview.js';
 import { embedAppFrameStyles } from './sm-embed-app-frame.css.js';
 import { SvgBlobUrlCache } from './svg-blob-url.js';
 
@@ -50,6 +50,9 @@ export class SmEmbedAppFrame extends LitElement {
     offlineMode: { type: Boolean },
     fullscreen: { state: true },
     iframeFailed: { state: true },
+    offlineActId: { state: true },
+    offlineSection: { state: true },
+    offlineColorMode: { state: true },
   };
 
   public store!: AppStateStore;
@@ -62,6 +65,9 @@ export class SmEmbedAppFrame extends LitElement {
 
   private fullscreen = false;
   private iframeFailed = false;
+  private offlineActId = '';
+  private offlineSection: 'plot' | 'power' | 'patch' = 'plot';
+  private offlineColorMode: 'print_bw' | 'print_color' = 'print_color';
   private activeHostKey = '';
   private pendingMountOrigin = '';
   private activeIframeSrc = '';
@@ -186,58 +192,19 @@ export class SmEmbedAppFrame extends LitElement {
     this.requestUpdate();
   }
 
-  private async handleImportFile(e: Event): Promise<void> {
-    const input = e.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
-    try {
-      const text = await file.text();
-      if (!this.embedCtrl.sendImportDocument(file.name, text)) {
-        emitToast(this, 'Editor is not connected yet — try again in a moment.', 'info');
-        return;
-      }
-      emitToast(this, `Imported ${file.name} into stage plot`, 'success');
-    } catch (err) {
-      emitToast(this, err instanceof Error ? err.message : 'Failed to read file', 'error');
-    }
-  }
-
   private renderDerivedFallback(doc: EmbeddedDocumentRecord): TemplateResult {
-    const exports = doc.derivedExports;
-    const acts = exports?.patchSheet?.acts ?? [];
-    const plotSvgs = exports?.plotSvgs ?? [];
-    const activeKeys = new Set<string>();
-
-    const svgCards = plotSvgs.map((p, idx) => {
-      const key = `${doc.id}:${p.actId}:${p.colorMode}:${idx}`;
-      activeKeys.add(key);
-      return html`
-        <div class="svg-preview-card">
-          <div class="svg-preview-head">
-            <span>${doc.label} — ${p.actName}</span>
-            <span class="badge">${p.colorMode === 'print_bw' ? 'B&W' : 'Color'}</span>
-          </div>
-          ${renderDerivedPlotSvgImg(p, this.svgCache, key, `${doc.label} — ${p.actName}`)}
-        </div>
-      `;
+    return renderOfflineDerivedPreview({
+      docId: doc.id,
+      docLabel: doc.label,
+      derivedExports: doc.derivedExports,
+      svgCache: this.svgCache,
+      selectedActId: this.offlineActId,
+      activeSection: this.offlineSection,
+      colorMode: this.offlineColorMode,
+      onSelectAct: (actId) => (this.offlineActId = actId),
+      onSelectSection: (section) => (this.offlineSection = section),
+      onColorMode: (mode) => (this.offlineColorMode = mode),
     });
-    this.svgCache.retainKeys(activeKeys);
-
-    if (svgCards.length === 0 && acts.length === 0) {
-      return html`<div class="sm-muted-sm">No stored plot snapshot or patch sheet yet.</div>`;
-    }
-
-    return html`
-      ${svgCards}
-      ${acts.map((act) =>
-        renderDerivedPatchActTables(act, {
-          includePower: true,
-          includePatch: true,
-          showActHeading: acts.length > 1,
-        }),
-      )}
-    `;
   }
 
   protected override render() {
@@ -248,66 +215,31 @@ export class SmEmbedAppFrame extends LitElement {
     const urlConfigured = Boolean(ctx?.stageplotAppUrl?.trim());
     const showOfflineOrFailed = this.offlineMode || this.iframeFailed;
     const showUnconfigured = !this.offlineMode && ctx !== null && !urlConfigured;
+    const showToolbar =
+      showOfflineOrFailed ||
+      showUnconfigured ||
+      this.embedCtrl.protocolMismatch ||
+      !this.activeIframeSrc;
 
     return html`
       <div class="embed-shell ${this.fullscreen ? 'is-fullscreen' : ''}">
-        <div class="embed-toolbar">
-          <div class="embed-toolbar-left">
-            <strong>${doc.label}</strong>
-            <span class="badge">Rev ${doc.revision}</span>
-            ${
-              this.embedCtrl.dirty
-                ? html`<span class="badge badge-warn" data-testid="embed-dirty-badge">
-                    Unsaved changes
-                  </span>`
-                : ''
-            }
-            ${
-              this.mode === 'view' && !showOfflineOrFailed && !showUnconfigured
-                ? html`<span class="badge">Read-Only</span>`
-                : ''
-            }
-          </div>
-          <div class="embed-toolbar-right">
-            ${
-              this.mode === 'edit' && !showOfflineOrFailed && !showUnconfigured
-                ? html`
-                    <label class="btn btn-sm file-trigger">
-                      Import .stageplot
-                      <input
-                        type="file"
-                        accept=".stageplot,.json"
-                        class="sr-only"
-                        @change=${(e: Event) => void this.handleImportFile(e)}
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      class="btn btn-sm btn-primary"
-                      ?disabled=${!this.embedCtrl.connected || this.embedCtrl.saving}
-                      @click=${() => this.embedCtrl.requestSave()}
-                    >
-                      ${this.embedCtrl.saving ? 'Saving…' : 'Save'}
-                    </button>
-                  `
-                : ''
-            }
-            ${
-              !showOfflineOrFailed && !showUnconfigured && !this.embedCtrl.protocolMismatch
-                ? html`
-                    <button
-                      type="button"
-                      class="btn btn-sm"
-                      @click=${() => this.toggleFullscreen()}
-                    >
-                      ${this.fullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
-                    </button>
-                  `
-                : ''
-            }
-          </div>
-        </div>
-
+        ${
+          showToolbar
+            ? html`
+                <div class="embed-toolbar">
+                  <div class="embed-toolbar-left">
+                    <strong>${doc.label}</strong>
+                    <span class="badge">Rev ${doc.revision}</span>
+                    ${
+                      this.mode === 'view' && !showOfflineOrFailed && !showUnconfigured
+                        ? html`<span class="badge">Read-Only</span>`
+                        : ''
+                    }
+                  </div>
+                </div>
+              `
+            : ''
+        }
         ${
           this.embedCtrl.protocolMismatch
             ? html`

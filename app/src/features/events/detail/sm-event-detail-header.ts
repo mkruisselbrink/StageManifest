@@ -108,11 +108,27 @@ export class SmEventDetailHeader extends LitElement {
 
     const secondaryActions = html`
       ${
+        flags.isAdmin
+          ? html`
+              <button
+                type="button"
+                class="btn btn-sm btn-subtle"
+                @click=${() => emitSmEvent(this, 'sm-edit')}
+              >
+                ${flags.isClosed ? 'Edit Notes' : 'Edit Event'}
+              </button>
+            `
+          : ''
+      }
+      ${
         flags.isAdmin && event.eventKind === 'gig'
           ? html`
               ${
                 flags.canEditPlan
-                  ? html`<label class="btn btn-sm file-trigger">
+                  ? html`<label
+                      class="btn btn-sm btn-subtle file-trigger"
+                      title="Import WebSpeakerSim project (.wss-project.json)"
+                    >
                       Import WSS
                       <input
                         type="file"
@@ -125,7 +141,8 @@ export class SmEventDetailHeader extends LitElement {
               }
               <button
                 type="button"
-                class="btn btn-sm"
+                class="btn btn-sm btn-subtle"
+                title="Export WebSpeakerSim project (.wss-project.json)"
                 @click=${() => emitSmEvent(this, 'sm-export-wss')}
               >
                 Export WSS
@@ -137,7 +154,7 @@ export class SmEventDetailHeader extends LitElement {
         !flags.offlineMode
           ? html`<button
                 type="button"
-                class="btn btn-sm"
+                class="btn btn-sm btn-subtle"
                 @click=${() => emitSmEvent(this, 'sm-toggle-pin')}
               >
                 ${flags.isPinned ? '✓ Pinned Offline' : 'Pin Offline'}
@@ -146,7 +163,7 @@ export class SmEventDetailHeader extends LitElement {
                 flags.isPinned
                   ? html`<button
                       type="button"
-                      class="btn btn-sm"
+                      class="btn btn-sm btn-subtle"
                       @click=${() => emitSmEvent(this, 'sm-refresh-pin')}
                     >
                       Refresh Offline
@@ -155,25 +172,18 @@ export class SmEventDetailHeader extends LitElement {
               }`
           : ''
       }
-      <button
-        type="button"
-        class="btn btn-sm"
-        @click=${() => emitSmEvent(this, 'sm-open-advancing')}
-      >
-        Advancing Packet
-      </button>
-      ${
-        flags.isAdmin
-          ? html`<button
-              type="button"
-              class="btn btn-sm"
-              @click=${() => emitSmEvent(this, 'sm-open-share')}
-            >
-              Share Link
-            </button>`
-          : ''
-      }
     `;
+
+    const venueSummaryText = [
+      event.venue,
+      event.address,
+      event.client ? `Client: ${event.client}` : '',
+      event.contactName
+        ? `Contact: ${event.contactName}${event.contactPhone ? ` (${event.contactPhone})` : ''}`
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
 
     return html`
       <div class="header-row">
@@ -193,49 +203,73 @@ export class SmEventDetailHeader extends LitElement {
             </span>
           </div>
           ${renderLifecycleStepper(event.status)}
-          <div class="detail-venue-line">
-            ${[
-              event.venue,
-              event.address,
-              event.client ? `Client: ${event.client}` : '',
-              event.contactName
-                ? `Contact: ${event.contactName}${event.contactPhone ? ` (${event.contactPhone})` : ''}`
-                : '',
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </div>
           ${
-            event.crewNotes
-              ? html`<div class="detail-crew-notes">
-                  <strong>Crew notes:</strong> ${event.crewNotes}
-                </div>`
-              : ''
+            flags.isCompactMobile
+              ? venueSummaryText || event.crewNotes
+                ? html`
+                    <details class="detail-mobile-meta">
+                      <summary>${event.venue || 'Venue & crew notes'}</summary>
+                      ${
+                        venueSummaryText
+                          ? html`<div class="detail-venue-line">${venueSummaryText}</div>`
+                          : ''
+                      }
+                      ${
+                        event.crewNotes
+                          ? html`<div class="detail-crew-notes">
+                              <strong>Crew notes:</strong> ${event.crewNotes}
+                            </div>`
+                          : ''
+                      }
+                    </details>
+                  `
+                : ''
+              : html`
+                  ${
+                    venueSummaryText
+                      ? html`<div class="detail-venue-line">${venueSummaryText}</div>`
+                      : ''
+                  }
+                  ${
+                    event.crewNotes
+                      ? html`<div class="detail-crew-notes">
+                          <strong>Crew notes:</strong> ${event.crewNotes}
+                        </div>`
+                      : ''
+                  }
+                `
           }
         </div>
 
         <div class="header-actions">
-          ${
-            flags.isAdmin
-              ? html`
-                  <button
+          <div class="header-actions-primary">
+            <button
+              type="button"
+              class="btn btn-sm"
+              ?disabled=${flags.printDisabled}
+              @click=${() => emitSmEvent(this, 'sm-print')}
+            >
+              ${this.tab === 'stage-plot' ? 'Print Stage Plot' : 'Print Pack Sheet'}
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm"
+              @click=${() => emitSmEvent(this, 'sm-open-advancing')}
+            >
+              Advancing Packet
+            </button>
+            ${
+              flags.isAdmin
+                ? html`<button
                     type="button"
-                    class="btn btn-sm"
-                    @click=${() => emitSmEvent(this, 'sm-edit')}
+                    class="btn btn-sm btn-primary"
+                    @click=${() => emitSmEvent(this, 'sm-open-share')}
                   >
-                    ${flags.isClosed ? 'Edit Notes' : 'Edit Event'}
-                  </button>
-                `
-              : ''
-          }
-          <button
-            type="button"
-            class="btn btn-sm"
-            ?disabled=${flags.printDisabled}
-            @click=${() => emitSmEvent(this, 'sm-print')}
-          >
-            ${this.tab === 'stage-plot' ? 'Print Stage Plot' : 'Print Pack Sheet'}
-          </button>
+                    Share Link
+                  </button>`
+                : ''
+            }
+          </div>
           ${
             flags.isCompactMobile
               ? html`<details class="mobile-more">
@@ -250,7 +284,7 @@ export class SmEventDetailHeader extends LitElement {
                     ${secondaryActions}
                   </div>
                 </details>`
-              : html`<div class="header-actions">${secondaryActions}</div>`
+              : html`<div class="header-actions-secondary">${secondaryActions}</div>`
           }
         </div>
       </div>

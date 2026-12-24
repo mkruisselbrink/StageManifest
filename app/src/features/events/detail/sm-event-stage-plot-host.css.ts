@@ -14,7 +14,7 @@ export const eventStagePlotHostStyles = css`
   .sp-host-stack {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 0.6rem;
   }
 
   .sp-doc-bar {
@@ -23,14 +23,37 @@ export const eventStagePlotHostStyles = css`
     justify-content: space-between;
     gap: 0.65rem;
     flex-wrap: wrap;
-    padding: 0.6rem 0.85rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .sp-desktop-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .sp-doc-tabs-row {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
   }
 
   .sp-doc-tabs {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: 0.35rem;
     flex-wrap: wrap;
+  }
+
+  .sp-doc-tab.active {
+    background: var(--sm-accent-fill);
+    border-color: var(--sm-accent-fill);
+    color: var(--sm-accent-text);
+    font-weight: 600;
   }
 
   .sp-doc-actions {
@@ -38,6 +61,73 @@ export const eventStagePlotHostStyles = css`
     align-items: center;
     gap: 0.4rem;
     flex-wrap: wrap;
+  }
+
+  .sp-mobile-bar {
+    display: none;
+    align-items: center;
+    gap: 0.4rem;
+    width: 100%;
+  }
+
+  .sp-mobile-select {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 34px;
+    padding: 0.25rem 2rem 0.25rem 0.6rem;
+    font-size: 0.88rem;
+  }
+
+  .sp-more {
+    position: relative;
+  }
+
+  .sp-more summary {
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .sp-more summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .sp-more-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 0.3rem);
+    z-index: 30;
+    min-width: 9.5rem;
+    background: var(--sm-surface);
+    border: 1px solid var(--sm-border);
+    border-radius: 8px;
+    padding: 0.35rem;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .sp-more-menu .btn {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  @media (max-width: 640px) {
+    .sp-host-stack {
+      gap: 0.4rem;
+    }
+
+    .sp-doc-bar {
+      padding: 0.4rem 0.55rem;
+    }
+
+    .sp-desktop-bar {
+      display: none;
+    }
+
+    .sp-mobile-bar {
+      display: flex;
+    }
   }
 
   .sp-empty-card {

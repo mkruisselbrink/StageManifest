@@ -15,6 +15,7 @@ import type {
 import { html, type TemplateResult } from 'lit';
 import { downloadTextFile } from 'stagebus/utils';
 import {
+  handleTabListKeydown,
   pickPlotSvgForAct,
   renderDerivedPatchActTables,
   renderDerivedPlotSvgImg,
@@ -123,6 +124,15 @@ export function renderSharedEmbeddedAdvancing(p: {
   if (svgKey) cacheKeys.add(svgKey);
   p.svgCache.retainKeys(cacheKeys);
 
+  const shareTabs = (
+    [
+      hasPlot ? ('stage-plot' as const) : null,
+      hasPower ? ('power' as const) : null,
+      hasPatch ? ('patch' as const) : null,
+      hasPack ? ('pack' as const) : null,
+    ] as const
+  ).filter((t): t is 'stage-plot' | 'power' | 'patch' | 'pack' => t !== null);
+
   return html`
     <div class="card adv-header-card">
       <div class="sm-row-between sm-row-start">
@@ -165,13 +175,22 @@ export function renderSharedEmbeddedAdvancing(p: {
       ${p.eventNotes ? html`<p class="sm-m-0 sm-text-sm">${p.eventNotes}</p>` : ''}
     </div>
 
-    <div class="share-tabs no-print" role="tablist" aria-label="Advancing sections">
+    <div
+      class="share-tabs no-print"
+      role="tablist"
+      aria-label="Advancing sections"
+      @keydown=${(e: KeyboardEvent) =>
+        handleTabListKeydown(e, shareTabs, p.activeTab, p.onSelectTab, 'share-tab-')}
+    >
       ${
         hasPlot
           ? html`<button
+              id="share-tab-stage-plot"
               type="button"
               role="tab"
               aria-selected=${p.activeTab === 'stage-plot'}
+              aria-controls="share-tabpanel"
+              tabindex=${p.activeTab === 'stage-plot' ? '0' : '-1'}
               class="share-tab ${p.activeTab === 'stage-plot' ? 'active' : ''}"
               @click=${() => p.onSelectTab('stage-plot')}
             >
@@ -182,9 +201,12 @@ export function renderSharedEmbeddedAdvancing(p: {
       ${
         hasPower
           ? html`<button
+              id="share-tab-power"
               type="button"
               role="tab"
               aria-selected=${p.activeTab === 'power'}
+              aria-controls="share-tabpanel"
+              tabindex=${p.activeTab === 'power' ? '0' : '-1'}
               class="share-tab ${p.activeTab === 'power' ? 'active' : ''}"
               @click=${() => p.onSelectTab('power')}
             >
@@ -195,9 +217,12 @@ export function renderSharedEmbeddedAdvancing(p: {
       ${
         hasPatch
           ? html`<button
+              id="share-tab-patch"
               type="button"
               role="tab"
               aria-selected=${p.activeTab === 'patch'}
+              aria-controls="share-tabpanel"
+              tabindex=${p.activeTab === 'patch' ? '0' : '-1'}
               class="share-tab ${p.activeTab === 'patch' ? 'active' : ''}"
               @click=${() => p.onSelectTab('patch')}
             >
@@ -208,9 +233,12 @@ export function renderSharedEmbeddedAdvancing(p: {
       ${
         hasPack
           ? html`<button
+              id="share-tab-pack"
               type="button"
               role="tab"
               aria-selected=${p.activeTab === 'pack'}
+              aria-controls="share-tabpanel"
+              tabindex=${p.activeTab === 'pack' ? '0' : '-1'}
               class="share-tab ${p.activeTab === 'pack' ? 'active' : ''}"
               @click=${() => p.onSelectTab('pack')}
             >
@@ -220,129 +248,131 @@ export function renderSharedEmbeddedAdvancing(p: {
       }
     </div>
 
-    ${
-      hasPlot && current && activeSvg
-        ? html`
-            <div class="card print-section ${p.activeTab === 'stage-plot' ? '' : 'is-hidden'}">
-              <h3 class="print-only-heading">
-                ${current.stageLabel}${
-                  current.stageLabel !== current.actName ? ` — ${current.actName}` : ''
-                }
-              </h3>
-              <div class="no-print sm-row-between">
-                <div>
-                  ${
-                    hasBw && hasColor
-                      ? html`
-                          <div class="seg-group" role="group" aria-label="Plot color mode">
-                            <button
-                              type="button"
-                              class="seg-btn ${p.colorMode === 'print_bw' ? 'active' : ''}"
-                              @click=${() => p.onColorMode('print_bw')}
-                            >
-                              B&amp;W Print
-                            </button>
-                            <button
-                              type="button"
-                              class="seg-btn ${p.colorMode === 'print_color' ? 'active' : ''}"
-                              @click=${() => p.onColorMode('print_color')}
-                            >
-                              Color
-                            </button>
-                          </div>
-                        `
-                      : html`<span class="sm-muted-sm">${current.stageLabel}</span>`
+    <div id="share-tabpanel" role="tabpanel" aria-labelledby="share-tab-${p.activeTab}">
+      ${
+        hasPlot && current && activeSvg
+          ? html`
+              <div class="card print-section ${p.activeTab === 'stage-plot' ? '' : 'is-hidden'}">
+                <h3 class="print-only-heading">
+                  ${current.stageLabel}${
+                    current.stageLabel !== current.actName ? ` — ${current.actName}` : ''
                   }
-                </div>
-                <button
-                  type="button"
-                  class="btn btn-sm"
-                  @click=${() =>
-                    downloadTextFile(
-                      activeSvg.svg,
-                      `${slugify(p.eventName)}-${slugify(current.stageLabel)}-${slugify(current.actName)}.svg`,
-                      'image/svg+xml;charset=utf-8',
-                    )}
-                >
-                  Export SVG
-                </button>
-              </div>
-              <div class="svg-frame">
-                ${renderDerivedPlotSvgImg(
-                  activeSvg,
-                  p.svgCache,
-                  svgKey,
-                  `${p.eventName} — ${current.stageLabel} (${current.actName})`,
-                )}
-              </div>
-            </div>
-          `
-        : ''
-    }
-    ${
-      hasPower && current?.act
-        ? html`
-            <div class="card print-section ${p.activeTab === 'power' ? '' : 'is-hidden'}">
-              ${renderDerivedPatchActTables(current.act, {
-                includePower: true,
-                includePatch: false,
-              })}
-            </div>
-          `
-        : ''
-    }
-    ${
-      hasPatch && current?.act
-        ? html`
-            <div class="card print-section ${p.activeTab === 'patch' ? '' : 'is-hidden'}">
-              ${renderDerivedPatchActTables(current.act, {
-                includePower: false,
-                includePatch: true,
-              })}
-            </div>
-          `
-        : ''
-    }
-    ${
-      hasPack && p.packList
-        ? html`
-            <div class="card print-section ${p.activeTab === 'pack' ? '' : 'is-hidden'}">
-              <h3 class="adv-section-title">Event Pack List (${p.packList.length})</h3>
-              <div class="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Equipment Model</th>
-                      <th>Category</th>
-                      <th class="sm-text-right">Qty</th>
-                      ${p.scope.includeNotes ? html`<th>Notes</th>` : ''}
-                    </tr>
-                  </thead>
-                  <tbody>
+                </h3>
+                <div class="no-print sm-row-between">
+                  <div>
                     ${
-                      p.packList.length === 0
-                        ? html`<tr>
-                            <td colspan="4" class="sm-text-center sm-muted">
-                              No planned equipment items on this event.
-                            </td>
-                          </tr>`
-                        : p.packList.map(
-                            (it) => html`
-                              <tr>
-                                <td><strong>${it.modelName}</strong></td>
-                                <td>${it.categoryName}</td>
-                                <td class="tabular sm-text-right">${it.quantity}</td>
-                                ${p.scope.includeNotes ? html`<td>${it.notes || '—'}</td>` : ''}
-                              </tr>
-                            `,
-                          )
+                      hasBw && hasColor
+                        ? html`
+                            <div class="seg-group" role="group" aria-label="Plot color mode">
+                              <button
+                                type="button"
+                                class="seg-btn ${p.colorMode === 'print_bw' ? 'active' : ''}"
+                                @click=${() => p.onColorMode('print_bw')}
+                              >
+                                B&amp;W Print
+                              </button>
+                              <button
+                                type="button"
+                                class="seg-btn ${p.colorMode === 'print_color' ? 'active' : ''}"
+                                @click=${() => p.onColorMode('print_color')}
+                              >
+                                Color
+                              </button>
+                            </div>
+                          `
+                        : ''
                     }
-                  </tbody>
-                </table>
+                  </div>
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    @click=${() =>
+                      downloadTextFile(
+                        activeSvg.svg,
+                        `${slugify(p.eventName)}-${slugify(current.stageLabel)}-${slugify(current.actName)}.svg`,
+                        'image/svg+xml;charset=utf-8',
+                      )}
+                  >
+                    Export SVG
+                  </button>
+                </div>
+                <div class="svg-frame">
+                  ${renderDerivedPlotSvgImg(
+                    activeSvg,
+                    p.svgCache,
+                    svgKey,
+                    `${p.eventName} — ${current.stageLabel} (${current.actName})`,
+                  )}
+                </div>
               </div>
-            </div>
-          `
-        : ''
-    }
+            `
+          : ''
+      }
+      ${
+        hasPower && current?.act
+          ? html`
+              <div class="card print-section ${p.activeTab === 'power' ? '' : 'is-hidden'}">
+                ${renderDerivedPatchActTables(current.act, {
+                  includePower: true,
+                  includePatch: false,
+                })}
+              </div>
+            `
+          : ''
+      }
+      ${
+        hasPatch && current?.act
+          ? html`
+              <div class="card print-section ${p.activeTab === 'patch' ? '' : 'is-hidden'}">
+                ${renderDerivedPatchActTables(current.act, {
+                  includePower: false,
+                  includePatch: true,
+                })}
+              </div>
+            `
+          : ''
+      }
+      ${
+        hasPack && p.packList
+          ? html`
+              <div class="card print-section ${p.activeTab === 'pack' ? '' : 'is-hidden'}">
+                <h3 class="adv-section-title">Event Pack List (${p.packList.length})</h3>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Equipment Model</th>
+                        <th>Category</th>
+                        <th class="sm-text-right">Qty</th>
+                        ${p.scope.includeNotes ? html`<th>Notes</th>` : ''}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${
+                        p.packList.length === 0
+                          ? html`<tr>
+                              <td colspan="4" class="sm-text-center sm-muted">
+                                No planned equipment items on this event.
+                              </td>
+                            </tr>`
+                          : p.packList.map(
+                              (it) => html`
+                                <tr>
+                                  <td><strong>${it.modelName}</strong></td>
+                                  <td>${it.categoryName}</td>
+                                  <td class="tabular sm-text-right">${it.quantity}</td>
+                                  ${p.scope.includeNotes ? html`<td>${it.notes || '—'}</td>` : ''}
+                                </tr>
+                              `,
+                            )
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            `
+          : ''
+      }
+    </div>
   `;
 }

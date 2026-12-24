@@ -131,7 +131,7 @@ test('admin signs in to Dashboard, navigates Catalog, Model Editor, Assets, Unit
   await page.getByLabel('Venue').fill('Civic Park');
   await page.getByRole('button', { name: 'Create Event' }).click();
   await expect(page.getByRole('heading', { name: 'Summer Concert' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Cable & RF Readiness' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Event & Stage Plot Readiness' })).toBeVisible();
 
   await page.getByRole('tab', { name: 'Stage Plot & Patch' }).click();
   await expect(page.getByRole('button', { name: '+ Create Main Stage Plot' })).toBeVisible();

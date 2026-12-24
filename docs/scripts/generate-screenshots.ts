@@ -207,7 +207,9 @@ try {
   await page.screenshot({ path: path.join(outDir, 'events.png') });
 
   await page.getByText('Civic Center Summer Gala', { exact: true }).click();
-  await page.getByRole('heading', { name: 'Cable & RF Readiness' }).waitFor();
+  await page.getByRole('heading', { name: 'Event & Stage Plot Readiness' }).waitFor();
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(100);
   await page.screenshot({ path: path.join(outDir, 'event-detail.png') });
 
   if (!webStagePlot) {
@@ -313,6 +315,12 @@ try {
   } else {
     await page.locator('sm-embed-app-frame img.embedded-svg-img').first().waitFor();
   }
+  await page.mouse.move(0, 0);
+  const toastClose = page.getByRole('button', { name: 'Close notification' });
+  while ((await toastClose.count()) > 0 && (await toastClose.first().isVisible())) {
+    await toastClose.first().click();
+  }
+  await page.waitForTimeout(150);
   await page.screenshot({ path: path.join(outDir, 'event-stage-plot.png') });
 
   await page.getByRole('tab', { name: 'Pack & Return' }).click();

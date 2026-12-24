@@ -177,6 +177,9 @@ export class SmEventDetailView extends LitElement {
   }
 
   private async openAdvancing(): Promise<void> {
+    if (this.selectedAdvActId.endsWith('::')) {
+      this.selectedAdvActId = '';
+    }
     this.showAdvancingModal = true;
     const wasLoading = this.lazy.isLoading('modal:advancing');
     if (this.lazy.hasError('modal:advancing')) {
@@ -221,6 +224,7 @@ export class SmEventDetailView extends LitElement {
           hasUnsavedChanges?: () => boolean;
           saveNow?: () => Promise<boolean>;
           refreshCatalogContext?: () => Promise<void>;
+          getActiveDocId?: () => string | null;
         })
       | null;
   }
@@ -289,7 +293,7 @@ export class SmEventDetailView extends LitElement {
     };
     const sp = this.getStagePlotTab();
     if (sp?.hasUnsavedChanges?.() && sp.saveNow && !(await sp.saveNow())) return;
-    if (d.actId) this.selectedAdvActId = d.actId;
+    this.selectedAdvActId = d.actId ?? '';
     this.printTarget = 'advancing';
     await printEventTarget(this, 'advancing');
   }
@@ -337,6 +341,10 @@ export class SmEventDetailView extends LitElement {
           @sm-print=${async () => {
             const sp = this.tab === 'stage-plot' ? this.getStagePlotTab() : null;
             if (sp?.hasUnsavedChanges?.() && sp.saveNow && !(await sp.saveNow())) return;
+            if (this.tab === 'stage-plot') {
+              const docId = sp?.getActiveDocId?.();
+              this.selectedAdvActId = docId ? `${docId}::` : '';
+            }
             this.printTarget = getEventPrintTargetForTab(this.tab);
             await printEventTarget(this, this.printTarget);
           }}

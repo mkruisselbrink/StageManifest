@@ -17,10 +17,12 @@ export function deriveAdvancingActs(
   const seen = new Set<string>();
   for (const doc of embeddedDocs) {
     for (const act of doc.derivedExports?.patchSheet?.acts ?? []) {
-      if (seen.has(act.actId)) continue;
-      seen.add(act.actId);
+      const key = `${doc.id}::${act.actId}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
       out.push({
         id: act.actId,
+        docId: doc.id,
         name:
           embeddedDocs.length > 1 && doc.label !== act.actName
             ? `${doc.label}: ${act.actName}`
@@ -29,11 +31,16 @@ export function deriveAdvancingActs(
       });
     }
     for (const svg of doc.derivedExports?.plotSvgs ?? []) {
-      if (seen.has(svg.actId)) continue;
-      seen.add(svg.actId);
+      const key = `${doc.id}::${svg.actId}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
       out.push({
         id: svg.actId,
-        name: svg.actName,
+        docId: doc.id,
+        name:
+          embeddedDocs.length > 1 && doc.label !== svg.actName
+            ? `${doc.label}: ${svg.actName}`
+            : svg.actName,
         actKind: 'act',
       });
     }

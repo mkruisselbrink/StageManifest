@@ -107,8 +107,20 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
           caption: 'CUJ-19b Public Unauthenticated Single-Act Event Advancing Share View',
         },
         {
+          shot: 'cuj19-share-public-patch',
+          caption: 'CUJ-19c Public Share View — Single-Act Patch List & AC Power Schedule',
+        },
+        {
+          shot: 'cuj19-share-public-mobile',
+          caption: 'CUJ-19d Mobile (390×844) Public Unauthenticated Share View',
+        },
+        {
           shot: 'cuj19-share-settings',
-          caption: 'CUJ-19c Settings Shareable Read-Only Links Audit Table & Access Log',
+          caption: 'CUJ-19e Settings Shareable Read-Only Links Audit Table & Access Log',
+        },
+        {
+          shot: 'cuj19-share-revoked',
+          caption: 'CUJ-19f Revoked Share Link Public Error Screen (410 Gone)',
         },
       ],
     },
@@ -382,6 +394,29 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
     path: `${process.cwd()}/docs/cujs/images/cuj19-share-public-event.png`,
     fullPage: true,
   });
+
+  await pubPage.getByRole('tab', { name: 'AC Power Schedule' }).click();
+  await expect(pubPage.getByText('SR 20A')).toBeVisible();
+  await expect(pubPage.getByText('83%')).toBeVisible();
+  await pubPage.getByRole('tab', { name: 'Patch List' }).click();
+  await expect(pubPage.getByText('Headliner Sax')).toBeVisible();
+  await expect(pubPage.getByText('DX168 Ch 2 → FOH SQ-5 Ch 2')).toBeVisible();
+  await pubPage.screenshot({
+    path: `${process.cwd()}/docs/cujs/images/cuj19-share-public-patch.png`,
+    fullPage: true,
+  });
+
+  await pubPage.getByRole('tab', { name: 'Stage Plot' }).click();
+  await pubPage.setViewportSize({ width: 390, height: 844 });
+  await pubPage.waitForTimeout(150);
+  const shareMobileOverflow = await pubPage.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth + 2,
+  );
+  expect(shareMobileOverflow).toBe(false);
+  await pubPage.screenshot({
+    path: `${process.cwd()}/docs/cujs/images/cuj19-share-public-mobile.png`,
+    fullPage: true,
+  });
   await pubContext.close();
 
   // Verify usage hit count & access log (Human + Bot) in Settings -> Shareable Read-Only Links, then Revoke
@@ -396,6 +431,21 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
   await shareCard.getByRole('button', { name: 'Revoke' }).first().click();
   await shareCard.locator('sm-confirm-dialog').getByRole('button', { name: 'Revoke' }).click();
   await expect(shareCard.getByText('Revoked', { exact: true }).first()).toBeVisible();
+
+  const revContext = await page
+    .context()
+    .browser()!
+    .newContext({
+      viewport: { width: 1280, height: 800 },
+      deviceScaleFactor: 2,
+    });
+  const revPage = await revContext.newPage();
+  await revPage.goto(shareUrl);
+  await expect(revPage.getByText(/revoked|no longer active|410/i)).toBeVisible();
+  await revPage.screenshot({
+    path: `${process.cwd()}/docs/cujs/images/cuj19-share-revoked.png`,
+  });
+  await revContext.close();
 
   // --- CUJ-20: Typed AV Specs, Hygiene Cleanup Banner & Metadata Cleanup Enrichment ---
   const now20 = new Date().toISOString();

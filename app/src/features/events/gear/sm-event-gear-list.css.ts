@@ -24,6 +24,9 @@ export const gearListStyles = css`
     gap: 0.5rem;
     flex-wrap: wrap;
   }
+  .item-top > .sm-row-sm:last-child {
+    margin-left: auto;
+  }
   .pin-bar {
     display: flex;
     flex-wrap: wrap;

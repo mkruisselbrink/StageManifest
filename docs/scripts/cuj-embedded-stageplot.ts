@@ -15,26 +15,30 @@ import type { CujRunnerContext } from './cuj-inventory.js';
 const FEST_BASE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400">
   <rect width="720" height="400" fill="#f8fafc"/>
   <rect x="40" y="28" width="640" height="240" rx="8" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
-  <rect x="40" y="280" width="640" height="90" rx="6" fill="#f1f5f9" stroke="#cbd5e1" stroke-dasharray="6 4"/>
-  <text x="360" y="52" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#0f172a">Amphitheater Main Stage (Festival Base)</text>
+  <rect x="280" y="18" width="160" height="20" rx="4" fill="#0f172a"/><text x="360" y="32" text-anchor="middle" font-family="sans-serif" font-size="10" font-weight="700" fill="#ffffff">BACKSTAGE / UPSTAGE</text>
+  <rect x="40" y="280" width="640" height="92" rx="6" fill="#f1f5f9" stroke="#cbd5e1" stroke-dasharray="6 4"/>
+  <text x="360" y="58" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#0f172a">Amphitheater Main Stage (Festival Base)</text>
   <circle cx="130" cy="110" r="16" fill="#0284c7"/><text x="130" y="144" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#0f172a">Main L (Everse 8)</text>
   <circle cx="590" cy="110" r="16" fill="#0284c7"/><text x="590" y="144" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#0f172a">Main R (Everse 8)</text>
-  <rect x="115" y="190" width="90" height="32" rx="5" fill="#0f766e"/><text x="160" y="210" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#ffffff">DX168 Stagebox</text>
-  <rect x="320" y="140" width="80" height="32" rx="5" fill="#334155"/><text x="360" y="160" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#ffffff">Lead Vox (SM58)</text>
-  <rect x="310" y="308" width="100" height="36" rx="6" fill="#0f766e"/><text x="360" y="330" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#ffffff">FOH SQ-5</text>
+  <rect x="101" y="190" width="118" height="32" rx="5" fill="#0f766e"/><text x="160" y="210" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#ffffff">DX168 Stagebox</text>
+  <rect x="298" y="140" width="124" height="32" rx="5" fill="#334155"/><text x="360" y="160" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#ffffff">Lead Vox (SM58)</text>
+  <rect x="305" y="294" width="110" height="36" rx="6" fill="#0f766e"/><text x="360" y="316" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#ffffff">FOH SQ-5</text>
+  <rect x="275" y="344" width="170" height="20" rx="4" fill="#0f172a"/><text x="360" y="358" text-anchor="middle" font-family="sans-serif" font-size="10" font-weight="700" fill="#ffffff">▼ AUDIENCE / FOH ▼</text>
 </svg>`;
 
 const FEST_HEADLINER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400">
   <rect width="720" height="400" fill="#f8fafc"/>
   <rect x="40" y="28" width="640" height="240" rx="8" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
-  <rect x="40" y="280" width="640" height="90" rx="6" fill="#f1f5f9" stroke="#cbd5e1" stroke-dasharray="6 4"/>
-  <text x="360" y="52" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#0f172a">Summer Park Festival — Headliner Stage Plot</text>
+  <rect x="280" y="18" width="160" height="20" rx="4" fill="#0f172a"/><text x="360" y="32" text-anchor="middle" font-family="sans-serif" font-size="10" font-weight="700" fill="#ffffff">BACKSTAGE / UPSTAGE</text>
+  <rect x="40" y="280" width="640" height="92" rx="6" fill="#f1f5f9" stroke="#cbd5e1" stroke-dasharray="6 4"/>
+  <text x="360" y="58" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#0f172a">Summer Park Festival — Headliner Stage Plot</text>
   <circle cx="130" cy="110" r="16" fill="#0284c7"/><text x="130" y="144" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#0f172a">Main L (Everse 8)</text>
   <circle cx="590" cy="110" r="16" fill="#0284c7"/><text x="590" y="144" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#0f172a">Main R (Everse 8)</text>
-  <rect x="115" y="190" width="90" height="32" rx="5" fill="#0f766e"/><text x="160" y="210" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#ffffff">DX168 Stagebox</text>
-  <rect x="230" y="120" width="84" height="30" rx="5" fill="#7c3aed"/><text x="272" y="139" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#ffffff">Headliner Sax</text>
-  <rect x="330" y="140" width="90" height="30" rx="5" fill="#334155"/><text x="375" y="159" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#ffffff">Lead Vox (SM58)</text>
-  <rect x="310" y="308" width="100" height="36" rx="6" fill="#0f766e"/><text x="360" y="330" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#ffffff">FOH SQ-5</text>
+  <rect x="101" y="190" width="118" height="32" rx="5" fill="#0f766e"/><text x="160" y="210" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#ffffff">DX168 Stagebox</text>
+  <rect x="210" y="120" width="112" height="30" rx="5" fill="#7c3aed"/><text x="266" y="139" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#ffffff">Headliner Sax</text>
+  <rect x="348" y="140" width="124" height="30" rx="5" fill="#334155"/><text x="410" y="159" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#ffffff">Lead Vox (SM58)</text>
+  <rect x="305" y="294" width="110" height="36" rx="6" fill="#0f766e"/><text x="360" y="316" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#ffffff">FOH SQ-5</text>
+  <rect x="275" y="344" width="170" height="20" rx="4" fill="#0f172a"/><text x="360" y="358" text-anchor="middle" font-family="sans-serif" font-size="10" font-weight="700" fill="#ffffff">▼ AUDIENCE / FOH ▼</text>
 </svg>`;
 
 function buildFestDerivedExports() {
@@ -243,7 +247,7 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
       routes: '`/events/:id?tab=stage-plot` & `?tab=plan`',
       steps: [
         '**Live Embedded Studio (`Stage Plot & Patch`):** Open `Summer Park Festival` → **Stage Plot & Patch** and launch the `Main Stage` document inside the sandboxed `<sm-embed-app-frame>` (falling back cleanly to stored `derivedExports` SVG + patch previews when offline or unconfigured). Verify `Event Gear` tracks packed counts (`0 / 2 placed`), place `EV Everse 8 Powered Speaker`, link a Vocal Mic to `Shure SM58 Vocal Mic` via `StageManifest Model`, add a `VIP Courtyard` stage document, and click **Save to StageManifest**.',
-        '**Readiness Reconciliation & Live `catalog-updated` Push:** Switch to **Plan & Readiness** confirming `embeddedModelDemands` surfaces `Shure SM58 Vocal Mic` (`Short 1`) alongside `embeddedCableRuns` and the `embeddedPreflight` summary; click **`+ Add 1 to Event`** to resolve the shortfall and verify live `catalog-updated` pushes updated `1 / 1 placed` counters into the embedded editor without reloading the iframe.',
+        '**Readiness Reconciliation, Cable Runs, Advisories & Live `catalog-updated` Push:** Switch to **Plan & Readiness** confirming `embeddedModelDemands` surfaces `Shure SM58 Vocal Mic` (`Short 1`) alongside `embeddedPreflight`; click **`+ Add 1 to Event`** to resolve the shortfall and verify live `catalog-updated` pushes updated `1 / 1 placed` counters into the embedded editor without reloading the iframe. Also verify `Stage Plot Pre-Flight` highlights, length-aware `Length-Verified Stage Cable Runs` (`Too Short` / `OK`), and `Stage Plot Advisories` (`Unlinked Gear`).',
         '**Dark Mode Theme Propagation:** Switch **Settings → Theme** to `Dark`, return to **Stage Plot & Patch**, and verify `resolveEmbedTheme` keeps the embedded canvas and controls legible in dark mode.',
       ],
       shots: [
@@ -256,8 +260,13 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
           caption: 'CUJ-13b Plan & Readiness Reconciliation with Embedded Model Demands',
         },
         {
+          shot: 'cuj13-readiness-warnings-advisories',
+          caption:
+            'CUJ-13c Plan & Readiness Pre-Flight Warnings, Length-Verified Cable Runs & Unlinked Advisories',
+        },
+        {
           shot: 'cuj13-stageplot-dark',
-          caption: 'CUJ-13c Stage Plot & Patch in Dark Mode',
+          caption: 'CUJ-13d Stage Plot & Patch in Dark Mode',
         },
       ],
     },
@@ -266,7 +275,7 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
       title: 'Unified Advancing Packet, Mobile Layout & Crew Offline Stage Plot Preview',
       routes: '`/events/:id` (`Advancing Packet`, `@media print`, Crew Offline)',
       steps: [
-        '**Advancing Packet Configuration & `@media print`:** Open **Advancing Packet**, select `Headliner` from the Act / Stage Plot Layer picker, toggle **Stage Plot (vector SVG)**, **AC Power Plot & Circuit Schedule**, and **Input / Output Patch Sheet & Stand Summary**, and print US Letter Portrait output.',
+        '**Advancing Packet Configuration & `@media print`:** Open **Advancing Packet**, select `Main Stage: Headliner` from the Act / Stage Plot Layer picker (omitting `VIP Courtyard`), toggle **Stage Plot (vector SVG)**, **AC Power Plot & Circuit Schedule**, and **Input / Output Patch Sheet**, and print US Letter Portrait output.',
         '**Mobile (`390×844`) & Crew Offline Venue Preview:** Verify zero horizontal page overflow at `390×844`, sign in as `crew`, click **Pin Offline**, go offline (`Offline — Read-Only Venue Mode`), and confirm **Stage Plot & Patch** renders stored `derivedExports.plotSvgs` (`<img src="blob:...">`) + `patchSheet` tables with `"Offline preview — connect once to load the interactive WebStagePlot editor"`.',
       ],
       shots: [
@@ -299,6 +308,13 @@ export async function runEmbeddedStagePlotJourneys(
 ): Promise<void> {
   const { page, baseUrl, db, hasLiveWebStagePlot, snap, snapFull } = c;
   const nav = () => page.getByLabel('Primary navigation');
+  const dismissToasts = async () => {
+    const closeBtn = page.getByRole('button', { name: 'Close notification' });
+    while ((await closeBtn.count()) > 0 && (await closeBtn.first().isVisible())) {
+      await closeBtn.first().click();
+    }
+    await page.mouse.move(0, 0);
+  };
 
   seedEmbeddedStagePlotFixtures(db);
 
@@ -410,13 +426,15 @@ export async function runEmbeddedStagePlotJourneys(
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await page.getByRole('tab', { name: 'VIP Courtyard' }).waitFor();
     await page.getByRole('tab', { name: 'Main Stage' }).click();
+    await frame.locator('[data-testid="wsp-save-btn"]').waitFor({
+      state: 'visible',
+      timeout: 15_000,
+    });
     await frame.locator('[data-testid="wsp-lib-tab-event-gear"]').waitFor({
       state: 'attached',
       timeout: 15_000,
     });
-    await expect(
-      page.locator('sm-embed-app-frame').getByRole('button', { name: 'Save', exact: true }),
-    ).toBeEnabled({ timeout: 15_000 });
+    await dismissToasts();
     await snap('cuj13-embedded-stageplot-studio');
   } else {
     const now = new Date().toISOString();
@@ -440,6 +458,7 @@ export async function runEmbeddedStagePlotJourneys(
   const demands = page.locator('[data-testid="embedded-model-demands"]');
   await expect(demands).toContainText('Shure SM58 Vocal Mic');
   await expect(demands).toContainText('Short 1');
+  await dismissToasts();
   await snap('cuj13-readiness-reconciliation');
 
   await demands.getByRole('button', { name: '+ Add 1 to Event' }).click();
@@ -464,16 +483,91 @@ export async function runEmbeddedStagePlotJourneys(
     );
   }
 
-  // Enrich Main Stage derived exports with multi-act Base + Headliner plotSvgs & AC circuits for CUJ-14 & CUJ-19
+  // Enrich Main Stage summary & derived exports with cable runs, preflight highlights, advisories, and multi-act exports
+  const enrichedSummaryJson = JSON.stringify({
+    schemaVersion: 1,
+    appKind: 'stageplot',
+    generatorVersion: 1,
+    title: 'Main Stage',
+    linkedModelDemands: [
+      {
+        modelId: 'mod-ev8',
+        modelName: 'EV Everse 8 Powered Speaker',
+        quantity: 2,
+        domainGroup: 'pa_speakers',
+      },
+      { modelId: 'mod-sm58', modelName: 'Shure SM58 Vocal Mic', quantity: 1 },
+    ],
+    cableRunDemands: [
+      {
+        id: 'run-vox-1',
+        label: 'Lead Vox XLR',
+        signalType: 'audio-analog-mic-line',
+        requiredLengthFt: 25,
+        sourceConnectorType: 'xlr-3m',
+        destinationConnectorType: 'xlr-3f',
+        readinessKind: 'xlr-cable',
+        quantity: 2,
+      },
+      {
+        id: 'run-foh-short',
+        label: 'FOH Return Line',
+        signalType: 'audio-analog-mic-line',
+        requiredLengthFt: 50,
+        sourceConnectorType: 'xlr-3m',
+        destinationConnectorType: 'xlr-3f',
+        readinessKind: 'xlr-cable',
+        quantity: 1,
+      },
+    ],
+    capabilityDemands: [],
+    preflight: {
+      errorCount: 0,
+      warningCount: 2,
+      highlights: [
+        {
+          severity: 'warning',
+          code: 'AC_LOAD_83',
+          title: 'SR 20A circuit at 83% (>80% continuous)',
+          actName: 'Headliner',
+        },
+        {
+          severity: 'warning',
+          code: 'CABLE_SLACK',
+          title: 'Verify 50 ft stage-right snake slack',
+          actName: 'Headliner',
+        },
+      ],
+    },
+    unlinkedAdvisories: [
+      {
+        label: 'Guest Keyboard Mono DI',
+        entityKind: 'item',
+        actName: 'Headliner',
+        reason: 'Not linked to a StageManifest catalog model',
+      },
+    ],
+  });
   db.run(
     `UPDATE event_embedded_documents SET summary_json = ?, derived_exports_json = ? WHERE event_id = 'evt-fest' AND sort_order = 0`,
-    summaryJson,
+    enrichedSummaryJson,
     derivedJson,
   );
+  await page.goto(`${baseUrl}/events/evt-fest?tab=plan`);
+  await expect(page.locator('[data-testid="embedded-preflight-summary"]')).toContainText(
+    '2 warnings',
+  );
+  await expect(page.locator('[data-testid="embedded-cable-runs"]')).toContainText('Too Short');
+  await expect(page.locator('[data-testid="embedded-advisories"]')).toContainText(
+    'Guest Keyboard Mono DI',
+  );
+  await dismissToasts();
+  await snapFull('cuj13-readiness-warnings-advisories');
+
   await page.goto(`${baseUrl}/events/evt-fest?tab=stage-plot`);
   await expect(page.getByRole('heading', { name: 'Summer Park Festival' })).toBeVisible();
 
-  // CUJ-13c: Dark mode Stage Plot verification
+  // CUJ-13d: Dark mode Stage Plot verification
   await nav()
     .getByRole('button', { name: /Settings/ })
     .click();
@@ -485,19 +579,25 @@ export async function runEmbeddedStagePlotJourneys(
       .locator('[data-testid="wsp-save-btn"]')
       .waitFor({ timeout: 15_000 });
   }
+  await dismissToasts();
   await snap('cuj13-stageplot-dark');
   await nav()
     .getByRole('button', { name: /Settings/ })
     .click();
   await page.getByLabel('Theme').selectOption('light');
 
-  // CUJ-14a/b: Advancing Packet modal & US Letter @media print
+  // CUJ-14a/b: Advancing Packet modal & US Letter @media print (scoped strictly to Main Stage: Headliner)
   await page.goto(`${baseUrl}/events/evt-fest?tab=stage-plot`);
   await page.getByRole('button', { name: 'Advancing Packet', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Print Advancing Packet' })).toBeVisible();
   const actSelect = page.getByLabel('Act / Stage Plot Layer');
   if (await actSelect.isVisible()) {
-    await actSelect.selectOption('act-headliner');
+    const headlinerVal = await actSelect
+      .locator('option')
+      .evaluateAll((opts) =>
+        opts.find((o) => o.textContent?.includes('Headliner'))?.getAttribute('value'),
+      );
+    if (headlinerVal) await actSelect.selectOption(headlinerVal);
   }
   await snap('cuj14-advancing-modal');
 
@@ -511,6 +611,7 @@ export async function runEmbeddedStagePlotJourneys(
   await expect(advPacket).toBeVisible();
   await expect(advPacket.locator('img.embedded-svg-img').first()).toBeVisible();
   await expect(advPacket.getByText('Headliner Sax')).toBeVisible();
+  await expect(advPacket.getByText('VIP Courtyard')).toHaveCount(0);
   await snapFull('cuj14-advancing-print');
   await page.emulateMedia({ media: 'screen' });
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -522,6 +623,7 @@ export async function runEmbeddedStagePlotJourneys(
     () => document.documentElement.scrollWidth > window.innerWidth + 2,
   );
   expect(mobileOverflow).toBe(false);
+  await dismissToasts();
   await snap('cuj14-stageplot-mobile');
   await page.setViewportSize({ width: 1440, height: 900 });
 
@@ -549,6 +651,7 @@ export async function runEmbeddedStagePlotJourneys(
     page.getByText('Offline preview — connect once to load the interactive WebStagePlot editor'),
   ).toBeVisible();
   await expect(page.locator('sm-embed-app-frame img.embedded-svg-img').first()).toBeVisible();
+  await dismissToasts();
   await snap('cuj14-offline-stageplot-preview');
 
   // Restore online Admin session cleanly for CUJ-15..23

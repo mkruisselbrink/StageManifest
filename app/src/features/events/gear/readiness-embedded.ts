@@ -14,6 +14,23 @@ import type {
 } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
 
+function formatDomainGroupLabel(group: string): string {
+  switch (group) {
+    case 'pa_speakers':
+      return 'PA Speakers';
+    case 'stage_monitors':
+      return 'Stage Monitors';
+    case 'subwoofers':
+      return 'Subwoofers';
+    default:
+      return group
+        .split(/[_-]+/)
+        .filter(Boolean)
+        .map((w) => w[0]!.toUpperCase() + w.slice(1))
+        .join(' ');
+  }
+}
+
 function cableRunBadge(run: EmbeddedCableRunStatus): {
   readonly cls: string;
   readonly text: string;
@@ -106,7 +123,7 @@ export function renderEmbeddedReadinessSections(p: {
                       <strong>${m.modelName}</strong>
                       <div class="tabular sm-muted-xs">
                         Planned ${m.packedQuantity} / ${m.requiredQuantity}
-                        needed${m.domainGroup ? ` · Group: ${m.domainGroup}` : ''}
+                        needed${m.domainGroup ? ` · Group: ${formatDomainGroupLabel(m.domainGroup)}` : ''}
                       </div>
                       ${
                         isAdmin && m.shortfall > 0
