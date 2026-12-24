@@ -11,27 +11,15 @@ import type {
   EmbedAppKind,
   EmbeddedDerivedExports,
   EnrichmentStatus,
-  EventActKind,
   EventDemandSummary,
   EventKind,
-  EventPatchDeviceRole,
   InternalProvision,
   ModelCapability,
   ModelPort,
   ModelRequirement,
   ModelSpecs,
   MountKind,
-  PatchChangeoverMode,
-  PatchGearOwner,
-  PatchOverrideAction,
-  PatchRoutingHop,
-  PatchStandType,
   SpecSchemaKey,
-  StageCableRun,
-  StagePlotDisplayUnit,
-  StagePlotNode,
-  StagePowerDrop,
-  StageUnderlayConfig,
   TrackingMode,
   UnitSpecOverrides,
   UnitStatus,
@@ -297,25 +285,6 @@ export interface UpdateEventInput {
   readonly crewNotes?: string;
 }
 
-/** Request payload for `PUT /api/events/:id/acts/:actId/stage-plot`. */
-export interface SaveStagePlotInput {
-  readonly widthFt?: number;
-  readonly depthFt?: number;
-  readonly fohDepthFt?: number;
-  readonly leftWingFt?: number;
-  readonly rightWingFt?: number;
-  readonly backstageDepthFt?: number;
-  readonly displayUnit?: StagePlotDisplayUnit;
-  readonly gridSizeFt?: number;
-  readonly underlayAttachmentId?: string | null;
-  readonly underlayConfig?: StageUnderlayConfig | null;
-  readonly nodes?: readonly StagePlotNode[];
-  readonly powerDrops?: readonly StagePowerDrop[];
-  readonly cableRuns?: readonly StageCableRun[];
-  readonly suppressedBaseIds?: readonly string[];
-  readonly notes?: string;
-}
-
 /** Request payload for `POST /api/model-creation-proposals/:id/approve`. */
 export interface ApproveModelCreationInput {
   readonly name?: string;
@@ -346,122 +315,6 @@ export interface ApproveBulkStockProposalInput {
   readonly locationId?: string | null;
   readonly containerUnitId?: string | null;
 }
-
-/** Request payload for `POST /api/events/:id/acts`. */
-export interface CreateEventActInput {
-  readonly name: string;
-  readonly actKind?: EventActKind;
-  readonly sortOrder?: number;
-  readonly setStartAt?: string | null;
-  readonly setEndAt?: string | null;
-  readonly notes?: string;
-}
-
-/** Patch payload for `PATCH /api/events/:id/acts/:actId`. */
-export interface UpdateEventActInput {
-  readonly name?: string;
-  readonly sortOrder?: number;
-  readonly setStartAt?: string | null;
-  readonly setEndAt?: string | null;
-  readonly notes?: string;
-}
-
-/** Request payload for `POST /api/events/:id/acts/:actId/clone`. */
-export interface CloneEventActInput {
-  readonly name?: string;
-  readonly setStartAt?: string | null;
-  readonly setEndAt?: string | null;
-  readonly notes?: string;
-}
-
-/** Request payload for `POST /api/events/:id/patch-devices`. */
-export interface CreatePatchDeviceInput {
-  readonly role: EventPatchDeviceRole;
-  readonly label: string;
-  readonly modelId: string;
-  readonly assignedUnitId?: string | null;
-  readonly upstreamDeviceId?: string | null;
-  readonly upstreamStartChannel?: number | null;
-  readonly upstreamReturnStartChannel?: number | null;
-  readonly trunkLengthFt?: number | null;
-  readonly sortOrder?: number;
-  readonly notes?: string;
-}
-
-/** Patch payload for `PATCH /api/events/:id/patch-devices/:deviceId`. */
-export interface UpdatePatchDeviceInput {
-  readonly role?: EventPatchDeviceRole;
-  readonly label?: string;
-  readonly modelId?: string;
-  readonly assignedUnitId?: string | null;
-  readonly upstreamDeviceId?: string | null;
-  readonly upstreamStartChannel?: number | null;
-  readonly upstreamReturnStartChannel?: number | null;
-  readonly trunkLengthFt?: number | null;
-  readonly sortOrder?: number;
-  readonly notes?: string;
-}
-
-/** Request payload for `POST /api/events/:id/acts/:actId/inputs`. */
-export interface CreateInputPatchInput {
-  readonly channelNumber?: number;
-  readonly sourceName?: string;
-  readonly gearModelId?: string | null;
-  readonly gearOwner?: PatchGearOwner;
-  readonly phantom48v?: boolean;
-  readonly standType?: PatchStandType;
-  readonly standNote?: string;
-  readonly sharedStandWithPatchId?: string | null;
-  readonly standOwner?: PatchGearOwner;
-  readonly entryDeviceId?: string | null;
-  readonly entryChannel?: number | null;
-  readonly routingHops?: VersionedList<PatchRoutingHop>;
-  readonly mixerDeviceId?: string | null;
-  readonly mixerChannel?: number | null;
-  readonly signalType?: string;
-  readonly cableModelId?: string | null;
-  readonly cableLengthFt?: number | null;
-  readonly changeoverMode?: PatchChangeoverMode;
-  readonly basePatchId?: string | null;
-  readonly overrideAction?: PatchOverrideAction | null;
-  readonly notes?: string;
-  readonly sortOrder?: number;
-  readonly stereoPair?: boolean;
-  readonly shareStandForStereo?: boolean;
-  readonly count?: number;
-}
-
-/** Patch payload for `PATCH /api/events/:id/acts/:actId/inputs/:patchId`. */
-export type UpdateInputPatchInput = Omit<
-  CreateInputPatchInput,
-  'stereoPair' | 'shareStandForStereo' | 'count'
->;
-
-/** Request payload for `POST /api/events/:id/acts/:actId/outputs`. */
-export interface CreateOutputPatchInput {
-  readonly outputNumber?: number;
-  readonly busName?: string;
-  readonly mixerDeviceId?: string | null;
-  readonly mixerOutputLabel?: string;
-  readonly routingHops?: VersionedList<PatchRoutingHop>;
-  readonly returnDeviceId?: string | null;
-  readonly returnChannel?: number | null;
-  readonly destinationLabel?: string;
-  readonly destinationModelId?: string | null;
-  readonly destinationOwner?: PatchGearOwner;
-  readonly signalType?: string;
-  readonly cableModelId?: string | null;
-  readonly cableLengthFt?: number | null;
-  readonly changeoverMode?: PatchChangeoverMode;
-  readonly basePatchId?: string | null;
-  readonly overrideAction?: PatchOverrideAction | null;
-  readonly notes?: string;
-  readonly sortOrder?: number;
-  readonly stereoPair?: boolean;
-}
-
-/** Patch payload for `PATCH /api/events/:id/acts/:actId/outputs/:patchId`. */
-export type UpdateOutputPatchInput = Omit<CreateOutputPatchInput, 'stereoPair'>;
 
 /** Request payload for `POST /api/events/:id/documents`. */
 export interface CreateEmbeddedDocumentInput {

@@ -401,5 +401,12 @@ describe('<sm-embed-app-frame>', () => {
     });
     expect(initMessages).toHaveLength(1);
     expect(el.renderRoot.querySelector('iframe')).toBe(iframe);
+
+    // 8. Switching to another document id remounts the iframe so the new guest performs init
+    el.documentRecord = makeDoc({ id: 'doc-2', label: 'VIP Stage' });
+    await el.updateComplete;
+    const secondIframe = el.renderRoot.querySelector('iframe');
+    expect(secondIframe).not.toBeNull();
+    expect(secondIframe).not.toBe(iframe);
   });
 });

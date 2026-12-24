@@ -17,22 +17,17 @@ import type {
   EventKind,
   EventReadinessReport,
   EventRequirementOverride,
+  EventStagePlotApiResponse,
   EventStatus,
   EventUnitAssignment,
   StageEvent,
   UnitBindingMode,
   WssProjectExportResult,
 } from '@stagemanifest/core';
-import type {
-  EventDetailResponse,
-  EventReadinessPatchSummary,
-  EventReadinessStagePlotSummary,
-  EventStagePlotsResponse,
-} from '../api-types.js';
+import type { EventDetailResponse, EventReadinessStagePlotSummary } from '../api-types.js';
 import type {
   CreateEmbeddedDocumentInput,
   SaveEmbeddedDocumentInput,
-  SaveStagePlotInput,
   UpdateEmbeddedSummaryInput,
   UpdateEventInput,
 } from '../api-requests.js';
@@ -189,7 +184,6 @@ export class StoreEventsActions {
 
   public getEventReadiness(eventId: string): Promise<{
     readonly readiness: EventReadinessReport;
-    readonly patchSummary?: EventReadinessPatchSummary | null;
     readonly stagePlotSummary?: EventReadinessStagePlotSummary | null;
   }> {
     return this.ctx.client.events.getEventReadiness(eventId);
@@ -233,24 +227,11 @@ export class StoreEventsActions {
     return this.ctx.client.events.exportWssProject(eventId, includeMonitors);
   }
 
-  public getEventStagePlots(eventId: string): Promise<EventStagePlotsResponse> {
-    return this.ctx.client.events.getEventStagePlots(eventId);
-  }
-
-  public saveEventStagePlot(
+  public getEventStagePlot(
     eventId: string,
-    actId: string,
-    body: SaveStagePlotInput,
-  ): Promise<EventStagePlotsResponse> {
-    return this.ctx.client.events.saveEventStagePlot(eventId, actId, body);
-  }
-
-  public importWssToStagePlot(
-    eventId: string,
-    actId: string,
-    projectJson?: string,
-  ): Promise<EventStagePlotsResponse & { readonly importedCount: number }> {
-    return this.ctx.client.events.importWssToStagePlot(eventId, actId, projectJson);
+    includeSvgs = false,
+  ): Promise<EventStagePlotApiResponse> {
+    return this.ctx.client.events.getEventStagePlot(eventId, includeSvgs);
   }
 
   public listEmbeddedDocuments(

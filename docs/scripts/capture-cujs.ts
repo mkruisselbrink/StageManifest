@@ -15,18 +15,19 @@ import { createAppServer, loadServerConfig } from '@stagemanifest/server';
 import { createCujRunner } from 'stagebus/doc-tools';
 import { runAdminAndRoleJourneys } from './cuj-admin-and-rbac.js';
 import { runCatalogHygieneAndSharingJourneys } from './cuj-catalog-hygiene-and-sharing.js';
+import { runEmbeddedStagePlotJourneys } from './cuj-embedded-stageplot.js';
 import { runEventLifecycleJourneys } from './cuj-events-and-packing.js';
 import { runInventoryJourneys } from './cuj-inventory.js';
-import { runPatchListJourneys } from './cuj-patch-lists.js';
 import { ALL_CUJ_SUITES } from './cuj-registry.js';
 import { STAGEMANIFEST_CUJ_DOCS_OPTIONS } from './cuj-spec.js';
-import { runStagePlotJourneys } from './cuj-stage-plots.js';
+import { resolveDocsWebStagePlot } from './webstageplot-helper.js';
 
 const CUJS_DIR = path.resolve(process.cwd(), 'docs/cujs');
 const OUT_DIR = path.join(CUJS_DIR, 'images');
 
 async function main(): Promise<void> {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-cuj-docs-'));
+  const webStagePlot = await resolveDocsWebStagePlot();
   const config = loadServerConfig({
     HOST: '127.0.0.1',
     PORT: '0',
@@ -34,6 +35,7 @@ async function main(): Promise<void> {
     STATIC_DIR: path.resolve(process.cwd(), 'app/dist'),
     PUBLIC_ORIGIN: 'http://127.0.0.1',
     INSTANCE_TIMEZONE: 'America/Los_Angeles',
+    STAGEPLOT_APP_URL: webStagePlot?.origin ?? '',
   });
   const handle = createAppServer(config, { quiet: true });
   const started = await handle.start();
@@ -54,6 +56,7 @@ async function main(): Promise<void> {
         page: session.page,
         baseUrl: session.baseUrl,
         db: handle.db,
+        hasLiveWebStagePlot: Boolean(webStagePlot),
         snap: async (name: string) => {
           await session.snap(name);
         },
@@ -64,8 +67,7 @@ async function main(): Promise<void> {
       await runInventoryJourneys(runnerCtx);
       await runEventLifecycleJourneys(runnerCtx, session.context);
       await runAdminAndRoleJourneys(runnerCtx);
-      await runPatchListJourneys(runnerCtx, session.context);
-      await runStagePlotJourneys(runnerCtx);
+      await runEmbeddedStagePlotJourneys(runnerCtx, session.context);
       await runCatalogHygieneAndSharingJourneys(runnerCtx);
     });
 
@@ -75,6 +77,7 @@ async function main(): Promise<void> {
     );
   } finally {
     await handle.close();
+    await webStagePlot?.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 }

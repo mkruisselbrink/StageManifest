@@ -7,7 +7,7 @@
  * server-side redaction of costs, serials, notes, and other festival acts.
  */
 
-import { createId, resolveEffectiveActPatches, type ShareLinkScope } from '@stagemanifest/core';
+import { createId, type ShareLinkScope } from '@stagemanifest/core';
 import { asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
   assetUnits,
@@ -25,8 +25,6 @@ import {
 } from '../db/schema.js';
 import { HttpError } from '../http/errors.js';
 import type { AppHono } from '../http/app-env.js';
-import { loadEventPatchSheet } from '../services/event-patch-loader.js';
-import { loadEventStagePlotsWithVerification } from '../services/event-stage-plot-loader.js';
 
 const BOT_UA_RE =
   /slackbot|facebookexternalhit|twitterbot|discordbot|whatsapp|linkedinbot|telegrambot|googlebot|bingbot|applebot|preview/i;
@@ -244,64 +242,6 @@ export function registerPublicShareRoutes(app: AppHono): void {
     const includePatchList = scope.includePatchList ?? true;
     const includePackList = scope.includePackList ?? false;
 
-    const patchData = loadEventPatchSheet(db, ev);
-    const stagePlotData = loadEventStagePlotsWithVerification(db, ev.id);
-    const allResolvedPatches = resolveEffectiveActPatches(
-      patchData.acts,
-      patchData.devices,
-      patchData.inputPatches,
-      patchData.outputPatches,
-    );
-
-    const visibleActs = link.actId
-      ? patchData.acts.filter((a) => a.id === link.actId)
-      : patchData.acts;
-
-    const resolvedActs = visibleActs.map((act) => {
-      const effectivePatch = allResolvedPatches.find((rp) => rp.act.id === act.id) ?? {
-        inputs: [],
-        outputs: [],
-      };
-      const effectivePlot = stagePlotData.effectivePlots.find((ep) => ep.actId === act.id) ?? null;
-      const sanitizedPlot =
-        includeStagePlot && effectivePlot
-          ? scope.includeNotes
-            ? effectivePlot
-            : {
-                ...effectivePlot,
-                plot: { ...effectivePlot.plot, notes: '' },
-                nodes: effectivePlot.nodes.map((n) => ({ ...n, notes: '' })),
-                powerDrops: effectivePlot.powerDrops.map((d) => ({ ...d, notes: '' })),
-                cableRuns: effectivePlot.cableRuns.map((r) => ({ ...r, notes: '' })),
-              }
-          : null;
-      const actCircuits = stagePlotData.verification.circuits.filter((cr) => cr.actId === act.id);
-      return {
-        act: {
-          id: act.id,
-          name: act.name,
-          actKind: act.actKind,
-          startAt: act.setStartAt,
-          endAt: act.setEndAt,
-          notes: scope.includeNotes ? act.notes : '',
-        },
-        patch: includePatchList
-          ? {
-              effectiveInputs: effectivePatch.inputs.map((ei) => ({
-                ...ei,
-                patch: { ...ei.patch, notes: scope.includeNotes ? ei.patch.notes : '' },
-              })),
-              effectiveOutputs: effectivePatch.outputs.map((eo) => ({
-                ...eo,
-                patch: { ...eo.patch, notes: scope.includeNotes ? eo.patch.notes : '' },
-              })),
-            }
-          : null,
-        stagePlot: sanitizedPlot,
-        powerSchedule: includePowerSchedule ? { circuits: actCircuits } : null,
-      };
-    });
-
     let packList: Array<{
       readonly modelName: string;
       readonly categoryName: string;
@@ -391,10 +331,6 @@ export function registerPublicShareRoutes(app: AppHono): void {
             notes: scope.includeNotes ? ev.notes : '',
           },
           singleActOnly: Boolean(link.actId),
-          devices: includePatchList
-            ? patchData.devices.map((d) => ({ ...d, notes: scope.includeNotes ? d.notes : '' }))
-            : [],
-          acts: resolvedActs,
           embeddedStages,
           packList,
         },

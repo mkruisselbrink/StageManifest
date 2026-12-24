@@ -100,7 +100,7 @@ describe('event-lazy and <sm-event-detail-view> failure handling', () => {
   });
 
   it('emits an error toast instead of rejecting when printEventTarget fails to load', async () => {
-    vi.spyOn(EVENT_LAZY_LOADERS, 'print:patch').mockRejectedValue(new Error('Network offline'));
+    vi.spyOn(EVENT_LAZY_LOADERS, 'print:advancing').mockRejectedValue(new Error('Network offline'));
     const host = document.createElement('div');
     const toasts: Array<{ message: string; variant: string }> = [];
     host.addEventListener('sm-toast', (e) => {
@@ -108,7 +108,7 @@ describe('event-lazy and <sm-event-detail-view> failure handling', () => {
     });
     document.body.append(host);
 
-    const printed = await printEventTarget(host as unknown as SmEventDetailView, 'patch', {
+    const printed = await printEventTarget(host as unknown as SmEventDetailView, 'stage-plot', {
       maxRetries: 0,
       baseDelayMs: 0,
     });
@@ -117,10 +117,10 @@ describe('event-lazy and <sm-event-detail-view> failure handling', () => {
   });
 
   it('renders fallback UI with Retry button when a lazy event tab fails to load', async () => {
-    const patchSpy = vi
-      .spyOn(EVENT_LAZY_LOADERS, 'tab:patch')
+    const spSpy = vi
+      .spyOn(EVENT_LAZY_LOADERS, 'tab:stage-plot')
       .mockRejectedValue(new Error('Chunk fetch error'));
-    vi.spyOn(EVENT_LAZY_LOADERS, 'print:patch').mockResolvedValue({});
+    vi.spyOn(EVENT_LAZY_LOADERS, 'print:advancing').mockResolvedValue({});
 
     const snapshot = createSnapshot();
     const store = {
@@ -131,16 +131,21 @@ describe('event-lazy and <sm-event-detail-view> failure handling', () => {
         getEventReadiness: vi.fn().mockResolvedValue({
           readiness: {
             eventId: 'ev-1',
-            status: 'ready',
+            isReady: true,
             items: [],
-            totalRequired: 0,
-            totalAssigned: 0,
-            totalShortage: 0,
+            evaluatedAt: '2026-06-01T00:00:00.000Z',
           },
-          patchSummary: null,
+          stagePlotSummary: null,
         }),
         getEventConflicts: vi.fn().mockResolvedValue({ conflicts: [] }),
-        getEventStagePlots: vi.fn().mockResolvedValue({ acts: [], plots: [] }),
+        listEmbeddedDocuments: vi.fn().mockResolvedValue({ documents: [] }),
+        getEventEmbedContext: vi.fn().mockResolvedValue({
+          stageplotAppUrl: '',
+          eventContext: { id: 'ev-1', name: 'Main Stage Gig' },
+          catalogContext: { packedItems: [], catalogModels: [] },
+          eventAssets: [],
+          companionDocuments: [],
+        }),
       },
       offline: { loadEventBundle: vi.fn().mockResolvedValue(null) },
     } as unknown as AppStateStore;
@@ -149,29 +154,31 @@ describe('event-lazy and <sm-event-detail-view> failure handling', () => {
     el.store = store;
     el.state = createSnapshot();
     el.eventId = 'ev-1';
-    el.initialTab = 'patch';
+    el.initialTab = 'stage-plot';
     document.body.append(el);
 
     // Wait for initial render + loadOnce default retries (250ms + 500ms)
     await vi.waitFor(
       () => {
-        const fb = el.renderRoot.querySelector('[data-testid="event-tab-fallback-patch"]');
+        const fb = el.renderRoot.querySelector('[data-testid="event-tab-fallback-stage-plot"]');
         expect(fb).toBeTruthy();
       },
       { timeout: 3000 },
     );
 
-    const fallback = el.renderRoot.querySelector('[data-testid="event-tab-fallback-patch"]')!;
+    const fallback = el.renderRoot.querySelector('[data-testid="event-tab-fallback-stage-plot"]')!;
     expect(fallback.textContent).toContain(LAZY_LOAD_FALLBACK_MESSAGE);
 
     // Now allow retry to succeed
-    patchSpy.mockResolvedValue({});
+    spSpy.mockResolvedValue({});
     const retryBtn = fallback.querySelector<HTMLButtonElement>('[data-testid="lazy-retry-btn"]')!;
     retryBtn.click();
 
     await vi.waitFor(() => {
-      expect(el.renderRoot.querySelector('[data-testid="event-tab-fallback-patch"]')).toBeNull();
-      expect(el.renderRoot.querySelector('sm-event-patch-tab')).toBeTruthy();
+      expect(
+        el.renderRoot.querySelector('[data-testid="event-tab-fallback-stage-plot"]'),
+      ).toBeNull();
+      expect(el.renderRoot.querySelector('sm-event-stage-plot-host')).toBeTruthy();
     });
   });
 
@@ -191,16 +198,14 @@ describe('event-lazy and <sm-event-detail-view> failure handling', () => {
         getEventReadiness: vi.fn().mockResolvedValue({
           readiness: {
             eventId: 'ev-1',
-            status: 'ready',
+            isReady: true,
             items: [],
-            totalRequired: 0,
-            totalAssigned: 0,
-            totalShortage: 0,
+            evaluatedAt: '2026-06-01T00:00:00.000Z',
           },
-          patchSummary: null,
+          stagePlotSummary: null,
         }),
         getEventConflicts: vi.fn().mockResolvedValue({ conflicts: [] }),
-        getEventStagePlots: vi.fn().mockResolvedValue({ acts: [], plots: [] }),
+        listEmbeddedDocuments: vi.fn().mockResolvedValue({ documents: [] }),
       },
       offline: { loadEventBundle: vi.fn().mockResolvedValue(null) },
     } as unknown as AppStateStore;

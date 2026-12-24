@@ -124,9 +124,7 @@ export class SmModelMergeModal extends LitElement {
       ['Bulk Stock Pools', c.bulkStockPools],
       ['Kit Items', c.kitItems],
       ['Event Line Items', c.eventItems],
-      ['Patch Devices', c.patchDevices],
-      ['Patch Rows', c.inputPatches + c.outputPatches],
-      ['Stage Plot Refs', c.stagePlotRefs],
+      ['Stage Plot Refs', c.embeddedDocRefs],
       ['Attachments', c.attachments],
       ['AI Proposals', c.enrichmentProposals],
     ];

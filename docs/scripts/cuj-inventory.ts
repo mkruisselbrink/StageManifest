@@ -26,6 +26,7 @@ export interface CujRunnerContext {
   readonly page: Page;
   readonly baseUrl: string;
   readonly db: DatabaseAdapter;
+  readonly hasLiveWebStagePlot?: boolean;
   readonly snap: (name: string) => Promise<void>;
   readonly snapFull: (name: string) => Promise<void>;
 }

@@ -16,6 +16,7 @@ import type {
 import type { AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement, type TemplateResult } from 'lit';
+import { keyed } from 'lit/directives/keyed.js';
 import type { EmbedMode, EmbedTheme } from 'stagebus/embed';
 import { emitSmEvent } from '../lib/events.js';
 import { emitToast } from '../lib/toast.js';
@@ -361,16 +362,19 @@ export class SmEmbedAppFrame extends LitElement {
                     </div>
                   `
                 : this.activeIframeSrc
-                  ? html`
-                      <iframe
-                        class="embed-iframe"
-                        title=${doc.label || 'WebStagePlot Editor'}
-                        src=${this.activeIframeSrc}
-                        sandbox="allow-scripts allow-same-origin allow-downloads allow-modals allow-popups allow-popups-to-escape-sandbox"
-                        allow="fullscreen; clipboard-write"
-                        @error=${() => this.handleIframeError()}
-                      ></iframe>
-                    `
+                  ? keyed(
+                      this.activeHostKey,
+                      html`
+                        <iframe
+                          class="embed-iframe"
+                          title=${doc.label || 'WebStagePlot Editor'}
+                          src=${this.activeIframeSrc}
+                          sandbox="allow-scripts allow-same-origin allow-downloads allow-modals allow-popups allow-popups-to-escape-sandbox"
+                          allow="fullscreen; clipboard-write"
+                          @error=${() => this.handleIframeError()}
+                        ></iframe>
+                      `,
+                    )
                   : html`<div class="embed-fallback sm-muted-sm">Loading editor…</div>`
         }
       </div>

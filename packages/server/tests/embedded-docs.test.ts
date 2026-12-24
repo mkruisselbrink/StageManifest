@@ -517,19 +517,51 @@ describe('Embedded Documents Backend & Readiness (Slice 4)', () => {
       },
     });
 
-    // Readiness reflects embedded model shortfall
+    // Readiness reflects embedded model shortfall + stagePlotSummary
     const readinessRes = await dispatch(handle, 'GET', `/api/events/${evId}/readiness`, {
       headers: adminHeaders,
     });
     expect(readinessRes.status).toBe(200);
-    const readiness = readinessRes.json<{ readiness: EventReadinessReport }>().readiness;
+    const readinessJson = readinessRes.json<{
+      readiness: EventReadinessReport;
+      stagePlotSummary: { plotCount: number; circuitCount: number } | null;
+    }>();
+    const readiness = readinessJson.readiness;
     expect(readiness.isReady).toBe(false);
+    expect(readinessJson.stagePlotSummary?.plotCount).toBe(1);
     expect(readiness.embeddedModelDemands?.[0]).toMatchObject({
       modelId: micId,
       requiredQuantity: 4,
       packedQuantity: 2,
       shortfall: 2,
     });
+
+    // Canonical GET /api/events/:id/stage-plot omits plotSvgs unless ?includeSvgs=1
+    const stagePlotRes = await dispatch(handle, 'GET', `/api/events/${evId}/stage-plot`, {
+      headers: adminHeaders,
+    });
+    expect(stagePlotRes.status).toBe(200);
+    const stagePlotPayload = stagePlotRes.json<{
+      eventId: string;
+      documents: Array<{ label: string; patchSheet: unknown; plotSvgs?: unknown }>;
+    }>();
+    expect(stagePlotPayload.eventId).toBe(evId);
+    expect(stagePlotPayload.documents).toHaveLength(1);
+    expect(stagePlotPayload.documents[0]?.label).toBe('Main Stage');
+    expect(stagePlotPayload.documents[0]?.patchSheet).toBeTruthy();
+    expect(stagePlotPayload.documents[0]?.plotSvgs).toBeUndefined();
+
+    const stagePlotWithSvgsRes = await dispatch(
+      handle,
+      'GET',
+      `/api/events/${evId}/stage-plot?includeSvgs=1`,
+      { headers: adminHeaders },
+    );
+    expect(stagePlotWithSvgsRes.status).toBe(200);
+    expect(
+      stagePlotWithSvgsRes.json<{ documents: Array<{ plotSvgs?: unknown[] }> }>().documents[0]
+        ?.plotSvgs,
+    ).toHaveLength(1);
 
     // Share link accepts embedded actId from derived_exports_json
     const shareRes = await dispatch(handle, 'POST', '/api/share-links', {

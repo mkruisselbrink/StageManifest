@@ -30,7 +30,6 @@ import {
 } from '../http/schemas-events.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import { persistMaterializedSnapshot } from './event-items-routes.js';
-import { cloneEventPatchData } from '../services/event-patch-loader.js';
 import { cloneEventEmbeddedDocuments } from '../services/event-readiness-service.js';
 
 function parseEventWindow(raw: {
@@ -263,7 +262,6 @@ export function registerEventRoutes(app: AppHono): void {
     if (nextEndAt <= nextStartAt) {
       throw new HttpError(400, 'invalid_input', 'Event end time must be after start time.');
     }
-    const datesChanged = nextStartAt !== src.startAt || nextEndAt !== src.endAt;
     const created = db.orm.transaction((tx) => {
       const ev = tx
         .insert(events)
@@ -336,7 +334,6 @@ export function registerEventRoutes(app: AppHono): void {
           .onConflictDoNothing()
           .run();
       }
-      cloneEventPatchData(tx, src.id, newId, now, datesChanged);
       cloneEventEmbeddedDocuments(tx, src.id, newId, now, principal.userId);
       recordActivity(db, {
         entityType: 'event',

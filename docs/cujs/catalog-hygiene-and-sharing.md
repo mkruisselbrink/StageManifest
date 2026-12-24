@@ -10,10 +10,10 @@ User-editable Stand & Mount Types taxonomy, transactional Model Merge, targeted 
 
 ---
 
-## CUJ-15 — User-Editable Stand & Mount Types Taxonomy (`/taxonomy` → Patch List & Stage Plot)
+## CUJ-15 — User-Editable Stand & Mount Types Taxonomy (`/taxonomy` → `/models/:id` (Stand Specs))
 
 1. **Manage Stand & Mount Types (`/taxonomy`):** Open **Taxonomy & Directory** → **Stand Types** confirming all 10 built-in stand/mount types (`Tall Boom` 5 ft, `Extra-Tall / Light Stand` 10 ft, `Catalog Only` speaker/utility mounts, etc.); create a custom `Overhead Choir Boom` (`12 ft` default elevation, `Show in Patch List` enabled, note `Counterweighted 12ft boom`) and confirm its `Custom` badge and `Patch List & Catalog` scope pill.
-2. **Immediate Propagation to Patch List & Stage Plot Auto-Elevation:** Open `Summer Park Festival` → **Patch List**, add a `Choir OH` channel, select `Overhead Choir Boom` from the dynamic stand dropdown, switch to **Stage Plot**, place `Choir OH` from the **Place from Patch List** tray, and confirm its elevation automatically defaults to `↑12ft`.
+2. **Immediate Propagation to Catalog Stand Specs (`/models/:id`):** Open `K&M 210/9 Tall Boom Stand` → **Specs & Ports** → **Edit Specs & Ports** and confirm `Overhead Choir Boom` appears immediately in the dynamic **Stand Type** selector.
 
 ![CUJ-15 Stand & Mount Types Taxonomy with Custom Overhead Choir Boom](images/cuj15-taxonomy-stands.png)
 
@@ -21,7 +21,7 @@ User-editable Stand & Mount Types taxonomy, transactional Model Merge, targeted 
 
 ## CUJ-16 — Transactional Model Merge (`/models/:id` → `Merge…`)
 
-1. **Impact Preview & Blank Spec Fill:** Open a duplicate serialized model (`Shure SM58 (Duplicate Import)`), click **Merge…**, select `Shure SM58` in the searchable `<sm-model-picker>`, and verify the live Impact Preview (units, bulk pools, kits, events, patch devices/rows, stage plot references, attachments, AI proposals) plus the **Fill blank target fields from source model** checklist.
+1. **Impact Preview & Blank Spec Fill:** Open a duplicate serialized model (`Shure SM58 (Duplicate Import)`), click **Merge…**, select `Shure SM58` in the searchable `<sm-model-picker>`, and verify the live Impact Preview (units, bulk pools, kits, events, attachments, AI proposals) plus the **Fill blank target fields from source model** checklist.
 2. **Atomic Execution & Redirect:** Click **Merge & Delete Source**; verify all units, references, and blank target metadata move atomically to `Shure SM58`, the source model is deleted, and the app navigates directly to the surviving target model.
 
 ![CUJ-16 Transactional Model Merge Modal with Live Impact Preview](images/cuj16-model-merge.png)
@@ -51,7 +51,7 @@ User-editable Stand & Mount Types taxonomy, transactional Model Merge, targeted 
 ## CUJ-19 — Shareable & Revocable Read-Only Links (`/events/:id` → `/share/:token` → `/settings`)
 
 1. **Create Single-Act Share Link:** From `Summer Park Festival`, click **Share Link**, label it `Summer Park — Headliner Advancing`, scope it to the single Headliner act (excluding other acts and redacting internal notes by default), and click **Create & Copy Link**.
-2. **Unauthenticated Public Read-Only View (`/share/:token`):** Open the generated link in a fresh unauthenticated browser context confirming the branded read-only header, zero sidebar/admin chrome, single-act Stage Plot SVG with **Export SVG** & layer toggles, AC Power Schedule, Patch List, and `Cache-Control: no-store`.
+2. **Unauthenticated Public Read-Only View (`/share/:token`):** Open the generated link in a fresh unauthenticated browser context confirming the branded read-only header, zero sidebar/admin chrome, single-act embedded Stage Plot SVG (`<img src="blob:...">`) with **Export SVG**, Print B&amp;W / Color toggle, AC Power Schedule, Patch List, and `Cache-Control: no-store`.
 3. **Usage Audit & Instant Revoke (`/settings`):** Open **Settings → Shareable Read-Only Links**, verify `Views: 1`, expand **Access Log** confirming the `Human` visit entry, click **Revoke**, and confirm status flips to `Revoked` (returning `410 Gone` immediately).
 
 ![CUJ-19a Create Shareable Read-Only Link Modal](images/cuj19-share-modal.png)

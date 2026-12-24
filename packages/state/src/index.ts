@@ -8,7 +8,6 @@ export { CatalogApi } from './api/catalog.js';
 export { EmbeddedDocsApi } from './api/embedded-docs.js';
 export { EnrichmentApi } from './api/enrichment.js';
 export { EventsApi } from './api/events.js';
-export { PatchApi } from './api/patch.js';
 export { SharesApi } from './api/shares.js';
 export { TaxonomyApi } from './api/taxonomy.js';
 export { ApiTransport } from './api/transport.js';
@@ -19,9 +18,7 @@ export {
   type AuthMeResponse,
   type ClientOptions,
   type EventDetailResponse,
-  type EventReadinessPatchSummary,
   type EventReadinessStagePlotSummary,
-  type EventStagePlotsResponse,
   type ModelDetailResponse,
   type OfflineEventBundle,
   type UnitDetailResponse,
@@ -30,18 +27,13 @@ export type {
   ApproveBulkStockProposalInput,
   ApproveModelCreationInput,
   ApproveUnitCreationInput,
-  CloneEventActInput,
   CreateCategoryInput,
   CreateConnectorTypeInput,
   CreateEmbeddedDocumentInput,
-  CreateEventActInput,
-  CreateInputPatchInput,
   CreateKitInput,
   CreateLocationInput,
   CreateManufacturerInput,
   CreateModelInput,
-  CreateOutputPatchInput,
-  CreatePatchDeviceInput,
   CreateSignalTypeInput,
   CreateStandTypeInput,
   CreateSupplierInput,
@@ -49,20 +41,15 @@ export type {
   CreateWirelessFamilyInput,
   KitItemInput,
   SaveEmbeddedDocumentInput,
-  SaveStagePlotInput,
   TransferBulkStockInput,
   UpdateCategoryInput,
   UpdateConnectorTypeInput,
   UpdateEmbeddedSummaryInput,
-  UpdateEventActInput,
   UpdateEventInput,
-  UpdateInputPatchInput,
   UpdateKitInput,
   UpdateLocationInput,
   UpdateManufacturerInput,
   UpdateModelInput,
-  UpdateOutputPatchInput,
-  UpdatePatchDeviceInput,
   UpdateSignalTypeInput,
   UpdateStandTypeInput,
   UpdateSupplierInput,
@@ -90,7 +77,6 @@ export { StoreAuthActions } from './store/auth.js';
 export { StoreCatalogActions } from './store/catalog.js';
 export { StoreEnrichmentActions } from './store/enrichment.js';
 export { StoreEventsActions } from './store/events.js';
-export { StorePatchActions } from './store/patch.js';
 export { StoreSharesActions } from './store/shares.js';
 export { StoreTaxonomyActions } from './store/taxonomy.js';
 export { StoreUnitsActions } from './store/units.js';

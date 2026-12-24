@@ -30,8 +30,14 @@ describe('SQLite schema, Drizzle ORM driver, migrations, Snipe-IT persistence & 
     const db = openDatabase(':memory:');
     try {
       const applied = runMigrations(db);
-      expect(applied).toHaveLength(21);
+      expect(applied).toHaveLength(22);
       expect(runMigrations(db)).toEqual([]); // idempotent
+
+      // Retired legacy patch/stage-plot tables are dropped
+      const retiredTables = db.all<{ name: string }>(
+        `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('event_acts', 'event_patch_devices', 'event_input_patches', 'event_output_patches', 'event_stage_plots')`,
+      );
+      expect(retiredTables).toEqual([]);
 
       // Built-in signal_types, connector_types & stand_types are seeded idempotently
       const sigRows = db.orm.select().from(signalTypes).all();
@@ -259,8 +265,8 @@ describe('SQLite schema, Drizzle ORM driver, migrations, Snipe-IT persistence & 
       );
 
       // runMigrations detects schema_migrations v4, stamps __drizzle_migrations baseline,
-      // applies subsequent forward migrations (0001..0020), preserves rows, and backfills mic default ports
-      expect(runMigrations(db)).toHaveLength(20);
+      // applies subsequent forward migrations (0001..0021), preserves rows, and backfills mic default ports
+      expect(runMigrations(db)).toHaveLength(21);
       const backfilledKinds = db.all<{ id: string; kind: string }>(
         `SELECT id, kind FROM attachments WHERE entity_id = 'legacy-mic-m1' ORDER BY id ASC`,
       );
@@ -301,7 +307,7 @@ describe('SQLite schema, Drizzle ORM driver, migrations, Snipe-IT persistence & 
       expect(db.orm.select().from(signalTypes).all().length).toBeGreaterThanOrEqual(20);
       expect(
         db.get<{ cnt: number }>('SELECT COUNT(*) AS cnt FROM "__drizzle_migrations"')?.cnt,
-      ).toBe(21);
+      ).toBe(22);
     } finally {
       db.close();
     }

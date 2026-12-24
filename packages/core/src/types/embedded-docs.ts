@@ -9,8 +9,10 @@
 
 import type { CableRunMatchStatus } from 'stagebus/interconnect';
 import type {
+  DerivedPatchSheetExport,
   EmbedAppKind,
   EmbeddedDerivedExports,
+  EmbeddedPlotSvgExport,
   EmbeddedPreflightHighlight,
   EventDemandSummary,
   HostAssetDescriptor,
@@ -176,4 +178,22 @@ export interface EventEmbedContextResponse {
   readonly catalogContext: HostCatalogContext;
   readonly eventAssets: readonly HostAssetDescriptor[];
   readonly companionDocuments: readonly CompanionDocumentDescriptor[];
+}
+
+/** Per-stage summary + derived patch sheet returned by `GET /api/events/:id/stage-plot`. */
+export interface EventStagePlotDocumentDto {
+  readonly id: string;
+  readonly label: string;
+  readonly sortOrder: number;
+  readonly revision: number;
+  readonly updatedAt: string;
+  readonly summary: EventDemandSummary;
+  readonly patchSheet: DerivedPatchSheetExport | null;
+  readonly plotSvgs?: readonly EmbeddedPlotSvgExport[];
+}
+
+/** Canonical response returned by `GET /api/events/:id/stage-plot`. */
+export interface EventStagePlotApiResponse {
+  readonly eventId: string;
+  readonly documents: readonly EventStagePlotDocumentDto[];
 }

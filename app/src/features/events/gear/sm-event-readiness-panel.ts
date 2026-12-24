@@ -7,17 +7,11 @@
  */
 
 import {
-  getRequirementLabel,
   type EmbeddedModelDemandStatus,
   type EventConflict,
   type EventReadinessReport,
 } from '@stagemanifest/core';
-import type {
-  AppStateSnapshot,
-  AppStateStore,
-  EventDetailResponse,
-  EventReadinessPatchSummary,
-} from '@stagemanifest/state';
+import type { AppStateSnapshot, AppStateStore, EventDetailResponse } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { formatDateTime } from '../../../lib/format/datetime.js';
@@ -59,7 +53,6 @@ export class SmEventReadinessPanel extends LitElement {
     state: { attribute: false },
     detail: { attribute: false },
     readiness: { attribute: false },
-    patchSummary: { attribute: false },
     conflicts: { attribute: false },
     isAdmin: { type: Boolean },
   };
@@ -68,7 +61,6 @@ export class SmEventReadinessPanel extends LitElement {
   public state!: AppStateSnapshot;
   public detail!: EventDetailResponse;
   public readiness: EventReadinessReport | null = null;
-  public patchSummary: EventReadinessPatchSummary | null = null;
   public conflicts: readonly EventConflict[] = [];
   public isAdmin = false;
 
@@ -124,57 +116,6 @@ export class SmEventReadinessPanel extends LitElement {
                 : ''
             }
           </div>
-          ${
-            !s.offlineMode &&
-            this.patchSummary &&
-            (this.patchSummary.supersededCableKinds.length > 0 ||
-              this.patchSummary.errorCount > 0 ||
-              this.patchSummary.warningCount > 0)
-              ? html`<div class="item-row patch-verified-row">
-                  <div class="sm-min-w-0 sm-flex-1">
-                    <strong>Length-Verified in Patch List</strong>
-                    <div class="patch-verified-note">
-                      ${
-                        this.patchSummary.supersededCableKinds.length > 0
-                          ? html`${this.patchSummary.supersededCableKinds
-                              .map((k) => getRequirementLabel(k))
-                              .join(', ')}
-                            (${this.patchSummary.totalCableRuns}
-                            run${this.patchSummary.totalCableRuns === 1 ? '' : 's'}) are verified by
-                            exact connector &amp; length in the Patch List (not double-counted
-                            here).`
-                          : html`${this.patchSummary.totalCableRuns} cable
-                            run${this.patchSummary.totalCableRuns === 1 ? '' : 's'} checked in the
-                            Patch List.`
-                      }
-                    </div>
-                  </div>
-                  <div class="readiness-badge-col-tight">
-                    <span
-                      class="badge ${this.patchSummary.errorCount > 0 ? 'badge-danger' : this.patchSummary.warningCount > 0 ? 'badge-warn' : 'badge-ok'}"
-                    >
-                      ${
-                        this.patchSummary.errorCount > 0
-                          ? `${this.patchSummary.errorCount} error${this.patchSummary.errorCount === 1 ? '' : 's'}`
-                          : this.patchSummary.warningCount > 0
-                            ? `${this.patchSummary.warningCount} warning${this.patchSummary.warningCount === 1 ? '' : 's'}`
-                            : 'Verified'
-                      }
-                    </span>
-                    <button
-                      type="button"
-                      class="btn btn-sm no-print"
-                      @click=${() =>
-                        this.dispatchEvent(
-                          new CustomEvent('sm-open-patch-tab', { bubbles: true, composed: true }),
-                        )}
-                    >
-                      Open Patch List →
-                    </button>
-                  </div>
-                </div>`
-              : ''
-          }
           ${
             !s.offlineMode && this.readiness
               ? renderEmbeddedPreflightRow(this.readiness, () =>

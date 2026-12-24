@@ -50,7 +50,6 @@ export class SmShareView extends LitElement {
     searchQuery: { state: true },
     selectedActId: { state: true },
     activeTab: { state: true },
-    plotMode: { state: true },
     embedColorMode: { state: true },
     modelSortKey: { state: true },
     modelSortDir: { state: true },
@@ -66,7 +65,6 @@ export class SmShareView extends LitElement {
   private searchQuery = '';
   private selectedActId = '';
   private activeTab: 'stage-plot' | 'power' | 'patch' | 'pack' = 'stage-plot';
-  private plotMode: 'combined' | 'stage_setup' | 'power_backbone' = 'combined';
   private embedColorMode: 'print_bw' | 'print_color' = 'print_bw';
   private readonly svgCache = new SvgBlobUrlCache(this);
   private modelSortKey: SharedModelSortKey = 'category';
@@ -118,33 +116,19 @@ export class SmShareView extends LitElement {
       this.payload = json;
       if (json.eventAdvancing) {
         const sc = json.meta.scope;
-        if (json.eventAdvancing.embeddedStages && json.eventAdvancing.embeddedStages.length > 0) {
-          const entries = collectEmbeddedShareActs(json.eventAdvancing.embeddedStages);
-          const first = entries[0];
-          this.selectedActId = first?.actId ?? '';
-          if ((sc.includeStagePlot ?? true) && (first?.plotSvgs.length ?? 0) > 0) {
-            this.activeTab = 'stage-plot';
-          } else if ((sc.includePowerSchedule ?? true) && first?.act) {
-            this.activeTab = 'power';
-          } else if ((sc.includePatchList ?? true) && first?.act) {
-            this.activeTab = 'patch';
-          } else if (sc.includePackList && json.eventAdvancing.packList) {
-            this.activeTab = 'pack';
-          } else {
-            this.activeTab = 'stage-plot';
-          }
+        const entries = collectEmbeddedShareActs(json.eventAdvancing.embeddedStages ?? []);
+        const first = entries[0];
+        this.selectedActId = first?.actId ?? '';
+        if ((sc.includeStagePlot ?? true) && (first?.plotSvgs.length ?? 0) > 0) {
+          this.activeTab = 'stage-plot';
+        } else if ((sc.includePowerSchedule ?? true) && first?.act) {
+          this.activeTab = 'power';
+        } else if ((sc.includePatchList ?? true) && first?.act) {
+          this.activeTab = 'patch';
+        } else if (sc.includePackList && json.eventAdvancing.packList) {
+          this.activeTab = 'pack';
         } else {
-          const firstAct = json.eventAdvancing.acts[0];
-          this.selectedActId = firstAct?.act.id ?? '';
-          if ((sc.includeStagePlot ?? true) && firstAct?.stagePlot) this.activeTab = 'stage-plot';
-          else if ((sc.includePowerSchedule ?? true) && firstAct?.powerSchedule) {
-            this.activeTab = 'power';
-          } else if ((sc.includePatchList ?? true) && firstAct?.patch) this.activeTab = 'patch';
-          else if (sc.includePackList && json.eventAdvancing.packList) this.activeTab = 'pack';
-          else if (sc.includeStagePlot ?? true) this.activeTab = 'stage-plot';
-          else if (sc.includePowerSchedule ?? true) this.activeTab = 'power';
-          else if (sc.includePatchList ?? true) this.activeTab = 'patch';
-          else this.activeTab = 'pack';
+          this.activeTab = 'stage-plot';
         }
       }
     } catch {
@@ -236,12 +220,10 @@ export class SmShareView extends LitElement {
                   scope: p.meta.scope,
                   selectedActId: this.selectedActId,
                   activeTab: this.activeTab,
-                  plotMode: this.plotMode,
                   embedColorMode: this.embedColorMode,
                   svgCache: this.svgCache,
                   onSelectAct: (id) => (this.selectedActId = id),
                   onSelectTab: (tab) => (this.activeTab = tab),
-                  onPlotMode: (mode) => (this.plotMode = mode),
                   onEmbedColorMode: (mode) => (this.embedColorMode = mode),
                 })
               : ''

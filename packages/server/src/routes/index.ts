@@ -23,12 +23,8 @@ import { registerEventAnalysisRoutes } from './event-analysis-routes.js';
 import { registerEventAssignmentRoutes } from './event-assignment-routes.js';
 import { registerEventEmbeddedDocsRoutes } from './event-embedded-docs-routes.js';
 import { registerEventItemsRoutes } from './event-items-routes.js';
-import { registerEventPatchOutputRoutes } from './event-patch-output-routes.js';
-import { registerEventPatchRoutes } from './event-patch-routes.js';
-import { registerEventPatchRowRoutes } from './event-patch-rows-routes.js';
 import { registerEventRoutes } from './event-routes.js';
 import { registerEventOverrideRoutes } from './event-snapshot-routes.js';
-import { registerEventStagePlotRoutes } from './event-stage-plot-routes.js';
 import { registerInterconnectRoutes } from './interconnect-routes.js';
 import { registerIssueAndAttachmentRoutes } from './issue-attachment-routes.js';
 import { registerKitProposalRoutes } from './kit-proposals-routes.js';
@@ -62,17 +58,13 @@ const API_ROUTE_REGISTRARS: readonly RouteRegistrar[] = [
   registerIssueAndAttachmentRoutes,
   registerActivityRoutes,
   registerLegacyRedirectRoutes,
-  // Events, Items, Assignments, Overrides, Analysis, Patch & Stage Plots
+  // Events, Items, Assignments, Overrides, Analysis & Embedded Stage Docs
   registerEventRoutes,
   registerEventItemsRoutes,
   registerEventAssignmentRoutes,
   registerEventOverrideRoutes,
   registerEventAnalysisRoutes,
   registerEventEmbeddedDocsRoutes,
-  registerEventPatchRoutes,
-  registerEventPatchRowRoutes,
-  registerEventPatchOutputRoutes,
-  registerEventStagePlotRoutes,
   // Enrichment, Dashboards (RF & Valuation) & Creation Proposals
   registerEnrichmentProposalRoutes,
   registerEnrichmentAttachmentRoutes,

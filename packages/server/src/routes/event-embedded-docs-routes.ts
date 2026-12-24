@@ -387,4 +387,41 @@ export function registerEventEmbeddedDocsRoutes(app: AppHono): void {
 
     return c.json(buildEventEmbedContext(db, config, event, appKindParam), 200);
   });
+
+  app.get('/api/events/:id/stage-plot', canRead, (c) => {
+    const db = c.get('db');
+    const eventId = c.req.param('id');
+    const event = db.orm.select({ id: events.id }).from(events).where(eq(events.id, eventId)).get();
+    if (!event) throw new HttpError(404, 'not_found', 'Event not found.');
+
+    const includeSvgs = c.req.query('includeSvgs') === '1';
+    const rows = db.orm
+      .select()
+      .from(eventEmbeddedDocuments)
+      .where(
+        and(
+          eq(eventEmbeddedDocuments.eventId, eventId),
+          eq(eventEmbeddedDocuments.appKind, 'stageplot'),
+        ),
+      )
+      .orderBy(asc(eventEmbeddedDocuments.sortOrder), asc(eventEmbeddedDocuments.updatedAt))
+      .all();
+
+    return c.json(
+      {
+        eventId,
+        documents: rows.map((row) => ({
+          id: row.id,
+          label: row.label,
+          sortOrder: row.sortOrder,
+          revision: row.revision,
+          updatedAt: row.updatedAt,
+          summary: row.summary,
+          patchSheet: row.derivedExports?.patchSheet ?? null,
+          ...(includeSvgs ? { plotSvgs: row.derivedExports?.plotSvgs ?? [] } : {}),
+        })),
+      },
+      200,
+    );
+  });
 }

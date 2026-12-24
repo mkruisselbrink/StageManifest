@@ -21,7 +21,7 @@ describe('@stagemanifest/mcp', () => {
       'propose_model_attachment',
       'list_events',
       'get_event_readiness',
-      'get_event_patch_sheet',
+      'get_event_stage_plot',
       'get_rf_overview',
       'list_units',
       'get_unit',
@@ -89,15 +89,43 @@ describe('@stagemanifest/mcp', () => {
             status: 200,
           });
         }
-        if (urlStr.endsWith('/api/events/ev-1/patch-sheet')) {
+        if (urlStr.endsWith('/api/events/ev-1/stage-plot')) {
           return new Response(
             JSON.stringify({
-              acts: [{ id: 'act-1', name: 'Main Set' }],
-              devices: [],
-              inputPatches: [],
-              outputPatches: [],
-              rollup: { totalActiveInputsPeak: 0 },
-              validation: [],
+              eventId: 'ev-1',
+              documents: [
+                {
+                  id: 'doc-1',
+                  label: 'Main Stage',
+                  sortOrder: 0,
+                  revision: 2,
+                  updatedAt: '2026-08-01T00:00:00.000Z',
+                  summary: {
+                    schemaVersion: 1,
+                    appKind: 'stageplot',
+                    generatorVersion: 1,
+                    title: 'Main Stage',
+                    linkedModelDemands: [],
+                    cableRunDemands: [],
+                    capabilityDemands: [],
+                    preflight: { errorCount: 0, warningCount: 0, highlights: [] },
+                    unlinkedAdvisories: [],
+                  },
+                  patchSheet: {
+                    acts: [
+                      {
+                        actId: 'act-1',
+                        actName: 'Main Set',
+                        actKind: 'act',
+                        inputs: [],
+                        outputs: [],
+                        nodes: [],
+                        powerCircuits: [],
+                      },
+                    ],
+                  },
+                },
+              ],
             }),
             { status: 200 },
           );
@@ -139,12 +167,13 @@ describe('@stagemanifest/mcp', () => {
 
     expect(await runSmCli(['rf'], client)).toBe(0);
     expect(await runSmCli(['models', 'list', '--missing-manual'], client)).toBe(0);
-    expect(await runSmCli(['events', 'patch-sheet', 'ev-1'], client)).toBe(0);
-    const sheet = await client.getEventPatchSheet('ev-1');
-    expect(sheet.acts).toHaveLength(1);
+    expect(await runSmCli(['events', 'stage-plot', 'ev-1'], client)).toBe(0);
+    const stagePlot = await client.getEventStagePlot('ev-1');
+    expect(stagePlot.documents).toHaveLength(1);
+    expect(stagePlot.documents[0]?.patchSheet?.acts).toHaveLength(1);
     expect(calls.every((c) => c.auth === 'Bearer smt_abc123')).toBe(true);
     expect(calls.some((c) => c.url.endsWith('/api/models?missingManual=true'))).toBe(true);
-    expect(calls.some((c) => c.url.endsWith('/api/events/ev-1/patch-sheet'))).toBe(true);
+    expect(calls.some((c) => c.url.endsWith('/api/events/ev-1/stage-plot'))).toBe(true);
   });
 
   it('validates remote HTTPS PDF downloads, rejects HTML/HTTP spoofs, and uploads raw binary attachments', async () => {

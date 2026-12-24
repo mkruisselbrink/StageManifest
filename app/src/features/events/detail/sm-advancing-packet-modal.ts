@@ -3,34 +3,36 @@
 
 /** Modal dialog for choosing Advancing Packet print sections (`<sm-advancing-packet-modal>`). */
 
-import type { EventAct } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
-import { stagePlotStyles } from './sm-stage-plot.css.js';
+import { advancingPacketModalStyles } from './sm-advancing-packet-modal.css.js';
 import '@stagemanifest/ui/define/sm-modal';
+
+/** Lightweight act summary option displayed in the Advancing Packet modal. */
+export interface AdvancingActOption {
+  readonly id: string;
+  readonly name: string;
+  readonly actKind?: string;
+}
 
 /** Section-selection modal for the printable Advancing Packet. */
 export class SmAdvancingPacketModal extends LitElement {
-  public static override styles = [baseControlStyles, stagePlotStyles];
+  public static override styles = [baseControlStyles, advancingPacketModalStyles];
 
   public static override properties = {
     open: { type: Boolean },
     includePlot: { type: Boolean },
-    includeBackbonePlot: { type: Boolean },
     includePower: { type: Boolean },
     includePatch: { type: Boolean },
-    hasEmbeddedPlots: { type: Boolean },
     acts: { attribute: false },
     selectedActId: { type: String },
   };
 
   public open = false;
   public includePlot = true;
-  public includeBackbonePlot = true;
   public includePower = true;
   public includePatch = true;
-  public hasEmbeddedPlots = false;
-  public acts: readonly EventAct[] = [];
+  public acts: readonly AdvancingActOption[] = [];
   public selectedActId = '';
 
   protected override render() {
@@ -80,23 +82,8 @@ export class SmAdvancingPacketModal extends LitElement {
               .checked=${this.includePlot}
               @change=${(e: Event) => (this.includePlot = (e.target as HTMLInputElement).checked)}
             />
-            ${this.hasEmbeddedPlots ? 'Stage Plot (vector SVG)' : 'Stage & Mic Setup Plot (vector SVG)'}
+            Stage Plot (vector SVG)
           </label>
-          ${
-            !this.hasEmbeddedPlots
-              ? html`
-                  <label class="sp-adv-check">
-                    <input
-                      type="checkbox"
-                      .checked=${this.includeBackbonePlot}
-                      @change=${(e: Event) =>
-                        (this.includeBackbonePlot = (e.target as HTMLInputElement).checked)}
-                    />
-                    Signal Backbone Plot (vector SVG)
-                  </label>
-                `
-              : ''
-          }
           <label class="sp-adv-check">
             <input
               type="checkbox"
@@ -127,18 +114,12 @@ export class SmAdvancingPacketModal extends LitElement {
           slot="footer"
           type="button"
           class="btn btn-primary btn-sm"
-          ?disabled=${
-            !this.includePlot &&
-            (!this.includeBackbonePlot || this.hasEmbeddedPlots) &&
-            !this.includePower &&
-            !this.includePatch
-          }
+          ?disabled=${!this.includePlot && !this.includePower && !this.includePatch}
           @click=${() =>
             this.dispatchEvent(
               new CustomEvent('sm-print-advancing', {
                 detail: {
                   includePlot: this.includePlot,
-                  includeBackbonePlot: this.hasEmbeddedPlots ? false : this.includeBackbonePlot,
                   includePower: this.includePower,
                   includePatch: this.includePatch,
                   actId: resolvedActId,

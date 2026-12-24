@@ -36,9 +36,7 @@ import type { AppHono } from '../http/app-env.js';
 import { UpsertWaiverSchema, WssImportSchema } from '../http/schemas-events.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import { assertEventPlanMutable } from '../services/event-assignment-guards.js';
-import { loadEventPatchRows } from '../services/event-patch-loader.js';
 import { computeEventReadinessForServer } from '../services/event-readiness-service.js';
-import { loadEventStagePlotsWithVerification } from '../services/event-stage-plot-loader.js';
 
 /** Registers readiness, waivers, conflicts, WSS project import/export, and offline bundle routes. */
 export function registerEventAnalysisRoutes(app: AppHono): void {
@@ -53,8 +51,8 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
       .where(eq(events.id, c.req.param('id')))
       .get();
     if (!event) throw new HttpError(404, 'not_found', 'Event not found.');
-    const { readiness, patchSummary, stagePlotSummary } = computeEventReadinessForServer(db, event);
-    return c.json({ readiness, patchSummary, stagePlotSummary }, 200);
+    const { readiness, stagePlotSummary } = computeEventReadinessForServer(db, event);
+    return c.json({ readiness, stagePlotSummary }, 200);
   });
 
   app.put('/api/events/:id/waivers/:kind', canPlanWrite, async (c) => {
@@ -281,22 +279,8 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
       .where(eq(eventRequirementOverrides.eventId, event.id))
       .all();
 
-    const patchRows = loadEventPatchRows(db, event.id);
     const modelIds = new Set<string>(items.map((i) => i.modelId));
     const unitIds = new Set<string>(assignments.map((a) => a.unitId));
-    for (const d of patchRows.devices) {
-      modelIds.add(d.modelId);
-      if (d.assignedUnitId) unitIds.add(d.assignedUnitId);
-    }
-    for (const inp of patchRows.inputPatches) {
-      if (inp.gearModelId) modelIds.add(inp.gearModelId);
-      if (inp.cableModelId) modelIds.add(inp.cableModelId);
-    }
-    for (const out of patchRows.outputPatches) {
-      if (out.destinationModelId) modelIds.add(out.destinationModelId);
-      if (out.cableModelId) modelIds.add(out.cableModelId);
-    }
-    const stagePlotData = loadEventStagePlotsWithVerification(db, event.id);
     const embeddedDocs: EmbeddedDocumentRecord[] = db.orm
       .select()
       .from(eventEmbeddedDocuments)
@@ -318,6 +302,11 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
         updatedAt: row.updatedAt,
         updatedByUserId: row.updatedByUserId,
       }));
+    for (const doc of embeddedDocs) {
+      for (const demand of doc.summary.linkedModelDemands) {
+        modelIds.add(demand.modelId);
+      }
+    }
     const bundleAttachments = db.orm
       .select()
       .from(attachments)
@@ -359,11 +348,6 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
         bulkStock: graph.bulkStock,
         issues: graph.openIssues,
         attachments: bundleAttachments,
-        acts: patchRows.acts,
-        patchDevices: patchRows.devices,
-        inputPatches: patchRows.inputPatches,
-        outputPatches: patchRows.outputPatches,
-        stagePlots: stagePlotData.plots,
         embeddedDocuments: embeddedDocs,
       },
       200,

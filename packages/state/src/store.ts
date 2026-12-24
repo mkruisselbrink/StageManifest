@@ -40,7 +40,6 @@ import { StoreCatalogActions } from './store/catalog.js';
 import type { StoreDomainContext } from './store/context.js';
 import { StoreEnrichmentActions } from './store/enrichment.js';
 import { StoreEventsActions } from './store/events.js';
-import { StorePatchActions } from './store/patch.js';
 import { StoreSharesActions } from './store/shares.js';
 import { createInitialAppState, toOfflineCatalogSnapshot } from './store/snapshot.js';
 import { StoreTaxonomyActions } from './store/taxonomy.js';
@@ -133,7 +132,6 @@ export class AppStateStore {
   public readonly catalog: StoreCatalogActions;
   public readonly units: StoreUnitsActions;
   public readonly events: StoreEventsActions;
-  public readonly patch: StorePatchActions;
   public readonly enrichment: StoreEnrichmentActions;
   public readonly shares: StoreSharesActions;
   private readonly listeners = new Set<StoreListener>();
@@ -162,7 +160,6 @@ export class AppStateStore {
     this.catalog = new StoreCatalogActions(ctx);
     this.units = new StoreUnitsActions(ctx);
     this.events = new StoreEventsActions(ctx);
-    this.patch = new StorePatchActions(ctx);
     this.enrichment = new StoreEnrichmentActions(ctx);
     this.shares = new StoreSharesActions(ctx);
     this.state = createInitialAppState();

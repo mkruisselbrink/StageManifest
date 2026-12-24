@@ -31,24 +31,11 @@ import {
   eventItems,
   eventRequirementOverrides,
   eventUnitAssignments,
-  signalTypes,
   wirelessFamilies,
 } from '../db/schema.js';
 import { loadCatalogGraph } from '../http/mappers.js';
-import { computeEventPatchSheetFromData, loadEventPatchRows } from './event-patch-loader.js';
-import { loadEventStagePlotsWithVerification } from './event-stage-plot-loader.js';
 
-/** Summary of Patch List readiness handoff returned alongside `GET /api/events/:id/readiness`. */
-export interface ServerPatchSummary {
-  readonly actCount: number;
-  readonly deviceCount: number;
-  readonly totalCableRuns: number;
-  readonly errorCount: number;
-  readonly warningCount: number;
-  readonly supersededCableKinds: readonly string[];
-}
-
-/** Summary of legacy Stage Plot verification returned alongside `GET /api/events/:id/readiness`. */
+/** Summary of embedded Stage Plot verification returned alongside `GET /api/events/:id/readiness`. */
 export interface ServerStagePlotSummary {
   readonly plotCount: number;
   readonly circuitCount: number;
@@ -60,7 +47,6 @@ export interface ServerStagePlotSummary {
 /** Full readiness payload computed by `computeEventReadinessForServer`. */
 export interface ComputedEventReadinessResult {
   readonly readiness: EventReadinessReport;
-  readonly patchSummary: ServerPatchSummary | null;
   readonly stagePlotSummary: ServerStagePlotSummary | null;
   readonly shortfallCount: number;
 }
@@ -79,7 +65,7 @@ export function countReadinessShortfalls(report: EventReadinessReport): number {
   return total;
 }
 
-/** Computes `solveEventReadiness` with embedded document summaries plus legacy Patch/StagePlot handoffs. */
+/** Computes `solveEventReadiness` with embedded document demand summaries. */
 export function computeEventReadinessForServer(
   db: DatabaseAdapter,
   event: StageEvent,
@@ -102,41 +88,6 @@ export function computeEventReadinessForServer(
     .where(eq(eventRequirementOverrides.eventId, event.id))
     .all();
   const allConnectorTypes = db.orm.select().from(connectorTypes).all();
-
-  const patchRows = loadEventPatchRows(db, event.id);
-  const hasPatchData =
-    patchRows.acts.length > 0 ||
-    patchRows.devices.length > 0 ||
-    patchRows.inputPatches.length > 0 ||
-    patchRows.outputPatches.length > 0;
-  const patchSheet = hasPatchData
-    ? computeEventPatchSheetFromData({
-        event,
-        acts: patchRows.acts,
-        devices: patchRows.devices,
-        inputPatches: patchRows.inputPatches,
-        outputPatches: patchRows.outputPatches,
-        eventItems: items,
-        assignments,
-        containerOverrides,
-        categories: graph.categories,
-        models: graph.models,
-        units: graph.units,
-        bulkStock: graph.bulkStock,
-        connectorTypes: allConnectorTypes,
-        signalTypes: db.orm.select().from(signalTypes).all(),
-      })
-    : null;
-
-  const stagePlotData = loadEventStagePlotsWithVerification(db, event.id);
-  const supersededKinds = new Set<string>([
-    ...(patchSheet?.rollup.supersededCableRequirementKinds ?? []),
-    ...stagePlotData.verification.supersededRequirementKinds,
-  ]);
-  const supersededShortfalls = new Set<string>([
-    ...(patchSheet?.rollup.supersededCableShortfallKinds ?? []),
-    ...stagePlotData.verification.supersededShortfalls,
-  ]);
 
   const embeddedDocs = db.orm
     .select()
@@ -161,40 +112,41 @@ export function computeEventReadinessForServer(
     models: graph.models,
     units: graph.units,
     bulkStock: graph.bulkStock,
-    supersededRequirementKinds: supersededKinds.size > 0 ? supersededKinds : undefined,
-    supersededShortfalls: supersededShortfalls.size > 0 ? supersededShortfalls : undefined,
     wirelessFamilies: allFamilies,
     embeddedSummaries: embeddedSummaries.length > 0 ? embeddedSummaries : undefined,
     connectorTypes: allConnectorTypes,
   });
 
-  const patchSummary: ServerPatchSummary | null = patchSheet
-    ? {
-        actCount: patchSheet.acts.length,
-        deviceCount: patchSheet.devices.length,
-        totalCableRuns: patchSheet.rollup.cableRuns.length,
-        errorCount: patchSheet.validation.filter((v) => v.severity === 'error').length,
-        warningCount: patchSheet.validation.filter((v) => v.severity === 'warning').length,
-        supersededCableKinds: patchSheet.rollup.supersededCableRequirementKinds,
-      }
-    : null;
-
+  const stagePlotDocs = embeddedDocs.filter((doc) => doc.appKind === 'stageplot');
   const stagePlotSummary: ServerStagePlotSummary | null =
-    stagePlotData.plots.length > 0
+    stagePlotDocs.length > 0
       ? {
-          plotCount: stagePlotData.plots.length,
-          circuitCount: stagePlotData.verification.circuits.length,
-          runCount: stagePlotData.verification.runs.length,
-          errorCount: stagePlotData.verification.issues.filter((i) => i.severity === 'error')
-            .length,
-          warningCount: stagePlotData.verification.issues.filter((i) => i.severity === 'warning')
-            .length,
+          plotCount: stagePlotDocs.length,
+          circuitCount: stagePlotDocs.reduce(
+            (sum, doc) =>
+              sum +
+              (doc.derivedExports?.patchSheet?.acts.reduce(
+                (aSum, act) => aSum + act.powerCircuits.length,
+                0,
+              ) ?? 0),
+            0,
+          ),
+          runCount: stagePlotDocs.reduce(
+            (sum, doc) =>
+              sum +
+              doc.summary.cableRunDemands.reduce((rSum, run) => rSum + (run.quantity ?? 1), 0),
+            0,
+          ),
+          errorCount: stagePlotDocs.reduce((sum, doc) => sum + doc.summary.preflight.errorCount, 0),
+          warningCount: stagePlotDocs.reduce(
+            (sum, doc) => sum + doc.summary.preflight.warningCount,
+            0,
+          ),
         }
       : null;
 
   return {
     readiness,
-    patchSummary,
     stagePlotSummary,
     shortfallCount: countReadinessShortfalls(readiness),
   };

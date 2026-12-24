@@ -4,8 +4,8 @@
 /**
  * Event detail workspace (`<sm-event-detail-view>`) combining event header with
  * date window & edit modal, Plan tab (Gear List, Kits, Readiness, Conflicts,
- * Container Overrides, WSS import/export), Pack/Return tab, and dedicated
- * printable Pack Sheet.
+ * Container Overrides, WSS import/export), Stage Plot & Patch tab, Pack/Return tab,
+ * and printable Advancing / Pack sheets.
  */
 
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
@@ -44,7 +44,7 @@ import {
 } from './event-tab-panel.js';
 import { eventDetailStyles } from './sm-event-detail-view.css.js';
 
-/** Event Plan & Pack/Return detail workspace (`<sm-event-detail-view>`). */
+/** Event Plan, Stage Plot & Patch, and Pack/Return detail workspace (`<sm-event-detail-view>`). */
 export class SmEventDetailView extends LitElement {
   public static override styles = [baseControlStyles, eventDetailStyles];
 
@@ -55,8 +55,7 @@ export class SmEventDetailView extends LitElement {
     initialTab: { type: String },
     tab: { state: true },
     pendingTabSwitch: { state: true },
-    patchSelectedActId: { state: true },
-    patchSelectedView: { state: true },
+    selectedAdvActId: { state: true },
     printTarget: { state: true },
     showAdvancingModal: { state: true },
     showShareModal: { state: true },
@@ -69,18 +68,17 @@ export class SmEventDetailView extends LitElement {
   public store!: AppStateStore;
   public state!: AppStateSnapshot;
   public eventId = '';
-  public initialTab: '' | 'plan' | 'patch' | 'stage-plot' | 'pack' = '';
+  public initialTab: '' | 'plan' | 'stage-plot' | 'pack' = '';
 
-  private tab: 'plan' | 'patch' | 'stage-plot' | 'pack' = 'plan';
+  private tab: 'plan' | 'stage-plot' | 'pack' = 'plan';
   private stagePlotMounted = false;
-  private pendingTabSwitch: 'plan' | 'patch' | 'stage-plot' | 'pack' | '__back__' | null = null;
+  private pendingTabSwitch: 'plan' | 'stage-plot' | 'pack' | '__back__' | null = null;
   private tabInitialized = false;
-  private patchSelectedActId = '';
-  private patchSelectedView = '';
-  private printTarget: 'pack' | 'patch' | 'stage-plot' | 'advancing' = 'pack';
+  private selectedAdvActId = '';
+  private printTarget: 'pack' | 'stage-plot' | 'advancing' = 'pack';
   private showAdvancingModal = false;
   private showShareModal = false;
-  private advOpts = { plot: true, backbone: true, power: true, patch: true };
+  private advOpts = { plot: true, power: true, patch: true };
   private showEditEvent = false;
   private confirmRemoveItemId: string | null = null;
   private isCompactMobile =
@@ -93,21 +91,17 @@ export class SmEventDetailView extends LitElement {
 
   private readonly lazy = new LazyElementController<EventLazyKey>(this, {
     loaders: {
-      'tab:patch': () => EVENT_LAZY_LOADERS['tab:patch'](),
       'tab:stage-plot': () => EVENT_LAZY_LOADERS['tab:stage-plot'](),
       'tab:pack': () => EVENT_LAZY_LOADERS['tab:pack'](),
       'modal:advancing': () => EVENT_LAZY_LOADERS['modal:advancing'](),
       'print:pack': () => EVENT_LAZY_LOADERS['print:pack'](),
-      'print:patch': () => EVENT_LAZY_LOADERS['print:patch'](),
       'print:advancing': () => EVENT_LAZY_LOADERS['print:advancing'](),
     },
     tags: {
-      'tab:patch': 'sm-event-patch-tab',
       'tab:stage-plot': 'sm-event-stage-plot-host',
       'tab:pack': 'sm-event-pack-tab',
       'modal:advancing': 'sm-advancing-packet-modal',
       'print:pack': 'sm-event-pack-sheet',
-      'print:patch': 'sm-event-patch-sheet',
       'print:advancing': 'sm-event-advancing-packet',
     },
     onError: (key) => {
@@ -121,9 +115,6 @@ export class SmEventDetailView extends LitElement {
     () => ({ store: this.store, state: this.state, eventId: this.eventId }),
     {
       onEventLoaded: (status) => this.applyDefaultTabIfNeeded(status),
-      onPatchSheetLoaded: (sh) => {
-        if (!this.patchSelectedActId && sh.acts[0]) this.patchSelectedActId = sh.acts[0].id;
-      },
       onCatalogContextInvalidated: () => {
         if (!this.data.isEffectiveOffline) {
           void this.getStagePlotTab()?.refreshCatalogContext?.();
@@ -162,8 +153,7 @@ export class SmEventDetailView extends LitElement {
     this.wasOffline = nowOffline;
     if (changed.has('eventId') && this.eventId) {
       this.data.reset();
-      this.patchSelectedActId = '';
-      this.patchSelectedView = '';
+      this.selectedAdvActId = '';
       this.showEditEvent = false;
       this.confirmRemoveItemId = null;
       this.pendingTabSwitch = null;
@@ -216,15 +206,12 @@ export class SmEventDetailView extends LitElement {
     this.ensureTabLoaded(this.tab);
   }
 
-  private commitTabSwitch(nextTab: 'plan' | 'patch' | 'stage-plot' | 'pack'): void {
+  private commitTabSwitch(nextTab: 'plan' | 'stage-plot' | 'pack'): void {
     this.tab = nextTab;
     this.printTarget = getEventPrintTargetForTab(nextTab);
     this.ensureTabLoaded(nextTab);
     if (typeof window !== 'undefined' && window.location.pathname.startsWith('/events/')) {
       replaceRoute(`/events/${encodeURIComponent(this.eventId)}?tab=${nextTab}`);
-    }
-    if (nextTab === 'stage-plot' && !this.data.patchSheet) {
-      void this.data.reload('patch');
     }
   }
 
@@ -238,16 +225,8 @@ export class SmEventDetailView extends LitElement {
       | null;
   }
 
-  private getAdvancingActs() {
-    return deriveAdvancingActs(
-      this.eventId,
-      this.data.embeddedDocs,
-      this.data.stagePlotsData?.acts ?? this.data.patchSheet?.acts ?? [],
-    );
-  }
-
   private flushOrPromptLeave(
-    target: 'plan' | 'patch' | 'stage-plot' | 'pack' | '__back__',
+    target: 'plan' | 'stage-plot' | 'pack' | '__back__',
     onProceed: () => void,
   ): void {
     const sp = this.tab === 'stage-plot' ? this.getStagePlotTab() : null;
@@ -261,7 +240,7 @@ export class SmEventDetailView extends LitElement {
     })();
   }
 
-  private requestTabSwitch(nextTab: 'plan' | 'patch' | 'stage-plot' | 'pack'): void {
+  private requestTabSwitch(nextTab: 'plan' | 'stage-plot' | 'pack'): void {
     if (nextTab === this.tab) return;
     this.flushOrPromptLeave(nextTab, () => this.commitTabSwitch(nextTab));
   }
@@ -298,7 +277,6 @@ export class SmEventDetailView extends LitElement {
 
   private async handlePrintAdvancing(d: {
     includePlot: boolean;
-    includeBackbonePlot: boolean;
     includePower: boolean;
     includePatch: boolean;
     actId?: string;
@@ -306,16 +284,12 @@ export class SmEventDetailView extends LitElement {
     this.showAdvancingModal = false;
     this.advOpts = {
       plot: d.includePlot,
-      backbone: d.includeBackbonePlot,
       power: d.includePower,
       patch: d.includePatch,
     };
     const sp = this.getStagePlotTab();
     if (sp?.hasUnsavedChanges?.() && sp.saveNow && !(await sp.saveNow())) return;
-    if (d.actId) this.patchSelectedActId = d.actId;
-    if (d.includePatch) {
-      await this.data.reload('patch');
-    }
+    if (d.actId) this.selectedAdvActId = d.actId;
     this.printTarget = 'advancing';
     await printEventTarget(this, 'advancing');
   }
@@ -336,10 +310,7 @@ export class SmEventDetailView extends LitElement {
     const isClosed = event.status === 'returned' || event.status === 'cancelled';
     const canEditPlan = isAdmin && (event.status === 'planned' || event.status === 'packing');
     const isPinned = s.pinnedEventIds.includes(event.id);
-    const printDisabled = this.tab === 'patch' && this.data.patchSheet === null;
-
-    const hasEmbeddedPlots = this.data.embeddedDocs.length > 0;
-    const advancingActs = this.getAdvancingActs();
+    const advancingActs = deriveAdvancingActs(this.data.embeddedDocs);
 
     return html`
       <div class="screen-only">
@@ -354,7 +325,7 @@ export class SmEventDetailView extends LitElement {
             offlineMode: effectiveOffline,
             isPinned,
             isCompactMobile: this.isCompactMobile,
-            printDisabled,
+            printDisabled: false,
           }}
           @sm-back=${() => this.flushOrPromptLeave('__back__', () => this.emitBack())}
           @sm-edit=${() => (this.showEditEvent = true)}
@@ -371,7 +342,7 @@ export class SmEventDetailView extends LitElement {
           }}
           @sm-open-advancing=${() => void this.openAdvancing()}
           @sm-open-share=${() => (this.showShareModal = true)}
-          @sm-tab-change=${(e: CustomEvent<{ tab: 'plan' | 'patch' | 'stage-plot' | 'pack' }>) =>
+          @sm-tab-change=${(e: CustomEvent<{ tab: 'plan' | 'stage-plot' | 'pack' }>) =>
             this.requestTabSwitch(e.detail.tab)}
         ></sm-event-detail-header>
 
@@ -393,19 +364,11 @@ export class SmEventDetailView extends LitElement {
               canEditPlan,
               canEditPlot: isAdmin && !isClosed,
               readiness: this.data.readiness,
-              patchSummary: this.data.patchSummary,
               conflicts: this.data.conflicts,
               offlineBundle: this.data.offlineBundle,
-              patchSheet: this.data.patchSheet,
               onRefresh: (packOnly) => void this.data.reload(packOnly ? 'pack' : 'all'),
               onRemoveItem: (id) => (this.confirmRemoveItemId = id),
-              onOpenPatchTab: () => this.requestTabSwitch('patch'),
               onOpenStagePlotTab: () => this.requestTabSwitch('stage-plot'),
-              onPatchSheetLoaded: (sheet, actId) => {
-                this.data.patchSheet = sheet;
-                this.patchSelectedView = actId || '';
-                if (actId && actId !== '__matrix__') this.patchSelectedActId = actId;
-              },
               onStagePlotSaved: () => {
                 void this.data.reload('readiness');
               },
@@ -426,12 +389,8 @@ export class SmEventDetailView extends LitElement {
         state: s,
         detail: this.data.detail,
         event,
-        models: this.data.offlineBundle?.models ?? s.allModels,
-        patchSheet: this.data.patchSheet,
-        stagePlotsData: this.data.stagePlotsData,
         embeddedDocs: this.data.embeddedDocs,
-        selectedActId: this.patchSelectedActId,
-        patchPrintView: this.patchSelectedView,
+        selectedActId: this.selectedAdvActId,
         advOpts: this.advOpts,
       })}
       ${renderEventDetailDialogs({
@@ -440,8 +399,7 @@ export class SmEventDetailView extends LitElement {
         showAdvancingModal: this.showAdvancingModal,
         advOpts: this.advOpts,
         acts: advancingActs,
-        hasEmbeddedPlots,
-        selectedActId: this.patchSelectedActId,
+        selectedActId: this.selectedAdvActId,
         showEditEvent: this.showEditEvent,
         pendingTabSwitchOpen: this.pendingTabSwitch !== null,
         pendingLeave: this.pendingTabSwitch === '__back__',

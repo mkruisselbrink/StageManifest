@@ -42,7 +42,7 @@ export type AppRoute =
   | {
       readonly name: 'event-detail';
       readonly eventId: string;
-      readonly tab?: 'plan' | 'patch' | 'stage-plot' | 'pack';
+      readonly tab?: 'plan' | 'stage-plot' | 'pack';
     }
   | { readonly name: 'rf' }
   | { readonly name: 'issues' }
@@ -133,9 +133,11 @@ export function parseAppRoute(pathname: string, search = ''): AppRoute {
   if (eventMatch) {
     const rawTab = params.get('tab');
     const tab =
-      rawTab === 'plan' || rawTab === 'patch' || rawTab === 'stage-plot' || rawTab === 'pack'
-        ? rawTab
-        : undefined;
+      rawTab === 'patch'
+        ? 'stage-plot'
+        : rawTab === 'plan' || rawTab === 'stage-plot' || rawTab === 'pack'
+          ? rawTab
+          : undefined;
     return { name: 'event-detail', eventId: decodeURIComponent(eventMatch[1]), tab };
   }
 

@@ -3,10 +3,10 @@
 
 /**
  * Unit tests for `EventDetailController` verifying `loadSeq` and `eventId` race guards
- * in `reloadPackOnly()` and `reloadPatchSheet()`.
+ * in `reloadPackOnly()` and `reloadReadinessOnly()`.
  */
 
-import { DEFAULT_AUTO_TAG_FORMAT, type EventPatchSheetPayload } from '@stagemanifest/core';
+import { DEFAULT_AUTO_TAG_FORMAT, type EventReadinessReport } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore, EventDetailResponse } from '@stagemanifest/state';
 import type { ReactiveControllerHost } from 'lit';
 import { describe, expect, it, vi } from 'vitest';
@@ -76,25 +76,11 @@ function makeDetail(id: string): EventDetailResponse {
   };
 }
 
-function makePatchSheet(eventId = 'ev-a'): EventPatchSheetPayload {
+function makeReadiness(eventId = 'ev-a'): EventReadinessReport {
   return {
-    acts: [],
-    devices: [],
-    inputPatches: [],
-    outputPatches: [],
-    rollup: {
-      eventId,
-      totalActiveInputsPeak: 0,
-      totalActiveOutputsPeak: 0,
-      gearDemand: [],
-      standDemand: [],
-      externalStandSummary: [],
-      cableRuns: [],
-      cableDemand: [],
-      supersededCableRequirementKinds: [],
-      supersededCableShortfallKinds: [],
-    },
-    validation: [],
+    eventId,
+    isReady: true,
+    items: [],
   };
 }
 
@@ -109,19 +95,20 @@ function deferred<T>() {
 }
 
 describe('EventDetailController race guards', () => {
-  it('discards late reloadPackOnly and reloadPatchSheet responses after reset() or eventId switch', async () => {
+  it('discards late reloadPackOnly and reloadReadinessOnly responses after reset() or eventId switch', async () => {
     const packA = deferred<EventDetailResponse>();
-    const patchA = deferred<EventPatchSheetPayload>();
+    const readinessA = deferred<{ readiness: EventReadinessReport }>();
     const getEvent = vi.fn((id: string) =>
       id === 'ev-a' ? packA.promise : Promise.resolve(makeDetail(id)),
     );
-    const getEventPatchSheet = vi.fn((id: string) =>
-      id === 'ev-a' ? patchA.promise : Promise.resolve(makePatchSheet()),
+    const getEventReadiness = vi.fn((id: string) =>
+      id === 'ev-a' ? readinessA.promise : Promise.resolve({ readiness: makeReadiness(id) }),
     );
+    const getEventConflicts = vi.fn().mockResolvedValue({ conflicts: [] });
+    const listEmbeddedDocuments = vi.fn().mockResolvedValue({ documents: [] });
 
     const store = {
-      events: { getEvent },
-      patch: { getEventPatchSheet },
+      events: { getEvent, getEventReadiness, getEventConflicts, listEmbeddedDocuments },
     } as unknown as AppStateStore;
     const state = createSnapshot();
     let currentEventId = 'ev-a';
@@ -131,52 +118,48 @@ describe('EventDetailController race guards', () => {
       requestUpdate: vi.fn(),
       updateComplete: Promise.resolve(true),
     };
-    const onPatchSheetLoaded = vi.fn();
     const controller = new EventDetailController(
       host,
       () => ({ store, state, eventId: currentEventId }),
       {
         onEventLoaded: vi.fn(),
-        onPatchSheetLoaded,
         onToast: vi.fn(),
       },
     );
 
     const pendingPack = controller.reload('pack');
-    const pendingPatch = controller.reload('patch');
+    const pendingReadiness = controller.reload('readiness');
 
     // Switch event and reset before ev-a responses resolve
     currentEventId = 'ev-b';
     controller.reset();
 
     packA.resolve(makeDetail('ev-a'));
-    patchA.resolve(makePatchSheet());
+    readinessA.resolve({ readiness: makeReadiness('ev-a') });
     await pendingPack;
-    await pendingPatch;
+    await pendingReadiness;
 
     expect(controller.detail).toBeNull();
-    expect(controller.patchSheet).toBeNull();
-    expect(onPatchSheetLoaded).not.toHaveBeenCalled();
+    expect(controller.readiness).toBeNull();
 
     // Also test eventId switch without explicit reset()
     currentEventId = 'ev-a';
     const packA2 = deferred<EventDetailResponse>();
-    const patchA2 = deferred<EventPatchSheetPayload>();
+    const readinessA2 = deferred<{ readiness: EventReadinessReport }>();
     getEvent.mockImplementationOnce(() => packA2.promise);
-    getEventPatchSheet.mockImplementationOnce(() => patchA2.promise);
+    getEventReadiness.mockImplementationOnce(() => readinessA2.promise);
 
     const pendingPack2 = controller.reload('pack');
-    const pendingPatch2 = controller.reload('patch');
+    const pendingReadiness2 = controller.reload('readiness');
     currentEventId = 'ev-b';
 
     packA2.resolve(makeDetail('ev-a'));
-    patchA2.resolve(makePatchSheet());
+    readinessA2.resolve({ readiness: makeReadiness('ev-a') });
     await pendingPack2;
-    await pendingPatch2;
+    await pendingReadiness2;
 
     expect(controller.detail).toBeNull();
-    expect(controller.patchSheet).toBeNull();
-    expect(onPatchSheetLoaded).not.toHaveBeenCalled();
+    expect(controller.readiness).toBeNull();
   });
 
   it('ignores rejected reloadPackOnly after reset() or eventId switch without calling reloadAll()', async () => {
@@ -186,7 +169,6 @@ describe('EventDetailController race guards', () => {
 
     const store = {
       events: { getEvent, getEventReadiness },
-      patch: { getEventPatchSheet: vi.fn() },
     } as unknown as AppStateStore;
     const state = createSnapshot();
     let currentEventId = 'ev-a';

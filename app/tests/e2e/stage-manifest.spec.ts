@@ -124,7 +124,7 @@ test('admin signs in to Dashboard, navigates Catalog, Model Editor, Assets, Unit
   await page.getByRole('button', { name: 'Taxonomy' }).click();
   await expect(page.getByRole('heading', { name: 'Taxonomy & Directory' })).toBeVisible();
 
-  // Navigate to Events, create an event, and view Plan & Readiness + Event Patch List
+  // Navigate to Events, create an event, and view Plan & Readiness + Stage Plot & Patch tab
   await page.getByRole('button', { name: /Events/ }).click();
   await page.getByRole('button', { name: '+ New Event' }).click();
   await page.getByLabel('Event Name').fill('Summer Concert');
@@ -133,46 +133,10 @@ test('admin signs in to Dashboard, navigates Catalog, Model Editor, Assets, Unit
   await expect(page.getByRole('heading', { name: 'Summer Concert' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Cable & RF Readiness' })).toBeVisible();
 
-  // Exercise Event Patch List: patch device + stereo pair + shared stand + Festival Base + Changeover Matrix + Rollup & Two-Tier Readiness
-  await page.getByRole('tab', { name: 'Patch List' }).click();
-  await expect(page.getByRole('heading', { name: 'Start Your Event Patch List' })).toBeVisible();
-  await page.getByRole('button', { name: '+ Add Patch Device' }).click();
-  const devModal = page.locator('sm-event-patch-device-modal sm-modal[open]');
-  await devModal.getByLabel('Stage / Console Label *').fill('FOH SQ-5');
-  await devModal.getByRole('combobox', { name: 'Catalog Model' }).fill('SQ-5');
-  await devModal.getByRole('option', { name: /Allen & Heath SQ-5/ }).click();
-  await devModal.getByRole('button', { name: 'Add Device' }).click();
-  await devModal.waitFor({ state: 'hidden' });
-
-  await page.getByRole('button', { name: '+ Add Stereo Pair' }).click();
-  const stereoModal = page.locator('sm-event-patch-modals sm-modal[open]');
-  await stereoModal.getByLabel('Base Source Name *').fill('Main');
-  await stereoModal.getByRole('combobox', { name: 'Stereo Mic or DI Model' }).fill('SM58');
-  await stereoModal.getByRole('option', { name: /Shure SM58/ }).click();
-  await stereoModal.getByLabel('Stand Type').selectOption('extra_tall');
-  await stereoModal.getByLabel('Stand / Mount Note').fill('Stereo Bar');
-  await stereoModal.getByLabel('Stage / Mixer Device').selectOption({ label: 'FOH SQ-5 (mixer)' });
-  await stereoModal.getByLabel('Start Device Ch (L / R)').fill('1');
-  await stereoModal.getByRole('button', { name: 'Add L & R Channels' }).click();
-  await stereoModal.waitFor({ state: 'hidden' });
-  await expect(
-    page.locator('sm-event-patch-inputs').getByText('↳ Shared w/ Ch 1 (Main L)'),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Enable Festival Base' }).click();
-  await expect(page.getByRole('tab', { name: 'Changeover Matrix' })).toBeVisible();
-  await page.getByRole('tab', { name: 'Changeover Matrix' }).click();
-  await expect(page.getByRole('heading', { name: 'Festival Changeover Matrix' })).toBeVisible();
-
-  await page.getByRole('button', { name: /Rollup & Sync/ }).click();
-  const rollupModal = page.locator('sm-event-patch-rollup-modal sm-modal[open]');
-  await expect(rollupModal.getByText('Allen & Heath SQ-5')).toBeVisible();
-  await expect(rollupModal.getByText('XLR Cable 25 ft')).toBeVisible();
-  await rollupModal.getByRole('button', { name: /Sync Selected to Event Pack List/ }).click();
-  await rollupModal.waitFor({ state: 'hidden' });
-  await page.getByRole('tab', { name: 'Plan & Readiness' }).click();
-  await expect(
-    page.locator('sm-event-readiness-panel').getByText('Length-Verified in Patch List'),
-  ).toBeVisible();
+  await page.getByRole('tab', { name: 'Stage Plot & Patch' }).click();
+  await expect(page.getByRole('button', { name: '+ Create Main Stage Plot' })).toBeVisible();
+  await page.getByRole('button', { name: '+ Create Main Stage Plot' }).click();
+  await expect(page.locator('[data-testid="embed-unconfigured"]')).toBeVisible();
 
   // Navigate to Valuation and confirm total
   await page.getByRole('button', { name: 'Valuation' }).click();

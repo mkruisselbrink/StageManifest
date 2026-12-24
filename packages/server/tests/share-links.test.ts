@@ -147,26 +147,75 @@ describe('Shareable & Revocable Read-Only Links', () => {
       },
     });
     expect(emptySectionsRes.status).toBe(400);
-    const act1 = (
-      await dispatch(handle, 'POST', `/api/events/${ev.id}/acts`, {
-        headers: adminHeaders,
-        json: { name: 'Opener Band', actKind: 'act' },
-      })
-    ).json<{ act: { id: string } }>().act;
-    const act2 = (
-      await dispatch(handle, 'POST', `/api/events/${ev.id}/acts`, {
-        headers: adminHeaders,
-        json: { name: 'Secret Headliner', actKind: 'act' },
-      })
-    ).json<{ act: { id: string } }>().act;
-    await dispatch(handle, 'POST', `/api/events/${ev.id}/acts/${act1.id}/inputs`, {
+    const docCreateRes = await dispatch(handle, 'POST', `/api/events/${ev.id}/documents`, {
       headers: adminHeaders,
-      json: { channelNumber: 1, sourceName: 'Opener Vox' },
+      json: {
+        appKind: 'stageplot',
+        label: 'Main Stage',
+        documentJson: '{"acts":[{"id":"act-1"},{"id":"act-2"}]}',
+        derivedExports: {
+          schemaVersion: 1,
+          patchSheet: {
+            acts: [
+              {
+                actId: 'act-1',
+                actName: 'Opener Band',
+                actKind: 'act',
+                inputs: [
+                  {
+                    ch: 1,
+                    source: 'Opener Vox',
+                    micType: 'SM58',
+                    stand: 'Tall Boom',
+                    phantom48v: false,
+                    nodeHop: 'SB1-1',
+                    owner: 'ours',
+                    notes: 'Secret opener stage note',
+                  },
+                ],
+                outputs: [],
+                nodes: [],
+                powerCircuits: [],
+              },
+              {
+                actId: 'act-2',
+                actName: 'Secret Headliner',
+                actKind: 'act',
+                inputs: [
+                  {
+                    ch: 1,
+                    source: 'Headliner Secret Synth',
+                    micType: 'DI',
+                    stand: 'None',
+                    phantom48v: false,
+                    nodeHop: 'SB1-2',
+                    owner: 'artist',
+                  },
+                ],
+                outputs: [],
+                nodes: [],
+                powerCircuits: [],
+              },
+            ],
+          },
+          plotSvgs: [
+            {
+              actId: 'act-1',
+              actName: 'Opener Band',
+              colorMode: 'print_bw',
+              svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><text x="5" y="25">Opener Band</text></svg>',
+            },
+            {
+              actId: 'act-2',
+              actName: 'Secret Headliner',
+              colorMode: 'print_bw',
+              svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><text x="5" y="25">Secret Headliner</text></svg>',
+            },
+          ],
+        },
+      },
     });
-    await dispatch(handle, 'POST', `/api/events/${ev.id}/acts/${act2.id}/inputs`, {
-      headers: adminHeaders,
-      json: { channelNumber: 1, sourceName: 'Headliner Secret Synth' },
-    });
+    expect(docCreateRes.status).toBe(201);
 
     const actShare = (
       await dispatch(handle, 'POST', '/api/share-links', {
@@ -175,7 +224,7 @@ describe('Shareable & Revocable Read-Only Links', () => {
           label: 'Opener Advancing Packet',
           targetKind: 'event_advancing',
           eventId: ev.id,
-          actId: act1.id,
+          actId: 'act-1',
           scope: { includeStagePlot: true, includePowerSchedule: true, includePatchList: true },
         },
       })
@@ -186,6 +235,7 @@ describe('Shareable & Revocable Read-Only Links', () => {
     const actBody = JSON.stringify(actPub.json());
     expect(actBody).toContain('Opener Band');
     expect(actBody).toContain('Opener Vox');
+    expect(actBody).not.toContain('Secret opener stage note');
     expect(actBody).not.toContain('Secret Headliner');
     expect(actBody).not.toContain('Headliner Secret Synth');
     expect(actBody).not.toContain('Internal promoter margin note');

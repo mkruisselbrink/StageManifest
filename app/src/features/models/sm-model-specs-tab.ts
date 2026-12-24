@@ -10,7 +10,6 @@ import {
   CATEGORY_SPEC_SCHEMAS,
   deriveInterconnectCapabilities,
   deriveInterconnectKindLabel,
-  extractModelPowerProfile,
   getPortSignals,
   getRequirementLabel,
   JSON_SCHEMA_VERSION,
@@ -338,20 +337,15 @@ export class SmModelSpecsTab extends LitElement {
                 </button>`
               : '';
           }
-          const prof = extractModelPowerProfile({
-            ...this.model,
-            specs: {
-              ...(this.draftSpecs as unknown as ModelSpecs),
-              ...(this.draftInterconnect ? { interconnect: this.draftInterconnect } : {}),
-              schemaVersion: JSON_SCHEMA_VERSION,
-              custom: this.draftCustom,
-            },
-            ports: { schemaVersion: JSON_SCHEMA_VERSION, items: this.draftPorts },
-          });
+          const outletCount = this.draftPorts.reduce((sum, port) => {
+            if (!getPortSignals(port).includes('power-ac')) return sum;
+            if (port.direction !== 'out' && port.direction !== 'bidirectional') return sum;
+            return sum + Math.max(1, port.count);
+          }, 0);
           return renderModelAcRatingsCard({
             model: this.model,
             draftSpecs: this.draftSpecs,
-            outletCount: prof.outletCount,
+            outletCount,
             isEditing,
             onChange: (key, val) => {
               this.draftSpecs = { ...this.draftSpecs, [key]: val };

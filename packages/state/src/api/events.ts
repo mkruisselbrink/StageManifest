@@ -12,6 +12,7 @@ import type {
   EventKind,
   EventReadinessReport,
   EventRequirementOverride,
+  EventStagePlotApiResponse,
   EventStatus,
   EventUnitAssignment,
   StageEvent,
@@ -20,12 +21,10 @@ import type {
 } from '@stagemanifest/core';
 import type {
   EventDetailResponse,
-  EventReadinessPatchSummary,
   EventReadinessStagePlotSummary,
-  EventStagePlotsResponse,
   OfflineEventBundle,
 } from '../api-types.js';
-import type { SaveStagePlotInput, UpdateEventInput } from '../api-requests.js';
+import type { UpdateEventInput } from '../api-requests.js';
 import type { ApiTransport } from './transport.js';
 
 /** Composed events, packing, stage plot, and offline bundle API client. */
@@ -199,7 +198,6 @@ export class EventsApi {
 
   public getEventReadiness(eventId: string): Promise<{
     readonly readiness: EventReadinessReport;
-    readonly patchSummary?: EventReadinessPatchSummary | null;
     readonly stagePlotSummary?: EventReadinessStagePlotSummary | null;
   }> {
     return this.transport.request('GET', `/api/events/${encodeURIComponent(eventId)}/readiness`);
@@ -263,38 +261,14 @@ export class EventsApi {
     );
   }
 
-  public getEventStagePlots(eventId: string): Promise<EventStagePlotsResponse> {
-    return this.transport.request('GET', `/api/events/${encodeURIComponent(eventId)}/stage-plots`);
-  }
-
-  public saveEventStagePlot(
+  public getEventStagePlot(
     eventId: string,
-    actId: string,
-    body: SaveStagePlotInput,
-  ): Promise<EventStagePlotsResponse> {
+    includeSvgs = false,
+  ): Promise<EventStagePlotApiResponse> {
+    const qs = includeSvgs ? '?includeSvgs=1' : '';
     return this.transport.request(
-      'PUT',
-      `/api/events/${encodeURIComponent(eventId)}/acts/${encodeURIComponent(actId)}/stage-plot`,
-      body,
-    );
-  }
-
-  public deleteEventStagePlot(eventId: string, actId: string): Promise<void> {
-    return this.transport.request(
-      'DELETE',
-      `/api/events/${encodeURIComponent(eventId)}/acts/${encodeURIComponent(actId)}/stage-plot`,
-    );
-  }
-
-  public importWssToStagePlot(
-    eventId: string,
-    actId: string,
-    projectJson?: string,
-  ): Promise<EventStagePlotsResponse & { readonly importedCount: number }> {
-    return this.transport.request(
-      'POST',
-      `/api/events/${encodeURIComponent(eventId)}/acts/${encodeURIComponent(actId)}/stage-plot/import-wss`,
-      projectJson ? { projectJson } : {},
+      'GET',
+      `/api/events/${encodeURIComponent(eventId)}/stage-plot${qs}`,
     );
   }
 }

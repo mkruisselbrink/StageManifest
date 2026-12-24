@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Lazy chunk loaders for `<sm-event-detail-view>` tabs (`patch`, `stage-plot`, `pack`),
- * print sheets (`pack`, `patch`, `advancing`), and the Advancing Packet modal.
+ * Lazy chunk loaders for `<sm-event-detail-view>` tabs (`stage-plot`, `pack`),
+ * print sheets (`pack`, `advancing`), and the Advancing Packet modal.
  */
 
 import type { LitElement } from 'lit';
@@ -15,32 +15,23 @@ import {
 import { flushEventPrintSheets } from '../../../lib/print.js';
 import { emitToast } from '../../../lib/toast.js';
 
-export type EventWorkspaceTab = 'plan' | 'patch' | 'stage-plot' | 'pack';
-export type EventPrintTarget = 'pack' | 'patch' | 'stage-plot' | 'advancing';
+export type EventWorkspaceTab = 'plan' | 'stage-plot' | 'pack';
+export type EventPrintTarget = 'pack' | 'stage-plot' | 'advancing';
 
 export type EventLazyKey =
-  | 'tab:patch'
-  | 'tab:stage-plot'
-  | 'tab:pack'
-  | 'modal:advancing'
-  | 'print:pack'
-  | 'print:patch'
-  | 'print:advancing';
+  'tab:stage-plot' | 'tab:pack' | 'modal:advancing' | 'print:pack' | 'print:advancing';
 
 /** Lazy chunk loaders keyed by `EventLazyKey` for `LazyElementController` and `loadOnce`. */
 export const EVENT_LAZY_LOADERS: Record<EventLazyKey, () => Promise<unknown>> = {
-  'tab:patch': () => import('../patch/sm-event-patch-tab.js'),
   'tab:stage-plot': () => import('./sm-event-stage-plot-host.js'),
   'tab:pack': () => import('../pack/sm-event-pack-tab.js'),
-  'modal:advancing': () => import('../stage-plot/sm-advancing-packet-modal.js'),
+  'modal:advancing': () => import('./sm-advancing-packet-modal.js'),
   'print:pack': () => import('../print/sm-event-pack-sheet.js'),
-  'print:patch': () => import('../print/sm-event-patch-sheet.js'),
   'print:advancing': () => import('../print/sm-event-advancing-packet.js'),
 };
 
 /** Maps a lazy `EventWorkspaceTab` to its `EventLazyKey`, or `null` for eager `'plan'`. */
 export function getEventTabLazyKey(tab: EventWorkspaceTab): EventLazyKey | null {
-  if (tab === 'patch') return 'tab:patch';
   if (tab === 'stage-plot') return 'tab:stage-plot';
   if (tab === 'pack') return 'tab:pack';
   return null;
@@ -48,14 +39,12 @@ export function getEventTabLazyKey(tab: EventWorkspaceTab): EventLazyKey | null 
 
 /** Maps an `EventPrintTarget` to its `EventLazyKey`. */
 export function getEventPrintLazyKey(target: EventPrintTarget): EventLazyKey {
-  if (target === 'pack') return 'print:pack';
-  if (target === 'patch') return 'print:patch';
-  return 'print:advancing';
+  return target === 'pack' ? 'print:pack' : 'print:advancing';
 }
 
 /** Maps the active workspace tab to its default `@media print` sheet target. */
 export function getEventPrintTargetForTab(tab: EventWorkspaceTab): EventPrintTarget {
-  return tab === 'patch' ? 'patch' : tab === 'stage-plot' ? 'stage-plot' : 'pack';
+  return tab === 'stage-plot' ? 'stage-plot' : 'pack';
 }
 
 /** Ensures the print sheet chunk is loaded, flushes Lit updates, and invokes `window.print()`. */

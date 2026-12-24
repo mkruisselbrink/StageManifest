@@ -148,6 +148,13 @@
       "when": 1798200000000,
       "tag": "0020_event_embedded_documents",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1798300000000,
+      "tag": "0021_retire_legacy_patch_stage_plots",
+      "breakpoints": true
     }
   ]
 }

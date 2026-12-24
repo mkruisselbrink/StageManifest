@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
 import { createAppServer, hashPassword, loadServerConfig } from '@stagemanifest/server';
+import { resolveDocsWebStagePlot } from './webstageplot-helper.js';
 
 const rootDir = path.resolve(import.meta.dirname, '../..');
 const outDir = path.join(rootDir, 'docs/images');
@@ -19,6 +20,7 @@ const staticDir = path.join(rootDir, 'app/dist');
 fs.mkdirSync(outDir, { recursive: true });
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-docs-shots-'));
+const webStagePlot = await resolveDocsWebStagePlot();
 const config = loadServerConfig({
   HOST: '127.0.0.1',
   PORT: '0',
@@ -27,6 +29,7 @@ const config = loadServerConfig({
   PUBLIC_ORIGIN: 'http://127.0.0.1',
   INSTANCE_TIMEZONE: 'America/Los_Angeles',
   SCRYPT_COST_N: '16384',
+  STAGEPLOT_APP_URL: webStagePlot?.origin ?? '',
 });
 
 const handle = createAppServer(config, { quiet: true });
@@ -207,6 +210,111 @@ try {
   await page.getByRole('heading', { name: 'Cable & RF Readiness' }).waitFor();
   await page.screenshot({ path: path.join(outDir, 'event-detail.png') });
 
+  if (!webStagePlot) {
+    const fallbackSvg =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#f8fafc"/><rect x="40" y="30" width="560" height="260" rx="8" fill="#ffffff" stroke="#0f172a" stroke-width="2"/><text x="320" y="56" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#0f172a">Main Stage (32 ft x 20 ft)</text><circle cx="140" cy="140" r="16" fill="#0284c7"/><text x="140" y="176" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#0f172a">Main L (Everse 8)</text><circle cx="500" cy="140" r="16" fill="#0284c7"/><text x="500" y="176" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#0f172a">Main R (Everse 8)</text><rect x="275" y="215" width="90" height="40" rx="6" fill="#0f766e"/><text x="320" y="240" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#ffffff">FOH SQ-5</text></svg>';
+    handle.db.run(
+      `INSERT INTO event_embedded_documents
+       (id, event_id, app_kind, label, sort_order, revision, document_json, document_sha256, summary_json, summary_sha256, derived_exports_json, updated_by_user_id, created_at, updated_at)
+       VALUES (?, 'ev-gala', 'stageplot', 'Main Stage', 0, 1, '{"schemaVersion":1}', 'sha-doc-gala', ?, 'sha-sum-gala', ?, 'u-admin', ?, ?)`,
+      'doc-gala-main',
+      JSON.stringify({
+        schemaVersion: 1,
+        appKind: 'stageplot',
+        generatorVersion: 1,
+        title: 'Main Stage',
+        linkedModelDemands: [
+          { modelId: 'm-ev8', modelName: 'EV Everse 8 Powered Speaker', quantity: 2 },
+          { modelId: 'm-sq5', modelName: 'Allen & Heath SQ-5 Console', quantity: 1 },
+        ],
+        cableRunDemands: [],
+        capabilityDemands: [],
+        preflight: { errorCount: 0, warningCount: 0, highlights: [] },
+        unlinkedAdvisories: [],
+      }),
+      JSON.stringify({
+        schemaVersion: 1,
+        plotSvgs: [
+          { actId: 'act-main', actName: 'Main Stage', colorMode: 'print_color', svg: fallbackSvg },
+        ],
+        patchSheet: {
+          acts: [
+            {
+              actId: 'act-main',
+              actName: 'Main Stage',
+              actKind: 'act',
+              inputs: [
+                {
+                  ch: 1,
+                  source: 'Lead Vocal',
+                  micType: 'Shure SM58',
+                  phantom48v: false,
+                  stand: 'Tall Boom',
+                  nodeHop: 'FOH SQ-5 Ch 1',
+                  owner: 'ours',
+                },
+              ],
+              outputs: [
+                {
+                  out: 'Out 1-2',
+                  busName: 'Main PA L/R',
+                  format: 'Stereo',
+                  destination: 'EV Everse 8 Mains',
+                  nodeHop: 'SQ-5 LR',
+                  owner: 'ours',
+                },
+              ],
+              nodes: [{ id: 'n-sq5', label: 'FOH SQ-5 Console', kind: 'mixer', owner: 'ours' }],
+              powerCircuits: [],
+            },
+          ],
+        },
+      }),
+      now,
+      now,
+    );
+  }
+
+  await page.getByRole('tab', { name: 'Stage Plot & Patch' }).click();
+  if (webStagePlot) {
+    const createBtn = page.getByRole('button', { name: '+ Create Main Stage Plot' });
+    await createBtn.waitFor({ state: 'visible', timeout: 10_000 });
+    await createBtn.click();
+    const frame = page.frameLocator('sm-embed-app-frame iframe');
+    await frame.locator('[data-testid="wsp-save-btn"]').waitFor({ timeout: 15_000 });
+    const ensureEventGearOpen = async () => {
+      const eventGearTab = frame.locator('[data-testid="wsp-lib-tab-event-gear"]');
+      await eventGearTab.waitFor({ state: 'attached', timeout: 15_000 });
+      const libCollapsed =
+        (await frame.locator('#wsp-lib-tabpanel').getAttribute('data-collapsed')) === 'true';
+      if (libCollapsed || !(await eventGearTab.isVisible())) {
+        const backdrop = frame.locator('.wsp-tablet-backdrop');
+        if (await backdrop.isVisible()) await backdrop.click();
+        await frame.locator('[data-testid="wsp-toggle-library"]').click();
+        await eventGearTab.waitFor({ state: 'visible' });
+      }
+      await eventGearTab.click();
+    };
+    await ensureEventGearOpen();
+    await frame.locator('[data-packed-model-id="m-ev8"]').waitFor({ state: 'visible' });
+    await frame.locator('[data-packed-model-id="m-ev8"]').click();
+    await ensureEventGearOpen();
+    await frame.locator('[data-packed-model-id="m-ev8"]').click();
+    await ensureEventGearOpen();
+    await frame.locator('[data-packed-model-id="m-sq5"]').click();
+    await Promise.all([
+      page.waitForResponse(
+        (res) =>
+          res.url().includes('/api/events/ev-gala/documents/') && res.request().method() === 'PUT',
+      ),
+      frame.locator('[data-testid="wsp-save-btn"]').click(),
+    ]);
+    await page.waitForTimeout(250);
+  } else {
+    await page.locator('sm-embed-app-frame img.embedded-svg-img').first().waitFor();
+  }
+  await page.screenshot({ path: path.join(outDir, 'event-stage-plot.png') });
+
   await page.getByRole('tab', { name: 'Pack & Return' }).click();
   await page.getByRole('button', { name: 'Start Packing' }).click();
   await page.getByRole('button', { name: 'Mark Packed' }).waitFor();
@@ -227,9 +335,10 @@ try {
   await page.getByRole('heading', { name: 'Insurance & Valuation' }).waitFor();
   await page.screenshot({ path: path.join(outDir, 'valuation.png') });
 
-  process.stdout.write(`Generated 12 Retina screenshots in ${outDir}\n`);
+  process.stdout.write(`Generated 13 Retina screenshots in ${outDir}\n`);
 } finally {
   await browser.close();
   await handle.close();
+  await webStagePlot?.close();
   fs.rmSync(dataDir, { recursive: true, force: true });
 }

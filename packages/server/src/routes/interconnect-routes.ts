@@ -8,14 +8,7 @@
 
 import { asc, eq, inArray, sql } from 'drizzle-orm';
 import type { DatabaseAdapter } from '../db/adapter.js';
-import {
-  assetUnits,
-  connectorTypes,
-  eventInputPatches,
-  itemModels,
-  signalTypes,
-  standTypes,
-} from '../db/schema.js';
+import { assetUnits, connectorTypes, itemModels, signalTypes, standTypes } from '../db/schema.js';
 import { requireAuthMiddleware } from '../http/auth-context.js';
 import { HttpError } from '../http/errors.js';
 import type { AppHono } from '../http/app-env.js';
@@ -342,17 +335,10 @@ export function registerInterconnectRoutes(app: AppHono): void {
         .from(assetUnits)
         .where(sql`json_extract(${assetUnits.specOverrides}, '$.standType') = ${id}`)
         .get()?.count ?? 0;
-    const patchCount =
-      db.orm
-        .select({ count: sql<number>`count(*)` })
-        .from(eventInputPatches)
-        .where(eq(eventInputPatches.standType, id))
-        .get()?.count ?? 0;
-    if (modelCount > 0 || unitCount > 0 || patchCount > 0) {
+    if (modelCount > 0 || unitCount > 0) {
       const parts: string[] = [];
       if (modelCount > 0) parts.push(`${modelCount} catalog model${modelCount === 1 ? '' : 's'}`);
       if (unitCount > 0) parts.push(`${unitCount} unit override${unitCount === 1 ? '' : 's'}`);
-      if (patchCount > 0) parts.push(`${patchCount} Event Patch row${patchCount === 1 ? '' : 's'}`);
       throw new HttpError(409, 'in_use', `Stand type is referenced by ${parts.join(', ')}.`);
     }
     const res = db.orm.delete(standTypes).where(eq(standTypes.id, id)).run();

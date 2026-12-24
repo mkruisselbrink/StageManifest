@@ -12,17 +12,10 @@ import type {
   BulkStock,
   Category,
   DerivedUnitLocation,
-  EffectiveStagePlot,
   EmbeddedDocumentRecord,
-  EventAct,
   EventContainerOverride,
-  EventInputPatch,
   EventItem,
-  EventOutputPatch,
-  EventPatchDevice,
   EventRequirementOverride,
-  EventStagePlot,
-  EventStagePlotVerification,
   EventUnitAssignment,
   ItemModel,
   Location,
@@ -73,11 +66,6 @@ export interface OfflineEventBundle {
   readonly bulkStock?: readonly BulkStock[];
   readonly issues?: readonly UnitIssue[];
   readonly attachments: readonly Attachment[];
-  readonly acts?: readonly EventAct[];
-  readonly patchDevices?: readonly EventPatchDevice[];
-  readonly inputPatches?: readonly EventInputPatch[];
-  readonly outputPatches?: readonly EventOutputPatch[];
-  readonly stagePlots?: readonly EventStagePlot[];
   readonly embeddedDocuments?: readonly EmbeddedDocumentRecord[];
 }
 
@@ -88,24 +76,6 @@ export interface EventReadinessStagePlotSummary {
   readonly runCount: number;
   readonly errorCount: number;
   readonly warningCount: number;
-}
-
-/** Full Stage Plots response returned by `GET /api/events/:id/stage-plots`. */
-export interface EventStagePlotsResponse {
-  readonly acts: readonly EventAct[];
-  readonly plots: readonly EventStagePlot[];
-  readonly effectivePlots: readonly EffectiveStagePlot[];
-  readonly verification: EventStagePlotVerification;
-}
-
-/** Summary of Patch List readiness handoff returned alongside `GET /api/events/:id/readiness`. */
-export interface EventReadinessPatchSummary {
-  readonly actCount: number;
-  readonly deviceCount: number;
-  readonly totalCableRuns: number;
-  readonly errorCount: number;
-  readonly warningCount: number;
-  readonly supersededCableKinds: readonly string[];
 }
 
 /** Full event detail response from `GET /api/events/:id`. */
@@ -149,12 +119,9 @@ export interface ModelMergeCounts {
   readonly coLocatedBulkPools: number;
   readonly kitItems: number;
   readonly eventItems: number;
-  readonly patchDevices: number;
-  readonly inputPatches: number;
-  readonly outputPatches: number;
   readonly attachments: number;
   readonly enrichmentProposals: number;
-  readonly stagePlotRefs: number;
+  readonly embeddedDocRefs: number;
 }
 
 /** Full preview payload returned by `GET /api/models/:id/merge-preview`. */

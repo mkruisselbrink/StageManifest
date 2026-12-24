@@ -3,18 +3,17 @@
 
 /** API and file-I/O actions for `<sm-event-detail-view>` (line item removal, WSS import/export). */
 
-import type { EmbeddedDocumentSummaryResponse, EventAct } from '@stagemanifest/core';
+import type { EmbeddedDocumentSummaryResponse } from '@stagemanifest/core';
 import { requestPersistentStorage } from '@stagemanifest/pwa/client';
 import type { AppStateStore } from '@stagemanifest/state';
 import { downloadTextFile } from 'stagebus/utils';
+import type { AdvancingActOption } from './sm-advancing-packet-modal.js';
 
-/** Builds advancing act summaries from saved embedded exports (falling back to legacy acts). */
+/** Builds advancing act summaries from saved embedded exports. */
 export function deriveAdvancingActs(
-  eventId: string,
   embeddedDocs: readonly EmbeddedDocumentSummaryResponse[],
-  fallbackActs: readonly EventAct[],
-): readonly EventAct[] {
-  const out: EventAct[] = [];
+): readonly AdvancingActOption[] {
+  const out: AdvancingActOption[] = [];
   const seen = new Set<string>();
   for (const doc of embeddedDocs) {
     for (const act of doc.derivedExports?.patchSheet?.acts ?? []) {
@@ -22,17 +21,11 @@ export function deriveAdvancingActs(
       seen.add(act.actId);
       out.push({
         id: act.actId,
-        eventId,
         name:
           embeddedDocs.length > 1 && doc.label !== act.actName
             ? `${doc.label}: ${act.actName}`
             : act.actName,
         actKind: act.actKind === 'festival_base' ? 'festival_base' : 'act',
-        sortOrder: out.length,
-        setStartAt: null,
-        setEndAt: null,
-        notes: '',
-        createdAt: doc.updatedAt,
       });
     }
     for (const svg of doc.derivedExports?.plotSvgs ?? []) {
@@ -40,18 +33,12 @@ export function deriveAdvancingActs(
       seen.add(svg.actId);
       out.push({
         id: svg.actId,
-        eventId,
         name: svg.actName,
         actKind: 'act',
-        sortOrder: out.length,
-        setStartAt: null,
-        setEndAt: null,
-        notes: '',
-        createdAt: doc.updatedAt,
       });
     }
   }
-  return out.length > 0 ? out : fallbackActs;
+  return out;
 }
 
 /** Pins or unpins an event's read-only venue bundle in offline storage and returns a toast message. */

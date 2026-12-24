@@ -8,7 +8,7 @@
  */
 
 import type { ModelSpecs } from '@stagemanifest/core';
-import { and, eq, or } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { DatabaseAdapter } from '../db/adapter.js';
 import {
   assetUnits,
@@ -17,11 +17,8 @@ import {
   enrichmentProposalAttachments,
   enrichmentProposals,
   eventContainerOverrides,
-  eventInputPatches,
+  eventEmbeddedDocuments,
   eventItems,
-  eventOutputPatches,
-  eventPatchDevices,
-  eventStagePlots,
   itemModels,
   kitItems,
 } from '../db/schema.js';
@@ -190,28 +187,6 @@ function computeMergeImpact(db: DatabaseAdapter, source: ModelRow, target: Model
     .from(eventItems)
     .where(eq(eventItems.modelId, sourceId))
     .all().length;
-  const patchDeviceCount = db.orm
-    .select({ id: eventPatchDevices.id })
-    .from(eventPatchDevices)
-    .where(eq(eventPatchDevices.modelId, sourceId))
-    .all().length;
-  const inputPatchCount = db.orm
-    .select({ id: eventInputPatches.id })
-    .from(eventInputPatches)
-    .where(
-      or(eq(eventInputPatches.gearModelId, sourceId), eq(eventInputPatches.cableModelId, sourceId)),
-    )
-    .all().length;
-  const outputPatchCount = db.orm
-    .select({ id: eventOutputPatches.id })
-    .from(eventOutputPatches)
-    .where(
-      or(
-        eq(eventOutputPatches.destinationModelId, sourceId),
-        eq(eventOutputPatches.cableModelId, sourceId),
-      ),
-    )
-    .all().length;
   const attachmentCount = db.orm
     .select({ id: attachments.id })
     .from(attachments)
@@ -223,13 +198,13 @@ function computeMergeImpact(db: DatabaseAdapter, source: ModelRow, target: Model
     .where(eq(enrichmentProposals.modelId, sourceId))
     .all().length;
 
-  let stagePlotRefs = 0;
-  for (const plot of db.orm.select().from(eventStagePlots).all()) {
-    for (const node of plot.nodes.items) {
-      if (node.modelId === sourceId) stagePlotRefs += 1;
-    }
-    for (const run of plot.cableRuns.items) {
-      if (run.cableModelId === sourceId) stagePlotRefs += 1;
+  let embeddedDocRefs = 0;
+  for (const doc of db.orm
+    .select({ summary: eventEmbeddedDocuments.summary })
+    .from(eventEmbeddedDocuments)
+    .all()) {
+    if (doc.summary.linkedModelDemands.some((d) => d.modelId === sourceId)) {
+      embeddedDocRefs += 1;
     }
   }
 
@@ -242,12 +217,9 @@ function computeMergeImpact(db: DatabaseAdapter, source: ModelRow, target: Model
       coLocatedBulkPools,
       kitItems: kitItemCount,
       eventItems: eventItemCount,
-      patchDevices: patchDeviceCount,
-      inputPatches: inputPatchCount,
-      outputPatches: outputPatchCount,
       attachments: attachmentCount,
       enrichmentProposals: proposalCount,
-      stagePlotRefs,
+      embeddedDocRefs,
     },
     blankFieldsToFill: computeBlankFieldsToFill(source, target),
   };
@@ -343,31 +315,6 @@ export function registerModelMergeRoutes(app: AppHono): void {
         .where(eq(eventItems.modelId, sourceId))
         .run();
       db.orm
-        .update(eventPatchDevices)
-        .set({ modelId: targetId })
-        .where(eq(eventPatchDevices.modelId, sourceId))
-        .run();
-      db.orm
-        .update(eventInputPatches)
-        .set({ gearModelId: targetId })
-        .where(eq(eventInputPatches.gearModelId, sourceId))
-        .run();
-      db.orm
-        .update(eventInputPatches)
-        .set({ cableModelId: targetId })
-        .where(eq(eventInputPatches.cableModelId, sourceId))
-        .run();
-      db.orm
-        .update(eventOutputPatches)
-        .set({ destinationModelId: targetId })
-        .where(eq(eventOutputPatches.destinationModelId, sourceId))
-        .run();
-      db.orm
-        .update(eventOutputPatches)
-        .set({ cableModelId: targetId })
-        .where(eq(eventOutputPatches.cableModelId, sourceId))
-        .run();
-      db.orm
         .update(attachments)
         .set({ entityId: targetId })
         .where(and(eq(attachments.entityType, 'model'), eq(attachments.entityId, sourceId)))
@@ -402,31 +349,6 @@ export function registerModelMergeRoutes(app: AppHono): void {
         .set({ modelId: targetId })
         .where(eq(enrichmentProposalAttachments.modelId, sourceId))
         .run();
-
-      for (const plot of db.orm.select().from(eventStagePlots).all()) {
-        let changed = false;
-        const nextNodes = plot.nodes.items.map((node) => {
-          if (node.modelId !== sourceId) return node;
-          changed = true;
-          return { ...node, modelId: targetId };
-        });
-        const nextRuns = plot.cableRuns.items.map((run) => {
-          if (run.cableModelId !== sourceId) return run;
-          changed = true;
-          return { ...run, cableModelId: targetId };
-        });
-        if (changed) {
-          db.orm
-            .update(eventStagePlots)
-            .set({
-              nodes: { ...plot.nodes, items: nextNodes },
-              cableRuns: { ...plot.cableRuns, items: nextRuns },
-              updatedAt: now,
-            })
-            .where(eq(eventStagePlots.id, plot.id))
-            .run();
-        }
-      }
 
       recordActivity(db, {
         entityType: 'model',

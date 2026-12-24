@@ -418,13 +418,9 @@ export default createSbusEslintConfig({
       from: ['app/src/features/events/*.ts'],
       disallowResolved: [
         {
-          prefix: 'app/src/features/events/patch/',
-          message: 'Root events/ modules must not statically import patch/; use event-lazy.ts.',
-        },
-        {
-          prefix: 'app/src/features/events/stage-plot/',
+          prefix: 'app/src/features/events/detail/',
           message:
-            'Root events/ modules must not statically import stage-plot/; use event-lazy.ts.',
+            'Root events/ modules must not statically import detail/; route through events/.',
         },
         {
           prefix: 'app/src/features/events/pack/',
@@ -446,20 +442,12 @@ export default createSbusEslintConfig({
       isolateSiblings: {
         root: 'app/src/features/events',
         message:
-          'Event subfolders (detail/, gear/, pack/, patch/, stage-plot/, print/) are isolated; lazy-load tabs and print via event-lazy.ts.',
+          'Event subfolders (detail/, gear/, pack/, print/) are isolated; lazy-load tabs and print via event-lazy.ts.',
       },
     },
     {
       from: ['app/src/features/events/detail/sm-event-detail-view.ts'],
       disallowResolved: [
-        {
-          prefix: 'app/src/features/events/patch/',
-          message: 'Must not statically import patch/; use event-lazy.ts.',
-        },
-        {
-          prefix: 'app/src/features/events/stage-plot/',
-          message: 'Must not statically import stage-plot/; use event-lazy.ts.',
-        },
         {
           prefix: 'app/src/features/events/pack/',
           message: 'Must not statically import pack/; use event-lazy.ts.',
@@ -476,14 +464,6 @@ export default createSbusEslintConfig({
         {
           prefix: 'app/src/features/events/detail/',
           message: 'pack/ must not import detail/.',
-        },
-        {
-          prefix: 'app/src/features/events/patch/',
-          message: 'pack/ must not import patch/.',
-        },
-        {
-          prefix: 'app/src/features/events/stage-plot/',
-          message: 'pack/ must not import stage-plot/.',
         },
         {
           prefix: 'app/src/features/events/print/',

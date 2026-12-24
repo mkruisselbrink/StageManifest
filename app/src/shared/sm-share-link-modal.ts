@@ -7,12 +7,14 @@
  * checkboxes (off by default), expiry presets, and one-click Create & Copy URL.
  */
 
-import type {
-  EventAct,
-  ShareLinkRecord,
-  ShareLinkScope,
-  ShareLinkTargetKind,
-} from '@stagemanifest/core';
+import type { ShareLinkRecord, ShareLinkScope, ShareLinkTargetKind } from '@stagemanifest/core';
+
+/** Lightweight act descriptor accepted by `<sm-share-link-modal>`. */
+export interface ShareActOption {
+  readonly id: string;
+  readonly name: string;
+  readonly actKind?: string;
+}
 import { ApiError, type AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
@@ -54,7 +56,7 @@ export class SmShareLinkModal extends LitElement {
   public defaultLabel = '';
   public eventId = '';
   public eventEndAt = '';
-  public acts: readonly EventAct[] = [];
+  public acts: readonly ShareActOption[] = [];
   public initialScope: ShareLinkScope = {};
 
   private label = '';
@@ -477,7 +479,7 @@ export function renderEventShareModal(p: {
   readonly open: boolean;
   readonly store: AppStateStore;
   readonly event: { readonly id: string; readonly name: string; readonly endAt: string };
-  readonly acts: readonly EventAct[];
+  readonly acts: readonly ShareActOption[];
   readonly onClose: () => void;
 }) {
   return html`

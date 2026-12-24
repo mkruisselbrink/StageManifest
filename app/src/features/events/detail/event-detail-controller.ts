@@ -10,7 +10,6 @@
 import type {
   EmbeddedDocumentSummaryResponse,
   EventConflict,
-  EventPatchSheetPayload,
   EventReadinessReport,
 } from '@stagemanifest/core';
 import { cacheManualUrls } from '@stagemanifest/pwa/client';
@@ -18,25 +17,20 @@ import type {
   AppStateSnapshot,
   AppStateStore,
   EventDetailResponse,
-  EventReadinessPatchSummary,
-  EventStagePlotsResponse,
   OfflineEventBundle,
 } from '@stagemanifest/state';
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 
 /** Explicit refresh scope for `EventDetailController.reload()`. */
-export type EventDetailReloadPart = 'all' | 'pack' | 'patch' | 'readiness';
+export type EventDetailReloadPart = 'all' | 'pack' | 'readiness';
 
 /** Single data owner controller for the Event Detail workspace. */
 export class EventDetailController implements ReactiveController {
   public detail: EventDetailResponse | null = null;
   public loadError = '';
   public readiness: EventReadinessReport | null = null;
-  public patchSummary: EventReadinessPatchSummary | null = null;
   public conflicts: readonly EventConflict[] = [];
   public offlineBundle: OfflineEventBundle | null = null;
-  public patchSheet: EventPatchSheetPayload | null = null;
-  public stagePlotsData: EventStagePlotsResponse | null = null;
   public embeddedDocs: readonly EmbeddedDocumentSummaryResponse[] = [];
 
   private readonly host: ReactiveControllerHost;
@@ -47,7 +41,6 @@ export class EventDetailController implements ReactiveController {
   };
   private readonly callbacks: {
     readonly onEventLoaded: (status: string) => void;
-    readonly onPatchSheetLoaded?: (sheet: EventPatchSheetPayload) => void;
     readonly onCatalogContextInvalidated?: () => void;
     readonly onToast: (message: string, variant: 'info' | 'success' | 'error') => void;
   };
@@ -66,7 +59,6 @@ export class EventDetailController implements ReactiveController {
     },
     callbacks: {
       readonly onEventLoaded: (status: string) => void;
-      readonly onPatchSheetLoaded?: (sheet: EventPatchSheetPayload) => void;
       readonly onCatalogContextInvalidated?: () => void;
       readonly onToast: (message: string, variant: 'info' | 'success' | 'error') => void;
     },
@@ -93,20 +85,14 @@ export class EventDetailController implements ReactiveController {
     this.detail = null;
     this.clearReadiness();
     this.offlineBundle = null;
-    this.patchSheet = null;
-    this.stagePlotsData = null;
     this.embeddedDocs = [];
     this.loadError = '';
   }
 
-  /** Reloads the requested event data slice (`'all'`, `'pack'`, `'patch'`, or `'readiness'`). */
+  /** Reloads the requested event data slice (`'all'`, `'pack'`, or `'readiness'`). */
   public async reload(part: EventDetailReloadPart = 'all'): Promise<void> {
     if (part === 'pack') {
       await this.reloadPackOnly();
-      return;
-    }
-    if (part === 'patch') {
-      await this.reloadPatchSheet();
       return;
     }
     if (part === 'readiness') {
@@ -126,7 +112,6 @@ export class EventDetailController implements ReactiveController {
 
   private clearReadiness(): void {
     this.readiness = null;
-    this.patchSummary = null;
     this.conflicts = [];
   }
 
@@ -162,18 +147,6 @@ export class EventDetailController implements ReactiveController {
     }
   }
 
-  private async reloadPatchSheet(): Promise<void> {
-    const { store, eventId } = this.getContext();
-    if (!eventId || this.isEffectiveOffline) return;
-    const seq = this.loadSeq;
-    const reqEventId = eventId;
-    const sheet = await store.patch.getEventPatchSheet(eventId).catch(() => null);
-    if (!sheet || seq !== this.loadSeq || reqEventId !== this.getContext().eventId) return;
-    this.patchSheet = sheet;
-    this.callbacks.onPatchSheetLoaded?.(sheet);
-    this.host.requestUpdate();
-  }
-
   private async reloadReadinessOnly(): Promise<void> {
     const { store, eventId } = this.getContext();
     if (!eventId || this.isEffectiveOffline) return;
@@ -189,7 +162,6 @@ export class EventDetailController implements ReactiveController {
       ]);
       if (seq !== this.loadSeq || reqEventId !== this.getContext().eventId) return;
       this.readiness = r.readiness;
-      this.patchSummary = r.patchSummary ?? null;
       this.conflicts = c.conflicts;
       this.embeddedDocs = emb.documents;
       this.callbacks.onCatalogContextInvalidated?.();
@@ -221,11 +193,10 @@ export class EventDetailController implements ReactiveController {
     }
 
     try {
-      const [detail, r, c, sp, emb] = await Promise.all([
+      const [detail, r, c, emb] = await Promise.all([
         store.events.getEvent(eventId),
         store.events.getEventReadiness(eventId),
         store.events.getEventConflicts(eventId),
-        store.events.getEventStagePlots(eventId).catch(() => null),
         store.events.listEmbeddedDocuments?.(eventId, 'stageplot')?.catch(() => ({
           documents: [],
         })) ?? Promise.resolve({ documents: [] }),
@@ -235,9 +206,7 @@ export class EventDetailController implements ReactiveController {
       this.detail = detail;
       this.callbacks.onEventLoaded(detail.event.status);
       this.readiness = r.readiness;
-      this.patchSummary = r.patchSummary ?? null;
       this.conflicts = c.conflicts;
-      this.stagePlotsData = sp;
       this.embeddedDocs = emb.documents;
       this.callbacks.onCatalogContextInvalidated?.();
       this.host.requestUpdate();

@@ -11,9 +11,7 @@ import {
   type AuthMeResponse,
   type ClientOptions,
   type EventDetailResponse,
-  type EventReadinessPatchSummary,
   type EventReadinessStagePlotSummary,
-  type EventStagePlotsResponse,
   type ModelDetailResponse,
   type OfflineEventBundle,
   type UnitDetailResponse,
@@ -23,7 +21,6 @@ import { CatalogApi } from './api/catalog.js';
 import { EmbeddedDocsApi } from './api/embedded-docs.js';
 import { EnrichmentApi } from './api/enrichment.js';
 import { EventsApi } from './api/events.js';
-import { PatchApi } from './api/patch.js';
 import { SharesApi } from './api/shares.js';
 import { TaxonomyApi } from './api/taxonomy.js';
 import { ApiTransport } from './api/transport.js';
@@ -34,9 +31,7 @@ export {
   type AuthMeResponse,
   type ClientOptions,
   type EventDetailResponse,
-  type EventReadinessPatchSummary,
   type EventReadinessStagePlotSummary,
-  type EventStagePlotsResponse,
   type ModelDetailResponse,
   type OfflineEventBundle,
   type UnitDetailResponse,
@@ -51,7 +46,6 @@ export class StageManifestClient {
   public readonly units: UnitsApi;
   public readonly events: EventsApi;
   public readonly embeddedDocs: EmbeddedDocsApi;
-  public readonly patch: PatchApi;
   public readonly enrichment: EnrichmentApi;
   public readonly shares: SharesApi;
 
@@ -63,7 +57,6 @@ export class StageManifestClient {
     this.units = new UnitsApi(this.transport);
     this.events = new EventsApi(this.transport);
     this.embeddedDocs = new EmbeddedDocsApi(this.transport);
-    this.patch = new PatchApi(this.transport);
     this.enrichment = new EnrichmentApi(this.transport);
     this.shares = new SharesApi(this.transport);
   }

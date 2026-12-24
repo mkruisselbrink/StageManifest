@@ -16,7 +16,7 @@ import { formatEventKind } from '../../../lib/format/status.js';
 import { eventDetailStyles } from './sm-event-detail-view.css.js';
 
 /** Workspace tab identifier within `<sm-event-detail-view>`. */
-export type EventHeaderTab = 'plan' | 'patch' | 'stage-plot' | 'pack';
+export type EventHeaderTab = 'plan' | 'stage-plot' | 'pack';
 
 /** Capability & UI flags controlling actions shown in `<sm-event-detail-header>`. */
 export interface EventDetailHeaderFlags {
@@ -234,13 +234,7 @@ export class SmEventDetailHeader extends LitElement {
             ?disabled=${flags.printDisabled}
             @click=${() => emitSmEvent(this, 'sm-print')}
           >
-            ${
-              this.tab === 'patch'
-                ? 'Print Patch Sheet'
-                : this.tab === 'stage-plot'
-                  ? 'Print Stage Plot'
-                  : 'Print Pack Sheet'
-            }
+            ${this.tab === 'stage-plot' ? 'Print Stage Plot' : 'Print Pack Sheet'}
           </button>
           ${
             flags.isCompactMobile
@@ -267,10 +261,9 @@ export class SmEventDetailHeader extends LitElement {
         active-tab=${this.tab}
         .tabs=${[
           { id: 'plan', label: 'Plan & Readiness', tabId: 'ev-tab-plan', controls: 'ev-tabpanel' },
-          { id: 'patch', label: 'Patch List', tabId: 'ev-tab-patch', controls: 'ev-tabpanel' },
           {
             id: 'stage-plot',
-            label: 'Stage Plot',
+            label: 'Stage Plot & Patch',
             tabId: 'ev-tab-stage-plot',
             controls: 'ev-tabpanel',
           },

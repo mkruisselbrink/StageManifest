@@ -3,7 +3,7 @@
 
 /**
  * Automated verification & Retina screenshot steps for Catalog Hygiene, Taxonomy, Enrichment, Sharing & RF Overlap CUJs:
- * - CUJ-15: User-Editable Stand & Mount Types (`/taxonomy` -> Patch List -> Stage Plot auto-elevation)
+ * - CUJ-15: User-Editable Stand & Mount Types (`/taxonomy` -> Stand Model Specs propagation)
  * - CUJ-16: Transactional Model Merge (`/models/:id` -> Impact Preview -> Merge & Delete Source)
  * - CUJ-17: Targeted Bulk Edit (`/assets` & `/catalog` multi-select batch edit modals)
  * - CUJ-18: Unit-Level & Batch AI Enrichment (`/enrichment` Units tab & batch review bar)
@@ -25,10 +25,10 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
     {
       id: 'CUJ-15',
       title: 'User-Editable Stand & Mount Types Taxonomy',
-      routes: '`/taxonomy` → Patch List & Stage Plot',
+      routes: '`/taxonomy` → `/models/:id` (Stand Specs)',
       steps: [
         '**Manage Stand & Mount Types (`/taxonomy`):** Open **Taxonomy & Directory** → **Stand Types** confirming all 10 built-in stand/mount types (`Tall Boom` 5 ft, `Extra-Tall / Light Stand` 10 ft, `Catalog Only` speaker/utility mounts, etc.); create a custom `Overhead Choir Boom` (`12 ft` default elevation, `Show in Patch List` enabled, note `Counterweighted 12ft boom`) and confirm its `Custom` badge and `Patch List & Catalog` scope pill.',
-        '**Immediate Propagation to Patch List & Stage Plot Auto-Elevation:** Open `Summer Park Festival` → **Patch List**, add a `Choir OH` channel, select `Overhead Choir Boom` from the dynamic stand dropdown, switch to **Stage Plot**, place `Choir OH` from the **Place from Patch List** tray, and confirm its elevation automatically defaults to `↑12ft`.',
+        '**Immediate Propagation to Catalog Stand Specs (`/models/:id`):** Open `K&M 210/9 Tall Boom Stand` → **Specs & Ports** → **Edit Specs & Ports** and confirm `Overhead Choir Boom` appears immediately in the dynamic **Stand Type** selector.',
       ],
       shots: [
         {
@@ -42,7 +42,7 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
       title: 'Transactional Model Merge',
       routes: '`/models/:id` → `Merge…`',
       steps: [
-        '**Impact Preview & Blank Spec Fill:** Open a duplicate serialized model (`Shure SM58 (Duplicate Import)`), click **Merge…**, select `Shure SM58` in the searchable `<sm-model-picker>`, and verify the live Impact Preview (units, bulk pools, kits, events, patch devices/rows, stage plot references, attachments, AI proposals) plus the **Fill blank target fields from source model** checklist.',
+        '**Impact Preview & Blank Spec Fill:** Open a duplicate serialized model (`Shure SM58 (Duplicate Import)`), click **Merge…**, select `Shure SM58` in the searchable `<sm-model-picker>`, and verify the live Impact Preview (units, bulk pools, kits, events, attachments, AI proposals) plus the **Fill blank target fields from source model** checklist.',
         '**Atomic Execution & Redirect:** Click **Merge & Delete Source**; verify all units, references, and blank target metadata move atomically to `Shure SM58`, the source model is deleted, and the app navigates directly to the surviving target model.',
       ],
       shots: [
@@ -94,7 +94,7 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
       routes: '`/events/:id` → `/share/:token` → `/settings`',
       steps: [
         '**Create Single-Act Share Link:** From `Summer Park Festival`, click **Share Link**, label it `Summer Park — Headliner Advancing`, scope it to the single Headliner act (excluding other acts and redacting internal notes by default), and click **Create & Copy Link**.',
-        '**Unauthenticated Public Read-Only View (`/share/:token`):** Open the generated link in a fresh unauthenticated browser context confirming the branded read-only header, zero sidebar/admin chrome, single-act Stage Plot SVG with **Export SVG** & layer toggles, AC Power Schedule, Patch List, and `Cache-Control: no-store`.',
+        '**Unauthenticated Public Read-Only View (`/share/:token`):** Open the generated link in a fresh unauthenticated browser context confirming the branded read-only header, zero sidebar/admin chrome, single-act embedded Stage Plot SVG (`<img src="blob:...">`) with **Export SVG**, Print B&amp;W / Color toggle, AC Power Schedule, Patch List, and `Cache-Control: no-store`.',
         '**Usage Audit & Instant Revoke (`/settings`):** Open **Settings → Shareable Read-Only Links**, verify `Views: 1`, expand **Access Log** confirming the `Human` visit entry, click **Revoke**, and confirm status flips to `Revoked` (returning `410 Gone` immediately).',
       ],
       shots: [
@@ -220,40 +220,13 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
   if (await dismissToast.isVisible()) await dismissToast.click();
   await snapFull('cuj15-taxonomy-stands');
 
-  // Verify custom stand type is immediately selectable on Event Patch List & auto-elevates on Stage Plot
-  await page.goto(`${baseUrl}/events/evt-fest?tab=patch`);
-  const patchTab = page.locator('sm-event-patch-tab');
-  await expect(patchTab.getByRole('heading', { name: /Input Patch/ })).toBeVisible();
-  const rows = patchTab.locator('sm-event-patch-inputs tbody tr');
-  const beforeCount = await rows.count();
-  await patchTab.getByRole('button', { name: '+ Add Channel' }).click();
-  await expect(rows).toHaveCount(beforeCount + 1);
-  const newRow = rows.last();
-  const sourceInput = newRow.locator('input[type="text"]').first();
-  await sourceInput.fill('Choir OH');
-  await Promise.all([
-    page.waitForResponse((r) => r.url().includes('/inputs/') && r.request().method() === 'PATCH'),
-    sourceInput.press('Tab'),
-  ]);
-  const standSelect = newRow.locator('select').first();
-  await Promise.all([
-    page.waitForResponse((r) => r.url().includes('/inputs/') && r.request().method() === 'PATCH'),
-    standSelect.selectOption('overhead_choir_boom'),
-  ]);
-  await expect(standSelect).toHaveValue('overhead_choir_boom');
-
-  // Switch to Stage Plot, place Choir OH from the tray, and confirm its elevation auto-defaults to 12 ft
-  await page.getByRole('tab', { name: 'Stage Plot' }).click();
-  const spTab = page.locator('sm-event-stage-plot-tab');
-  await expect(spTab.locator('sm-stage-plot-canvas')).toBeVisible();
-  const choirTray = spTab.locator('.tray-item', { hasText: 'Choir OH' });
-  await choirTray.getByRole('button', { name: 'Place' }).click();
-  await expect(
-    spTab
-      .locator('sm-stage-plot-canvas')
-      .locator('text')
-      .filter({ hasText: /Choir OH.*↑12ft/ }),
-  ).toBeVisible();
+  // Verify custom stand type is immediately selectable on Catalog Stand Model Specs
+  await page.goto(`${baseUrl}/models/mod-stand-tall?tab=specs&edit=1`);
+  const standTypeSelect = page.getByLabel('Stand Type');
+  await expect(standTypeSelect).toBeVisible();
+  await expect(standTypeSelect.locator('option[value="overhead_choir_boom"]')).toHaveCount(1);
+  await standTypeSelect.selectOption('overhead_choir_boom');
+  await expect(standTypeSelect).toHaveValue('overhead_choir_boom');
 
   // --- CUJ-16: Transactional Model Merge ---
   const now = new Date().toISOString();
@@ -404,6 +377,7 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
   await expect(
     pubPage.getByRole('heading', { name: 'Summer Park — Headliner Advancing' }),
   ).toBeVisible();
+  await expect(pubPage.locator('img.embedded-svg-img').first()).toBeVisible();
   await pubPage.screenshot({
     path: `${process.cwd()}/docs/cujs/images/cuj19-share-public-event.png`,
     fullPage: true,

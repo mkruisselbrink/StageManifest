@@ -38,13 +38,13 @@ function header(body: string): string {
 describe('ESLint boundary & architecture probes', () => {
   it('rejects depth-3 and depth-4 relative cross-feature imports', async () => {
     const depth3Msgs = await lintSnippet(
-      'app/src/features/events/stage-plot/sub/probe.ts',
+      'app/src/features/events/print/sub/probe.ts',
       header("import '../../../catalog/sm-catalog-view.js';"),
     );
     expect(depth3Msgs.some((m) => m.ruleId === 'sbus/import-boundaries')).toBe(true);
 
     const depth4Msgs = await lintSnippet(
-      'app/src/features/events/stage-plot/a/b/probe.ts',
+      'app/src/features/events/print/a/b/probe.ts',
       header("import '../../../../catalog/sm-catalog-view.js';"),
     );
     expect(depth4Msgs.some((m) => m.ruleId === 'sbus/import-boundaries')).toBe(true);
@@ -137,16 +137,16 @@ describe('ESLint boundary & architecture probes', () => {
     expect(msgs.some((m) => m.ruleId === 'sbus/no-custom-element-define')).toBe(true);
   });
 
-  it('isolates internal features/events/ subfolders in both directions (patch/ <-> stage-plot/)', async () => {
+  it('isolates internal features/events/ subfolders in both directions (gear/ <-> print/)', async () => {
     const forwardMsgs = await lintSnippet(
-      'app/src/features/events/patch/probe.ts',
-      header("import '../stage-plot/stage-plot-live.js';"),
+      'app/src/features/events/gear/probe.ts',
+      header("import '../print/sm-event-pack-sheet.js';"),
     );
     expect(forwardMsgs.some((m) => m.ruleId === 'sbus/import-boundaries')).toBe(true);
 
     const reverseMsgs = await lintSnippet(
-      'app/src/features/events/stage-plot/probe.ts',
-      header("import '../patch/event-patch-mappers.js';"),
+      'app/src/features/events/print/probe.ts',
+      header("import '../gear/sm-event-readiness-panel.js';"),
     );
     expect(reverseMsgs.some((m) => m.ruleId === 'sbus/import-boundaries')).toBe(true);
   });
@@ -264,8 +264,7 @@ describe('ESLint boundary & architecture probes', () => {
 
   it('enforces lazy boundaries on root app/src/features/events/*.ts modules', async () => {
     for (const target of [
-      './patch/event-patch-mappers.js',
-      './stage-plot/stage-plot-live.js',
+      './detail/sm-event-stage-plot-host.js',
       './pack/event-pack-planned.js',
       './print/sm-event-pack-sheet.js',
     ]) {

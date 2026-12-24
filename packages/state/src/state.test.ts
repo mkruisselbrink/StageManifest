@@ -195,22 +195,33 @@ describe('@stagemanifest/state', () => {
       units: [],
       categories: [],
       attachments: [],
-      acts: [
+      embeddedDocuments: [
         {
-          id: 'act-1',
+          id: 'ed-1',
           eventId: 'ev-pinned',
-          name: 'Main Set',
-          actKind: 'act',
-          sortOrder: 1,
-          setStartAt: null,
-          setEndAt: null,
-          notes: '',
-          createdAt: '2026-06-01T12:00:00.000Z',
+          appKind: 'stageplot',
+          label: 'Main Stage',
+          sortOrder: 0,
+          revision: 1,
+          documentJson: '{}',
+          documentSha256: 'abc',
+          summary: {
+            schemaVersion: 1,
+            appKind: 'stageplot',
+            generatorVersion: 1,
+            title: 'Main Stage',
+            linkedModelDemands: [],
+            cableRunDemands: [],
+            capabilityDemands: [],
+            preflight: { errorCount: 0, warningCount: 0, highlights: [] },
+            unlinkedAdvisories: [],
+          },
+          summarySha256: 'def',
+          derivedExports: null,
+          updatedAt: '2026-06-01T12:00:00.000Z',
+          updatedByUserId: null,
         },
       ],
-      patchDevices: [],
-      inputPatches: [],
-      outputPatches: [],
     });
 
     await store.init();
@@ -221,7 +232,7 @@ describe('@stagemanifest/state', () => {
     expect(snap.events.map((e) => e.id)).toEqual(['ev-pinned']);
     expect(snap.models[0]!.defaultReplacementCostCents).toBeNull();
     const reloaded = await store.offline.loadEventBundle('ev-pinned');
-    expect(reloaded?.acts?.map((a) => a.name)).toEqual(['Main Set']);
+    expect(reloaded?.embeddedDocuments?.map((d) => d.label)).toEqual(['Main Stage']);
     expect(reloaded?.models[0]?.defaultReplacementCostCents).toBeNull();
   });
 
@@ -596,7 +607,7 @@ describe('@stagemanifest/state', () => {
     expect(client.catalog).toBeDefined();
     expect(client.units).toBeDefined();
     expect(client.events).toBeDefined();
-    expect(client.patch).toBeDefined();
+    expect(client.embeddedDocs).toBeDefined();
     expect(client.enrichment).toBeDefined();
     expect(client.shares).toBeDefined();
 
@@ -606,7 +617,6 @@ describe('@stagemanifest/state', () => {
     expect(store.catalog).toBeDefined();
     expect(store.units).toBeDefined();
     expect(store.events).toBeDefined();
-    expect(store.patch).toBeDefined();
     expect(store.enrichment).toBeDefined();
     expect(store.shares).toBeDefined();
   });

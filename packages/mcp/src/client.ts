@@ -17,8 +17,8 @@ import {
   type CategorySpecSchema,
   type ConnectorTypeRecord,
   type EnrichmentProposal,
-  type EventPatchSheetPayload,
   type EventReadinessReport,
+  type EventStagePlotApiResponse,
   type ItemModel,
   type Location,
   type Manufacturer,
@@ -288,20 +288,23 @@ export class StageManifestBearerClient {
 
   public getEventReadiness(eventId: string): Promise<{
     readonly readiness: EventReadinessReport;
-    readonly patchSummary?: {
-      readonly actCount: number;
-      readonly deviceCount: number;
-      readonly totalCableRuns: number;
+    readonly stagePlotSummary?: {
+      readonly plotCount: number;
+      readonly circuitCount: number;
+      readonly runCount: number;
       readonly errorCount: number;
       readonly warningCount: number;
-      readonly supersededCableKinds: readonly string[];
     } | null;
   }> {
     return this.call('GET', `/api/events/${encodeURIComponent(eventId)}/readiness`);
   }
 
-  public getEventPatchSheet(eventId: string): Promise<EventPatchSheetPayload> {
-    return this.call('GET', `/api/events/${encodeURIComponent(eventId)}/patch-sheet`);
+  public getEventStagePlot(
+    eventId: string,
+    includeSvgs = false,
+  ): Promise<EventStagePlotApiResponse> {
+    const qs = includeSvgs ? '?includeSvgs=1' : '';
+    return this.call('GET', `/api/events/${encodeURIComponent(eventId)}/stage-plot${qs}`);
   }
 
   public getRfOverview(): Promise<{

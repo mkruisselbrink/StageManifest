@@ -4,7 +4,7 @@
 /**
  * Model Context Protocol (MCP) stdio server exposing StageManifest catalog
  * search, taxonomy/schema lookup, AI enrichment proposal submission, manual &
- * datasheet attachment upload, event readiness, event patch sheet, and RF overview tools.
+ * datasheet attachment upload, event readiness, event stage plot & patch sheet, and RF overview tools.
  */
 
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
@@ -164,12 +164,15 @@ export const STAGE_MANIFEST_MCP_TOOLS = [
     },
   },
   {
-    name: 'get_event_patch_sheet',
+    name: 'get_event_stage_plot',
     description:
-      'Fetch an event’s full Input/Output Patch List, multi-act / Festival Base layers, multi-hop patch devices, cross-act peak gear/stand/cable rollup, and live hardware validation diagnostics.',
+      'Fetch an event’s embedded stage plot documents with full Input/Output Patch Lists (patchSheet), acts, power circuits, and demand/preflight summaries (omits raw SVG markup by default unless includeSvgs is true).',
     inputSchema: {
       type: 'object',
-      properties: { eventId: { type: 'string' } },
+      properties: {
+        eventId: { type: 'string' },
+        includeSvgs: { type: 'boolean' },
+      },
       required: ['eventId'],
     },
   },
@@ -315,13 +318,17 @@ export function createStageManifestMcpServer(
 
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const args = (request.params.arguments ?? {}) as Record<string, unknown>;
+    const s = (k: string): string | undefined =>
+      typeof args[k] === 'string' ? (args[k] as string) : undefined;
+    const n = (k: string): number | undefined =>
+      typeof args[k] === 'number' ? (args[k] as number) : undefined;
     let result: unknown;
 
     switch (request.params.name) {
       case 'search_models':
         result = await client.searchModels({
-          q: typeof args.q === 'string' ? args.q : undefined,
-          categoryId: typeof args.categoryId === 'string' ? args.categoryId : undefined,
+          q: s('q'),
+          categoryId: s('categoryId'),
           missingManual: args.missingManual === true,
           missingDatasheet: args.missingDatasheet === true,
           missingPorts: args.missingPorts === true,
@@ -342,40 +349,34 @@ export function createStageManifestMcpServer(
       }
       case 'propose_model_enrichment':
         result = await client.proposeEnrichment(String(args.modelId), {
-          proposedName: typeof args.proposedName === 'string' ? args.proposedName : undefined,
-          proposedModelNumber:
-            typeof args.proposedModelNumber === 'string' ? args.proposedModelNumber : undefined,
-          proposedManufacturerId:
-            typeof args.proposedManufacturerId === 'string'
-              ? args.proposedManufacturerId
-              : undefined,
-          proposedCategoryId:
-            typeof args.proposedCategoryId === 'string' ? args.proposedCategoryId : undefined,
+          proposedName: s('proposedName'),
+          proposedModelNumber: s('proposedModelNumber'),
+          proposedManufacturerId: s('proposedManufacturerId'),
+          proposedCategoryId: s('proposedCategoryId'),
           proposedSpecs: args.proposedSpecs,
           proposedPorts: args.proposedPorts,
           proposedRequirements: args.proposedRequirements,
           proposedProvides: args.proposedProvides,
           proposedProvidesInternally: args.proposedProvidesInternally,
-          proposedWeightGrams:
-            typeof args.proposedWeightGrams === 'number' ? args.proposedWeightGrams : undefined,
-          proposedNotes: typeof args.proposedNotes === 'string' ? args.proposedNotes : undefined,
+          proposedWeightGrams: n('proposedWeightGrams'),
+          proposedNotes: s('proposedNotes'),
           proposedAttachmentReclassifications: Array.isArray(
             args.proposedAttachmentReclassifications,
           )
             ? (args.proposedAttachmentReclassifications as AttachmentReclassificationProposal[])
             : undefined,
-          sourceSummary: typeof args.sourceSummary === 'string' ? args.sourceSummary : undefined,
+          sourceSummary: s('sourceSummary'),
         });
         break;
       case 'propose_model_attachment': {
         const kind = String(args.kind) as StagedProposalAttachmentKind;
         const loaded = await loadAttachmentPayload({
           kind,
-          filename: typeof args.filename === 'string' ? args.filename : undefined,
-          sourceUrl: typeof args.sourceUrl === 'string' ? args.sourceUrl : undefined,
-          filePath: typeof args.filePath === 'string' ? args.filePath : undefined,
-          contentBase64: typeof args.contentBase64 === 'string' ? args.contentBase64 : undefined,
-          mimeType: typeof args.mimeType === 'string' ? args.mimeType : undefined,
+          filename: s('filename'),
+          sourceUrl: s('sourceUrl'),
+          filePath: s('filePath'),
+          contentBase64: s('contentBase64'),
+          mimeType: s('mimeType'),
           fetchImpl: options.remoteFetchImpl,
         });
         result = await client.proposeModelAttachment(String(args.modelId), {
@@ -384,8 +385,8 @@ export function createStageManifestMcpServer(
           mimeType: loaded.mimeType,
           data: loaded.data,
           sourceUrl: loaded.sourceUrl,
-          proposalId: typeof args.proposalId === 'string' ? args.proposalId : undefined,
-          sourceSummary: typeof args.sourceSummary === 'string' ? args.sourceSummary : undefined,
+          proposalId: s('proposalId'),
+          sourceSummary: s('sourceSummary'),
         });
         break;
       }
@@ -395,27 +396,25 @@ export function createStageManifestMcpServer(
       case 'get_event_readiness':
         result = await client.getEventReadiness(String(args.eventId));
         break;
-      case 'get_event_patch_sheet':
-        result = await client.getEventPatchSheet(String(args.eventId));
+      case 'get_event_stage_plot':
+        result = await client.getEventStagePlot(String(args.eventId), args.includeSvgs === true);
         break;
       case 'get_rf_overview':
         result = await client.getRfOverview();
         break;
       case 'list_units':
         result = await client.listUnits({
-          modelId: typeof args.modelId === 'string' ? args.modelId : undefined,
-          categoryId: typeof args.categoryId === 'string' ? args.categoryId : undefined,
-          locationId: typeof args.locationId === 'string' ? args.locationId : undefined,
-          status: typeof args.status === 'string' ? args.status : undefined,
-          q: typeof args.search === 'string' ? args.search : undefined,
+          modelId: s('modelId'),
+          categoryId: s('categoryId'),
+          locationId: s('locationId'),
+          status: s('status'),
+          q: s('search'),
         });
         break;
       case 'get_unit':
         result = await client.getUnit(String(args.id));
         break;
       case 'propose_unit_enrichment': {
-        const s = (k: string) => (typeof args[k] === 'string' ? (args[k] as string) : undefined);
-        const n = (k: string) => (typeof args[k] === 'number' ? (args[k] as number) : undefined);
         result = await client.proposeUnitEnrichment({
           unitId: String(args.unitId),
           proposedAssetTag: s('proposedAssetTag'),
@@ -437,18 +436,18 @@ export function createStageManifestMcpServer(
       }
       case 'propose_unit_attachment': {
         const kind = String(args.kind) as StagedUnitProposalAttachmentKind;
-        const proposalId = typeof args.proposalId === 'string' ? args.proposalId : undefined;
-        const unitId = typeof args.unitId === 'string' ? args.unitId : undefined;
+        const proposalId = s('proposalId');
+        const unitId = s('unitId');
         if (!proposalId && !unitId) {
           throw new Error('propose_unit_attachment requires either proposalId or unitId.');
         }
         const loaded = await loadAttachmentPayload({
           kind,
-          filename: typeof args.filename === 'string' ? args.filename : undefined,
-          sourceUrl: typeof args.sourceUrl === 'string' ? args.sourceUrl : undefined,
-          filePath: typeof args.filePath === 'string' ? args.filePath : undefined,
-          contentBase64: typeof args.contentBase64 === 'string' ? args.contentBase64 : undefined,
-          mimeType: typeof args.mimeType === 'string' ? args.mimeType : undefined,
+          filename: s('filename'),
+          sourceUrl: s('sourceUrl'),
+          filePath: s('filePath'),
+          contentBase64: s('contentBase64'),
+          mimeType: s('mimeType'),
           fetchImpl: options.remoteFetchImpl,
         });
         result = await client.proposeUnitAttachment(

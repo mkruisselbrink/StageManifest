@@ -78,7 +78,7 @@ describe('Transactional Model Merge & Targeted Bulk Edit', () => {
     expect(unitRes.status).toBe(201);
     const unitId = unitRes.json<{ unit: { id: string } }>().unit.id;
 
-    // Create an event + item + act + input patch + stage plot referencing source model
+    // Create an event + item + embedded stage plot summary referencing source model
     const evRes = await dispatch(handle, 'POST', '/api/events', {
       headers: adminHeaders,
       json: {
@@ -92,39 +92,26 @@ describe('Transactional Model Merge & Targeted Bulk Edit', () => {
       headers: adminHeaders,
       json: { modelId: srcId, quantity: 1 },
     });
-    const actRes = await dispatch(handle, 'POST', `/api/events/${eventId}/acts`, {
+    const docPost = await dispatch(handle, 'POST', `/api/events/${eventId}/documents`, {
       headers: adminHeaders,
-      json: { name: 'Main Set', actKind: 'act' },
-    });
-    const actId = actRes.json<{ act: { id: string } }>().act.id;
-    await dispatch(handle, 'POST', `/api/events/${eventId}/acts/${actId}/inputs`, {
-      headers: adminHeaders,
-      json: { channelNumber: 1, sourceName: 'Lead Vox', gearModelId: srcId },
-    });
-    const plotPut = await dispatch(
-      handle,
-      'PUT',
-      `/api/events/${eventId}/acts/${actId}/stage-plot`,
-      {
-        headers: adminHeaders,
-        json: {
-          nodes: [
-            {
-              id: 'n1',
-              kind: 'input',
-              label: 'Lead Vox',
-              xFt: 10,
-              yFt: 8,
-              elevationFt: 5,
-              modelId: srcId,
-            },
-          ],
-          cableRuns: [],
-          powerDrops: [],
+      json: {
+        appKind: 'stageplot',
+        label: 'Main Stage',
+        documentJson: '{"acts":[{"id":"act-1"}]}',
+        summary: {
+          schemaVersion: 1,
+          appKind: 'stageplot',
+          generatorVersion: 1,
+          title: 'Main Stage',
+          linkedModelDemands: [{ modelId: srcId, modelName: 'Shure SM58 (Dup)', quantity: 1 }],
+          cableRunDemands: [],
+          capabilityDemands: [],
+          preflight: { errorCount: 0, warningCount: 0, highlights: [] },
+          unlinkedAdvisories: [],
         },
       },
-    );
-    expect(plotPut.status).toBe(200);
+    });
+    expect(docPost.status).toBe(201);
 
     // Crew forbidden
     expect(
@@ -160,16 +147,14 @@ describe('Transactional Model Merge & Targeted Bulk Edit', () => {
         counts: {
           assetUnits: number;
           eventItems: number;
-          inputPatches: number;
-          stagePlotRefs: number;
+          embeddedDocRefs: number;
         };
         blankFieldsToFill: Array<{ field: string }>;
       };
     }>().preview;
     expect(preview.counts.assetUnits).toBe(1);
     expect(preview.counts.eventItems).toBe(1);
-    expect(preview.counts.inputPatches).toBe(1);
-    expect(preview.counts.stagePlotRefs).toBe(1);
+    expect(preview.counts.embeddedDocRefs).toBe(1);
     expect(preview.blankFieldsToFill.some((f) => f.field === 'weightGrams')).toBe(true);
     expect(preview.blankFieldsToFill.some((f) => f.field === 'specs.micType')).toBe(true);
 
@@ -194,14 +179,6 @@ describe('Transactional Model Merge & Targeted Bulk Edit', () => {
       await dispatch(handle, 'GET', `/api/units/${unitId}`, { headers: adminHeaders })
     ).json<{ unit: { modelId: string } }>().unit;
     expect(unitAfter.modelId).toBe(tgtId);
-
-    // Stage plot node repointed
-    const plotsAfter = (
-      await dispatch(handle, 'GET', `/api/events/${eventId}/stage-plots`, {
-        headers: adminHeaders,
-      })
-    ).json<{ plots: Array<{ nodes: { items: Array<{ modelId?: string }> } }> }>().plots;
-    expect(plotsAfter[0]!.nodes.items[0]!.modelId).toBe(tgtId);
   });
 
   it('sums co-located bulk pools during bulk model merge and supports /api/units/bulk-edit & /api/models/bulk-edit', async () => {
