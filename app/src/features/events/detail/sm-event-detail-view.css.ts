@@ -33,9 +33,9 @@ export const eventDetailStyles = css`
     border-left: 1px solid var(--sm-border);
   }
   .btn-quiet {
-    background: transparent;
-    border-color: var(--sm-border);
-    color: var(--sm-text-muted);
+    background: var(--sm-surface-subtle, color-mix(in srgb, var(--sm-text) 5%, transparent));
+    border-color: var(--sm-border-strong, var(--sm-border));
+    color: var(--sm-text);
   }
   .btn-quiet:hover:not(:disabled) {
     background: var(--sm-surface-hover);

@@ -100,9 +100,11 @@ export const eventReadinessPanelStyles = css`
     gap: 0.25rem;
   }
   .embedded-highlight-row {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    flex-wrap: wrap;
+    display: block;
+    line-height: 1.45;
+  }
+  .embedded-highlight-row .badge {
+    margin-right: 0.35rem;
+    vertical-align: baseline;
   }
 `;

@@ -93,8 +93,8 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
       title: 'Shareable & Revocable Read-Only Links',
       routes: '`/events/:id` → `/share/:token` → `/settings`',
       steps: [
-        '**Create Single-Act Share Link:** From `Summer Park Festival`, click **Share Link**, label it `Summer Park — Headliner Advancing`, scope it to the single Headliner act (excluding other acts), check **Include Internal Notes** (unchecked/redacted by default) so patch notes display in the shared packet, and click **Create & Copy Link**.',
-        '**Unauthenticated Public Read-Only View (`/share/:token`):** Open the generated link in a fresh unauthenticated browser context confirming the branded read-only header, zero sidebar/admin chrome, single-act embedded Stage Plot SVG (`<img src="blob:...">`) with **Export SVG**, Print B&amp;W / Color toggle, AC Power Schedule, Patch List, and `Cache-Control: no-store`.',
+        '**Create Single-Act Share Link:** From `Summer Park Festival`, click **Share Link**, label it `Summer Park — Headliner Advancing`, scope it to the single Headliner act (excluding other acts), check **Event Pack List** and **Include Internal Notes** (unchecked/redacted by default) so patch notes and planned gear display in the shared packet, and click **Create & Copy Link**.',
+        '**Unauthenticated Public Read-Only View (`/share/:token`):** Open the generated link in a fresh unauthenticated browser context confirming the branded read-only header, zero sidebar/admin chrome, single-act embedded Stage Plot SVG (`<img src="blob:...">`) with **Export SVG**, Print B&amp;W / Color toggle, AC Power Schedule, Patch List, Event Pack List, and `Cache-Control: no-store`.',
         '**Usage Audit & Instant Revoke (`/settings`):** Open **Settings → Shareable Read-Only Links**, verify `Views: 1`, expand **Access Log** confirming the `Human` visit entry, click **Revoke**, and confirm status flips to `Revoked` (returning `410 Gone` immediately).',
       ],
       shots: [
@@ -115,20 +115,28 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
           caption: 'CUJ-19d Public Share View — Single-Act Input & Output Patch List',
         },
         {
+          shot: 'cuj19-share-public-pack',
+          caption: 'CUJ-19e Public Share View — Event Pack List',
+        },
+        {
           shot: 'cuj19-share-public-mobile',
-          caption: 'CUJ-19e Mobile (390×844) Public Unauthenticated Share View (Stage Plot)',
+          caption: 'CUJ-19f Mobile (390×844) Public Unauthenticated Share View (Stage Plot)',
+        },
+        {
+          shot: 'cuj19-share-public-mobile-power',
+          caption: 'CUJ-19g Mobile (390×844) Public Unauthenticated Share View (AC Power Schedule)',
         },
         {
           shot: 'cuj19-share-public-mobile-patch',
-          caption: 'CUJ-19f Mobile (390×844) Public Unauthenticated Share View (Patch List)',
+          caption: 'CUJ-19h Mobile (390×844) Public Unauthenticated Share View (Patch List)',
         },
         {
           shot: 'cuj19-share-settings',
-          caption: 'CUJ-19g Settings Shareable Read-Only Links Audit Table & Access Log',
+          caption: 'CUJ-19i Settings Shareable Read-Only Links Audit Table & Access Log',
         },
         {
           shot: 'cuj19-share-revoked',
-          caption: 'CUJ-19h Revoked Share Link Public Error Screen (410 Gone)',
+          caption: 'CUJ-19j Revoked Share Link Public Error Screen (410 Gone)',
         },
       ],
     },
@@ -368,6 +376,7 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
   const actOptions = await actSelect.locator('option').allInnerTexts();
   const headlinerOpt = actOptions.find((t) => t.includes('Headliner'));
   if (headlinerOpt) await actSelect.selectOption({ label: headlinerOpt });
+  await shareModal.getByLabel('Event Pack List').check();
   await shareModal.getByLabel('Include Internal Notes').check();
   await snap('cuj19-share-modal');
 
@@ -419,6 +428,13 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
     fullPage: true,
   });
 
+  await pubPage.getByRole('tab', { name: /Pack List/ }).click();
+  await expect(pubPage.getByText('EV Everse 8 Powered Speaker')).toBeVisible();
+  await pubPage.screenshot({
+    path: `${process.cwd()}/docs/cujs/images/cuj19-share-public-pack.png`,
+    fullPage: true,
+  });
+
   await pubPage.getByRole('tab', { name: 'Stage Plot' }).click();
   await pubPage.setViewportSize({ width: 390, height: 844 });
   await pubPage.waitForTimeout(150);
@@ -428,6 +444,18 @@ export async function runCatalogHygieneAndSharingJourneys(ctx: CujRunnerContext)
   expect(shareMobileOverflow).toBe(false);
   await pubPage.screenshot({
     path: `${process.cwd()}/docs/cujs/images/cuj19-share-public-mobile.png`,
+    fullPage: true,
+  });
+
+  await pubPage.getByRole('tab', { name: 'AC Power Schedule' }).click();
+  await expect(pubPage.getByText('SR 20A')).toBeVisible();
+  await pubPage.waitForTimeout(100);
+  const powerMobileOverflow = await pubPage.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth + 2,
+  );
+  expect(powerMobileOverflow).toBe(false);
+  await pubPage.screenshot({
+    path: `${process.cwd()}/docs/cujs/images/cuj19-share-public-mobile-power.png`,
     fullPage: true,
   });
   await pubPage.getByRole('tab', { name: 'Patch List' }).click();

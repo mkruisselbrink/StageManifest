@@ -57,6 +57,12 @@ export const shareViewStyles = css`
     margin-bottom: 0.5rem;
     border-bottom: 1px solid #e2e8f0;
   }
+  .svg-frame-head--compact {
+    justify-content: flex-end;
+    padding-bottom: 0;
+    margin-bottom: 0.25rem;
+    border-bottom: none;
+  }
   .svg-frame-head .btn {
     background: #ffffff;
     color: #0f172a;
@@ -160,6 +166,9 @@ export const shareViewStyles = css`
   .print-section.is-hidden {
     display: none;
   }
+  .mobile-scroll-hint {
+    display: none;
+  }
   @media (max-width: 640px) {
     .page {
       padding: 1rem 0.75rem 2.5rem;
@@ -177,6 +186,25 @@ export const shareViewStyles = css`
     .share-tab {
       padding: 0.45rem 0.65rem;
       font-size: 0.84rem;
+    }
+    .mobile-scroll-hint {
+      display: block;
+      margin-bottom: 0.25rem;
+    }
+    .table-wrap {
+      box-shadow: inset -12px 0 12px -12px rgba(15, 23, 42, 0.22);
+    }
+    .table-wrap th:first-child,
+    .table-wrap td:first-child {
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      background: var(--sm-surface);
+      box-shadow: 2px 0 4px -2px rgba(15, 23, 42, 0.14);
+    }
+    .table-wrap th:first-child {
+      z-index: 2;
+      background: var(--sm-surface-raised);
     }
   }
   .print-only-heading {

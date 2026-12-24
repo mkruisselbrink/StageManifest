@@ -262,17 +262,25 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
           caption: 'CUJ-13a Embedded WebStagePlot Studio & Multi-Stage Switcher',
         },
         {
+          shot: 'cuj13-embedded-tech-pack',
+          caption: 'CUJ-13b Embedded WebStagePlot 2. Tech Pack View (Patch, Nodes & Power)',
+        },
+        {
           shot: 'cuj13-readiness-reconciliation',
-          caption: 'CUJ-13b Plan & Readiness Reconciliation with Embedded Model Demands',
+          caption: 'CUJ-13c Plan & Readiness Reconciliation with Embedded Model Demands',
         },
         {
           shot: 'cuj13-readiness-warnings-advisories',
           caption:
-            'CUJ-13c Plan & Readiness Pre-Flight Warnings, Length-Verified Cable Runs & Unlinked Advisories',
+            'CUJ-13d Plan & Readiness Pre-Flight Warnings, Length-Verified Cable Runs & Unlinked Advisories',
         },
         {
           shot: 'cuj13-stageplot-dark',
-          caption: 'CUJ-13d Stage Plot & Patch in Dark Mode',
+          caption: 'CUJ-13e Stage Plot & Patch in Dark Mode',
+        },
+        {
+          shot: 'cuj13-readiness-dark',
+          caption: 'CUJ-13f Plan & Readiness Shortfalls & Conflicts in Dark Mode',
         },
       ],
     },
@@ -305,6 +313,10 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
         {
           shot: 'cuj14-offline-stageplot-patch',
           caption: 'CUJ-14e Crew Offline Read-Only Patch List Preview',
+        },
+        {
+          shot: 'cuj14-offline-mobile',
+          caption: 'CUJ-14f Mobile (390×844) Crew Offline Stored Stage Plot Preview',
         },
       ],
     },
@@ -450,6 +462,15 @@ export async function runEmbeddedStagePlotJourneys(
       .waitFor({ state: 'hidden', timeout: 5000 })
       .catch(() => {});
     await snap('cuj13-embedded-stageplot-studio');
+
+    const techPackBtn = frame.getByText('2. Tech Pack', { exact: true });
+    if (await techPackBtn.isVisible()) {
+      await techPackBtn.click();
+      await page.waitForTimeout(200);
+      await snap('cuj13-embedded-tech-pack');
+      await frame.getByText('1. Editor', { exact: true }).click();
+      await page.waitForTimeout(150);
+    }
   } else {
     const now = new Date().toISOString();
     db.run(
@@ -599,6 +620,10 @@ export async function runEmbeddedStagePlotJourneys(
   }
   await dismissToasts();
   await snap('cuj13-stageplot-dark');
+  await page.goto(`${baseUrl}/events/evt-fest?tab=plan`);
+  await expect(page.locator('[data-testid="embedded-preflight-summary"]')).toBeVisible();
+  await dismissToasts();
+  await snapFull('cuj13-readiness-dark');
   await nav()
     .getByRole('button', { name: /Settings/ })
     .click();
@@ -675,6 +700,16 @@ export async function runEmbeddedStagePlotJourneys(
   await page.locator('sm-embed-app-frame').getByRole('tab', { name: 'Patch List' }).click();
   await expect(page.locator('sm-embed-app-frame').getByText('Lead Vox')).toBeVisible();
   await snap('cuj14-offline-stageplot-patch');
+
+  await page.locator('sm-embed-app-frame').getByRole('tab', { name: 'Stage Plot' }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(200);
+  const offlineMobileOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth + 2,
+  );
+  expect(offlineMobileOverflow).toBe(false);
+  await snap('cuj14-offline-mobile');
+  await page.setViewportSize({ width: 1440, height: 900 });
 
   // Restore online Admin session cleanly for CUJ-15..23
   await ctx.setOffline(false);

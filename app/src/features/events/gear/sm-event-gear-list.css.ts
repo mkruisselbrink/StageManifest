@@ -27,11 +27,15 @@ export const gearListStyles = css`
   .item-top > .sm-row-sm:first-child {
     min-width: 0;
     flex: 1 1 auto;
+    gap: 0.3rem;
   }
   .item-top > .sm-row-sm:last-child {
     margin-left: auto;
     flex-shrink: 0;
-    gap: 0.25rem;
+    gap: 0.22rem;
+  }
+  .item-top > .sm-row-sm:last-child .btn-sm {
+    padding: 0.22rem 0.45rem;
   }
   @media (max-width: 520px) {
     .item-top {

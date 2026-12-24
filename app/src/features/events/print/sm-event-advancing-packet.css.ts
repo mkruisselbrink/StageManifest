@@ -141,5 +141,8 @@ export const eventAdvancingPacketStyles = css`
     .packet-load-cell {
       white-space: nowrap;
     }
+    .mobile-scroll-hint {
+      display: none !important;
+    }
   }
 `;

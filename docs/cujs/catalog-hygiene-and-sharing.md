@@ -6,7 +6,7 @@ User-editable Stand & Mount Types taxonomy, transactional Model Merge, targeted 
 
 - **Back to index:** [CUJ Index](README.md)
 - **Executable spec:** [`docs/scripts/cuj-catalog-hygiene-and-sharing.ts`](../../docs/scripts/cuj-catalog-hygiene-and-sharing.ts)
-- **Coverage:** 9 journeys · 22 Retina screenshots
+- **Coverage:** 9 journeys · 24 Retina screenshots
 
 ---
 
@@ -50,8 +50,8 @@ User-editable Stand & Mount Types taxonomy, transactional Model Merge, targeted 
 
 ## CUJ-19 — Shareable & Revocable Read-Only Links (`/events/:id` → `/share/:token` → `/settings`)
 
-1. **Create Single-Act Share Link:** From `Summer Park Festival`, click **Share Link**, label it `Summer Park — Headliner Advancing`, scope it to the single Headliner act (excluding other acts), check **Include Internal Notes** (unchecked/redacted by default) so patch notes display in the shared packet, and click **Create & Copy Link**.
-2. **Unauthenticated Public Read-Only View (`/share/:token`):** Open the generated link in a fresh unauthenticated browser context confirming the branded read-only header, zero sidebar/admin chrome, single-act embedded Stage Plot SVG (`<img src="blob:...">`) with **Export SVG**, Print B&amp;W / Color toggle, AC Power Schedule, Patch List, and `Cache-Control: no-store`.
+1. **Create Single-Act Share Link:** From `Summer Park Festival`, click **Share Link**, label it `Summer Park — Headliner Advancing`, scope it to the single Headliner act (excluding other acts), check **Event Pack List** and **Include Internal Notes** (unchecked/redacted by default) so patch notes and planned gear display in the shared packet, and click **Create & Copy Link**.
+2. **Unauthenticated Public Read-Only View (`/share/:token`):** Open the generated link in a fresh unauthenticated browser context confirming the branded read-only header, zero sidebar/admin chrome, single-act embedded Stage Plot SVG (`<img src="blob:...">`) with **Export SVG**, Print B&amp;W / Color toggle, AC Power Schedule, Patch List, Event Pack List, and `Cache-Control: no-store`.
 3. **Usage Audit & Instant Revoke (`/settings`):** Open **Settings → Shareable Read-Only Links**, verify `Views: 1`, expand **Access Log** confirming the `Human` visit entry, click **Revoke**, and confirm status flips to `Revoked` (returning `410 Gone` immediately).
 
 ![CUJ-19a Create Shareable Read-Only Link Modal](images/cuj19-share-modal.png)
@@ -62,13 +62,17 @@ User-editable Stand & Mount Types taxonomy, transactional Model Merge, targeted 
 
 ![CUJ-19d Public Share View — Single-Act Input & Output Patch List](images/cuj19-share-public-patch.png)
 
-![CUJ-19e Mobile (390×844) Public Unauthenticated Share View (Stage Plot)](images/cuj19-share-public-mobile.png)
+![CUJ-19e Public Share View — Event Pack List](images/cuj19-share-public-pack.png)
 
-![CUJ-19f Mobile (390×844) Public Unauthenticated Share View (Patch List)](images/cuj19-share-public-mobile-patch.png)
+![CUJ-19f Mobile (390×844) Public Unauthenticated Share View (Stage Plot)](images/cuj19-share-public-mobile.png)
 
-![CUJ-19g Settings Shareable Read-Only Links Audit Table & Access Log](images/cuj19-share-settings.png)
+![CUJ-19g Mobile (390×844) Public Unauthenticated Share View (AC Power Schedule)](images/cuj19-share-public-mobile-power.png)
 
-![CUJ-19h Revoked Share Link Public Error Screen (410 Gone)](images/cuj19-share-revoked.png)
+![CUJ-19h Mobile (390×844) Public Unauthenticated Share View (Patch List)](images/cuj19-share-public-mobile-patch.png)
+
+![CUJ-19i Settings Shareable Read-Only Links Audit Table & Access Log](images/cuj19-share-settings.png)
+
+![CUJ-19j Revoked Share Link Public Error Screen (410 Gone)](images/cuj19-share-revoked.png)
 
 ---
 

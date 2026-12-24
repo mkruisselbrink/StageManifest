@@ -97,8 +97,12 @@ export function renderStagePlotDocBar(p: {
           ${p.activeDoc ? html`<span class="badge">Rev ${p.activeDoc.revision}</span>` : ''}
           ${
             p.embedDirty
-              ? html`<span class="badge badge-warn" data-testid="embed-dirty-badge">
-                  Unsaved changes
+              ? html`<span
+                  class="badge badge-warn"
+                  data-testid="embed-dirty-badge"
+                  title="Unsaved stage plot edits will prompt before switching stages or leaving"
+                >
+                  Pending Save
                 </span>`
               : ''
           }
@@ -108,13 +112,15 @@ export function renderStagePlotDocBar(p: {
                   <button
                     type="button"
                     class="btn btn-sm"
+                    title="Rename stage plot document"
                     @click=${() => p.onOpenRename(p.activeDoc!.id, p.activeDoc!.label)}
                   >
-                    Rename
+                    Rename Stage
                   </button>
                   <button
                     type="button"
                     class="btn btn-sm btn-danger"
+                    title="Delete stage plot document"
                     @click=${() => p.onOpenDelete(p.activeDoc!.id)}
                   >
                     Delete
@@ -170,7 +176,7 @@ export function renderStagePlotDocBar(p: {
                               class="btn btn-sm"
                               @click=${() => p.onOpenRename(p.activeDoc!.id, p.activeDoc!.label)}
                             >
-                              Rename
+                              Rename Stage
                             </button>
                             <button
                               type="button"

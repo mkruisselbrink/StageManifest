@@ -259,31 +259,31 @@ export function renderSharedEmbeddedAdvancing(p: {
                   }
                 </h3>
                 <div class="svg-frame">
-                  <div class="no-print svg-frame-head">
-                    <div>
-                      ${
-                        hasBw && hasColor
-                          ? html`
-                              <div class="seg-group" role="group" aria-label="Plot color mode">
-                                <button
-                                  type="button"
-                                  class="seg-btn ${p.colorMode === 'print_bw' ? 'active' : ''}"
-                                  @click=${() => p.onColorMode('print_bw')}
-                                >
-                                  B&amp;W Print
-                                </button>
-                                <button
-                                  type="button"
-                                  class="seg-btn ${p.colorMode === 'print_color' ? 'active' : ''}"
-                                  @click=${() => p.onColorMode('print_color')}
-                                >
-                                  Color
-                                </button>
-                              </div>
-                            `
-                          : ''
-                      }
-                    </div>
+                  <div
+                    class="no-print svg-frame-head ${hasBw && hasColor ? '' : 'svg-frame-head--compact'}"
+                  >
+                    ${
+                      hasBw && hasColor
+                        ? html`
+                            <div class="seg-group" role="group" aria-label="Plot color mode">
+                              <button
+                                type="button"
+                                class="seg-btn ${p.colorMode === 'print_bw' ? 'active' : ''}"
+                                @click=${() => p.onColorMode('print_bw')}
+                              >
+                                B&amp;W Print
+                              </button>
+                              <button
+                                type="button"
+                                class="seg-btn ${p.colorMode === 'print_color' ? 'active' : ''}"
+                                @click=${() => p.onColorMode('print_color')}
+                              >
+                                Color
+                              </button>
+                            </div>
+                          `
+                        : ''
+                    }
                     <button
                       type="button"
                       class="btn btn-sm"

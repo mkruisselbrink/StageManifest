@@ -6,7 +6,7 @@ Two-origin embedded WebStagePlot editor, multi-stage document switching, live Ev
 
 - **Back to index:** [CUJ Index](README.md)
 - **Executable spec:** [`docs/scripts/cuj-embedded-stageplot.ts`](../../docs/scripts/cuj-embedded-stageplot.ts)
-- **Coverage:** 2 journeys · 9 Retina screenshots
+- **Coverage:** 2 journeys · 12 Retina screenshots
 
 ---
 
@@ -18,11 +18,15 @@ Two-origin embedded WebStagePlot editor, multi-stage document switching, live Ev
 
 ![CUJ-13a Embedded WebStagePlot Studio & Multi-Stage Switcher](images/cuj13-embedded-stageplot-studio.png)
 
-![CUJ-13b Plan & Readiness Reconciliation with Embedded Model Demands](images/cuj13-readiness-reconciliation.png)
+![CUJ-13b Embedded WebStagePlot 2. Tech Pack View (Patch, Nodes & Power)](images/cuj13-embedded-tech-pack.png)
 
-![CUJ-13c Plan & Readiness Pre-Flight Warnings, Length-Verified Cable Runs & Unlinked Advisories](images/cuj13-readiness-warnings-advisories.png)
+![CUJ-13c Plan & Readiness Reconciliation with Embedded Model Demands](images/cuj13-readiness-reconciliation.png)
 
-![CUJ-13d Stage Plot & Patch in Dark Mode](images/cuj13-stageplot-dark.png)
+![CUJ-13d Plan & Readiness Pre-Flight Warnings, Length-Verified Cable Runs & Unlinked Advisories](images/cuj13-readiness-warnings-advisories.png)
+
+![CUJ-13e Stage Plot & Patch in Dark Mode](images/cuj13-stageplot-dark.png)
+
+![CUJ-13f Plan & Readiness Shortfalls & Conflicts in Dark Mode](images/cuj13-readiness-dark.png)
 
 ---
 
@@ -40,3 +44,5 @@ Two-origin embedded WebStagePlot editor, multi-stage document switching, live Ev
 ![CUJ-14d Crew Offline Read-Only Stored Stage Plot & Patch Preview](images/cuj14-offline-stageplot-preview.png)
 
 ![CUJ-14e Crew Offline Read-Only Patch List Preview](images/cuj14-offline-stageplot-patch.png)
+
+![CUJ-14f Mobile (390×844) Crew Offline Stored Stage Plot Preview](images/cuj14-offline-mobile.png)

@@ -203,7 +203,19 @@ export class SmEventReadinessPanel extends LitElement {
                                     )}
                                   </div>
                                 `
-                              : ''
+                              : this.isAdmin && ri.shortfall > 0
+                                ? html`
+                                    <div class="no-print readiness-suggest-row">
+                                      <button
+                                        type="button"
+                                        class="link-btn sm-text-xs"
+                                        @click=${() => navigateTo('/catalog')}
+                                      >
+                                        Find in Catalog →
+                                      </button>
+                                    </div>
+                                  `
+                                : ''
                           }
                         </div>
                         <div class="readiness-badge-col">

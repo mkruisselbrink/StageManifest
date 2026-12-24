@@ -51,19 +51,20 @@ export class SmEventAdvancingPacket extends LitElement {
   private readonly svgCache = new SvgBlobUrlCache(this);
 
   protected override render() {
-    if (!this.active || !this.event) return html``;
+    const ev = this.event;
+    if (!this.active || !ev) return html``;
 
-    const dateLine = formatDateRange(
-      this.event.startAt,
-      this.event.endAt,
-      this.state?.instanceTimezone ?? 'UTC',
-    );
+    const dateLine = formatDateRange(ev.startAt, ev.endAt, this.state?.instanceTimezone ?? 'UTC');
     const footerBrand = this.state?.companyName?.trim() || 'StageManifest';
     const stageDocs = this.embeddedDocs.filter(
       (d) => d.appKind === 'stageplot' && d.derivedExports,
     );
     const activeKeys = new Set<string>();
-    const pages: TemplateResult[] = [];
+    const pages: Array<{
+      readonly heading: string;
+      readonly footerLeft: string;
+      readonly body: TemplateResult;
+    }> = [];
 
     const sepIdx = this.selectedActId.indexOf('::');
     const selectedDocId = sepIdx >= 0 ? this.selectedActId.slice(0, sepIdx) : '';
@@ -81,6 +82,7 @@ export class SmEventAdvancingPacket extends LitElement {
       ]);
       if (selectedActKey && !actIds.has(selectedActKey)) continue;
       const targetActIds = selectedActKey ? [selectedActKey] : Array.from(actIds);
+      const revLabel = `Rev ${doc.revision}`;
 
       for (const actId of targetActIds) {
         const actObj = acts.find((a) => a.actId === actId) ?? null;
@@ -93,15 +95,10 @@ export class SmEventAdvancingPacket extends LitElement {
         if (svgObj || (actObj && this.includePowerSchedule)) {
           const cacheKey = `pkt:${doc.id}:${actId}:${svgObj?.colorMode ?? 'none'}`;
           if (svgObj) activeKeys.add(cacheKey);
-          pages.push(html`
-            <section class="packet-page">
-              <div class="packet-header">
-                <h1>${this.event.name} — ${stageHeading}</h1>
-                <div class="packet-meta">
-                  <div>${dateLine}</div>
-                  ${this.event.venue ? html`<div>${this.event.venue}</div>` : ''}
-                </div>
-              </div>
+          pages.push({
+            heading: `${ev.name} — ${stageHeading}`,
+            footerLeft: `${footerBrand} · ${doc.label} (${revLabel})`,
+            body: html`
               ${
                 svgObj
                   ? html`<div class="svg-frame">
@@ -117,34 +114,21 @@ export class SmEventAdvancingPacket extends LitElement {
                     })
                   : ''
               }
-              <div class="footer-bar">
-                <span>${footerBrand} · ${doc.label}</span>
-                <span>${this.event.name}</span>
-              </div>
-            </section>
-          `);
+            `,
+          });
         }
 
         if (actObj && this.includePatchSheet) {
-          pages.push(html`
-            <section class="packet-page">
-              <div class="packet-header">
-                <h1>${this.event.name} — Patch List (${stageHeading})</h1>
-                <div class="packet-meta">
-                  <div>${dateLine}</div>
-                  ${this.event.venue ? html`<div>${this.event.venue}</div>` : ''}
-                </div>
-              </div>
+          pages.push({
+            heading: `${ev.name} — Patch List (${stageHeading})`,
+            footerLeft: `${footerBrand} · ${doc.label} (${revLabel}) · Patch List`,
+            body: html`
               ${renderDerivedPatchActTables(actObj, {
                 includePower: false,
                 includePatch: true,
               })}
-              <div class="footer-bar">
-                <span>${footerBrand} · Patch List</span>
-                <span>${this.event.name}</span>
-              </div>
-            </section>
-          `);
+            `,
+          });
         }
       }
     }
@@ -155,10 +139,10 @@ export class SmEventAdvancingPacket extends LitElement {
       return html`
         <section class="packet-page">
           <div class="packet-header">
-            <h1>${this.event.name} — Advancing Packet</h1>
+            <h1>${ev.name} — Advancing Packet</h1>
             <div class="packet-meta">
               <div>${dateLine}</div>
-              ${this.event.venue ? html`<div>${this.event.venue}</div>` : ''}
+              ${ev.venue ? html`<div>${ev.venue}</div>` : ''}
             </div>
           </div>
           <p>No saved stage plots or derived patch exports yet for this event.</p>
@@ -166,7 +150,25 @@ export class SmEventAdvancingPacket extends LitElement {
       `;
     }
 
-    return pages;
+    const totalPages = pages.length;
+    return pages.map(
+      (pg, idx) => html`
+        <section class="packet-page">
+          <div class="packet-header">
+            <h1>${pg.heading}</h1>
+            <div class="packet-meta">
+              <div>${dateLine}</div>
+              ${ev.venue ? html`<div>${ev.venue}</div>` : ''}
+            </div>
+          </div>
+          ${pg.body}
+          <div class="footer-bar">
+            <span>${pg.footerLeft}</span>
+            <span>${ev.name} · Page ${idx + 1} of ${totalPages}</span>
+          </div>
+        </section>
+      `,
+    );
   }
 }
 

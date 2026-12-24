@@ -134,6 +134,9 @@ export function renderDerivedPatchActTables(
         options.includePower
           ? html`
               <h4>AC Power Circuit Schedule</h4>
+              <div class="mobile-scroll-hint sm-muted-xs">
+                Swipe table horizontally for Load &amp; Downstream Gear →
+              </div>
               <div class="table-wrap">
                 <table>
                   <thead>
@@ -187,6 +190,9 @@ export function renderDerivedPatchActTables(
         options.includePatch
           ? html`
               <h4>Input Patch (${act.inputs.length})</h4>
+              <div class="mobile-scroll-hint sm-muted-xs">
+                Swipe table horizontally for Routing &amp; Notes →
+              </div>
               <div class="table-wrap">
                 <table>
                   <thead>
@@ -233,6 +239,9 @@ export function renderDerivedPatchActTables(
                 act.outputs.length > 0
                   ? html`
                       <h4>Output Patch (${act.outputs.length})</h4>
+                      <div class="mobile-scroll-hint sm-muted-xs">
+                        Swipe table horizontally for Routing &amp; Notes →
+                      </div>
                       <div class="table-wrap">
                         <table>
                           <thead>
@@ -344,10 +353,10 @@ export function renderOfflineDerivedPreview(p: {
                   return html`
                     <button
                       type="button"
-                      class="btn btn-sm ${id === resolvedActId ? 'btn-primary' : ''}"
+                      class="btn btn-sm offline-act-pill ${id === resolvedActId ? 'active' : ''}"
                       @click=${() => p.onSelectAct(id)}
                     >
-                      ${name}
+                      Act: ${name}
                     </button>
                   `;
                 })}

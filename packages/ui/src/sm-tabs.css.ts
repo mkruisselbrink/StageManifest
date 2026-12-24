@@ -40,13 +40,13 @@ export const tabsStyles = css`
   }
   @media (max-width: 640px) {
     .tablist.underline {
-      gap: 0.25rem;
-      padding-right: 0.9rem;
-      mask-image: linear-gradient(to right, #000 94%, transparent);
+      gap: 0.2rem;
+      padding-right: 0;
     }
     .tablist.underline button {
-      padding: 0.3rem 0.5rem;
-      font-size: 0.8rem;
+      padding: 0.28rem 0.42rem;
+      font-size: 0.76rem;
+      min-width: auto;
       min-height: 44px;
     }
   }

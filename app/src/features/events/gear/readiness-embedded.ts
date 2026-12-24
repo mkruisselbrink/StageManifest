@@ -135,7 +135,7 @@ export function renderEmbeddedPreflightRow(
                   ${pf.highlights.slice(0, 4).map(
                     (h) => html`
                       <div class="embedded-highlight-row sm-muted-xs">
-                        <span class="badge">
+                        <span class="badge sm-nowrap">
                           <strong>${h.docLabel}</strong>${h.actName ? ` · ${h.actName}` : ''}
                         </span>
                         <span>${h.title}</span>
@@ -214,16 +214,7 @@ export function renderEmbeddedReadinessSections(p: {
       cableRuns.length > 0
         ? html`
             <div class="embedded-subblock" data-testid="embedded-cable-runs">
-              <div class="embedded-subhead-row">
-                <h3 class="embedded-subhead">Length-Verified Stage Cable Runs</h3>
-                <button
-                  type="button"
-                  class="link-btn sm-text-xs no-print"
-                  @click=${onOpenStagePlot}
-                >
-                  Open Stage Plot →
-                </button>
-              </div>
+              <h3 class="embedded-subhead">Length-Verified Stage Cable Runs</h3>
               ${cableRuns.map(({ sample: run, count }) => {
                 const badge = cableRunBadge(run);
                 return html`
@@ -257,7 +248,7 @@ export function renderEmbeddedReadinessSections(p: {
                                 class="link-btn sm-text-xs no-print"
                                 @click=${onOpenStagePlot}
                               >
-                                Open Stage Plot →
+                                Edit Run in Plot →
                               </button>
                             `
                           : ''
@@ -274,16 +265,7 @@ export function renderEmbeddedReadinessSections(p: {
       advisories.length > 0
         ? html`
             <div class="embedded-subblock" data-testid="embedded-advisories">
-              <div class="embedded-subhead-row">
-                <h3 class="embedded-subhead">Stage Plot Advisories (${advisories.length})</h3>
-                <button
-                  type="button"
-                  class="link-btn sm-text-xs no-print"
-                  @click=${onOpenStagePlot}
-                >
-                  Open Stage Plot →
-                </button>
-              </div>
+              <h3 class="embedded-subhead">Stage Plot Advisories (${advisories.length})</h3>
               ${advisories.map(
                 (adv) => html`
                   <div class="item-row">
@@ -291,7 +273,10 @@ export function renderEmbeddedReadinessSections(p: {
                       <strong>${adv.label}</strong>
                       <div class="sm-muted-xs">
                         ${adv.docLabel}${adv.actName ? ` · ${adv.actName}` : ''}${
-                          adv.reason ? ` — ${adv.reason}` : ''
+                          adv.reason
+                            ? html` —
+                              ${adv.reason.replace(/\bcatalog model\b/i, 'catalog\u00A0model')}`
+                            : ''
                         }
                       </div>
                     </div>
