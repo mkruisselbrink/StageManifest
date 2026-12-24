@@ -25,9 +25,26 @@ export const eventReadinessPanelStyles = css`
     margin-bottom: 0.6rem;
   }
   .patch-verified-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.45rem;
     background: color-mix(in srgb, var(--sm-accent) 7%, var(--sm-surface));
     border-radius: 6px;
     margin-bottom: 0.5rem;
+  }
+  .patch-verified-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+  }
+  .patch-verified-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    flex-shrink: 0;
   }
   .patch-verified-note {
     font-size: 0.8rem;

@@ -121,62 +121,64 @@ export function renderEmbeddedPreflightRow(
 
   return html`
     <div class="item-row patch-verified-row" data-testid="embedded-preflight-summary">
-      <div class="sm-min-w-0 sm-flex-1">
-        <strong>Stage Plot Pre-Flight</strong>
-        <div class="patch-verified-note">
-          ${pf.documentCount} embedded stage document${pf.documentCount === 1 ? '' : 's'}
-          ${
-            pf.errorCount > 0 || pf.warningCount > 0
-              ? ` · ${errLabel}, ${warnLabel}`
-              : ' · No Pre-Flight errors or warnings.'
-          }
+      <div class="patch-verified-head">
+        <div class="sm-min-w-0 sm-flex-1">
+          <strong>Stage Plot Pre-Flight</strong>
+          <div class="patch-verified-note">
+            ${pf.documentCount} embedded stage document${pf.documentCount === 1 ? '' : 's'}
+            ${
+              pf.errorCount > 0 || pf.warningCount > 0
+                ? ` · ${errLabel}, ${warnLabel}`
+                : ' · No Pre-Flight errors or warnings.'
+            }
+          </div>
         </div>
-        ${
-          pf.highlights.length > 0
-            ? html`
-                <div class="embedded-sublist">
-                  ${pf.highlights.slice(0, 4).map((h) => {
-                    const sevCls =
-                      h.severity === 'error'
-                        ? 'badge-danger'
-                        : h.severity === 'warning'
-                          ? 'badge-warn'
-                          : '';
-                    const sevLabel =
-                      h.severity === 'error'
-                        ? 'Error'
-                        : h.severity === 'warning'
-                          ? 'Warning'
-                          : 'Notice';
-                    return html`
-                      <div class="embedded-highlight-row sm-muted-xs">
-                        <span class="badge ${sevCls}">${sevLabel}</span>
-                        <span class="badge sm-nowrap">
-                          <strong>${h.docLabel}</strong>${h.actName ? ` · ${h.actName}` : ''}
-                        </span>
-                        <span>${h.title}</span>
-                      </div>
-                    `;
-                  })}
-                  ${
-                    pf.highlights.length > 4
-                      ? html`<div class="sm-muted-xs">
-                          +${pf.highlights.length - 4} more
-                          highlight${pf.highlights.length - 4 === 1 ? '' : 's'}
-                        </div>`
-                      : ''
-                  }
-                </div>
-              `
-            : ''
-        }
+        <div class="patch-verified-actions">
+          <span class="badge ${pillCls}">${pillLabel}</span>
+          <button type="button" class="btn btn-sm no-print" @click=${onOpenStagePlot}>
+            Open Stage Plot →
+          </button>
+        </div>
       </div>
-      <div class="readiness-badge-col-tight">
-        <span class="badge ${pillCls}">${pillLabel}</span>
-        <button type="button" class="btn btn-sm no-print" @click=${onOpenStagePlot}>
-          Open Stage Plot →
-        </button>
-      </div>
+      ${
+        pf.highlights.length > 0
+          ? html`
+              <div class="embedded-sublist">
+                ${pf.highlights.slice(0, 4).map((h) => {
+                  const sevCls =
+                    h.severity === 'error'
+                      ? 'badge-danger'
+                      : h.severity === 'warning'
+                        ? 'badge-warn'
+                        : '';
+                  const sevLabel =
+                    h.severity === 'error'
+                      ? 'Error'
+                      : h.severity === 'warning'
+                        ? 'Warning'
+                        : 'Notice';
+                  return html`
+                    <div class="embedded-highlight-row sm-muted-xs">
+                      <span class="badge ${sevCls}">${sevLabel}</span>
+                      <span class="badge sm-nowrap">
+                        <strong>${h.docLabel}</strong>${h.actName ? ` · ${h.actName}` : ''}
+                      </span>
+                      <span>${h.title}</span>
+                    </div>
+                  `;
+                })}
+                ${
+                  pf.highlights.length > 4
+                    ? html`<div class="sm-muted-xs">
+                        +${pf.highlights.length - 4} more
+                        highlight${pf.highlights.length - 4 === 1 ? '' : 's'}
+                      </div>`
+                    : ''
+                }
+              </div>
+            `
+          : ''
+      }
     </div>
   `;
 }

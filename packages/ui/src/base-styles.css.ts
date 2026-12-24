@@ -171,6 +171,15 @@ const coreControlStyles = css`
     color: var(--sm-text);
     min-height: 36px;
   }
+  input[type='number'].input {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+  input[type='number'].input::-webkit-inner-spin-button,
+  input[type='number'].input::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
   .select {
     appearance: none;
     padding-right: 2.25rem;

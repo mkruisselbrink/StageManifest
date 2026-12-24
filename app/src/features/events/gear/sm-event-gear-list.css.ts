@@ -47,9 +47,20 @@ export const gearListStyles = css`
     padding: 0.22rem 0.45rem;
   }
   .gear-remove-btn {
-    margin-inline-start: 0.35rem;
+    margin-inline-start: 0.65rem;
+    position: relative;
     color: var(--sm-text-muted);
     border-color: var(--sm-border);
+  }
+  .gear-remove-btn::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: -0.35rem;
+    top: 15%;
+    bottom: 15%;
+    width: 1px;
+    background: var(--sm-border-strong);
+    pointer-events: none;
   }
   .gear-remove-btn:hover:not(:disabled) {
     color: var(--sm-danger);
@@ -175,6 +186,7 @@ export const gearListStyles = css`
   }
   .gear-qty-input {
     text-align: center;
+    padding-inline: 0.35rem;
   }
   .kit-form-grid {
     display: grid;

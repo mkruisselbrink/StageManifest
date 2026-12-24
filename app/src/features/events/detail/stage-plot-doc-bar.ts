@@ -123,7 +123,7 @@ export function renderStagePlotDocBar(p: {
                     title="Delete stage plot document"
                     @click=${() => p.onOpenDelete(p.activeDoc!.id)}
                   >
-                    Delete
+                    Delete Stage
                   </button>
                 `
               : ''
@@ -183,7 +183,7 @@ export function renderStagePlotDocBar(p: {
                               class="btn btn-sm btn-danger"
                               @click=${() => p.onOpenDelete(p.activeDoc!.id)}
                             >
-                              Delete
+                              Delete Stage
                             </button>
                           </div>
                         </details>

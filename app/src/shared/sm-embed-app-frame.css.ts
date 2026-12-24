@@ -110,9 +110,46 @@ export const embedAppFrameStyles = css`
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    padding-bottom: 0.5rem;
     margin-bottom: 0.5rem;
+    border-bottom: 1px solid #e2e8f0;
     font-weight: 600;
     font-size: 0.9rem;
+  }
+
+  .svg-preview-head .seg-group {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px;
+    border-radius: var(--sm-radius-sm);
+    border: 1px solid #cbd5e1;
+    background: #f1f5f9;
+    gap: 2px;
+  }
+
+  .svg-preview-head .seg-btn {
+    background: transparent;
+    border: none;
+    border-radius: calc(var(--sm-radius-sm) - 2px);
+    padding: 0.25rem 0.65rem;
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #475569;
+    cursor: pointer;
+    min-height: 28px;
+  }
+
+  .svg-preview-head .seg-btn:hover {
+    color: #0f172a;
+  }
+
+  .svg-preview-head .seg-btn.active {
+    background: #ffffff;
+    color: #a36535;
+    box-shadow: inset 0 0 0 1px rgba(163, 101, 53, 0.35);
   }
 
   .embedded-svg-img {
@@ -241,7 +278,10 @@ export const embedAppFrameStyles = css`
       overflow-x: visible;
     }
     .offline-tab {
-      padding: 0.32rem 0.65rem;
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0.45rem 0.8rem;
       font-size: 0.82rem;
       margin-bottom: 0;
       border: 1px solid var(--sm-border);

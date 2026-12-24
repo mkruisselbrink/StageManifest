@@ -433,28 +433,6 @@ export function renderOfflineDerivedPreview(p: {
               </button>`
             : ''
         }
-        ${
-          activeSection === 'plot' && hasBw && hasColor
-            ? html`
-                <div class="offline-color-toggle" role="group" aria-label="Plot color mode">
-                  <button
-                    type="button"
-                    class="btn btn-sm ${p.colorMode === 'print_bw' ? 'btn-primary' : ''}"
-                    @click=${() => p.onColorMode('print_bw')}
-                  >
-                    B&amp;W
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-sm ${p.colorMode === 'print_color' ? 'btn-primary' : ''}"
-                    @click=${() => p.onColorMode('print_color')}
-                  >
-                    Color
-                  </button>
-                </div>
-              `
-            : ''
-        }
       </div>
     </div>
     <div
@@ -466,6 +444,33 @@ export function renderOfflineDerivedPreview(p: {
         activeSection === 'plot' && activeSvg
           ? html`
               <div class="svg-preview-card">
+                <div class="svg-preview-head">
+                  <span
+                    >${p.docLabel}${p.docLabel !== activeSvg.actName ? ` — ${activeSvg.actName}` : ''}</span
+                  >
+                  ${
+                    hasBw && hasColor
+                      ? html`
+                          <div class="seg-group" role="group" aria-label="Plot color mode">
+                            <button
+                              type="button"
+                              class="seg-btn ${p.colorMode === 'print_bw' ? 'active' : ''}"
+                              @click=${() => p.onColorMode('print_bw')}
+                            >
+                              B&amp;W
+                            </button>
+                            <button
+                              type="button"
+                              class="seg-btn ${p.colorMode === 'print_color' ? 'active' : ''}"
+                              @click=${() => p.onColorMode('print_color')}
+                            >
+                              Color
+                            </button>
+                          </div>
+                        `
+                      : ''
+                  }
+                </div>
                 ${renderDerivedPlotSvgImg(
                   activeSvg,
                   p.svgCache,

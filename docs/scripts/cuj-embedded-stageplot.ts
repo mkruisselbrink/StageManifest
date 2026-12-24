@@ -476,6 +476,16 @@ export async function runEmbeddedStagePlotJourneys(
 
     await openEventGear();
     await frame.locator('#wsp-lib-tab-library').click();
+    await frame.locator('[data-library-id="node-stagebox-32"]').click();
+    const nodeLabelInput = frame.locator('#wsp-node-label');
+    if (!(await nodeLabelInput.isVisible())) {
+      await frame.locator('[data-testid="wsp-toggle-inspector"]').click();
+      await nodeLabelInput.waitFor();
+    }
+    await nodeLabelInput.fill('SB-A');
+
+    await openEventGear();
+    await frame.locator('#wsp-lib-tab-library').click();
     await frame.locator('[data-library-id="gear-vox-mic"]').click();
     const linkerInput = frame.locator('[data-testid="wsp-model-linker-input"]');
     if (!(await linkerInput.isVisible())) {
@@ -487,15 +497,37 @@ export async function runEmbeddedStagePlotJourneys(
     await linkerInput.fill('Shure SM58');
     await frame.getByRole('option', { name: /Shure SM58 Vocal Mic/ }).click();
     await expect(frame.locator('[data-testid="wsp-model-linked-badge"]')).toBeVisible();
+    await frame.locator('#wsp-item-label').fill('Vox 1');
+    const routeTargetSelect = frame.locator('select[aria-label="Mic Out route target"]');
+    await routeTargetSelect.scrollIntoViewIfNeeded();
+    await routeTargetSelect.selectOption('patch_node');
 
     const preSaveExpand = frame.getByRole('button', { name: /Expand/ });
     if (await preSaveExpand.isVisible()) {
       await preSaveExpand.click();
+      await frame.locator('input[aria-label="48V phantom power for Ch 1"]').waitFor();
+      await frame.locator('input[aria-label="48V phantom power for Ch 1"]').check();
+      await frame.locator('input[aria-label="Notes for Ch 1"]').fill('Foam windscreen fitted');
+
       const addChBtn = frame.getByRole('button', { name: '+ Add Channel' });
-      if (await addChBtn.isVisible()) {
-        await addChBtn.click();
-        await page.waitForTimeout(100);
-      }
+      await addChBtn.click();
+      await frame.locator('input[aria-label="Source name for Ch 2"]').fill('Kick');
+      await frame.locator('input[aria-label="Mic or DI for Ch 2"]').fill('Beta 52A');
+      await frame.locator('select[aria-label="Stand type for Ch 2"]').selectOption('short_boom');
+
+      await addChBtn.click();
+      await frame.locator('input[aria-label="Source name for Ch 3"]').fill('Keys L');
+      await frame.locator('input[aria-label="Mic or DI for Ch 3"]').fill('Radial J48 DI');
+      await frame.locator('select[aria-label="Stand type for Ch 3"]').selectOption('none');
+      await frame.locator('input[aria-label="Notes for Ch 3"]').fill('Stereo DI pair');
+
+      await addChBtn.click();
+      await frame.locator('input[aria-label="Source name for Ch 4"]').fill('Keys R');
+      await frame.locator('input[aria-label="Mic or DI for Ch 4"]').fill('Radial J48 DI');
+      await frame.locator('select[aria-label="Stand type for Ch 4"]').selectOption('none');
+      await frame.locator('button[aria-label="Toggle stereo pair for Ch 3"]').click();
+      await page.waitForTimeout(100);
+
       const preSaveCollapse = frame.getByRole('button', { name: /Collapse/ });
       if (await preSaveCollapse.isVisible()) {
         await preSaveCollapse.click();

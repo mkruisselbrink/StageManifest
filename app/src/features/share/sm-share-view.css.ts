@@ -188,7 +188,10 @@ export const shareViewStyles = css`
       overflow-x: visible;
     }
     .share-tab {
-      padding: 0.35rem 0.7rem;
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0.45rem 0.8rem;
       font-size: 0.82rem;
       margin-bottom: 0;
       border: 1px solid var(--sm-border);
