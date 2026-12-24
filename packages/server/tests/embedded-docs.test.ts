@@ -674,4 +674,91 @@ describe('Embedded Documents Backend & Readiness (Slice 4)', () => {
     );
     expect(overEnvelopeRes.status).toBe(413);
   });
+
+  it('rejects SVG XSS and external-URI bypass payloads on POST and PUT with HTTP 400', async () => {
+    const { handle, adminHeaders } = await setupServer();
+
+    const evRes = await dispatch(handle, 'POST', '/api/events', {
+      headers: adminHeaders,
+      json: {
+        name: 'SVG Security Test Event',
+        startAt: '2026-08-05T10:00:00.000Z',
+        endAt: '2026-08-05T22:00:00.000Z',
+      },
+    });
+    expect(evRes.status).toBe(201);
+    const evId = evRes.json<{ event: { id: string } }>().event.id;
+
+    const validCreate = await dispatch(handle, 'POST', `/api/events/${evId}/documents`, {
+      headers: adminHeaders,
+      json: {
+        appKind: 'stageplot',
+        label: 'Main Stage',
+        documentJson: '{"version":1}',
+        summary: makeSummary(),
+      },
+    });
+    expect(validCreate.status).toBe(201);
+    const docId = validCreate.json<{ document: EmbeddedDocumentRecord }>().document.id;
+
+    const maliciousSvgs = [
+      {
+        name: 'unspaced attribute handler ("onload=)',
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><rect id="x"onload="alert(1)" width="10" height="10"/></svg>',
+      },
+      {
+        name: 'hex-encoded javascript URI (&#x6a;avascript:)',
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><a href="&#x6a;avascript:alert(1)"><rect width="10" height="10"/></a></svg>',
+      },
+      {
+        name: 'tab-injected javascript URI (java&#x09;script:)',
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><a href="java&#x09;script:alert(1)"><rect width="10" height="10"/></a></svg>',
+      },
+      {
+        name: 'external <use> fragment reference',
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><use href="https://evil.com/evil.svg#x"/></svg>',
+      },
+      {
+        name: 'CSS @import external leak inside <style>',
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><style>@import url("https://evil.com/leak.css");</style></svg>',
+      },
+    ];
+
+    for (const payload of maliciousSvgs) {
+      const derivedExports = {
+        schemaVersion: 1 as const,
+        plotSvgs: [
+          {
+            actId: 'act-1',
+            actName: 'Band',
+            colorMode: 'print_bw' as const,
+            svg: payload.svg,
+          },
+        ],
+      };
+
+      const postRes = await dispatch(handle, 'POST', `/api/events/${evId}/documents`, {
+        headers: adminHeaders,
+        json: {
+          appKind: 'stageplot',
+          label: `Bad ${payload.name}`,
+          documentJson: '{"version":1}',
+          summary: makeSummary(),
+          derivedExports,
+        },
+      });
+      expect(postRes.status, `POST should reject ${payload.name}`).toBe(400);
+
+      const putRes = await dispatch(handle, 'PUT', `/api/events/${evId}/documents/${docId}`, {
+        headers: adminHeaders,
+        json: {
+          baseRevision: 1,
+          documentJson: '{"version":2}',
+          summary: makeSummary(),
+          derivedExports,
+        },
+      });
+      expect(putRes.status, `PUT should reject ${payload.name}`).toBe(400);
+    }
+  });
 });
