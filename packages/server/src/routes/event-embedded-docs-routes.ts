@@ -33,6 +33,9 @@ import {
 } from '../services/event-readiness-service.js';
 import { cleanupUnreferencedBlobs } from '../storage/attachments.js';
 
+/** Maximum HTTP request body size (20 MiB) for embedded doc envelopes (`8 MiB` doc + `8 MiB` exports + `2 MiB` summary + overhead). */
+const MAX_EMBEDDED_DOC_BODY_BYTES = 20 * 1024 * 1024;
+
 function sha256Hex(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex');
 }
@@ -129,7 +132,11 @@ export function registerEventEmbeddedDocsRoutes(app: AppHono): void {
     if (!event) throw new HttpError(404, 'not_found', 'Event not found.');
     assertEventPatchMutable(event);
 
-    const body = await readValidatedJsonBody(c, CreateEmbeddedDocSchema);
+    const body = await readValidatedJsonBody(
+      c,
+      CreateEmbeddedDocSchema,
+      MAX_EMBEDDED_DOC_BODY_BYTES,
+    );
     const documentJson = body.documentJson ?? '{}';
     const summary = body.summary ?? buildDefaultSummary(body.appKind, body.label);
     const now = new Date().toISOString();
@@ -191,7 +198,7 @@ export function registerEventEmbeddedDocsRoutes(app: AppHono): void {
     if (!event) throw new HttpError(404, 'not_found', 'Event not found.');
     assertEventPatchMutable(event);
 
-    const body = await readValidatedJsonBody(c, SaveEmbeddedDocSchema);
+    const body = await readValidatedJsonBody(c, SaveEmbeddedDocSchema, MAX_EMBEDDED_DOC_BODY_BYTES);
     const now = new Date().toISOString();
 
     const { updated, removedShas } = db.orm.transaction((tx) => {
@@ -310,7 +317,11 @@ export function registerEventEmbeddedDocsRoutes(app: AppHono): void {
       .get();
     if (!existing) throw new HttpError(404, 'not_found', 'Embedded document not found.');
 
-    const body = await readValidatedJsonBody(c, UpdateSummaryOnlySchema);
+    const body = await readValidatedJsonBody(
+      c,
+      UpdateSummaryOnlySchema,
+      MAX_EMBEDDED_DOC_BODY_BYTES,
+    );
     if (body.baseRevision !== existing.revision) {
       throw new HttpError(
         409,

@@ -140,7 +140,13 @@ export function aggregateEmbeddedReadiness(
     }
 
     // 2. Physical cable run demands: expand quantity > 1 before matching
+    const docCableRunKinds = new Set<string>();
     for (const run of summary.cableRunDemands) {
+      if (run.readinessKind?.trim()) {
+        docCableRunKinds.add(
+          normalizeCapabilityKind(run.readinessKind.trim(), input.compatMap).toLowerCase(),
+        );
+      }
       const qty = Math.max(1, Math.floor(run.quantity ?? 1));
       for (let idx = 0; idx < qty; idx++) {
         const expandedId = `${docId}:${run.id}#${idx}`;
@@ -188,7 +194,9 @@ export function aggregateEmbeddedReadiness(
 
       if (cap.supersedesGenericKind) {
         supersededRequirementKinds.add(normKind);
-        continue;
+        if (docCableRunKinds.has(normKind.toLowerCase())) {
+          continue;
+        }
       }
 
       const appMap = perAppCapQty.get(summary.appKind) ?? new Map<string, number>();

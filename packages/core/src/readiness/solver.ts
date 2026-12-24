@@ -379,9 +379,6 @@ export function solveEventReadiness(input: SolveEventReadinessInput): EventReadi
       connectorTypes: input.connectorTypes ?? DEFAULT_CONNECTOR_TYPES,
       compatMap,
     });
-    for (const [kind, cap] of embeddedAgg.capabilityDemandsByKind.entries()) {
-      addDemand(kind, cap.quantity, false, null, cap.label);
-    }
   }
 
   const waiverByKind = new Map<string, number>();
@@ -397,12 +394,21 @@ export function solveEventReadiness(input: SolveEventReadinessInput): EventReadi
     ...(input.supersededRequirementKinds ?? []),
     ...(embeddedAgg?.supersededRequirementKinds ?? []),
   ]);
-  const allKinds = Array.from(rawNeededByKind.keys())
-    .filter((k) => !superseded.has(k))
-    .sort();
   const appliedSupersededKinds = Array.from(rawNeededByKind.keys())
     .filter((k) => superseded.has(k))
     .sort();
+  for (const kind of appliedSupersededKinds) {
+    rawNeededByKind.delete(kind);
+    internalByKind.delete(kind);
+  }
+
+  if (embeddedAgg) {
+    for (const [kind, cap] of embeddedAgg.capabilityDemandsByKind.entries()) {
+      addDemand(kind, cap.quantity, false, null, cap.label);
+    }
+  }
+
+  const allKinds = Array.from(rawNeededByKind.keys()).sort();
   const demandNodes: FlowDemandNode[] = allKinds.map((kind) => {
     const raw = rawNeededByKind.get(kind) ?? 0;
     const internal = internalByKind.get(kind) ?? 0;

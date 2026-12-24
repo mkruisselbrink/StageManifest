@@ -490,4 +490,109 @@ describe('solveEventReadiness with embeddedSummaries aggregation', () => {
     expect(rfItem?.covered).toBe(2);
     expect(rfItem?.shortfall).toBe(0);
   });
+
+  it('retains non-cable superseded capabilityDemands (mic-stand, cat-box-send) while superseding generic model requirements and deduplicating cableRunDemands', () => {
+    const mic = makeModel('m-mic', 'Vocal Mic', {
+      requirements: {
+        schemaVersion: 1,
+        items: [
+          { kind: 'mic-stand', quantity: 1 },
+          { kind: 'xlr-cable', quantity: 1 },
+        ],
+      },
+    });
+    const xlr25 = makeModel('m-xlr25', '25ft XLR', {
+      specs: {
+        ...emptyModelSpecs(),
+        interconnect: {
+          signalTypes: ['audio-analog-mic-line'],
+          lengthFt: 25,
+          lengthM: null,
+          endA: {
+            form: 'flying',
+            connectors: [{ connectorType: 'xlr-3m', count: 1 }],
+          },
+          endB: {
+            form: 'flying',
+            connectors: [{ connectorType: 'xlr-3f', count: 1 }],
+          },
+        },
+      },
+      provides: {
+        schemaVersion: 1,
+        items: [{ kind: 'xlr-cable', capacity: 1 }],
+      },
+    });
+    const stand = makeModel('m-stand', 'Tall Boom Stand', {
+      provides: {
+        schemaVersion: 1,
+        items: [{ kind: 'mic-stand', capacity: 1 }],
+      },
+    });
+
+    const summary: EmbeddedSummaryInput = {
+      schemaVersion: 1,
+      docId: 'doc-1',
+      docLabel: 'Main Stage',
+      appKind: 'stageplot',
+      generatorVersion: 1,
+      title: 'Main Stage',
+      linkedModelDemands: [{ modelId: 'm-mic', modelName: 'Vocal Mic', quantity: 2 }],
+      cableRunDemands: [
+        {
+          id: 'run-voc',
+          label: 'Vocal XLR',
+          signalType: 'audio-analog-mic-line',
+          requiredLengthFt: 20,
+          sourceConnectorType: 'xlr-3m',
+          destinationConnectorType: 'xlr-3f',
+          readinessKind: 'xlr-cable',
+          quantity: 2,
+        },
+      ],
+      capabilityDemands: [
+        { kind: 'mic-stand', quantity: 4, supersedesGenericKind: true },
+        { kind: 'cat-box-send', quantity: 1, supersedesGenericKind: true },
+        { kind: 'xlr-cable', quantity: 2, supersedesGenericKind: true },
+      ],
+      preflight: { errorCount: 0, warningCount: 0, highlights: [] },
+      unlinkedAdvisories: [],
+    };
+
+    const report = solveEventReadiness({
+      event: BASE_EVENT,
+      eventItems: [
+        makeEventItem('ei-mic', 'm-mic', 2),
+        makeEventItem('ei-xlr', 'm-xlr25', 2),
+        makeEventItem('ei-stand', 'm-stand', 2),
+      ],
+      assignments: [],
+      containerOverrides: [],
+      waivers: [],
+      models: [mic, xlr25, stand],
+      units: [],
+      bulkStock: [],
+      embeddedSummaries: [summary],
+    });
+
+    // mic-stand: model requirement (2) is superseded by stage plot's authoritative 4 (NOT 2+4=6, NOT dropped to 0); 2 packed -> short 2
+    const standItem = report.items.find((i) => i.kind === 'mic-stand');
+    expect(standItem).toBeDefined();
+    expect(standItem?.rawNeeded).toBe(4);
+    expect(standItem?.covered).toBe(2);
+    expect(standItem?.shortfall).toBe(2);
+
+    // cat-box-send: retained as shortfall 1 (not dropped)
+    const catBoxItem = report.items.find((i) => i.kind === 'cat-box-send');
+    expect(catBoxItem).toBeDefined();
+    expect(catBoxItem?.rawNeeded).toBe(1);
+    expect(catBoxItem?.shortfall).toBe(1);
+
+    // xlr-cable: present in cableRunDemands -> NOT double-counted in items; model requirement superseded cleanly
+    expect(report.items.find((i) => i.kind === 'xlr-cable')).toBeUndefined();
+    expect(report.supersededKinds).toEqual(['mic-stand', 'xlr-cable']);
+    expect(report.embeddedCableRuns).toHaveLength(2);
+    expect(report.embeddedCableRuns?.every((r) => r.status === 'ok')).toBe(true);
+    expect(report.isReady).toBe(false);
+  });
 });

@@ -604,4 +604,74 @@ describe('Embedded Documents Backend & Readiness (Slice 4)', () => {
     expect(dupDocs).toHaveLength(1);
     expect(dupDocs[0]).toMatchObject({ label: 'Main Stage', revision: 1 });
   });
+
+  it('accepts valid ~3 MiB embedded documents while rejecting >8 MiB documentJson and >20 MiB bodies', async () => {
+    const { handle, adminHeaders } = await setupServer();
+
+    const evRes = await dispatch(handle, 'POST', '/api/events', {
+      headers: adminHeaders,
+      json: {
+        name: 'Large Plot Event',
+        startAt: '2026-08-01T10:00:00.000Z',
+        endAt: '2026-08-01T22:00:00.000Z',
+      },
+    });
+    expect(evRes.status).toBe(201);
+    const evId = evRes.json<{ event: { id: string } }>().event.id;
+
+    // Valid ~3 MiB documentJson (> default 2 MiB HTTP cap, <= 8 MiB MAX_DOCUMENT_JSON_BYTES)
+    const threeMibDoc = JSON.stringify({ payload: 'x'.repeat(3 * 1024 * 1024) });
+    const createRes = await dispatch(handle, 'POST', `/api/events/${evId}/documents`, {
+      headers: adminHeaders,
+      json: {
+        appKind: 'stageplot',
+        label: 'Main Stage 3MiB',
+        documentJson: threeMibDoc,
+        summary: makeSummary(),
+      },
+    });
+    expect(createRes.status).toBe(201);
+    const docId = createRes.json<{ document: EmbeddedDocumentRecord }>().document.id;
+
+    const putRes = await dispatch(handle, 'PUT', `/api/events/${evId}/documents/${docId}`, {
+      headers: adminHeaders,
+      json: {
+        baseRevision: 1,
+        documentJson: threeMibDoc,
+        summary: makeSummary(),
+      },
+    });
+    expect(putRes.status).toBe(200);
+    expect(putRes.json<{ document: EmbeddedDocumentRecord }>().document.documentJson.length).toBe(
+      threeMibDoc.length,
+    );
+
+    // >8 MiB documentJson is rejected by schema validation (400)
+    const nineMibDoc = JSON.stringify({ payload: 'y'.repeat(8 * 1024 * 1024 + 1024) });
+    const tooLargeDocRes = await dispatch(handle, 'PUT', `/api/events/${evId}/documents/${docId}`, {
+      headers: adminHeaders,
+      json: {
+        baseRevision: 2,
+        documentJson: nineMibDoc,
+        summary: makeSummary(),
+      },
+    });
+    expect(tooLargeDocRes.status).toBe(400);
+
+    // >20 MiB HTTP envelope is rejected with 413 payload_too_large
+    const overEnvelopeRes = await dispatch(
+      handle,
+      'PUT',
+      `/api/events/${evId}/documents/${docId}`,
+      {
+        headers: adminHeaders,
+        json: {
+          baseRevision: 2,
+          documentJson: JSON.stringify({ payload: 'z'.repeat(21 * 1024 * 1024) }),
+          summary: makeSummary(),
+        },
+      },
+    );
+    expect(overEnvelopeRes.status).toBe(413);
+  });
 });
