@@ -1,7 +1,7 @@
 // Copyright (C) 2026 StageManifest Contributors
 // SPDX-License-Identifier: MIT
 
-/** Store-scoped events, packing, assignments, overrides, waivers, WSS, and stage plot actions. */
+/** Store-scoped events, packing, assignments, overrides, waivers, and embedded docs actions. */
 
 import type {
   ContainerOverrideAction,
@@ -22,7 +22,6 @@ import type {
   EventUnitAssignment,
   StageEvent,
   UnitBindingMode,
-  WssProjectExportResult,
 } from '@stagemanifest/core';
 import type { EventDetailResponse, EventReadinessStagePlotSummary } from '../api-types.js';
 import type {
@@ -33,7 +32,7 @@ import type {
 } from '../api-requests.js';
 import type { StoreDomainContext } from './context.js';
 
-/** Domain facade for event lifecycle, pack lists, assignments, waivers, WSS, and stage plots. */
+/** Domain facade for event lifecycle, pack lists, assignments, waivers, and embedded docs. */
 export class StoreEventsActions {
   private readonly ctx: StoreDomainContext;
 
@@ -206,25 +205,6 @@ export class StoreEventsActions {
     eventId: string,
   ): Promise<{ readonly conflicts: readonly EventConflict[] }> {
     return this.ctx.client.events.getEventConflicts(eventId);
-  }
-
-  public importWssProject(
-    eventId: string,
-    projectJson: string,
-    mapping?: Record<string, string>,
-  ): Promise<{
-    readonly projectName: string;
-    readonly added: readonly unknown[];
-    readonly unmapped: readonly unknown[];
-  }> {
-    return this.ctx.client.events.importWssProject(eventId, projectJson, mapping);
-  }
-
-  public exportWssProject(
-    eventId: string,
-    includeMonitors = false,
-  ): Promise<WssProjectExportResult> {
-    return this.ctx.client.events.exportWssProject(eventId, includeMonitors);
   }
 
   public getEventStagePlot(

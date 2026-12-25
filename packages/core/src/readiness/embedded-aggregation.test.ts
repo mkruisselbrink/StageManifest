@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyModelSpecs, emptyVersionedList } from '../specs/types.js';
 import type { BulkStock, ItemModel } from '../types/catalog.js';
-import type { EmbeddedSummaryInput } from '../types/embedded-docs.js';
+import { EMBED_DOMAIN_GROUPS, type EmbeddedSummaryInput } from '../types/embedded-docs.js';
 import type { EventItem, StageEvent } from '../types/events.js';
 import { solveEventReadiness } from './solver.js';
 
@@ -594,5 +594,166 @@ describe('solveEventReadiness with embeddedSummaries aggregation', () => {
     expect(report.embeddedCableRuns).toHaveLength(2);
     expect(report.embeddedCableRuns?.every((r) => r.status === 'ok')).toBe(true);
     expect(report.isReady).toBe(false);
+  });
+
+  it('reconciles both PA_SPEAKERS and SUBWOOFERS via max() across stageplot and speakersim while summing stage monitors and pa_amp_rack independently', () => {
+    const paTop = makeModel('m-pa', 'Line Array Top');
+    const paSub = makeModel('m-sub', 'Dual 18 Sub');
+    const wedge = makeModel('m-wedge', 'Stage Monitor Wedge');
+    const ampRack = makeModel('m-amp', 'PA Amp Rack');
+
+    const summaries: EmbeddedSummaryInput[] = [
+      {
+        schemaVersion: 1,
+        docId: 'doc-sp-main',
+        docLabel: 'Main Stage Plot',
+        appKind: 'stageplot',
+        generatorVersion: 1,
+        title: 'Main Stage Plot',
+        linkedModelDemands: [
+          {
+            modelId: 'm-pa',
+            modelName: 'Line Array Top',
+            quantity: 4,
+            domainGroup: EMBED_DOMAIN_GROUPS.PA_SPEAKERS,
+          },
+          {
+            modelId: 'm-sub',
+            modelName: 'Dual 18 Sub',
+            quantity: 2,
+            domainGroup: EMBED_DOMAIN_GROUPS.SUBWOOFERS,
+          },
+          {
+            modelId: 'm-wedge',
+            modelName: 'Stage Monitor Wedge',
+            quantity: 3,
+            domainGroup: EMBED_DOMAIN_GROUPS.STAGE_MONITORS,
+          },
+          {
+            modelId: 'm-amp',
+            modelName: 'PA Amp Rack',
+            quantity: 1,
+          },
+        ],
+        cableRunDemands: [],
+        capabilityDemands: [],
+        preflight: { errorCount: 0, warningCount: 0, highlights: [] },
+        unlinkedAdvisories: [],
+      },
+      {
+        schemaVersion: 1,
+        docId: 'doc-sp-b',
+        docLabel: 'Side Stage Plot',
+        appKind: 'stageplot',
+        generatorVersion: 1,
+        title: 'Side Stage Plot',
+        linkedModelDemands: [
+          {
+            modelId: 'm-wedge',
+            modelName: 'Stage Monitor Wedge',
+            quantity: 2,
+            domainGroup: EMBED_DOMAIN_GROUPS.STAGE_MONITORS,
+          },
+          {
+            modelId: 'm-amp',
+            modelName: 'PA Amp Rack',
+            quantity: 1,
+          },
+        ],
+        cableRunDemands: [],
+        capabilityDemands: [],
+        preflight: { errorCount: 0, warningCount: 0, highlights: [] },
+        unlinkedAdvisories: [],
+      },
+      {
+        schemaVersion: 1,
+        docId: 'doc-wss-pa',
+        docLabel: 'PA Acoustic Sim',
+        appKind: 'speakersim',
+        generatorVersion: 1,
+        title: 'PA Acoustic Sim',
+        linkedModelDemands: [
+          {
+            modelId: 'm-pa',
+            modelName: 'Line Array Top',
+            quantity: 6,
+            domainGroup: EMBED_DOMAIN_GROUPS.PA_SPEAKERS,
+          },
+          {
+            modelId: 'm-sub',
+            modelName: 'Dual 18 Sub',
+            quantity: 4,
+            domainGroup: EMBED_DOMAIN_GROUPS.SUBWOOFERS,
+          },
+          {
+            modelId: 'm-amp',
+            modelName: 'PA Amp Rack',
+            quantity: 1,
+          },
+        ],
+        cableRunDemands: [],
+        capabilityDemands: [],
+        preflight: { errorCount: 0, warningCount: 0, highlights: [] },
+        unlinkedAdvisories: [],
+      },
+    ];
+
+    // PA tops: max(stageplot=4, speakersim=6) = 6
+    // PA subs: max(stageplot=2, speakersim=4) = 4
+    // Stage monitors: stageplot(3+2) = 5 (sums independently)
+    // PA amp rack (undefined domainGroup): stageplot(1+1) + speakersim(1) = 3 (sums independently)
+    const report = solveEventReadiness({
+      event: BASE_EVENT,
+      eventItems: [
+        makeEventItem('ei-pa', 'm-pa', 6),
+        makeEventItem('ei-sub', 'm-sub', 3),
+        makeEventItem('ei-wedge', 'm-wedge', 5),
+        makeEventItem('ei-amp', 'm-amp', 3),
+      ],
+      assignments: [],
+      containerOverrides: [],
+      waivers: [],
+      models: [paTop, paSub, wedge, ampRack],
+      units: [],
+      bulkStock: [],
+      embeddedSummaries: summaries,
+    });
+
+    expect(report.isReady).toBe(false);
+    expect(report.embeddedModelDemands?.find((d) => d.modelId === 'm-pa')).toEqual({
+      modelId: 'm-pa',
+      modelName: 'Line Array Top',
+      requiredQuantity: 6,
+      packedQuantity: 6,
+      shortfall: 0,
+      domainGroup: EMBED_DOMAIN_GROUPS.PA_SPEAKERS,
+      appKinds: ['speakersim', 'stageplot'],
+    });
+    expect(report.embeddedModelDemands?.find((d) => d.modelId === 'm-sub')).toEqual({
+      modelId: 'm-sub',
+      modelName: 'Dual 18 Sub',
+      requiredQuantity: 4,
+      packedQuantity: 3,
+      shortfall: 1,
+      domainGroup: EMBED_DOMAIN_GROUPS.SUBWOOFERS,
+      appKinds: ['speakersim', 'stageplot'],
+    });
+    expect(report.embeddedModelDemands?.find((d) => d.modelId === 'm-wedge')).toEqual({
+      modelId: 'm-wedge',
+      modelName: 'Stage Monitor Wedge',
+      requiredQuantity: 5,
+      packedQuantity: 5,
+      shortfall: 0,
+      domainGroup: EMBED_DOMAIN_GROUPS.STAGE_MONITORS,
+      appKinds: ['stageplot'],
+    });
+    expect(report.embeddedModelDemands?.find((d) => d.modelId === 'm-amp')).toEqual({
+      modelId: 'm-amp',
+      modelName: 'PA Amp Rack',
+      requiredQuantity: 3,
+      packedQuantity: 3,
+      shortfall: 0,
+      appKinds: ['speakersim', 'stageplot'],
+    });
   });
 });

@@ -22,7 +22,6 @@
     "server": "node --import ./tools/register-ts-js.mjs packages/server/src/cli.ts serve",
     "mcp": "node --import ./tools/register-ts-js.mjs packages/mcp/src/mcp-server.ts",
     "verify:snipeit": "node --import ./tools/register-ts-js.mjs tools/verify-snipeit.ts",
-    "verify:wss": "node --import ./tools/register-ts-js.mjs tools/verify-wss.ts",
     "test:e2e": "playwright test",
     "docs:check": "node --import ./tools/register-ts-js.mjs tools/check-docs.ts",
     "docs:screenshots": "node --import ./tools/register-ts-js.mjs docs/scripts/generate-screenshots.ts",
@@ -33,7 +32,7 @@
     "node": ">=26.0.0 <27.0.0"
   },
   "dependencies": {
-    "stagebus": "github:mkruisselbrink/stagebus#a5029f76e2c8cb0f8c2e977be0064d5e71756f62"
+    "stagebus": "github:mkruisselbrink/stagebus#59fbc8100c15313e5e2bd49e54cacc980225eca3"
   },
   "overrides": {
     "@esbuild-kit/core-utils": {

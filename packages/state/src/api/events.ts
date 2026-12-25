@@ -1,7 +1,7 @@
 // Copyright (C) 2026 StageManifest Contributors
 // SPDX-License-Identifier: MIT
 
-/** Events, packing/assignments, readiness, waivers, stage plots, WSS, and offline bundle endpoints. */
+/** Events, packing/assignments, readiness, waivers, stage plots, and offline bundle endpoints. */
 
 import type {
   ContainerOverrideAction,
@@ -17,7 +17,6 @@ import type {
   EventUnitAssignment,
   StageEvent,
   UnitBindingMode,
-  WssProjectExportResult,
 } from '@stagemanifest/core';
 import type {
   EventDetailResponse,
@@ -227,31 +226,6 @@ export class EventsApi {
     eventId: string,
   ): Promise<{ readonly conflicts: readonly EventConflict[] }> {
     return this.transport.request('GET', `/api/events/${encodeURIComponent(eventId)}/conflicts`);
-  }
-
-  public importWssProject(
-    eventId: string,
-    projectJson: string,
-    mapping?: Record<string, string>,
-  ): Promise<{
-    readonly projectName: string;
-    readonly added: readonly unknown[];
-    readonly unmapped: readonly unknown[];
-  }> {
-    return this.transport.request('POST', `/api/events/${encodeURIComponent(eventId)}/wss-import`, {
-      projectJson,
-      mapping,
-    });
-  }
-
-  public exportWssProject(
-    eventId: string,
-    includeMonitors = false,
-  ): Promise<WssProjectExportResult> {
-    return this.transport.request(
-      'GET',
-      `/api/events/${encodeURIComponent(eventId)}/wss-export?includeMonitors=${includeMonitors}`,
-    );
   }
 
   public getOfflineEventBundle(eventId: string): Promise<OfflineEventBundle> {

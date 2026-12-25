@@ -103,6 +103,7 @@ export interface ModelDetailResponse {
   readonly units: readonly AssetUnit[];
   readonly attachments: readonly Attachment[];
   readonly hygieneWarnings?: readonly SpecHygieneWarning[];
+  readonly speakersimAppUrl?: string;
 }
 
 /** Blank target field that can be populated from a source model during merge. */

@@ -23,6 +23,7 @@ import type {
 } from 'stagebus/embed/contracts';
 
 export {
+  EMBED_DOMAIN_GROUPS,
   EMBED_PROTOCOL_VERSION,
   MAX_DERIVED_EXPORTS_BYTES,
   MAX_PLOT_SVG_BYTES,
@@ -47,7 +48,11 @@ export {
   type DerivedPatchSheetExport,
   type DerivedPowerCircuitRow,
   type EmbedAppKind,
+  type EmbedApplyModelSpecsParams,
+  type EmbedApplyModelSpecsResult,
+  type EmbedDomainGroup,
   type EmbedMode,
+  type EmbedModelContext,
   type EmbedReadinessStatus,
   type EmbedTheme,
   type EmbeddedCableRunDemand,
@@ -174,6 +179,7 @@ export interface EmbeddedReadinessContext {
 /** Host context payload returned by `GET /api/events/:id/embed-context`. */
 export interface EventEmbedContextResponse {
   readonly stageplotAppUrl: string;
+  readonly speakersimAppUrl: string;
   readonly eventContext: HostEventContext;
   readonly catalogContext: HostCatalogContext;
   readonly eventAssets: readonly HostAssetDescriptor[];

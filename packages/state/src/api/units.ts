@@ -4,6 +4,7 @@
 /** Serialized units, bulk stock, kits, issues, activity, and attachment REST endpoints. */
 
 import type {
+  AcousticProfileSummary,
   ActivityLog,
   AssetUnit,
   Attachment,
@@ -170,11 +171,21 @@ export class UnitsApi {
     );
   }
 
+  public updateAttachment(
+    id: string,
+    body: {
+      readonly kind?: AttachmentKind;
+      readonly acousticSummary?: AcousticProfileSummary;
+    },
+  ): Promise<{ readonly attachment: Attachment }> {
+    return this.transport.request('PATCH', `/api/attachments/${encodeURIComponent(id)}`, body);
+  }
+
   public reclassifyAttachment(
     id: string,
     kind: AttachmentKind,
   ): Promise<{ readonly attachment: Attachment }> {
-    return this.transport.request('PATCH', `/api/attachments/${encodeURIComponent(id)}`, { kind });
+    return this.updateAttachment(id, { kind });
   }
 
   public deleteAttachment(id: string): Promise<void> {

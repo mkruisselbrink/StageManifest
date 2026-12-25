@@ -4,6 +4,7 @@
 /** Store-scoped units, bulk stock, kits, issues, activity, and attachment actions. */
 
 import type {
+  AcousticProfileSummary,
   ActivityLog,
   AssetUnit,
   Attachment,
@@ -210,13 +211,23 @@ export class StoreUnitsActions {
     return res;
   }
 
+  public async updateAttachment(
+    id: string,
+    body: {
+      readonly kind?: AttachmentKind;
+      readonly acousticSummary?: AcousticProfileSummary;
+    },
+  ): Promise<{ readonly attachment: Attachment }> {
+    const res = await this.ctx.client.units.updateAttachment(id, body);
+    await this.ctx.refresh('models', 'units', 'bulkStock');
+    return res;
+  }
+
   public async reclassifyAttachment(
     id: string,
     kind: AttachmentKind,
   ): Promise<{ readonly attachment: Attachment }> {
-    const res = await this.ctx.client.units.reclassifyAttachment(id, kind);
-    await this.ctx.refresh('models', 'units', 'bulkStock');
-    return res;
+    return this.updateAttachment(id, { kind });
   }
 
   public async deleteAttachment(id: string): Promise<void> {

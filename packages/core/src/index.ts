@@ -317,18 +317,6 @@ export {
   type WssSpeakerJson,
   type WssSubArray,
 } from 'stagebus/contracts/wss';
-export {
-  parseWssProjectSpeakers,
-  type WssImportedSpeakerTally,
-  type WssProjectImportResult,
-} from './wss/wss-project-import.js';
-export {
-  buildWssProjectFromEvent,
-  type EventSpeakerExportItem,
-  type SkippedExportSpeaker,
-  type WssProjectExportOptions,
-  type WssProjectExportResult,
-} from './wss/wss-project-export.js';
 
 export { parseScannedCode, type ParsedScannedCode } from './labels/parse-code.js';
 export { encodeCode128Widths, renderCode128Svg, type Code128SvgOptions } from './labels/code128.js';
