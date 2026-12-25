@@ -260,6 +260,7 @@ if (!customElements.get('sm-model-merge-modal')) {
 export function renderModelDetailHero(p: {
   readonly model: ItemModel;
   readonly category: Category | null | undefined;
+  readonly connectorTypes: AppStateSnapshot['connectorTypes'];
   readonly unitSystem: AppStateSnapshot['unitSystem'];
   readonly isAdmin: boolean;
   readonly isReferenced: boolean;
@@ -285,9 +286,19 @@ export function renderModelDetailHero(p: {
                   attachment-id=${model.imageAttachmentId}
                   label=${model.name}
                   size="lg"
+                  .interconnect=${model.specs.interconnect}
+                  .connectorTypes=${p.connectorTypes}
+                  .unitSystem=${p.unitSystem}
                 ></sm-thumbnail>
               </a>`
-            : html`<sm-thumbnail attachment-id="" label=${model.name} size="lg"></sm-thumbnail>`
+            : html`<sm-thumbnail
+                attachment-id=""
+                label=${model.name}
+                size="lg"
+                .interconnect=${model.specs.interconnect}
+                .connectorTypes=${p.connectorTypes}
+                .unitSystem=${p.unitSystem}
+              ></sm-thumbnail>`
         }
         <div>
           <h1 class="hero-title">${model.name}</h1>

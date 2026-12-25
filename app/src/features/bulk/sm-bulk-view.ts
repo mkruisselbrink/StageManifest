@@ -262,6 +262,9 @@ export class SmBulkView extends LitElement {
                         attachment-id=${m?.imageAttachmentId ?? ''}
                         label=${m?.name ?? pool.modelId}
                         size="sm"
+                        .interconnect=${m?.specs.interconnect}
+                        .connectorTypes=${s.connectorTypes}
+                        .unitSystem=${s.unitSystem}
                       ></sm-thumbnail>
                       <div>
                         <button

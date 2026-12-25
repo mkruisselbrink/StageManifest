@@ -303,6 +303,7 @@ export class SmModelDetailView extends LitElement {
       ${renderModelDetailHero({
         model,
         category: cat,
+        connectorTypes: s.connectorTypes,
         unitSystem: s.unitSystem,
         isAdmin: this.isAdmin,
         isReferenced:

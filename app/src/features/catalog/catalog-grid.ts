@@ -30,9 +30,10 @@ export function renderCatalogCardGrid(params: {
   readonly catById: ReadonlyMap<string, Category>;
   readonly mfrById: ReadonlyMap<string, Manufacturer>;
   readonly stockOf: (m: ItemModel) => number;
+  readonly connectorTypes: readonly ConnectorTypeRecord[];
   readonly unitSystem: UnitSystem;
 }): TemplateResult {
-  const { models, catById, mfrById, stockOf, unitSystem } = params;
+  const { models, catById, mfrById, stockOf, connectorTypes, unitSystem } = params;
   if (models.length === 0) {
     return html`<div class="card sm-text-center sm-muted">No matching equipment models.</div>`;
   }
@@ -59,6 +60,9 @@ export function renderCatalogCardGrid(params: {
                 attachment-id=${m.imageAttachmentId ?? ''}
                 label=${m.name}
                 size="md"
+                .interconnect=${m.specs.interconnect}
+                .connectorTypes=${connectorTypes}
+                .unitSystem=${unitSystem}
               ></sm-thumbnail>
               <div class="sm-min-w-0">
                 <strong class="sm-block">${m.name}</strong>
@@ -174,6 +178,9 @@ export function renderCatalogTable(p: {
                       attachment-id=${m.imageAttachmentId ?? ''}
                       label=${m.name}
                       size="sm"
+                      .interconnect=${m.specs.interconnect}
+                      .connectorTypes=${p.connectorTypes}
+                      .unitSystem=${p.unitSystem}
                     ></sm-thumbnail>
                     <div>
                       <button
@@ -202,7 +209,11 @@ export function renderCatalogTable(p: {
                     ? specCols.map(
                         (col) => html`
                           <td class=${col.tabular ? 'tabular' : ''}>
-                            ${col.renderValue(m, p.signalTypes, p.connectorTypes)}
+                            ${
+                              col.renderCell
+                                ? col.renderCell(m, p.signalTypes, p.connectorTypes)
+                                : col.renderValue(m, p.signalTypes, p.connectorTypes)
+                            }
                           </td>
                         `,
                       )

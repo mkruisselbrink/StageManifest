@@ -365,6 +365,9 @@ export class SmAssetsView extends LitElement {
                         attachment-id=${m?.imageAttachmentId ?? ''}
                         label=${m?.name ?? u.assetTag}
                         size="sm"
+                        .interconnect=${m?.specs.interconnect}
+                        .connectorTypes=${s.connectorTypes}
+                        .unitSystem=${s.unitSystem}
                       ></sm-thumbnail>
                       <div>
                         <strong>${m?.name ?? 'Unknown Model'}</strong>

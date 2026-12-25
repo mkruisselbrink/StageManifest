@@ -20,6 +20,6 @@
   "dependencies": {
     "@stagemanifest/core": "0.1.0",
     "lit": "^3.3.1",
-    "stagebus": "github:mkruisselbrink/stagebus#780df3c782def4b1f9991f53cb20612fe2eaf592"
+    "stagebus": "github:mkruisselbrink/stagebus#c2d9a7c9f7f98430a92ee0ee59a0f2c834205cd0"
   }
 }

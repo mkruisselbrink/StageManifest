@@ -248,12 +248,18 @@ export class SmUnitDetailView extends LitElement {
                     attachment-id=${model.imageAttachmentId}
                     label=${model.name}
                     size="md"
+                    .interconnect=${model.specs.interconnect}
+                    .connectorTypes=${s.connectorTypes}
+                    .unitSystem=${s.unitSystem}
                   ></sm-thumbnail>
                 </a>`
               : html`<sm-thumbnail
                   attachment-id=""
                   label=${model?.name ?? unit.assetTag}
                   size="md"
+                  .interconnect=${model?.specs.interconnect}
+                  .connectorTypes=${s.connectorTypes}
+                  .unitSystem=${s.unitSystem}
                 ></sm-thumbnail>`
           }
           <div>

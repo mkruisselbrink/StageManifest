@@ -16,6 +16,8 @@ import {
   type SignalTypeRecord,
   type SpecSchemaKey,
 } from '@stagemanifest/core';
+import { html, type TemplateResult } from 'lit';
+import { renderInterconnectIconStrip } from 'stagebus/audio-ui/connector-icons';
 import { formatSpecValue } from '../../lib/format/status.js';
 
 /** Dynamic spec column descriptor rendered in the Catalog table when filtered to a category. */
@@ -27,6 +29,11 @@ export interface CatalogSpecColumn {
     signalTypes: readonly SignalTypeRecord[],
     connectorTypes: readonly ConnectorTypeRecord[],
   ) => string;
+  readonly renderCell?: (
+    model: ItemModel,
+    signalTypes: readonly SignalTypeRecord[],
+    connectorTypes: readonly ConnectorTypeRecord[],
+  ) => TemplateResult | string;
 }
 
 function formatFocalRange(min?: number, max?: number): string | null {
@@ -130,6 +137,14 @@ export function getCategorySpecColumns(
           header: 'Interconnect',
           renderValue: (m, _sigs, conns) =>
             m.specs.interconnect ? formatInterconnectSummary(m.specs.interconnect, conns) : '—',
+          renderCell: (m, _sigs, conns) => {
+            if (!m.specs.interconnect) return '—';
+            return html`<span class="ic-cell"
+              >${renderInterconnectIconStrip(m.specs.interconnect, conns, 20)}<span
+                >${formatInterconnectSummary(m.specs.interconnect, conns)}</span
+              ></span
+            >`;
+          },
         },
       ];
     case 'speaker':

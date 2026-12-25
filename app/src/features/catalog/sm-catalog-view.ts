@@ -463,6 +463,7 @@ export class SmCatalogView extends LitElement {
               catById,
               mfrById,
               stockOf,
+              connectorTypes: s.connectorTypes,
               unitSystem: s.unitSystem,
             })
       }
