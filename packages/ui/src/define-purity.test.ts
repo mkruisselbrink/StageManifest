@@ -29,11 +29,6 @@ const DEFINE_MODULES = [
   ['./define/sm-offline-banner.js', 'sm-offline-banner', 'defineSmOfflineBanner'],
   ['./define/sm-port-list-editor.js', 'sm-port-list-editor', 'defineSmPortListEditor'],
   ['./define/sm-signal-multi-picker.js', 'sm-signal-multi-picker', 'defineSmSignalMultiPicker'],
-  [
-    './define/sm-speaker-acoustics-card.js',
-    'sm-speaker-acoustics-card',
-    'defineSmSpeakerAcousticsCard',
-  ],
   ['./define/sm-spec-filter-bar.js', 'sm-spec-filter-bar', 'defineSmSpecFilterBar'],
   ['./define/sm-supplier-picker.js', 'sm-supplier-picker', 'defineSmSupplierPicker'],
   ['./define/sm-tabs.js', 'sm-tabs', 'defineSmTabs'],
@@ -62,7 +57,6 @@ describe('@stagemanifest/ui pure modules and idempotent define/*', () => {
       await import('./sm-pickers.js');
       await import('./sm-port-list-editor.js');
       await import('./sm-signal-multi-picker.js');
-      await import('./sm-speaker-acoustics-card.js');
       await import('./sm-spec-filter-bar.js');
       await import('./sm-tabs.js');
       await import('./sm-tag-scanner-input.js');

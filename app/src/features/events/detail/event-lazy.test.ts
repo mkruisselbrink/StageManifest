@@ -10,7 +10,7 @@ import { DEFAULT_AUTO_TAG_FORMAT } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore, EventDetailResponse } from '@stagemanifest/state';
 import { clearLazyLoadEntry, LAZY_LOAD_FALLBACK_MESSAGE } from 'stagebus/ui/lazy-load';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EVENT_LAZY_LOADERS, printEventTarget } from './event-lazy.js';
+import { EVENT_LAZY_LOADERS, getEventPrintTargetForTab, printEventTarget } from './event-lazy.js';
 import './sm-event-detail-view.js';
 import type { SmEventDetailView } from './sm-event-detail-view.js';
 
@@ -141,6 +141,7 @@ describe('event-lazy and <sm-event-detail-view> failure handling', () => {
         listEmbeddedDocuments: vi.fn().mockResolvedValue({ documents: [] }),
         getEventEmbedContext: vi.fn().mockResolvedValue({
           stageplotAppUrl: '',
+          speakersimAppUrl: '',
           eventContext: { id: 'ev-1', name: 'Main Stage Gig' },
           catalogContext: { packedItems: [], catalogModels: [] },
           eventAssets: [],
@@ -178,7 +179,77 @@ describe('event-lazy and <sm-event-detail-view> failure handling', () => {
       expect(
         el.renderRoot.querySelector('[data-testid="event-tab-fallback-stage-plot"]'),
       ).toBeNull();
-      expect(el.renderRoot.querySelector('sm-event-stage-plot-host')).toBeTruthy();
+      expect(
+        el.renderRoot.querySelector('sm-event-embedded-doc-host[data-app-kind="stageplot"]'),
+      ).toBeTruthy();
+    });
+  });
+
+  it('maps speakersim print target to advancing and mounts speakersim embedded host', async () => {
+    expect(getEventPrintTargetForTab('speakersim')).toBe('advancing');
+    const simSpy = vi
+      .spyOn(EVENT_LAZY_LOADERS, 'tab:speakersim')
+      .mockRejectedValue(new Error('Chunk fetch error'));
+    vi.spyOn(EVENT_LAZY_LOADERS, 'print:advancing').mockResolvedValue({});
+
+    const snapshot = createSnapshot();
+    const store = {
+      getSnapshot: () => snapshot,
+      subscribe: () => () => {},
+      events: {
+        getEvent: vi.fn().mockResolvedValue(makeDetail()),
+        getEventReadiness: vi.fn().mockResolvedValue({
+          readiness: {
+            eventId: 'ev-1',
+            isReady: true,
+            items: [],
+            evaluatedAt: '2026-06-01T00:00:00.000Z',
+          },
+          stagePlotSummary: null,
+        }),
+        getEventConflicts: vi.fn().mockResolvedValue({ conflicts: [] }),
+        listEmbeddedDocuments: vi.fn().mockResolvedValue({ documents: [] }),
+        getEventEmbedContext: vi.fn().mockResolvedValue({
+          stageplotAppUrl: '',
+          speakersimAppUrl: '',
+          eventContext: { id: 'ev-1', name: 'Main Stage Gig' },
+          catalogContext: { packedItems: [], catalogModels: [] },
+          eventAssets: [],
+          companionDocuments: [],
+        }),
+      },
+      offline: { loadEventBundle: vi.fn().mockResolvedValue(null) },
+    } as unknown as AppStateStore;
+
+    const el = document.createElement('sm-event-detail-view') as SmEventDetailView;
+    el.store = store;
+    el.state = createSnapshot();
+    el.eventId = 'ev-1';
+    el.initialTab = 'speakersim';
+    document.body.append(el);
+
+    await vi.waitFor(
+      () => {
+        expect(
+          el.renderRoot.querySelector('[data-testid="event-tab-fallback-speakersim"]'),
+        ).toBeTruthy();
+      },
+      { timeout: 3000 },
+    );
+
+    simSpy.mockResolvedValue({});
+    const retryBtn = el.renderRoot.querySelector<HTMLButtonElement>(
+      '[data-testid="event-tab-fallback-speakersim"] [data-testid="lazy-retry-btn"]',
+    )!;
+    retryBtn.click();
+
+    await vi.waitFor(() => {
+      expect(
+        el.renderRoot.querySelector('[data-testid="event-tab-fallback-speakersim"]'),
+      ).toBeNull();
+      expect(
+        el.renderRoot.querySelector('sm-event-embedded-doc-host[data-app-kind="speakersim"]'),
+      ).toBeTruthy();
     });
   });
 

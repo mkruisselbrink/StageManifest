@@ -197,4 +197,97 @@ describe('EventDetailController race guards', () => {
     expect(getEventReadiness).not.toHaveBeenCalled();
     expect(controller.loadError).toBe('');
   });
+
+  it('loads all embedded documents without appKind filter online and from offline bundles', async () => {
+    const docs = [
+      {
+        id: 'doc-sp',
+        eventId: 'ev-1',
+        appKind: 'stageplot' as const,
+        label: 'Main Stage',
+        sortOrder: 0,
+        revision: 1,
+        documentSha256: 'sha-1',
+        summary: {
+          schemaVersion: 1 as const,
+          appKind: 'stageplot' as const,
+          generatorVersion: 1,
+          title: 'Main Stage',
+          linkedModelDemands: [],
+          cableRunDemands: [],
+          capabilityDemands: [],
+          preflight: { errorCount: 0, warningCount: 0, highlights: [] },
+          unlinkedAdvisories: [],
+        },
+        summarySha256: 'sum-1',
+        derivedExports: null,
+        updatedAt: '2026-06-01T00:00:00.000Z',
+        updatedByUserId: 'u1',
+      },
+      {
+        id: 'doc-sim',
+        eventId: 'ev-1',
+        appKind: 'speakersim' as const,
+        label: 'PA Acoustic Sim',
+        sortOrder: 1,
+        revision: 1,
+        documentSha256: 'sha-2',
+        summary: {
+          schemaVersion: 1 as const,
+          appKind: 'speakersim' as const,
+          generatorVersion: 1,
+          title: 'PA Acoustic Sim',
+          linkedModelDemands: [],
+          cableRunDemands: [],
+          capabilityDemands: [],
+          preflight: { errorCount: 0, warningCount: 0, highlights: [] },
+          unlinkedAdvisories: [],
+        },
+        summarySha256: 'sum-2',
+        derivedExports: null,
+        updatedAt: '2026-06-01T00:00:00.000Z',
+        updatedByUserId: 'u1',
+      },
+    ];
+    const listEmbeddedDocuments = vi.fn().mockResolvedValue({ documents: docs });
+    const loadEventBundle = vi.fn().mockResolvedValue({
+      event: makeDetail('ev-1').event,
+      items: [],
+      assignments: [],
+      containerOverrides: [],
+      waivers: [],
+      embeddedDocuments: docs.map((d) => ({ ...d, documentJson: '{}' })),
+    });
+    let state = createSnapshot();
+    const store = {
+      events: {
+        getEvent: vi.fn().mockResolvedValue(makeDetail('ev-1')),
+        getEventReadiness: vi.fn().mockResolvedValue({ readiness: makeReadiness('ev-1') }),
+        getEventConflicts: vi.fn().mockResolvedValue({ conflicts: [] }),
+        listEmbeddedDocuments,
+      },
+      offline: { loadEventBundle },
+    } as unknown as AppStateStore;
+    const host: ReactiveControllerHost = {
+      addController: vi.fn(),
+      removeController: vi.fn(),
+      requestUpdate: vi.fn(),
+      updateComplete: Promise.resolve(true),
+    };
+    const controller = new EventDetailController(host, () => ({ store, state, eventId: 'ev-1' }), {
+      onEventLoaded: vi.fn(),
+      onToast: vi.fn(),
+    });
+
+    await controller.reload('all');
+    expect(listEmbeddedDocuments).toHaveBeenCalledWith('ev-1');
+    expect(controller.embeddedDocs.map((d) => d.appKind)).toEqual(['stageplot', 'speakersim']);
+
+    await controller.reload('readiness');
+    expect(listEmbeddedDocuments).toHaveBeenLastCalledWith('ev-1');
+
+    state = { ...state, offlineMode: true };
+    await controller.reload('all');
+    expect(controller.embeddedDocs.map((d) => d.appKind)).toEqual(['stageplot', 'speakersim']);
+  });
 });

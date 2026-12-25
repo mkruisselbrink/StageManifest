@@ -15,6 +15,7 @@ import type { AppStateSnapshot, AppStateStore, EventDetailResponse } from '@stag
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { formatDateTime } from '../../../lib/format/datetime.js';
+import { emitSmEvent } from '../../../lib/events.js';
 import { navigateTo } from '../../../routing/router.js';
 import { emitToast } from '../../../lib/toast.js';
 import {
@@ -44,7 +45,12 @@ function conflictBadgeLabel(
   }
 }
 
-/** Readiness (with provenance, house waivers, quick-add suggestions), conflicts & container overrides. */
+/**
+ * Readiness (with provenance, house waivers, quick-add suggestions), conflicts & container overrides.
+ *
+ * @fires sm-event-refresh
+ * @fires sm-open-embedded-tab
+ */
 export class SmEventReadinessPanel extends LitElement {
   public static override styles = [baseControlStyles, eventReadinessPanelStyles];
 
@@ -118,13 +124,8 @@ export class SmEventReadinessPanel extends LitElement {
           </div>
           ${
             !s.offlineMode && this.readiness
-              ? renderEmbeddedPreflightRow(this.readiness, () =>
-                  this.dispatchEvent(
-                    new CustomEvent('sm-open-stage-plot-tab', {
-                      bubbles: true,
-                      composed: true,
-                    }),
-                  ),
+              ? renderEmbeddedPreflightRow(this.readiness, (tab) =>
+                  emitSmEvent(this, 'sm-open-embedded-tab', { tab }),
                 )
               : ''
           }
@@ -310,13 +311,7 @@ export class SmEventReadinessPanel extends LitElement {
                   readiness: this.readiness,
                   isAdmin: this.isAdmin,
                   onAddModelShortfall: (m) => void this.addEmbeddedModelShortfall(m),
-                  onOpenStagePlot: () =>
-                    this.dispatchEvent(
-                      new CustomEvent('sm-open-stage-plot-tab', {
-                        bubbles: true,
-                        composed: true,
-                      }),
-                    ),
+                  onOpenTab: (tab) => emitSmEvent(this, 'sm-open-embedded-tab', { tab }),
                 })
               : ''
           }

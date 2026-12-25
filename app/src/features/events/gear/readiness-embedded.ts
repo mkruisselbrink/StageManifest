@@ -7,12 +7,37 @@
  * `embeddedAdvisories`) inside `<sm-event-readiness-panel>`.
  */
 
-import type {
-  EmbeddedCableRunStatus,
-  EmbeddedModelDemandStatus,
-  EventReadinessReport,
+import {
+  EMBED_DOMAIN_GROUPS,
+  type EmbedAppKind,
+  type EmbeddedCableRunStatus,
+  type EmbeddedModelDemandStatus,
+  type EventReadinessReport,
 } from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
+
+function collectAppKinds(kinds: Iterable<EmbedAppKind>): {
+  readonly hasStagePlot: boolean;
+  readonly hasSpeakerSim: boolean;
+} {
+  let hasStagePlot = false;
+  let hasSpeakerSim = false;
+  for (const kind of kinds) {
+    if (kind === 'stageplot') hasStagePlot = true;
+    else if (kind === 'speakersim') hasSpeakerSim = true;
+  }
+  return { hasStagePlot, hasSpeakerSim };
+}
+
+function sourceTitlePrefix(hasStagePlot: boolean, hasSpeakerSim: boolean): string {
+  if (hasStagePlot && hasSpeakerSim) return 'Stage Plot & Acoustic Sim';
+  if (hasSpeakerSim) return 'Acoustic Sim';
+  return 'Stage Plot';
+}
+
+function toWorkspaceTab(appKind: EmbedAppKind): 'stage-plot' | 'speakersim' {
+  return appKind === 'speakersim' ? 'speakersim' : 'stage-plot';
+}
 
 function cableRunBadge(run: EmbeddedCableRunStatus): {
   readonly cls: string;
@@ -28,11 +53,11 @@ function cableRunBadge(run: EmbeddedCableRunStatus): {
 
 function formatDomainGroupLabel(group: string): string {
   switch (group) {
-    case 'pa_speakers':
+    case EMBED_DOMAIN_GROUPS.PA_SPEAKERS:
       return 'PA Speakers';
-    case 'stage_monitors':
+    case EMBED_DOMAIN_GROUPS.STAGE_MONITORS:
       return 'Stage Monitors';
-    case 'subwoofers':
+    case EMBED_DOMAIN_GROUPS.SUBWOOFERS:
       return 'Subwoofers';
     default:
       return group
@@ -100,10 +125,10 @@ function groupCableRuns(runs: readonly EmbeddedCableRunStatus[]): readonly Group
   return Array.from(groups.values());
 }
 
-/** Renders the `embeddedPreflight` summary row with a link to the Stage Plot tab. */
+/** Renders the `embeddedPreflight` summary row with source-aware links to embedded tabs. */
 export function renderEmbeddedPreflightRow(
   readiness: EventReadinessReport,
-  onOpenStagePlot: () => void,
+  onOpenTab: (tab: 'stage-plot' | 'speakersim') => void,
 ): TemplateResult | '' {
   const pf = readiness.embeddedPreflight;
   if (!pf) return '';
@@ -118,12 +143,20 @@ export function renderEmbeddedPreflightRow(
 
   const errLabel = `${pf.errorCount} error${pf.errorCount === 1 ? '' : 's'}`;
   const warnLabel = `${pf.warningCount} warning${pf.warningCount === 1 ? '' : 's'}`;
+  const knownKinds: EmbedAppKind[] = [
+    ...pf.highlights.map((h) => h.appKind),
+    ...(readiness.embeddedModelDemands ?? []).flatMap((m) => m.appKinds),
+    ...(readiness.embeddedCableRuns ?? []).map((r) => r.appKind),
+    ...(readiness.embeddedAdvisories ?? []).map((a) => a.appKind),
+  ];
+  const { hasStagePlot, hasSpeakerSim } = collectAppKinds(knownKinds);
+  const preflightHeading = `${sourceTitlePrefix(hasStagePlot, hasSpeakerSim)} Pre-Flight`;
 
   return html`
     <div class="item-row patch-verified-row" data-testid="embedded-preflight-summary">
       <div class="patch-verified-head">
         <div class="sm-min-w-0 sm-flex-1">
-          <strong>Stage Plot Pre-Flight</strong>
+          <strong>${preflightHeading}</strong>
           <div class="patch-verified-note">
             ${pf.documentCount} embedded stage document${pf.documentCount === 1 ? '' : 's'}
             ${
@@ -135,9 +168,32 @@ export function renderEmbeddedPreflightRow(
         </div>
         <div class="patch-verified-actions">
           <span class="badge ${pillCls}">${pillLabel}</span>
-          <button type="button" class="btn btn-sm no-print" @click=${onOpenStagePlot}>
-            Open Stage Plot →
-          </button>
+          ${
+            hasStagePlot || !hasSpeakerSim
+              ? html`
+                  <button
+                    type="button"
+                    class="btn btn-sm no-print"
+                    @click=${() => onOpenTab('stage-plot')}
+                  >
+                    Open Stage Plot →
+                  </button>
+                `
+              : ''
+          }
+          ${
+            hasSpeakerSim
+              ? html`
+                  <button
+                    type="button"
+                    class="btn btn-sm no-print"
+                    @click=${() => onOpenTab('speakersim')}
+                  >
+                    Open Acoustic Sim →
+                  </button>
+                `
+              : ''
+          }
         </div>
       </div>
       ${
@@ -188,19 +244,23 @@ export function renderEmbeddedReadinessSections(p: {
   readonly readiness: EventReadinessReport;
   readonly isAdmin: boolean;
   readonly onAddModelShortfall: (demand: EmbeddedModelDemandStatus) => void;
-  readonly onOpenStagePlot: () => void;
+  readonly onOpenTab: (tab: 'stage-plot' | 'speakersim') => void;
 }): TemplateResult {
-  const { readiness, isAdmin, onAddModelShortfall, onOpenStagePlot } = p;
+  const { readiness, isAdmin, onAddModelShortfall, onOpenTab } = p;
   const modelDemands = readiness.embeddedModelDemands ?? [];
   const cableRuns = groupCableRuns(readiness.embeddedCableRuns ?? []);
   const advisories = readiness.embeddedAdvisories ?? [];
+  const demandKinds = collectAppKinds(modelDemands.flatMap((m) => m.appKinds));
+  const demandHeading = `${sourceTitlePrefix(demandKinds.hasStagePlot, demandKinds.hasSpeakerSim)} Model Demands`;
+  const advisoryKinds = collectAppKinds(advisories.map((a) => a.appKind));
+  const advisoryHeading = `${sourceTitlePrefix(advisoryKinds.hasStagePlot, advisoryKinds.hasSpeakerSim)} Advisories`;
 
   return html`
     ${
       modelDemands.length > 0
         ? html`
             <div class="embedded-subblock" data-testid="embedded-model-demands">
-              <h3 class="embedded-subhead">Stage Plot Model Demands</h3>
+              <h3 class="embedded-subhead">${demandHeading}</h3>
               ${modelDemands.map(
                 (m) => html`
                   <div class="item-row">
@@ -272,9 +332,13 @@ export function renderEmbeddedReadinessSections(p: {
                               <button
                                 type="button"
                                 class="link-btn sm-text-xs no-print"
-                                @click=${onOpenStagePlot}
+                                @click=${() => onOpenTab(toWorkspaceTab(run.appKind))}
                               >
-                                Edit Run in Plot →
+                                ${
+                                  run.appKind === 'speakersim'
+                                    ? 'Edit Run in Sim →'
+                                    : 'Edit Run in Plot →'
+                                }
                               </button>
                             `
                           : ''
@@ -291,7 +355,7 @@ export function renderEmbeddedReadinessSections(p: {
       advisories.length > 0
         ? html`
             <div class="embedded-subblock" data-testid="embedded-advisories">
-              <h3 class="embedded-subhead">Stage Plot Advisories (${advisories.length})</h3>
+              <h3 class="embedded-subhead">${advisoryHeading} (${advisories.length})</h3>
               ${advisories.map(
                 (adv) => html`
                   <div class="item-row">
@@ -311,7 +375,7 @@ export function renderEmbeddedReadinessSections(p: {
                       <button
                         type="button"
                         class="link-btn sm-text-xs no-print"
-                        @click=${onOpenStagePlot}
+                        @click=${() => onOpenTab(toWorkspaceTab(adv.appKind))}
                       >
                         Link model →
                       </button>

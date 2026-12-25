@@ -264,7 +264,7 @@ describe('ESLint boundary & architecture probes', () => {
 
   it('enforces lazy boundaries on root app/src/features/events/*.ts modules', async () => {
     for (const target of [
-      './detail/sm-event-stage-plot-host.js',
+      './detail/sm-event-embedded-doc-host.js',
       './pack/event-pack-planned.js',
       './print/sm-event-pack-sheet.js',
     ]) {

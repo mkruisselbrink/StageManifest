@@ -117,7 +117,7 @@ export class EventDetailController implements ReactiveController {
 
   private applyOfflineBundle(bundle: OfflineEventBundle): void {
     this.offlineBundle = bundle;
-    this.embeddedDocs = (bundle.embeddedDocuments ?? []).filter((d) => d.appKind === 'stageplot');
+    this.embeddedDocs = bundle.embeddedDocuments ?? [];
     this.detail = {
       event: bundle.event,
       items: bundle.items,
@@ -156,7 +156,7 @@ export class EventDetailController implements ReactiveController {
       const [r, c, emb] = await Promise.all([
         store.events.getEventReadiness(eventId),
         store.events.getEventConflicts(eventId),
-        store.events.listEmbeddedDocuments?.(eventId, 'stageplot')?.catch(() => ({
+        store.events.listEmbeddedDocuments?.(eventId)?.catch(() => ({
           documents: [],
         })) ?? Promise.resolve({ documents: [] }),
       ]);
@@ -197,7 +197,7 @@ export class EventDetailController implements ReactiveController {
         store.events.getEvent(eventId),
         store.events.getEventReadiness(eventId),
         store.events.getEventConflicts(eventId),
-        store.events.listEmbeddedDocuments?.(eventId, 'stageplot')?.catch(() => ({
+        store.events.listEmbeddedDocuments?.(eventId)?.catch(() => ({
           documents: [],
         })) ?? Promise.resolve({ documents: [] }),
       ]);

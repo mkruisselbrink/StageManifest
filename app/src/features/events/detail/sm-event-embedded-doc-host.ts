@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Multi-stage Stage Plot workspace host (`<sm-event-stage-plot-host>`), lazy-loaded
- * for the Event Detail Stage Plot tab. Manages per-stage `event_embedded_documents`
- * selection, creation, rename, deletion, and delegates editing to `<sm-embed-app-frame>`.
+ * Unified multi-document embedded editor workspace host (`<sm-event-embedded-doc-host>`),
+ * lazy-loaded for Event Detail embedded tabs (`stageplot` and `speakersim`). Manages per-document
+ * `event_embedded_documents` selection, creation, rename, deletion, and delegates editing to
+ * `<sm-embed-app-frame>`.
  */
 
 import type {
+  EmbedAppKind,
   EmbeddedDocumentRecord,
   EmbeddedDocumentSummaryResponse,
   EventEmbedContextResponse,
@@ -15,27 +17,29 @@ import type {
 import type { AppStateSnapshot, AppStateStore, OfflineEventBundle } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
+import { emitSmEvent } from '../../../lib/events.js';
 import { emitToast } from '../../../lib/toast.js';
 import { resolveEmbedTheme } from '../../../shared/embed-host-controller.js';
 import '../../../shared/sm-embed-app-frame.js';
 import type { SmEmbedAppFrame } from '../../../shared/sm-embed-app-frame.js';
-import { eventStagePlotHostStyles } from './sm-event-stage-plot-host.css.js';
-import './sm-stage-plot-doc-modals.js';
-import { renderStagePlotDocBar } from './stage-plot-doc-bar.js';
+import { getEmbeddedDocCopy, renderEmbeddedDocBar } from './embedded-doc-bar.js';
+import './sm-embedded-doc-modals.js';
+import { eventEmbeddedDocHostStyles } from './sm-event-embedded-doc-host.css.js';
 
 /**
- * Multi-stage embedded Stage Plot host (`<sm-event-stage-plot-host>`).
+ * Multi-document embedded editor host (`<sm-event-embedded-doc-host>`).
  *
- * @fires sm-stage-plot-saved
+ * @fires sm-embedded-doc-saved
  * @fires sm-embed-dirty-changed
  */
-export class SmEventStagePlotHost extends LitElement {
-  public static override styles = [baseControlStyles, eventStagePlotHostStyles];
+export class SmEventEmbeddedDocHost extends LitElement {
+  public static override styles = [baseControlStyles, eventEmbeddedDocHostStyles];
 
   public static override properties = {
     store: { attribute: false },
     state: { attribute: false },
     eventId: { type: String },
+    appKind: { type: String },
     canEdit: { type: Boolean },
     offlineBundle: { attribute: false },
     docs: { state: true },
@@ -56,6 +60,7 @@ export class SmEventStagePlotHost extends LitElement {
   public store!: AppStateStore;
   public state!: AppStateSnapshot;
   public eventId = '';
+  public appKind: EmbedAppKind = 'stageplot';
   public canEdit = false;
   public offlineBundle: OfflineEventBundle | null = null;
 
@@ -82,17 +87,17 @@ export class SmEventStagePlotHost extends LitElement {
     return this.renderRoot.querySelector('sm-embed-app-frame') as SmEmbedAppFrame | null;
   }
 
-  /** Returns the currently selected embedded stage plot document ID, if any. */
+  /** Returns the currently selected embedded document ID, if any. */
   public getActiveDocId(): string | null {
     return this.activeDoc?.id ?? null;
   }
 
-  /** Returns `true` when the active embedded stage plot has unsaved changes. */
+  /** Returns `true` when the active embedded document has unsaved changes. */
   public hasUnsavedChanges(): boolean {
     return this.getFrame()?.hasUnsavedChanges() ?? false;
   }
 
-  /** Attempts to save the active embedded stage plot and resolves `true` when clean. */
+  /** Attempts to save the active embedded document and resolves `true` when clean. */
   public async saveNow(): Promise<boolean> {
     const frame = this.getFrame();
     if (!frame) return true;
@@ -100,7 +105,7 @@ export class SmEventStagePlotHost extends LitElement {
   }
 
   protected override updated(changed: Map<string, unknown>): void {
-    if (changed.has('eventId') || changed.has('offlineBundle')) {
+    if (changed.has('eventId') || changed.has('offlineBundle') || changed.has('appKind')) {
       if (this.eventId) {
         void this.loadAll();
       }
@@ -110,12 +115,14 @@ export class SmEventStagePlotHost extends LitElement {
   private async loadAll(preferredDocId?: string): Promise<void> {
     if (!this.eventId || !this.store) return;
     const seq = ++this.loadSeq;
+    const appKind = this.appKind;
+    const copy = getEmbeddedDocCopy(appKind);
     this.loading = true;
     this.loadError = '';
 
     if (this.isEffectiveOffline) {
       const offlineDocs = (this.offlineBundle?.embeddedDocuments ?? []).filter(
-        (d) => d.appKind === 'stageplot',
+        (d) => d.appKind === appKind,
       );
       this.docs = offlineDocs;
       this.embedContext = null;
@@ -127,8 +134,8 @@ export class SmEventStagePlotHost extends LitElement {
 
     try {
       const [docsRes, ctx] = await Promise.all([
-        this.store.events.listEmbeddedDocuments(this.eventId, 'stageplot'),
-        this.store.events.getEventEmbedContext(this.eventId, 'stageplot'),
+        this.store.events.listEmbeddedDocuments(this.eventId, appKind),
+        this.store.events.getEventEmbedContext(this.eventId, appKind),
       ]);
       if (seq !== this.loadSeq) return;
       this.docs = docsRes.documents;
@@ -152,7 +159,7 @@ export class SmEventStagePlotHost extends LitElement {
       }
     } catch (err) {
       if (seq !== this.loadSeq) return;
-      this.loadError = err instanceof Error ? err.message : 'Failed to load stage plots.';
+      this.loadError = err instanceof Error ? err.message : `Failed to load ${copy.pluralLower}.`;
     } finally {
       if (seq === this.loadSeq) {
         this.loading = false;
@@ -173,9 +180,11 @@ export class SmEventStagePlotHost extends LitElement {
   }
 
   private async commitSelectDoc(docId: string): Promise<void> {
+    const appKind = this.appKind;
+    const copy = getEmbeddedDocCopy(appKind);
     if (this.isEffectiveOffline) {
       const offlineDocs = (this.offlineBundle?.embeddedDocuments ?? []).filter(
-        (d) => d.appKind === 'stageplot',
+        (d) => d.appKind === appKind,
       );
       this.activeDoc = offlineDocs.find((d) => d.id === docId) ?? null;
       return;
@@ -186,28 +195,39 @@ export class SmEventStagePlotHost extends LitElement {
       this.activeDoc = res.document;
       this.embedDirty = false;
     } catch (err) {
-      emitToast(this, err instanceof Error ? err.message : 'Failed to switch stage plot', 'error');
+      emitToast(
+        this,
+        err instanceof Error ? err.message : `Failed to switch ${copy.docNounLower}`,
+        'error',
+      );
     } finally {
       this.loading = false;
     }
   }
 
-  private async createStageDoc(label: string, silent = false): Promise<void> {
+  private async createDoc(label: string, silent = false): Promise<void> {
     const trimmed = label.trim();
     if (!trimmed || this.busy) return;
+    const copy = getEmbeddedDocCopy(this.appKind);
     this.busy = true;
     try {
       const res = await this.store.events.createEmbeddedDocument(this.eventId, {
-        appKind: 'stageplot',
+        appKind: this.appKind,
         label: trimmed,
       });
       this.showCreateModal = false;
       this.createLabel = '';
       await this.loadAll(res.document.id);
       this.emitSavedSignal();
-      if (!silent) emitToast(this, `Created stage plot "${res.document.label}"`, 'success');
+      if (!silent) {
+        emitToast(this, `Created ${copy.docNounLower} "${res.document.label}"`, 'success');
+      }
     } catch (err) {
-      emitToast(this, err instanceof Error ? err.message : 'Failed to create stage plot', 'error');
+      emitToast(
+        this,
+        err instanceof Error ? err.message : `Failed to create ${copy.docNounLower}`,
+        'error',
+      );
     } finally {
       this.busy = false;
     }
@@ -216,8 +236,9 @@ export class SmEventStagePlotHost extends LitElement {
   private async renameActiveDoc(label: string): Promise<void> {
     const trimmed = label.trim();
     if (!trimmed || !this.renamingDocId || !this.activeDoc || this.busy) return;
+    const copy = getEmbeddedDocCopy(this.appKind);
     if (this.hasUnsavedChanges() && !(await this.saveNow())) {
-      emitToast(this, 'Save pending stage plot changes before renaming.', 'info');
+      emitToast(this, `Save pending ${copy.docNounLower} changes before renaming.`, 'info');
       return;
     }
     this.busy = true;
@@ -237,9 +258,13 @@ export class SmEventStagePlotHost extends LitElement {
       );
       this.renamingDocId = null;
       this.emitSavedSignal();
-      emitToast(this, `Renamed stage plot to "${res.document.label}"`, 'success');
+      emitToast(this, `Renamed ${copy.docNounLower} to "${res.document.label}"`, 'success');
     } catch (err) {
-      emitToast(this, err instanceof Error ? err.message : 'Failed to rename stage plot', 'error');
+      emitToast(
+        this,
+        err instanceof Error ? err.message : `Failed to rename ${copy.docNounLower}`,
+        'error',
+      );
     } finally {
       this.busy = false;
     }
@@ -247,6 +272,7 @@ export class SmEventStagePlotHost extends LitElement {
 
   private async deleteDoc(docId: string): Promise<void> {
     if (this.busy) return;
+    const copy = getEmbeddedDocCopy(this.appKind);
     this.busy = true;
     try {
       await this.store.events.deleteEmbeddedDocument(this.eventId, docId);
@@ -254,9 +280,13 @@ export class SmEventStagePlotHost extends LitElement {
       if (this.activeDoc?.id === docId) this.activeDoc = null;
       await this.loadAll();
       this.emitSavedSignal();
-      emitToast(this, 'Deleted stage plot', 'info');
+      emitToast(this, `Deleted ${copy.docNounLower}`, 'info');
     } catch (err) {
-      emitToast(this, err instanceof Error ? err.message : 'Failed to delete stage plot', 'error');
+      emitToast(
+        this,
+        err instanceof Error ? err.message : `Failed to delete ${copy.docNounLower}`,
+        'error',
+      );
     } finally {
       this.busy = false;
     }
@@ -267,7 +297,7 @@ export class SmEventStagePlotHost extends LitElement {
     if (!this.eventId || !this.store || this.isEffectiveOffline) return;
     if (!this.embedContext && this.loading) return;
     try {
-      const ctx = await this.store.events.getEventEmbedContext(this.eventId, 'stageplot');
+      const ctx = await this.store.events.getEventEmbedContext(this.eventId, this.appKind);
       this.embedContext = ctx;
       this.getFrame()?.sendCatalogUpdated(ctx.catalogContext);
     } catch {
@@ -276,16 +306,17 @@ export class SmEventStagePlotHost extends LitElement {
   }
 
   private emitSavedSignal(): void {
-    this.dispatchEvent(new CustomEvent('sm-stage-plot-saved', { bubbles: true, composed: true }));
+    emitSmEvent(this, 'sm-embedded-doc-saved');
   }
 
   protected override render() {
+    const copy = getEmbeddedDocCopy(this.appKind);
     if (this.loading && this.docs.length === 0) {
-      return html`<div class="card">Loading stage plots…</div>`;
+      return html`<div class="card">Loading ${copy.pluralLower}…</div>`;
     }
     if (this.loadError) {
       return html`
-        <div class="card sp-empty-card">
+        <div class="card ed-empty-card">
           <div class="sm-text-danger">${this.loadError}</div>
           <button type="button" class="btn btn-sm" @click=${() => void this.loadAll()}>
             Retry
@@ -295,14 +326,14 @@ export class SmEventStagePlotHost extends LitElement {
     }
 
     const canMutate = this.canEdit && !this.isEffectiveOffline;
-    const defaultNewLabel = `Stage ${this.docs.length + 1}`;
+    const defaultNewLabel = `${copy.defaultNewPrefix} ${this.docs.length + 1}`;
     const deleteTarget = this.docs.find((d) => d.id === this.confirmDeleteDocId);
-
     const activeDocId = this.activeDoc?.id ?? '';
 
     return html`
-      <div class="sp-host-stack">
-        ${renderStagePlotDocBar({
+      <div class="ed-host-stack">
+        ${renderEmbeddedDocBar({
+          appKind: this.appKind,
           docs: this.docs,
           activeDoc: this.activeDoc,
           canMutate,
@@ -313,7 +344,7 @@ export class SmEventStagePlotHost extends LitElement {
             this.createLabel = defaultNewLabel;
             this.showCreateModal = true;
           },
-          onCreateMain: () => void this.createStageDoc('Main Stage', true),
+          onCreateInitial: () => void this.createDoc(copy.initialLabel, true),
           onOpenRename: (docId, label) => {
             this.renamingDocId = docId;
             this.renameLabel = label;
@@ -324,9 +355,9 @@ export class SmEventStagePlotHost extends LitElement {
           this.activeDoc
             ? html`
                 <div
-                  id="sp-doc-tabpanel"
+                  id="ed-doc-tabpanel"
                   role="tabpanel"
-                  aria-labelledby=${activeDocId ? `sp-doc-tab-${activeDocId}` : ''}
+                  aria-labelledby=${activeDocId ? `ed-doc-tab-${activeDocId}` : ''}
                 >
                   <sm-embed-app-frame
                     .store=${this.store}
@@ -383,7 +414,8 @@ export class SmEventStagePlotHost extends LitElement {
         }
       </div>
 
-      <sm-stage-plot-doc-modals
+      <sm-embedded-doc-modals
+        .appKind=${this.appKind}
         ?createOpen=${this.showCreateModal}
         ?renameOpen=${this.renamingDocId !== null}
         ?deleteOpen=${this.confirmDeleteDocId !== null}
@@ -391,10 +423,10 @@ export class SmEventStagePlotHost extends LitElement {
         ?busy=${this.busy}
         initialCreateLabel=${defaultNewLabel}
         initialRenameLabel=${this.activeDoc?.label ?? ''}
-        deleteTargetLabel=${deleteTarget?.label ?? 'Stage Plot'}
+        deleteTargetLabel=${deleteTarget?.label ?? copy.singularTitle}
         @sm-doc-create-close=${() => (this.showCreateModal = false)}
         @sm-doc-create-submit=${(e: CustomEvent<{ label: string }>) =>
-          void this.createStageDoc(e.detail.label)}
+          void this.createDoc(e.detail.label)}
         @sm-doc-rename-close=${() => (this.renamingDocId = null)}
         @sm-doc-rename-submit=${(e: CustomEvent<{ label: string }>) =>
           void this.renameActiveDoc(e.detail.label)}
@@ -409,11 +441,11 @@ export class SmEventStagePlotHost extends LitElement {
           this.pendingDocSwitchId = null;
           if (nextId) void this.commitSelectDoc(nextId);
         }}
-      ></sm-stage-plot-doc-modals>
+      ></sm-embedded-doc-modals>
     `;
   }
 }
 
-if (!customElements.get('sm-event-stage-plot-host')) {
-  customElements.define('sm-event-stage-plot-host', SmEventStagePlotHost);
+if (!customElements.get('sm-event-embedded-doc-host')) {
+  customElements.define('sm-event-embedded-doc-host', SmEventEmbeddedDocHost);
 }

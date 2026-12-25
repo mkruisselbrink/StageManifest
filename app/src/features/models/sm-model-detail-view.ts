@@ -10,7 +10,6 @@
 import {
   type ModelSpecs,
   type SpecCustomValue,
-  type AcousticProfileSummary,
   type Attachment,
   type AttachmentKind,
 } from '@stagemanifest/core';
@@ -24,10 +23,15 @@ import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { LazyElementController } from 'stagebus/ui/lazy-load';
 import { navigateTo } from '../../routing/router.js';
+import { resolveEmbedTheme } from '../../shared/embed-host-controller.js';
 import '../../shared/sm-catalog-modals.js';
 import { duplicateCatalogModel, renderModelDetailDialogs } from './model-detail.actions.js';
 import { renderModelDetailHero } from './sm-model-merge-modal.js';
-import { ACOUSTICS_CARD_LOADER, renderModelFilesTab } from './model-charts-card.js';
+import {
+  ACOUSTICS_CARD_LOADER,
+  hasModelAcoustics,
+  renderModelFilesTab,
+} from './model-charts-card.js';
 import './sm-model-overview-tab.js';
 import { renderModelHygieneBanner } from './sm-model-readonly-overview.js';
 import './sm-model-specs-tab.js';
@@ -78,7 +82,7 @@ export class SmModelDetailView extends LitElement {
   private wasOffline = false;
   private readonly lazy = new LazyElementController<'acoustics'>(this, {
     loaders: { acoustics: () => ACOUSTICS_CARD_LOADER.load() },
-    tags: { acoustics: 'sm-speaker-acoustics-card' },
+    tags: { acoustics: 'sm-model-acoustics-card' },
   });
 
   protected override updated(changed: Map<string, unknown>): void {
@@ -99,10 +103,10 @@ export class SmModelDetailView extends LitElement {
     } else if (reconnected && this.modelId) {
       void this.loadModel();
     }
-    const hasAcousticSummary = Boolean(
-      this.detail?.attachments.some((a) => a.kind === 'wss_speaker' && a.metadata?.acousticSummary),
+    const hasAcoustics = Boolean(
+      this.detail && hasModelAcoustics(this.detail.model, this.detail.attachments),
     );
-    if (this.tab === 'files' && hasAcousticSummary) {
+    if (this.tab === 'files' && hasAcoustics) {
       void this.lazy.ensure('acoustics');
     }
   }
@@ -282,12 +286,8 @@ export class SmModelDetailView extends LitElement {
     const { model, units, attachments } = this.detail;
     const s = this.state;
     const cat = s.categories.find((c) => c.id === model.categoryId) ?? null;
+    const manufacturerName = s.manufacturers.find((m) => m.id === model.manufacturerId)?.name ?? '';
     const bulkPools = s.bulkStock.filter((b) => b.modelId === model.id);
-    const acousticAtt = attachments.find(
-      (a) => a.kind === 'wss_speaker' && a.metadata?.acousticSummary,
-    );
-    const acousticSummary =
-      (acousticAtt?.metadata?.acousticSummary as AcousticProfileSummary | undefined) ?? null;
 
     return html`
       <div class="sm-mb-sm">
@@ -419,9 +419,14 @@ export class SmModelDetailView extends LitElement {
                   ></sm-model-specs-tab>
                 `
               : renderModelFilesTab({
+                  store: this.store,
+                  model,
+                  manufacturerName,
                   attachments,
-                  acousticSummary,
+                  speakersimAppUrl: this.detail.speakersimAppUrl ?? '',
                   isAdmin: this.isAdmin,
+                  offlineMode: s.offlineMode,
+                  theme: resolveEmbedTheme(s.theme),
                   uploading: this.uploading,
                   acousticsFallback: this.lazy.hasError('acoustics')
                     ? this.lazy.renderFallback('acoustics', { testId: 'acoustics-load-fallback' })
@@ -429,26 +434,7 @@ export class SmModelDetailView extends LitElement {
                   onUpload: (e) => void this.handleUpload(e),
                   onReclassify: (e) => void this.handleReclassifyAttachment(e),
                   onDelete: (e) => void this.handleDeleteAttachment(e),
-                  onApplyAcousticSpecs: async (e: CustomEvent<AcousticProfileSummary>) => {
-                    const sum = e.detail;
-                    try {
-                      await this.store.catalog.updateModel(model.id, {
-                        specs: {
-                          ...model.specs,
-                          maxSplDb: Math.round(sum.maxContinuousSpl1mDb),
-                          coverageHorizontalDeg: Math.round(sum.nominalDispersionDeg.horizontal),
-                          coverageVerticalDeg: Math.round(sum.nominalDispersionDeg.vertical),
-                          freqMinHz: Math.round(sum.passbandHz.low3dB),
-                          freqMaxHz: Math.round(sum.passbandHz.high3dB),
-                        },
-                      });
-                      await this.loadModel();
-                      emitToast(this, 'Applied acoustic specs to model', 'success');
-                    } catch (err) {
-                      const msg = err instanceof Error ? err.message : 'Apply failed';
-                      emitToast(this, msg, 'error');
-                    }
-                  },
+                  onModelSaved: () => void this.loadModel(),
                 })
       }
 

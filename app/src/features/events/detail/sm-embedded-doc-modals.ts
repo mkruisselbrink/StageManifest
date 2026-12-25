@@ -2,21 +2,24 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Child dialog component (`<sm-stage-plot-doc-modals>`) owning the create, rename,
- * delete, and unsaved-switch confirmation dialogs for `<sm-event-stage-plot-host>`.
+ * Child dialog component (`<sm-embedded-doc-modals>`) owning the create, rename,
+ * delete, and unsaved-switch confirmation dialogs for `<sm-event-embedded-doc-host>`.
  */
 
+import type { EmbedAppKind } from '@stagemanifest/core';
 import '@stagemanifest/ui/define/sm-confirm-dialog';
 import '@stagemanifest/ui/define/sm-modal';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
-import { eventStagePlotHostStyles } from './sm-event-stage-plot-host.css.js';
+import { getEmbeddedDocCopy } from './embedded-doc-bar.js';
+import { eventEmbeddedDocHostStyles } from './sm-event-embedded-doc-host.css.js';
 
-/** Modal & confirm dialogs for stage plot document management (`<sm-stage-plot-doc-modals>`). */
-export class SmStagePlotDocModals extends LitElement {
-  public static override styles = [baseControlStyles, eventStagePlotHostStyles];
+/** Modal & confirm dialogs for embedded document management (`<sm-embedded-doc-modals>`). */
+export class SmEmbeddedDocModals extends LitElement {
+  public static override styles = [baseControlStyles, eventEmbeddedDocHostStyles];
 
   public static override properties = {
+    appKind: { type: String },
     createOpen: { type: Boolean },
     renameOpen: { type: Boolean },
     deleteOpen: { type: Boolean },
@@ -29,6 +32,7 @@ export class SmStagePlotDocModals extends LitElement {
     renameValue: { state: true },
   };
 
+  public appKind: EmbedAppKind = 'stageplot';
   public createOpen = false;
   public renameOpen = false;
   public deleteOpen = false;
@@ -61,26 +65,28 @@ export class SmStagePlotDocModals extends LitElement {
   }
 
   protected override render() {
+    const copy = getEmbeddedDocCopy(this.appKind);
+
     return html`
       <sm-modal
-        heading="Add Stage Plot"
+        heading=${`Add ${copy.singularTitle}`}
         ?open=${this.createOpen}
         @sm-close=${() => {
           if (!this.busy) this.emit('sm-doc-create-close');
         }}
       >
         <form
-          id="sp-create-doc-form"
-          class="sp-modal-form"
+          id="ed-create-doc-form"
+          class="ed-modal-form"
           @submit=${(e: Event) => {
             e.preventDefault();
             this.emit('sm-doc-create-submit', { label: this.createValue });
           }}
         >
           <div class="field">
-            <label for="sp-new-label">Stage / Document Label</label>
+            <label for="ed-new-label">${copy.inputLabel}</label>
             <input
-              id="sp-new-label"
+              id="ed-new-label"
               class="input"
               required
               .value=${this.createValue}
@@ -88,7 +94,7 @@ export class SmStagePlotDocModals extends LitElement {
             />
           </div>
         </form>
-        <div slot="footer" class="sp-modal-footer">
+        <div slot="footer" class="ed-modal-footer">
           <button
             type="button"
             class="btn btn-sm"
@@ -99,7 +105,7 @@ export class SmStagePlotDocModals extends LitElement {
           </button>
           <button
             type="submit"
-            form="sp-create-doc-form"
+            form="ed-create-doc-form"
             class="btn btn-primary btn-sm"
             ?disabled=${this.busy || !this.createValue.trim()}
           >
@@ -109,24 +115,24 @@ export class SmStagePlotDocModals extends LitElement {
       </sm-modal>
 
       <sm-modal
-        heading="Rename Stage Plot"
+        heading=${`Rename ${copy.singularTitle}`}
         ?open=${this.renameOpen}
         @sm-close=${() => {
           if (!this.busy) this.emit('sm-doc-rename-close');
         }}
       >
         <form
-          id="sp-rename-doc-form"
-          class="sp-modal-form"
+          id="ed-rename-doc-form"
+          class="ed-modal-form"
           @submit=${(e: Event) => {
             e.preventDefault();
             this.emit('sm-doc-rename-submit', { label: this.renameValue });
           }}
         >
           <div class="field">
-            <label for="sp-rename-label">Stage / Document Label</label>
+            <label for="ed-rename-label">${copy.inputLabel}</label>
             <input
-              id="sp-rename-label"
+              id="ed-rename-label"
               class="input"
               required
               .value=${this.renameValue}
@@ -134,7 +140,7 @@ export class SmStagePlotDocModals extends LitElement {
             />
           </div>
         </form>
-        <div slot="footer" class="sp-modal-footer">
+        <div slot="footer" class="ed-modal-footer">
           <button
             type="button"
             class="btn btn-sm"
@@ -145,7 +151,7 @@ export class SmStagePlotDocModals extends LitElement {
           </button>
           <button
             type="submit"
-            form="sp-rename-doc-form"
+            form="ed-rename-doc-form"
             class="btn btn-primary btn-sm"
             ?disabled=${this.busy || !this.renameValue.trim()}
           >
@@ -155,8 +161,8 @@ export class SmStagePlotDocModals extends LitElement {
       </sm-modal>
 
       <sm-confirm-dialog
-        heading="Delete Stage Plot?"
-        message=${`Delete "${this.deleteTargetLabel || 'Stage Plot'}" from this event?`}
+        heading=${`Delete ${copy.singularTitle}?`}
+        message=${`Delete "${this.deleteTargetLabel || copy.singularTitle}" from this event?`}
         confirm-label="Delete"
         danger
         ?open=${this.deleteOpen}
@@ -165,8 +171,8 @@ export class SmStagePlotDocModals extends LitElement {
       ></sm-confirm-dialog>
 
       <sm-confirm-dialog
-        heading="Discard Unsaved Stage Plot Changes?"
-        message="You have unsaved edits on this stage plot. Discard them and switch stages?"
+        heading=${`Discard Unsaved ${copy.singularTitle} Changes?`}
+        message=${`You have unsaved edits on this ${copy.docNounLower}. Discard them and switch ${copy.itemNounLower}?`}
         confirm-label="Discard & Switch"
         danger
         ?open=${this.discardOpen}
@@ -177,6 +183,6 @@ export class SmStagePlotDocModals extends LitElement {
   }
 }
 
-if (!customElements.get('sm-stage-plot-doc-modals')) {
-  customElements.define('sm-stage-plot-doc-modals', SmStagePlotDocModals);
+if (!customElements.get('sm-embedded-doc-modals')) {
+  customElements.define('sm-embedded-doc-modals', SmEmbeddedDocModals);
 }

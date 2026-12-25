@@ -104,15 +104,13 @@ export interface SmEventMap {
     readonly includePatch: boolean;
     readonly actId?: string;
   }>;
-  'sm-import-wss': CustomEvent<{ readonly event: Event } | undefined>;
-  'sm-export-wss': CustomEvent<void>;
   'sm-toggle-pin': CustomEvent<void>;
   'sm-refresh-pin': CustomEvent<void>;
   'sm-open-advancing': CustomEvent<void>;
   'sm-open-share': CustomEvent<void>;
   'sm-open-tab': CustomEvent<{ readonly tab: 'overview' | 'units' | 'specs' | 'files' }>;
   'sm-tab-change': CustomEvent<{ readonly tab: string }>;
-  'sm-open-stage-plot-tab': CustomEvent<void>;
+  'sm-open-embedded-tab': CustomEvent<{ readonly tab: 'stage-plot' | 'speakersim' }>;
   'sm-embed-saved': CustomEvent<{
     readonly document: EmbeddedDocumentRecord;
     readonly readiness: EmbedReadinessStatus;
@@ -144,7 +142,7 @@ export interface SmEventMap {
   }>;
   'sm-unassign': CustomEvent<{ readonly assignmentId: string }>;
   'sm-report-unit-issue': CustomEvent<{ readonly unitId: string; readonly label: string }>;
-  'sm-stage-plot-saved': CustomEvent<void>;
+  'sm-embedded-doc-saved': CustomEvent<void>;
   'sm-unit-created': CustomEvent<void>;
   'sm-unit-saved': CustomEvent<{ readonly unit?: AssetUnit }>;
   'sm-unit-refresh': CustomEvent<void>;

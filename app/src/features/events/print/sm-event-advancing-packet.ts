@@ -3,8 +3,8 @@
 
 /**
  * Printable `@media print` Advancing Packet (`<sm-event-advancing-packet>`)
- * rendering stored embedded stage plot SVGs (`<img src="blob:...">`) + derived
- * AC Power & Patch Sheet tables across all embedded stage documents.
+ * rendering stored embedded stage plot & acoustic sim SVGs (`<img src="blob:...">`) +
+ * derived AC Power & Patch Sheet tables across all embedded stage documents.
  */
 
 import type {
@@ -57,7 +57,7 @@ export class SmEventAdvancingPacket extends LitElement {
     const dateLine = formatDateRange(ev.startAt, ev.endAt, this.state?.instanceTimezone ?? 'UTC');
     const footerBrand = this.state?.companyName?.trim() || 'StageManifest';
     const stageDocs = this.embeddedDocs.filter(
-      (d) => d.appKind === 'stageplot' && d.derivedExports,
+      (d) => (d.appKind === 'stageplot' || d.appKind === 'speakersim') && d.derivedExports,
     );
     const activeKeys = new Set<string>();
     const pages: Array<{

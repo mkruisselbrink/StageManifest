@@ -84,9 +84,13 @@ function makeDoc(partial: Partial<EmbeddedDocumentRecord> = {}): EmbeddedDocumen
   };
 }
 
-function makeContext(stageplotAppUrl = 'https://stageplot.example.com'): EventEmbedContextResponse {
+function makeContext(
+  stageplotAppUrl = 'https://stageplot.example.com',
+  speakersimAppUrl = 'https://speakersim.example.com',
+): EventEmbedContextResponse {
   return {
     stageplotAppUrl,
+    speakersimAppUrl,
     eventContext: {
       id: 'ev-1',
       name: 'Summer Fest',
@@ -94,7 +98,24 @@ function makeContext(stageplotAppUrl = 'https://stageplot.example.com'): EventEm
     },
     catalogContext: {
       packedItems: [],
-      catalogModels: [],
+      catalogModels: [
+        {
+          modelId: 'm-top-1',
+          modelName: 'StageTop 12',
+          categoryName: 'PA Speakers',
+          availableQuantity: 4,
+          attachments: [
+            {
+              assetId: 'asset-gll-1',
+              kind: 'gll_data',
+              filename: 'stagetop.gll',
+              mimeType: 'application/octet-stream',
+              byteLength: 16,
+              sha256: 'sha-gll-1',
+            },
+          ],
+        },
+      ],
     },
     eventAssets: [
       {
@@ -103,6 +124,7 @@ function makeContext(stageplotAppUrl = 'https://stageplot.example.com'): EventEm
         filename: 'floor.png',
         mimeType: 'image/png',
         byteLength: 4,
+        sha256: 'sha-underlay-1',
       },
     ],
     companionDocuments: [],
@@ -229,6 +251,7 @@ describe('<sm-embed-app-frame>', () => {
         filename: 'plan.png',
         mimeType: 'image/png',
         byteSize: 3,
+        sha256: 'sha-uploaded-1',
       },
     });
     vi.stubGlobal(
@@ -340,9 +363,10 @@ describe('<sm-embed-app-frame>', () => {
 
     const okAsset = await callRpc('req-2', 'request-asset', { assetId: 'asset-underlay-1' });
     expect(okAsset.ok).toBe(true);
-    expect((okAsset.result as { filename: string }).filename).toBe('floor.png');
+    expect((okAsset.result as { filename: string; sha256?: string }).filename).toBe('floor.png');
+    expect((okAsset.result as { filename: string; sha256?: string }).sha256).toBe('sha-underlay-1');
 
-    // 4. upload-asset rejects disallowed kinds and forwards stage_underlay
+    // 4. upload-asset rejects disallowed kinds and forwards stage_underlay with sha256
     const badUpload = await callRpc('req-3', 'upload-asset', {
       kind: 'photo',
       filename: 'pic.png',
@@ -359,6 +383,7 @@ describe('<sm-embed-app-frame>', () => {
       bytes: new Uint8Array([1, 2, 3]).buffer,
     });
     expect(okUpload.ok).toBe(true);
+    expect((okUpload.result as { asset: { sha256?: string } }).asset.sha256).toBe('sha-uploaded-1');
     expect(uploadAttachment).toHaveBeenCalledWith(
       'event',
       'ev-1',
@@ -418,5 +443,119 @@ describe('<sm-embed-app-frame>', () => {
     const secondIframe = el.renderRoot.querySelector('iframe');
     expect(secondIframe).not.toBeNull();
     expect(secondIframe).not.toBe(iframe);
+  });
+
+  it('routes speakersim documents to speakersimAppUrl, enforces allowlist + sha256, and renders SPEAKERSIM_APP_URL fallback', async () => {
+    suppressHappyDomIframeError();
+    const simDoc = makeDoc({
+      id: 'doc-sim-1',
+      appKind: 'speakersim',
+      label: 'PA Acoustic Sim',
+      derivedExports: {
+        schemaVersion: 1,
+        plotSvgs: [
+          {
+            actId: 'sim-summary',
+            actName: 'PA Acoustic Sim',
+            colorMode: 'print_color',
+            svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>',
+          },
+        ],
+      },
+    });
+
+    const el = document.createElement('sm-embed-app-frame') as SmEmbedAppFrame;
+    el.store = {
+      attachmentFileUrl: (id: string) => `/api/attachments/${id}/file`,
+    } as AppStateStore;
+    el.eventId = 'ev-1';
+    el.documentRecord = simDoc;
+    el.embedContext = makeContext('https://stageplot.example.com', '');
+    document.body.append(el);
+    await el.updateComplete;
+
+    expect(el.renderRoot.querySelector('iframe')).toBeNull();
+    const unconfigured = el.renderRoot.querySelector('[data-testid="embed-unconfigured"]');
+    expect(unconfigured?.textContent).toContain('SPEAKERSIM_APP_URL is not configured');
+    const img = el.renderRoot.querySelector<HTMLImageElement>('img.embedded-svg-img');
+    expect(img?.src.startsWith('blob:')).toBe(true);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        arrayBuffer: async () => new Uint8Array([9, 8, 7]).buffer,
+      }),
+    );
+
+    el.embedContext = makeContext(
+      'https://stageplot.example.com',
+      'https://speakersim.example.com',
+    );
+    await el.updateComplete;
+
+    const iframe = el.renderRoot.querySelector('iframe')!;
+    expect(iframe).toBeTruthy();
+    expect(iframe.src.startsWith('https://speakersim.example.com/')).toBe(true);
+
+    const initMessages: Array<{ data: unknown; origin: string; ports: Transferable[] }> = [];
+    const fakeWin = {
+      postMessage: (data: unknown, origin: string, transfer: Transferable[] = []) => {
+        initMessages.push({ data, origin, ports: transfer });
+      },
+    };
+    Object.defineProperty(iframe, 'contentWindow', { value: fakeWin, configurable: true });
+
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        origin: 'https://speakersim.example.com',
+        source: fakeWin as unknown as Window,
+        data: {
+          type: 'ready',
+          protocolVersion: 1,
+          supportedProtocolVersions: [1],
+          appKind: 'speakersim',
+        },
+      }),
+    );
+
+    await vi.waitFor(() => {
+      expect(initMessages).toHaveLength(1);
+    });
+    const guestPort = initMessages[0]!.ports[0] as MessagePort;
+    guestPort.start?.();
+
+    const callRpc = (requestId: string, method: string, payload: unknown) =>
+      new Promise<{ ok: boolean; result?: unknown; error?: { code: string; message: string } }>(
+        (resolve) => {
+          guestPort.onmessage = (ev) => {
+            const msg = ev.data as { type?: string; requestId?: string };
+            if (msg.type === 'rpc-response' && msg.requestId === requestId) {
+              resolve(
+                msg as { ok: boolean; result?: unknown; error?: { code: string; message: string } },
+              );
+            }
+          };
+          guestPort.postMessage({ type: 'rpc-request', requestId, method, payload });
+        },
+      );
+
+    const forbidden = await callRpc('sim-1', 'request-asset', { assetId: 'outside-asset' });
+    expect(forbidden.ok).toBe(false);
+    expect(forbidden.error?.code).toBe('ASSET_FORBIDDEN');
+
+    const gll = await callRpc('sim-2', 'request-asset', { assetId: 'asset-gll-1' });
+    expect(gll.ok).toBe(true);
+    expect((gll.result as { filename: string; sha256?: string }).filename).toBe('stagetop.gll');
+    expect((gll.result as { filename: string; sha256?: string }).sha256).toBe('sha-gll-1');
+
+    const uploadBlocked = await callRpc('sim-3', 'upload-asset', {
+      kind: 'stage_underlay',
+      filename: 'floor.png',
+      mimeType: 'image/png',
+      bytes: new Uint8Array([1]).buffer,
+    });
+    expect(uploadBlocked.ok).toBe(false);
+    expect(uploadBlocked.error?.code).toBe('FORBIDDEN_ASSET_KIND');
   });
 });

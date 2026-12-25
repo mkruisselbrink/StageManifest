@@ -9,6 +9,7 @@
  */
 
 import type {
+  EmbedAppKind,
   EmbeddedDocumentRecord,
   EventEmbedContextResponse,
   HostAssetDescriptor,
@@ -40,7 +41,15 @@ export function resolveEmbedTheme(rawTheme: string | undefined): EmbedTheme {
   return 'light';
 }
 
-/** Resolves the iframe target URL and strict origin from `STAGEPLOT_APP_URL`. */
+/** Resolves the configured guest app URL for `appKind` from an event embed context. */
+export function resolveEmbedAppUrl(
+  ctx: Pick<EventEmbedContextResponse, 'stageplotAppUrl' | 'speakersimAppUrl'>,
+  appKind: EmbedAppKind,
+): string {
+  return appKind === 'speakersim' ? ctx.speakersimAppUrl : ctx.stageplotAppUrl;
+}
+
+/** Resolves the iframe target URL and strict origin from `STAGEPLOT_APP_URL` or `SPEAKERSIM_APP_URL`. */
 export function resolveEmbedTarget(
   rawUrl: string,
   mode: EmbedMode,
@@ -244,6 +253,7 @@ export class EmbedHostController implements ReactiveController {
     }
     this.lastPushedCatalogContext = ctx.catalogContext;
     return {
+      scope: 'event' as const,
       documentId: doc.id,
       revision: doc.revision,
       mode,
@@ -296,6 +306,7 @@ export class EmbedHostController implements ReactiveController {
       filename: meta.filename,
       mimeType: meta.mimeType,
       bytes: await res.arrayBuffer(),
+      ...(meta.sha256 ? { sha256: meta.sha256 } : {}),
     };
   }
 
@@ -326,6 +337,7 @@ export class EmbedHostController implements ReactiveController {
       filename: res.attachment.filename,
       mimeType: res.attachment.mimeType,
       byteLength: res.attachment.byteSize,
+      ...(res.attachment.sha256 ? { sha256: res.attachment.sha256 } : {}),
     };
     this.uploadedAssets.set(descriptor.assetId, descriptor);
     this.cb.onAssetUploaded(descriptor);

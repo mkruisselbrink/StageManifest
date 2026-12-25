@@ -2,43 +2,19 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * `happy-dom` unit tests for StageManifest overlay and acoustics wrappers
- * (`<sm-modal>`, `<sm-toast>`, `<sm-offline-banner>`, `<sm-speaker-acoustics-card>`)
+ * `happy-dom` unit tests for StageManifest overlay wrappers
+ * (`<sm-modal>`, `<sm-toast>`, `<sm-offline-banner>`)
  * backed by scoped `stagebus/define/*` custom elements.
  */
 
-import type { AcousticProfileSummary } from '@stagemanifest/core';
 import type { SbusModal } from 'stagebus/ui/modal';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import './define/sm-modal.js';
 import type { SmModal } from './sm-modal.js';
 import './define/sm-offline-banner.js';
 import type { SmOfflineBanner } from './sm-offline-banner.js';
-import './define/sm-speaker-acoustics-card.js';
-import type { SmSpeakerAcousticsCard } from './sm-speaker-acoustics-card.js';
 import './define/sm-toast.js';
 import type { SmToast } from './sm-toast.js';
-
-const SAMPLE_SUMMARY: AcousticProfileSummary = {
-  summaryVersion: 1,
-  speakerId: 'test-top',
-  name: 'StageTop 12',
-  manufacturer: 'StageCo',
-  category: 'point-source',
-  symmetry: 'quadrant',
-  dimensionsMeters: { width: 0.36, height: 0.62, depth: 0.35 },
-  nominalDispersionDeg: { horizontal: 90, vertical: 60 },
-  passbandHz: { low3dB: 55, high3dB: 19000 },
-  sensitivity1W1mDbSpl: 98,
-  maxContinuousSpl1mDb: 132,
-  onAxis: { frequenciesHz: [50, 100, 1000, 10000], magDb: [-4, 0, 0, -2] },
-  horizontalPolar: [
-    { frequencyHz: 1000, anglesDeg: [-90, -45, 0, 45, 90], attenuationDb: [-12, -6, 0, -6, -12] },
-  ],
-  verticalPolar: [
-    { frequencyHz: 1000, anglesDeg: [-90, -30, 0, 30, 90], attenuationDb: [-12, -6, 0, -6, -12] },
-  ],
-};
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -112,31 +88,5 @@ describe('<sm-offline-banner>', () => {
     expect(inner).toBeTruthy();
     expect(inner?.getAttribute('tone')).toBe('warning');
     expect(inner?.getAttribute('message')).toContain('Last synced: 2026-12-18 10:00');
-  });
-});
-
-describe('<sm-speaker-acoustics-card>', () => {
-  it('registers <sbus-speaker-acoustics-card> and emits sm-apply-specs when clicked', async () => {
-    expect(customElements.get('sbus-speaker-acoustics-card')).toBeDefined();
-    const card = document.createElement('sm-speaker-acoustics-card') as SmSpeakerAcousticsCard;
-    document.body.append(card);
-    await card.updateComplete;
-    expect(card.renderRoot.querySelector('sbus-speaker-acoustics-card')).toBeNull();
-
-    card.summary = SAMPLE_SUMMARY;
-    card.canApply = true;
-    await card.updateComplete;
-
-    const inner = card.renderRoot.querySelector('sbus-speaker-acoustics-card');
-    expect(inner).toBeTruthy();
-    const btn = card.renderRoot.querySelector<HTMLButtonElement>('button[slot="actions"]')!;
-    expect(btn).toBeTruthy();
-
-    const applied = vi.fn();
-    card.addEventListener('sm-apply-specs', (e) => {
-      applied((e as CustomEvent<AcousticProfileSummary>).detail);
-    });
-    btn.click();
-    expect(applied).toHaveBeenCalledWith(SAMPLE_SUMMARY);
   });
 });

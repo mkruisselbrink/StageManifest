@@ -10,7 +10,6 @@
   "exports": {
     ".": "./src/index.ts",
     "./styles": "./src/styles.ts",
-    "./acoustics": "./src/define/sm-speaker-acoustics-card.ts",
     "./define/*": "./src/define/*.ts"
   },
   "scripts": {

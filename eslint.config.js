@@ -326,7 +326,7 @@ export default createSbusEslintConfig({
         {
           pattern: '@stagemanifest/ui',
           message:
-            "Do not import the bare '@stagemanifest/ui' barrel in app/; import '@stagemanifest/ui/define/*', '@stagemanifest/ui/styles', or '@stagemanifest/ui/acoustics'.",
+            "Do not import the bare '@stagemanifest/ui' barrel in app/; import '@stagemanifest/ui/define/*' or '@stagemanifest/ui/styles'.",
         },
         ...STAGEBUS_BARREL_BANS,
         NODE_BUILTIN_BAN,

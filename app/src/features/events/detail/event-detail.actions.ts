@@ -1,12 +1,11 @@
 // Copyright (C) 2026 StageManifest Contributors
 // SPDX-License-Identifier: MIT
 
-/** API and file-I/O actions for `<sm-event-detail-view>` (line item removal, WSS import/export). */
+/** API actions for `<sm-event-detail-view>` (advancing act extraction, offline pin, line item removal). */
 
 import type { EmbeddedDocumentSummaryResponse } from '@stagemanifest/core';
 import { requestPersistentStorage } from '@stagemanifest/pwa/client';
 import type { AppStateStore } from '@stagemanifest/state';
-import { downloadTextFile } from 'stagebus/utils';
 import type { AdvancingActOption } from './sm-advancing-packet-modal.js';
 
 /** Builds advancing act summaries from saved embedded exports. */
@@ -76,32 +75,4 @@ export async function removeEventLineItem(
   } catch (err) {
     return err instanceof Error ? err.message : 'Failed to remove item';
   }
-}
-
-/** Downloads an event's `.wss-project.json` speaker projection file. */
-export async function exportEventWssFile(
-  store: AppStateStore,
-  eventId: string,
-  eventName: string,
-): Promise<void> {
-  const res = await store.events.exportWssProject(eventId);
-  downloadTextFile(
-    res.json,
-    `${eventName.replace(/\s+/g, '-') || 'event'}.wss-project.json`,
-    'application/json',
-  );
-}
-
-/** Imports speakers from a `.wss-project.json` file input into an event. */
-export async function importEventWssFile(
-  store: AppStateStore,
-  eventId: string,
-  e: Event,
-): Promise<string | null> {
-  const input = e.target as HTMLInputElement;
-  const file = input.files?.[0];
-  input.value = '';
-  if (!file) return null;
-  await store.events.importWssProject(eventId, await file.text());
-  return file.name;
 }

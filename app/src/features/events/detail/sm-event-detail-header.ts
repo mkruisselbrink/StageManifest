@@ -16,7 +16,7 @@ import { formatEventKind } from '../../../lib/format/status.js';
 import { eventDetailStyles } from './sm-event-detail-view.css.js';
 
 /** Workspace tab identifier within `<sm-event-detail-view>`. */
-export type EventHeaderTab = 'plan' | 'stage-plot' | 'pack';
+export type EventHeaderTab = 'plan' | 'stage-plot' | 'speakersim' | 'pack';
 
 /** Capability & UI flags controlling actions shown in `<sm-event-detail-header>`. */
 export interface EventDetailHeaderFlags {
@@ -70,8 +70,6 @@ function renderLifecycleStepper(status: StageEvent['status']): TemplateResult {
  *
  * @fires sm-back
  * @fires sm-edit
- * @fires sm-import-wss
- * @fires sm-export-wss
  * @fires sm-toggle-pin
  * @fires sm-refresh-pin
  * @fires sm-print
@@ -107,36 +105,7 @@ export class SmEventDetailHeader extends LitElement {
     if (!event) return html``;
 
     const hasSecondaryActions = flags.isAdmin || !flags.offlineMode;
-
-    const wssActions =
-      flags.isAdmin && event.eventKind === 'gig'
-        ? html`
-            ${
-              flags.canEditPlan
-                ? html`<label
-                    class="btn btn-sm file-trigger"
-                    title="Import WebSpeakerSim project (.wss-project.json)"
-                  >
-                    Import .wss-project.json
-                    <input
-                      type="file"
-                      accept=".json"
-                      class="sr-only"
-                      @change=${(e: Event) => emitSmEvent(this, 'sm-import-wss', { event: e })}
-                    />
-                  </label>`
-                : ''
-            }
-            <button
-              type="button"
-              class="btn btn-sm"
-              title="Export WebSpeakerSim project (.wss-project.json)"
-              @click=${() => emitSmEvent(this, 'sm-export-wss')}
-            >
-              Export .wss-project.json
-            </button>
-          `
-        : '';
+    const isEmbeddedTab = this.tab === 'stage-plot' || this.tab === 'speakersim';
 
     const secondaryActions = html`
       ${
@@ -151,31 +120,6 @@ export class SmEventDetailHeader extends LitElement {
               </button>
             `
           : ''
-      }
-      ${
-        flags.isCompactMobile
-          ? wssActions
-          : wssActions
-            ? html`
-                <details class="desktop-tools">
-                  <summary
-                    class="btn btn-sm btn-quiet"
-                    title="Import or export WebSpeakerSim project (.wss-project.json)"
-                  >
-                    SpeakerSim (.wss) ▾
-                  </summary>
-                  <div
-                    class="desktop-tools-menu"
-                    @click=${(e: Event) => {
-                      const details = (e.currentTarget as HTMLElement).closest('details');
-                      if (details) details.open = false;
-                    }}
-                  >
-                    ${wssActions}
-                  </div>
-                </details>
-              `
-            : ''
       }
       ${
         !flags.offlineMode
@@ -271,7 +215,7 @@ export class SmEventDetailHeader extends LitElement {
         <div class="header-actions">
           <div class="header-actions-primary">
             ${
-              this.tab !== 'stage-plot'
+              !isEmbeddedTab
                 ? html`
                     <button
                       type="button"
@@ -285,7 +229,7 @@ export class SmEventDetailHeader extends LitElement {
                 : ''
             }
             ${
-              this.tab === 'stage-plot' || !flags.isCompactMobile || !hasSecondaryActions
+              isEmbeddedTab || !flags.isCompactMobile || !hasSecondaryActions
                 ? html`
                     <button
                       type="button"
@@ -321,7 +265,7 @@ export class SmEventDetailHeader extends LitElement {
                     }}
                   >
                     ${
-                      this.tab !== 'stage-plot'
+                      !isEmbeddedTab
                         ? html`
                             <button
                               type="button"
@@ -350,6 +294,7 @@ export class SmEventDetailHeader extends LitElement {
         .tabs=${[
           { id: 'plan', label: 'Plan & Readiness' },
           { id: 'stage-plot', label: 'Stage Plot & Patch' },
+          { id: 'speakersim', label: 'Acoustic Sim' },
           { id: 'pack', label: 'Pack & Return' },
         ]}
         @sm-tab-change=${(e: CustomEvent<{ tab: EventHeaderTab }>) => {

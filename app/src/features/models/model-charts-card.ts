@@ -8,23 +8,41 @@
 
 import {
   formatAttachmentKind,
-  type AcousticProfileSummary,
   type Attachment,
   type AttachmentKind,
+  type ItemModel,
 } from '@stagemanifest/core';
+import type { AppStateStore } from '@stagemanifest/state';
 import { html, type TemplateResult } from 'lit';
+import type { EmbedTheme } from 'stagebus/embed';
 import '@stagemanifest/ui/define/sm-attachment-manager';
 
-/** Dynamic loader wrapper for the `@stagemanifest/ui/acoustics` card chunk. */
+/** Dynamic loader wrapper for the `<sm-model-acoustics-card>` chunk. */
 export const ACOUSTICS_CARD_LOADER = {
-  load: (): Promise<unknown> => import('@stagemanifest/ui/acoustics'),
+  load: (): Promise<unknown> => import('./sm-model-acoustics-card.js'),
 };
+
+/** Returns `true` when the model carries any speaker acoustics data (`.gll`, `.wss-speaker.json`, built-in ID, or cached summary). */
+export function hasModelAcoustics(model: ItemModel, attachments: readonly Attachment[]): boolean {
+  return Boolean(
+    model.wssBuiltinSpeakerId?.trim() ||
+    attachments.some(
+      (a) =>
+        a.kind === 'gll_data' || a.kind === 'wss_speaker' || Boolean(a.metadata?.acousticSummary),
+    ),
+  );
+}
 
 /** Renders the complete `Files & Acoustics` tab for `<sm-model-detail-view>`. */
 export function renderModelFilesTab(p: {
+  readonly store: AppStateStore;
+  readonly model: ItemModel;
+  readonly manufacturerName: string;
   readonly attachments: readonly Attachment[];
-  readonly acousticSummary: AcousticProfileSummary | null;
+  readonly speakersimAppUrl: string;
   readonly isAdmin: boolean;
+  readonly offlineMode: boolean;
+  readonly theme: EmbedTheme;
   readonly uploading: boolean;
   readonly acousticsFallback?: TemplateResult | null;
   readonly onUpload: (
@@ -37,7 +55,7 @@ export function renderModelFilesTab(p: {
   ) => void;
   readonly onReclassify: (e: CustomEvent<{ attachmentId: string; kind: AttachmentKind }>) => void;
   readonly onDelete: (e: CustomEvent<{ attachmentId: string }>) => void;
-  readonly onApplyAcousticSpecs: (e: CustomEvent<AcousticProfileSummary>) => void;
+  readonly onModelSaved: () => void;
 }): TemplateResult {
   return html`
     <div class="sm-stack-lg">
@@ -55,15 +73,21 @@ export function renderModelFilesTab(p: {
       </div>
       ${renderAcousticChartsCard(p.attachments)}
       ${
-        p.acousticSummary
+        hasModelAcoustics(p.model, p.attachments)
           ? p.acousticsFallback
             ? p.acousticsFallback
             : html`
-                <sm-speaker-acoustics-card
-                  .summary=${p.acousticSummary}
-                  ?can-apply=${p.isAdmin}
-                  @sm-apply-specs=${p.onApplyAcousticSpecs}
-                ></sm-speaker-acoustics-card>
+                <sm-model-acoustics-card
+                  .store=${p.store}
+                  .model=${p.model}
+                  .manufacturerName=${p.manufacturerName}
+                  .attachments=${p.attachments}
+                  .speakersimAppUrl=${p.speakersimAppUrl}
+                  .isAdmin=${p.isAdmin}
+                  .offlineMode=${p.offlineMode}
+                  .theme=${p.theme}
+                  @sm-model-saved=${p.onModelSaved}
+                ></sm-model-acoustics-card>
               `
           : ''
       }

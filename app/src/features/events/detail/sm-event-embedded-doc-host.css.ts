@@ -1,23 +1,23 @@
 // Copyright (C) 2026 StageManifest Contributors
 // SPDX-License-Identifier: MIT
 
-/** Styles for `<sm-event-stage-plot-host>` multi-stage switcher and modal controls. */
+/** Styles for `<sm-event-embedded-doc-host>` multi-document switcher and modal controls. */
 
 import { css } from 'lit';
 
-/** Styles for `<sm-event-stage-plot-host>`. */
-export const eventStagePlotHostStyles = css`
+/** Styles for `<sm-event-embedded-doc-host>` and `<sm-embedded-doc-modals>`. */
+export const eventEmbeddedDocHostStyles = css`
   :host([hidden]) {
     display: none !important;
   }
 
-  .sp-host-stack {
+  .ed-host-stack {
     display: flex;
     flex-direction: column;
     gap: 0.45rem;
   }
 
-  .sp-doc-bar {
+  .ed-doc-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -26,7 +26,7 @@ export const eventStagePlotHostStyles = css`
     padding: 0.4rem 0.65rem;
   }
 
-  .sp-desktop-bar {
+  .ed-desktop-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -35,42 +35,42 @@ export const eventStagePlotHostStyles = css`
     width: 100%;
   }
 
-  .sp-doc-tabs-row {
+  .ed-doc-tabs-row {
     display: flex;
     align-items: center;
     gap: 0.45rem;
     flex-wrap: wrap;
   }
 
-  .sp-doc-tabs {
+  .ed-doc-tabs {
     display: flex;
     align-items: center;
     gap: 0.35rem;
     flex-wrap: wrap;
   }
 
-  .sp-doc-tab.active {
+  .ed-doc-tab.active {
     background: var(--sm-accent-fill);
     border-color: var(--sm-accent-fill);
     color: var(--sm-accent-text);
     font-weight: 600;
   }
 
-  .sp-doc-actions {
+  .ed-doc-actions {
     display: flex;
     align-items: center;
     gap: 0.4rem;
     flex-wrap: wrap;
   }
 
-  .sp-mobile-bar {
+  .ed-mobile-bar {
     display: none;
     align-items: center;
     gap: 0.4rem;
     width: 100%;
   }
 
-  .sp-mobile-select {
+  .ed-mobile-select {
     flex: 1 1 auto;
     min-width: 0;
     min-height: 34px;
@@ -78,20 +78,20 @@ export const eventStagePlotHostStyles = css`
     font-size: 0.88rem;
   }
 
-  .sp-more {
+  .ed-more {
     position: relative;
   }
 
-  .sp-more summary {
+  .ed-more summary {
     list-style: none;
     cursor: pointer;
   }
 
-  .sp-more summary::-webkit-details-marker {
+  .ed-more summary::-webkit-details-marker {
     display: none;
   }
 
-  .sp-more-menu {
+  .ed-more-menu {
     position: absolute;
     right: 0;
     top: calc(100% + 0.3rem);
@@ -107,30 +107,30 @@ export const eventStagePlotHostStyles = css`
     gap: 0.25rem;
   }
 
-  .sp-more-menu .btn {
+  .ed-more-menu .btn {
     width: 100%;
     justify-content: flex-start;
   }
 
   @media (max-width: 640px) {
-    .sp-host-stack {
+    .ed-host-stack {
       gap: 0.4rem;
     }
 
-    .sp-doc-bar {
+    .ed-doc-bar {
       padding: 0.4rem 0.55rem;
     }
 
-    .sp-desktop-bar {
+    .ed-desktop-bar {
       display: none;
     }
 
-    .sp-mobile-bar {
+    .ed-mobile-bar {
       display: flex;
     }
   }
 
-  .sp-empty-card {
+  .ed-empty-card {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -138,13 +138,13 @@ export const eventStagePlotHostStyles = css`
     padding: 1.25rem;
   }
 
-  .sp-modal-form {
+  .ed-modal-form {
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
   }
 
-  .sp-modal-footer {
+  .ed-modal-footer {
     display: flex;
     justify-content: flex-end;
     gap: 0.5rem;

@@ -66,6 +66,7 @@ export function renderEventDetailDialogs(p: {
   readonly selectedActId: string;
   readonly showEditEvent: boolean;
   readonly pendingTabSwitchOpen: boolean;
+  readonly pendingEmbeddedNoun?: 'Stage Plot' | 'Acoustic Sim';
   readonly pendingLeave?: boolean;
   readonly confirmRemoveOpen: boolean;
   readonly onCloseAdvancing: () => void;
@@ -103,11 +104,11 @@ export function renderEventDetailDialogs(p: {
     ></sm-event-edit-modal>
 
     <sm-confirm-dialog
-      heading="Discard Unsaved Stage Plot Changes?"
+      heading=${`Discard Unsaved ${p.pendingEmbeddedNoun ?? 'Stage Plot'} Changes?`}
       message=${
         p.pendingLeave
-          ? 'You have unsaved edits on the Stage Plot. Discard them and leave this event?'
-          : 'You have unsaved edits on the Stage Plot. Discard them and switch tabs?'
+          ? `You have unsaved edits on the ${p.pendingEmbeddedNoun ?? 'Stage Plot'}. Discard them and leave this event?`
+          : `You have unsaved edits on the ${p.pendingEmbeddedNoun ?? 'Stage Plot'}. Discard them and switch tabs?`
       }
       confirm-label=${p.pendingLeave ? 'Discard & Leave' : 'Discard & Switch'}
       danger
@@ -128,10 +129,11 @@ export function renderEventDetailDialogs(p: {
   `;
 }
 
-/** Renders the active Event Detail tab panel (Plan & Readiness, Stage Plot & Patch, or Pack). */
+/** Renders the active Event Detail tab panel (Plan & Readiness, Stage Plot & Patch, Acoustic Sim, or Pack). */
 export function renderEventTabPanel(p: {
-  readonly tab: 'plan' | 'stage-plot' | 'pack';
+  readonly tab: 'plan' | 'stage-plot' | 'speakersim' | 'pack';
   readonly stagePlotMounted: boolean;
+  readonly speakersimMounted: boolean;
   readonly store: unknown;
   readonly state: AppStateSnapshot;
   readonly detail: EventDetailResponse;
@@ -143,8 +145,8 @@ export function renderEventTabPanel(p: {
   readonly offlineBundle: OfflineEventBundle | null;
   readonly onRefresh: (packOnly?: boolean) => void;
   readonly onRemoveItem: (itemId: string) => void;
-  readonly onOpenStagePlotTab: () => void;
-  readonly onStagePlotSaved: () => void;
+  readonly onOpenEmbeddedTab: (tab: 'stage-plot' | 'speakersim') => void;
+  readonly onEmbeddedDocSaved: () => void;
 }): TemplateResult {
   return html`
     ${
@@ -168,7 +170,8 @@ export function renderEventTabPanel(p: {
                 .conflicts=${p.conflicts}
                 ?isAdmin=${p.canEditPlan}
                 @sm-event-refresh=${() => p.onRefresh()}
-                @sm-open-stage-plot-tab=${p.onOpenStagePlotTab}
+                @sm-open-embedded-tab=${(e: CustomEvent<{ tab: 'stage-plot' | 'speakersim' }>) =>
+                  p.onOpenEmbeddedTab(e.detail.tab)}
               ></sm-event-readiness-panel>
             </div>
           `
@@ -177,15 +180,34 @@ export function renderEventTabPanel(p: {
     ${
       p.stagePlotMounted
         ? html`
-            <sm-event-stage-plot-host
+            <sm-event-embedded-doc-host
+              data-app-kind="stageplot"
               ?hidden=${p.tab !== 'stage-plot'}
               .store=${p.store}
               .state=${p.state}
               .eventId=${p.eventId}
+              .appKind=${'stageplot'}
               ?canEdit=${p.canEditPlot}
               .offlineBundle=${p.offlineBundle}
-              @sm-stage-plot-saved=${() => p.onStagePlotSaved()}
-            ></sm-event-stage-plot-host>
+              @sm-embedded-doc-saved=${() => p.onEmbeddedDocSaved()}
+            ></sm-event-embedded-doc-host>
+          `
+        : ''
+    }
+    ${
+      p.speakersimMounted
+        ? html`
+            <sm-event-embedded-doc-host
+              data-app-kind="speakersim"
+              ?hidden=${p.tab !== 'speakersim'}
+              .store=${p.store}
+              .state=${p.state}
+              .eventId=${p.eventId}
+              .appKind=${'speakersim'}
+              ?canEdit=${p.canEditPlot}
+              .offlineBundle=${p.offlineBundle}
+              @sm-embedded-doc-saved=${() => p.onEmbeddedDocSaved()}
+            ></sm-event-embedded-doc-host>
           `
         : ''
     }

@@ -4,7 +4,7 @@
 /**
  * Event detail workspace (`<sm-event-detail-view>`) combining event header with
  * date window & edit modal, Plan tab (Gear List, Kits, Readiness, Conflicts,
- * Container Overrides, WSS import/export), Stage Plot & Patch tab, Pack/Return tab,
+ * Container Overrides), Stage Plot & Patch tab, Acoustic Sim tab, Pack/Return tab,
  * and printable Advancing / Pack sheets.
  */
 
@@ -21,8 +21,6 @@ import '../sm-event-edit-modal.js';
 import { EventDetailController } from './event-detail-controller.js';
 import {
   deriveAdvancingActs,
-  exportEventWssFile,
-  importEventWssFile,
   removeEventLineItem,
   toggleEventOfflinePin,
 } from './event-detail.actions.js';
@@ -44,7 +42,7 @@ import {
 } from './event-tab-panel.js';
 import { eventDetailStyles } from './sm-event-detail-view.css.js';
 
-/** Event Plan, Stage Plot & Patch, and Pack/Return detail workspace (`<sm-event-detail-view>`). */
+/** Event Plan, Stage Plot & Patch, Acoustic Sim, and Pack/Return detail workspace (`<sm-event-detail-view>`). */
 export class SmEventDetailView extends LitElement {
   public static override styles = [baseControlStyles, eventDetailStyles];
 
@@ -68,11 +66,12 @@ export class SmEventDetailView extends LitElement {
   public store!: AppStateStore;
   public state!: AppStateSnapshot;
   public eventId = '';
-  public initialTab: '' | 'plan' | 'stage-plot' | 'pack' = '';
+  public initialTab: '' | EventWorkspaceTab = '';
 
-  private tab: 'plan' | 'stage-plot' | 'pack' = 'plan';
+  private tab: EventWorkspaceTab = 'plan';
   private stagePlotMounted = false;
-  private pendingTabSwitch: 'plan' | 'stage-plot' | 'pack' | '__back__' | null = null;
+  private speakersimMounted = false;
+  private pendingTabSwitch: EventWorkspaceTab | '__back__' | null = null;
   private tabInitialized = false;
   private selectedAdvActId = '';
   private printTarget: 'pack' | 'stage-plot' | 'advancing' = 'pack';
@@ -92,13 +91,15 @@ export class SmEventDetailView extends LitElement {
   private readonly lazy = new LazyElementController<EventLazyKey>(this, {
     loaders: {
       'tab:stage-plot': () => EVENT_LAZY_LOADERS['tab:stage-plot'](),
+      'tab:speakersim': () => EVENT_LAZY_LOADERS['tab:speakersim'](),
       'tab:pack': () => EVENT_LAZY_LOADERS['tab:pack'](),
       'modal:advancing': () => EVENT_LAZY_LOADERS['modal:advancing'](),
       'print:pack': () => EVENT_LAZY_LOADERS['print:pack'](),
       'print:advancing': () => EVENT_LAZY_LOADERS['print:advancing'](),
     },
     tags: {
-      'tab:stage-plot': 'sm-event-stage-plot-host',
+      'tab:stage-plot': 'sm-event-embedded-doc-host',
+      'tab:speakersim': 'sm-event-embedded-doc-host',
       'tab:pack': 'sm-event-pack-tab',
       'modal:advancing': 'sm-advancing-packet-modal',
       'print:pack': 'sm-event-pack-sheet',
@@ -117,7 +118,11 @@ export class SmEventDetailView extends LitElement {
       onEventLoaded: (status) => this.applyDefaultTabIfNeeded(status),
       onCatalogContextInvalidated: () => {
         if (!this.data.isEffectiveOffline) {
-          void this.getStagePlotTab()?.refreshCatalogContext?.();
+          for (const host of this.renderRoot.querySelectorAll('sm-event-embedded-doc-host')) {
+            void (
+              host as { refreshCatalogContext?: () => Promise<void> }
+            ).refreshCatalogContext?.();
+          }
         }
       },
       onToast: (msg, variant) => emitToast(this, msg, variant),
@@ -141,9 +146,12 @@ export class SmEventDetailView extends LitElement {
   protected override willUpdate(changed: Map<string, unknown>): void {
     if (changed.has('eventId')) {
       this.stagePlotMounted = this.initialTab === 'stage-plot';
+      this.speakersimMounted = this.initialTab === 'speakersim';
     }
     if (this.tab === 'stage-plot') {
       this.stagePlotMounted = true;
+    } else if (this.tab === 'speakersim') {
+      this.speakersimMounted = true;
     }
   }
 
@@ -209,7 +217,7 @@ export class SmEventDetailView extends LitElement {
     this.ensureTabLoaded(this.tab);
   }
 
-  private commitTabSwitch(nextTab: 'plan' | 'stage-plot' | 'pack'): void {
+  private commitTabSwitch(nextTab: EventWorkspaceTab): void {
     this.tab = nextTab;
     this.printTarget = getEventPrintTargetForTab(nextTab);
     this.ensureTabLoaded(nextTab);
@@ -218,8 +226,12 @@ export class SmEventDetailView extends LitElement {
     }
   }
 
-  private getStagePlotTab() {
-    return this.renderRoot.querySelector('sm-event-stage-plot-host') as
+  private getActiveEmbeddedHost() {
+    if (this.tab !== 'stage-plot' && this.tab !== 'speakersim') return null;
+    const appKind = this.tab === 'speakersim' ? 'speakersim' : 'stageplot';
+    return this.renderRoot.querySelector(
+      `sm-event-embedded-doc-host[data-app-kind="${appKind}"]`,
+    ) as
       | (HTMLElement & {
           hasUnsavedChanges?: () => boolean;
           saveNow?: () => Promise<boolean>;
@@ -229,22 +241,19 @@ export class SmEventDetailView extends LitElement {
       | null;
   }
 
-  private flushOrPromptLeave(
-    target: 'plan' | 'stage-plot' | 'pack' | '__back__',
-    onProceed: () => void,
-  ): void {
-    const sp = this.tab === 'stage-plot' ? this.getStagePlotTab() : null;
-    if (!sp?.hasUnsavedChanges?.()) {
+  private flushOrPromptLeave(target: EventWorkspaceTab | '__back__', onProceed: () => void): void {
+    const activeHost = this.getActiveEmbeddedHost();
+    if (!activeHost?.hasUnsavedChanges?.()) {
       onProceed();
       return;
     }
     void (async () => {
-      if (sp.saveNow && (await sp.saveNow())) onProceed();
+      if (activeHost.saveNow && (await activeHost.saveNow())) onProceed();
       else this.pendingTabSwitch = target;
     })();
   }
 
-  private requestTabSwitch(nextTab: 'plan' | 'stage-plot' | 'pack'): void {
+  private requestTabSwitch(nextTab: EventWorkspaceTab): void {
     if (nextTab === this.tab) return;
     this.flushOrPromptLeave(nextTab, () => this.commitTabSwitch(nextTab));
   }
@@ -260,25 +269,6 @@ export class SmEventDetailView extends LitElement {
     emitToast(this, res.message, res.variant);
   }
 
-  private async handleExportWss(): Promise<void> {
-    await exportEventWssFile(this.store, this.eventId, this.data.detail?.event.name ?? 'event')
-      .then(() => emitToast(this, 'Exported WebSpeakerSim project', 'success'))
-      .catch((err) =>
-        emitToast(this, err instanceof Error ? err.message : 'WSS export failed', 'error'),
-      );
-  }
-
-  private async handleImportWss(e: Event): Promise<void> {
-    try {
-      const name = await importEventWssFile(this.store, this.eventId, e);
-      if (!name) return;
-      await this.data.reload('all');
-      emitToast(this, `Imported speakers from ${name}`, 'success');
-    } catch (err) {
-      emitToast(this, err instanceof Error ? err.message : 'WSS import failed', 'error');
-    }
-  }
-
   private async handlePrintAdvancing(d: {
     includePlot: boolean;
     includePower: boolean;
@@ -291,8 +281,10 @@ export class SmEventDetailView extends LitElement {
       power: d.includePower,
       patch: d.includePatch,
     };
-    const sp = this.getStagePlotTab();
-    if (sp?.hasUnsavedChanges?.() && sp.saveNow && !(await sp.saveNow())) return;
+    for (const host of this.renderRoot.querySelectorAll('sm-event-embedded-doc-host')) {
+      const h = host as { hasUnsavedChanges?: () => boolean; saveNow?: () => Promise<boolean> };
+      if (h.hasUnsavedChanges?.() && h.saveNow && !(await h.saveNow())) return;
+    }
     this.selectedAdvActId = d.actId ?? '';
     this.printTarget = 'advancing';
     await printEventTarget(this, 'advancing');
@@ -333,16 +325,19 @@ export class SmEventDetailView extends LitElement {
           }}
           @sm-back=${() => this.flushOrPromptLeave('__back__', () => this.emitBack())}
           @sm-edit=${() => (this.showEditEvent = true)}
-          @sm-import-wss=${(e: CustomEvent<{ event: Event }>) =>
-            void this.handleImportWss(e.detail.event)}
-          @sm-export-wss=${() => void this.handleExportWss()}
           @sm-toggle-pin=${() => void this.handleTogglePin()}
           @sm-refresh-pin=${() => void this.data.refreshPin()}
           @sm-print=${async () => {
-            const sp = this.tab === 'stage-plot' ? this.getStagePlotTab() : null;
-            if (sp?.hasUnsavedChanges?.() && sp.saveNow && !(await sp.saveNow())) return;
-            if (this.tab === 'stage-plot') {
-              const docId = sp?.getActiveDocId?.();
+            const activeHost = this.getActiveEmbeddedHost();
+            if (
+              activeHost?.hasUnsavedChanges?.() &&
+              activeHost.saveNow &&
+              !(await activeHost.saveNow())
+            ) {
+              return;
+            }
+            if (this.tab === 'stage-plot' || this.tab === 'speakersim') {
+              const docId = activeHost?.getActiveDocId?.();
               this.selectedAdvActId = docId ? `${docId}::` : '';
             }
             this.printTarget = getEventPrintTargetForTab(this.tab);
@@ -350,7 +345,7 @@ export class SmEventDetailView extends LitElement {
           }}
           @sm-open-advancing=${() => void this.openAdvancing()}
           @sm-open-share=${() => (this.showShareModal = true)}
-          @sm-tab-change=${(e: CustomEvent<{ tab: 'plan' | 'stage-plot' | 'pack' }>) =>
+          @sm-tab-change=${(e: CustomEvent<{ tab: EventWorkspaceTab }>) =>
             this.requestTabSwitch(e.detail.tab)}
         ></sm-event-detail-header>
 
@@ -362,7 +357,9 @@ export class SmEventDetailView extends LitElement {
               ? 'Plan & Readiness'
               : this.tab === 'stage-plot'
                 ? 'Stage Plot & Patch'
-                : 'Pack & Return'
+                : this.tab === 'speakersim'
+                  ? 'Acoustic Sim'
+                  : 'Pack & Return'
           }
         >
           ${(() => {
@@ -375,6 +372,7 @@ export class SmEventDetailView extends LitElement {
             return renderEventTabPanel({
               tab: this.tab,
               stagePlotMounted: this.stagePlotMounted,
+              speakersimMounted: this.speakersimMounted,
               store: this.store,
               state: s,
               detail: this.data.detail,
@@ -386,8 +384,8 @@ export class SmEventDetailView extends LitElement {
               offlineBundle: this.data.offlineBundle,
               onRefresh: (packOnly) => void this.data.reload(packOnly ? 'pack' : 'all'),
               onRemoveItem: (id) => (this.confirmRemoveItemId = id),
-              onOpenStagePlotTab: () => this.requestTabSwitch('stage-plot'),
-              onStagePlotSaved: () => {
+              onOpenEmbeddedTab: (targetTab) => this.requestTabSwitch(targetTab),
+              onEmbeddedDocSaved: () => {
                 void this.data.reload('readiness');
               },
             });
@@ -420,6 +418,7 @@ export class SmEventDetailView extends LitElement {
         selectedActId: this.selectedAdvActId,
         showEditEvent: this.showEditEvent,
         pendingTabSwitchOpen: this.pendingTabSwitch !== null,
+        pendingEmbeddedNoun: this.tab === 'speakersim' ? 'Acoustic Sim' : 'Stage Plot',
         pendingLeave: this.pendingTabSwitch === '__back__',
         confirmRemoveOpen: this.confirmRemoveItemId !== null,
         onCloseAdvancing: () => (this.showAdvancingModal = false),

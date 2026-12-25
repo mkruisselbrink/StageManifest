@@ -3,7 +3,7 @@
 
 /**
  * Reusable `<sm-embed-app-frame>` component hosting a sandboxed guest editor
- * (`WebStagePlot` / future `WebSpeakerSim`) via {@link EmbedHostController}.
+ * (`WebStagePlot` / `WebSpeakerSim`) via {@link EmbedHostController}.
  * Enforces origin/asset allowlists, fullscreen toggling, protocol mismatch
  * recovery, and offline SVG/patch fallback.
  */
@@ -22,6 +22,7 @@ import { emitSmEvent } from '../lib/events.js';
 import { emitToast } from '../lib/toast.js';
 import {
   EmbedHostController,
+  resolveEmbedAppUrl,
   resolveEmbedTarget,
   resolveEmbedTheme,
 } from './embed-host-controller.js';
@@ -149,11 +150,12 @@ export class SmEmbedAppFrame extends LitElement {
 
     const doc = this.documentRecord;
     const ctx = this.embedContext;
+    const rawUrl = doc && ctx ? resolveEmbedAppUrl(ctx, doc.appKind) : '';
     const target =
       !this.offlineMode && !this.iframeFailed && doc && ctx
-        ? resolveEmbedTarget(ctx.stageplotAppUrl, this.mode, this.theme)
+        ? resolveEmbedTarget(rawUrl, this.mode, this.theme)
         : null;
-    const nextKey = target && doc ? `${doc.id}|${target.origin}|${this.mode}` : '';
+    const nextKey = target && doc ? `${doc.id}|${doc.appKind}|${target.origin}|${this.mode}` : '';
 
     if (nextKey !== this.activeHostKey) {
       this.embedCtrl.dispose();
@@ -214,7 +216,11 @@ export class SmEmbedAppFrame extends LitElement {
     const ctx = this.embedContext;
     if (!doc) return html``;
 
-    const urlConfigured = Boolean(ctx?.stageplotAppUrl?.trim());
+    const isSpeakerSim = doc.appKind === 'speakersim';
+    const appEnvVar = isSpeakerSim ? 'SPEAKERSIM_APP_URL' : 'STAGEPLOT_APP_URL';
+    const appLabel = isSpeakerSim ? 'Acoustic Sim' : 'Stage Plot';
+    const defaultTitle = isSpeakerSim ? 'WebSpeakerSim Editor' : 'WebStagePlot Editor';
+    const urlConfigured = Boolean(ctx && resolveEmbedAppUrl(ctx, doc.appKind).trim());
     const showOfflineOrFailed = this.offlineMode || this.iframeFailed;
     const showUnconfigured = !this.offlineMode && ctx !== null && !urlConfigured;
     const showToolbar =
@@ -264,7 +270,7 @@ export class SmEmbedAppFrame extends LitElement {
                   <div class="embed-fallback" data-testid="embed-unconfigured">
                     <div class="embed-banner embed-banner-warn">
                       <span>
-                        <code>STAGEPLOT_APP_URL</code> is not configured on this server. Showing
+                        <code>${appEnvVar}</code> is not configured on this server. Showing
                         read-only stored exports.
                       </span>
                     </div>
@@ -276,7 +282,7 @@ export class SmEmbedAppFrame extends LitElement {
                     <div class="embed-fallback" data-testid="embed-offline-fallback">
                       <div class="embed-banner">
                         <span>
-                          Offline preview — connect once to load the interactive Stage Plot editor.
+                          Offline preview — connect once to load the interactive ${appLabel} editor.
                         </span>
                         ${
                           !this.offlineMode
@@ -301,7 +307,7 @@ export class SmEmbedAppFrame extends LitElement {
                       html`
                         <iframe
                           class="embed-iframe"
-                          title=${doc.label || 'WebStagePlot Editor'}
+                          title=${doc.label || defaultTitle}
                           src=${this.activeIframeSrc}
                           sandbox="allow-scripts allow-same-origin allow-downloads allow-modals allow-popups allow-popups-to-escape-sandbox"
                           allow="fullscreen; clipboard-write"

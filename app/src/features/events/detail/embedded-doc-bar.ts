@@ -2,16 +2,68 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Pure Lit render helper for `<sm-event-stage-plot-host>` multi-stage document
- * switching bar (desktop WAI-ARIA tablist + compact single-row mobile controls).
+ * Pure Lit render helper and label descriptors for `<sm-event-embedded-doc-host>`
+ * multi-document switching bar (desktop WAI-ARIA tablist + compact single-row mobile controls).
  */
 
-import type { EmbeddedDocumentRecord, EmbeddedDocumentSummaryResponse } from '@stagemanifest/core';
+import type {
+  EmbedAppKind,
+  EmbeddedDocumentRecord,
+  EmbeddedDocumentSummaryResponse,
+} from '@stagemanifest/core';
 import { html, type TemplateResult } from 'lit';
 import { handleTabListKeydown } from '../../../shared/embedded-preview.js';
 
-/** Renders the stage-document switcher bar or empty-state call-to-action. */
-export function renderStagePlotDocBar(p: {
+/** UI copy and defaults parameterized by `EmbedAppKind`. */
+export interface EmbeddedDocCopy {
+  readonly singularTitle: string;
+  readonly pluralLower: string;
+  readonly initialLabel: string;
+  readonly emptyCta: string;
+  readonly addLabel: string;
+  readonly renameAction: string;
+  readonly deleteAction: string;
+  readonly docNounLower: string;
+  readonly itemNounLower: string;
+  readonly defaultNewPrefix: string;
+  readonly inputLabel: string;
+}
+
+/** Returns UI copy & default document naming for `appKind` (`'stageplot'` vs `'speakersim'`). */
+export function getEmbeddedDocCopy(appKind: EmbedAppKind): EmbeddedDocCopy {
+  if (appKind === 'speakersim') {
+    return {
+      singularTitle: 'Acoustic Sim',
+      pluralLower: 'acoustic simulations',
+      initialLabel: 'PA Acoustic Sim',
+      emptyCta: '+ Create Acoustic Sim',
+      addLabel: '+ Add Acoustic Sim',
+      renameAction: 'Rename Sim',
+      deleteAction: 'Delete Sim',
+      docNounLower: 'acoustic simulation',
+      itemNounLower: 'simulations',
+      defaultNewPrefix: 'Acoustic Sim',
+      inputLabel: 'Simulation / Document Label',
+    };
+  }
+  return {
+    singularTitle: 'Stage Plot',
+    pluralLower: 'stage plots',
+    initialLabel: 'Main Stage',
+    emptyCta: '+ Create Main Stage Plot',
+    addLabel: '+ Add Stage Plot',
+    renameAction: 'Rename Stage',
+    deleteAction: 'Delete Stage',
+    docNounLower: 'stage plot',
+    itemNounLower: 'stages',
+    defaultNewPrefix: 'Stage',
+    inputLabel: 'Stage / Document Label',
+  };
+}
+
+/** Renders the embedded-document switcher bar or empty-state call-to-action. */
+export function renderEmbeddedDocBar(p: {
+  readonly appKind: EmbedAppKind;
   readonly docs: readonly EmbeddedDocumentSummaryResponse[];
   readonly activeDoc: EmbeddedDocumentRecord | null;
   readonly canMutate: boolean;
@@ -19,18 +71,20 @@ export function renderStagePlotDocBar(p: {
   readonly busy: boolean;
   readonly onSelectDoc: (docId: string) => void;
   readonly onOpenCreate: () => void;
-  readonly onCreateMain: () => void;
+  readonly onCreateInitial: () => void;
   readonly onOpenRename: (docId: string, label: string) => void;
   readonly onOpenDelete: (docId: string) => void;
 }): TemplateResult {
+  const copy = getEmbeddedDocCopy(p.appKind);
+
   if (p.docs.length === 0) {
     return html`
-      <div class="card sp-empty-card">
+      <div class="card ed-empty-card">
         <div class="sm-muted-sm">
           ${
             p.canMutate
-              ? 'No stage plots have been added to this event yet.'
-              : 'No stage plots have been created for this event.'
+              ? `No ${copy.pluralLower} have been added to this event yet.`
+              : `No ${copy.pluralLower} have been created for this event.`
           }
         </div>
         ${
@@ -40,9 +94,9 @@ export function renderStagePlotDocBar(p: {
                   type="button"
                   class="btn btn-primary btn-sm"
                   ?disabled=${p.busy}
-                  @click=${p.onCreateMain}
+                  @click=${p.onCreateInitial}
                 >
-                  + Create Main Stage Plot
+                  ${copy.emptyCta}
                 </button>
               `
             : ''
@@ -55,27 +109,27 @@ export function renderStagePlotDocBar(p: {
   const activeDocId = p.activeDoc?.id ?? '';
 
   return html`
-    <div class="card sp-doc-bar">
-      <div class="sp-desktop-bar">
-        <div class="sp-doc-tabs-row">
+    <div class="card ed-doc-bar">
+      <div class="ed-desktop-bar">
+        <div class="ed-doc-tabs-row">
           <div
-            class="sp-doc-tabs"
+            class="ed-doc-tabs"
             role="tablist"
-            aria-label="Stage Plot documents"
+            aria-label=${`${copy.singularTitle} documents`}
             @keydown=${(e: KeyboardEvent) =>
-              handleTabListKeydown(e, docIds, activeDocId, p.onSelectDoc, 'sp-doc-tab-')}
+              handleTabListKeydown(e, docIds, activeDocId, p.onSelectDoc, 'ed-doc-tab-')}
           >
             ${p.docs.map((doc) => {
               const isSelected = activeDocId === doc.id;
               return html`
                 <button
-                  id="sp-doc-tab-${doc.id}"
+                  id="ed-doc-tab-${doc.id}"
                   type="button"
                   role="tab"
                   aria-selected=${isSelected}
-                  aria-controls="sp-doc-tabpanel"
+                  aria-controls="ed-doc-tabpanel"
                   tabindex=${isSelected ? '0' : '-1'}
-                  class="btn btn-sm sp-doc-tab ${isSelected ? 'active' : ''}"
+                  class="btn btn-sm ed-doc-tab ${isSelected ? 'active' : ''}"
                   @click=${() => p.onSelectDoc(doc.id)}
                 >
                   ${doc.label}
@@ -87,20 +141,20 @@ export function renderStagePlotDocBar(p: {
             p.canMutate
               ? html`
                   <button type="button" class="btn btn-sm" @click=${p.onOpenCreate}>
-                    + Add Stage Plot
+                    ${copy.addLabel}
                   </button>
                 `
               : ''
           }
         </div>
-        <div class="sp-doc-actions">
+        <div class="ed-doc-actions">
           ${p.activeDoc ? html`<span class="badge">Rev ${p.activeDoc.revision}</span>` : ''}
           ${
             p.embedDirty
               ? html`<span
                   class="badge badge-warn"
                   data-testid="embed-dirty-badge"
-                  title="Unsaved stage plot edits will prompt before switching stages or leaving"
+                  title=${`Unsaved ${copy.docNounLower} edits will prompt before switching ${copy.itemNounLower} or leaving`}
                 >
                   Pending Save
                 </span>`
@@ -112,18 +166,18 @@ export function renderStagePlotDocBar(p: {
                   <button
                     type="button"
                     class="btn btn-sm"
-                    title="Rename stage plot document"
+                    title=${`Rename ${copy.docNounLower} document`}
                     @click=${() => p.onOpenRename(p.activeDoc!.id, p.activeDoc!.label)}
                   >
-                    Rename Stage
+                    ${copy.renameAction}
                   </button>
                   <button
                     type="button"
                     class="btn btn-sm btn-danger"
-                    title="Delete stage plot document"
+                    title=${`Delete ${copy.docNounLower} document`}
                     @click=${() => p.onOpenDelete(p.activeDoc!.id)}
                   >
-                    Delete Stage
+                    ${copy.deleteAction}
                   </button>
                 `
               : ''
@@ -131,10 +185,10 @@ export function renderStagePlotDocBar(p: {
         </div>
       </div>
 
-      <div class="sp-mobile-bar">
+      <div class="ed-mobile-bar">
         <select
-          class="select sp-mobile-select"
-          aria-label="Stage Plot document"
+          class="select ed-mobile-select"
+          aria-label=${`${copy.singularTitle} document`}
           .value=${activeDocId}
           @change=${(e: Event) => p.onSelectDoc((e.target as HTMLSelectElement).value)}
         >
@@ -153,8 +207,8 @@ export function renderStagePlotDocBar(p: {
                 <button
                   type="button"
                   class="btn btn-sm"
-                  aria-label="Add stage plot"
-                  title="Add Stage Plot"
+                  aria-label=${`Add ${copy.docNounLower}`}
+                  title=${copy.addLabel.replace(/^\+\s*/, '')}
                   @click=${p.onOpenCreate}
                 >
                   +
@@ -162,10 +216,12 @@ export function renderStagePlotDocBar(p: {
                 ${
                   p.activeDoc
                     ? html`
-                        <details class="sp-more">
-                          <summary class="btn btn-sm" aria-label="Stage plot options">⋯</summary>
+                        <details class="ed-more">
+                          <summary class="btn btn-sm" aria-label=${`${copy.singularTitle} options`}>
+                            ⋯
+                          </summary>
                           <div
-                            class="sp-more-menu"
+                            class="ed-more-menu"
                             @click=${(e: Event) => {
                               const det = (e.currentTarget as HTMLElement).closest('details');
                               if (det) det.open = false;
@@ -176,14 +232,14 @@ export function renderStagePlotDocBar(p: {
                               class="btn btn-sm"
                               @click=${() => p.onOpenRename(p.activeDoc!.id, p.activeDoc!.label)}
                             >
-                              Rename Stage
+                              ${copy.renameAction}
                             </button>
                             <button
                               type="button"
                               class="btn btn-sm btn-danger"
                               @click=${() => p.onOpenDelete(p.activeDoc!.id)}
                             >
-                              Delete Stage
+                              ${copy.deleteAction}
                             </button>
                           </div>
                         </details>
