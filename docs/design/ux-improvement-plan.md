@@ -74,7 +74,7 @@ Prioritized, cross-CUJ-verified improvement plan incorporating our initial walkt
 - **Fix:**
   - In **Cable & RF Readiness**, show _which_ gear created each requirement (`Speaker Stand ×2 ← EV Everse 8 ×2`), plus inline **Waive (House)** toggle and **+ Add Suggested** (showing any `introducesRequirements` hint).
   - Fix `Apply Kit` button wrapping (`white-space: nowrap`), don't pre-select a model in the Gear List picker without user selection, add inline quantity edit (`-`/`+`) and accessible confirmed remove buttons (`aria-label`), replace raw `error` badge with `Overbooked` + clickable link to the overlapping event.
-  - Add UI for **Container Child Overrides** (`exclude`/`swap` inside packed racks) and **Import WSS** (`.wss-project.json` import alongside Export WSS).
+  - Add UI for **Container Child Overrides** (`exclude`/`swap` inside packed racks) _(historical note: Event `.wss-project.json` Import/Export was later retired in favor of the embedded **Acoustic Sim** tab `<sm-event-embedded-doc-host>`, while `wss_project` remains supported for Snipe-IT imports and historical `wss_import` rows)_.
 
 ### P1-6. Settings Completeness: Change Password + Scoped/Expiring API Tokens (CUJ-12)
 
@@ -113,5 +113,5 @@ After implementing the fixes above, expand `docs/scripts/capture-cujs.ts` and [.
 3. **Offline Venue Mode:** Pin Offline → offline banner → read-only pack list & cached manuals.
 4. **Field Issue & Repair Loop:** Unit Detail → Report Issue modal → `needs_repair` status → Issues view showing affected upcoming event → Resolve.
 5. **Models, Specs, Interconnect & Attachments:** Edit Model → Interconnect Editor (post-save) → Upload Manual PDF / `.wss-speaker.json` acoustics card → Bulk Stock Add/Set & Transfer modals.
-6. **Crew Role & Real Sign-Out → Sign-In:** Real `Sign out` from `/settings` (verifying route reset to `/` & session revocation) → Sign in as `crew` → verify Crew Dashboard, Unit Detail (Report Issue & Photo allowed, Edit/Costs hidden), Event Pack Mode (`Cancel Event` & `Export WSS` hidden), and Settings (Change Password allowed, Tokens hidden).
+6. **Crew Role & Real Sign-Out → Sign-In:** Real `Sign out` from `/settings` (verifying route reset to `/` & session revocation) → Sign in as `crew` → verify Crew Dashboard, Unit Detail (Report Issue & Photo allowed, Edit/Costs hidden), Event Pack Mode (`Cancel Event` and edit actions hidden), and Settings (Change Password allowed, Tokens hidden).
 7. **Responsive & Dark Mode:** Mobile viewport (`390×844`) Pack Mode + Dark theme screenshot + zero-user First Run login screen.
