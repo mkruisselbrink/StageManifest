@@ -45,4 +45,12 @@ export const taxonomyInterconnectStyles = css`
     grid-template-columns: 1fr 1fr;
     gap: 0.5rem;
   }
+  .ic-conn-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .ic-conn-cell > svg {
+    flex-shrink: 0;
+  }
 `;

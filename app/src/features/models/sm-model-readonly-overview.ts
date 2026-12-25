@@ -21,6 +21,7 @@ import {
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
+import { renderConnectorIconSvg } from 'stagebus/audio-ui/connector-icons';
 import {
   formatAttachmentKind,
   formatSpecValue,
@@ -271,9 +272,10 @@ export class SmModelReadonlyOverview extends LitElement {
                           ${
                             m.ports.items.length > 0
                               ? m.ports.items.map((p) => {
-                                  const connLabel =
-                                    s.connectorTypes.find((c) => c.id === p.connector)?.label ??
-                                    p.connector;
+                                  const connRec = s.connectorTypes.find(
+                                    (c) => c.id === p.connector,
+                                  );
+                                  const connLabel = connRec?.label ?? p.connector;
                                   const dirLabel =
                                     p.direction === 'in'
                                       ? 'In'
@@ -282,8 +284,14 @@ export class SmModelReadonlyOverview extends LitElement {
                                         : 'Bidir';
                                   const formattedName = formatPortLabel(p);
                                   const namePart = formattedName ? `${formattedName} · ` : '';
-                                  return html`<span class="badge"
-                                    >${p.count}× ${namePart}${connLabel} (${dirLabel})</span
+                                  return html`<span class="badge ro-port-badge"
+                                    >${renderConnectorIconSvg(p.connector, {
+                                      size: 20,
+                                      gender: connRec?.gender,
+                                      family: connRec?.family,
+                                    })}<span
+                                      >${p.count}× ${namePart}${connLabel} (${dirLabel})</span
+                                    ></span
                                   >`;
                                 })
                               : html`<span class="sm-muted">None declared</span>`

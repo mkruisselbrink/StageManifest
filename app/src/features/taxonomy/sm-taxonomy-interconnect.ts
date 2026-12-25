@@ -12,6 +12,7 @@ import type { ConnectorGender, ConnectorTypeRecord, SignalTypeRecord } from '@st
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
+import { renderConnectorIconSvg } from 'stagebus/audio-ui/connector-icons';
 import { formatConnectorGender } from '../../lib/format/status.js';
 import { handleSpaLinkClick } from '../../routing/router.js';
 import './sm-taxonomy-interconnect-modals.js';
@@ -324,7 +325,7 @@ export class SmTaxonomyInterconnect extends LitElement {
                         <td class="mono">${ct.id}</td>
                         <td>
                           <a
-                            class="entity-link-subtle"
+                            class="entity-link-subtle ic-conn-cell"
                             href="/catalog?connector=${encodeURIComponent(ct.id)}"
                             title="View models with ${ct.label} connectors"
                             @click=${(e: MouseEvent) =>
@@ -333,6 +334,11 @@ export class SmTaxonomyInterconnect extends LitElement {
                                 `/catalog?connector=${encodeURIComponent(ct.id)}`,
                               )}
                           >
+                            ${renderConnectorIconSvg(ct.id, {
+                              size: 28,
+                              gender: ct.gender,
+                              family: ct.family,
+                            })}
                             <strong>${ct.label}</strong>
                           </a>
                         </td>

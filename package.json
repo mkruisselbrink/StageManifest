@@ -33,7 +33,7 @@
     "node": ">=26.0.0 <27.0.0"
   },
   "dependencies": {
-    "stagebus": "github:mkruisselbrink/stagebus#caedca02b283deec5c0fc9e337e654da940afbe6"
+    "stagebus": "github:mkruisselbrink/stagebus#3cdd2d3075bd299683ff515d566cd4edaabf3235"
   },
   "overrides": {
     "@esbuild-kit/core-utils": {

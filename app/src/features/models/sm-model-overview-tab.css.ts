@@ -91,6 +91,14 @@ export const modelOverviewStyles = css`
     gap: 0.3rem;
     margin-top: 0.2rem;
   }
+  .ro-port-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .ro-port-badge > svg {
+    flex-shrink: 0;
+  }
   .ro-doc-link {
     color: var(--sm-accent);
     text-decoration: none;
