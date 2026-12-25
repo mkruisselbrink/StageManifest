@@ -306,4 +306,226 @@ describe('Attachments access control & upload validation', () => {
     ).json<{ model: { imageAttachmentId: string | null } }>().model;
     expect(afterReclass.imageAttachmentId).toBe(p2.id);
   });
+
+  it('caches validated AcousticProfileSummary via PATCH /api/attachments/:id and exposes speakersimAppUrl on GET /api/models/:id', async () => {
+    const { handle, adminHeaders, crewHeaders, uploadHeaders } = await setupServer();
+    const validGll = new Uint8Array([0x45, 0x47, 0x4c, 0x4c, 0x01, 0x00, 0x00, 0x00]);
+    const validPng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01]);
+
+    const catId = (
+      await dispatch(handle, 'POST', '/api/categories', {
+        headers: adminHeaders,
+        json: { name: 'Speakers', specSchemaKey: 'speaker' },
+      })
+    ).json<{ category: { id: string } }>().category.id;
+    const modelId = (
+      await dispatch(handle, 'POST', '/api/models', {
+        headers: adminHeaders,
+        json: { name: 'Everse 8', categoryId: catId },
+      })
+    ).json<{ model: { id: string } }>().model.id;
+    const unitId = (
+      await dispatch(handle, 'POST', '/api/units', {
+        headers: adminHeaders,
+        json: { modelId, assetTag: '00101' },
+      })
+    ).json<{ unit: { id: string } }>().unit.id;
+
+    // GET /api/models/:id exposes speakersimAppUrl
+    const modelRes = await dispatch(handle, 'GET', `/api/models/${modelId}`, {
+      headers: crewHeaders,
+    });
+    expect(modelRes.status).toBe(200);
+    expect(modelRes.json<{ speakersimAppUrl: string }>().speakersimAppUrl).toBe('');
+
+    const gllAtt = (
+      await dispatch(
+        handle,
+        'POST',
+        `/api/models/${modelId}/attachments?kind=gll_data&filename=everse8.gll`,
+        { headers: uploadHeaders('admin', 'application/octet-stream'), body: validGll },
+      )
+    ).json<{ attachment: { id: string } }>().attachment;
+
+    const otherGllAtt = (
+      await dispatch(
+        handle,
+        'POST',
+        `/api/models/${modelId}/attachments?kind=other&filename=misclassified.gll`,
+        { headers: uploadHeaders('admin', 'application/octet-stream'), body: validGll },
+      )
+    ).json<{ attachment: { id: string } }>().attachment;
+
+    const modelPhotoAtt = (
+      await dispatch(
+        handle,
+        'POST',
+        `/api/models/${modelId}/attachments?kind=photo&filename=everse8.png`,
+        { headers: uploadHeaders('admin', 'image/png'), body: validPng },
+      )
+    ).json<{ attachment: { id: string } }>().attachment;
+
+    const unitPhotoAtt = (
+      await dispatch(
+        handle,
+        'POST',
+        `/api/units/${unitId}/attachments?kind=photo&filename=unit.png`,
+        { headers: uploadHeaders('admin', 'image/png'), body: validPng },
+      )
+    ).json<{ attachment: { id: string } }>().attachment;
+
+    const validSummary = {
+      summaryVersion: 1 as const,
+      speakerId: 'ev-everse-8',
+      name: 'EV Everse 8',
+      manufacturer: 'Electro-Voice',
+      category: 'point-source' as const,
+      symmetry: 'axial' as const,
+      dimensionsMeters: { width: 0.275, height: 0.4, depth: 0.272 },
+      nominalDispersionDeg: { horizontal: 100, vertical: 100 },
+      passbandHz: { low3dB: 60, high3dB: 18000 },
+      sensitivity1W1mDbSpl: 95,
+      maxContinuousSpl1mDb: 121,
+      onAxis: { frequenciesHz: [100, 1000, 10000], magDb: [-2, 0, -1] },
+      horizontalPolar: [
+        { frequencyHz: 1000, anglesDeg: [0, 90, 180], attenuationDb: [0, -6, -15] },
+      ],
+      verticalPolar: [{ frequencyHz: 1000, anglesDeg: [0, 90, 180], attenuationDb: [0, -6, -15] }],
+    };
+
+    // Crew -> 403
+    expect(
+      (
+        await dispatch(handle, 'PATCH', `/api/attachments/${gllAtt.id}`, {
+          headers: crewHeaders,
+          json: { acousticSummary: validSummary },
+        })
+      ).status,
+    ).toBe(403);
+
+    // Missing attachment -> 404
+    expect(
+      (
+        await dispatch(handle, 'PATCH', '/api/attachments/no-such-att', {
+          headers: adminHeaders,
+          json: { acousticSummary: validSummary },
+        })
+      ).status,
+    ).toBe(404);
+
+    // Empty body -> 400
+    expect(
+      (
+        await dispatch(handle, 'PATCH', `/api/attachments/${gllAtt.id}`, {
+          headers: adminHeaders,
+          json: {},
+        })
+      ).status,
+    ).toBe(400);
+
+    // Malformed summary (low3dB > high3dB, mismatched onAxis length) -> 400
+    expect(
+      (
+        await dispatch(handle, 'PATCH', `/api/attachments/${gllAtt.id}`, {
+          headers: adminHeaders,
+          json: {
+            acousticSummary: {
+              ...validSummary,
+              passbandHz: { low3dB: 18000, high3dB: 60 },
+            },
+          },
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await dispatch(handle, 'PATCH', `/api/attachments/${gllAtt.id}`, {
+          headers: adminHeaders,
+          json: {
+            acousticSummary: {
+              ...validSummary,
+              onAxis: { frequenciesHz: [100, 1000], magDb: [0] },
+            },
+          },
+        })
+      ).status,
+    ).toBe(400);
+
+    // Non-acoustic model attachment (photo) -> 400
+    expect(
+      (
+        await dispatch(handle, 'PATCH', `/api/attachments/${modelPhotoAtt.id}`, {
+          headers: adminHeaders,
+          json: { acousticSummary: validSummary },
+        })
+      ).status,
+    ).toBe(400);
+
+    // Non-model attachment (unit photo) -> 400
+    expect(
+      (
+        await dispatch(handle, 'PATCH', `/api/attachments/${unitPhotoAtt.id}`, {
+          headers: adminHeaders,
+          json: { acousticSummary: validSummary },
+        })
+      ).status,
+    ).toBe(400);
+
+    // Atomic rollback: reclassifying 'other' -> 'photo' while passing acousticSummary fails with 400 and leaves kind as 'other'
+    expect(
+      (
+        await dispatch(handle, 'PATCH', `/api/attachments/${otherGllAtt.id}`, {
+          headers: adminHeaders,
+          json: { kind: 'photo', acousticSummary: validSummary },
+        })
+      ).status,
+    ).toBe(400);
+    const unchangedOther = (
+      await dispatch(handle, 'GET', `/api/models/${modelId}`, { headers: adminHeaders })
+    )
+      .json<{ attachments: Array<{ id: string; kind: string }> }>()
+      .attachments.find((a) => a.id === otherGllAtt.id);
+    expect(unchangedOther?.kind).toBe('other');
+
+    // Cache summary on existing gll_data attachment -> 200 + metadata persisted
+    const cacheRes = await dispatch(handle, 'PATCH', `/api/attachments/${gllAtt.id}`, {
+      headers: adminHeaders,
+      json: { acousticSummary: validSummary },
+    });
+    expect(cacheRes.status).toBe(200);
+    expect(
+      cacheRes.json<{ attachment: { metadata: Record<string, unknown> } }>().attachment.metadata,
+    ).toMatchObject({
+      speakerId: 'ev-everse-8',
+      acousticSummary: validSummary,
+    });
+
+    // Atomic reclassify + summary cache in a single PATCH
+    const atomicRes = await dispatch(handle, 'PATCH', `/api/attachments/${otherGllAtt.id}`, {
+      headers: adminHeaders,
+      json: { kind: 'gll_data', acousticSummary: validSummary },
+    });
+    expect(atomicRes.status).toBe(200);
+    expect(
+      atomicRes.json<{ attachment: { kind: string; metadata: Record<string, unknown> } }>()
+        .attachment,
+    ).toMatchObject({
+      kind: 'gll_data',
+      metadata: {
+        speakerId: 'ev-everse-8',
+        acousticSummary: validSummary,
+      },
+    });
+
+    const activityRes = await dispatch(handle, 'GET', '/api/activity?limit=20', {
+      headers: adminHeaders,
+    });
+    expect(activityRes.status).toBe(200);
+    const actions = activityRes
+      .json<{ activity: Array<{ entityId: string; action: string }> }>()
+      .activity.filter((l) => l.entityId === modelId)
+      .map((l) => l.action);
+    expect(actions).toContain('acoustic_summary_cached');
+    expect(actions).toContain('attachment_reclassified');
+  });
 });

@@ -7,6 +7,7 @@
  */
 
 import { z } from 'zod';
+import { AcousticProfileSummarySchema } from './schemas-acoustics.js';
 import {
   ConnectorGenderSchema,
   EnrichmentStatusSchema,
@@ -334,9 +335,14 @@ const StagedProposalAttachmentKindSchema = z.enum([
   'other',
 ]);
 
-export const PatchAttachmentSchema = z.object({
-  kind: AttachmentKindSchema,
-});
+export const PatchAttachmentSchema = z
+  .object({
+    kind: AttachmentKindSchema.optional(),
+    acousticSummary: AcousticProfileSummarySchema.optional(),
+  })
+  .refine((v) => v.kind !== undefined || v.acousticSummary !== undefined, {
+    message: 'Provide kind and/or acousticSummary.',
+  });
 
 const AttachmentReclassificationProposalSchema = z.object({
   attachmentId: NonEmptyString,

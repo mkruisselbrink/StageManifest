@@ -3,7 +3,7 @@
 
 /**
  * Zod v4 request DTO schemas for stage events, pack-list items, unit assignments,
- * container overrides, requirement waivers, and WebSpeakerSim imports.
+ * container overrides, and requirement waivers.
  */
 
 import { z } from 'zod';
@@ -117,9 +117,4 @@ export const UpsertContainerOverrideSchema = z
 export const UpsertWaiverSchema = z.object({
   waivedQuantity: NonNegInt.default(0),
   reason: z.string().optional(),
-});
-
-export const WssImportSchema = z.object({
-  projectJson: NonEmptyString,
-  mapping: z.record(z.string(), z.string()).optional(),
 });

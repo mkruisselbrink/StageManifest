@@ -435,26 +435,80 @@ export function registerIssueAndAttachmentRoutes(app: AppHono): void {
     const principal = requireAuth(c, 'attachments:write_any');
     const db = c.get('db');
     const config = c.get('config');
+    const attachmentId = c.req.param('id');
     const body = await readValidatedJsonBody(c, PatchAttachmentSchema);
-    const res = db.orm.transaction((tx) =>
-      reclassifyAttachmentInTx(tx, config.uploadsDir, c.req.param('id'), body.kind),
-    );
-    if (res.changed) {
+
+    const outcome = db.orm.transaction((tx) => {
+      const reclassifyRes =
+        body.kind !== undefined
+          ? reclassifyAttachmentInTx(tx, config.uploadsDir, attachmentId, body.kind)
+          : null;
+
+      let current =
+        reclassifyRes?.attachment ??
+        tx.select().from(attachments).where(eq(attachments.id, attachmentId)).get();
+      if (!current) {
+        throw new HttpError(404, 'not_found', 'Attachment not found.');
+      }
+
+      if (body.acousticSummary !== undefined) {
+        if (
+          current.entityType !== 'model' ||
+          (current.kind !== 'gll_data' && current.kind !== 'wss_speaker')
+        ) {
+          throw new HttpError(
+            400,
+            'invalid_input',
+            'acousticSummary can only be cached on model gll_data or wss_speaker attachments.',
+          );
+        }
+        const nextMetadata: Record<string, unknown> = {
+          ...current.metadata,
+          acousticSummary: body.acousticSummary,
+          speakerId: body.acousticSummary.speakerId,
+        };
+        current = tx
+          .update(attachments)
+          .set({ metadata: nextMetadata })
+          .where(eq(attachments.id, current.id))
+          .returning()
+          .get()!;
+      }
+
+      return { attachment: current, reclassifyRes };
+    });
+
+    const { attachment, reclassifyRes } = outcome;
+    if (reclassifyRes?.changed) {
       recordActivity(db, {
-        entityType: res.attachment.entityType === 'import' ? 'import' : res.attachment.entityType,
-        entityId: res.attachment.entityId,
+        entityType: attachment.entityType === 'import' ? 'import' : attachment.entityType,
+        entityId: attachment.entityId,
         action: 'attachment_reclassified',
         principal,
-        summary: `Reclassified ${res.attachment.filename} from ${res.previousKind} to ${res.attachment.kind}`,
+        summary: `Reclassified ${attachment.filename} from ${reclassifyRes.previousKind} to ${attachment.kind}`,
         details: {
-          attachmentId: res.attachment.id,
-          previousKind: res.previousKind,
-          kind: res.attachment.kind,
-          filename: res.attachment.filename,
+          attachmentId: attachment.id,
+          previousKind: reclassifyRes.previousKind,
+          kind: attachment.kind,
+          filename: attachment.filename,
         },
       });
     }
-    return c.json({ attachment: res.attachment }, 200);
+    if (body.acousticSummary !== undefined) {
+      recordActivity(db, {
+        entityType: 'model',
+        entityId: attachment.entityId,
+        action: 'acoustic_summary_cached',
+        principal,
+        summary: `Cached acoustic summary for ${attachment.filename}`,
+        details: {
+          attachmentId: attachment.id,
+          speakerId: body.acousticSummary.speakerId,
+          filename: attachment.filename,
+        },
+      });
+    }
+    return c.json({ attachment }, 200);
   });
 
   app.delete('/api/attachments/:id', requireAuthMiddleware('attachments:write_any'), (c) => {

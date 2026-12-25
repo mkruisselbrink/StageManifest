@@ -163,6 +163,7 @@ export function registerCatalogRoutes(app: AppHono): void {
         units,
         attachments: modelAttachments,
         hygieneWarnings,
+        speakersimAppUrl: c.get('config').speakersimAppUrl,
       },
       200,
     );

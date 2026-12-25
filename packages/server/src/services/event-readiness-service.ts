@@ -228,6 +228,7 @@ export function buildEventEmbedContext(
       filename: att.filename,
       mimeType: att.mimeType,
       byteLength: att.byteSize,
+      sha256: att.sha256,
     });
     attachmentsByModelId.set(att.entityId, list);
   }
@@ -280,6 +281,7 @@ export function buildEventEmbedContext(
     filename: a.filename,
     mimeType: a.mimeType,
     byteLength: a.byteSize,
+    sha256: a.sha256,
   }));
 
   const embeddedDocs = db.orm
@@ -300,6 +302,7 @@ export function buildEventEmbedContext(
 
   return {
     stageplotAppUrl: config.stageplotAppUrl,
+    speakersimAppUrl: config.speakersimAppUrl,
     eventContext: {
       id: event.id,
       name: event.name,

@@ -3,8 +3,8 @@
 
 /**
  * Integration tests for event analysis & management routes: readiness solver,
- * requirement waivers, sweep-line conflicts, WebSpeakerSim `.wss-project.json`
- * export/import, cost-free offline venue bundles, event duplication, and event deletion.
+ * requirement waivers, sweep-line conflicts, removal of legacy `.wss-project.json`
+ * routes, cost-free offline venue bundles, event duplication, and event deletion.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -37,7 +37,7 @@ function makeValidWssSpeaker(id: string): string {
   });
 }
 
-describe('Event readiness, waivers, conflicts, WSS round-trip, offline bundles & delete', () => {
+describe('Event readiness, waivers, conflicts, offline bundles & delete', () => {
   it('computes readiness shortfalls and satisfies/restores them via requirement waivers', async () => {
     const { handle, adminHeaders } = await setupServer();
 
@@ -215,171 +215,34 @@ describe('Event readiness, waivers, conflicts, WSS round-trip, offline bundles &
     ).toBe(404);
   });
 
-  it('exports and imports WebSpeakerSim projects including attached speaker profiles and mapping overrides', async () => {
-    const { handle, adminHeaders, uploadHeaders } = await setupServer();
-
-    const spkCatId = (
-      await dispatch(handle, 'POST', '/api/categories', {
-        headers: adminHeaders,
-        json: { name: 'Speakers', specSchemaKey: 'speaker' },
-      })
-    ).json<{ category: { id: string } }>().category.id;
-
-    const mainModelId = (
-      await dispatch(handle, 'POST', '/api/models', {
-        headers: adminHeaders,
-        json: {
-          name: 'EV Everse 8',
-          categoryId: spkCatId,
-          wssBuiltinSpeakerId: 'ev-everse-8',
-          specs: { schemaVersion: 1, role: 'main', custom: {} },
-        },
-      })
-    ).json<{ model: { id: string } }>().model.id;
-    const monModelId = (
-      await dispatch(handle, 'POST', '/api/models', {
-        headers: adminHeaders,
-        json: {
-          name: 'Floor Wedge',
-          categoryId: spkCatId,
-          specs: { schemaVersion: 1, role: 'monitor', custom: {} },
-        },
-      })
-    ).json<{ model: { id: string } }>().model.id;
-
-    // Upload valid wss_speaker JSON attachment on mainModelId
-    const attRes = await dispatch(
-      handle,
-      'POST',
-      `/api/models/${mainModelId}/attachments?kind=wss_speaker&filename=ev8.wss-speaker.json`,
-      {
-        headers: uploadHeaders('admin', 'application/json'),
-        body: makeValidWssSpeaker('ev-everse-8'),
-      },
-    );
-    expect(attRes.status).toBe(201);
-
-    const srcEvId = (
+  it('does not expose removed legacy wss-export or wss-import endpoints', async () => {
+    const { handle, adminHeaders } = await setupServer();
+    const evId = (
       await dispatch(handle, 'POST', '/api/events', {
         headers: adminHeaders,
         json: {
-          name: 'Export Show',
+          name: 'Legacy Check',
           startAt: '2026-09-10T18:00:00.000Z',
           endAt: '2026-09-10T22:00:00.000Z',
         },
       })
     ).json<{ event: { id: string } }>().event.id;
-    await dispatch(handle, 'POST', `/api/events/${srcEvId}/items`, {
-      headers: adminHeaders,
-      json: { modelId: mainModelId, quantity: 2 },
-    });
-    await dispatch(handle, 'POST', `/api/events/${srcEvId}/items`, {
-      headers: adminHeaders,
-      json: { modelId: monModelId, quantity: 1 },
-    });
 
-    const expDefault = await dispatch(handle, 'GET', `/api/events/${srcEvId}/wss-export`, {
-      headers: adminHeaders,
-    });
-    expect(expDefault.status).toBe(200);
-    const projDefault = expDefault.json<{
-      bundle: { scene: { pointSources: Array<{ speakerId: string; mirrorLeftRight?: boolean }> } };
-      json: string;
-      skippedSpeakers: Array<{ modelId: string; reason: string }>;
-    }>();
-    expect(projDefault.bundle.scene.pointSources).toHaveLength(1);
-    expect(projDefault.bundle.scene.pointSources[0]).toMatchObject({
-      speakerId: 'ev-everse-8',
-      mirrorLeftRight: true,
-    });
-    expect(projDefault.skippedSpeakers.some((s) => s.reason === 'monitor_excluded')).toBe(true);
-
-    const expWithMonitors = await dispatch(
-      handle,
-      'GET',
-      `/api/events/${srcEvId}/wss-export?includeMonitors=true`,
-      { headers: adminHeaders },
-    );
-    expect(expWithMonitors.status).toBe(200);
-
-    // Import into a second event with both auto-mapped (from exported WSS JSON) and explicit/unmapped speakers
-    const dstEvId = (
-      await dispatch(handle, 'POST', '/api/events', {
-        headers: adminHeaders,
-        json: {
-          name: 'Import Show',
-          startAt: '2026-09-12T18:00:00.000Z',
-          endAt: '2026-09-12T22:00:00.000Z',
-        },
-      })
-    ).json<{ event: { id: string } }>().event.id;
-
-    // Missing projectJson -> 400
+    expect(
+      (await dispatch(handle, 'GET', `/api/events/${evId}/wss-export`, { headers: adminHeaders }))
+        .status,
+    ).toBe(404);
     expect(
       (
-        await dispatch(handle, 'POST', `/api/events/${dstEvId}/wss-import`, {
+        await dispatch(handle, 'POST', `/api/events/${evId}/wss-import`, {
           headers: adminHeaders,
-          json: {},
+          json: { projectJson: '{}' },
         })
       ).status,
-    ).toBe(400);
-
-    const exportedParsed = JSON.parse(projDefault.json) as {
-      scene: { name: string; pointSources: Array<Record<string, unknown>> };
-    };
-    exportedParsed.scene.name = 'Hall Plot';
-    exportedParsed.scene.pointSources.push(
-      {
-        id: 'ps-wedge',
-        name: 'Wedge',
-        speakerId: 'custom-wedge',
-        dspGroupId: 'grp-fills',
-        position: { x: 0, y: 0, z: 0 },
-        orientation: { azimuthDeg: 0, tiltDeg: 0, rollDeg: 0 },
-        mirrorLeftRight: false,
-        trimGainDb: 0,
-        trimDelayMs: 0,
-        invertPolarity: false,
-        muted: false,
-      },
-      {
-        id: 'ps-unk',
-        name: 'Sub',
-        speakerId: 'unknown-sub',
-        dspGroupId: 'grp-subs',
-        position: { x: 0, y: 0, z: 0 },
-        orientation: { azimuthDeg: 0, tiltDeg: 0, rollDeg: 0 },
-        mirrorLeftRight: false,
-        trimGainDb: 0,
-        trimDelayMs: 0,
-        invertPolarity: false,
-        muted: false,
-      },
-    );
-    const impRes = await dispatch(handle, 'POST', `/api/events/${dstEvId}/wss-import`, {
-      headers: adminHeaders,
-      json: {
-        projectJson: JSON.stringify(exportedParsed),
-        mapping: { 'custom-wedge': monModelId },
-      },
-    });
-    expect(impRes.status).toBe(200);
-    const impBody = impRes.json<{
-      projectName: string;
-      added: Array<{ speakerId: string; modelId: string; quantity: number }>;
-      unmapped: Array<{ speakerId: string; quantity: number }>;
-    }>();
-    expect(impBody.projectName).toBe('Hall Plot');
-    expect(impBody.added).toEqual(
-      expect.arrayContaining([
-        { speakerId: 'ev-everse-8', modelId: mainModelId, quantity: 2 },
-        { speakerId: 'custom-wedge', modelId: monModelId, quantity: 1 },
-      ]),
-    );
-    expect(impBody.unmapped).toEqual([{ speakerId: 'unknown-sub', quantity: 1 }]);
+    ).toBe(404);
   });
 
-  it('serves cost-free offline venue bundles excluding receipts, duplicates events, and supports DELETE /api/events/:id', async () => {
+  it('serves cost-free offline venue bundles including wss_speaker and excluding receipts, duplicates events, and supports DELETE /api/events/:id', async () => {
     const { handle, adminHeaders, crewHeaders, uploadHeaders } = await setupServer();
 
     const catId = (
@@ -407,12 +270,21 @@ describe('Event readiness, waivers, conflicts, WSS round-trip, offline bundles &
       })
     ).json<{ unit: { id: string } }>().unit.id;
 
-    // Upload a manual PDF and an admin-only receipt on the model/unit
+    // Upload a manual PDF, a wss_speaker profile, and an admin-only receipt on the model/unit
     await dispatch(
       handle,
       'POST',
       `/api/models/${modelId}/attachments?kind=manual_pdf&filename=manual.pdf`,
       { headers: uploadHeaders('admin'), body: Buffer.from('%PDF-1.4\nmanual') },
+    );
+    await dispatch(
+      handle,
+      'POST',
+      `/api/models/${modelId}/attachments?kind=wss_speaker&filename=ev8.wss-speaker.json`,
+      {
+        headers: uploadHeaders('admin', 'application/json'),
+        body: makeValidWssSpeaker('ev-everse-8'),
+      },
     );
     await dispatch(
       handle,
@@ -450,14 +322,20 @@ describe('Event readiness, waivers, conflicts, WSS round-trip, offline bundles &
         orderNumber: string | null;
         purchaseDate: string | null;
       }>;
-      attachments: Array<{ kind: string; filename: string }>;
+      attachments: Array<{
+        kind: string;
+        filename: string;
+        metadata?: { acousticSummary?: { speakerId?: string } };
+      }>;
     }>();
     expect(bundle.event.id).toBe(evId);
     expect(bundle.models[0]!.defaultReplacementCostCents).toBeNull();
     expect(bundle.units[0]!.purchaseCostCents).toBeNull();
     expect(bundle.units[0]!.orderNumber).toBeNull();
     expect(bundle.units[0]!.purchaseDate).toBeNull();
-    expect(bundle.attachments.map((a) => a.kind)).toEqual(['manual_pdf']);
+    expect(bundle.attachments.map((a) => a.kind).sort()).toEqual(['manual_pdf', 'wss_speaker']);
+    const bundledWss = bundle.attachments.find((a) => a.kind === 'wss_speaker');
+    expect(bundledWss?.metadata?.acousticSummary?.speakerId).toBe('ev-everse-8');
 
     expect(
       (

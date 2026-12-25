@@ -29,10 +29,11 @@ import { registerAllApiRoutes } from './routes/index.js';
 const BASE_SPA_CSP =
   "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'";
 
-/** Builds the SPA Content-Security-Policy header, adding `frame-src 'self' <origin>` when configured. */
-export function buildSpaCsp(stageplotAppOrigin: string): string {
-  return stageplotAppOrigin
-    ? `${BASE_SPA_CSP}; frame-src 'self' ${stageplotAppOrigin}`
+/** Builds the SPA Content-Security-Policy header, adding `frame-src 'self' <origins>` when configured. */
+export function buildSpaCsp(stageplotAppOrigin: string, speakersimAppOrigin = ''): string {
+  const origins = [...new Set([stageplotAppOrigin, speakersimAppOrigin].filter(Boolean))];
+  return origins.length > 0
+    ? `${BASE_SPA_CSP}; frame-src 'self' ${origins.join(' ')}`
     : BASE_SPA_CSP;
 }
 
@@ -108,7 +109,12 @@ function resolveSafeStaticTarget(
   return { rootReal, relPath };
 }
 
-function applyStaticHeaders(headers: Headers, relPath: string, stageplotAppOrigin: string): void {
+function applyStaticHeaders(
+  headers: Headers,
+  relPath: string,
+  stageplotAppOrigin: string,
+  speakersimAppOrigin: string,
+): void {
   const ext = path.extname(relPath).toLowerCase();
   const isHtml = ext === '.html';
   const isSw = path.basename(relPath) === 'sw.js';
@@ -119,7 +125,7 @@ function applyStaticHeaders(headers: Headers, relPath: string, stageplotAppOrigi
     // Keep the tiny SPA HTML shell out of CDN edge caches (e.g. Cloudflare) because its
     // Content-Security-Policy depends on runtime server env, while browsers revalidate via ETag.
     headers.set('CDN-Cache-Control', 'no-store');
-    headers.set('Content-Security-Policy', buildSpaCsp(stageplotAppOrigin));
+    headers.set('Content-Security-Policy', buildSpaCsp(stageplotAppOrigin, speakersimAppOrigin));
     headers.set('Referrer-Policy', 'same-origin');
   }
 }
@@ -134,8 +140,13 @@ function buildHeaderBoundDigest(
   };
 }
 
-function registerStaticServing(app: AppHono, staticDir: string, stageplotAppOrigin: string): void {
-  const spaCsp = buildSpaCsp(stageplotAppOrigin);
+function registerStaticServing(
+  app: AppHono,
+  staticDir: string,
+  stageplotAppOrigin: string,
+  speakersimAppOrigin: string,
+): void {
+  const spaCsp = buildSpaCsp(stageplotAppOrigin, speakersimAppOrigin);
   const assetEtagMiddleware = etag();
   const htmlEtagMiddleware = etag({
     generateDigest: buildHeaderBoundDigest(spaCsp),
@@ -162,7 +173,7 @@ function registerStaticServing(app: AppHono, staticDir: string, stageplotAppOrig
     const isShareRoute = c.req.path.startsWith('/share/');
 
     const applyResponseHeaders = () => {
-      applyStaticHeaders(c.res.headers, target.relPath, stageplotAppOrigin);
+      applyStaticHeaders(c.res.headers, target.relPath, stageplotAppOrigin, speakersimAppOrigin);
       if (isShareRoute) {
         c.res.headers.set('Cache-Control', 'no-store, max-age=0');
         c.res.headers.set('X-Robots-Tag', 'noindex, nofollow');
@@ -287,7 +298,12 @@ export function createAppServer(
   registerAllApiRoutes(app, rateLimiter);
 
   if (config.staticDir) {
-    registerStaticServing(app, config.staticDir, config.stageplotAppOrigin);
+    registerStaticServing(
+      app,
+      config.staticDir,
+      config.stageplotAppOrigin,
+      config.speakersimAppOrigin,
+    );
   }
 
   app.notFound((c) => {

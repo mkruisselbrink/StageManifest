@@ -3,22 +3,11 @@
 
 /**
  * Event readiness solver, requirement waivers, sweep-line conflicts,
- * WebSpeakerSim `.wss-project.json` import/export, and cost-free offline bundles.
+ * and cost-free offline bundles.
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-import {
-  buildWssProjectFromEvent,
-  createId,
-  evaluateEventConflicts,
-  parseWssProjectSpeakers,
-  parseWssSpeakerJson,
-  type EmbeddedDocumentRecord,
-  type EventSpeakerExportItem,
-  type WssSpeakerJson,
-} from '@stagemanifest/core';
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { createId, evaluateEventConflicts, type EmbeddedDocumentRecord } from '@stagemanifest/core';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import {
   attachments,
   eventContainerOverrides,
@@ -33,12 +22,12 @@ import { requireAuthMiddleware } from '../http/auth-context.js';
 import { loadCatalogGraph } from '../http/mappers.js';
 import { HttpError } from '../http/errors.js';
 import type { AppHono } from '../http/app-env.js';
-import { UpsertWaiverSchema, WssImportSchema } from '../http/schemas-events.js';
+import { UpsertWaiverSchema } from '../http/schemas-events.js';
 import { readValidatedJsonBody } from '../http/validation.js';
 import { assertEventPlanMutable } from '../services/event-assignment-guards.js';
 import { computeEventReadinessForServer } from '../services/event-readiness-service.js';
 
-/** Registers readiness, waivers, conflicts, WSS project import/export, and offline bundle routes. */
+/** Registers readiness, waivers, conflicts, and offline bundle routes. */
 export function registerEventAnalysisRoutes(app: AppHono): void {
   const canRead = requireAuthMiddleware('events:read');
   const canPlanWrite = requireAuthMiddleware('events:plan_write');
@@ -150,106 +139,6 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
     return c.json({ conflicts }, 200);
   });
 
-  app.post('/api/events/:id/wss-import', canPlanWrite, async (c) => {
-    const db = c.get('db');
-    const ev = db.orm
-      .select()
-      .from(events)
-      .where(eq(events.id, c.req.param('id')))
-      .get();
-    if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
-    assertEventPlanMutable(ev);
-    const body = await readValidatedJsonBody(c, WssImportSchema);
-    const models = loadCatalogGraph(db, false).models;
-    const parsed = parseWssProjectSpeakers(body.projectJson, models);
-
-    const added: Array<{ speakerId: string; modelId: string; quantity: number }> = [];
-    const unmapped: Array<{ speakerId: string; quantity: number }> = [];
-    const now = new Date().toISOString();
-
-    db.orm.transaction((tx) => {
-      for (const tally of parsed.speakers) {
-        if (tally.activeCount <= 0) continue;
-        const mappedModelId = body.mapping?.[tally.speakerId] ?? tally.suggestedModelId;
-        if (!mappedModelId) {
-          unmapped.push({ speakerId: tally.speakerId, quantity: tally.activeCount });
-          continue;
-        }
-        tx.insert(eventItems)
-          .values({
-            id: createId(),
-            eventId: ev.id,
-            modelId: mappedModelId,
-            quantity: tally.activeCount,
-            source: 'wss_import',
-            notes: `Imported from WebSpeakerSim (${tally.speakerId})`,
-            createdAt: now,
-          })
-          .run();
-        added.push({
-          speakerId: tally.speakerId,
-          modelId: mappedModelId,
-          quantity: tally.activeCount,
-        });
-      }
-    });
-
-    return c.json({ projectName: parsed.projectName, added, unmapped }, 200);
-  });
-
-  app.get('/api/events/:id/wss-export', canRead, (c) => {
-    const db = c.get('db');
-    const ev = db.orm
-      .select()
-      .from(events)
-      .where(eq(events.id, c.req.param('id')))
-      .get();
-    if (!ev) throw new HttpError(404, 'not_found', 'Event not found.');
-    const items = db.orm.select().from(eventItems).where(eq(eventItems.eventId, ev.id)).all();
-    const graph = loadCatalogGraph(db, false);
-    const modelsById = new Map(graph.models.map((m) => [m.id, m]));
-    const speakerCatIds = new Set(
-      graph.categories.filter((cat) => cat.specSchemaKey === 'speaker').map((cat) => cat.id),
-    );
-
-    const includeMonitors = c.req.query('includeMonitors') === 'true';
-    const wssAttachments = db.orm
-      .select()
-      .from(attachments)
-      .where(and(eq(attachments.entityType, 'model'), eq(attachments.kind, 'wss_speaker')))
-      .orderBy(desc(attachments.createdAt))
-      .all();
-    const attachedByModelId = new Map<string, WssSpeakerJson>();
-    const uploadsDir = c.get('config').uploadsDir;
-    for (const att of wssAttachments) {
-      if (attachedByModelId.has(att.entityId)) continue;
-      const fullPath = path.join(uploadsDir, att.storagePath);
-      if (!fs.existsSync(fullPath)) continue;
-      try {
-        attachedByModelId.set(att.entityId, parseWssSpeakerJson(fs.readFileSync(fullPath, 'utf8')));
-      } catch {
-        // Skip malformed attachment
-      }
-    }
-
-    const exportItems: EventSpeakerExportItem[] = [];
-    for (const item of items) {
-      const model = modelsById.get(item.modelId);
-      if (!model || !speakerCatIds.has(model.categoryId)) continue;
-      exportItems.push({
-        model,
-        quantity: item.quantity,
-        attachedSpeaker: attachedByModelId.get(model.id) ?? null,
-      });
-    }
-
-    const exported = buildWssProjectFromEvent({ id: ev.id, name: ev.name }, exportItems, {
-      includeMonitors,
-      exportedAtIso: new Date().toISOString(),
-    });
-    return c.json(exported, 200);
-  });
-
   // Cost-free read-only offline bundle for venue PWA pinning
   app.get('/api/offline/event-bundle/:eventId', canRead, (c) => {
     const db = c.get('db');
@@ -318,6 +207,7 @@ export function registerEventAnalysisRoutes(app: AppHono): void {
           'frequency_response_chart',
           'polar_pattern_chart',
           'gll_data',
+          'wss_speaker',
           'stage_underlay',
           'other',
         ]),

@@ -29,6 +29,8 @@ export interface ServerConfig {
   readonly scryptCostN: number;
   readonly stageplotAppUrl: string;
   readonly stageplotAppOrigin: string;
+  readonly speakersimAppUrl: string;
+  readonly speakersimAppOrigin: string;
 }
 
 const RawEnvSchema = z.object({
@@ -47,6 +49,7 @@ const RawEnvSchema = z.object({
   STATIC_DIR: z.string().optional(),
   SCRYPT_COST_N: z.string().optional(),
   STAGEPLOT_APP_URL: z.string().optional(),
+  SPEAKERSIM_APP_URL: z.string().optional(),
 });
 
 function parseCidrSource(raw: string | undefined): string[] {
@@ -131,6 +134,7 @@ export function loadServerConfig(
       : null;
 
   const stageplotApp = parseOptionalHttpUrl(parsedEnv.STAGEPLOT_APP_URL, 'STAGEPLOT_APP_URL');
+  const speakersimApp = parseOptionalHttpUrl(parsedEnv.SPEAKERSIM_APP_URL, 'SPEAKERSIM_APP_URL');
 
   return {
     host,
@@ -153,5 +157,7 @@ export function loadServerConfig(
     scryptCostN: Number.isFinite(scryptCostN) && scryptCostN >= 16384 ? scryptCostN : 131072,
     stageplotAppUrl: stageplotApp.url,
     stageplotAppOrigin: stageplotApp.origin,
+    speakersimAppUrl: speakersimApp.url,
+    speakersimAppOrigin: speakersimApp.origin,
   };
 }

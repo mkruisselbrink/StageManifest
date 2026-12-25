@@ -3,7 +3,7 @@
 
 /**
  * Integration tests for Slice 4 embedded documents backend:
- * - `STAGEPLOT_APP_URL` parsing & dynamic `SPA_CSP` `frame-src`
+ * - `STAGEPLOT_APP_URL` & `SPEAKERSIM_APP_URL` parsing & dynamic dual-origin `SPA_CSP` `frame-src`
  * - `/api/events/:id/documents*` CRUD, validation, SVG XSS rejection, 409 optimistic concurrency
  * - Summary-only `PATCH .../summary` preserving `documentJson` and `revision`
  * - Strict `removedAssetIds` ownership check & unreferenced blob cleanup
@@ -87,11 +87,24 @@ function makeDerivedExports(actId = 'act-1', actName = 'Headliner'): EmbeddedDer
 }
 
 describe('Embedded Documents Backend & Readiness (Slice 4)', () => {
-  it('validates STAGEPLOT_APP_URL cleanly and injects frame-src into SPA CSP only when configured', async () => {
+  it('validates STAGEPLOT_APP_URL & SPEAKERSIM_APP_URL and injects dual-origin frame-src into SPA CSP', async () => {
     const emptyCfg = loadServerConfig({ DATA_DIR: os.tmpdir(), PORT: '0' });
     expect(emptyCfg.stageplotAppUrl).toBe('');
     expect(emptyCfg.stageplotAppOrigin).toBe('');
+    expect(emptyCfg.speakersimAppUrl).toBe('');
+    expect(emptyCfg.speakersimAppOrigin).toBe('');
     expect(buildSpaCsp('')).not.toContain('frame-src');
+    expect(buildSpaCsp('', 'https://sim.example.com')).toContain(
+      "frame-src 'self' https://sim.example.com",
+    );
+    expect(buildSpaCsp('https://plot.example.com', 'https://sim.example.com')).toContain(
+      "frame-src 'self' https://plot.example.com https://sim.example.com",
+    );
+    expect(
+      buildSpaCsp('https://same.example.com', 'https://same.example.com').endsWith(
+        "frame-src 'self' https://same.example.com",
+      ),
+    ).toBe(true);
 
     expect(() =>
       loadServerConfig({ DATA_DIR: os.tmpdir(), PORT: '0', STAGEPLOT_APP_URL: 'not-a-url' }),
@@ -103,6 +116,16 @@ describe('Embedded Documents Backend & Readiness (Slice 4)', () => {
         STAGEPLOT_APP_URL: 'javascript:alert(1)',
       }),
     ).toThrow(/Invalid STAGEPLOT_APP_URL protocol/);
+    expect(() =>
+      loadServerConfig({ DATA_DIR: os.tmpdir(), PORT: '0', SPEAKERSIM_APP_URL: 'not-a-url' }),
+    ).toThrow(/Invalid SPEAKERSIM_APP_URL/);
+    expect(() =>
+      loadServerConfig({
+        DATA_DIR: os.tmpdir(),
+        PORT: '0',
+        SPEAKERSIM_APP_URL: 'javascript:alert(1)',
+      }),
+    ).toThrow(/Invalid SPEAKERSIM_APP_URL protocol/);
 
     const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-csp-test-'));
     try {
@@ -110,7 +133,7 @@ describe('Embedded Documents Backend & Readiness (Slice 4)', () => {
       fs.mkdirSync(staticDir, { recursive: true });
       fs.writeFileSync(path.join(staticDir, 'index.html'), '<!doctype html><html></html>');
 
-      // 1. Capture ETag before STAGEPLOT_APP_URL is configured
+      // 1. Capture ETag before STAGEPLOT_APP_URL / SPEAKERSIM_APP_URL are configured
       const unconfigured = createAppServer(
         loadServerConfig({
           DATA_DIR: tmpRoot,
@@ -144,6 +167,7 @@ describe('Embedded Documents Backend & Readiness (Slice 4)', () => {
         }),
         { quiet: true },
       );
+      let stageplotOnlyEtag: string;
       try {
         const res = await dispatch(handle, 'GET', '/', {
           headers: { 'If-None-Match': prevEtag },
@@ -151,6 +175,7 @@ describe('Embedded Documents Backend & Readiness (Slice 4)', () => {
         expect(res.status).toBe(200);
         expect(res.headers['etag']).toBeTruthy();
         expect(res.headers['etag']).not.toBe(prevEtag);
+        stageplotOnlyEtag = String(res.headers['etag']);
         expect(res.headers['cdn-cache-control']).toBe('no-store');
         expect(res.headers['content-security-policy']).toContain(
           "frame-src 'self' https://stageplot.example.com",
@@ -158,7 +183,7 @@ describe('Embedded Documents Backend & Readiness (Slice 4)', () => {
 
         // Matching the new ETag returns 304 while preserving the updated CSP
         const revalidated = await dispatch(handle, 'GET', '/', {
-          headers: { 'If-None-Match': String(res.headers['etag']) },
+          headers: { 'If-None-Match': stageplotOnlyEtag },
         });
         expect(revalidated.status).toBe(304);
         expect(revalidated.headers['content-security-policy']).toContain(
@@ -166,6 +191,33 @@ describe('Embedded Documents Backend & Readiness (Slice 4)', () => {
         );
       } finally {
         await handle.close();
+      }
+
+      // 3. Restart with both STAGEPLOT_APP_URL and SPEAKERSIM_APP_URL set:
+      //    ETag must change again and CSP frame-src must include both origins.
+      const dualHandle = createAppServer(
+        loadServerConfig({
+          DATA_DIR: tmpRoot,
+          PORT: '0',
+          STATIC_DIR: staticDir,
+          STAGEPLOT_APP_URL: 'https://stageplot.example.com/app/',
+          SPEAKERSIM_APP_URL: 'https://speakersim.example.com/sim/',
+          SCRYPT_COST_N: '16384',
+        }),
+        { quiet: true },
+      );
+      try {
+        const res = await dispatch(dualHandle, 'GET', '/', {
+          headers: { 'If-None-Match': stageplotOnlyEtag },
+        });
+        expect(res.status).toBe(200);
+        expect(res.headers['etag']).toBeTruthy();
+        expect(res.headers['etag']).not.toBe(stageplotOnlyEtag);
+        expect(res.headers['content-security-policy']).toContain(
+          "frame-src 'self' https://stageplot.example.com https://speakersim.example.com",
+        );
+      } finally {
+        await dualHandle.close();
       }
     } finally {
       fs.rmSync(tmpRoot, { recursive: true, force: true });
@@ -346,14 +398,15 @@ describe('Embedded Documents Backend & Readiness (Slice 4)', () => {
     ).json<{ model: { id: string } }>().model.id;
 
     // Upload a photo and a sensitive receipt to the model
-    const modelPhotoId = (
+    const modelPhotoAtt = (
       await dispatch(
         handle,
         'POST',
         `/api/models/${modelId}/attachments?kind=photo&filename=k12.png`,
         { headers: uploadHeaders('admin'), body: VALID_PNG },
       )
-    ).json<{ attachment: { id: string } }>().attachment.id;
+    ).json<{ attachment: { id: string; sha256: string } }>().attachment;
+    const modelPhotoId = modelPhotoAtt.id;
 
     await dispatch(
       handle,
@@ -464,7 +517,9 @@ describe('Embedded Documents Backend & Readiness (Slice 4)', () => {
     );
     expect(ctxRes.status).toBe(200);
     const ctx = ctxRes.json<EventEmbedContextResponse>();
+    expect(ctx.speakersimAppUrl).toBe('');
     expect(ctx.eventAssets.map((a) => a.assetId)).toEqual([underlayA.id]);
+    expect(ctx.eventAssets[0]?.sha256).toBe(underlayA.sha256);
     expect(ctx.companionDocuments.map((d) => d.appKind)).toEqual(['speakersim']);
     expect(ctx.catalogContext.packedItems).toHaveLength(1);
     expect(ctx.catalogContext.packedItems[0]?.packedQuantity).toBe(2);
@@ -472,6 +527,7 @@ describe('Embedded Documents Backend & Readiness (Slice 4)', () => {
     expect(ctx.catalogContext.packedItems[0]?.attachments?.map((a) => a.assetId)).toEqual([
       modelPhotoId,
     ]);
+    expect(ctx.catalogContext.packedItems[0]?.attachments?.[0]?.sha256).toBe(modelPhotoAtt.sha256);
     expect(JSON.stringify(ctx)).not.toContain('89900');
 
     // Attempt to remove Event B's underlay or Model's photo via Event A's save -> 403
