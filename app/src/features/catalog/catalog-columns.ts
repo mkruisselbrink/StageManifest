@@ -16,8 +16,8 @@ import {
   type SignalTypeRecord,
   type SpecSchemaKey,
 } from '@stagemanifest/core';
-import { html, type TemplateResult } from 'lit';
-import { renderInterconnectIconStrip } from 'stagebus/audio-ui/connector-icons';
+import type { TemplateResult } from 'lit';
+import { renderInterconnectDiagram } from 'stagebus/audio-ui/connector-icons';
 import { formatSpecValue } from '../../lib/format/status.js';
 
 /** Dynamic spec column descriptor rendered in the Catalog table when filtered to a category. */
@@ -33,6 +33,7 @@ export interface CatalogSpecColumn {
     model: ItemModel,
     signalTypes: readonly SignalTypeRecord[],
     connectorTypes: readonly ConnectorTypeRecord[],
+    unitSystem?: 'imperial' | 'metric',
   ) => TemplateResult | string;
 }
 
@@ -137,13 +138,13 @@ export function getCategorySpecColumns(
           header: 'Interconnect',
           renderValue: (m, _sigs, conns) =>
             m.specs.interconnect ? formatInterconnectSummary(m.specs.interconnect, conns) : '—',
-          renderCell: (m, _sigs, conns) => {
+          renderCell: (m, _sigs, conns, unitSystem) => {
             if (!m.specs.interconnect) return '—';
-            return html`<span class="ic-cell"
-              >${renderInterconnectIconStrip(m.specs.interconnect, conns, 20)}<span
-                >${formatInterconnectSummary(m.specs.interconnect, conns)}</span
-              ></span
-            >`;
+            const diagram = renderInterconnectDiagram(m.specs.interconnect, conns, {
+              size: 20,
+              unitSystem,
+            });
+            return typeof diagram === 'symbol' ? '—' : diagram;
           },
         },
       ];

@@ -11,6 +11,7 @@ import type { ItemModel } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
+import { sbusInterconnectDiagramCss } from 'stagebus/audio-ui/connector-icons';
 import { readStorageJson, writeStorageJson } from 'stagebus/state';
 import { SortController } from '../../lib/sort-controller.js';
 import {
@@ -32,7 +33,7 @@ import '@stagemanifest/ui/define/sm-spec-filter-bar';
 
 /** Equipment Catalog (Models) view (`<sm-catalog-view>`). */
 export class SmCatalogView extends LitElement {
-  public static override styles = [baseControlStyles, catalogStyles];
+  public static override styles = [baseControlStyles, sbusInterconnectDiagramCss, catalogStyles];
 
   public static override properties = {
     store: { attribute: false },

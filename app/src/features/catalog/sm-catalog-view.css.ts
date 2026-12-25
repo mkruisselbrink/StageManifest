@@ -81,22 +81,6 @@ export const catalogStyles = css`
     gap: 0.65rem;
     min-width: 220px;
   }
-  .ic-cell {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-  }
-  .ic-cell .sbus-ic-icon-strip {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    flex-shrink: 0;
-  }
-  .ic-cell .sbus-ic-icon-sep {
-    font-size: 0.78rem;
-    color: var(--sm-text-muted);
-  }
   .card-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));

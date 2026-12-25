@@ -211,7 +211,7 @@ export function renderCatalogTable(p: {
                           <td class=${col.tabular ? 'tabular' : ''}>
                             ${
                               col.renderCell
-                                ? col.renderCell(m, p.signalTypes, p.connectorTypes)
+                                ? col.renderCell(m, p.signalTypes, p.connectorTypes, p.unitSystem)
                                 : col.renderValue(m, p.signalTypes, p.connectorTypes)
                             }
                           </td>
