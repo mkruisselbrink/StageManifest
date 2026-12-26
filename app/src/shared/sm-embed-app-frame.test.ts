@@ -12,9 +12,12 @@ import type {
   EmbeddedDocumentRecord,
   EventDemandSummary,
   EventEmbedContextResponse,
+  HostDocumentDescriptor,
 } from '@stagemanifest/core';
 import type { AppStateStore } from '@stagemanifest/state';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import 'stagebus/define/sbus-modal';
+import type { SbusModal } from 'stagebus/ui/modal';
 import './sm-embed-app-frame.js';
 import type { SmEmbedAppFrame } from './sm-embed-app-frame.js';
 
@@ -557,5 +560,149 @@ describe('<sm-embed-app-frame>', () => {
     });
     expect(uploadBlocked.ok).toBe(false);
     expect(uploadBlocked.error?.code).toBe('FORBIDDEN_ASSET_KIND');
+  });
+
+  it('forwards siblingDocuments in init, deduplicates documents-updated, emits capabilities/actions, and guards Escape when a modal is open', async () => {
+    suppressHappyDomIframeError();
+    const siblings: readonly HostDocumentDescriptor[] = [
+      { id: 'doc-1', label: 'Main Stage', revision: 1 },
+      { id: 'doc-2', label: 'B Stage', revision: 3 },
+    ];
+
+    const el = document.createElement('sm-embed-app-frame') as SmEmbedAppFrame;
+    el.store = {
+      attachmentFileUrl: (id: string) => `/api/attachments/${id}/file`,
+    } as AppStateStore;
+    el.eventId = 'ev-1';
+    el.documentRecord = makeDoc({ id: 'doc-1', label: 'Main Stage', revision: 1 });
+    el.embedContext = makeContext('https://stageplot.example.com');
+    el.siblingDocuments = siblings;
+    el.canManageDocuments = true;
+
+    const capabilities: Array<{ connected: boolean; supportsDocumentSwitching: boolean }> = [];
+    const fallbacks: boolean[] = [];
+    const docActions: unknown[] = [];
+    el.addEventListener('sm-embed-capabilities-changed', (e) =>
+      capabilities.push(
+        (e as CustomEvent<{ connected: boolean; supportsDocumentSwitching: boolean }>).detail,
+      ),
+    );
+    el.addEventListener('sm-embed-fallback-changed', (e) =>
+      fallbacks.push((e as CustomEvent<{ fallbackActive: boolean }>).detail.fallbackActive),
+    );
+    el.addEventListener('sm-embed-document-action', (e) =>
+      docActions.push((e as CustomEvent).detail),
+    );
+
+    document.body.append(el);
+    await el.updateComplete;
+
+    const iframe = el.renderRoot.querySelector('iframe')!;
+    const initMessages: Array<{ data: Record<string, unknown>; ports: Transferable[] }> = [];
+    const fakeWin = {
+      postMessage: (
+        data: Record<string, unknown>,
+        _origin: string,
+        transfer: Transferable[] = [],
+      ) => {
+        initMessages.push({ data, ports: transfer });
+      },
+    };
+    Object.defineProperty(iframe, 'contentWindow', { value: fakeWin, configurable: true });
+
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        origin: 'https://stageplot.example.com',
+        source: fakeWin as unknown as Window,
+        data: {
+          type: 'ready',
+          protocolVersion: 1,
+          supportedProtocolVersions: [1],
+          appKind: 'stageplot',
+          supportsDocumentSwitching: true,
+        },
+      }),
+    );
+
+    await vi.waitFor(() => {
+      expect(initMessages).toHaveLength(1);
+    });
+    expect(initMessages[0]!.data.siblingDocuments).toEqual(siblings);
+    expect(initMessages[0]!.data.canManageDocuments).toBe(true);
+    expect(el.guestSupportsDocumentSwitching).toBe(true);
+    expect(capabilities.at(-1)).toEqual({ connected: true, supportsDocumentSwitching: true });
+
+    const guestPort = initMessages[0]!.ports[0] as MessagePort;
+    const guestIncoming: unknown[] = [];
+    guestPort.onmessage = (ev) => guestIncoming.push(ev.data);
+    guestPort.start?.();
+
+    // Re-rendering with unchanged docs does NOT emit redundant documents-updated right after init
+    el.requestUpdate();
+    await el.updateComplete;
+    await new Promise((r) => setTimeout(r, 15));
+    expect(
+      guestIncoming.filter((m) => (m as { type?: string }).type === 'documents-updated'),
+    ).toHaveLength(0);
+
+    // Updating documentRecord revision/label sends exactly one merged documents-updated
+    el.documentRecord = makeDoc({ id: 'doc-1', label: 'Main Stage Edited', revision: 2 });
+    await el.updateComplete;
+    // Duplicate update with identical values is deduplicated
+    el.requestUpdate();
+    await el.updateComplete;
+
+    await vi.waitFor(() => {
+      expect(
+        guestIncoming.filter((m) => (m as { type?: string }).type === 'documents-updated'),
+      ).toHaveLength(1);
+    });
+    expect(
+      guestIncoming.find((m) => (m as { type?: string }).type === 'documents-updated'),
+    ).toEqual({
+      type: 'documents-updated',
+      activeDocumentId: 'doc-1',
+      canManageDocuments: true,
+      documents: [
+        { id: 'doc-1', label: 'Main Stage Edited', revision: 2 },
+        { id: 'doc-2', label: 'B Stage', revision: 3 },
+      ],
+    });
+
+    // Guest document-action messages emit sm-embed-document-action
+    guestPort.postMessage({ type: 'document-action', action: 'select', documentId: 'doc-2' });
+    guestPort.postMessage({ type: 'document-action', action: 'create' });
+    await vi.waitFor(() => {
+      expect(docActions).toEqual([{ action: 'select', documentId: 'doc-2' }, { action: 'create' }]);
+    });
+
+    // Fullscreen Escape guard when a <sbus-modal> is open
+    guestPort.postMessage({ type: 'toggle-fullscreen' });
+    await vi.waitFor(() => {
+      expect(el.renderRoot.querySelector('.embed-shell.is-fullscreen')).toBeTruthy();
+    });
+
+    const modal = document.createElement('sbus-modal') as SbusModal;
+    modal.modalTitle = 'Create Stage Plot';
+    modal.open = true;
+    document.body.append(modal);
+    await modal.updateComplete;
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    await el.updateComplete;
+    expect(el.renderRoot.querySelector('.embed-shell.is-fullscreen')).toBeTruthy();
+
+    // Closing modal allows Escape to exit fullscreen
+    modal.open = false;
+    await modal.updateComplete;
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    await el.updateComplete;
+    expect(el.renderRoot.querySelector('.embed-shell.is-fullscreen')).toBeNull();
+
+    // Iframe load error activates fallback
+    iframe.dispatchEvent(new Event('error', { cancelable: true }));
+    await el.updateComplete;
+    expect(fallbacks.at(-1)).toBe(true);
+    expect(el.renderRoot.querySelector('[data-testid="embed-offline-fallback"]')).toBeTruthy();
   });
 });

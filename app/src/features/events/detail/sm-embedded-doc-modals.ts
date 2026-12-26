@@ -10,13 +10,71 @@ import type { EmbedAppKind } from '@stagemanifest/core';
 import '@stagemanifest/ui/define/sm-confirm-dialog';
 import '@stagemanifest/ui/define/sm-modal';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { html, LitElement } from 'lit';
+import { html, LitElement, type TemplateResult } from 'lit';
 import { getEmbeddedDocCopy } from './embedded-doc-bar.js';
-import { eventEmbeddedDocHostStyles } from './sm-event-embedded-doc-host.css.js';
+import { embeddedDocModalsStyles } from './sm-event-embedded-doc-host.css.js';
+
+/** Deferred document-management action awaiting dirty-save/discard confirmation. */
+export type PendingDocAction =
+  | { readonly kind: 'select'; readonly docId: string }
+  | { readonly kind: 'create'; readonly label: string; readonly silent: boolean };
+
+/** Renders `<sm-embedded-doc-modals>` bound to `<sm-event-embedded-doc-host>` state. */
+export function renderEmbeddedDocHostModals(p: {
+  readonly appKind: EmbedAppKind;
+  readonly createOpen: boolean;
+  readonly renameOpen: boolean;
+  readonly deleteOpen: boolean;
+  readonly pendingDocAction: PendingDocAction | null;
+  readonly busy: boolean;
+  readonly initialCreateLabel: string;
+  readonly initialRenameLabel: string;
+  readonly deleteTargetLabel: string;
+  readonly onCreateClose: () => void;
+  readonly onCreateSubmit: (label: string) => void;
+  readonly onRenameClose: () => void;
+  readonly onRenameSubmit: (label: string) => void;
+  readonly onDeleteCancel: () => void;
+  readonly onDeleteConfirm: () => void;
+  readonly onDiscardCancel: () => void;
+  readonly onDiscardConfirm: (pending: PendingDocAction | null) => void;
+}): TemplateResult {
+  const copy = getEmbeddedDocCopy(p.appKind);
+  const isPendingCreate = p.pendingDocAction?.kind === 'create';
+  const discardMessage = isPendingCreate
+    ? `You have unsaved edits on this ${copy.docNounLower}. Discard them and create "${p.pendingDocAction.label}"?`
+    : `You have unsaved edits on this ${copy.docNounLower}. Discard them and switch ${copy.itemNounLower}?`;
+
+  return html`
+    <sm-embedded-doc-modals
+      .appKind=${p.appKind}
+      ?createOpen=${p.createOpen}
+      ?renameOpen=${p.renameOpen}
+      ?deleteOpen=${p.deleteOpen}
+      ?discardOpen=${p.pendingDocAction !== null}
+      ?busy=${p.busy}
+      initialCreateLabel=${p.initialCreateLabel}
+      initialRenameLabel=${p.initialRenameLabel}
+      deleteTargetLabel=${p.deleteTargetLabel}
+      discardMessage=${discardMessage}
+      discardConfirmLabel=${isPendingCreate ? 'Discard & Create' : 'Discard & Switch'}
+      @sm-doc-create-close=${p.onCreateClose}
+      @sm-doc-create-submit=${(e: CustomEvent<{ label: string }>) =>
+        p.onCreateSubmit(e.detail.label)}
+      @sm-doc-rename-close=${p.onRenameClose}
+      @sm-doc-rename-submit=${(e: CustomEvent<{ label: string }>) =>
+        p.onRenameSubmit(e.detail.label)}
+      @sm-doc-delete-cancel=${p.onDeleteCancel}
+      @sm-doc-delete-confirm=${p.onDeleteConfirm}
+      @sm-doc-discard-cancel=${p.onDiscardCancel}
+      @sm-doc-discard-confirm=${() => p.onDiscardConfirm(p.pendingDocAction)}
+    ></sm-embedded-doc-modals>
+  `;
+}
 
 /** Modal & confirm dialogs for embedded document management (`<sm-embedded-doc-modals>`). */
 export class SmEmbeddedDocModals extends LitElement {
-  public static override styles = [baseControlStyles, eventEmbeddedDocHostStyles];
+  public static override styles = [baseControlStyles, embeddedDocModalsStyles];
 
   public static override properties = {
     appKind: { type: String },
@@ -28,6 +86,8 @@ export class SmEmbeddedDocModals extends LitElement {
     initialCreateLabel: { type: String },
     initialRenameLabel: { type: String },
     deleteTargetLabel: { type: String },
+    discardMessage: { type: String },
+    discardConfirmLabel: { type: String },
     createValue: { state: true },
     renameValue: { state: true },
   };
@@ -41,6 +101,8 @@ export class SmEmbeddedDocModals extends LitElement {
   public initialCreateLabel = '';
   public initialRenameLabel = '';
   public deleteTargetLabel = '';
+  public discardMessage = '';
+  public discardConfirmLabel = '';
 
   private createValue = '';
   private renameValue = '';
@@ -172,8 +234,11 @@ export class SmEmbeddedDocModals extends LitElement {
 
       <sm-confirm-dialog
         heading=${`Discard Unsaved ${copy.singularTitle} Changes?`}
-        message=${`You have unsaved edits on this ${copy.docNounLower}. Discard them and switch ${copy.itemNounLower}?`}
-        confirm-label="Discard & Switch"
+        message=${
+          this.discardMessage ||
+          `You have unsaved edits on this ${copy.docNounLower}. Discard them and switch ${copy.itemNounLower}?`
+        }
+        confirm-label=${this.discardConfirmLabel || 'Discard & Switch'}
         danger
         ?open=${this.discardOpen}
         @sm-cancel=${() => this.emit('sm-doc-discard-cancel')}

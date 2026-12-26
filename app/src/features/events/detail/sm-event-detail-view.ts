@@ -143,6 +143,15 @@ export class SmEventDetailView extends LitElement {
     this.mediaQueryList?.removeEventListener('change', this.handleMediaChange);
   }
 
+  private syncEmbeddedFillAttr(): void {
+    const embeddedFill =
+      !this.isCompactMobile &&
+      (this.tab === 'stage-plot' || this.tab === 'speakersim') &&
+      Boolean(this.data.detail) &&
+      !this.data.loadError;
+    this.toggleAttribute('data-embedded-fill', embeddedFill);
+  }
+
   protected override willUpdate(changed: Map<string, unknown>): void {
     if (changed.has('eventId')) {
       this.stagePlotMounted = this.initialTab === 'stage-plot';
@@ -153,6 +162,7 @@ export class SmEventDetailView extends LitElement {
     } else if (this.tab === 'speakersim') {
       this.speakersimMounted = true;
     }
+    this.syncEmbeddedFillAttr();
   }
 
   protected override updated(changed: Map<string, unknown>): void {
@@ -161,6 +171,7 @@ export class SmEventDetailView extends LitElement {
     this.wasOffline = nowOffline;
     if (changed.has('eventId') && this.eventId) {
       this.data.reset();
+      this.syncEmbeddedFillAttr();
       this.selectedAdvActId = '';
       this.showEditEvent = false;
       this.confirmRemoveItemId = null;

@@ -229,6 +229,50 @@ test('two-origin live WebStagePlot integration, Event Gear placement, model link
     { timeout: 15_000 },
   );
   await expect(frame.locator('wsp-start-picker')).toHaveCount(0);
+  // Live capable guest hides outer fallback doc bar and renders in-embed switcher
+  await expect(page.locator('.ed-doc-bar')).toHaveCount(0);
+  await expect(frame.locator('[data-testid="wsp-embed-doc-switcher"]')).toContainText('Main Stage');
+
+  // Programmatic layout & chrome budget assertions on desktop (1440x900 and 1280x800)
+  for (const vp of [
+    { width: 1440, height: 900 },
+    { width: 1280, height: 800 },
+  ]) {
+    await page.setViewportSize(vp);
+    await page.evaluate(
+      () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+    );
+    await expect
+      .poll(async () => {
+        const box = await iframeEl.boundingBox();
+        return box ? { y: box.y, height: box.height } : null;
+      })
+      .toBeTruthy();
+    const iframeBox = (await iframeEl.boundingBox())!;
+    expect(iframeBox.y, `${vp.width}x${vp.height} top chrome <= 195px`).toBeLessThanOrEqual(195);
+    if (vp.width === 1440) {
+      await expect
+        .poll(async () => (await iframeEl.boundingBox())?.height ?? 0)
+        .toBeGreaterThan(680);
+    }
+    const scrollMetrics = await page.evaluate(() => {
+      const app = document.querySelector('sm-app');
+      const shell = app?.shadowRoot?.querySelector<HTMLElement>('.shell');
+      const main = app?.shadowRoot?.querySelector<HTMLElement>('main');
+      return {
+        docScrollH: document.documentElement.scrollHeight,
+        innerH: window.innerHeight,
+        docOverflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        shellOverflowY: shell ? shell.scrollHeight - shell.clientHeight : 0,
+        mainOverflowY: main ? main.scrollHeight - main.clientHeight : 0,
+      };
+    });
+    expect(scrollMetrics.docScrollH).toBeLessThanOrEqual(scrollMetrics.innerH);
+    expect(scrollMetrics.docOverflowX).toBeLessThanOrEqual(0);
+    expect(scrollMetrics.shellOverflowY).toBeLessThanOrEqual(1);
+    expect(scrollMetrics.mainOverflowY).toBeLessThanOrEqual(1);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
 
   // Track iframe navigations after initial load to prove catalog-updated does NOT reload the iframe
   let wspNavigationsAfterBoot = 0;
@@ -334,4 +378,103 @@ test('two-origin live WebStagePlot integration, Event Gear placement, model link
   await expect(shareSvgImg).toHaveAttribute('src', /^blob:/);
   await expect(sharePage.getByRole('button', { name: 'Export SVG' })).toBeVisible();
   await sharePage.close();
+  await page.locator('sm-share-link-modal').getByRole('button', { name: 'Done' }).click();
+
+  // 6. In-embed document switcher: create, select, rename, Fullscreen + Escape modal guard, delete
+  await frame.locator('[data-testid="wsp-embed-doc-add"]').click();
+  await expect(page.getByRole('heading', { name: 'Add Stage Plot' })).toBeVisible();
+  await page.locator('#ed-new-label').fill('B Stage Plot');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await expect(frame.locator('[data-testid="wsp-embed-doc-switcher"]')).toContainText(
+    'B Stage Plot',
+    { timeout: 15_000 },
+  );
+  await expect(page.locator('.ed-doc-bar')).toHaveCount(0);
+
+  await frame.locator('[data-testid="wsp-embed-doc-switcher"]').click();
+  await expect(frame.locator('[data-testid^="wsp-embed-doc-option-"]')).toHaveCount(2);
+  await frame.locator('[data-testid^="wsp-embed-doc-option-"]', { hasText: 'Main Stage' }).click();
+  await expect(frame.locator('[data-testid="wsp-embed-doc-switcher"]')).toContainText(
+    'Main Stage',
+    {
+      timeout: 15_000,
+    },
+  );
+
+  await frame.locator('[data-testid="wsp-embed-doc-more"]').click();
+  await frame.locator('[data-testid="wsp-embed-doc-rename"]').click();
+  await expect(page.getByRole('heading', { name: 'Rename Stage Plot' })).toBeVisible();
+  await page.locator('#ed-rename-label').fill('Main Stage Renamed');
+  await page.getByRole('button', { name: 'Save Name' }).click();
+  await expect(frame.locator('[data-testid="wsp-embed-doc-switcher"]')).toContainText(
+    'Main Stage Renamed',
+  );
+
+  // Fullscreen overlay switching & Escape closes host modal without exiting Fullscreen
+  await frame.locator('[data-testid="wsp-embed-fullscreen-btn"]').click();
+  await expect(page.locator('sm-embed-app-frame .embed-shell.is-fullscreen')).toBeVisible();
+  await frame.locator('[data-testid="wsp-embed-doc-add"]').click();
+  await expect(page.getByRole('heading', { name: 'Add Stage Plot' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: 'Add Stage Plot' })).toBeHidden();
+  await expect(page.locator('sm-embed-app-frame .embed-shell.is-fullscreen')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('sm-embed-app-frame .embed-shell.is-fullscreen')).toBeHidden();
+
+  // Delete B Stage Plot
+  await frame.locator('[data-testid="wsp-embed-doc-switcher"]').click();
+  await frame
+    .locator('[data-testid^="wsp-embed-doc-option-"]', { hasText: 'B Stage Plot' })
+    .click();
+  await expect(frame.locator('[data-testid="wsp-embed-doc-switcher"]')).toContainText(
+    'B Stage Plot',
+    { timeout: 15_000 },
+  );
+  await frame.locator('[data-testid="wsp-embed-doc-more"]').click();
+  await frame.locator('[data-testid="wsp-embed-doc-delete"]').click();
+  await expect(page.getByRole('heading', { name: 'Delete Stage Plot?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(frame.locator('[data-testid="wsp-embed-doc-switcher"]')).toContainText(
+    'Main Stage Renamed',
+    { timeout: 15_000 },
+  );
+
+  // 7. Verify Plan & Readiness + Pack & Return remain normal scrollable views (no data-embedded-fill)
+  await page.getByRole('tab', { name: 'Plan & Readiness' }).click();
+  await expect(page.locator('sm-event-overview-card')).toBeVisible();
+  await expect(page.locator('sm-event-detail-view[data-embedded-fill]')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Pack & Return' }).click();
+  await expect(page.locator('sm-event-detail-view[data-embedded-fill]')).toHaveCount(0);
+
+  // 8. Responsive & Light/Dark verification across desktop, narrow desktop, and mobile
+  await page.getByRole('tab', { name: 'Stage Plot & Patch' }).click();
+  const responsiveCases = [
+    { width: 1440, height: 900, theme: 'light' as const },
+    { width: 1280, height: 800, theme: 'dark' as const },
+    { width: 1024, height: 768, theme: 'light' as const },
+    { width: 390, height: 844, theme: 'dark' as const },
+  ];
+  for (const rc of responsiveCases) {
+    await page.setViewportSize({ width: rc.width, height: rc.height });
+    await page.evaluate((theme) => {
+      localStorage.setItem('sm-theme', JSON.stringify(theme));
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.style.colorScheme = theme;
+    }, rc.theme);
+    const overflowX = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflowX, `${rc.width}x${rc.height} (${rc.theme}) overflowX`).toBeLessThanOrEqual(0);
+    const box = await iframeEl.boundingBox();
+    expect(box).not.toBeNull();
+    if (rc.width <= 640) {
+      expect(box!.height).toBeLessThanOrEqual(680);
+      await expect(page.locator('sm-event-detail-header .header-share-btn')).toBeHidden();
+      await page.getByRole('button', { name: 'More event actions' }).click();
+      await expect(page.locator('#ev-more-popover')).toContainText('Share Link');
+      await page.keyboard.press('Escape');
+    } else {
+      await expect(page.locator('sm-event-detail-header .header-share-btn')).toBeVisible();
+    }
+  }
 });

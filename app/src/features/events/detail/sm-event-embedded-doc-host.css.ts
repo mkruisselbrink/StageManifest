@@ -21,25 +21,19 @@ export const eventEmbeddedDocHostStyles = css`
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.65rem;
+    gap: 0.5rem;
     flex-wrap: wrap;
-    padding: 0.4rem 0.65rem;
+    flex-shrink: 0;
+    padding: 0.35rem 0.6rem;
   }
 
-  .ed-desktop-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.65rem;
-    flex-wrap: wrap;
-    width: 100%;
-  }
-
-  .ed-doc-tabs-row {
+  .ed-desktop-tabs {
     display: flex;
     align-items: center;
     gap: 0.45rem;
     flex-wrap: wrap;
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   .ed-doc-tabs {
@@ -60,14 +54,15 @@ export const eventEmbeddedDocHostStyles = css`
     display: flex;
     align-items: center;
     gap: 0.4rem;
-    flex-wrap: wrap;
+    flex-shrink: 0;
   }
 
-  .ed-mobile-bar {
+  .ed-mobile-select-row {
     display: none;
     align-items: center;
     gap: 0.4rem;
-    width: 100%;
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   .ed-mobile-select {
@@ -78,38 +73,70 @@ export const eventEmbeddedDocHostStyles = css`
     font-size: 0.88rem;
   }
 
-  .ed-more {
+  .btn-quiet {
+    background: var(--sm-surface-subtle, color-mix(in srgb, var(--sm-text) 5%, transparent));
+    border-color: var(--sm-border-strong, var(--sm-border));
+    color: var(--sm-text);
+  }
+
+  .btn-quiet:hover:not(:disabled) {
+    background: var(--sm-surface-hover);
+    border-color: var(--sm-control-border);
+    color: var(--sm-text);
+  }
+
+  .ed-more-anchor {
+    display: inline-flex;
+    align-items: center;
     position: relative;
   }
 
-  .ed-more summary {
-    list-style: none;
-    cursor: pointer;
+  .sbus-popover[data-open] {
+    display: block;
   }
 
-  .ed-more summary::-webkit-details-marker {
-    display: none;
-  }
-
-  .ed-more-menu {
-    position: absolute;
-    right: 0;
-    top: calc(100% + 0.3rem);
-    z-index: 30;
-    min-width: 9.5rem;
+  .ed-more-popover {
     background: var(--sm-surface);
-    border: 1px solid var(--sm-border);
-    border-radius: 8px;
-    padding: 0.35rem;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+    border-color: var(--sm-border-strong);
+    color: var(--sm-text);
+    box-shadow: light-dark(0 10px 26px rgba(15, 23, 42, 0.14), 0 16px 38px rgba(0, 0, 0, 0.68));
+  }
+
+  .ed-more-list {
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
   }
 
-  .ed-more-menu .btn {
+  .ed-more-list .btn {
     width: 100%;
     justify-content: flex-start;
+    text-align: left;
+  }
+
+  @media (min-width: 680px) {
+    .ed-more-popover {
+      min-inline-size: 185px;
+      max-inline-size: min(260px, 94vw);
+    }
+
+    @supports (position-area: block-end) {
+      .ed-more-popover {
+        position-area: block-end span-inline-start;
+      }
+    }
+  }
+
+  @media (min-width: 641px) {
+    :host,
+    .ed-host-stack,
+    #ed-doc-tabpanel,
+    sm-embed-app-frame {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
   }
 
   @media (max-width: 640px) {
@@ -121,12 +148,16 @@ export const eventEmbeddedDocHostStyles = css`
       padding: 0.4rem 0.55rem;
     }
 
-    .ed-desktop-bar {
+    .ed-desktop-tabs {
       display: none;
     }
 
-    .ed-mobile-bar {
+    .ed-mobile-select-row {
       display: flex;
+    }
+
+    .ed-more-btn {
+      min-width: 44px;
     }
   }
 
@@ -136,6 +167,13 @@ export const eventEmbeddedDocHostStyles = css`
     align-items: flex-start;
     gap: 0.75rem;
     padding: 1.25rem;
+  }
+`;
+
+/** Stylesheet for `<sm-embedded-doc-modals>` (zero layout box inside host flex stack). */
+export const embeddedDocModalsStyles = css`
+  :host {
+    display: contents;
   }
 
   .ed-modal-form {

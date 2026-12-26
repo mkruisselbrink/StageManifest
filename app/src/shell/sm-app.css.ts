@@ -183,6 +183,31 @@ export const appShellStyles = css`
       padding: 0.85rem 0.75rem;
     }
   }
+  @media screen and (min-width: 641px) {
+    .shell:has(main sm-event-detail-view[data-embedded-fill]) {
+      height: 100dvh;
+      min-height: 100dvh;
+      grid-template-rows: minmax(0, 1fr);
+      overflow: hidden;
+    }
+    .shell:has(main sm-event-detail-view[data-embedded-fill]) .content-col {
+      height: 100%;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .shell:has(main sm-event-detail-view[data-embedded-fill]) main {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding: 0.6rem 1.25rem 0.75rem;
+    }
+    .shell:has(main sm-event-detail-view[data-embedded-fill]) main > sm-event-detail-view {
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+  }
   @media print {
     sm-app-nav,
     .topbar {

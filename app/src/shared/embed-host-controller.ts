@@ -10,10 +10,13 @@
 
 import type {
   EmbedAppKind,
+  EmbedDocumentActionMessage,
+  EmbedDocumentsUpdatedMessage,
   EmbeddedDocumentRecord,
   EventEmbedContextResponse,
   HostAssetDescriptor,
   HostCatalogContext,
+  HostDocumentDescriptor,
 } from '@stagemanifest/core';
 import { ApiError, type AppStateStore } from '@stagemanifest/state';
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
@@ -21,10 +24,13 @@ import {
   EmbedHost,
   EmbedRpcError,
   type EmbedMode,
+  type EmbedReadyMessage,
   type EmbedSaveResult,
   type EmbedTheme,
   type EmbedUpdateSummaryResult,
 } from 'stagebus/embed';
+import { isOpenModalDialogTarget } from 'stagebus/ui/keyboard';
+import { getTopOpenModal } from 'stagebus/ui/modal';
 
 /** Normalizes a StageManifest theme preference (`'light' | 'dark' | 'system'`) to `EmbedTheme`. */
 export function resolveEmbedTheme(rawTheme: string | undefined): EmbedTheme {
@@ -79,6 +85,8 @@ export interface EmbedHostControllerCallbacks {
     readonly embedContext: EventEmbedContextResponse | null;
     readonly mode: EmbedMode;
     readonly theme: EmbedTheme;
+    readonly siblingDocuments?: readonly HostDocumentDescriptor[];
+    readonly canManageDocuments?: boolean;
   };
   readonly onDocumentSaved: (
     doc: EmbeddedDocumentRecord,
@@ -90,6 +98,9 @@ export interface EmbedHostControllerCallbacks {
   ) => void;
   readonly onAssetUploaded: (asset: HostAssetDescriptor) => void;
   readonly onDirtyChanged: (dirty: boolean) => void;
+  readonly onDocumentAction?: (action: EmbedDocumentActionMessage) => void;
+  readonly onConnected?: (ready: EmbedReadyMessage) => void;
+  readonly onProtocolMismatch?: () => void;
   readonly onToggleFullscreen: () => void;
   readonly onEscapeFullscreen: () => void;
   readonly onError: (message: string) => void;
@@ -101,6 +112,7 @@ export class EmbedHostController implements ReactiveController {
   public connected = false;
   public protocolMismatch = false;
   public saving = false;
+  public guestSupportsDocumentSwitching = false;
 
   private readonly host: ReactiveControllerHost;
   private readonly cb: EmbedHostControllerCallbacks;
@@ -116,6 +128,9 @@ export class EmbedHostController implements ReactiveController {
   };
 
   private readonly handleKeyDown = (e: KeyboardEvent): void => {
+    if (e.defaultPrevented || isOpenModalDialogTarget(e) || getTopOpenModal() !== null) {
+      return;
+    }
     const { mode } = this.cb.getInputs();
     if (e.key === 'Escape') {
       this.cb.onEscapeFullscreen();
@@ -162,6 +177,7 @@ export class EmbedHostController implements ReactiveController {
       this.embedHost = null;
     }
     this.connected = false;
+    this.guestSupportsDocumentSwitching = false;
     this.lastPushedCatalogContext = null;
   }
 
@@ -171,20 +187,25 @@ export class EmbedHostController implements ReactiveController {
     this.dirty = false;
     this.connected = false;
     this.protocolMismatch = false;
+    this.guestSupportsDocumentSwitching = false;
     if (!expectedOrigin) return;
 
     this.embedHost = new EmbedHost({
       expectedOrigin,
       iframe: () => this.cb.getIframe(),
       getInitPayload: () => this.buildInitPayload(),
-      onConnected: () => {
+      onConnected: (ready) => {
         this.connected = true;
         this.protocolMismatch = false;
+        this.guestSupportsDocumentSwitching = Boolean(ready.supportsDocumentSwitching);
+        this.cb.onConnected?.(ready);
         this.host.requestUpdate();
       },
       onProtocolMismatch: () => {
         this.protocolMismatch = true;
         this.connected = false;
+        this.guestSupportsDocumentSwitching = false;
+        this.cb.onProtocolMismatch?.();
         this.host.requestUpdate();
       },
       onDirtyChanged: (dirty) => {
@@ -193,6 +214,7 @@ export class EmbedHostController implements ReactiveController {
         this.host.requestUpdate();
       },
       onToggleFullscreen: () => this.cb.onToggleFullscreen(),
+      onDocumentAction: (msg) => this.cb.onDocumentAction?.(msg),
       onRequestAsset: ({ assetId }) => this.handleRequestAsset(assetId),
       onUploadAsset: (params) => this.handleUploadAsset(params),
       onSave: (params) => this.handleSave(params),
@@ -216,6 +238,11 @@ export class EmbedHostController implements ReactiveController {
 
   public sendImportDocument(filename: string, text: string): boolean {
     return this.embedHost?.sendImportDocument(filename, text) ?? false;
+  }
+
+  /** Pushes updated sibling documents, active selection, and management permission to the live guest. */
+  public sendDocumentsUpdated(payload: Omit<EmbedDocumentsUpdatedMessage, 'type'>): boolean {
+    return this.embedHost?.sendDocumentsUpdated(payload) ?? false;
   }
 
   public requestSave(): void {
@@ -247,7 +274,14 @@ export class EmbedHostController implements ReactiveController {
   }
 
   private buildInitPayload() {
-    const { documentRecord: doc, embedContext: ctx, mode, theme } = this.cb.getInputs();
+    const {
+      documentRecord: doc,
+      embedContext: ctx,
+      mode,
+      theme,
+      siblingDocuments,
+      canManageDocuments,
+    } = this.cb.getInputs();
     if (!doc || !ctx) {
       throw new EmbedRpcError('NOT_READY', 'Document or embed context unavailable.');
     }
@@ -267,6 +301,8 @@ export class EmbedHostController implements ReactiveController {
       catalogContext: ctx.catalogContext,
       eventAssets: ctx.eventAssets,
       companionDocuments: ctx.companionDocuments,
+      ...(siblingDocuments !== undefined ? { siblingDocuments } : {}),
+      ...(canManageDocuments !== undefined ? { canManageDocuments } : {}),
     };
   }
 

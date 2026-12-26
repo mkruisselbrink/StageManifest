@@ -9,9 +9,11 @@
  */
 
 import type {
+  EmbedDocumentsUpdatedMessage,
   EmbeddedDocumentRecord,
   EventEmbedContextResponse,
   HostCatalogContext,
+  HostDocumentDescriptor,
 } from '@stagemanifest/core';
 import type { AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
@@ -37,6 +39,9 @@ import { SvgBlobUrlCache } from './svg-blob-url.js';
  * @fires sm-embed-summary-updated
  * @fires sm-embed-dirty-changed
  * @fires sm-embed-asset-uploaded
+ * @fires sm-embed-capabilities-changed
+ * @fires sm-embed-fallback-changed
+ * @fires sm-embed-document-action
  */
 export class SmEmbedAppFrame extends LitElement {
   public static override styles = [baseControlStyles, embedAppFrameStyles];
@@ -46,6 +51,8 @@ export class SmEmbedAppFrame extends LitElement {
     eventId: { type: String },
     documentRecord: { attribute: false },
     embedContext: { attribute: false },
+    siblingDocuments: { attribute: false },
+    canManageDocuments: { type: Boolean },
     mode: { type: String },
     theme: { type: String },
     offlineMode: { type: Boolean },
@@ -61,6 +68,8 @@ export class SmEmbedAppFrame extends LitElement {
   public eventId = '';
   public documentRecord: EmbeddedDocumentRecord | null = null;
   public embedContext: EventEmbedContextResponse | null = null;
+  public siblingDocuments: readonly HostDocumentDescriptor[] | undefined = undefined;
+  public canManageDocuments = false;
   public mode: EmbedMode = 'edit';
   public theme: EmbedTheme = 'light';
   public offlineMode = false;
@@ -74,6 +83,9 @@ export class SmEmbedAppFrame extends LitElement {
   private activeHostKey = '';
   private pendingMountOrigin = '';
   private activeIframeSrc = '';
+  private lastSentDocsKey = '';
+  private lastEmittedCapabilitiesKey = 'false|false';
+  private lastEmittedFallback = false;
   private readonly svgCache = new SvgBlobUrlCache(this);
 
   private readonly embedCtrl = new EmbedHostController(this, {
@@ -85,6 +97,8 @@ export class SmEmbedAppFrame extends LitElement {
       embedContext: this.embedContext,
       mode: this.mode,
       theme: resolveEmbedTheme(this.theme),
+      siblingDocuments: this.siblingDocuments,
+      canManageDocuments: this.canManageDocuments,
     }),
     onDocumentSaved: (doc, readiness) => {
       this.documentRecord = doc;
@@ -116,12 +130,29 @@ export class SmEmbedAppFrame extends LitElement {
     onDirtyChanged: (dirty) => {
       emitSmEvent(this, 'sm-embed-dirty-changed', { dirty });
     },
+    onDocumentAction: (msg) => {
+      this.emitFrameEvent('sm-embed-document-action', {
+        action: msg.action,
+        ...(msg.documentId ? { documentId: msg.documentId } : {}),
+      });
+    },
+    onConnected: () => {
+      const synced = this.buildSyncedDocsState();
+      if (synced) {
+        this.lastSentDocsKey = synced.key;
+      }
+    },
     onToggleFullscreen: () => this.toggleFullscreen(),
     onEscapeFullscreen: () => {
       if (this.fullscreen) this.fullscreen = false;
     },
     onError: (msg) => emitToast(this, msg, 'error'),
   });
+
+  /** Returns `true` when the connected guest supports the in-embed document switcher. */
+  public get guestSupportsDocumentSwitching(): boolean {
+    return this.embedCtrl.guestSupportsDocumentSwitching;
+  }
 
   /** Returns `true` when the embedded guest has reported unsaved edits. */
   public hasUnsavedChanges(): boolean {
@@ -133,6 +164,11 @@ export class SmEmbedAppFrame extends LitElement {
     return this.embedCtrl.sendCatalogUpdated(catalogContext);
   }
 
+  /** Pushes an updated sibling document list, active ID, and management permission to the live guest. */
+  public sendDocumentsUpdated(payload: Omit<EmbedDocumentsUpdatedMessage, 'type'>): boolean {
+    return this.embedCtrl.sendDocumentsUpdated(payload);
+  }
+
   /** Requests the guest to save and resolves `true` when persistence completes (or already clean). */
   public saveNow(timeoutMs = 5000): Promise<boolean> {
     return this.embedCtrl.saveNow(timeoutMs);
@@ -141,6 +177,38 @@ export class SmEmbedAppFrame extends LitElement {
   /** Toggles fullscreen overlay mode for the embedded editor container. */
   public toggleFullscreen(): void {
     this.fullscreen = !this.fullscreen;
+  }
+
+  private emitFrameEvent(name: string, detail: unknown): void {
+    this.dispatchEvent(
+      new CustomEvent(name, {
+        detail,
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  private buildSyncedDocsState(): {
+    readonly activeDocumentId: string;
+    readonly canManageDocuments: boolean;
+    readonly documents: readonly HostDocumentDescriptor[];
+    readonly key: string;
+  } | null {
+    const doc = this.documentRecord;
+    if (!doc || this.siblingDocuments === undefined) return null;
+    const documents = this.siblingDocuments.map((d) =>
+      d.id === doc.id ? { id: d.id, label: doc.label, revision: doc.revision } : d,
+    );
+    const payload = {
+      activeDocumentId: doc.id,
+      canManageDocuments: this.canManageDocuments,
+      documents,
+    };
+    return {
+      ...payload,
+      key: JSON.stringify(payload),
+    };
   }
 
   protected override willUpdate(changed: Map<string, unknown>): void {
@@ -162,6 +230,7 @@ export class SmEmbedAppFrame extends LitElement {
       this.activeHostKey = nextKey;
       this.activeIframeSrc = target?.src ?? '';
       this.pendingMountOrigin = target && doc ? target.origin : '';
+      this.lastSentDocsKey = '';
     }
   }
 
@@ -181,6 +250,33 @@ export class SmEmbedAppFrame extends LitElement {
       !changed.has('documentRecord')
     ) {
       this.embedCtrl.sendCatalogUpdated(this.embedContext.catalogContext);
+    }
+
+    const capConnected = this.embedCtrl.connected;
+    const capSwitching = this.embedCtrl.guestSupportsDocumentSwitching;
+    const capKey = `${capConnected}|${capSwitching}`;
+    if (capKey !== this.lastEmittedCapabilitiesKey) {
+      this.lastEmittedCapabilitiesKey = capKey;
+      this.emitFrameEvent('sm-embed-capabilities-changed', {
+        connected: capConnected,
+        supportsDocumentSwitching: capSwitching,
+      });
+    }
+
+    const fallbackActive = this.iframeFailed || this.embedCtrl.protocolMismatch;
+    if (fallbackActive !== this.lastEmittedFallback) {
+      this.lastEmittedFallback = fallbackActive;
+      this.emitFrameEvent('sm-embed-fallback-changed', { fallbackActive });
+    }
+
+    const synced = this.buildSyncedDocsState();
+    if (this.embedCtrl.connected && synced && synced.key !== this.lastSentDocsKey) {
+      this.lastSentDocsKey = synced.key;
+      this.sendDocumentsUpdated({
+        activeDocumentId: synced.activeDocumentId,
+        documents: synced.documents,
+        canManageDocuments: synced.canManageDocuments,
+      });
     }
   }
 

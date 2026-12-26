@@ -49,16 +49,40 @@ export const embedAppFrameStyles = css`
 
   .embed-iframe {
     width: 100%;
-    height: clamp(420px, calc(100vh - 365px), 680px);
-    min-height: 420px;
     border: none;
     display: block;
     background: var(--sm-bg, #ffffff);
   }
 
+  @media (min-width: 641px) {
+    :host {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+
+    .embed-shell {
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+
+    .embed-iframe {
+      flex: 1 1 auto;
+      height: 100%;
+      min-height: 460px;
+    }
+
+    .embed-fallback {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+    }
+  }
+
   @media (max-width: 640px) {
     .embed-iframe {
-      height: min(68dvh, 620px);
+      height: min(72dvh, 680px);
       min-height: 400px;
     }
   }
@@ -67,6 +91,12 @@ export const embedAppFrameStyles = css`
     flex: 1 1 auto;
     height: 100%;
     min-height: 0;
+  }
+
+  .embed-shell.is-fullscreen .embed-fallback {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
   }
 
   .embed-fallback {

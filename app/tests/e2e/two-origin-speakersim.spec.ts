@@ -518,6 +518,29 @@ test('two-origin live WebSpeakerSim integration, .gll streaming, max() PA/sub re
     { timeout: 15_000 },
   );
   await expect(frame.locator('wss-start-picker')).toHaveCount(0);
+  // Live capable guest hides outer fallback doc bar and renders in-embed switcher
+  await expect(page.locator('.ed-doc-bar')).toHaveCount(0);
+  await expect(frame.locator('[data-testid="wss-embed-doc-switcher"]')).toContainText(
+    'PA Acoustic Sim',
+  );
+
+  // Desktop 1440x900 flex-fill & chrome budget check on Acoustic Sim tab
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.evaluate(
+    () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+  );
+  await expect.poll(async () => (await iframeEl.boundingBox())?.height ?? 0).toBeGreaterThan(680);
+  const simIframeBox = await iframeEl.boundingBox();
+  expect(simIframeBox).not.toBeNull();
+  expect(simIframeBox!.y).toBeLessThanOrEqual(195);
+  const simScroll = await page.evaluate(() => ({
+    docScrollH: document.documentElement.scrollHeight,
+    innerH: window.innerHeight,
+    docOverflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  }));
+  expect(simScroll.docScrollH).toBeLessThanOrEqual(simScroll.innerH);
+  expect(simScroll.docOverflowX).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 1280, height: 800 });
 
   // 2. Open Event Speakers tab -> stream .gll via request-asset -> pick BoxType modal -> place 2x m-la & 1x m-sub
   await frame.locator('[data-testid="tab-event-speakers"]').click();
@@ -603,6 +626,56 @@ test('two-origin live WebSpeakerSim integration, .gll streaming, max() PA/sub re
   await expect(shareSvgImg).toHaveAttribute('src', /^blob:/);
   await sharePage.close();
 
+  // 5b. In-embed WebSpeakerSim document switching: create, select, rename, Fullscreen, delete
+  await frame.locator('[data-testid="wss-embed-doc-add"]').click();
+  await expect(page.getByRole('heading', { name: 'Add Acoustic Sim' })).toBeVisible();
+  await page.locator('#ed-new-label').fill('Balcony Delay Sim');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await expect(frame.locator('[data-testid="wss-embed-doc-switcher"]')).toContainText(
+    'Balcony Delay Sim',
+    { timeout: 15_000 },
+  );
+  await expect(page.locator('.ed-doc-bar')).toHaveCount(0);
+
+  await frame.locator('[data-testid="wss-embed-doc-more"]').click();
+  await frame.locator('[data-testid="wss-embed-doc-rename"]').click();
+  await expect(page.getByRole('heading', { name: 'Rename Acoustic Sim' })).toBeVisible();
+  await page.locator('#ed-rename-label').fill('Balcony Fill Sim');
+  await page.getByRole('button', { name: 'Save Name' }).click();
+  await expect(frame.locator('[data-testid="wss-embed-doc-switcher"]')).toContainText(
+    'Balcony Fill Sim',
+  );
+
+  await frame.locator('[data-testid="wss-embed-fullscreen-btn"]').click();
+  await expect(page.locator('sm-embed-app-frame .embed-shell.is-fullscreen')).toBeVisible();
+  await frame.locator('[data-testid="wss-embed-doc-switcher"]').click();
+  await frame
+    .locator('[data-testid^="wss-embed-doc-option-"]', { hasText: 'PA Acoustic Sim' })
+    .click();
+  await expect(frame.locator('[data-testid="wss-embed-doc-switcher"]')).toContainText(
+    'PA Acoustic Sim',
+    { timeout: 15_000 },
+  );
+  await page.keyboard.press('Escape');
+  await expect(page.locator('sm-embed-app-frame .embed-shell.is-fullscreen')).toBeHidden();
+
+  await frame.locator('[data-testid="wss-embed-doc-switcher"]').click();
+  await frame
+    .locator('[data-testid^="wss-embed-doc-option-"]', { hasText: 'Balcony Fill Sim' })
+    .click();
+  await expect(frame.locator('[data-testid="wss-embed-doc-switcher"]')).toContainText(
+    'Balcony Fill Sim',
+    { timeout: 15_000 },
+  );
+  await frame.locator('[data-testid="wss-embed-doc-more"]').click();
+  await frame.locator('[data-testid="wss-embed-doc-delete"]').click();
+  await expect(page.getByRole('heading', { name: 'Delete Acoustic Sim?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(frame.locator('[data-testid="wss-embed-doc-switcher"]')).toContainText(
+    'PA Acoustic Sim',
+    { timeout: 15_000 },
+  );
+
   // 6. Model Detail .gll ?view=speaker-card + admin Apply Specs to Model -> caches metadata.acousticSummary
   await page.getByRole('button', { name: /Catalog \(Models\)/ }).click();
   await page.getByText('SoundTools LineArray', { exact: true }).click();
@@ -654,7 +727,9 @@ test('two-origin live WebSpeakerSim integration, .gll streaming, max() PA/sub re
   // 7. Pin event offline after caching acousticSummary -> go offline -> verify Model Detail offline card
   await page.getByRole('button', { name: /^Events/ }).click();
   await page.getByText('Cross-Origin Acoustic Fest', { exact: true }).click();
+  await page.getByRole('button', { name: 'More event actions' }).click();
   await page.getByRole('button', { name: 'Pin Offline' }).click();
+  await page.getByRole('button', { name: 'More event actions' }).click();
   await expect(page.getByRole('button', { name: '✓ Pinned Offline' })).toBeVisible();
 
   await context.setOffline(true);

@@ -124,19 +124,39 @@ test('admin signs in to Dashboard, navigates Catalog, Model Editor, Assets, Unit
   await page.getByRole('button', { name: 'Taxonomy' }).click();
   await expect(page.getByRole('heading', { name: 'Taxonomy & Directory' })).toBeVisible();
 
-  // Navigate to Events, create an event, and view Plan & Readiness + Stage Plot & Patch tab
+  // Navigate to Events, create an event, and view compact header + overview card + Stage Plot & Patch tab
   await page.getByRole('button', { name: /Events/ }).click();
   await page.getByRole('button', { name: '+ New Event' }).click();
   await page.getByLabel('Event Name').fill('Summer Concert');
   await page.getByLabel('Venue').fill('Civic Park');
   await page.getByRole('button', { name: 'Create Event' }).click();
   await expect(page.getByRole('heading', { name: 'Summer Concert' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Event Overview & Lifecycle' })).toBeVisible();
+  await expect(page.locator('sm-event-overview-card')).toContainText('Civic Park');
   await expect(page.getByRole('heading', { name: 'Event & Stage Plot Readiness' })).toBeVisible();
+
+  // Verify compact header popovers (Status lifecycle, Details, Overflow ⋯) & Share button
+  await page.getByRole('button', { name: /Event status: Planned/ }).click();
+  await expect(page.locator('#ev-status-popover')).toBeVisible();
+  await expect(page.locator('#ev-status-popover')).toContainText('Open Pack & Return');
+  await page.getByRole('button', { name: 'Details' }).click();
+  await expect(page.locator('#ev-details-popover')).toBeVisible();
+  await expect(page.locator('#ev-details-popover')).toContainText('Civic Park');
+  await expect(page.getByRole('button', { name: 'Share Link' })).toBeVisible();
+  await page.getByRole('button', { name: 'More event actions' }).click();
+  await expect(page.locator('#ev-more-popover')).toContainText('Edit Event');
+  await expect(page.locator('#ev-more-popover')).toContainText('Pin Offline');
 
   await page.getByRole('tab', { name: 'Stage Plot & Patch' }).click();
   await expect(page.getByRole('button', { name: '+ Create Main Stage Plot' })).toBeVisible();
   await page.getByRole('button', { name: '+ Create Main Stage Plot' }).click();
   await expect(page.locator('[data-testid="embed-unconfigured"]')).toBeVisible();
+  // Unconfigured fallback renders slim outer doc bar with Rev N / Rename / Delete inside ⋯
+  await expect(page.locator('.ed-doc-bar')).toBeVisible();
+  await page.getByRole('button', { name: 'Stage Plot options' }).click();
+  await expect(page.locator('#ed-doc-more-popover')).toContainText('Rev 1');
+  await expect(page.locator('#ed-doc-more-popover')).toContainText('Rename Stage');
+  await expect(page.locator('#ed-doc-more-popover')).toContainText('Delete Stage');
 
   // Navigate to Valuation and confirm total
   await page.getByRole('button', { name: 'Valuation' }).click();

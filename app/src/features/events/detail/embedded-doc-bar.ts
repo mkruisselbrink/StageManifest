@@ -8,11 +8,211 @@
 
 import type {
   EmbedAppKind,
+  EmbedDocumentActionType,
   EmbeddedDocumentRecord,
   EmbeddedDocumentSummaryResponse,
+  EventEmbedContextResponse,
+  HostDocumentDescriptor,
 } from '@stagemanifest/core';
-import { html, type TemplateResult } from 'lit';
+import type { AppStateStore } from '@stagemanifest/state';
+import { html, nothing, type TemplateResult } from 'lit';
+import type { EmbedMode, EmbedTheme } from 'stagebus/embed';
+import {
+  closePopoverById,
+  syncAnchoredPopoverToggle,
+  toggleAnchoredPopover,
+  type PopoverParentRootLike,
+} from 'stagebus/ui/popover';
 import { handleTabListKeydown } from '../../../shared/embedded-preview.js';
+
+/** Replaces the matching summary entry after saving a full embedded document record. */
+export function mergeSavedDocSummary(
+  docs: readonly EmbeddedDocumentSummaryResponse[],
+  savedDoc: EmbeddedDocumentRecord,
+): readonly EmbeddedDocumentSummaryResponse[] {
+  return docs.map((d) =>
+    d.id === savedDoc.id
+      ? {
+          ...d,
+          label: savedDoc.label,
+          revision: savedDoc.revision,
+          summary: savedDoc.summary,
+          summarySha256: savedDoc.summarySha256,
+          derivedExports: savedDoc.derivedExports,
+          updatedAt: savedDoc.updatedAt,
+        }
+      : d,
+  );
+}
+
+/** Projects embedded document summaries into lightweight `stagebus/embed` descriptors. */
+export function toHostDocumentDescriptors(
+  docs: readonly EmbeddedDocumentSummaryResponse[],
+): readonly HostDocumentDescriptor[] {
+  return docs.map((d) => ({ id: d.id, label: d.label, revision: d.revision }));
+}
+
+/** Merges an asynchronous summary refresh into the active document record and summary list. */
+export function mergeSummaryUpdatedDoc(
+  activeDoc: EmbeddedDocumentRecord | null,
+  docs: readonly EmbeddedDocumentSummaryResponse[],
+  updated: EmbeddedDocumentSummaryResponse,
+): {
+  readonly activeDoc: EmbeddedDocumentRecord | null;
+  readonly docs: readonly EmbeddedDocumentSummaryResponse[];
+} {
+  const nextActive =
+    activeDoc?.id === updated.id
+      ? {
+          ...activeDoc,
+          summary: updated.summary,
+          summarySha256: updated.summarySha256,
+          derivedExports: updated.derivedExports,
+          updatedAt: updated.updatedAt,
+        }
+      : activeDoc;
+  return {
+    activeDoc: nextActive,
+    docs: docs.map((d) => (d.id === updated.id ? updated : d)),
+  };
+}
+
+/** Returns `true` when the outer fallback doc bar or empty-state CTA must be displayed. */
+export function shouldShowFallbackDocBar(p: {
+  readonly docCount: number;
+  readonly isOffline: boolean;
+  readonly urlConfigured: boolean;
+  readonly frameFallbackActive: boolean;
+  readonly frameConnected: boolean;
+  readonly guestSupportsDocumentSwitching: boolean;
+}): boolean {
+  return (
+    p.docCount === 0 ||
+    p.isOffline ||
+    !p.urlConfigured ||
+    p.frameFallbackActive ||
+    (p.frameConnected && !p.guestSupportsDocumentSwitching)
+  );
+}
+
+/** Dispatches a guest `document-action` event to the corresponding host callback. */
+export function dispatchGuestDocumentAction(p: {
+  readonly detail: { readonly action: EmbedDocumentActionType; readonly documentId?: string };
+  readonly canMutate: boolean;
+  readonly docs: readonly EmbeddedDocumentSummaryResponse[];
+  readonly activeDoc: EmbeddedDocumentRecord | null;
+  readonly onSelect: (docId: string) => void;
+  readonly onCreate: () => void;
+  readonly onRename: (docId: string, label: string) => void;
+  readonly onDelete: (docId: string) => void;
+}): void {
+  const { action, documentId } = p.detail;
+  if (action === 'select') {
+    if (documentId) p.onSelect(documentId);
+    return;
+  }
+  if (!p.canMutate) return;
+  if (action === 'create') {
+    p.onCreate();
+    return;
+  }
+  const targetId = documentId ?? p.activeDoc?.id ?? null;
+  if (!targetId) return;
+  if (action === 'rename') {
+    const target =
+      p.docs.find((d) => d.id === targetId) ?? (p.activeDoc?.id === targetId ? p.activeDoc : null);
+    if (target) p.onRename(target.id, target.label);
+    return;
+  }
+  if (action === 'delete') p.onDelete(targetId);
+}
+
+function resolvePopoverRoot(el: Element | null): PopoverParentRootLike | null {
+  const root = el?.getRootNode?.();
+  if (root && 'querySelector' in root && typeof root.querySelector === 'function') {
+    return root as unknown as PopoverParentRootLike;
+  }
+  return null;
+}
+
+function handleMoreTriggerClick(e: Event, popoverId: string): void {
+  const trigger = e.currentTarget as HTMLElement;
+  const root = resolvePopoverRoot(trigger);
+  const popover = root?.querySelector(`#${popoverId}`) as HTMLElement | null;
+  if (popover && 'showPopover' in popover && typeof popover.showPopover === 'function') {
+    return;
+  }
+  toggleAnchoredPopover(trigger, popover);
+}
+
+/** Renders `#ed-doc-tabpanel` and `<sm-embed-app-frame>` wired to host callbacks. */
+export function renderEmbeddedDocFramePanel(p: {
+  readonly store: AppStateStore;
+  readonly eventId: string;
+  readonly activeDoc: EmbeddedDocumentRecord;
+  readonly embedContext: EventEmbedContextResponse | null;
+  readonly siblingDocuments: readonly HostDocumentDescriptor[];
+  readonly canMutate: boolean;
+  readonly mode: EmbedMode;
+  readonly theme: EmbedTheme;
+  readonly offlineMode: boolean;
+  readonly showDocBar: boolean;
+  readonly onDirtyChanged: (dirty: boolean) => void;
+  readonly onCapabilitiesChanged: (cap: {
+    readonly connected: boolean;
+    readonly supportsDocumentSwitching: boolean;
+  }) => void;
+  readonly onFallbackChanged: (fallbackActive: boolean) => void;
+  readonly onDocumentAction: (detail: {
+    readonly action: EmbedDocumentActionType;
+    readonly documentId?: string;
+  }) => void;
+  readonly onSaved: (doc: EmbeddedDocumentRecord) => void;
+  readonly onSummaryUpdated: (doc: EmbeddedDocumentSummaryResponse) => void;
+  readonly onAssetUploaded: () => void;
+}): TemplateResult {
+  return html`
+    <div
+      id="ed-doc-tabpanel"
+      role="tabpanel"
+      aria-labelledby=${p.showDocBar && p.activeDoc.id ? `ed-doc-tab-${p.activeDoc.id}` : nothing}
+      aria-label=${!p.showDocBar ? p.activeDoc.label : nothing}
+    >
+      <sm-embed-app-frame
+        .store=${p.store}
+        .eventId=${p.eventId}
+        .documentRecord=${p.activeDoc}
+        .embedContext=${p.embedContext}
+        .siblingDocuments=${p.siblingDocuments}
+        ?canManageDocuments=${p.canMutate}
+        .mode=${p.mode}
+        .theme=${p.theme}
+        ?offlineMode=${p.offlineMode}
+        ?hide-toolbar=${true}
+        @sm-embed-dirty-changed=${(e: CustomEvent<{ dirty: boolean }>) =>
+          p.onDirtyChanged(Boolean(e.detail?.dirty))}
+        @sm-embed-capabilities-changed=${(
+          e: CustomEvent<{ connected: boolean; supportsDocumentSwitching: boolean }>,
+        ) =>
+          p.onCapabilitiesChanged({
+            connected: Boolean(e.detail?.connected),
+            supportsDocumentSwitching: Boolean(e.detail?.supportsDocumentSwitching),
+          })}
+        @sm-embed-fallback-changed=${(e: CustomEvent<{ fallbackActive: boolean }>) =>
+          p.onFallbackChanged(Boolean(e.detail?.fallbackActive))}
+        @sm-embed-document-action=${(
+          e: CustomEvent<{ action: EmbedDocumentActionType; documentId?: string }>,
+        ) => p.onDocumentAction(e.detail)}
+        @sm-embed-saved=${(e: CustomEvent<{ document: EmbeddedDocumentRecord }>) =>
+          p.onSaved(e.detail.document)}
+        @sm-embed-summary-updated=${(
+          e: CustomEvent<{ document: EmbeddedDocumentSummaryResponse }>,
+        ) => p.onSummaryUpdated(e.detail.document)}
+        @sm-embed-asset-uploaded=${() => p.onAssetUploaded()}
+      ></sm-embed-app-frame>
+    </div>
+  `;
+}
 
 /** UI copy and defaults parameterized by `EmbedAppKind`. */
 export interface EmbeddedDocCopy {
@@ -107,85 +307,48 @@ export function renderEmbeddedDocBar(p: {
 
   const docIds = p.docs.map((d) => d.id);
   const activeDocId = p.activeDoc?.id ?? '';
+  const morePopoverId = 'ed-doc-more-popover';
 
   return html`
     <div class="card ed-doc-bar">
-      <div class="ed-desktop-bar">
-        <div class="ed-doc-tabs-row">
-          <div
-            class="ed-doc-tabs"
-            role="tablist"
-            aria-label=${`${copy.singularTitle} documents`}
-            @keydown=${(e: KeyboardEvent) =>
-              handleTabListKeydown(e, docIds, activeDocId, p.onSelectDoc, 'ed-doc-tab-')}
-          >
-            ${p.docs.map((doc) => {
-              const isSelected = activeDocId === doc.id;
-              return html`
-                <button
-                  id="ed-doc-tab-${doc.id}"
-                  type="button"
-                  role="tab"
-                  aria-selected=${isSelected}
-                  aria-controls="ed-doc-tabpanel"
-                  tabindex=${isSelected ? '0' : '-1'}
-                  class="btn btn-sm ed-doc-tab ${isSelected ? 'active' : ''}"
-                  @click=${() => p.onSelectDoc(doc.id)}
-                >
-                  ${doc.label}
+      <div class="ed-desktop-tabs">
+        <div
+          class="ed-doc-tabs"
+          role="tablist"
+          aria-label=${`${copy.singularTitle} documents`}
+          @keydown=${(e: KeyboardEvent) =>
+            handleTabListKeydown(e, docIds, activeDocId, p.onSelectDoc, 'ed-doc-tab-')}
+        >
+          ${p.docs.map((doc) => {
+            const isSelected = activeDocId === doc.id;
+            return html`
+              <button
+                id="ed-doc-tab-${doc.id}"
+                type="button"
+                role="tab"
+                aria-selected=${isSelected}
+                aria-controls="ed-doc-tabpanel"
+                tabindex=${isSelected ? '0' : '-1'}
+                class="btn btn-sm ed-doc-tab ${isSelected ? 'active' : ''}"
+                @click=${() => p.onSelectDoc(doc.id)}
+              >
+                ${doc.label}
+              </button>
+            `;
+          })}
+        </div>
+        ${
+          p.canMutate
+            ? html`
+                <button type="button" class="btn btn-sm" @click=${p.onOpenCreate}>
+                  ${copy.addLabel}
                 </button>
-              `;
-            })}
-          </div>
-          ${
-            p.canMutate
-              ? html`
-                  <button type="button" class="btn btn-sm" @click=${p.onOpenCreate}>
-                    ${copy.addLabel}
-                  </button>
-                `
-              : ''
-          }
-        </div>
-        <div class="ed-doc-actions">
-          ${p.activeDoc ? html`<span class="badge">Rev ${p.activeDoc.revision}</span>` : ''}
-          ${
-            p.embedDirty
-              ? html`<span
-                  class="badge badge-warn"
-                  data-testid="embed-dirty-badge"
-                  title=${`Unsaved ${copy.docNounLower} edits will prompt before switching ${copy.itemNounLower} or leaving`}
-                >
-                  Pending Save
-                </span>`
-              : ''
-          }
-          ${
-            p.canMutate && p.activeDoc
-              ? html`
-                  <button
-                    type="button"
-                    class="btn btn-sm"
-                    title=${`Rename ${copy.docNounLower} document`}
-                    @click=${() => p.onOpenRename(p.activeDoc!.id, p.activeDoc!.label)}
-                  >
-                    ${copy.renameAction}
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-danger"
-                    title=${`Delete ${copy.docNounLower} document`}
-                    @click=${() => p.onOpenDelete(p.activeDoc!.id)}
-                  >
-                    ${copy.deleteAction}
-                  </button>
-                `
-              : ''
-          }
-        </div>
+              `
+            : ''
+        }
       </div>
 
-      <div class="ed-mobile-bar">
+      <div class="ed-mobile-select-row">
         <select
           class="select ed-mobile-select"
           aria-label=${`${copy.singularTitle} document`}
@@ -199,8 +362,6 @@ export function renderEmbeddedDocBar(p: {
               </option>`,
           )}
         </select>
-        ${p.activeDoc ? html`<span class="badge">Rev ${p.activeDoc.revision}</span>` : ''}
-        ${p.embedDirty ? html`<span class="badge badge-warn">Unsaved</span>` : ''}
         ${
           p.canMutate
             ? html`
@@ -213,39 +374,89 @@ export function renderEmbeddedDocBar(p: {
                 >
                   +
                 </button>
-                ${
-                  p.activeDoc
-                    ? html`
-                        <details class="ed-more">
-                          <summary class="btn btn-sm" aria-label=${`${copy.singularTitle} options`}>
-                            ⋯
-                          </summary>
-                          <div
-                            class="ed-more-menu"
-                            @click=${(e: Event) => {
-                              const det = (e.currentTarget as HTMLElement).closest('details');
-                              if (det) det.open = false;
-                            }}
-                          >
-                            <button
-                              type="button"
-                              class="btn btn-sm"
-                              @click=${() => p.onOpenRename(p.activeDoc!.id, p.activeDoc!.label)}
-                            >
-                              ${copy.renameAction}
-                            </button>
-                            <button
-                              type="button"
-                              class="btn btn-sm btn-danger"
-                              @click=${() => p.onOpenDelete(p.activeDoc!.id)}
-                            >
-                              ${copy.deleteAction}
-                            </button>
-                          </div>
-                        </details>
-                      `
-                    : ''
-                }
+              `
+            : ''
+        }
+      </div>
+
+      <div class="ed-doc-actions">
+        ${
+          p.embedDirty
+            ? html`<span
+                class="badge badge-warn"
+                data-testid="embed-dirty-badge"
+                title=${`Unsaved ${copy.docNounLower} edits will prompt before switching ${copy.itemNounLower} or leaving`}
+              >
+                Pending Save
+              </span>`
+            : ''
+        }
+        ${
+          p.activeDoc
+            ? html`
+                <div class="ed-more-anchor">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-quiet ed-more-btn"
+                    data-popover-trigger=${morePopoverId}
+                    popovertarget=${morePopoverId}
+                    aria-expanded="false"
+                    aria-label=${`${copy.singularTitle} options`}
+                    title=${`${copy.singularTitle} options`}
+                    @click=${(e: Event) => handleMoreTriggerClick(e, morePopoverId)}
+                  >
+                    ⋯
+                  </button>
+                  <div
+                    id=${morePopoverId}
+                    popover="auto"
+                    class="sbus-popover ed-more-popover"
+                    @toggle=${(e: Event) => {
+                      const root = resolvePopoverRoot(e.currentTarget as HTMLElement);
+                      if (root) syncAnchoredPopoverToggle(e, root);
+                    }}
+                  >
+                    <div class="sbus-popover-title">
+                      ${p.activeDoc.label} · Rev ${p.activeDoc.revision}
+                    </div>
+                    <div class="ed-more-list">
+                      ${
+                        p.canMutate
+                          ? html`
+                              <button
+                                type="button"
+                                class="btn btn-sm btn-quiet"
+                                @click=${(e: Event) => {
+                                  closePopoverById(
+                                    resolvePopoverRoot(e.currentTarget as HTMLElement),
+                                    morePopoverId,
+                                  );
+                                  p.onOpenRename(p.activeDoc!.id, p.activeDoc!.label);
+                                }}
+                              >
+                                ${copy.renameAction}
+                              </button>
+                              <button
+                                type="button"
+                                class="btn btn-sm btn-danger"
+                                @click=${(e: Event) => {
+                                  closePopoverById(
+                                    resolvePopoverRoot(e.currentTarget as HTMLElement),
+                                    morePopoverId,
+                                  );
+                                  p.onOpenDelete(p.activeDoc!.id);
+                                }}
+                              >
+                                ${copy.deleteAction}
+                              </button>
+                            `
+                          : html`<div class="sm-muted-sm">
+                              Read-only · Rev ${p.activeDoc.revision}
+                            </div>`
+                      }
+                    </div>
+                  </div>
+                </div>
               `
             : ''
         }

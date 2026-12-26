@@ -16,14 +16,24 @@ import type {
 } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore, OfflineEventBundle } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
-import { html, LitElement } from 'lit';
+import { html, LitElement, nothing } from 'lit';
+import { sbusPopoverCss, sbusTokensCss } from 'stagebus/ui/styles';
 import { emitSmEvent } from '../../../lib/events.js';
 import { emitToast } from '../../../lib/toast.js';
-import { resolveEmbedTheme } from '../../../shared/embed-host-controller.js';
+import { resolveEmbedAppUrl, resolveEmbedTheme } from '../../../shared/embed-host-controller.js';
 import '../../../shared/sm-embed-app-frame.js';
 import type { SmEmbedAppFrame } from '../../../shared/sm-embed-app-frame.js';
-import { getEmbeddedDocCopy, renderEmbeddedDocBar } from './embedded-doc-bar.js';
-import './sm-embedded-doc-modals.js';
+import {
+  dispatchGuestDocumentAction,
+  getEmbeddedDocCopy,
+  mergeSavedDocSummary,
+  mergeSummaryUpdatedDoc,
+  renderEmbeddedDocBar,
+  renderEmbeddedDocFramePanel,
+  shouldShowFallbackDocBar,
+  toHostDocumentDescriptors,
+} from './embedded-doc-bar.js';
+import { renderEmbeddedDocHostModals, type PendingDocAction } from './sm-embedded-doc-modals.js';
 import { eventEmbeddedDocHostStyles } from './sm-event-embedded-doc-host.css.js';
 
 /**
@@ -33,7 +43,12 @@ import { eventEmbeddedDocHostStyles } from './sm-event-embedded-doc-host.css.js'
  * @fires sm-embed-dirty-changed
  */
 export class SmEventEmbeddedDocHost extends LitElement {
-  public static override styles = [baseControlStyles, eventEmbeddedDocHostStyles];
+  public static override styles = [
+    baseControlStyles,
+    sbusTokensCss,
+    sbusPopoverCss,
+    eventEmbeddedDocHostStyles,
+  ];
 
   public static override properties = {
     store: { attribute: false },
@@ -52,9 +67,12 @@ export class SmEventEmbeddedDocHost extends LitElement {
     renamingDocId: { state: true },
     renameLabel: { state: true },
     confirmDeleteDocId: { state: true },
-    pendingDocSwitchId: { state: true },
+    pendingDocAction: { state: true },
     embedDirty: { state: true },
     busy: { state: true },
+    frameConnected: { state: true },
+    guestSupportsDocumentSwitching: { state: true },
+    frameFallbackActive: { state: true },
   };
 
   public store!: AppStateStore;
@@ -74,10 +92,14 @@ export class SmEventEmbeddedDocHost extends LitElement {
   private renamingDocId: string | null = null;
   private renameLabel = '';
   private confirmDeleteDocId: string | null = null;
-  private pendingDocSwitchId: string | null = null;
+  private pendingDocAction: PendingDocAction | null = null;
   private embedDirty = false;
   private busy = false;
+  private frameConnected = false;
+  private guestSupportsDocumentSwitching = false;
+  private frameFallbackActive = false;
   private loadSeq = 0;
+  private inFlightSelectId: string | null = null;
 
   private get isEffectiveOffline(): boolean {
     return Boolean(this.state?.offlineMode) || this.offlineBundle !== null;
@@ -106,6 +128,15 @@ export class SmEventEmbeddedDocHost extends LitElement {
 
   protected override updated(changed: Map<string, unknown>): void {
     if (changed.has('eventId') || changed.has('offlineBundle') || changed.has('appKind')) {
+      this.frameConnected = false;
+      this.guestSupportsDocumentSwitching = false;
+      this.frameFallbackActive = false;
+      this.inFlightSelectId = null;
+      if (changed.has('eventId') || changed.has('appKind')) {
+        this.activeDoc = null;
+        this.embedDirty = false;
+        this.pendingDocAction = null;
+      }
       if (this.eventId) {
         void this.loadAll();
       }
@@ -115,8 +146,10 @@ export class SmEventEmbeddedDocHost extends LitElement {
   private async loadAll(preferredDocId?: string): Promise<void> {
     if (!this.eventId || !this.store) return;
     const seq = ++this.loadSeq;
+    this.inFlightSelectId = null;
     const appKind = this.appKind;
     const copy = getEmbeddedDocCopy(appKind);
+    const prevActiveId = this.activeDoc?.id ?? null;
     this.loading = true;
     this.loadError = '';
 
@@ -126,8 +159,12 @@ export class SmEventEmbeddedDocHost extends LitElement {
       );
       this.docs = offlineDocs;
       this.embedContext = null;
-      const targetId = preferredDocId ?? this.activeDoc?.id ?? offlineDocs[0]?.id ?? '';
-      this.activeDoc = offlineDocs.find((d) => d.id === targetId) ?? offlineDocs[0] ?? null;
+      const targetId = preferredDocId ?? prevActiveId ?? offlineDocs[0]?.id ?? '';
+      const nextActive = offlineDocs.find((d) => d.id === targetId) ?? offlineDocs[0] ?? null;
+      this.activeDoc = nextActive;
+      if ((nextActive?.id ?? null) !== prevActiveId) {
+        this.embedDirty = false;
+      }
       this.loading = false;
       return;
     }
@@ -144,18 +181,24 @@ export class SmEventEmbeddedDocHost extends LitElement {
       const targetId =
         preferredDocId && docsRes.documents.some((d) => d.id === preferredDocId)
           ? preferredDocId
-          : this.activeDoc && docsRes.documents.some((d) => d.id === this.activeDoc!.id)
-            ? this.activeDoc.id
+          : prevActiveId && docsRes.documents.some((d) => d.id === prevActiveId)
+            ? prevActiveId
             : (docsRes.documents[0]?.id ?? '');
 
       if (targetId) {
-        const full = await this.store.events.getEmbeddedDocument(this.eventId, targetId);
-        if (seq !== this.loadSeq) return;
-        this.activeDoc = full.document;
-        this.embedDirty = false;
+        if (targetId !== prevActiveId || !this.activeDoc || Boolean(preferredDocId)) {
+          const full = await this.store.events.getEmbeddedDocument(this.eventId, targetId);
+          if (seq !== this.loadSeq) return;
+          this.activeDoc = full.document;
+          if (full.document.id !== prevActiveId) {
+            this.embedDirty = false;
+          }
+        }
       } else {
         this.activeDoc = null;
-        this.embedDirty = false;
+        if (prevActiveId !== null) {
+          this.embedDirty = false;
+        }
       }
     } catch (err) {
       if (seq !== this.loadSeq) return;
@@ -168,18 +211,25 @@ export class SmEventEmbeddedDocHost extends LitElement {
   }
 
   private async selectDoc(docId: string): Promise<void> {
-    if (docId === this.activeDoc?.id) return;
+    if (docId === this.inFlightSelectId) return;
+    if (docId === this.activeDoc?.id && this.inFlightSelectId === null) return;
+    this.inFlightSelectId = docId;
+    const seq = ++this.loadSeq;
     if (this.hasUnsavedChanges()) {
       const saved = await this.saveNow();
+      if (seq !== this.loadSeq) return;
       if (!saved) {
-        this.pendingDocSwitchId = docId;
+        this.inFlightSelectId = null;
+        this.pendingDocAction = { kind: 'select', docId };
         return;
       }
     }
-    await this.commitSelectDoc(docId);
+    await this.commitSelectDoc(docId, seq);
   }
 
-  private async commitSelectDoc(docId: string): Promise<void> {
+  private async commitSelectDoc(docId: string, expectedSeq?: number): Promise<void> {
+    const seq = expectedSeq ?? ++this.loadSeq;
+    this.inFlightSelectId = docId;
     const appKind = this.appKind;
     const copy = getEmbeddedDocCopy(appKind);
     if (this.isEffectiveOffline) {
@@ -187,35 +237,56 @@ export class SmEventEmbeddedDocHost extends LitElement {
         (d) => d.appKind === appKind,
       );
       this.activeDoc = offlineDocs.find((d) => d.id === docId) ?? null;
+      this.embedDirty = false;
+      this.inFlightSelectId = null;
       return;
     }
     this.loading = true;
     try {
       const res = await this.store.events.getEmbeddedDocument(this.eventId, docId);
+      if (seq !== this.loadSeq) return;
       this.activeDoc = res.document;
       this.embedDirty = false;
     } catch (err) {
+      if (seq !== this.loadSeq) return;
       emitToast(
         this,
         err instanceof Error ? err.message : `Failed to switch ${copy.docNounLower}`,
         'error',
       );
     } finally {
-      this.loading = false;
+      if (seq === this.loadSeq) {
+        this.inFlightSelectId = null;
+        this.loading = false;
+      }
     }
   }
 
   private async createDoc(label: string, silent = false): Promise<void> {
     const trimmed = label.trim();
     if (!trimmed || this.busy) return;
+    this.showCreateModal = false;
+    if (this.hasUnsavedChanges()) {
+      const saved = await this.saveNow();
+      if (!saved) {
+        this.pendingDocAction = { kind: 'create', label: trimmed, silent };
+        return;
+      }
+    }
+    await this.commitCreateDoc(trimmed, silent);
+  }
+
+  private async commitCreateDoc(label: string, silent = false): Promise<void> {
+    if (this.busy) return;
     const copy = getEmbeddedDocCopy(this.appKind);
+    ++this.loadSeq;
+    this.inFlightSelectId = null;
     this.busy = true;
     try {
       const res = await this.store.events.createEmbeddedDocument(this.eventId, {
         appKind: this.appKind,
-        label: trimmed,
+        label,
       });
-      this.showCreateModal = false;
       this.createLabel = '';
       await this.loadAll(res.document.id);
       this.emitSavedSignal();
@@ -233,30 +304,41 @@ export class SmEventEmbeddedDocHost extends LitElement {
     }
   }
 
-  private async renameActiveDoc(label: string): Promise<void> {
+  private async renameDoc(label: string): Promise<void> {
     const trimmed = label.trim();
-    if (!trimmed || !this.renamingDocId || !this.activeDoc || this.busy) return;
+    const targetId = this.renamingDocId;
+    if (!trimmed || !targetId || this.busy) return;
     const copy = getEmbeddedDocCopy(this.appKind);
-    if (this.hasUnsavedChanges() && !(await this.saveNow())) {
+    const isRenamingActive = this.activeDoc?.id === targetId;
+
+    if (isRenamingActive && this.hasUnsavedChanges() && !(await this.saveNow())) {
       emitToast(this, `Save pending ${copy.docNounLower} changes before renaming.`, 'info');
       return;
     }
+
     this.busy = true;
     try {
-      const res = await this.store.events.saveEmbeddedDocument(this.eventId, this.activeDoc.id, {
-        baseRevision: this.activeDoc.revision,
-        documentJson: this.activeDoc.documentJson,
+      const targetDoc =
+        isRenamingActive && this.activeDoc
+          ? this.activeDoc
+          : (await this.store.events.getEmbeddedDocument(this.eventId, targetId)).document;
+      const res = await this.store.events.saveEmbeddedDocument(this.eventId, targetDoc.id, {
+        baseRevision: targetDoc.revision,
+        documentJson: targetDoc.documentJson,
         label: trimmed,
-        summary: this.activeDoc.summary,
-        derivedExports: this.activeDoc.derivedExports,
+        summary: targetDoc.summary,
+        derivedExports: targetDoc.derivedExports,
       });
-      this.activeDoc = res.document;
+      if (isRenamingActive) {
+        this.activeDoc = res.document;
+      }
       this.docs = this.docs.map((d) =>
         d.id === res.document.id
           ? { ...d, label: res.document.label, revision: res.document.revision }
           : d,
       );
       this.renamingDocId = null;
+      this.renameLabel = '';
       this.emitSavedSignal();
       emitToast(this, `Renamed ${copy.docNounLower} to "${res.document.label}"`, 'success');
     } catch (err) {
@@ -273,11 +355,17 @@ export class SmEventEmbeddedDocHost extends LitElement {
   private async deleteDoc(docId: string): Promise<void> {
     if (this.busy) return;
     const copy = getEmbeddedDocCopy(this.appKind);
+    const wasActive = this.activeDoc?.id === docId;
+    ++this.loadSeq;
+    this.inFlightSelectId = null;
     this.busy = true;
     try {
       await this.store.events.deleteEmbeddedDocument(this.eventId, docId);
       this.confirmDeleteDocId = null;
-      if (this.activeDoc?.id === docId) this.activeDoc = null;
+      if (wasActive) {
+        this.activeDoc = null;
+        this.embedDirty = false;
+      }
       await this.loadAll();
       this.emitSavedSignal();
       emitToast(this, `Deleted ${copy.docNounLower}`, 'info');
@@ -328,120 +416,127 @@ export class SmEventEmbeddedDocHost extends LitElement {
     const canMutate = this.canEdit && !this.isEffectiveOffline;
     const defaultNewLabel = `${copy.defaultNewPrefix} ${this.docs.length + 1}`;
     const deleteTarget = this.docs.find((d) => d.id === this.confirmDeleteDocId);
-    const activeDocId = this.activeDoc?.id ?? '';
+    const urlConfigured = Boolean(
+      this.embedContext && resolveEmbedAppUrl(this.embedContext, this.appKind).trim(),
+    );
+    const showDocBar = shouldShowFallbackDocBar({
+      docCount: this.docs.length,
+      isOffline: this.isEffectiveOffline,
+      urlConfigured,
+      frameFallbackActive: this.frameFallbackActive,
+      frameConnected: this.frameConnected,
+      guestSupportsDocumentSwitching: this.guestSupportsDocumentSwitching,
+    });
 
     return html`
       <div class="ed-host-stack">
-        ${renderEmbeddedDocBar({
-          appKind: this.appKind,
-          docs: this.docs,
-          activeDoc: this.activeDoc,
-          canMutate,
-          embedDirty: this.embedDirty,
-          busy: this.busy,
-          onSelectDoc: (docId) => void this.selectDoc(docId),
-          onOpenCreate: () => {
-            this.createLabel = defaultNewLabel;
-            this.showCreateModal = true;
-          },
-          onCreateInitial: () => void this.createDoc(copy.initialLabel, true),
-          onOpenRename: (docId, label) => {
-            this.renamingDocId = docId;
-            this.renameLabel = label;
-          },
-          onOpenDelete: (docId) => (this.confirmDeleteDocId = docId),
-        })}
+        ${
+          showDocBar
+            ? renderEmbeddedDocBar({
+                appKind: this.appKind,
+                docs: this.docs,
+                activeDoc: this.activeDoc,
+                canMutate,
+                embedDirty: this.embedDirty,
+                busy: this.busy,
+                onSelectDoc: (docId) => void this.selectDoc(docId),
+                onOpenCreate: () => {
+                  this.createLabel = defaultNewLabel;
+                  this.showCreateModal = true;
+                },
+                onCreateInitial: () => void this.createDoc(copy.initialLabel, true),
+                onOpenRename: (docId, label) => {
+                  this.renamingDocId = docId;
+                  this.renameLabel = label;
+                },
+                onOpenDelete: (docId) => (this.confirmDeleteDocId = docId),
+              })
+            : nothing
+        }
         ${
           this.activeDoc
-            ? html`
-                <div
-                  id="ed-doc-tabpanel"
-                  role="tabpanel"
-                  aria-labelledby=${activeDocId ? `ed-doc-tab-${activeDocId}` : ''}
-                >
-                  <sm-embed-app-frame
-                    .store=${this.store}
-                    .eventId=${this.eventId}
-                    .documentRecord=${this.activeDoc}
-                    .embedContext=${this.embedContext}
-                    .mode=${canMutate ? 'edit' : 'view'}
-                    .theme=${resolveEmbedTheme(this.state?.theme)}
-                    ?offlineMode=${this.isEffectiveOffline}
-                    ?hide-toolbar=${true}
-                    @sm-embed-dirty-changed=${(e: CustomEvent<{ dirty: boolean }>) => {
-                      this.embedDirty = Boolean(e.detail?.dirty);
-                    }}
-                    @sm-embed-saved=${(e: CustomEvent<{ document: EmbeddedDocumentRecord }>) => {
-                      const savedDoc = e.detail.document;
-                      this.activeDoc = savedDoc;
-                      this.embedDirty = false;
-                      this.docs = this.docs.map((d) =>
-                        d.id === savedDoc.id
-                          ? {
-                              ...d,
-                              label: savedDoc.label,
-                              revision: savedDoc.revision,
-                              summary: savedDoc.summary,
-                              summarySha256: savedDoc.summarySha256,
-                              derivedExports: savedDoc.derivedExports,
-                              updatedAt: savedDoc.updatedAt,
-                            }
-                          : d,
-                      );
-                      this.emitSavedSignal();
-                    }}
-                    @sm-embed-summary-updated=${(
-                      e: CustomEvent<{ document: EmbeddedDocumentSummaryResponse }>,
-                    ) => {
-                      const updated = e.detail.document;
-                      if (this.activeDoc?.id === updated.id) {
-                        this.activeDoc = {
-                          ...this.activeDoc,
-                          summary: updated.summary,
-                          summarySha256: updated.summarySha256,
-                          derivedExports: updated.derivedExports,
-                          updatedAt: updated.updatedAt,
-                        };
-                      }
-                      this.docs = this.docs.map((d) => (d.id === updated.id ? updated : d));
-                      this.emitSavedSignal();
-                    }}
-                    @sm-embed-asset-uploaded=${() => void this.refreshCatalogContext()}
-                  ></sm-embed-app-frame>
-                </div>
-              `
+            ? renderEmbeddedDocFramePanel({
+                store: this.store,
+                eventId: this.eventId,
+                activeDoc: this.activeDoc,
+                embedContext: this.embedContext,
+                siblingDocuments: toHostDocumentDescriptors(this.docs),
+                canMutate,
+                mode: canMutate ? 'edit' : 'view',
+                theme: resolveEmbedTheme(this.state?.theme),
+                offlineMode: this.isEffectiveOffline,
+                showDocBar,
+                onDirtyChanged: (dirty) => (this.embedDirty = dirty),
+                onCapabilitiesChanged: (cap) => {
+                  this.frameConnected = cap.connected;
+                  this.guestSupportsDocumentSwitching = cap.supportsDocumentSwitching;
+                },
+                onFallbackChanged: (fallbackActive) => (this.frameFallbackActive = fallbackActive),
+                onDocumentAction: (detail) =>
+                  dispatchGuestDocumentAction({
+                    detail,
+                    canMutate,
+                    docs: this.docs,
+                    activeDoc: this.activeDoc,
+                    onSelect: (docId) => void this.selectDoc(docId),
+                    onCreate: () => {
+                      this.createLabel = defaultNewLabel;
+                      this.showCreateModal = true;
+                    },
+                    onRename: (docId, label) => {
+                      this.renamingDocId = docId;
+                      this.renameLabel = label;
+                    },
+                    onDelete: (docId) => (this.confirmDeleteDocId = docId),
+                  }),
+                onSaved: (savedDoc) => {
+                  this.activeDoc = savedDoc;
+                  this.embedDirty = false;
+                  this.docs = mergeSavedDocSummary(this.docs, savedDoc);
+                  this.emitSavedSignal();
+                },
+                onSummaryUpdated: (updated) => {
+                  const next = mergeSummaryUpdatedDoc(this.activeDoc, this.docs, updated);
+                  this.activeDoc = next.activeDoc;
+                  this.docs = next.docs;
+                  this.emitSavedSignal();
+                },
+                onAssetUploaded: () => void this.refreshCatalogContext(),
+              })
             : ''
         }
       </div>
 
-      <sm-embedded-doc-modals
-        .appKind=${this.appKind}
-        ?createOpen=${this.showCreateModal}
-        ?renameOpen=${this.renamingDocId !== null}
-        ?deleteOpen=${this.confirmDeleteDocId !== null}
-        ?discardOpen=${this.pendingDocSwitchId !== null}
-        ?busy=${this.busy}
-        initialCreateLabel=${defaultNewLabel}
-        initialRenameLabel=${this.activeDoc?.label ?? ''}
-        deleteTargetLabel=${deleteTarget?.label ?? copy.singularTitle}
-        @sm-doc-create-close=${() => (this.showCreateModal = false)}
-        @sm-doc-create-submit=${(e: CustomEvent<{ label: string }>) =>
-          void this.createDoc(e.detail.label)}
-        @sm-doc-rename-close=${() => (this.renamingDocId = null)}
-        @sm-doc-rename-submit=${(e: CustomEvent<{ label: string }>) =>
-          void this.renameActiveDoc(e.detail.label)}
-        @sm-doc-delete-cancel=${() => (this.confirmDeleteDocId = null)}
-        @sm-doc-delete-confirm=${() => {
-          const id = this.confirmDeleteDocId;
-          if (id) void this.deleteDoc(id);
-        }}
-        @sm-doc-discard-cancel=${() => (this.pendingDocSwitchId = null)}
-        @sm-doc-discard-confirm=${() => {
-          const nextId = this.pendingDocSwitchId;
-          this.pendingDocSwitchId = null;
-          if (nextId) void this.commitSelectDoc(nextId);
-        }}
-      ></sm-embedded-doc-modals>
+      ${renderEmbeddedDocHostModals({
+        appKind: this.appKind,
+        createOpen: this.showCreateModal,
+        renameOpen: this.renamingDocId !== null,
+        deleteOpen: this.confirmDeleteDocId !== null,
+        pendingDocAction: this.pendingDocAction,
+        busy: this.busy,
+        initialCreateLabel: this.createLabel || defaultNewLabel,
+        initialRenameLabel: this.renameLabel,
+        deleteTargetLabel: deleteTarget?.label ?? copy.singularTitle,
+        onCreateClose: () => (this.showCreateModal = false),
+        onCreateSubmit: (label) => void this.createDoc(label),
+        onRenameClose: () => {
+          this.renamingDocId = null;
+          this.renameLabel = '';
+        },
+        onRenameSubmit: (label) => void this.renameDoc(label),
+        onDeleteCancel: () => (this.confirmDeleteDocId = null),
+        onDeleteConfirm: () => {
+          if (this.confirmDeleteDocId) void this.deleteDoc(this.confirmDeleteDocId);
+        },
+        onDiscardCancel: () => (this.pendingDocAction = null),
+        onDiscardConfirm: (pending) => {
+          this.pendingDocAction = null;
+          if (pending?.kind === 'select') void this.commitSelectDoc(pending.docId);
+          else if (pending?.kind === 'create') {
+            void this.commitCreateDoc(pending.label, pending.silent);
+          }
+        },
+      })}
     `;
   }
 }

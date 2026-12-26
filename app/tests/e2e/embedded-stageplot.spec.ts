@@ -125,6 +125,88 @@ const MOCK_GUEST_HTML = `<!doctype html>
   </body>
 </html>`;
 
+let guestMode: 'legacy' | 'switching' = 'legacy';
+
+const MOCK_SWITCHING_GUEST_HTML = `<!doctype html>
+<html>
+  <head><meta charset="utf-8"><title>Mock Switching Guest</title></head>
+  <body>
+    <main>
+      <div id="guest-doc-info">Waiting...</div>
+      <div id="guest-siblings"></div>
+      <button id="btn-doc-dirty" type="button">Dirty</button>
+      <button id="btn-doc-create" type="button">+ Create</button>
+      <button id="btn-doc-select-2" type="button">Select 2nd</button>
+      <button id="btn-doc-rename" type="button">Rename Active</button>
+      <button id="btn-doc-delete-2" type="button">Delete 2nd</button>
+      <button id="btn-doc-fullscreen" type="button">Fullscreen</button>
+    </main>
+    <script>
+      let port = null;
+      let initPayload = null;
+      let docs = [];
+      let activeId = '';
+
+      function renderDocs(nextActiveId) {
+        activeId = nextActiveId;
+        document.getElementById('guest-siblings').textContent =
+          docs.map((d) => (d.id === activeId ? '*' : '') + d.label + '@r' + d.revision).join(' | ');
+      }
+
+      window.addEventListener('message', (event) => {
+        if (event.data && event.data.type === 'init' && event.ports && event.ports[0]) {
+          port = event.ports[0];
+          initPayload = event.data;
+          docs = initPayload.siblingDocuments || [];
+          document.getElementById('guest-doc-info').textContent =
+            initPayload.documentId + '|canManage=' + String(Boolean(initPayload.canManageDocuments));
+          renderDocs(initPayload.documentId);
+          port.onmessage = (portEvent) => {
+            const msg = portEvent.data;
+            if (!msg || typeof msg.type !== 'string') return;
+            if (msg.type === 'documents-updated') {
+              docs = msg.documents || [];
+              document.getElementById('guest-doc-info').textContent =
+                msg.activeDocumentId + '|canManage=' + String(Boolean(msg.canManageDocuments));
+              renderDocs(msg.activeDocumentId);
+            }
+          };
+          port.start();
+        }
+      });
+
+      document.getElementById('btn-doc-dirty').addEventListener('click', () => {
+        if (port) port.postMessage({ type: 'dirty-changed', dirty: true });
+      });
+      document.getElementById('btn-doc-create').addEventListener('click', () => {
+        if (port) port.postMessage({ type: 'document-action', action: 'create' });
+      });
+      document.getElementById('btn-doc-select-2').addEventListener('click', () => {
+        const other = docs.find((d) => d.id !== activeId);
+        if (port && other) port.postMessage({ type: 'document-action', action: 'select', documentId: other.id });
+      });
+      document.getElementById('btn-doc-rename').addEventListener('click', () => {
+        if (port && activeId) port.postMessage({ type: 'document-action', action: 'rename', documentId: activeId });
+      });
+      document.getElementById('btn-doc-delete-2').addEventListener('click', () => {
+        const target = docs.find((d) => d.label === 'Acoustic B Live') || docs.find((d) => d.id !== activeId);
+        if (port && target) port.postMessage({ type: 'document-action', action: 'delete', documentId: target.id });
+      });
+      document.getElementById('btn-doc-fullscreen').addEventListener('click', () => {
+        if (port) port.postMessage({ type: 'toggle-fullscreen' });
+      });
+
+      window.parent.postMessage({
+        type: 'ready',
+        protocolVersion: 1,
+        supportedProtocolVersions: [1],
+        appKind: 'stageplot',
+        supportsDocumentSwitching: true
+      }, '*');
+    </script>
+  </body>
+</html>`;
+
 let appHandle: AppServerHandle | null = null;
 let guestServer: http.Server | null = null;
 let dataDir = '';
@@ -134,7 +216,7 @@ let guestUrl = '';
 test.beforeAll(async () => {
   guestServer = http.createServer((_req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    res.end(MOCK_GUEST_HTML);
+    res.end(guestMode === 'switching' ? MOCK_SWITCHING_GUEST_HTML : MOCK_GUEST_HTML);
   });
   await new Promise<void>((resolve) => {
     guestServer!.listen(0, '127.0.0.1', () => resolve());
@@ -222,6 +304,13 @@ test('embeds guest stageplot iframe, reconciles readiness shortfalls, configures
     'Autumn Showcase | Main Stage | mode=edit',
   );
 
+  // Legacy guest lacks supportsDocumentSwitching -> slim outer doc bar is shown with Rev N/Rename/Delete in ⋯
+  await expect(page.locator('.ed-doc-bar')).toBeVisible();
+  await page.getByRole('button', { name: 'Stage Plot options' }).click();
+  await expect(page.locator('#ed-doc-more-popover')).toContainText('Rev 1');
+  await expect(page.locator('#ed-doc-more-popover')).toContainText('Rename Stage');
+  await expect(page.locator('#ed-doc-more-popover')).toContainText('Delete Stage');
+
   // Mark dirty and verify host dirty badge + save
   await guest.locator('#btn-dirty').click();
   await expect(page.locator('[data-testid="embed-dirty-badge"]')).toBeVisible();
@@ -242,6 +331,8 @@ test('embeds guest stageplot iframe, reconciles readiness shortfalls, configures
   await expect(demandsBlock).toContainText('OK');
 
   // Advancing Packet modal omits legacy Signal Backbone Plot checkbox for embedded stage plots
+  // (on Plan tab, Advancing Packet lives in the ⋯ More event actions overflow menu)
+  await page.getByRole('button', { name: 'More event actions' }).click();
   await page.getByRole('button', { name: 'Advancing Packet' }).click();
   await expect(page.getByText('Stage Plot (vector SVG)')).toBeVisible();
   await expect(page.getByText('Signal Backbone Plot')).toHaveCount(0);
@@ -266,4 +357,82 @@ test('embeds guest stageplot iframe, reconciles readiness shortfalls, configures
   await sharePage.getByRole('tab', { name: 'Patch List' }).click();
   await expect(sharePage.getByText('Lead Vox')).toBeVisible();
   await sharePage.close();
+});
+
+test('capable guest hides outer doc bar, handles document-action & documents-updated, guards dirty switch/create, and keeps fullscreen on Escape modal', async ({
+  page,
+}) => {
+  guestMode = 'switching';
+  try {
+    await page.goto(baseUrl);
+    await page.getByLabel('Email').fill('admin@example.com');
+    await page.getByLabel('Password').fill('admin-pass-123');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+
+    await page.goto(`${baseUrl}/events/ev-emb-1?tab=stage-plot`);
+    const createInitial = page.getByRole('button', { name: '+ Create Main Stage Plot' });
+    if (await createInitial.isVisible().catch(() => false)) {
+      await createInitial.click();
+    }
+    const guest = page.frameLocator('sm-embed-app-frame iframe');
+    await expect(guest.locator('#guest-siblings')).toContainText(/\*Main Stage@r[12]/);
+    await expect(guest.locator('#guest-doc-info')).toContainText('canManage=true');
+    // Capable live guest hides outer fallback doc bar
+    await expect(page.locator('.ed-doc-bar')).toHaveCount(0);
+
+    // 1. Create a second plot from guest document-action -> host modal -> guest receives documents-updated
+    await guest.locator('#btn-doc-create').click();
+    await expect(page.getByRole('heading', { name: 'Add Stage Plot' })).toBeVisible();
+    await page.locator('#ed-new-label').fill('Acoustic B');
+    await page.getByRole('button', { name: 'Create' }).click();
+    await expect(guest.locator('#guest-siblings')).toContainText(
+      /Main Stage@r[12] \| \*Acoustic B@r1/,
+    );
+
+    // 2. Rename active doc -> guest receives documents-updated
+    await guest.locator('#btn-doc-rename').click();
+    await expect(page.getByRole('heading', { name: 'Rename Stage Plot' })).toBeVisible();
+    await expect(page.locator('#ed-rename-label')).toHaveValue('Acoustic B');
+    await page.locator('#ed-rename-label').fill('Acoustic B Live');
+    await page.getByRole('button', { name: 'Save Name' }).click();
+    await expect(guest.locator('#guest-siblings')).toContainText('*Acoustic B Live@r2');
+
+    // 3. Toggle Fullscreen -> open Create modal -> press Escape closes modal WITHOUT exiting Fullscreen
+    await guest.locator('#btn-doc-fullscreen').click();
+    await expect(page.locator('sm-embed-app-frame .embed-shell.is-fullscreen')).toBeVisible();
+    await guest.locator('#btn-doc-create').click();
+    await expect(page.getByRole('heading', { name: 'Add Stage Plot' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('heading', { name: 'Add Stage Plot' })).toBeHidden();
+    await expect(page.locator('sm-embed-app-frame .embed-shell.is-fullscreen')).toBeVisible();
+
+    // 4. Dirty guest triggers Discard & Switch confirmation on select (after 5s saveNow timeout)
+    await guest.locator('#btn-doc-dirty').click();
+    await guest.locator('#btn-doc-select-2').click();
+    await expect(
+      page.getByRole('heading', { name: 'Discard Unsaved Stage Plot Changes?' }),
+    ).toBeVisible({ timeout: 8000 });
+    await page.getByRole('button', { name: 'Discard & Switch' }).click();
+    await expect(guest.locator('#guest-siblings')).toContainText(/\*Main Stage@r[12]/);
+
+    // 5. Dirty guest triggers Discard & Create confirmation on create
+    await guest.locator('#btn-doc-dirty').click();
+    await guest.locator('#btn-doc-create').click();
+    await page.locator('#ed-new-label').fill('Stage C');
+    await page.getByRole('button', { name: 'Create' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Discard Unsaved Stage Plot Changes?' }),
+    ).toBeVisible({ timeout: 8000 });
+    await page.getByRole('button', { name: 'Discard & Create' }).click();
+    await expect(guest.locator('#guest-siblings')).toContainText('*Stage C@r1');
+
+    // 6. Delete sibling via guest document-action
+    await guest.locator('#btn-doc-delete-2').click();
+    await expect(page.getByRole('heading', { name: 'Delete Stage Plot?' })).toBeVisible();
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(guest.locator('#guest-siblings')).not.toContainText('Acoustic B Live');
+  } finally {
+    guestMode = 'legacy';
+  }
 });

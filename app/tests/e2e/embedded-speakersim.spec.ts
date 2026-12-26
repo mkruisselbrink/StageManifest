@@ -393,6 +393,14 @@ test('embeds guest speakersim iframe, streams asset, reconciles PA/sub demands, 
   await expect(guest.locator('#save-status')).toContainText('Saved rev 2');
   await expect(page.locator('[data-testid="embed-dirty-badge"]')).toHaveCount(0);
 
+  // Legacy guest without supportsDocumentSwitching shows slim outer doc bar with Rev/Rename/Delete in ⋯
+  await expect(page.locator('.ed-doc-bar')).toBeVisible();
+  await page.getByRole('button', { name: 'Acoustic Sim options' }).click();
+  await expect(page.locator('#ed-doc-more-popover')).toContainText('Rev 2');
+  await expect(page.locator('#ed-doc-more-popover')).toContainText('Rename Sim');
+  await expect(page.locator('#ed-doc-more-popover')).toContainText('Delete Sim');
+  await page.keyboard.press('Escape');
+
   // Switch to Plan & Readiness -> verify preflight + max(stageplot=1, speakersim=3) = 3 & subwoofers = 2
   await page.getByRole('tab', { name: 'Plan & Readiness' }).click();
   await expect(page.locator('[data-testid="embedded-preflight-summary"]')).toContainText(
@@ -424,14 +432,19 @@ test('embeds guest speakersim iframe, streams asset, reconciles PA/sub demands, 
   await expect(sharePage.locator('sm-share-view img.embedded-svg-img')).toBeVisible();
   await sharePage.close();
 
-  // Pin Offline -> go offline -> verify offline plotSvgs fallback renders blob img
+  // Pin Offline (tucked inside ⋯ More event actions) -> go offline -> verify offline fallback + slim doc bar
+  await page.getByRole('button', { name: 'More event actions' }).click();
   await page.getByRole('button', { name: 'Pin Offline' }).click();
+  await page.getByRole('button', { name: 'More event actions' }).click();
   await expect(page.getByRole('button', { name: '✓ Pinned Offline' })).toBeVisible();
 
   await context.setOffline(true);
   await page.getByRole('tab', { name: 'Acoustic Sim' }).click();
   await expect(page.locator('[data-testid="embed-offline-fallback"]')).toBeVisible();
   await expect(page.locator('sm-embed-app-frame img.embedded-svg-img').first()).toBeVisible();
+  await expect(page.locator('.ed-doc-bar')).toBeVisible();
+  await page.getByRole('button', { name: 'Acoustic Sim options' }).click();
+  await expect(page.locator('#ed-doc-more-popover')).toContainText('Read-only · Rev 2');
   await context.setOffline(false);
 });
 
@@ -549,10 +562,12 @@ test('Model Detail sm-model-acoustics-card covers Mode 1 (admin & crew), Mode 2 
   // Mode 3: Pin event (with cached acousticSummary on m-la) -> go offline -> read-only card without Apply
   await page.getByRole('button', { name: /^Events/ }).click();
   await page.getByText('Autumn Acoustic Fest', { exact: true }).click();
+  await page.getByRole('button', { name: 'More event actions' }).click();
   await page
     .getByRole('button', { name: /Pin Offline|Refresh Offline/ })
     .first()
     .click();
+  await page.getByRole('button', { name: 'More event actions' }).click();
   await expect(page.getByRole('button', { name: '✓ Pinned Offline' })).toBeVisible();
 
   await context.setOffline(true);
