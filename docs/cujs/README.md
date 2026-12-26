@@ -18,14 +18,14 @@ npm run docs:cujs:render
 
 ## Domain Suites (1:1 Guide ↔ Script Map)
 
-| Domain Guide | Journeys | Screenshots | Executable Script |
-| --- | --- | ---: | --- |
-| [Inventory, Catalog, Cables, Assets & Containers](inventory.md) | CUJ-1 – CUJ-6 | 32 | [`docs/scripts/cuj-inventory.ts`](../../docs/scripts/cuj-inventory.ts) |
-| [Kits, Event Planning, Pack/Return & Offline Mode](events-and-packing.md) | CUJ-7 – CUJ-9 | 16 | [`docs/scripts/cuj-events-and-packing.ts`](../../docs/scripts/cuj-events-and-packing.ts) |
-| [RF Overview, Issues, Taxonomy, Valuation, Enrichment & Crew RBAC](admin-and-rbac.md) | CUJ-10 – CUJ-12 | 22 | [`docs/scripts/cuj-admin-and-rbac.ts`](../../docs/scripts/cuj-admin-and-rbac.ts) |
-| [Embedded WebStagePlot Studio, Readiness Reconciliation & Advancing](embedded-stageplot.md) | CUJ-13 – CUJ-14 | 15 | [`docs/scripts/cuj-embedded-stageplot.ts`](../../docs/scripts/cuj-embedded-stageplot.ts) |
-| [Catalog Hygiene, Stand Types, Enrichment, Sharing & RF Overlaps](catalog-hygiene-and-sharing.md) | CUJ-15 – CUJ-23 | 25 | [`docs/scripts/cuj-catalog-hygiene-and-sharing.ts`](../../docs/scripts/cuj-catalog-hygiene-and-sharing.ts) |
-| [Embedded WebSpeakerSim Studio, Domain-Grouped Readiness & Model Speaker Cards](embedded-speakersim.md) | CUJ-24 – CUJ-25 | 6 | [`docs/scripts/cuj-embedded-speakersim.ts`](../../docs/scripts/cuj-embedded-speakersim.ts) |
+| Domain Guide                                                                                            | Journeys        | Screenshots | Executable Script                                                                                          |
+| ------------------------------------------------------------------------------------------------------- | --------------- | ----------: | ---------------------------------------------------------------------------------------------------------- |
+| [Inventory, Catalog, Cables, Assets & Containers](inventory.md)                                         | CUJ-1 – CUJ-6   |          32 | [`docs/scripts/cuj-inventory.ts`](../../docs/scripts/cuj-inventory.ts)                                     |
+| [Kits, Event Planning, Pack/Return & Offline Mode](events-and-packing.md)                               | CUJ-7 – CUJ-9   |          16 | [`docs/scripts/cuj-events-and-packing.ts`](../../docs/scripts/cuj-events-and-packing.ts)                   |
+| [RF Overview, Issues, Taxonomy, Valuation, Enrichment & Crew RBAC](admin-and-rbac.md)                   | CUJ-10 – CUJ-12 |          22 | [`docs/scripts/cuj-admin-and-rbac.ts`](../../docs/scripts/cuj-admin-and-rbac.ts)                           |
+| [Embedded WebStagePlot Studio, Readiness Reconciliation & Advancing](embedded-stageplot.md)             | CUJ-13 – CUJ-14 |          15 | [`docs/scripts/cuj-embedded-stageplot.ts`](../../docs/scripts/cuj-embedded-stageplot.ts)                   |
+| [Catalog Hygiene, Stand Types, Enrichment, Sharing & RF Overlaps](catalog-hygiene-and-sharing.md)       | CUJ-15 – CUJ-23 |          25 | [`docs/scripts/cuj-catalog-hygiene-and-sharing.ts`](../../docs/scripts/cuj-catalog-hygiene-and-sharing.ts) |
+| [Embedded WebSpeakerSim Studio, Domain-Grouped Readiness & Model Speaker Cards](embedded-speakersim.md) | CUJ-24 – CUJ-25 |           6 | [`docs/scripts/cuj-embedded-speakersim.ts`](../../docs/scripts/cuj-embedded-speakersim.ts)                 |
 
 ## Journey Directory
 
