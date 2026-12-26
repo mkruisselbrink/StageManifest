@@ -2,18 +2,30 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Autonomous Event Detail summary header, lifecycle stepper, action bar, and
- * workspace tablist component (`<sm-event-detail-header>`).
+ * Autonomous compact Event Detail header, status/details/overflow popovers,
+ * and workspace tablist component (`<sm-event-detail-header>`).
  */
 
 import type { StageEvent } from '@stagemanifest/core';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import '@stagemanifest/ui/define/sm-tabs';
-import { html, LitElement, type TemplateResult } from 'lit';
+import { html, LitElement } from 'lit';
+import {
+  closePopoverById,
+  syncAnchoredPopoverToggle,
+  toggleAnchoredPopover,
+} from 'stagebus/ui/popover';
+import { sbusPopoverCss, sbusTokensCss } from 'stagebus/ui/styles';
 import { emitSmEvent } from '../../../lib/events.js';
 import { formatDateRange } from '../../../lib/format/datetime.js';
-import { formatEventKind } from '../../../lib/format/status.js';
-import { eventDetailStyles } from './sm-event-detail-view.css.js';
+import {
+  eventStatusBadgeClass,
+  formatEventKind,
+  formatEventStatus,
+} from '../../../lib/format/status.js';
+import { eventDetailHeaderStyles } from './sm-event-detail-header.css.js';
+import { renderLifecycleStepper } from './sm-event-overview-card.js';
+import { lifecycleStepperStyles } from './sm-event-overview-card.css.js';
 
 /** Workspace tab identifier within `<sm-event-detail-view>`. */
 export type EventHeaderTab = 'plan' | 'stage-plot' | 'speakersim' | 'pack';
@@ -29,44 +41,9 @@ export interface EventDetailHeaderFlags {
   readonly printDisabled: boolean;
 }
 
-const LIFECYCLE_STEPS: ReadonlyArray<{
-  readonly key: StageEvent['status'];
-  readonly label: string;
-}> = [
-  { key: 'planned', label: 'Planned' },
-  { key: 'packing', label: 'Packing' },
-  { key: 'packed', label: 'Packed' },
-  { key: 'on_site', label: 'On Site' },
-  { key: 'returned', label: 'Returned' },
-];
-
-function renderLifecycleStepper(status: StageEvent['status']): TemplateResult {
-  if (status === 'cancelled') {
-    return html`<div class="lifecycle-stepper" aria-label="Event lifecycle">
-      <span class="badge badge-danger">Cancelled</span>
-    </div>`;
-  }
-  const activeIdx = LIFECYCLE_STEPS.findIndex((s) => s.key === status);
-  return html`
-    <div class="lifecycle-stepper" role="list" aria-label="Event lifecycle progress">
-      ${LIFECYCLE_STEPS.map(
-        (step, idx) => html`
-          ${idx > 0 ? html`<span class="lc-arrow" aria-hidden="true">→</span>` : ''}
-          <span
-            role="listitem"
-            class="lc-step ${idx < activeIdx ? 'done' : idx === activeIdx ? 'active' : ''}"
-            aria-current=${idx === activeIdx ? 'step' : 'false'}
-          >
-            ${idx < activeIdx ? '✓ ' : ''}${step.label}
-          </span>
-        `,
-      )}
-    </div>
-  `;
-}
-
 /**
- * Event Detail summary header, lifecycle stepper, action bar, and tabs (`<sm-event-detail-header>`).
+ * Compact responsive Event Detail header, lifecycle/details popovers,
+ * overflow actions, and workspace tabs (`<sm-event-detail-header>`).
  *
  * @fires sm-back
  * @fires sm-edit
@@ -78,7 +55,13 @@ function renderLifecycleStepper(status: StageEvent['status']): TemplateResult {
  * @fires sm-tab-change
  */
 export class SmEventDetailHeader extends LitElement {
-  public static override styles = [baseControlStyles, eventDetailStyles];
+  public static override styles = [
+    baseControlStyles,
+    sbusTokensCss,
+    sbusPopoverCss,
+    lifecycleStepperStyles,
+    eventDetailHeaderStyles,
+  ];
 
   public static override properties = {
     event: { attribute: false },
@@ -100,190 +83,315 @@ export class SmEventDetailHeader extends LitElement {
     printDisabled: false,
   };
 
+  private handlePopoverTriggerClick(ev: Event, popoverId: string): void {
+    const trigger = ev.currentTarget as HTMLElement;
+    const popover = this.renderRoot.querySelector<HTMLElement>(`#${popoverId}`);
+    if (popover && 'showPopover' in popover && typeof popover.showPopover === 'function') {
+      return;
+    }
+    toggleAnchoredPopover(trigger, popover);
+  }
+
+  private handlePopoverToggle(ev: Event): void {
+    syncAnchoredPopoverToggle(ev, this.renderRoot);
+  }
+
+  private closePopover(popoverId: string): void {
+    closePopoverById(this.renderRoot, popoverId);
+  }
+
   protected override render() {
     const { event, flags } = this;
     if (!event) return html``;
 
-    const hasSecondaryActions = flags.isAdmin || !flags.offlineMode;
     const isEmbeddedTab = this.tab === 'stage-plot' || this.tab === 'speakersim';
-
-    const secondaryActions = html`
-      ${
-        flags.isAdmin
-          ? html`
-              <button
-                type="button"
-                class="btn btn-sm ${flags.isCompactMobile ? '' : 'btn-quiet'}"
-                @click=${() => emitSmEvent(this, 'sm-edit')}
-              >
-                ${flags.isClosed ? 'Edit Notes' : 'Edit Event'}
-              </button>
-            `
-          : ''
-      }
-      ${
-        !flags.offlineMode
-          ? html`<button
-                type="button"
-                class="btn btn-sm ${flags.isCompactMobile ? '' : 'btn-quiet'}"
-                @click=${() => emitSmEvent(this, 'sm-toggle-pin')}
-              >
-                ${flags.isPinned ? '✓ Pinned Offline' : 'Pin Offline'}
-              </button>
-              ${
-                flags.isPinned
-                  ? html`<button
-                      type="button"
-                      class="btn btn-sm ${flags.isCompactMobile ? '' : 'btn-quiet'}"
-                      @click=${() => emitSmEvent(this, 'sm-refresh-pin')}
-                    >
-                      Refresh Offline
-                    </button>`
-                  : ''
-              }`
-          : ''
-      }
-    `;
-
-    const venueSummaryText = [
-      event.venue,
-      event.address,
-      event.client ? `Client: ${event.client}` : '',
-      event.contactName
-        ? `Contact: ${event.contactName}${event.contactPhone ? ` (${event.contactPhone})` : ''}`
-        : '',
-    ]
-      .filter(Boolean)
-      .join(' · ');
+    const venueLine = [event.venue, event.address].filter(Boolean).join(' · ');
+    const contactLine = event.contactName
+      ? `${event.contactName}${event.contactPhone ? ` (${event.contactPhone})` : ''}`
+      : event.contactPhone;
+    const hasDetails = Boolean(venueLine || event.client || contactLine || event.crewNotes);
 
     return html`
       <div class="header-row">
-        <div>
+        <div class="header-left">
           <button
             type="button"
-            class="btn btn-sm detail-back-btn"
+            class="btn btn-sm btn-quiet detail-back-btn"
+            aria-label="All Events"
             @click=${() => emitSmEvent(this, 'sm-back')}
           >
-            ← All Events
+            ← Events
           </button>
           <h1 class="detail-title">${event.name}</h1>
-          <div class="detail-sub-row">
-            <span class="badge">${formatEventKind(event.eventKind)}</span>
-            <span class="tabular sm-muted">
-              ${formatDateRange(event.startAt, event.endAt, this.instanceTimezone)}
-            </span>
+          <span class="badge">${formatEventKind(event.eventKind)}</span>
+          <span class="tabular sm-muted detail-date-range">
+            ${formatDateRange(event.startAt, event.endAt, this.instanceTimezone)}
+          </span>
+
+          <div class="header-popover-anchor">
+            <button
+              type="button"
+              class="badge status-pill-btn ${eventStatusBadgeClass(event.status)}"
+              data-popover-trigger="ev-status-popover"
+              popovertarget="ev-status-popover"
+              aria-expanded="false"
+              aria-label=${`Event status: ${formatEventStatus(event.status)}. Show lifecycle`}
+              @click=${(e: Event) => this.handlePopoverTriggerClick(e, 'ev-status-popover')}
+            >
+              ${formatEventStatus(event.status)} <span aria-hidden="true">▾</span>
+            </button>
+            <div
+              id="ev-status-popover"
+              popover="auto"
+              class="sbus-popover ev-header-popover"
+              @toggle=${(e: Event) => this.handlePopoverToggle(e)}
+            >
+              <div class="sbus-popover-title">Event Lifecycle</div>
+              ${renderLifecycleStepper(event.status)}
+              ${
+                this.tab !== 'pack'
+                  ? html`
+                      <div class="ev-popover-footer">
+                        <button
+                          type="button"
+                          class="btn btn-sm btn-quiet"
+                          @click=${() => {
+                            this.closePopover('ev-status-popover');
+                            emitSmEvent(this, 'sm-tab-change', { tab: 'pack' });
+                          }}
+                        >
+                          Open Pack &amp; Return →
+                        </button>
+                      </div>
+                    `
+                  : ''
+              }
+            </div>
           </div>
-          ${renderLifecycleStepper(event.status)}
-          ${
-            flags.isCompactMobile
-              ? venueSummaryText || event.crewNotes
-                ? html`
-                    <details class="detail-mobile-meta">
-                      <summary>${event.venue || 'Venue & crew notes'}</summary>
-                      ${
-                        venueSummaryText
-                          ? html`<div class="detail-venue-line">${venueSummaryText}</div>`
-                          : ''
-                      }
-                      ${
-                        event.crewNotes
-                          ? html`<div class="detail-crew-notes">
-                              <strong>Crew notes:</strong> ${event.crewNotes}
-                            </div>`
-                          : ''
-                      }
-                    </details>
-                  `
-                : ''
-              : html`
-                  ${
-                    venueSummaryText
-                      ? html`<div class="detail-venue-line">${venueSummaryText}</div>`
-                      : ''
-                  }
-                  ${
-                    event.crewNotes
-                      ? html`<div class="detail-crew-notes">
-                          <strong>Crew notes:</strong> ${event.crewNotes}
-                        </div>`
-                      : ''
-                  }
-                `
-          }
+
+          <div class="header-popover-anchor">
+            <button
+              type="button"
+              class="btn btn-sm btn-quiet detail-info-btn"
+              data-popover-trigger="ev-details-popover"
+              popovertarget="ev-details-popover"
+              aria-expanded="false"
+              @click=${(e: Event) => this.handlePopoverTriggerClick(e, 'ev-details-popover')}
+            >
+              <span aria-hidden="true">ℹ</span> Details
+            </button>
+            <div
+              id="ev-details-popover"
+              popover="auto"
+              class="sbus-popover ev-header-popover"
+              @toggle=${(e: Event) => this.handlePopoverToggle(e)}
+            >
+              <div class="sbus-popover-title">Venue &amp; Crew Notes</div>
+              ${
+                hasDetails
+                  ? html`
+                      <div class="ev-details-list">
+                        ${venueLine ? html`<div class="ev-details-line">${venueLine}</div>` : ''}
+                        ${
+                          event.client
+                            ? html`<div class="ev-details-line">
+                                <strong>Client:</strong> ${event.client}
+                              </div>`
+                            : ''
+                        }
+                        ${
+                          contactLine
+                            ? html`<div class="ev-details-line">
+                                <strong>Contact:</strong> ${contactLine}
+                              </div>`
+                            : ''
+                        }
+                        ${
+                          event.crewNotes
+                            ? html`<div class="ev-details-line ev-details-notes">
+                                <strong>Crew notes:</strong> ${event.crewNotes}
+                              </div>`
+                            : ''
+                        }
+                      </div>
+                    `
+                  : html`<div class="sm-muted-sm">No venue, contact, or crew notes recorded.</div>`
+              }
+              ${
+                flags.isAdmin
+                  ? html`
+                      <div class="ev-popover-footer">
+                        <button
+                          type="button"
+                          class="btn btn-sm btn-quiet"
+                          @click=${() => {
+                            this.closePopover('ev-details-popover');
+                            emitSmEvent(this, 'sm-edit');
+                          }}
+                        >
+                          ${flags.isClosed ? 'Edit Notes…' : 'Edit Event…'}
+                        </button>
+                      </div>
+                    `
+                  : ''
+              }
+            </div>
+          </div>
         </div>
 
-        <div class="header-actions">
-          <div class="header-actions-primary">
-            ${
-              !isEmbeddedTab
-                ? html`
-                    <button
-                      type="button"
-                      class="btn btn-sm"
-                      ?disabled=${flags.printDisabled}
-                      @click=${() => emitSmEvent(this, 'sm-print')}
-                    >
-                      Print Pack Sheet
-                    </button>
-                  `
-                : ''
-            }
-            ${
-              isEmbeddedTab || !flags.isCompactMobile || !hasSecondaryActions
-                ? html`
-                    <button
-                      type="button"
-                      class="btn btn-sm"
-                      @click=${() => emitSmEvent(this, 'sm-open-advancing')}
-                    >
-                      Advancing Packet
-                    </button>
-                  `
-                : ''
-            }
-            ${
-              flags.isAdmin
-                ? html`<button
+        <div class="header-right">
+          ${
+            !isEmbeddedTab
+              ? html`
+                  <button
                     type="button"
                     class="btn btn-sm"
+                    ?disabled=${flags.printDisabled}
+                    @click=${() => emitSmEvent(this, 'sm-print')}
+                  >
+                    Print Pack Sheet
+                  </button>
+                `
+              : html`
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    @click=${() => emitSmEvent(this, 'sm-open-advancing')}
+                  >
+                    Advancing Packet
+                  </button>
+                `
+          }
+          ${
+            flags.isAdmin && !flags.isCompactMobile
+              ? html`
+                  <button
+                    type="button"
+                    class="btn btn-sm header-share-btn"
+                    aria-label="Share Link"
                     @click=${() => emitSmEvent(this, 'sm-open-share')}
                   >
-                    Share Link
-                  </button>`
-                : ''
-            }
-          </div>
-          ${
-            flags.isCompactMobile && hasSecondaryActions
-              ? html`<details class="mobile-more">
-                  <summary class="btn btn-sm">Tools ▾</summary>
-                  <div
-                    class="mobile-more-menu"
-                    @click=${(e: Event) => {
-                      const details = (e.currentTarget as HTMLElement).closest('details');
-                      if (details) details.open = false;
-                    }}
-                  >
-                    ${
-                      !isEmbeddedTab
-                        ? html`
-                            <button
-                              type="button"
-                              class="btn btn-sm"
-                              @click=${() => emitSmEvent(this, 'sm-open-advancing')}
-                            >
-                              Advancing Packet
-                            </button>
-                          `
-                        : ''
-                    }
-                    ${secondaryActions}
-                  </div>
-                </details>`
-              : !flags.isCompactMobile && hasSecondaryActions
-                ? html`<div class="header-actions-secondary">${secondaryActions}</div>`
-                : ''
+                    Share
+                  </button>
+                `
+              : ''
           }
+          <div class="header-popover-anchor">
+            <button
+              type="button"
+              class="btn btn-sm btn-quiet ev-more-btn"
+              data-popover-trigger="ev-more-popover"
+              popovertarget="ev-more-popover"
+              aria-expanded="false"
+              aria-label="More event actions"
+              title="More event actions"
+              @click=${(e: Event) => this.handlePopoverTriggerClick(e, 'ev-more-popover')}
+            >
+              ⋯
+            </button>
+            <div
+              id="ev-more-popover"
+              popover="auto"
+              class="sbus-popover ev-more-popover"
+              @toggle=${(e: Event) => this.handlePopoverToggle(e)}
+            >
+              <div class="sbus-popover-title">Event Actions</div>
+              <div class="ev-more-list">
+                ${
+                  !isEmbeddedTab
+                    ? html`
+                        <button
+                          type="button"
+                          class="btn btn-sm btn-quiet"
+                          @click=${() => {
+                            this.closePopover('ev-more-popover');
+                            emitSmEvent(this, 'sm-open-advancing');
+                          }}
+                        >
+                          Advancing Packet
+                        </button>
+                      `
+                    : html`
+                        <button
+                          type="button"
+                          class="btn btn-sm btn-quiet"
+                          ?disabled=${flags.printDisabled}
+                          @click=${() => {
+                            this.closePopover('ev-more-popover');
+                            emitSmEvent(this, 'sm-print');
+                          }}
+                        >
+                          Print Pack Sheet
+                        </button>
+                      `
+                }
+                ${
+                  flags.isCompactMobile && flags.isAdmin
+                    ? html`
+                        <button
+                          type="button"
+                          class="btn btn-sm btn-quiet"
+                          @click=${() => {
+                            this.closePopover('ev-more-popover');
+                            emitSmEvent(this, 'sm-open-share');
+                          }}
+                        >
+                          Share Link
+                        </button>
+                      `
+                    : ''
+                }
+                ${
+                  flags.isAdmin
+                    ? html`
+                        <button
+                          type="button"
+                          class="btn btn-sm btn-quiet"
+                          @click=${() => {
+                            this.closePopover('ev-more-popover');
+                            emitSmEvent(this, 'sm-edit');
+                          }}
+                        >
+                          ${flags.isClosed ? 'Edit Notes' : 'Edit Event'}
+                        </button>
+                      `
+                    : ''
+                }
+                ${
+                  !flags.offlineMode
+                    ? html`
+                        <button
+                          type="button"
+                          class="btn btn-sm btn-quiet"
+                          @click=${() => {
+                            this.closePopover('ev-more-popover');
+                            emitSmEvent(this, 'sm-toggle-pin');
+                          }}
+                        >
+                          ${flags.isPinned ? '✓ Pinned Offline' : 'Pin Offline'}
+                        </button>
+                        ${
+                          flags.isPinned
+                            ? html`
+                                <button
+                                  type="button"
+                                  class="btn btn-sm btn-quiet"
+                                  @click=${() => {
+                                    this.closePopover('ev-more-popover');
+                                    emitSmEvent(this, 'sm-refresh-pin');
+                                  }}
+                                >
+                                  Refresh Offline
+                                </button>
+                              `
+                            : ''
+                        }
+                      `
+                    : ''
+                }
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 

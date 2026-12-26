@@ -14,6 +14,7 @@ import type {
 } from '@stagemanifest/state';
 import { html, type TemplateResult } from 'lit';
 import '@stagemanifest/ui/define/sm-confirm-dialog';
+import './sm-event-overview-card.js';
 
 /** Renders the `@media print` sheet components for Pack and Advancing Packet. */
 export function renderEventPrintOverlays(p: {
@@ -152,6 +153,10 @@ export function renderEventTabPanel(p: {
     ${
       p.tab === 'plan'
         ? html`
+            <sm-event-overview-card
+              .event=${p.detail.event}
+              .instanceTimezone=${p.state.instanceTimezone}
+            ></sm-event-overview-card>
             <div class="split">
               <sm-event-gear-list
                 .store=${p.store}
