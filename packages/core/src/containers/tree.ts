@@ -221,3 +221,30 @@ export function buildContainerTree(
   const roots = childrenByParent.get(null) ?? [];
   return roots.map((root) => buildNode(root, new Set([root.id])));
 }
+
+/** Finds a `ContainerTreeNode` by `unitId` anywhere within a container forest. */
+export function findContainerNode(
+  nodes: readonly ContainerTreeNode[],
+  unitId: string,
+): ContainerTreeNode | null {
+  for (const node of nodes) {
+    if (node.unit.id === unitId) return node;
+    const nested = findContainerNode(node.childUnits, unitId);
+    if (nested) return nested;
+  }
+  return null;
+}
+
+/**
+ * Returns the authoritative `ContainerTreeNode` (serialized `childUnits`,
+ * positive-quantity `bulkPools`, and recursive `rollups`) for a single unit ID.
+ */
+export function getContainerNode(
+  unitId: string,
+  units: readonly AssetUnit[],
+  bulkStock: readonly BulkStock[],
+  modelsById: ReadonlyMap<string, ItemModel>,
+): ContainerTreeNode | null {
+  if (!unitId) return null;
+  return findContainerNode(buildContainerTree(units, bulkStock, modelsById), unitId);
+}

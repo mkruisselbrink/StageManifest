@@ -330,7 +330,10 @@ export class SmContainersView extends LitElement {
                                   <button
                                     type="button"
                                     class="btn btn-sm"
-                                    @click=${() => navigateTo('/bulk')}
+                                    @click=${() =>
+                                      navigateTo(
+                                        `/bulk?holder=${encodeURIComponent(`unit:${node.unit.id}`)}`,
+                                      )}
                                   >
                                     Manage
                                   </button>

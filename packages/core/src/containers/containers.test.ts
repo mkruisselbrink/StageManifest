@@ -11,7 +11,12 @@ import type {
 } from '../types/events.js';
 import { emptyModelSpecs, emptyVersionedList } from '../specs/types.js';
 import { expandPlannedEventContainers, materializeEventPackSnapshot } from './expand-event.js';
-import { buildContainerTree, MAX_CONTAINER_DEPTH, validateParentAssignment } from './tree.js';
+import {
+  buildContainerTree,
+  getContainerNode,
+  MAX_CONTAINER_DEPTH,
+  validateParentAssignment,
+} from './tree.js';
 import { deriveUnitLocation } from './unit-location.js';
 
 function makeModel(id: string, name: string, partial: Partial<ItemModel> = {}): ItemModel {
@@ -635,5 +640,47 @@ describe('expandPlannedEventContainers & idempotent materializeEventPackSnapshot
     expect(snap.newAssignments[0]!.unitId).toBe('u-mic2');
     expect(snap.newAssignments[0]!.eventItemId).toBe('ei-mic');
     expect(snap.newAssignments[0]!.packContainerUnitId).toBe('u-00-sub');
+  });
+
+  it('getContainerNode returns bulk-only and nested container contents using the shared tree rollups', () => {
+    const bagModel = makeModel('m-bag', 'Cable Bag', {
+      isContainer: true,
+      weightGrams: 1200,
+    });
+    const cableModel = makeModel('m-xlr', 'XLR 25ft', {
+      trackingMode: 'bulk',
+      weightGrams: 350,
+    });
+    const bag = makeUnit('u-bag', 'm-bag', { assetTag: 'BAG-1' });
+    const zeroPool: BulkStock = {
+      id: 'b-empty',
+      modelId: 'm-xlr',
+      locationId: null,
+      containerUnitId: 'u-bag',
+      quantity: 0,
+      notes: '',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const cablePool: BulkStock = {
+      id: 'b-xlr',
+      modelId: 'm-xlr',
+      locationId: null,
+      containerUnitId: 'u-bag',
+      quantity: 6,
+      notes: '',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const modelsById = new Map([
+      ['m-bag', bagModel],
+      ['m-xlr', cableModel],
+    ]);
+
+    const node = getContainerNode('u-bag', [bag], [zeroPool, cablePool], modelsById);
+    expect(node).not.toBeNull();
+    expect(node!.childUnits).toHaveLength(0);
+    expect(node!.bulkPools).toEqual([cablePool]);
+    expect(node!.rollups.bulkItemCount).toBe(6);
+    expect(node!.rollups.totalWeightGrams).toBe(1200 + 6 * 350);
+    expect(getContainerNode('u-missing', [bag], [cablePool], modelsById)).toBeNull();
   });
 });

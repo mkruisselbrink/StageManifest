@@ -7,13 +7,15 @@
  * per-unit Activity Timeline.
  */
 
-import type {
-  ActivityLog,
-  AssetUnit,
-  Attachment,
-  AttachmentKind,
-  IssueSeverity,
-  UnitIssue,
+import {
+  formatWeight,
+  getContainerNode,
+  type ActivityLog,
+  type AssetUnit,
+  type Attachment,
+  type AttachmentKind,
+  type IssueSeverity,
+  type UnitIssue,
 } from '@stagemanifest/core';
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
@@ -166,33 +168,89 @@ export class SmUnitSidebar extends LitElement {
   }
 
   protected override render() {
-    const modelNamesById = new Map(this.state.allModels.map((m) => [m.id, m.name]));
+    const modelsById = new Map(this.state.allModels.map((m) => [m.id, m]));
+    const containerNode = getContainerNode(
+      this.unitId,
+      this.state.units,
+      this.state.bulkStock,
+      modelsById,
+    );
+    const childUnits = containerNode
+      ? containerNode.childUnits.map((n) => n.unit)
+      : this.childUnits;
+    const bulkPools = containerNode?.bulkPools ?? [];
+    const totalEntries = childUnits.length + bulkPools.length;
     const canReport = !this.state.offlineMode;
 
     return html`
       <div class="side-stack">
         <section class="card">
-          <h2 class="side-title">Mounted / Attached Children (${this.childUnits.length})</h2>
+          <div class="side-head">
+            <h2 class="side-title-flush">Contents / Children (${totalEntries})</h2>
+            ${
+              bulkPools.length > 0
+                ? html`<button
+                    type="button"
+                    class="link-btn sm-text-sm"
+                    @click=${() =>
+                      navigateTo(`/bulk?holder=${encodeURIComponent(`unit:${this.unitId}`)}`)}
+                  >
+                    Manage Bulk →
+                  </button>`
+                : ''
+            }
+          </div>
           ${
-            this.childUnits.length === 0
-              ? html`<div class="sm-muted-sm">No child units mounted or attached.</div>`
-              : this.childUnits.map(
-                  (c) => html`
-                    <div class="side-row">
-                      <button
-                        type="button"
-                        class="link-btn"
-                        @click=${() => navigateTo(`/u/${encodeURIComponent(c.assetTag)}`)}
-                      >
-                        <span class="mono">${c.assetTag}</span> ·
-                        ${c.name ?? modelNamesById.get(c.modelId) ?? 'Unit'}
-                      </button>
-                      <span class="badge">
-                        ${c.mountKind ? formatMountKind(c.mountKind) : 'In Container'}
-                      </span>
-                    </div>
-                  `,
-                )
+            totalEntries === 0
+              ? html`<div class="sm-muted-sm">No child units or bulk stock in this container.</div>`
+              : html`
+                  ${childUnits.map(
+                    (c) => html`
+                      <div class="side-row">
+                        <button
+                          type="button"
+                          class="link-btn"
+                          @click=${() => navigateTo(`/u/${encodeURIComponent(c.assetTag)}`)}
+                        >
+                          <span class="mono">${c.assetTag}</span> ·
+                          ${c.name ?? modelsById.get(c.modelId)?.name ?? 'Unit'}
+                        </button>
+                        <span class="badge">
+                          ${c.mountKind ? formatMountKind(c.mountKind) : 'In Container'}
+                        </span>
+                      </div>
+                    `,
+                  )}
+                  ${bulkPools.map((b) => {
+                    const bm = modelsById.get(b.modelId);
+                    return html`
+                      <div class="side-row">
+                        <button
+                          type="button"
+                          class="link-btn"
+                          @click=${() => navigateTo(`/models/${encodeURIComponent(b.modelId)}`)}
+                        >
+                          ${bm?.name ?? b.modelId}
+                        </button>
+                        <span class="badge tabular">
+                          ×${b.quantity}
+                          ${bm?.trackingMode === 'consumable' ? 'Consumable' : 'Bulk'}
+                        </span>
+                      </div>
+                    `;
+                  })}
+                  ${
+                    containerNode && containerNode.rollups.totalWeightGrams > 0
+                      ? html`<div class="sm-muted-sm sm-mt-xs tabular">
+                          Loaded weight:
+                          ${formatWeight(
+                            containerNode.rollups.totalWeightGrams,
+                            this.state.unitSystem,
+                          )}${containerNode.rollups.missingWeightCount > 0 ? '+' : ''}
+                        </div>`
+                      : ''
+                  }
+                `
           }
         </section>
 

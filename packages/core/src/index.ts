@@ -203,6 +203,8 @@ export {
 export {
   MAX_CONTAINER_DEPTH,
   buildContainerTree,
+  findContainerNode,
+  getContainerNode,
   validateParentAssignment,
   type ContainerRollups,
   type ContainerTreeNode,
