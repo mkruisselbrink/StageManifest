@@ -54,7 +54,6 @@ export class SmApp extends LitElement {
     mobileNavOpen: { state: true },
     mobileSearchOpen: { state: true },
     helpModalOpen: { state: true },
-    updateBannerDismissed: { state: true },
     offlinePreloadBannerDismissed: { state: true },
   };
 
@@ -85,7 +84,6 @@ export class SmApp extends LitElement {
   private mobileNavOpen = false;
   private mobileSearchOpen = false;
   private helpModalOpen = false;
-  private updateBannerDismissed = false;
   private offlinePreloadBannerDismissed = false;
   private unsub: (() => void) | null = null;
 
@@ -297,7 +295,7 @@ export class SmApp extends LitElement {
               synced-at=${s.lastSyncedAt ? formatDateTime(s.lastSyncedAt, s.instanceTimezone) : ''}
             ></sm-offline-banner>
             ${
-              this.shellWindow.swUpdateReady && !this.updateBannerDismissed
+              this.shellWindow.swUpdateReady && !this.shellWindow.swUpdateDismissed
                 ? html`<sbus-status-banner
                     .open=${true}
                     tone="info"
@@ -310,7 +308,7 @@ export class SmApp extends LitElement {
                       data-testid="btn-sw-reload"
                       @click=${() => this.shellWindow.applyServiceWorkerUpdate()}
                     >
-                      Reload to update
+                      Update now
                     </button>
                     <button
                       slot="actions"
@@ -318,9 +316,7 @@ export class SmApp extends LitElement {
                       class="btn btn-sm"
                       data-testid="btn-sw-dismiss"
                       aria-label="Dismiss update banner"
-                      @click=${() => {
-                        this.updateBannerDismissed = true;
-                      }}
+                      @click=${() => this.shellWindow.dismissServiceWorkerUpdate()}
                     >
                       Dismiss
                     </button>
