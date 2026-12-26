@@ -225,14 +225,15 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
         'Event Detail Acoustic Sim Tab, `.gll` Streaming, `max()` PA/Sub Reconciliation & Offline Fallback',
       routes: '`/events/:id?tab=speakersim` & `?tab=plan`',
       steps: [
-        '**Live Acoustic Sim (`?tab=speakersim`):** Open `Arena Tour Soundcheck` → **Acoustic Sim**, click **`+ Create Acoustic Sim`**, stream `ev-linearray.gll` into **Event Speakers**, select multi-box `LineArray 110x20` (`gll-boxtype-option-1`) twice (`2 / 2`), place `QSC KS118 Powered Sub` twice (`2 / 1`), and click **Save to StageManifest** (or verify stored `plotSvgs` fallback when `SPEAKERSIM_APP_URL` is unconfigured).',
+        '**Live Acoustic Sim (`?tab=speakersim`):** Open `Arena Tour Soundcheck` → **Acoustic Sim** (flex-fill `100dvh` desktop workspace with zero outer page scrollbar and hidden outer doc bar while connected), click **`+ Create Acoustic Sim`**, verify the in-embed `[PA Acoustic Sim ▾] [+] [⋯]` switcher and Fullscreen mode, stream `ev-linearray.gll` into **Event Speakers**, select multi-box `LineArray 110x20` (`gll-boxtype-option-1`) twice (`2 / 2`), place `QSC KS118 Powered Sub` twice (`2 / 1`), and click **Save to StageManifest** (or verify the fallback outer doc bar and stored `plotSvgs` when `SPEAKERSIM_APP_URL` is unconfigured).',
         '**Domain-Grouped `max()` PA/Sub Reconciliation:** Switch to **Plan & Readiness** confirming `Stage Plot & Acoustic Sim Model Demands` reconciles `SoundTools LineArray 100` across `stageplot` (2) and `speakersim` (2) via `max(2, 2) = 2` (`OK`, never double-counted to 4) and reconciles `QSC KS118 Powered Sub` via `max(1, 2) = 2` (`Short 1`); click **`+ Add 1 to Event`** to resolve the shortfall.',
-        '**Offline `plotSvgs` Fallback:** Pin the event offline (`Pin Offline`), switch offline, return to **Acoustic Sim**, and confirm `<sm-embed-app-frame>` renders stored `derivedExports.plotSvgs` (`<img src="blob:...">`) cleanly with `"Offline preview — connect once to load the interactive Acoustic Sim editor"`.',
+        '**Offline Fallback Outer Doc Bar & `plotSvgs` Preview:** Pin the event offline via **⋯ → Pin Offline**, switch offline, return to **Acoustic Sim**, and confirm the compact fallback outer doc bar (`⋯` options with `Rev N` / `Rename Sim` / `Delete Sim`) appears alongside stored `derivedExports.plotSvgs` (`<img src="blob:...">`) with `"Offline preview — connect once to load the interactive Acoustic Sim editor"`.',
       ],
       shots: [
         {
           shot: 'cuj24-embedded-speakersim-studio',
-          caption: 'CUJ-24a Event Detail Acoustic Sim Tab with Placed LineArray .gll & Subwoofers',
+          caption:
+            'CUJ-24a Flex-Fill Event Detail Acoustic Sim Tab with In-Embed PA Acoustic Sim ▾ / + / ⋯ Switcher & Placed LineArray .gll',
         },
         {
           shot: 'cuj24-speakersim-readiness-reconciliation',
@@ -240,7 +241,8 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
         },
         {
           shot: 'cuj24-speakersim-offline-fallback',
-          caption: 'CUJ-24c Event Acoustic Sim Offline Read-Only Stored plotSvgs Preview',
+          caption:
+            'CUJ-24c Event Acoustic Sim Offline Fallback Outer Doc Bar & Stored plotSvgs Preview',
         },
       ],
     },
@@ -375,6 +377,40 @@ export async function runEmbeddedSpeakerSimJourneys(
       ),
       tid('wss-embed-save-btn').click(),
     ]);
+
+    // Verify flex-fill (zero outer page scrollbar), hidden outer doc bar, and in-embed switcher + Fullscreen
+    await expect(page.locator('sm-event-embedded-doc-host .ed-doc-bar')).toHaveCount(0);
+    const hasOuterScroll = await page.evaluate(
+      () => document.documentElement.scrollHeight > window.innerHeight + 2,
+    );
+    expect(hasOuterScroll).toBe(false);
+    await expect(tid('wss-embed-doc-switcher')).toContainText('PA Acoustic Sim');
+    await expect(tid('wss-embed-doc-add')).toBeVisible();
+    await expect(tid('wss-embed-doc-more')).toBeVisible();
+
+    await tid('wss-embed-doc-add').click();
+    await page.locator('#ed-new-label').fill('Delay Tower Sim');
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(tid('wss-embed-doc-switcher')).toContainText('Delay Tower Sim', {
+      timeout: 15_000,
+    });
+    await tid('wss-embed-doc-switcher').click();
+    await frame
+      .locator('[data-testid^="wss-embed-doc-option-"]')
+      .filter({ hasText: 'PA Acoustic Sim' })
+      .click();
+    await expect(tid('wss-embed-doc-switcher')).toContainText('PA Acoustic Sim', {
+      timeout: 15_000,
+    });
+    await tid('wss-embed-fullscreen-btn').click();
+    await expect(
+      page.locator('sm-event-embedded-doc-host sm-embed-app-frame .embed-shell.is-fullscreen'),
+    ).toBeVisible();
+    await expect(tid('wss-embed-doc-switcher')).toContainText('PA Acoustic Sim');
+    await tid('wss-embed-fullscreen-btn').click();
+    await expect(
+      page.locator('sm-event-embedded-doc-host sm-embed-app-frame .embed-shell.is-fullscreen'),
+    ).toHaveCount(0);
   } else {
     await expect(page.locator('[data-testid="embed-unconfigured"]')).toBeVisible();
     const simSummary = mkSummary('speakersim', 'PA Acoustic Sim', [
@@ -427,12 +463,22 @@ export async function runEmbeddedSpeakerSimJourneys(
     'OK',
   );
 
-  await page.getByRole('button', { name: 'Pin Offline' }).click();
-  await page.getByText('Pinned Offline').waitFor();
+  await page.getByRole('button', { name: 'More event actions' }).click();
+  await page.getByRole('button', { name: 'Pin Offline', exact: true }).click();
+  await page
+    .getByRole('region', { name: 'Notifications' })
+    .getByText('Pinned read-only venue bundle offline')
+    .waitFor();
   await ctx.setOffline(true);
   await page.evaluate(() => window.dispatchEvent(new Event('offline')));
   await page.getByRole('tab', { name: 'Acoustic Sim' }).click();
   await expect(page.getByText(/Offline — Read-Only Venue Mode/)).toBeVisible();
+  await expect(page.locator('sm-event-embedded-doc-host .ed-doc-bar')).toBeVisible();
+  await expect(
+    page.locator('sm-event-embedded-doc-host .ed-doc-bar').getByRole('button', {
+      name: 'Acoustic Sim options',
+    }),
+  ).toBeVisible();
   await expect(
     page.getByText('Offline preview — connect once to load the interactive Acoustic Sim editor'),
   ).toBeVisible();
@@ -508,7 +554,8 @@ export async function runEmbeddedSpeakerSimJourneys(
   await page.unroute('**/api/models/mod-line-array');
 
   await page.goto(`${baseUrl}/events/evt-arena-sim`);
-  await page.getByRole('button', { name: 'Refresh Offline' }).click();
+  await page.getByRole('button', { name: 'More event actions' }).click();
+  await page.getByRole('button', { name: 'Refresh Offline', exact: true }).click();
   await page
     .getByRole('region', { name: 'Notifications' })
     .getByText('Refreshed offline venue bundle')

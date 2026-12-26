@@ -285,22 +285,24 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
   slug: 'embedded-stageplot',
   title: 'Embedded WebStagePlot Studio, Readiness Reconciliation & Advancing',
   summary:
-    'Two-origin embedded WebStagePlot editor, multi-stage document switching, live Event Gear placement & StageManifest Model linking, cross-app Readiness shortfall reconciliation with live catalog-updated push, unified Advancing Packet printing, dark mode, mobile responsiveness, and crew offline SVG + patch previews.',
+    'Two-origin embedded WebStagePlot editor inside flex-fill 100dvh Event workspace, in-embed [Main Stage ▾] [+] [⋯] document switching & Fullscreen mode, live Event Gear placement & StageManifest Model linking, cross-app Readiness shortfall reconciliation with live catalog-updated push, unified Advancing Packet printing, dark mode, mobile responsiveness, and offline fallback outer doc bar + stored SVG/patch previews.',
   scriptPath: 'docs/scripts/cuj-embedded-stageplot.ts',
   journeys: [
     {
       id: 'CUJ-13',
-      title: 'Embedded WebStagePlot Studio, Multi-Stage Switching & Readiness Reconciliation',
+      title:
+        'Embedded WebStagePlot Studio, In-Embed Multi-Stage Switching & Readiness Reconciliation',
       routes: '`/events/:id?tab=stage-plot` & `?tab=plan`',
       steps: [
-        '**Live Embedded Studio (`Stage Plot & Patch`):** Open `Summer Park Festival` → **Stage Plot & Patch** and launch the `Main Stage` document inside the sandboxed `<sm-embed-app-frame>` (falling back cleanly to stored `derivedExports` SVG + patch previews when offline or unconfigured). Verify `Event Gear` tracks packed counts (`0 / 2 placed`), place `EV Everse 8 Powered Speaker`, link a Vocal Mic to `Shure SM58 Vocal Mic` via `StageManifest Model`, add a `VIP Courtyard` stage document, and click **Save to StageManifest**.',
+        '**Live Embedded Studio (`Stage Plot & Patch`):** Open `Summer Park Festival` → **Stage Plot & Patch**, verify the compact 1-row Event header and flex-fill desktop container (zero outer page scrollbar, outer doc bar hidden while live guest is connected), and launch `Main Stage` inside `<sm-embed-app-frame>` (falling back cleanly to the compact fallback outer doc bar + stored `derivedExports` SVG/patch previews when offline or unconfigured). Verify `Event Gear` tracks packed counts (`0 / 2 placed`), place `EV Everse 8 Powered Speaker`, link a Vocal Mic to `Shure SM58 Vocal Mic`, click **Save to StageManifest**, add `VIP Courtyard` and switch back to `Main Stage` via the in-embed `[Main Stage ▾] [+] [⋯]` switcher, and verify Fullscreen mode.',
         '**Readiness Reconciliation, Cable Runs, Advisories & Live `catalog-updated` Push:** Switch to **Plan & Readiness** confirming `embeddedModelDemands` surfaces `Shure SM58 Vocal Mic` (`Short 1`) alongside `embeddedPreflight`; click **`+ Add 1 to Event`** to resolve the shortfall and verify live `catalog-updated` pushes updated `1 / 1 placed` counters into the embedded editor without reloading the iframe. Also verify `Stage Plot Pre-Flight` highlights, length-aware `Length-Verified Stage Cable Runs` (`Too Short` / `OK`), and `Stage Plot Advisories` (`Unlinked Gear`).',
         '**Dark Mode Theme Propagation:** Switch **Settings → Theme** to `Dark`, return to **Stage Plot & Patch**, and verify `resolveEmbedTheme` keeps the embedded canvas and controls legible in dark mode.',
       ],
       shots: [
         {
           shot: 'cuj13-embedded-stageplot-studio',
-          caption: 'CUJ-13a Embedded WebStagePlot Studio & Multi-Stage Switcher',
+          caption:
+            'CUJ-13a Flex-Fill Embedded WebStagePlot Studio & In-Embed Main Stage ▾ / + / ⋯ Switcher',
         },
         {
           shot: 'cuj13-embedded-patch-drawer',
@@ -339,7 +341,7 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
       routes: '`/events/:id` (`Advancing Packet`, `@media print`, Crew Offline)',
       steps: [
         '**Advancing Packet Configuration & `@media print`:** Open **Advancing Packet**, select `Main Stage: Headliner` from the Stage Plot / Act picker (omitting `VIP Courtyard`), toggle **Stage Plot (vector SVG)**, **AC Power Circuit Schedule**, and **Input / Output Patch List**, and print US Letter Portrait output.',
-        '**Mobile (`390×844`) & Crew Offline Venue Preview:** Verify zero horizontal page overflow at `390×844`, sign in as `crew`, click **Pin Offline**, go offline (`Offline — Read-Only Venue Mode`), and confirm **Stage Plot & Patch** renders stored `derivedExports.plotSvgs` (`<img src="blob:...">`) + `patchSheet` tables with `"Offline preview — connect once to load the interactive Stage Plot editor"`.',
+        '**Mobile (`390×844`) & Crew Offline Venue Preview:** Verify zero horizontal page overflow at `390×844`, pin the event offline via **⋯ → Pin Offline**, go offline (`Offline — Read-Only Venue Mode`), and confirm **Stage Plot & Patch** displays the offline fallback outer doc bar (`⋯` options) and renders stored `derivedExports.plotSvgs` (`<img src="blob:...">`) + `patchSheet` tables with `"Offline preview — connect once to load the interactive Stage Plot editor"`.',
       ],
       shots: [
         {
@@ -547,11 +549,30 @@ export async function runEmbeddedStagePlotJourneys(
       frame.locator('[data-testid="wsp-save-btn"]').click(),
     ]);
 
-    await page.getByRole('button', { name: '+ Add Stage Plot' }).click();
+    // Verify flex-fill (zero outer page scrollbar) & hidden outer doc bar while live guest is connected
+    await expect(page.locator('sm-event-embedded-doc-host .ed-doc-bar')).toHaveCount(0);
+    const hasOuterScroll = await page.evaluate(
+      () => document.documentElement.scrollHeight > window.innerHeight + 2,
+    );
+    expect(hasOuterScroll).toBe(false);
+
+    // Create VIP Courtyard and switch back to Main Stage via the in-embed [Main Stage ▾] [+] [⋯] switcher
+    await frame.locator('[data-testid="wsp-embed-doc-add"]').click();
     await page.locator('#ed-new-label').fill('VIP Courtyard');
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.getByRole('tab', { name: 'VIP Courtyard' }).waitFor();
-    await page.getByRole('tab', { name: 'Main Stage' }).click();
+    await expect(frame.locator('[data-testid="wsp-embed-doc-switcher"]')).toContainText(
+      'VIP Courtyard',
+      { timeout: 15_000 },
+    );
+    await frame.locator('[data-testid="wsp-embed-doc-switcher"]').click();
+    await frame
+      .locator('[data-testid^="wsp-embed-doc-option-"]')
+      .filter({ hasText: 'Main Stage' })
+      .click();
+    await expect(frame.locator('[data-testid="wsp-embed-doc-switcher"]')).toContainText(
+      'Main Stage',
+      { timeout: 15_000 },
+    );
     await frame.locator('[data-testid="wsp-save-btn"]').waitFor({
       state: 'visible',
       timeout: 15_000,
@@ -560,6 +581,20 @@ export async function runEmbeddedStagePlotJourneys(
       state: 'attached',
       timeout: 15_000,
     });
+
+    // Verify Fullscreen toggle keeps in-embed switcher active, then exit Fullscreen
+    await frame.locator('[data-testid="wsp-embed-fullscreen-btn"]').click();
+    await expect(
+      page.locator('sm-event-embedded-doc-host sm-embed-app-frame .embed-shell.is-fullscreen'),
+    ).toBeVisible();
+    await expect(frame.locator('[data-testid="wsp-embed-doc-switcher"]')).toContainText(
+      'Main Stage',
+    );
+    await frame.locator('[data-testid="wsp-embed-fullscreen-btn"]').click();
+    await expect(
+      page.locator('sm-event-embedded-doc-host sm-embed-app-frame .embed-shell.is-fullscreen'),
+    ).toHaveCount(0);
+
     await dismissToasts();
     await frame
       .getByText('Saved to StageManifest')
@@ -840,12 +875,22 @@ export async function runEmbeddedStagePlotJourneys(
     .getByRole('button', { name: /^Events/ })
     .click();
   await page.getByText('Summer Park Festival', { exact: true }).click();
-  await page.getByRole('button', { name: 'Pin Offline' }).click();
-  await page.getByText('Pinned Offline').waitFor();
+  await page.getByRole('button', { name: 'More event actions' }).click();
+  await page.getByRole('button', { name: 'Pin Offline', exact: true }).click();
+  await page
+    .getByRole('region', { name: 'Notifications' })
+    .getByText('Pinned read-only venue bundle offline')
+    .waitFor();
 
   await ctx.setOffline(true);
   await page.getByRole('tab', { name: 'Stage Plot & Patch' }).click();
   await expect(page.getByText(/Offline — Read-Only Venue Mode/)).toBeVisible();
+  await expect(page.locator('sm-event-embedded-doc-host .ed-doc-bar')).toBeVisible();
+  await expect(
+    page.locator('sm-event-embedded-doc-host .ed-doc-bar').getByRole('button', {
+      name: 'Stage Plot options',
+    }),
+  ).toBeVisible();
   await expect(
     page.getByText('Offline preview — connect once to load the interactive Stage Plot editor'),
   ).toBeVisible();

@@ -52,7 +52,7 @@ npm run docs:cujs:render
 
 ### [Embedded WebStagePlot Studio, Readiness Reconciliation & Advancing](embedded-stageplot.md)
 
-- **CUJ-13** — Embedded WebStagePlot Studio, Multi-Stage Switching & Readiness Reconciliation (`/events/:id?tab=stage-plot` & `?tab=plan`) · 8 shots
+- **CUJ-13** — Embedded WebStagePlot Studio, In-Embed Multi-Stage Switching & Readiness Reconciliation (`/events/:id?tab=stage-plot` & `?tab=plan`) · 8 shots
 - **CUJ-14** — Unified Advancing Packet, Mobile Layout & Crew Offline Stage Plot Preview (`/events/:id` (`Advancing Packet`, `@media print`, Crew Offline)) · 7 shots
 
 ### [Catalog Hygiene, Stand Types, Enrichment, Sharing & RF Overlaps](catalog-hygiene-and-sharing.md)

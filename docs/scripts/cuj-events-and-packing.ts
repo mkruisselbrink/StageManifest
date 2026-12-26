@@ -50,8 +50,8 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
       steps: [
         '**Events & Pack Lists** (`/events`) groups events into **Upcoming & Active** and **Past & Closed**, displays full `Start – End` windows, surfaces `Overlaps: Courtyard Jazz Quartet` warning pills on overlapping shows, and provides **Duplicate** and **+ New Event**.',
         'Submitting **+ New Event** creates `Repair Bench: EW-D Ch 2` (`Repair` kind) live; applying `Small Acoustic PA` via the searchable `<sm-kit-picker>` merges kit items with pinned `00005`; **Back to Planned** confirmation and duplicating + confirmed **Cancel Event** (enforcing closed-event notes-only immutability) populate **Past & Closed**.',
-        'Opening **Civic Center Summer Gala** shows the formatted window with timezone abbreviation (`PDT`), venue, address, client, contact, crew notes, embedded **Acoustic Sim** tab (`?tab=speakersim`, `+ Create Acoustic Sim`, readiness reconciliation & offline fallback), humanized `Manually Added` source pills, inline unit pinning & line notes, unified inline `▸ Contains 2 units + 1 bulk pool` container disclosure with health badges, **Event & Stage Plot Readiness**, and **Availability & Conflicts**.',
-        'Clicking **Edit Event** opens the unified timezone-consistent event metadata & crew notes editor.',
+        'Opening **Civic Center Summer Gala** displays the compact 1-row Event header (status pill lifecycle popover, **ℹ Details** venue/crew notes popover, **Share**, and **⋯** actions menu) with the **Event Overview & Lifecycle** summary card at the top of **Plan & Readiness**, embedded **Acoustic Sim** tab (`?tab=speakersim`, `+ Create Acoustic Sim`, readiness reconciliation & offline fallback), humanized `Manually Added` source pills, inline unit pinning & line notes, unified inline `▸ Contains 2 units + 1 bulk pool` container disclosure with health badges, **Event & Stage Plot Readiness**, and **Availability & Conflicts**.',
+        'Opening **⋯ → Edit Event** (or **ℹ Details → Edit Event…**) opens the unified timezone-consistent event metadata & crew notes editor.',
         'Clicking **House-Supplied** on `Speaker Stand` shows `2 needed · 2 waived (house)` + **Clear Waiver**, and expanding `▸ Contains 2 units + 1 bulk pool` directly under the Gear List lets admins **Exclude** broken `00012 (EW-D Ch 2)` (`Needs Repair`, `Blocking Issue`) cleanly without a duplicate side panel.',
       ],
       shots: [
@@ -89,7 +89,7 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
         'While an event is `planned`, **Pack & Return** presents **Start Packing** alongside an expanded **Planned Gear Preview** showing mounted/contained children (`00011`, excluded `00012`, and `Container Bulk` XLRs) and consumables (`Black Gaffer Tape 2"`).',
         'Clicking **Start Packing** materializes the pack snapshot: scanning unplanned `00020` triggers the `409` **Unplanned Gear — Add to Event?** gate; scanning `00001` assigns & packs it (auto-nesting `↳ 00003`), then **`Pack + Contents`** on `00001` packs `00003` in one batch; `00010` offers both individual `Pack` and **`Pack + Contents`** (packed individually so `00011` stays unpacked); green `✓ Packed` states highlight progress while hiding dead `Return` buttons during Packing; and **Bulk & Consumable Items** distinguishes bound warehouse pools (`From Main Warehouse › Cable Bin A`, `Packed: 1/2`) from container contents (`In 00010 · RF Rack A`) with stock-capped quantities.',
         'Switching to `@media print` renders the full-page 3-section fixed-column **Pack Sheet** (`<sm-event-pack-sheet>`): **1. Serialized Gear & Containers** (nested child units, container bulk, and struck-through `EXCLUDED` mounted children), **2. Unassigned Serialized Gear** (write-in blanks), and **3. Loose Bulk & Consumables** (resolved storage bin, `—` IN for consumables), plus effective unit weight, replacement value, and print timestamp.',
-        'Clicking **Pin Offline** caches the read-only venue bundle so switching offline displays the **Offline — Read-Only Venue Mode** banner while preserving accurate pack/return status badges.',
+        'Pinning offline via **⋯ → Pin Offline** caches the read-only venue bundle so switching offline displays the **Offline — Read-Only Venue Mode** banner while preserving accurate pack/return status badges.',
         'Attempting **Mark Packed** with unchecked items triggers the server `409` **Incomplete Pack — Confirm Transition** modal enumerating both unpacked units (`00011`: `Not packed`) and unassigned serialized models (`EV Everse 8`: `1 of 2 assigned`, `SQ-5`: `0 of 1 assigned`) plus provenance-labeled bulk items.',
         'Advancing to **Load Out (On Site)** shows static `Packed` badges on packed units, hides `Return` on never-packed units (`00011`, labeled `Not packed`), and provides individual `Return` plus **`Return + Contents`** shortcuts (`00001` + attached `00003` returned together via **`Return + Contents`**; `00010` and `1×` loose XLR left unreturned).',
         'Attempting **Mark Returned** triggers the server `409` **Unreturned Items — Confirm Return** modal listing **only** packed-and-unreturned items (`00010` + `1× XLR Cable 25 ft`; already-returned `00003` and never-packed `00011` are programmatically verified absent), offering both **Mark unreturned serialized units as Missing** and **Deduct unreturned bulk items from stock (write off loss)**.',
@@ -194,10 +194,11 @@ export async function runEventLifecycleJourneys(
     .locator('sm-confirm-dialog[open]')
     .getByRole('button', { name: 'Cancel Event', exact: true })
     .click();
-  await expect(page.getByText('Cancelled', { exact: true }).first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Edit Notes' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Event status: Cancelled/ })).toBeVisible();
+  await page.getByRole('button', { name: 'More event actions' }).click();
+  await expect(page.getByRole('button', { name: 'Edit Notes', exact: true })).toBeVisible();
   // Verify closed-event notes-only Edit Notes modal submits cleanly
-  await page.getByRole('button', { name: 'Edit Notes' }).click();
+  await page.getByRole('button', { name: 'Edit Notes', exact: true }).click();
   await page.getByRole('heading', { name: 'Edit Event Notes' }).waitFor();
   await page.getByLabel('Internal Notes').fill('Cancelled — repaired in-house.');
   await page.getByRole('button', { name: 'Save Notes' }).click();
@@ -210,7 +211,17 @@ export async function runEventLifecycleJourneys(
   await expect(page.getByRole('heading', { name: /Past & Closed/ })).toBeVisible();
   await page.getByText('Civic Center Summer Gala', { exact: true }).click();
   await page.getByRole('heading', { name: 'Civic Center Summer Gala' }).waitFor();
+  await expect(page.getByRole('heading', { name: 'Event Overview & Lifecycle' })).toBeVisible();
   await expect(page.getByText(/Needs Repair: 00002/)).toBeVisible();
+  // Verify compact header Status lifecycle popover & Details popover open cleanly
+  const statusTrigger = page.getByRole('button', { name: /Event status: Planned/ });
+  await statusTrigger.click();
+  await expect(page.getByText('Event Lifecycle', { exact: true })).toBeVisible();
+  await statusTrigger.click();
+  const detailsTrigger = page.getByRole('button', { name: /Details/ });
+  await detailsTrigger.click();
+  await expect(page.getByText('Venue & Crew Notes', { exact: true })).toBeVisible();
+  await detailsTrigger.click();
   await snapFull('cuj08-event-plan');
 
   // Embedded Acoustic Sim tab (?tab=speakersim) -> + Create Acoustic Sim -> Readiness / offline fallback
@@ -288,7 +299,8 @@ export async function runEventLifecycleJourneys(
   );
   await expect(page.locator('[data-testid="embedded-model-demands"]')).toContainText('OK');
 
-  await page.getByRole('button', { name: 'Edit Event' }).click();
+  await page.getByRole('button', { name: 'More event actions' }).click();
+  await page.getByRole('button', { name: 'Edit Event', exact: true }).click();
   await page.getByRole('heading', { name: 'Edit Event' }).waitFor();
   await page.getByLabel('Internal Notes').fill('Confirmed south dock loading pass.');
   await snap('cuj08-event-edit-modal');
@@ -387,9 +399,13 @@ export async function runEventLifecycleJourneys(
   await snapFull('cuj09-event-pack-sheet-print');
   await page.emulateMedia({ media: 'screen' });
 
-  // CUJ-9c: Pin Offline & Offline Venue Mode banner
-  await page.getByRole('button', { name: 'Pin Offline' }).click();
-  await page.getByText('Pinned Offline').waitFor();
+  // CUJ-9c: Pin Offline (via ⋯ menu) & Offline Venue Mode banner
+  await page.getByRole('button', { name: 'More event actions' }).click();
+  await page.getByRole('button', { name: 'Pin Offline', exact: true }).click();
+  await page
+    .getByRole('region', { name: 'Notifications' })
+    .getByText('Pinned read-only venue bundle offline')
+    .waitFor();
   await ctx.setOffline(true);
   await page.evaluate(() => window.dispatchEvent(new Event('offline')));
   await page.getByText(/Read-Only Venue Mode/i).waitFor();
@@ -453,7 +469,7 @@ export async function runEventLifecycleJourneys(
   await packModals.getByLabel('Deduct unreturned bulk items from stock (write off loss)').check();
   await snap('cuj09-event-return-confirm409');
   await packModals.getByRole('button', { name: 'Confirm & Close Event' }).click();
-  await expect(page.getByText('Returned', { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /Event status: Returned/ })).toBeVisible();
   await snap('cuj09-event-returned');
 
   // Verify DB invariants post-return:

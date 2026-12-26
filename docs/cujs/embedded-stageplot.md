@@ -2,7 +2,7 @@
 
 # Embedded WebStagePlot Studio, Readiness Reconciliation & Advancing
 
-Two-origin embedded WebStagePlot editor, multi-stage document switching, live Event Gear placement & StageManifest Model linking, cross-app Readiness shortfall reconciliation with live catalog-updated push, unified Advancing Packet printing, dark mode, mobile responsiveness, and crew offline SVG + patch previews.
+Two-origin embedded WebStagePlot editor inside flex-fill 100dvh Event workspace, in-embed [Main Stage ▾] [+] [⋯] document switching & Fullscreen mode, live Event Gear placement & StageManifest Model linking, cross-app Readiness shortfall reconciliation with live catalog-updated push, unified Advancing Packet printing, dark mode, mobile responsiveness, and offline fallback outer doc bar + stored SVG/patch previews.
 
 - **Back to index:** [CUJ Index](README.md)
 - **Executable spec:** [`docs/scripts/cuj-embedded-stageplot.ts`](../../docs/scripts/cuj-embedded-stageplot.ts)
@@ -10,13 +10,13 @@ Two-origin embedded WebStagePlot editor, multi-stage document switching, live Ev
 
 ---
 
-## CUJ-13 — Embedded WebStagePlot Studio, Multi-Stage Switching & Readiness Reconciliation (`/events/:id?tab=stage-plot` & `?tab=plan`)
+## CUJ-13 — Embedded WebStagePlot Studio, In-Embed Multi-Stage Switching & Readiness Reconciliation (`/events/:id?tab=stage-plot` & `?tab=plan`)
 
-1. **Live Embedded Studio (`Stage Plot & Patch`):** Open `Summer Park Festival` → **Stage Plot & Patch** and launch the `Main Stage` document inside the sandboxed `<sm-embed-app-frame>` (falling back cleanly to stored `derivedExports` SVG + patch previews when offline or unconfigured). Verify `Event Gear` tracks packed counts (`0 / 2 placed`), place `EV Everse 8 Powered Speaker`, link a Vocal Mic to `Shure SM58 Vocal Mic` via `StageManifest Model`, add a `VIP Courtyard` stage document, and click **Save to StageManifest**.
+1. **Live Embedded Studio (`Stage Plot & Patch`):** Open `Summer Park Festival` → **Stage Plot & Patch**, verify the compact 1-row Event header and flex-fill desktop container (zero outer page scrollbar, outer doc bar hidden while live guest is connected), and launch `Main Stage` inside `<sm-embed-app-frame>` (falling back cleanly to the compact fallback outer doc bar + stored `derivedExports` SVG/patch previews when offline or unconfigured). Verify `Event Gear` tracks packed counts (`0 / 2 placed`), place `EV Everse 8 Powered Speaker`, link a Vocal Mic to `Shure SM58 Vocal Mic`, click **Save to StageManifest**, add `VIP Courtyard` and switch back to `Main Stage` via the in-embed `[Main Stage ▾] [+] [⋯]` switcher, and verify Fullscreen mode.
 2. **Readiness Reconciliation, Cable Runs, Advisories & Live `catalog-updated` Push:** Switch to **Plan & Readiness** confirming `embeddedModelDemands` surfaces `Shure SM58 Vocal Mic` (`Short 1`) alongside `embeddedPreflight`; click **`+ Add 1 to Event`** to resolve the shortfall and verify live `catalog-updated` pushes updated `1 / 1 placed` counters into the embedded editor without reloading the iframe. Also verify `Stage Plot Pre-Flight` highlights, length-aware `Length-Verified Stage Cable Runs` (`Too Short` / `OK`), and `Stage Plot Advisories` (`Unlinked Gear`).
 3. **Dark Mode Theme Propagation:** Switch **Settings → Theme** to `Dark`, return to **Stage Plot & Patch**, and verify `resolveEmbedTheme` keeps the embedded canvas and controls legible in dark mode.
 
-![CUJ-13a Embedded WebStagePlot Studio & Multi-Stage Switcher](images/cuj13-embedded-stageplot-studio.png)
+![CUJ-13a Flex-Fill Embedded WebStagePlot Studio & In-Embed Main Stage ▾ / + / ⋯ Switcher](images/cuj13-embedded-stageplot-studio.png)
 
 ![CUJ-13b Embedded WebStagePlot Expanded Patch Drawer](images/cuj13-embedded-patch-drawer.png)
 
@@ -37,7 +37,7 @@ Two-origin embedded WebStagePlot editor, multi-stage document switching, live Ev
 ## CUJ-14 — Unified Advancing Packet, Mobile Layout & Crew Offline Stage Plot Preview (`/events/:id` (`Advancing Packet`, `@media print`, Crew Offline))
 
 1. **Advancing Packet Configuration & `@media print`:** Open **Advancing Packet**, select `Main Stage: Headliner` from the Stage Plot / Act picker (omitting `VIP Courtyard`), toggle **Stage Plot (vector SVG)**, **AC Power Circuit Schedule**, and **Input / Output Patch List**, and print US Letter Portrait output.
-2. **Mobile (`390×844`) & Crew Offline Venue Preview:** Verify zero horizontal page overflow at `390×844`, sign in as `crew`, click **Pin Offline**, go offline (`Offline — Read-Only Venue Mode`), and confirm **Stage Plot & Patch** renders stored `derivedExports.plotSvgs` (`<img src="blob:...">`) + `patchSheet` tables with `"Offline preview — connect once to load the interactive Stage Plot editor"`.
+2. **Mobile (`390×844`) & Crew Offline Venue Preview:** Verify zero horizontal page overflow at `390×844`, pin the event offline via **⋯ → Pin Offline**, go offline (`Offline — Read-Only Venue Mode`), and confirm **Stage Plot & Patch** displays the offline fallback outer doc bar (`⋯` options) and renders stored `derivedExports.plotSvgs` (`<img src="blob:...">`) + `patchSheet` tables with `"Offline preview — connect once to load the interactive Stage Plot editor"`.
 
 ![CUJ-14a Print Advancing Packet Modal with Act / Stage Layer Picker](images/cuj14-advancing-modal.png)
 
