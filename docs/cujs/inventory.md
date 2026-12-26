@@ -6,7 +6,7 @@ First-run bootstrap, sign-in, dashboard triage, category-aware catalog browsing,
 
 - **Back to index:** [CUJ Index](README.md)
 - **Executable spec:** [`docs/scripts/cuj-inventory.ts`](../../docs/scripts/cuj-inventory.ts)
-- **Coverage:** 6 journeys · 32 Retina screenshots
+- **Coverage:** 6 journeys · 33 Retina screenshots
 
 ---
 
@@ -117,12 +117,15 @@ First-run bootstrap, sign-in, dashboard triage, category-aware catalog browsing,
 
 1. Hierarchical container tree starts collapsed by default with per-container disclosure toggles (`▸`/`▾`) and a top-level **Expand All** / **Collapse All** control that expand or collapse both child units and bulk pools together, auto-expanding matching containers during search, alongside clickable unit links, child/bulk count badges, humanized `Attached` / `Mounted` badges, and weight/value rollups.
 2. Clicking **Move** on any unit opens the **Move Placement** modal displaying full tag + name (`Move 00003 · Everse 8 Bag #1`) with cycle-guarded `<sm-unit-picker>` supporting both containers and attachable units (`00003` moved live onto `00002` and verified).
-3. **Printable Code128 Labels** starts with **zero labels selected** by default when opened directly (preserving pre-selection from Assets batch Print Labels and across filter changes), renders uniform-height cards with custom unit subtitles, and supports **Standard Grid**, **Avery 5160** (verified full-page `@media print` 3×10 layout), and **Thermal Roll** print layouts.
+3. Opening a container unit (`RF Rack A`) from `/containers` displays its unified **Contents / Children** sidebar powered by `getContainerNode` (listing both serialized child units like `00011` and positive-quantity bulk pools like `XLR Cable` `×4 Bulk` with rolled-up loaded weight), a contextual **← Back to Containers** button, and a **Manage Bulk →** handoff to `/bulk?holder=unit:<id>` pre-filtered to that container.
+4. **Printable Code128 Labels** starts with **zero labels selected** by default when opened directly (preserving pre-selection from Assets batch Print Labels and across filter changes), renders uniform-height cards with custom unit subtitles, and supports **Standard Grid**, **Avery 5160** (verified full-page `@media print` 3×10 layout), and **Thermal Roll** print layouts.
 
 ![CUJ-6a Containers & Racks Tree with Expanded Contents (Units & Bulk)](images/cuj06-containers.png)
 
 ![CUJ-6b Container Move Placement Modal](images/cuj06-container-move-modal.png)
 
-![CUJ-6c Configurable Code128 Label Sheet](images/cuj06-labels.png)
+![CUJ-6c Container Unit Detail Showing Serialized Children & Bulk Contents](images/cuj06-container-unit-contents.png)
 
-![CUJ-6d Avery 5160 Code128 Labels Print Layout (@media print)](images/cuj06-labels-avery5160-print.png)
+![CUJ-6d Configurable Code128 Label Sheet](images/cuj06-labels.png)
+
+![CUJ-6e Avery 5160 Code128 Labels Print Layout (@media print)](images/cuj06-labels-avery5160-print.png)

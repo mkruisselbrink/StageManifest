@@ -227,6 +227,7 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
       steps: [
         'Hierarchical container tree starts collapsed by default with per-container disclosure toggles (`▸`/`▾`) and a top-level **Expand All** / **Collapse All** control that expand or collapse both child units and bulk pools together, auto-expanding matching containers during search, alongside clickable unit links, child/bulk count badges, humanized `Attached` / `Mounted` badges, and weight/value rollups.',
         'Clicking **Move** on any unit opens the **Move Placement** modal displaying full tag + name (`Move 00003 · Everse 8 Bag #1`) with cycle-guarded `<sm-unit-picker>` supporting both containers and attachable units (`00003` moved live onto `00002` and verified).',
+        'Opening a container unit (`RF Rack A`) from `/containers` displays its unified **Contents / Children** sidebar powered by `getContainerNode` (listing both serialized child units like `00011` and positive-quantity bulk pools like `XLR Cable` `×4 Bulk` with rolled-up loaded weight), a contextual **← Back to Containers** button, and a **Manage Bulk →** handoff to `/bulk?holder=unit:<id>` pre-filtered to that container.',
         '**Printable Code128 Labels** starts with **zero labels selected** by default when opened directly (preserving pre-selection from Assets batch Print Labels and across filter changes), renders uniform-height cards with custom unit subtitles, and supports **Standard Grid**, **Avery 5160** (verified full-page `@media print` 3×10 layout), and **Thermal Roll** print layouts.',
       ],
       shots: [
@@ -239,12 +240,16 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
           caption: 'CUJ-6b Container Move Placement Modal',
         },
         {
+          shot: 'cuj06-container-unit-contents',
+          caption: 'CUJ-6c Container Unit Detail Showing Serialized Children & Bulk Contents',
+        },
+        {
           shot: 'cuj06-labels',
-          caption: 'CUJ-6c Configurable Code128 Label Sheet',
+          caption: 'CUJ-6d Configurable Code128 Label Sheet',
         },
         {
           shot: 'cuj06-labels-avery5160-print',
-          caption: 'CUJ-6d Avery 5160 Code128 Labels Print Layout (@media print)',
+          caption: 'CUJ-6e Avery 5160 Code128 Labels Print Layout (@media print)',
         },
       ],
     },
@@ -975,6 +980,32 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.locator('#mv-kind').selectOption('mounted');
   await page.getByRole('button', { name: 'Save Placement' }).click();
   await page.getByRole('heading', { name: /Move 00011/ }).waitFor({ state: 'hidden' });
+
+  // Open container unit detail (RF Rack A) -> verify unified Contents / Children (units + bulk), loaded weight, Manage Bulk handoff & contextual Back
+  await page
+    .locator('.node-card', { hasText: 'RF Rack A' })
+    .locator('button.link-btn')
+    .first()
+    .click();
+  await page.getByRole('heading', { name: /Contents \/ Children/ }).waitFor();
+  await expect(page.getByRole('button', { name: '← Back to Containers' })).toBeVisible();
+  const sidebar = page.locator('sm-unit-sidebar');
+  await expect(sidebar).toContainText('00011');
+  await expect(sidebar).toContainText('XLR Cable');
+  await expect(sidebar).toContainText('×4 Bulk');
+  await expect(sidebar).toContainText('Loaded weight:');
+  await snap('cuj06-container-unit-contents');
+
+  await sidebar.getByRole('button', { name: 'Manage Bulk →' }).click();
+  await expect(page).toHaveURL(/\/bulk\?holder=unit%3A/);
+  await expect(page.getByRole('heading', { name: 'Bulk & Consumable Stock' })).toBeVisible();
+  await expect(page.locator('tbody')).toContainText('XLR Cable');
+
+  // Contextual Back from Bulk -> RF Rack A Unit Detail -> Containers
+  await page.goBack();
+  await page.getByRole('heading', { name: /Contents \/ Children/ }).waitFor();
+  await page.getByRole('button', { name: '← Back to Containers' }).click();
+  await page.getByRole('heading', { name: 'Containers & Racks' }).waitFor();
 
   // Verify attached accessory unit detail (/u/00003) displays 'Attached' & 'Attached to' (not 'Inside')
   await page.goto(`${baseUrl}/u/00003`);
