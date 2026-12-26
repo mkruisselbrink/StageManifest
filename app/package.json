@@ -16,7 +16,7 @@
     "@stagemanifest/state": "0.1.0",
     "@stagemanifest/ui": "0.1.0",
     "lit": "^3.3.1",
-    "stagebus": "github:mkruisselbrink/stagebus#59fbc8100c15313e5e2bd49e54cacc980225eca3"
+    "stagebus": "github:mkruisselbrink/stagebus#93fad585772c4b3c1a83d1a7ef03cb15e20d14f3"
   },
   "devDependencies": {
     "vite": "^6.3.5"
