@@ -15,11 +15,13 @@ import { createAppServer, loadServerConfig } from '@stagemanifest/server';
 import { createCujRunner } from 'stagebus/doc-tools';
 import { runAdminAndRoleJourneys } from './cuj-admin-and-rbac.js';
 import { runCatalogHygieneAndSharingJourneys } from './cuj-catalog-hygiene-and-sharing.js';
+import { runEmbeddedSpeakerSimJourneys } from './cuj-embedded-speakersim.js';
 import { runEmbeddedStagePlotJourneys } from './cuj-embedded-stageplot.js';
 import { runEventLifecycleJourneys } from './cuj-events-and-packing.js';
 import { runInventoryJourneys } from './cuj-inventory.js';
 import { ALL_CUJ_SUITES } from './cuj-registry.js';
 import { STAGEMANIFEST_CUJ_DOCS_OPTIONS } from './cuj-spec.js';
+import { resolveDocsWebSpeakerSim } from './webspeakersim-helper.js';
 import { resolveDocsWebStagePlot } from './webstageplot-helper.js';
 
 const CUJS_DIR = path.resolve(process.cwd(), 'docs/cujs');
@@ -27,7 +29,10 @@ const OUT_DIR = path.join(CUJS_DIR, 'images');
 
 async function main(): Promise<void> {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-cuj-docs-'));
-  const webStagePlot = await resolveDocsWebStagePlot();
+  const [webStagePlot, webSpeakerSim] = await Promise.all([
+    resolveDocsWebStagePlot(),
+    resolveDocsWebSpeakerSim(),
+  ]);
   const config = loadServerConfig({
     HOST: '127.0.0.1',
     PORT: '0',
@@ -36,6 +41,7 @@ async function main(): Promise<void> {
     PUBLIC_ORIGIN: 'http://127.0.0.1',
     INSTANCE_TIMEZONE: 'America/Los_Angeles',
     STAGEPLOT_APP_URL: webStagePlot?.origin ?? '',
+    SPEAKERSIM_APP_URL: webSpeakerSim?.origin ?? '',
   });
   const handle = createAppServer(config, { quiet: true });
   const started = await handle.start();
@@ -57,6 +63,7 @@ async function main(): Promise<void> {
         baseUrl: session.baseUrl,
         db: handle.db,
         hasLiveWebStagePlot: Boolean(webStagePlot),
+        hasLiveWebSpeakerSim: Boolean(webSpeakerSim),
         snap: async (name: string) => {
           await session.snap(name);
         },
@@ -69,6 +76,7 @@ async function main(): Promise<void> {
       await runAdminAndRoleJourneys(runnerCtx);
       await runEmbeddedStagePlotJourneys(runnerCtx, session.context);
       await runCatalogHygieneAndSharingJourneys(runnerCtx);
+      await runEmbeddedSpeakerSimJourneys(runnerCtx, session.context);
     });
 
     const totalJourneys = ALL_CUJ_SUITES.reduce((acc, s) => acc + s.journeys.length, 0);
@@ -78,6 +86,7 @@ async function main(): Promise<void> {
   } finally {
     await handle.close();
     await webStagePlot?.close();
+    await webSpeakerSim?.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 }

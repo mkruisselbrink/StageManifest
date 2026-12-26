@@ -18,6 +18,7 @@ import {
   type HostAssetDescriptor,
   type HostCatalogModel,
   type HostPackedCatalogItem,
+  type ModelPort,
   type StageEvent,
 } from '@stagemanifest/core';
 import { and, asc, eq, inArray } from 'drizzle-orm';
@@ -152,6 +153,34 @@ export function computeEventReadinessForServer(
   };
 }
 
+const VALID_PORT_DIRECTIONS = new Set<ModelPort['direction']>(['in', 'out', 'bidirectional']);
+
+/** Normalizes catalog `ModelPort` entries so `stagebus/embed` init payloads always satisfy strict port validation. */
+export function normalizeHostModelPorts(ports: readonly ModelPort[]): readonly ModelPort[] {
+  const normalized: ModelPort[] = [];
+  for (const p of ports) {
+    if (!p || typeof p !== 'object') continue;
+    if (!VALID_PORT_DIRECTIONS.has(p.direction)) continue;
+    const connector = typeof p.connector === 'string' ? p.connector.trim() : '';
+    const rawSignal = typeof p.signal === 'string' ? p.signal.trim() : '';
+    const fallbackSignal = Array.isArray(p.signals)
+      ? p.signals.find((s) => typeof s === 'string' && s.trim().length > 0)?.trim()
+      : undefined;
+    const signal = rawSignal || fallbackSignal || '';
+    const count = typeof p.count === 'number' ? Math.trunc(p.count) : Number.NaN;
+    if (!connector || !signal || !Number.isFinite(count) || count < 1) {
+      continue;
+    }
+    normalized.push({
+      ...p,
+      connector,
+      signal,
+      count,
+    });
+  }
+  return normalized;
+}
+
 /** Builds the authenticated host context payload for `GET /api/events/:id/embed-context`. */
 export function buildEventEmbedContext(
   db: DatabaseAdapter,
@@ -241,7 +270,7 @@ export function buildEventEmbedContext(
     powerDrawWatts: m.specs.powerDrawWatts ?? null,
     acMaxAmps: m.specs.acMaxAmps ?? m.specs.acPowerAmps ?? null,
     wssBuiltinSpeakerId: m.wssBuiltinSpeakerId ?? null,
-    ports: m.ports.items,
+    ports: normalizeHostModelPorts(m.ports.items),
     attachments: attachmentsByModelId.get(m.id) ?? [],
   });
 

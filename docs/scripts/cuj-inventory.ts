@@ -20,6 +20,7 @@ import {
   buildSampleWssSpeakerJson,
   seedCujDatabase,
 } from './cuj-seed.js';
+import { buildSampleMultiBoxGllBuffer } from './cuj-embedded-speakersim.js';
 
 /** Context passed into each CUJ journey module. */
 export interface CujRunnerContext {
@@ -27,6 +28,7 @@ export interface CujRunnerContext {
   readonly baseUrl: string;
   readonly db: DatabaseAdapter;
   readonly hasLiveWebStagePlot?: boolean;
+  readonly hasLiveWebSpeakerSim?: boolean;
   readonly snap: (name: string) => Promise<void>;
   readonly snapFull: (name: string) => Promise<void>;
 }
@@ -111,7 +113,7 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
         'Clicking any model opens a clean **Read-Only Overview** first (Model Summary, single Interconnect card, Event Readiness / Ports & Readiness—omitting hardware ports on cable models and auto-deriving cable capabilities from Interconnect—plus Manuals & Files) with unified **Edit Model** and modal-backed **+ Add Unit** actions in the hero header.',
         'Clicking **Edit Model** on Overview switches into the editable metadata form with a single **Cancel / Save Changes** action bar, searchable `<sm-manufacturer-picker>`, and locked **Tracking Mode** whenever units, bulk pools, or kits reference the model (saved live).',
         'Opening the **Units** tab lists serialized units (with inherited container/location paths) or bulk stock pools (with inline `−1`/`+1` and **+ Add / Adjust Stock Pool**).',
-        'Uploading a PDF manual (`everse-8-user-manual.pdf`), raster **Frequency Response** & **Polar Pattern** charts (with inline admin reclassification), a binary `.gll` file (`GLL Data (.gll)`), and a `.wss-speaker.json` profile on **Files & Acoustics** renders the attachments manager, inline **Acoustic Reference Charts** side-by-side preview card, and labeled `<sm-speaker-acoustics-card>` plots without hijacking the model hero photo, applying acoustic specs directly to the model via **Apply Specs to Model**.',
+        'Uploading a PDF manual (`everse-8-user-manual.pdf`), raster **Frequency Response** & **Polar Pattern** charts (with inline admin reclassification), a binary `.gll` file (`GLL Data (.gll)`), and a `.wss-speaker.json` profile on **Files & Acoustics** renders the attachments manager, inline **Acoustic Reference Charts** side-by-side preview card, and `<sm-model-acoustics-card>` (live `?view=speaker-card` iframe or Mode 2 `<sbus-speaker-acoustics-card>` fallback) without hijacking the model hero photo, applying acoustic specs directly to the model via **Apply Specs to Model**.',
       ],
       shots: [
         {
@@ -251,7 +253,7 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
 
 /** Executes CUJ-1 through CUJ-7 with real mutating UI interactions. */
 export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
-  const { page, baseUrl, db, snap, snapFull } = c;
+  const { page, baseUrl, db, hasLiveWebSpeakerSim, snap, snapFull } = c;
   const nav = () => page.getByLabel('Primary navigation');
 
   // CUJ-1a: First-Run 0-user screen (wrapped CLI command + Copy button + disabled form)
@@ -538,7 +540,7 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.getByRole('button', { name: 'Save Specs & Rules' }).first().click();
   await page.getByRole('button', { name: 'Edit Interconnect' }).waitFor();
   await page.getByRole('tab', { name: 'Overview', exact: true }).click();
-  await expect(page.getByText(/30 ft coiled/)).toBeVisible();
+  await expect(page.locator('sm-interconnect-editor [aria-label*="30 ft coiled"]')).toBeVisible();
   await snap('cuj04-interconnect-saved');
 
   // CUJ-3c: Model Edit Overview (locked tracking mode + single Cancel), Units Tab, Files & Acoustics
@@ -687,7 +689,7 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
   await page.locator('input[type="file"]').setInputFiles({
     name: 'ev-everse-8.gll',
     mimeType: 'application/octet-stream',
-    buffer: Buffer.from([0x45, 0x47, 0x4c, 0x4c, 0x01, 0x00, 0x00, 0x00]),
+    buffer: buildSampleMultiBoxGllBuffer('EV Everse 8', 'Electro-Voice'),
   });
   await page.getByText('ev-everse-8.gll', { exact: true }).waitFor();
   await expect(page.getByRole('region', { name: 'Acoustic Reference Charts' })).toBeVisible();
@@ -697,12 +699,41 @@ export async function runInventoryJourneys(c: CujRunnerContext): Promise<void> {
     mimeType: 'application/json',
     buffer: Buffer.from(buildSampleWssSpeakerJson(), 'utf-8'),
   });
-  await page.getByText(/121 dB/).waitFor();
-  await page.getByRole('button', { name: 'Apply Specs to Model' }).click();
-  await page
-    .getByRole('region', { name: 'Notifications' })
-    .getByText('Applied acoustic specs to model')
-    .waitFor();
+  if (hasLiveWebSpeakerSim) {
+    const cardFrame = page.frameLocator('sm-model-acoustics-card iframe');
+    await cardFrame.locator('[data-testid="speaker-card-view"]').waitFor({ timeout: 15_000 });
+    const sourceSelect = cardFrame.locator('[data-testid="speaker-card-source-select"]');
+    await expect(sourceSelect).toBeVisible();
+    const wssOptVal = await sourceSelect
+      .locator('option')
+      .evaluateAll((opts) =>
+        opts
+          .find((o) => o.textContent?.includes('ev-everse-8.wss-speaker.json'))
+          ?.getAttribute('value'),
+      );
+    expect(wssOptVal).toBeTruthy();
+    await sourceSelect.selectOption(wssOptVal!);
+    await cardFrame.getByText(/121 dB/).waitFor();
+    await cardFrame.locator('[data-testid="btn-apply-model-specs"]').click();
+    await expect(cardFrame.locator('[data-testid="speaker-card-apply-status"]')).toContainText(
+      'Cached on attachment',
+    );
+  } else {
+    await expect(page.locator('sm-model-acoustics-card iframe')).toHaveCount(0);
+    await expect(page.locator('sm-model-acoustics-card sbus-speaker-acoustics-card')).toBeVisible();
+    await page
+      .locator('sm-model-acoustics-card')
+      .getByText(/121 dB/)
+      .waitFor();
+    await page
+      .locator('sm-model-acoustics-card')
+      .getByRole('button', { name: 'Apply Specs to Model' })
+      .click();
+    await page
+      .getByRole('region', { name: 'Notifications' })
+      .getByText('Applied acoustic specs to model')
+      .waitFor();
+  }
   // Verify canonical typed acoustic spec keys persisted in DB
   const ev8Specs = JSON.parse(
     db.get<{ specs_json: string }>(`SELECT specs_json FROM item_models WHERE id = 'mod-ev8'`)!

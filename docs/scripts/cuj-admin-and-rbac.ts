@@ -105,7 +105,7 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
         'Clicking **Sign out** from `/settings` revokes the server session, clears toasts and offline caches, and resets the route to `/`; signing in as `crew` lands cleanly on the **Crew Dashboard** (hiding `Taxonomy`, `Valuation`, `Enrichment`, and costs; routing `Categories` to `/catalog`) and enforces deep-link route guards (`/valuation` redirects to `/`).',
         '**Crew Unit Detail** (`/u/00001`) allows live issue reporting (`Minor scuff on grill corner`, `Info`) and photo upload while hiding `Edit Unit`, `Delete Unit`, `Purchase Cost`, `Order #`, `Purchase Date`, and `receipt` attachments.',
         '**Crew Settings** (`/settings`) renders a clean single-column layout (`560px` max-width) for Display Preferences and verified live **Change Password** while hiding admin-only **MCP / CLI API Tokens**.',
-        '**Crew Event Pack Mode** (`Courtyard Jazz Quartet`) hides admin-only controls (`Edit Event`, `SpeakerSim (.wss)`, `Back to Planned`, `Cancel Event`), surfaces `Needs Repair` / `Blocking Issue` and `Open issue: Loose BNC antenna jack` inline on `00012`, and triggers + verifies the server-enforced `409` **Unit Has Blocking Issue / Needs Repair** (`Override & Pack`) flow when scanning `00012`.',
+        '**Crew Event Pack Mode** (`Courtyard Jazz Quartet`) hides admin-only controls (`Edit Event`, `Share Link`, `Back to Planned`, `Cancel Event`), surfaces `Needs Repair` / `Blocking Issue` and `Open issue: Loose BNC antenna jack` inline on `00012`, and triggers + verifies the server-enforced `409` **Unit Has Blocking Issue / Needs Repair** (`Override & Pack`) flow when scanning `00012`.',
         '**Mobile (`390×844`)** renders a compact 1-row sticky topbar (`☰ Menu`, `StageManifest`, expandable `🔍` search/scan toggle), a native `<dialog>` slide-over navigation drawer with user identity & `Sign out` pinned to the bottom, `>= 44px` touch targets, and responsive 2-column **Unit Detail** and **Pack Mode** layouts.',
         '**Dark Theme** verifies WCAG AA contrast (`>= 4.5:1` filled primary buttons and distinct input/card borders) across both **Dashboard** and **Pack Mode**.',
       ],
@@ -477,7 +477,8 @@ export async function runAdminAndRoleJourneys(c: CujRunnerContext): Promise<void
   await page.getByRole('tab', { name: 'Pack & Return' }).click();
   await page.getByRole('button', { name: 'Mark Packed' }).waitFor();
   await expect(page.getByRole('button', { name: 'Cancel Event' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Export .wss-project.json' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Edit Event' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Share Link' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Back to Planned' })).toHaveCount(0);
   await expect(
     page.locator('sm-event-pack-units').getByText('Loose BNC antenna jack'),

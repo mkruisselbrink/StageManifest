@@ -506,6 +506,10 @@ export async function runEmbeddedStagePlotJourneys(
     if (await preSaveExpand.isVisible()) {
       await preSaveExpand.click();
       await frame.locator('input[aria-label="48V phantom power for Ch 1"]').waitFor();
+      const colsToggle = frame.locator('[data-testid="wsp-console-columns-toggle"]');
+      if ((await colsToggle.getAttribute('aria-pressed')) !== 'true') {
+        await colsToggle.click();
+      }
       await frame.locator('input[aria-label="48V phantom power for Ch 1"]').check();
       await frame.locator('input[aria-label="Notes for Ch 1"]').fill('Foam windscreen fitted');
 
@@ -544,7 +548,7 @@ export async function runEmbeddedStagePlotJourneys(
     ]);
 
     await page.getByRole('button', { name: '+ Add Stage Plot' }).click();
-    await page.locator('#sp-new-label').fill('VIP Courtyard');
+    await page.locator('#ed-new-label').fill('VIP Courtyard');
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await page.getByRole('tab', { name: 'VIP Courtyard' }).waitFor();
     await page.getByRole('tab', { name: 'Main Stage' }).click();
@@ -587,12 +591,11 @@ export async function runEmbeddedStagePlotJourneys(
     const now = new Date().toISOString();
     db.run(
       `INSERT OR IGNORE INTO event_embedded_documents
-        (id, event_id, app_kind, label, sort_order, revision, document_json, document_sha256, summary_json, summary_sha256, derived_exports_json, updated_by_user_id, created_at, updated_at)
+        (id, event_id, app_kind, label, sort_order, revision, document_json, document_sha256, summary_json, summary_sha256, derived_exports_json, updated_by_user_id, updated_at)
        VALUES
-        ('doc-fest-main', 'evt-fest', 'stageplot', 'Main Stage', 0, 1, '{"schemaVersion":1}', 'sha-doc-fest', ?, 'sha-sum-fest', ?, 'u-admin', ?, ?)`,
+        ('doc-fest-main', 'evt-fest', 'stageplot', 'Main Stage', 0, 1, '{"schemaVersion":1}', 'sha-doc-fest', ?, 'sha-sum-fest', ?, NULL, ?)`,
       summaryJson,
       derivedJson,
-      now,
       now,
     );
     await page.goto(`${baseUrl}/events/evt-fest?tab=stage-plot`);

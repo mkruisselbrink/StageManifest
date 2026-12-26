@@ -12,6 +12,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
 import { createAppServer, hashPassword, loadServerConfig } from '@stagemanifest/server';
+import { buildSampleMultiBoxGllBuffer } from './cuj-embedded-speakersim.js';
+import { resolveDocsWebSpeakerSim } from './webspeakersim-helper.js';
 import { resolveDocsWebStagePlot } from './webstageplot-helper.js';
 
 const rootDir = path.resolve(import.meta.dirname, '../..');
@@ -20,7 +22,10 @@ const staticDir = path.join(rootDir, 'app/dist');
 fs.mkdirSync(outDir, { recursive: true });
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-docs-shots-'));
-const webStagePlot = await resolveDocsWebStagePlot();
+const [webStagePlot, webSpeakerSim] = await Promise.all([
+  resolveDocsWebStagePlot(),
+  resolveDocsWebSpeakerSim(),
+]);
 const config = loadServerConfig({
   HOST: '127.0.0.1',
   PORT: '0',
@@ -30,6 +35,7 @@ const config = loadServerConfig({
   INSTANCE_TIMEZONE: 'America/Los_Angeles',
   SCRYPT_COST_N: '16384',
   STAGEPLOT_APP_URL: webStagePlot?.origin ?? '',
+  SPEAKERSIM_APP_URL: webSpeakerSim?.origin ?? '',
 });
 
 const handle = createAppServer(config, { quiet: true });
@@ -190,6 +196,87 @@ try {
   await page.screenshot({ path: path.join(outDir, 'add-unit-modal.png') });
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
 
+  await page.getByRole('tab', { name: /Files & Acoustics/ }).click();
+  await page.getByLabel('Attachment kind').selectOption('gll_data');
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'ev-everse-8.gll',
+    mimeType: 'application/octet-stream',
+    buffer: buildSampleMultiBoxGllBuffer('EV Everse 8 Powered Speaker', 'Electro-Voice'),
+  });
+  await page.getByText('ev-everse-8.gll', { exact: true }).waitFor();
+  const clearToasts = async () => {
+    const closeBtn = page.getByRole('button', { name: 'Close notification' });
+    while ((await closeBtn.count()) > 0 && (await closeBtn.first().isVisible())) {
+      await closeBtn.first().click();
+    }
+    await page.mouse.move(0, 0);
+  };
+  if (webSpeakerSim) {
+    const cardFrame = page.frameLocator('sm-model-acoustics-card iframe');
+    await cardFrame.locator('[data-testid="speaker-card-view"]').waitFor({ timeout: 15_000 });
+    await cardFrame.locator('[data-testid="speaker-card-boxtype-select"]').selectOption('1');
+    await cardFrame.locator('[data-testid="btn-apply-model-specs"]').click();
+    await cardFrame.locator('[data-testid="speaker-card-apply-status"]').waitFor();
+    await clearToasts();
+    await page.locator('sm-model-acoustics-card').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: path.join(outDir, 'model-speaker-card.png') });
+  } else {
+    handle.db.run(
+      `UPDATE attachments SET metadata_json = ? WHERE entity_id = 'm-ev8' AND kind = 'gll_data'`,
+      JSON.stringify({
+        acousticSummary: {
+          summaryVersion: 1,
+          speakerId: 'ev-everse-8',
+          name: 'EV Everse 8 Powered Speaker',
+          manufacturer: 'Electro-Voice',
+          category: 'point-source',
+          symmetry: 'quadrant',
+          dimensionsMeters: { width: 0.28, height: 0.4, depth: 0.27 },
+          nominalDispersionDeg: { horizontal: 110, vertical: 20 },
+          passbandHz: { low3dB: 50, high3dB: 16000 },
+          sensitivity1W1mDbSpl: 100,
+          maxContinuousSpl1mDb: 136,
+          onAxis: {
+            frequenciesHz: [50, 100, 250, 1000, 4000, 16000],
+            magDb: [-3, 0, 0, 0, 0, -2.5],
+          },
+          horizontalPolar: [
+            {
+              frequencyHz: 2000,
+              anglesDeg: [-180, -90, -45, 0, 45, 90, 180],
+              attenuationDb: [-24, -14, -5, 0, -5, -14, -24],
+            },
+          ],
+          verticalPolar: [
+            {
+              frequencyHz: 2000,
+              anglesDeg: [-180, -90, -45, 0, 45, 90, 180],
+              attenuationDb: [-24, -21, -11, 0, -11, -21, -24],
+            },
+          ],
+        },
+      }),
+    );
+    await page.goto(`${info.url}/models/m-ev8?tab=files`);
+    await page.locator('sm-model-acoustics-card sbus-speaker-acoustics-card').waitFor();
+    await clearToasts();
+    await page.locator('sm-model-acoustics-card').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(outDir, 'model-speaker-card.png') });
+  }
+  await page.route('**/api/models/m-ev8', async (route) => {
+    const resp = await route.fetch();
+    const body = (await resp.json()) as Record<string, unknown>;
+    await route.fulfill({ response: resp, json: { ...body, speakersimAppUrl: '' } });
+  });
+  await page.goto(`${info.url}/models/m-ev8?tab=files`);
+  await page.locator('sm-model-acoustics-card sbus-speaker-acoustics-card').waitFor();
+  await clearToasts();
+  await page.locator('sm-model-acoustics-card').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(100);
+  await page.screenshot({ path: path.join(outDir, 'model-acoustics-fallback.png') });
+  await page.unroute('**/api/models/m-ev8');
+
   await page.getByRole('button', { name: /Assets \(Units\)/ }).click();
   await page.getByRole('heading', { name: 'All Assets (Serialized Units)' }).waitFor();
   await page.screenshot({ path: path.join(outDir, 'assets.png') });
@@ -217,8 +304,8 @@ try {
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#f8fafc"/><rect x="40" y="30" width="560" height="260" rx="8" fill="#ffffff" stroke="#0f172a" stroke-width="2"/><text x="320" y="56" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#0f172a">Main Stage (32 ft x 20 ft)</text><circle cx="140" cy="140" r="16" fill="#0284c7"/><text x="140" y="176" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#0f172a">Main L (Everse 8)</text><circle cx="500" cy="140" r="16" fill="#0284c7"/><text x="500" y="176" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#0f172a">Main R (Everse 8)</text><rect x="275" y="215" width="90" height="40" rx="6" fill="#0f766e"/><text x="320" y="240" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#ffffff">FOH SQ-5</text></svg>';
     handle.db.run(
       `INSERT INTO event_embedded_documents
-       (id, event_id, app_kind, label, sort_order, revision, document_json, document_sha256, summary_json, summary_sha256, derived_exports_json, updated_by_user_id, created_at, updated_at)
-       VALUES (?, 'ev-gala', 'stageplot', 'Main Stage', 0, 1, '{"schemaVersion":1}', 'sha-doc-gala', ?, 'sha-sum-gala', ?, 'u-admin', ?, ?)`,
+       (id, event_id, app_kind, label, sort_order, revision, document_json, document_sha256, summary_json, summary_sha256, derived_exports_json, updated_by_user_id, updated_at)
+       VALUES (?, 'ev-gala', 'stageplot', 'Main Stage', 0, 1, '{"schemaVersion":1}', 'sha-doc-gala', ?, 'sha-sum-gala', ?, 'u-admin', ?)`,
       'doc-gala-main',
       JSON.stringify({
         schemaVersion: 1,
@@ -273,7 +360,6 @@ try {
         },
       }),
       now,
-      now,
     );
   }
 
@@ -282,7 +368,9 @@ try {
     const createBtn = page.getByRole('button', { name: '+ Create Main Stage Plot' });
     await createBtn.waitFor({ state: 'visible', timeout: 10_000 });
     await createBtn.click();
-    const frame = page.frameLocator('sm-embed-app-frame iframe');
+    const frame = page.frameLocator(
+      'sm-event-embedded-doc-host[data-app-kind="stageplot"] sm-embed-app-frame iframe',
+    );
     await frame.locator('[data-testid="wsp-save-btn"]').waitFor({ timeout: 15_000 });
     const ensureEventGearOpen = async () => {
       const eventGearTab = frame.locator('[data-testid="wsp-lib-tab-event-gear"]');
@@ -316,7 +404,12 @@ try {
       .waitFor({ state: 'hidden', timeout: 5000 })
       .catch(() => {});
   } else {
-    await page.locator('sm-embed-app-frame img.embedded-svg-img').first().waitFor();
+    await page
+      .locator(
+        'sm-event-embedded-doc-host[data-app-kind="stageplot"] sm-embed-app-frame img.embedded-svg-img',
+      )
+      .first()
+      .waitFor();
   }
   await page.mouse.move(0, 0);
   const toastClose = page.getByRole('button', { name: 'Close notification' });
@@ -326,6 +419,83 @@ try {
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(150);
   await page.screenshot({ path: path.join(outDir, 'event-stage-plot.png') });
+
+  if (!webSpeakerSim) {
+    const simFallbackSvg =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#0f172a"/><rect x="40" y="30" width="560" height="280" rx="8" fill="#1e293b" stroke="#334155"/><ellipse cx="320" cy="210" rx="200" ry="74" fill="#0284c7" fill-opacity="0.28" stroke="#38bdf8" stroke-width="2"/><text x="320" y="64" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#f8fafc">Civic Center Ballroom — Acoustic Sim</text><circle cx="150" cy="120" r="10" fill="#38bdf8"/><circle cx="490" cy="120" r="10" fill="#38bdf8"/></svg>';
+    handle.db.run(
+      `INSERT INTO event_embedded_documents
+       (id, event_id, app_kind, label, sort_order, revision, document_json, document_sha256, summary_json, summary_sha256, derived_exports_json, updated_by_user_id, updated_at)
+       VALUES (?, 'ev-gala', 'speakersim', 'PA Acoustic Sim', 0, 1, '{"schemaVersion":1}', 'sha-doc-sim', ?, 'sha-sum-sim', ?, 'u-admin', ?)`,
+      'doc-gala-sim',
+      JSON.stringify({
+        schemaVersion: 1,
+        appKind: 'speakersim',
+        generatorVersion: 1,
+        title: 'PA Acoustic Sim',
+        linkedModelDemands: [
+          {
+            modelId: 'm-ev8',
+            modelName: 'EV Everse 8 Powered Speaker',
+            quantity: 2,
+            domainGroup: 'pa_speakers',
+          },
+        ],
+        cableRunDemands: [],
+        capabilityDemands: [],
+        preflight: { errorCount: 0, warningCount: 0, highlights: [] },
+        unlinkedAdvisories: [],
+      }),
+      JSON.stringify({
+        schemaVersion: 1,
+        plotSvgs: [
+          {
+            actId: 'sim-main',
+            actName: 'PA Acoustic Sim',
+            colorMode: 'print_color',
+            svg: simFallbackSvg,
+          },
+        ],
+      }),
+      now,
+    );
+  }
+
+  await page.getByRole('tab', { name: 'Acoustic Sim' }).click();
+  if (webSpeakerSim) {
+    const createSimBtn = page.getByRole('button', { name: '+ Create Acoustic Sim' });
+    await createSimBtn.waitFor({ state: 'visible', timeout: 10_000 });
+    await createSimBtn.click();
+    const simFrame = page.frameLocator(
+      'sm-event-embedded-doc-host[data-app-kind="speakersim"] sm-embed-app-frame iframe',
+    );
+    await simFrame.locator('[data-testid="wss-embed-save-btn"]').waitFor({ timeout: 15_000 });
+    await simFrame.locator('[data-testid="tab-event-speakers"]').click();
+    for (let i = 0; i < 2; i++) {
+      await simFrame.locator('[data-testid="btn-place-catalog-speaker-m-ev8"]').click();
+      await simFrame.locator('[data-testid="wss-gll-boxtype-modal"]').waitFor();
+      await simFrame.locator('[data-testid="gll-boxtype-option-1"]').click();
+      await simFrame.locator('[data-testid="btn-confirm-gll-boxtype"]').click();
+    }
+    await Promise.all([
+      page.waitForResponse(
+        (res) =>
+          res.url().includes('/api/events/ev-gala/documents/') && res.request().method() === 'PUT',
+      ),
+      simFrame.locator('[data-testid="wss-embed-save-btn"]').click(),
+    ]);
+  } else {
+    await page
+      .locator(
+        'sm-event-embedded-doc-host[data-app-kind="speakersim"] sm-embed-app-frame img.embedded-svg-img',
+      )
+      .first()
+      .waitFor();
+  }
+  await clearToasts();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: path.join(outDir, 'event-acoustic-sim.png') });
 
   await page.getByRole('tab', { name: 'Pack & Return' }).click();
   await page.getByRole('button', { name: 'Start Packing' }).click();
@@ -347,10 +517,11 @@ try {
   await page.getByRole('heading', { name: 'Insurance & Valuation' }).waitFor();
   await page.screenshot({ path: path.join(outDir, 'valuation.png') });
 
-  process.stdout.write(`Generated 13 Retina screenshots in ${outDir}\n`);
+  process.stdout.write(`Generated 16 Retina screenshots in ${outDir}\n`);
 } finally {
   await browser.close();
   await handle.close();
   await webStagePlot?.close();
+  await webSpeakerSim?.close();
   fs.rmSync(dataDir, { recursive: true, force: true });
 }

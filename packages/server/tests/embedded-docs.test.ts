@@ -14,13 +14,16 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type {
-  EmbeddedDerivedExports,
-  EmbeddedDocumentRecord,
-  EventDemandSummary,
-  EventEmbedContextResponse,
-  EventReadinessReport,
+import {
+  EMBED_PROTOCOL_VERSION,
+  validateHostCatalogContext,
+  type EmbeddedDerivedExports,
+  type EmbeddedDocumentRecord,
+  type EventDemandSummary,
+  type EventEmbedContextResponse,
+  type EventReadinessReport,
 } from '@stagemanifest/core';
+import { validateEmbedMessage } from 'stagebus/embed/contracts';
 import { describe, expect, it } from 'vitest';
 import { loadServerConfig } from '../src/config.js';
 import { buildSpaCsp, createAppServer } from '../src/server.js';
@@ -854,5 +857,136 @@ describe('Embedded Documents Backend & Readiness (Slice 4)', () => {
       });
       expect(putRes.status, `PUT should reject ${payload.name}`).toBe(400);
     }
+  });
+
+  it('normalizes model ports using signals[] fallback and skips incomplete ports in buildEventEmbedContext', async () => {
+    const { handle, adminHeaders } = await setupServer();
+
+    const catId = (
+      await dispatch(handle, 'POST', '/api/categories', {
+        headers: adminHeaders,
+        json: { name: 'DIs & Instruments' },
+      })
+    ).json<{ category: { id: string } }>().category.id;
+
+    // Simulate MCP creation proposal or legacy model payload with signals[] and missing/empty signal
+    const modelRes = await dispatch(handle, 'POST', '/api/models', {
+      headers: adminHeaders,
+      json: {
+        name: 'Radial J48',
+        categoryId: catId,
+        ports: {
+          schemaVersion: 1,
+          items: [
+            {
+              direction: 'in',
+              connector: ' ts-quarter-f ',
+              signals: ['audio-analog-inst'],
+              count: 1,
+              label: 'Inst In',
+            },
+            {
+              direction: 'out',
+              connector: 'xlr-m',
+              signal: '   ',
+              signals: ['', '  audio-analog-mic-line  '],
+              count: 1.8,
+              label: 'XLR Out',
+            },
+            {
+              direction: 'out',
+              connector: 'ts-quarter-f',
+              signal: '',
+              count: 1,
+              label: 'Missing Signal Port',
+            },
+            {
+              direction: 'in',
+              connector: '   ',
+              signals: ['audio-analog-inst'],
+              count: 1,
+              label: 'Missing Connector Port',
+            },
+            {
+              direction: 'in',
+              connector: 'xlr-f',
+              signal: 'audio-analog-mic-line',
+              count: 0,
+              label: 'Zero Count Port',
+            },
+          ],
+        },
+      },
+    });
+    expect(modelRes.status).toBe(201);
+    const modelId = modelRes.json<{ model: { id: string } }>().model.id;
+
+    const evId = (
+      await dispatch(handle, 'POST', '/api/events', {
+        headers: adminHeaders,
+        json: {
+          name: 'Port Normalization Showcase',
+          startAt: '2026-09-10T18:00:00.000Z',
+          endAt: '2026-09-10T23:00:00.000Z',
+        },
+      })
+    ).json<{ event: { id: string } }>().event.id;
+
+    await dispatch(handle, 'POST', `/api/events/${evId}/items`, {
+      headers: adminHeaders,
+      json: { modelId, quantity: 1 },
+    });
+
+    const ctxRes = await dispatch(
+      handle,
+      'GET',
+      `/api/events/${evId}/embed-context?appKind=stageplot`,
+      { headers: adminHeaders },
+    );
+    expect(ctxRes.status).toBe(200);
+    const ctx = ctxRes.json<EventEmbedContextResponse>();
+
+    const catalogModel = ctx.catalogContext.catalogModels.find((m) => m.modelId === modelId);
+    expect(catalogModel).toBeDefined();
+    expect(catalogModel?.ports).toEqual([
+      {
+        direction: 'in',
+        connector: 'ts-quarter-f',
+        signal: 'audio-analog-inst',
+        signals: ['audio-analog-inst'],
+        count: 1,
+        label: 'Inst In',
+      },
+      {
+        direction: 'out',
+        connector: 'xlr-m',
+        signal: 'audio-analog-mic-line',
+        signals: ['', '  audio-analog-mic-line  '],
+        count: 1,
+        label: 'XLR Out',
+      },
+    ]);
+
+    const packedItem = ctx.catalogContext.packedItems.find((m) => m.modelId === modelId);
+    expect(packedItem?.ports).toEqual(catalogModel?.ports);
+
+    const catalogValidation = validateHostCatalogContext(ctx.catalogContext);
+    expect(catalogValidation).toMatchObject({ valid: true, issues: [] });
+
+    const initValidation = validateEmbedMessage({
+      type: 'init',
+      protocolVersion: EMBED_PROTOCOL_VERSION,
+      documentId: 'doc-1',
+      revision: 1,
+      mode: 'edit',
+      theme: 'light',
+      documentJson: '{}',
+      storedSummaryMeta: null,
+      eventContext: ctx.eventContext,
+      catalogContext: ctx.catalogContext,
+      eventAssets: ctx.eventAssets,
+      companionDocuments: ctx.companionDocuments,
+    });
+    expect(initValidation).toMatchObject({ valid: true, issues: [] });
   });
 });

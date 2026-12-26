@@ -5,15 +5,14 @@
  * Automated verification & screenshot steps for CUJ-8 and CUJ-9
  * (Events List with overlap badges & Past/Closed sections, live Repair Event
  * creation, searchable Apply Kit, Back to Planned confirmation, Duplicate +
- * confirmed Cancel Event + closed-event notes-only immutability, WSS Export &
- * Import round-trip, Plan Pinning & Line Notes, Waiver & unified inline
+ * confirmed Cancel Event + closed-event notes-only immutability, embedded
+ * Acoustic Sim tab & readiness reconciliation, Plan Pinning & Line Notes, Waiver & unified inline
  * Container Exclusions, Full Pack -> Unplanned Scan Override -> full-page
  * 3-section Print Pack Sheet -> Offline Venue Mode -> 409 Incomplete Pack ->
  * On-Site -> Return check-off -> 409 Unreturned & Bulk Write-Off -> Returned DB check).
  */
 
 import type { CujDomainSuiteDoc } from './cuj-spec.js';
-import fs from 'node:fs';
 import { expect, type BrowserContext } from '@playwright/test';
 import type { CujRunnerContext } from './cuj-inventory.js';
 
@@ -22,7 +21,7 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
   slug: 'events-and-packing',
   title: 'Kits, Event Planning, Pack/Return & Offline Mode',
   summary:
-    'Reusable gear kits, event creation/planning, WSS import/export round-trip, cable/RF readiness waivers, container child exclusions, active packing, print pack sheets, offline venue mode, and 409 lifecycle/return gates.',
+    'Reusable gear kits, event creation/planning, embedded Acoustic Sim tab & readiness reconciliation, cable/RF readiness waivers, container child exclusions, active packing, print pack sheets, offline venue mode, and 409 lifecycle/return gates.',
   scriptPath: 'docs/scripts/cuj-events-and-packing.ts',
   journeys: [
     {
@@ -51,7 +50,7 @@ export const CUJ_SUITE_DOC: CujDomainSuiteDoc = {
       steps: [
         '**Events & Pack Lists** (`/events`) groups events into **Upcoming & Active** and **Past & Closed**, displays full `Start – End` windows, surfaces `Overlaps: Courtyard Jazz Quartet` warning pills on overlapping shows, and provides **Duplicate** and **+ New Event**.',
         'Submitting **+ New Event** creates `Repair Bench: EW-D Ch 2` (`Repair` kind) live; applying `Small Acoustic PA` via the searchable `<sm-kit-picker>` merges kit items with pinned `00005`; **Back to Planned** confirmation and duplicating + confirmed **Cancel Event** (enforcing closed-event notes-only immutability) populate **Past & Closed**.',
-        'Opening **Civic Center Summer Gala** shows the formatted window with timezone abbreviation (`PDT`), venue, address, client, contact, crew notes, verified **SpeakerSim (.wss)** export/import round-trip, humanized `Manually Added` source pills, inline unit pinning & line notes, unified inline `▸ Contains 2 units + 1 bulk pool` container disclosure with health badges, **Event & Stage Plot Readiness**, and **Availability & Conflicts**.',
+        'Opening **Civic Center Summer Gala** shows the formatted window with timezone abbreviation (`PDT`), venue, address, client, contact, crew notes, embedded **Acoustic Sim** tab (`?tab=speakersim`, `+ Create Acoustic Sim`, readiness reconciliation & offline fallback), humanized `Manually Added` source pills, inline unit pinning & line notes, unified inline `▸ Contains 2 units + 1 bulk pool` container disclosure with health badges, **Event & Stage Plot Readiness**, and **Availability & Conflicts**.',
         'Clicking **Edit Event** opens the unified timezone-consistent event metadata & crew notes editor.',
         'Clicking **House-Supplied** on `Speaker Stand` shows `2 needed · 2 waived (house)` + **Clear Waiver**, and expanding `▸ Contains 2 units + 1 bulk pool` directly under the Gear List lets admins **Exclude** broken `00012 (EW-D Ch 2)` (`Needs Repair`, `Blocking Issue`) cleanly without a duplicate side panel.',
       ],
@@ -139,7 +138,7 @@ export async function runEventLifecycleJourneys(
   c: CujRunnerContext,
   ctx: BrowserContext,
 ): Promise<void> {
-  const { page, db, snap, snapFull } = c;
+  const { page, baseUrl, db, hasLiveWebSpeakerSim, snap, snapFull } = c;
   const nav = () => page.getByLabel('Primary navigation');
 
   // CUJ-8a: Events List (with overlap warnings) & Live Repair Event Creation
@@ -214,38 +213,80 @@ export async function runEventLifecycleJourneys(
   await expect(page.getByText(/Needs Repair: 00002/)).toBeVisible();
   await snapFull('cuj08-event-plan');
 
-  // Real WSS Export -> verify JSON -> real WSS Import round-trip
-  await page.locator('details.desktop-tools summary').click();
-  const [wssDownload] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Export .wss-project.json' }).click(),
-  ]);
-  const wssPath = await wssDownload.path();
-  expect(wssPath).toBeTruthy();
-  const wssJson = fs.readFileSync(wssPath!, 'utf-8');
-  expect(wssJson).toContain('ev-everse-8');
-  await page
-    .locator('input[type="file"][accept=".json"]')
-    .first()
-    .setInputFiles({
-      name: 'gala-layout.wss-project.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(wssJson, 'utf-8'),
+  // Embedded Acoustic Sim tab (?tab=speakersim) -> + Create Acoustic Sim -> Readiness / offline fallback
+  await page.getByRole('tab', { name: 'Acoustic Sim' }).click();
+  expect(new URL(page.url()).searchParams.get('tab')).toBe('speakersim');
+  await page.getByRole('button', { name: '+ Create Acoustic Sim' }).click();
+  if (hasLiveWebSpeakerSim) {
+    const simFrame = page.frameLocator('sm-embed-app-frame iframe');
+    await simFrame.locator('[data-testid="wss-embed-save-btn"]').waitFor({ timeout: 15_000 });
+    await simFrame.locator('[data-testid="tab-event-speakers"]').click();
+    const ev8Counter = simFrame.locator('[data-testid="packed-counter-mod-ev8"]');
+    await expect(ev8Counter).toContainText('0 / 2');
+    await simFrame.locator('[data-testid="btn-place-catalog-speaker-mod-ev8"]').click();
+    const boxModal = simFrame.locator('[data-testid="wss-gll-boxtype-modal"]');
+    await expect(boxModal.or(ev8Counter.filter({ hasText: '1 / 2' }))).toBeVisible({
+      timeout: 15_000,
     });
-  await page
-    .getByRole('region', { name: 'Notifications' })
-    .getByText(/Imported speakers from gala-layout\.wss-project\.json/)
-    .waitFor();
-  await expect(page.getByText('WSS Import', { exact: true })).toBeVisible();
-  // Remove the extra WSS-imported speaker line via confirmed Remove dialog so Gala stays at 2 Everse 8s
-  const wssRow = page.locator('sm-event-gear-list .item-row', { hasText: 'WSS Import' });
-  await wssRow.getByLabel(/Remove EV Everse 8 Powered Speaker/).click();
-  await page.getByRole('heading', { name: 'Remove Item from Event?' }).waitFor();
-  await page
-    .locator('sm-confirm-dialog[open]')
-    .getByRole('button', { name: 'Remove', exact: true })
-    .click();
-  await expect(page.getByText('WSS Import', { exact: true })).toHaveCount(0);
+    if (await boxModal.isVisible()) {
+      await simFrame.locator('[data-testid="gll-boxtype-option-0"]').click();
+      await simFrame.locator('[data-testid="btn-confirm-gll-boxtype"]').click();
+    }
+    await expect(ev8Counter).toContainText('1 / 2');
+    await Promise.all([
+      page.waitForResponse(
+        (res) =>
+          res.url().includes('/api/events/evt-gala/documents/') && res.request().method() === 'PUT',
+      ),
+      simFrame.locator('[data-testid="wss-embed-save-btn"]').click(),
+    ]);
+  } else {
+    await expect(page.locator('[data-testid="embed-unconfigured"]')).toBeVisible();
+    const galaSimSummary = JSON.stringify({
+      schemaVersion: 1,
+      appKind: 'speakersim',
+      generatorVersion: 1,
+      title: 'PA Acoustic Sim',
+      linkedModelDemands: [
+        {
+          modelId: 'mod-ev8',
+          modelName: 'EV Everse 8 Powered Speaker',
+          quantity: 2,
+          domainGroup: 'pa_speakers',
+        },
+      ],
+      cableRunDemands: [],
+      capabilityDemands: [],
+      preflight: { errorCount: 0, warningCount: 0, highlights: [] },
+      unlinkedAdvisories: [],
+    });
+    const galaSimDerived = JSON.stringify({
+      schemaVersion: 1,
+      plotSvgs: [
+        {
+          actId: 'sim-gala',
+          actName: 'PA Acoustic Sim',
+          colorMode: 'print_color',
+          svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320"><rect width="640" height="320" fill="#0f172a"/><text x="320" y="164" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#f8fafc">Gala PA Acoustic Sim</text></svg>',
+        },
+      ],
+    });
+    db.run(
+      `UPDATE event_embedded_documents SET summary_json = ?, derived_exports_json = ? WHERE event_id = 'evt-gala' AND app_kind = 'speakersim'`,
+      galaSimSummary,
+      galaSimDerived,
+    );
+    await page.goto(`${baseUrl}/events/evt-gala?tab=speakersim`);
+    await page.locator('sm-embed-app-frame img.embedded-svg-img').first().waitFor();
+  }
+  await page.getByRole('tab', { name: 'Plan & Readiness' }).click();
+  await expect(page.locator('[data-testid="embedded-preflight-summary"]')).toContainText(
+    'Acoustic Sim Pre-Flight',
+  );
+  await expect(page.locator('[data-testid="embedded-model-demands"]')).toContainText(
+    'EV Everse 8 Powered Speaker',
+  );
+  await expect(page.locator('[data-testid="embedded-model-demands"]')).toContainText('OK');
 
   await page.getByRole('button', { name: 'Edit Event' }).click();
   await page.getByRole('heading', { name: 'Edit Event' }).waitFor();
