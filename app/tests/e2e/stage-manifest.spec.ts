@@ -103,16 +103,38 @@ test('admin signs in to Dashboard, navigates Catalog, Model Editor, Assets, Unit
   await expect(page.getByRole('heading', { name: 'Inventory Dashboard' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Categories Overview' })).toBeVisible();
 
-  // Drill into Catalog via category link
+  // Drill into Catalog via category link, apply search + tracking filters, and verify multi-hop contextual Back
   await page.getByRole('button', { name: 'Speakers' }).click();
   await expect(page.getByRole('heading', { name: 'Equipment Catalog' })).toBeVisible();
+  await page.getByLabel('Search models, manufacturers, or tags').fill('Everse');
+  await page.getByLabel('Filter by tracking mode').selectOption('serialized');
   await expect(page.getByText('EV Everse 8', { exact: true })).toBeVisible();
 
-  // Open full Model Detail Editor
+  // Open full Model Detail Editor -> switch to Units tab -> open Unit 00001
   await page.getByText('EV Everse 8', { exact: true }).click();
   await expect(page.getByRole('heading', { name: 'EV Everse 8' })).toBeVisible();
   await page.getByRole('tab', { name: 'AV Specs & Readiness' }).click();
   await expect(page.getByRole('heading', { name: /Structured AV Specs/ })).toBeVisible();
+  await page.getByRole('tab', { name: /Units \(1\)/ }).click();
+  await expect(page).toHaveURL(/\/models\/m-ev8\?tab=units/);
+  await page.getByText('00001', { exact: true }).click();
+  await expect(page.getByText('Current Location')).toBeVisible();
+
+  // Contextual Back from Unit -> returns to Model Detail on the Units tab
+  await page.getByRole('button', { name: '← Back to Model' }).click();
+  await expect(page).toHaveURL(/\/models\/m-ev8\?tab=units/);
+  await expect(page.getByRole('tab', { name: /Units \(1\)/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+
+  // Contextual Back from Model -> returns to the exact filtered Catalog view
+  await page.getByRole('button', { name: '← Back to Catalog' }).click();
+  await expect(page.getByRole('heading', { name: 'Equipment Catalog' })).toBeVisible();
+  await expect(page).toHaveURL(/\/catalog\?.*q=Everse/);
+  await expect(page).toHaveURL(/tracking=serialized/);
+  await expect(page.getByLabel('Search models, manufacturers, or tags')).toHaveValue('Everse');
+  await expect(page.getByLabel('Filter by tracking mode')).toHaveValue('serialized');
 
   // Navigate to Assets table and open Unit Detail (/u/00001)
   await page.getByRole('button', { name: /Assets \(Units\)/ }).click();

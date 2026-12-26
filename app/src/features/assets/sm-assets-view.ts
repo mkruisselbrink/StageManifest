@@ -15,7 +15,8 @@ import { formatUnitStatus, unitStatusBadgeClass } from '../../lib/format/status.
 import { formatMountKind } from '../../lib/format/location.js';
 import { formatLocationPath, resolveInheritedLocationId } from '../../lib/location-tree.js';
 import { SortController } from '../../lib/sort-controller.js';
-import { navigateTo } from '../../routing/router.js';
+import { navigateTo, type RouteSortDir } from '../../routing/router.js';
+import { UrlQuerySyncController } from '../../routing/url-query-sync.js';
 import { assetsStyles } from './sm-assets-view.css.js';
 import { renderAssetsFilterBar } from './sm-assets-bulk-edit-modal.js';
 import { renderAssetsBatchBar } from './assets-batch-bar.js';
@@ -37,6 +38,10 @@ export class SmAssetsView extends LitElement {
     initialStatus: { type: String },
     initialLocationId: { type: String },
     initialSupplierId: { type: String },
+    initialQuery: { type: String },
+    initialNesting: { type: String },
+    initialSortKey: { type: String },
+    initialSortDir: { type: String },
     searchQuery: { state: true },
     categoryFilter: { state: true },
     statusFilter: { state: true },
@@ -54,6 +59,10 @@ export class SmAssetsView extends LitElement {
   public initialStatus = '';
   public initialLocationId = '';
   public initialSupplierId = '';
+  public initialQuery = '';
+  public initialNesting: 'all' | 'top' | 'nested' = 'all';
+  public initialSortKey = '';
+  public initialSortDir: RouteSortDir | '' = '';
 
   private searchQuery = '';
   private categoryFilter = '';
@@ -61,8 +70,19 @@ export class SmAssetsView extends LitElement {
   private locationFilter = '';
   private supplierFilter = '';
   private nestingFilter: 'all' | 'top' | 'nested' = 'all';
+  private readonly urlSync = new UrlQuerySyncController(this, '/assets', () => ({
+    q: this.searchQuery.trim(),
+    category: this.categoryFilter,
+    status: this.statusFilter,
+    location: this.locationFilter,
+    supplier: this.supplierFilter,
+    nesting: this.nestingFilter === 'all' ? undefined : this.nestingFilter,
+    sort: this.sort.key === 'tag' && this.sort.dir === 'asc' ? undefined : this.sort.key,
+    dir: this.sort.key === 'tag' && this.sort.dir === 'asc' ? undefined : this.sort.dir,
+  }));
   private readonly sort = new SortController<AssetSortKey>(this, 'tag', 'asc', {
     defaultDirForKey: (k) => (k === 'cost' ? 'desc' : 'asc'),
+    onChange: () => this.urlSync.syncNow(),
   });
   private selectedIds = new Set<string>();
   private batchStatus: UnitStatus | '' = '';
@@ -80,6 +100,28 @@ export class SmAssetsView extends LitElement {
     }
     if (changed.has('initialSupplierId')) {
       this.supplierFilter = this.initialSupplierId;
+    }
+    if (changed.has('initialQuery')) {
+      this.searchQuery = this.initialQuery;
+    }
+    if (changed.has('initialNesting')) {
+      this.nestingFilter =
+        this.initialNesting === 'top' || this.initialNesting === 'nested'
+          ? this.initialNesting
+          : 'all';
+    }
+    if (changed.has('initialSortKey') || changed.has('initialSortDir')) {
+      const validKeys = new Set<AssetSortKey>(['tag', 'model', 'status', 'location', 'cost']);
+      const nextKey = validKeys.has(this.initialSortKey as AssetSortKey)
+        ? (this.initialSortKey as AssetSortKey)
+        : 'tag';
+      const nextDir =
+        this.initialSortDir === 'asc' || this.initialSortDir === 'desc'
+          ? this.initialSortDir
+          : nextKey === 'cost'
+            ? 'desc'
+            : 'asc';
+      this.sort.set(nextKey, nextDir);
     }
   }
 
@@ -229,12 +271,30 @@ export class SmAssetsView extends LitElement {
         locationFilter: this.locationFilter,
         supplierFilter: this.supplierFilter,
         nestingFilter: this.nestingFilter,
-        onSearch: (v) => (this.searchQuery = v),
-        onCategory: (v) => (this.categoryFilter = v),
-        onStatus: (v) => (this.statusFilter = v),
-        onLocation: (v) => (this.locationFilter = v),
-        onSupplier: (v) => (this.supplierFilter = v),
-        onNesting: (v) => (this.nestingFilter = v),
+        onSearch: (v) => {
+          this.searchQuery = v;
+          this.urlSync.syncDebounced();
+        },
+        onCategory: (v) => {
+          this.categoryFilter = v;
+          this.urlSync.syncNow();
+        },
+        onStatus: (v) => {
+          this.statusFilter = v;
+          this.urlSync.syncNow();
+        },
+        onLocation: (v) => {
+          this.locationFilter = v;
+          this.urlSync.syncNow();
+        },
+        onSupplier: (v) => {
+          this.supplierFilter = v;
+          this.urlSync.syncNow();
+        },
+        onNesting: (v) => {
+          this.nestingFilter = v;
+          this.urlSync.syncNow();
+        },
         onReset: () => {
           this.searchQuery = '';
           this.categoryFilter = '';
@@ -242,6 +302,7 @@ export class SmAssetsView extends LitElement {
           this.locationFilter = '';
           this.supplierFilter = '';
           this.nestingFilter = 'all';
+          this.urlSync.syncNow();
         },
       })}
       ${

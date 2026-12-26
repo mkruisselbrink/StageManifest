@@ -23,6 +23,7 @@ import {
   formatEventKind,
   formatEventStatus,
 } from '../../../lib/format/status.js';
+import { getBackTarget } from '../../../routing/router.js';
 import { eventDetailHeaderStyles } from './sm-event-detail-header.css.js';
 import { renderLifecycleStepper } from './sm-event-overview-card.js';
 import { lifecycleStepperStyles } from './sm-event-overview-card.css.js';
@@ -111,16 +112,18 @@ export class SmEventDetailHeader extends LitElement {
       : event.contactPhone;
     const hasDetails = Boolean(venueLine || event.client || contactLine || event.crewNotes);
 
+    const back = getBackTarget('/events', 'Events');
+
     return html`
       <div class="header-row">
         <div class="header-left">
           <button
             type="button"
             class="btn btn-sm btn-quiet detail-back-btn"
-            aria-label="All Events"
+            aria-label=${back.label === 'Events' ? 'All Events' : `Back to ${back.label}`}
             @click=${() => emitSmEvent(this, 'sm-back')}
           >
-            ← Events
+            ← ${back.label}
           </button>
           <h1 class="detail-title">${event.name}</h1>
           <span class="badge">${formatEventKind(event.eventKind)}</span>

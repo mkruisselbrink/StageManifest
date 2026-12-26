@@ -13,7 +13,8 @@ import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { formatLocationPath } from '../../lib/location-tree.js';
 import { SortController } from '../../lib/sort-controller.js';
-import { navigateTo } from '../../routing/router.js';
+import { navigateTo, type RouteSortDir } from '../../routing/router.js';
+import { UrlQuerySyncController } from '../../routing/url-query-sync.js';
 import '../../shared/sm-bulk-pool-modal.js';
 import { renderBulkTransferModal } from './bulk-transfer-modal.js';
 import { filterAndSortBulkPools, renderBulkFilterBar } from './bulk-filter-bar.js';
@@ -29,6 +30,12 @@ export class SmBulkView extends LitElement {
     store: { attribute: false },
     state: { attribute: false },
     initialLocationId: { type: String },
+    initialHolder: { type: String },
+    initialType: { type: String },
+    initialQuery: { type: String },
+    initialHideZero: { type: Boolean },
+    initialSortKey: { type: String },
+    initialSortDir: { type: String },
     searchQuery: { state: true },
     typeFilter: { state: true },
     holderFilter: { state: true },
@@ -45,19 +52,51 @@ export class SmBulkView extends LitElement {
   public store!: AppStateStore;
   public state!: AppStateSnapshot;
   public initialLocationId = '';
+  public initialHolder = '';
+  public initialType = '';
+  public initialQuery = '';
+  public initialHideZero = false;
+  public initialSortKey = '';
+  public initialSortDir: RouteSortDir | '' = '';
 
   private searchQuery = '';
   private typeFilter = '';
   private holderFilter = '';
   private hideZero = false;
+  private readonly urlSync = new UrlQuerySyncController(this, '/bulk', () => ({
+    q: this.searchQuery.trim(),
+    type: this.typeFilter,
+    holder: this.holderFilter,
+    hideZero: this.hideZero,
+    sort: this.sort.key === 'model' && this.sort.dir === 'asc' ? undefined : this.sort.key,
+    dir: this.sort.key === 'model' && this.sort.dir === 'asc' ? undefined : this.sort.dir,
+  }));
 
   protected override willUpdate(changed: Map<string, unknown>): void {
-    if (changed.has('initialLocationId')) {
-      this.holderFilter = this.initialLocationId ? `loc:${this.initialLocationId}` : '';
+    if (changed.has('initialHolder') || changed.has('initialLocationId')) {
+      this.holderFilter =
+        this.initialHolder || (this.initialLocationId ? `loc:${this.initialLocationId}` : '');
+    }
+    if (changed.has('initialType')) this.typeFilter = this.initialType;
+    if (changed.has('initialQuery')) this.searchQuery = this.initialQuery;
+    if (changed.has('initialHideZero')) this.hideZero = this.initialHideZero;
+    if (changed.has('initialSortKey') || changed.has('initialSortDir')) {
+      const validKeys = new Set<'model' | 'holder' | 'qty'>(['model', 'holder', 'qty']);
+      const nextKey = validKeys.has(this.initialSortKey as 'model' | 'holder' | 'qty')
+        ? (this.initialSortKey as 'model' | 'holder' | 'qty')
+        : 'model';
+      const nextDir =
+        this.initialSortDir === 'asc' || this.initialSortDir === 'desc'
+          ? this.initialSortDir
+          : nextKey === 'qty'
+            ? 'desc'
+            : 'asc';
+      this.sort.set(nextKey, nextDir);
     }
   }
   private readonly sort = new SortController<'model' | 'holder' | 'qty'>(this, 'model', 'asc', {
     defaultDirForKey: (k) => (k === 'qty' ? 'desc' : 'asc'),
+    onChange: () => this.urlSync.syncNow(),
   });
   private showAdd = false;
   private transferSource: BulkStock | null = null;
@@ -216,10 +255,22 @@ export class SmBulkView extends LitElement {
         typeFilter: this.typeFilter,
         holderFilter: this.holderFilter,
         hideZero: this.hideZero,
-        onSearch: (v) => (this.searchQuery = v),
-        onType: (v) => (this.typeFilter = v),
-        onHolder: (v) => (this.holderFilter = v),
-        onHideZero: (v) => (this.hideZero = v),
+        onSearch: (v) => {
+          this.searchQuery = v;
+          this.urlSync.syncDebounced();
+        },
+        onType: (v) => {
+          this.typeFilter = v;
+          this.urlSync.syncNow();
+        },
+        onHolder: (v) => {
+          this.holderFilter = v;
+          this.urlSync.syncNow();
+        },
+        onHideZero: (v) => {
+          this.hideZero = v;
+          this.urlSync.syncNow();
+        },
       })}
 
       <div class="table-wrap" tabindex="0">

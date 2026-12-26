@@ -12,6 +12,7 @@ import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { formatShortDate } from '../../lib/format/datetime.js';
 import { navigateTo } from '../../routing/router.js';
+import { UrlQuerySyncController } from '../../routing/url-query-sync.js';
 import '../../shared/sm-issue-resolve-modal.js';
 import { emitToast } from '../../lib/toast.js';
 import { issuesViewStyles } from './sm-issues-view.css.js';
@@ -32,6 +33,9 @@ export class SmIssuesView extends LitElement {
   public static override properties = {
     store: { attribute: false },
     state: { attribute: false },
+    initialStatus: { type: String },
+    initialSeverity: { type: String },
+    initialQuery: { type: String },
     statusFilter: { state: true },
     severityFilter: { state: true },
     searchQuery: { state: true },
@@ -46,9 +50,36 @@ export class SmIssuesView extends LitElement {
 
   public store!: AppStateStore;
   public state!: AppStateSnapshot;
+  public initialStatus: 'open' | 'resolved' | 'all' | '' = '';
+  public initialSeverity = '';
+  public initialQuery = '';
+
   private statusFilter: 'open' | 'resolved' | 'all' = 'open';
   private severityFilter: '' | IssueSeverity = '';
   private searchQuery = '';
+  private readonly urlSync = new UrlQuerySyncController(this, '/issues', () => ({
+    status: this.statusFilter === 'open' ? undefined : this.statusFilter,
+    severity: this.severityFilter,
+    q: this.searchQuery.trim(),
+  }));
+
+  protected override willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has('initialStatus')) {
+      this.statusFilter =
+        this.initialStatus === 'resolved' || this.initialStatus === 'all'
+          ? this.initialStatus
+          : 'open';
+    }
+    if (changed.has('initialSeverity')) {
+      this.severityFilter =
+        this.initialSeverity === 'blocking' ||
+        this.initialSeverity === 'warning' ||
+        this.initialSeverity === 'info'
+          ? this.initialSeverity
+          : '';
+    }
+    if (changed.has('initialQuery')) this.searchQuery = this.initialQuery;
+  }
   private affectedEventsByUnitId: Readonly<Record<string, readonly AffectedEventRef[]>> = {};
   private showCreate = false;
   private resolvingIssue: UnitIssue | null = null;
@@ -152,21 +183,30 @@ export class SmIssuesView extends LitElement {
         <button
           type="button"
           class="btn btn-sm ${this.statusFilter === 'open' ? 'btn-primary' : ''}"
-          @click=${() => (this.statusFilter = 'open')}
+          @click=${() => {
+            this.statusFilter = 'open';
+            this.urlSync.syncNow();
+          }}
         >
           Open (${openCount})
         </button>
         <button
           type="button"
           class="btn btn-sm ${this.statusFilter === 'resolved' ? 'btn-primary' : ''}"
-          @click=${() => (this.statusFilter = 'resolved')}
+          @click=${() => {
+            this.statusFilter = 'resolved';
+            this.urlSync.syncNow();
+          }}
         >
           Resolved (${resolvedCount})
         </button>
         <button
           type="button"
           class="btn btn-sm ${this.statusFilter === 'all' ? 'btn-primary' : ''}"
-          @click=${() => (this.statusFilter = 'all')}
+          @click=${() => {
+            this.statusFilter = 'all';
+            this.urlSync.syncNow();
+          }}
         >
           All (${s.issues.length})
         </button>
@@ -176,6 +216,7 @@ export class SmIssuesView extends LitElement {
           .value=${this.severityFilter}
           @change=${(e: Event) => {
             this.severityFilter = (e.target as HTMLSelectElement).value as '' | IssueSeverity;
+            this.urlSync.syncNow();
           }}
         >
           <option value="">All severities</option>
@@ -191,6 +232,7 @@ export class SmIssuesView extends LitElement {
           .value=${this.searchQuery}
           @input=${(e: Event) => {
             this.searchQuery = (e.target as HTMLInputElement).value;
+            this.urlSync.syncDebounced();
           }}
         />
       </div>

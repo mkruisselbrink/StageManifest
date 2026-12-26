@@ -16,6 +16,7 @@ import {
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
+import { UrlQuerySyncController } from '../../routing/url-query-sync.js';
 import { formatTrackingMode } from '../../lib/format/status.js';
 import {
   renderExternalUrl,
@@ -61,6 +62,7 @@ export class SmTaxonomyView extends LitElement {
     store: { attribute: false },
     state: { attribute: false },
     initialTab: { type: String },
+    initialQuery: { type: String },
     tab: { state: true },
     searchQuery: { state: true },
     draftName: { state: true },
@@ -77,9 +79,14 @@ export class SmTaxonomyView extends LitElement {
   public store!: AppStateStore;
   public state!: AppStateSnapshot;
   public initialTab = '';
+  public initialQuery = '';
 
   private tab: TaxTab = 'categories';
   private searchQuery = '';
+  private readonly urlSync = new UrlQuerySyncController(this, '/taxonomy', () => ({
+    tab: this.tab === 'categories' ? undefined : this.tab,
+    q: this.searchQuery.trim(),
+  }));
   private draftName = '';
   private draftSchemaKey: SpecSchemaKey | '' = '';
   private draftTracking: TrackingMode = 'serialized';
@@ -94,6 +101,7 @@ export class SmTaxonomyView extends LitElement {
     if (changed.has('initialTab') && TAX_TABS.has(this.initialTab as TaxTab)) {
       this.tab = this.initialTab as TaxTab;
     }
+    if (changed.has('initialQuery')) this.searchQuery = this.initialQuery;
   }
 
   private async handleCreate(e: Event): Promise<void> {
@@ -198,6 +206,7 @@ export class SmTaxonomyView extends LitElement {
               @click=${() => {
                 this.tab = id;
                 this.searchQuery = '';
+                this.urlSync.syncNow();
               }}
             >
               ${label}
@@ -341,7 +350,10 @@ export class SmTaxonomyView extends LitElement {
                   ${renderTaxonomyFilterBar({
                     isCategories: this.tab === 'categories',
                     searchQuery: this.searchQuery,
-                    onSearch: (v) => (this.searchQuery = v),
+                    onSearch: (v) => {
+                      this.searchQuery = v;
+                      this.urlSync.syncDebounced();
+                    },
                   })}
 
                   <div class="table-wrap" tabindex="0">

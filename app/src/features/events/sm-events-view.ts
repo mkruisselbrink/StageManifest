@@ -20,6 +20,7 @@ import {
 } from '../../lib/format/status.js';
 import { formatDateRange } from '../../lib/format/datetime.js';
 import { emitToast } from '../../lib/toast.js';
+import { UrlQuerySyncController } from '../../routing/url-query-sync.js';
 import './sm-event-edit-modal.js';
 import { eventsViewStyles } from './sm-events-view.css.js';
 
@@ -34,6 +35,8 @@ export class SmEventsView extends LitElement {
   public static override properties = {
     store: { attribute: false },
     state: { attribute: false },
+    initialKind: { type: String },
+    initialQuery: { type: String },
     kindFilter: { state: true },
     searchQuery: { state: true },
     pinningAll: { state: true },
@@ -42,11 +45,22 @@ export class SmEventsView extends LitElement {
 
   public store!: AppStateStore;
   public state!: AppStateSnapshot;
+  public initialKind = '';
+  public initialQuery = '';
 
   private kindFilter = '';
   private searchQuery = '';
   private pinningAll = false;
   private showCreate = false;
+  private readonly urlSync = new UrlQuerySyncController(this, '/events', () => ({
+    kind: this.kindFilter,
+    q: this.searchQuery.trim(),
+  }));
+
+  protected override willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has('initialKind')) this.kindFilter = this.initialKind;
+    if (changed.has('initialQuery')) this.searchQuery = this.initialQuery;
+  }
 
   private get isAdmin(): boolean {
     return this.state.user?.role === 'admin' && !this.state.offlineMode;
@@ -238,6 +252,7 @@ export class SmEventsView extends LitElement {
             .value=${this.searchQuery}
             @input=${(e: Event) => {
               this.searchQuery = (e.target as HTMLInputElement).value;
+              this.urlSync.syncDebounced();
             }}
           />
           <select
@@ -246,6 +261,7 @@ export class SmEventsView extends LitElement {
             .value=${this.kindFilter}
             @change=${(e: Event) => {
               this.kindFilter = (e.target as HTMLSelectElement).value;
+              this.urlSync.syncNow();
             }}
           >
             <option value="">All kinds</option>

@@ -9,7 +9,7 @@
 import type { AppStateSnapshot } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
-import { navigateTo } from '../../routing/router.js';
+import { getBackTarget, navigateBack } from '../../routing/router.js';
 import { labelsViewStyles } from './sm-labels-view.css.js';
 import './sm-label-sheet-panel.js';
 
@@ -26,6 +26,7 @@ export class SmLabelsView extends LitElement {
   public initialLabelUnitIds: readonly string[] = [];
 
   protected override render() {
+    const back = getBackTarget('/assets', 'Assets');
     return html`
       <div class="no-print sm-page-head">
         <div>
@@ -34,8 +35,8 @@ export class SmLabelsView extends LitElement {
             Generate Standard Grid, Avery 5160, or Thermal Roll asset tag sheets
           </span>
         </div>
-        <button type="button" class="btn btn-sm" @click=${() => navigateTo('/assets')}>
-          ← Back to Assets
+        <button type="button" class="btn btn-sm" @click=${() => navigateBack('/assets')}>
+          ← Back to ${back.label}
         </button>
       </div>
       <sm-label-sheet-panel

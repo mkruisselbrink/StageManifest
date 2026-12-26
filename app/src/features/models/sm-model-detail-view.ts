@@ -22,7 +22,7 @@ import {
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
 import { LazyElementController } from 'stagebus/ui/lazy-load';
-import { navigateTo } from '../../routing/router.js';
+import { getBackTarget, navigateBack, navigateTo, replaceRoute } from '../../routing/router.js';
 import { resolveEmbedTheme } from '../../shared/embed-host-controller.js';
 import '../../shared/sm-catalog-modals.js';
 import { duplicateCatalogModel, renderModelDetailDialogs } from './model-detail.actions.js';
@@ -261,24 +261,35 @@ export class SmModelDetailView extends LitElement {
     }
   }
 
+  private switchModelTab(nextTab: 'overview' | 'units' | 'specs' | 'files'): void {
+    this.tab = nextTab;
+    this.editing = false;
+    this.isDirty = false;
+    if (this.modelId && window.location.pathname.startsWith('/models/')) {
+      const base = `/models/${encodeURIComponent(this.modelId)}`;
+      replaceRoute(nextTab === 'overview' ? base : `${base}?tab=${nextTab}`);
+    }
+  }
+
   private async handleDeleteModel(isReferenced: boolean): Promise<void> {
     if (!this.detail) return;
     try {
       await this.store.catalog.deleteModel(this.detail.model.id);
       emitToast(this, isReferenced ? 'Model archived' : 'Model permanently deleted', 'info');
-      navigateTo('/catalog');
+      navigateBack('/catalog', { listOnly: true });
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Delete failed', 'error');
     }
   }
 
   protected override render() {
+    const back = getBackTarget('/catalog', 'Catalog');
     if (!this.detail) {
       return this.loadError
         ? html`<div class="card">
             <p class="sm-m-0 sm-mb-md">${this.loadError}</p>
-            <button type="button" class="btn btn-sm" @click=${() => navigateTo('/catalog')}>
-              ← Back to Catalog
+            <button type="button" class="btn btn-sm" @click=${() => navigateBack('/catalog')}>
+              ← Back to ${back.label}
             </button>
           </div>`
         : html`<div class="card">Loading model…</div>`;
@@ -294,9 +305,9 @@ export class SmModelDetailView extends LitElement {
         <button
           type="button"
           class="btn btn-sm"
-          @click=${() => this.guardDiscard(() => navigateTo('/catalog'))}
+          @click=${() => this.guardDiscard(() => navigateBack('/catalog'))}
         >
-          ← Back to Catalog
+          ← Back to ${back.label}
         </button>
       </div>
 
@@ -339,11 +350,7 @@ export class SmModelDetailView extends LitElement {
             { id: 'files', label: `Files & Acoustics (${attachments.length})` },
           ]}
           @sm-tab-change=${(e: CustomEvent<{ tab: 'overview' | 'units' | 'specs' | 'files' }>) =>
-            this.guardDiscard(() => {
-              this.tab = e.detail.tab;
-              this.editing = false;
-              this.isDirty = false;
-            })}
+            this.guardDiscard(() => this.switchModelTab(e.detail.tab))}
         ></sm-tabs>
       </div>
 
@@ -369,11 +376,7 @@ export class SmModelDetailView extends LitElement {
                   })}
                 @sm-open-tab=${(
                   e: CustomEvent<{ tab: 'overview' | 'units' | 'specs' | 'files' }>,
-                ) =>
-                  this.guardDiscard(() => {
-                    this.tab = e.detail.tab;
-                    this.isDirty = false;
-                  })}
+                ) => this.guardDiscard(() => this.switchModelTab(e.detail.tab))}
                 @sm-model-saved=${async () => {
                   await this.loadModel();
                   this.editing = false;

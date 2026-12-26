@@ -14,6 +14,8 @@ import { html, LitElement } from 'lit';
 import { sbusInterconnectDiagramCss } from 'stagebus/audio-ui/connector-icons';
 import { readStorageJson, writeStorageJson } from 'stagebus/state';
 import { SortController } from '../../lib/sort-controller.js';
+import type { RouteSortDir } from '../../routing/router.js';
+import { UrlQuerySyncController } from '../../routing/url-query-sync.js';
 import {
   getCategorySpecColumns,
   matchesSpecFacets,
@@ -22,6 +24,7 @@ import {
   type CatalogSortKey,
 } from './catalog-columns.js';
 import { renderCatalogBatchBar } from './sm-catalog-bulk-edit-modal.js';
+import { renderCatalogFilterBar } from './catalog-filter-bar.js';
 import { renderCatalogCardGrid, renderCatalogTable } from './catalog-grid.js';
 import '../../shared/sm-catalog-modals.js';
 import '../../shared/sm-share-link-modal.js';
@@ -44,7 +47,13 @@ export class SmCatalogView extends LitElement {
     initialSignalType: { type: String },
     initialConnectorType: { type: String },
     initialQuery: { type: String },
+    initialTracking: { type: String },
+    initialMissingWeight: { type: Boolean },
     initialMissingCost: { type: Boolean },
+    initialContainers: { type: Boolean },
+    initialSpecFacets: { attribute: false },
+    initialSortKey: { type: String },
+    initialSortDir: { type: String },
     viewMode: { state: true },
     searchQuery: { state: true },
     categoryFilter: { state: true },
@@ -72,7 +81,13 @@ export class SmCatalogView extends LitElement {
   public initialSignalType = '';
   public initialConnectorType = '';
   public initialQuery = '';
+  public initialTracking = '';
+  public initialMissingWeight = false;
   public initialMissingCost = false;
+  public initialContainers = false;
+  public initialSpecFacets: Readonly<Record<string, string>> = {};
+  public initialSortKey = '';
+  public initialSortDir: RouteSortDir | '' = '';
 
   private viewMode: 'table' | 'grid' =
     readStorageJson<string>('sm-catalog-view') === 'grid' ? 'grid' : 'table';
@@ -104,8 +119,29 @@ export class SmCatalogView extends LitElement {
   private missingCostOnly = false;
   private containersOnly = false;
   private specFacets: Record<string, string> = {};
+  private readonly urlSync = new UrlQuerySyncController(this, '/catalog', () => {
+    const entries: Record<string, string | boolean | undefined> = {
+      category: this.categoryFilter,
+      manufacturer: this.manufacturerFilter,
+      standType: this.standTypeFilter,
+      signal: this.signalTypeFilter,
+      connector: this.connectorTypeFilter,
+      q: this.searchQuery.trim(),
+      tracking: this.trackingFilter,
+      missingWeight: this.missingWeightOnly,
+      missingCost: this.missingCostOnly,
+      containers: this.containersOnly,
+      sort: this.sort.key === 'name' && this.sort.dir === 'asc' ? undefined : this.sort.key,
+      dir: this.sort.key === 'name' && this.sort.dir === 'asc' ? undefined : this.sort.dir,
+    };
+    for (const [k, v] of Object.entries(this.specFacets)) {
+      if (v) entries[`spec.${k}`] = v;
+    }
+    return entries;
+  });
   private readonly sort = new SortController<CatalogSortKey>(this, 'name', 'asc', {
     defaultDirForKey: (k) => (k === 'name' || k === 'category' ? 'asc' : 'desc'),
+    onChange: () => this.urlSync.syncNow(),
   });
   private showAddModel = false;
   private showAddUnit = false;
@@ -123,7 +159,26 @@ export class SmCatalogView extends LitElement {
     if (changed.has('initialSignalType')) this.signalTypeFilter = this.initialSignalType;
     if (changed.has('initialConnectorType')) this.connectorTypeFilter = this.initialConnectorType;
     if (changed.has('initialQuery')) this.searchQuery = this.initialQuery;
+    if (changed.has('initialTracking')) this.trackingFilter = this.initialTracking;
+    if (changed.has('initialMissingWeight')) this.missingWeightOnly = this.initialMissingWeight;
     if (changed.has('initialMissingCost')) this.missingCostOnly = this.initialMissingCost;
+    if (changed.has('initialContainers')) this.containersOnly = this.initialContainers;
+    if (changed.has('initialSpecFacets')) {
+      this.specFacets = { ...(this.initialSpecFacets ?? {}) };
+    }
+    if (changed.has('initialSortKey') || changed.has('initialSortDir')) {
+      const validKeys = new Set<CatalogSortKey>(['name', 'category', 'stock', 'weight', 'cost']);
+      const nextKey = validKeys.has(this.initialSortKey as CatalogSortKey)
+        ? (this.initialSortKey as CatalogSortKey)
+        : 'name';
+      const nextDir =
+        this.initialSortDir === 'asc' || this.initialSortDir === 'desc'
+          ? this.initialSortDir
+          : nextKey === 'name' || nextKey === 'category'
+            ? 'asc'
+            : 'desc';
+      this.sort.set(nextKey, nextDir);
+    }
   }
 
   private setViewMode(mode: 'table' | 'grid'): void {
@@ -136,6 +191,7 @@ export class SmCatalogView extends LitElement {
     this.standTypeFilter = this.signalTypeFilter = this.connectorTypeFilter = '';
     this.missingWeightOnly = this.missingCostOnly = this.containersOnly = false;
     this.specFacets = {};
+    this.urlSync.syncNow();
   }
 
   private get isAdmin(): boolean {
@@ -271,156 +327,69 @@ export class SmCatalogView extends LitElement {
         </div>
       </div>
 
-      <div class="filters">
-        <input
-          class="input"
-          type="search"
-          aria-label="Search models, manufacturers, or tags"
-          placeholder="Search model, manufacturer, part #, or tag…"
-          .value=${this.searchQuery}
-          @input=${(e: Event) => {
-            this.searchQuery = (e.target as HTMLInputElement).value;
-          }}
-        />
-        <sm-category-picker
-          accessible-label="Filter by category"
-          allow-empty
-          empty-label="All categories"
-          placeholder="All categories"
-          .categories=${s.categories}
-          .value=${this.categoryFilter}
-          @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
-            this.categoryFilter = e.detail.value ?? '';
-            this.specFacets = {};
-          }}
-        ></sm-category-picker>
-        <sm-manufacturer-picker
-          accessible-label="Filter by manufacturer"
-          allow-empty
-          empty-label="All manufacturers"
-          placeholder="All manufacturers"
-          .manufacturers=${s.manufacturers}
-          .value=${this.manufacturerFilter}
-          @sm-change=${(e: CustomEvent<{ value: string | null }>) => {
-            this.manufacturerFilter = e.detail.value ?? '';
-          }}
-        ></sm-manufacturer-picker>
-        <select
-          class="select"
-          aria-label="Filter by tracking mode"
-          .value=${this.trackingFilter}
-          @change=${(e: Event) => {
-            this.trackingFilter = (e.target as HTMLSelectElement).value;
-          }}
-        >
-          <option value="">All tracking modes</option>
-          <option value="serialized">Serialized</option>
-          <option value="bulk">Bulk</option>
-          <option value="consumable">Consumable</option>
-        </select>
-      </div>
-
-      <div class="pill-bar">
-        <button
-          type="button"
-          class="pill"
-          aria-pressed=${String(this.containersOnly)}
-          @click=${() => (this.containersOnly = !this.containersOnly)}
-        >
-          Containers only
-        </button>
-        <button
-          type="button"
-          class="pill"
-          aria-pressed=${String(this.missingWeightOnly)}
-          @click=${() => (this.missingWeightOnly = !this.missingWeightOnly)}
-        >
-          Missing weight
-        </button>
-        ${
-          showCosts
-            ? html`
-                <button
-                  type="button"
-                  class="pill"
-                  aria-pressed=${String(this.missingCostOnly)}
-                  @click=${() => (this.missingCostOnly = !this.missingCostOnly)}
-                >
-                  Missing cost
-                </button>
-              `
-            : ''
-        }
-        ${(
-          [
-            this.standTypeFilter && [
-              'Stand',
-              s.standTypes.find((x) => x.id === this.standTypeFilter)?.label ??
-                this.standTypeFilter,
-              () => (this.standTypeFilter = ''),
-            ],
-            this.signalTypeFilter && [
-              'Signal',
-              s.signalTypes.find((x) => x.id === this.signalTypeFilter)?.label ??
-                this.signalTypeFilter,
-              () => (this.signalTypeFilter = ''),
-            ],
-            this.connectorTypeFilter && [
-              'Connector',
-              s.connectorTypes.find((x) => x.id === this.connectorTypeFilter)?.label ??
-                this.connectorTypeFilter,
-              () => (this.connectorTypeFilter = ''),
-            ],
-          ].filter(Boolean) as Array<[string, string, () => void]>
-        ).map(
-          ([kind, label, clear]) =>
-            html`<button
-              type="button"
-              class="pill"
-              aria-pressed="true"
-              title="Clear ${kind.toLowerCase()} filter"
-              @click=${clear}
-            >
-              ${kind}: ${label} ×
-            </button>`,
-        )}
-        ${
-          this.categoryFilter ||
-          this.manufacturerFilter ||
-          this.standTypeFilter ||
-          this.signalTypeFilter ||
-          this.connectorTypeFilter ||
-          this.trackingFilter ||
-          this.searchQuery ||
-          this.containersOnly ||
-          this.missingWeightOnly ||
-          this.missingCostOnly
-            ? html`
-                <button type="button" class="btn btn-sm" @click=${() => this.resetFilters()}>
-                  Reset filters
-                </button>
-              `
-            : ''
-        }
-      </div>
-
-      ${
-        activeCat?.specSchemaKey
-          ? html`
-              <sm-spec-filter-bar
-                class="sm-mb-md"
-                schemaKey=${activeCat.specSchemaKey}
-                .models=${catModels}
-                .signalTypes=${s.signalTypes}
-                .connectorTypes=${s.connectorTypes}
-                .selectedFacets=${this.specFacets}
-                @sm-facets-change=${(e: CustomEvent<{ facets: Record<string, string> }>) => {
-                  this.specFacets = e.detail.facets;
-                }}
-              ></sm-spec-filter-bar>
-            `
-          : ''
-      }
+      ${renderCatalogFilterBar({
+        state: s,
+        showCosts,
+        activeCat,
+        catModels,
+        searchQuery: this.searchQuery,
+        categoryFilter: this.categoryFilter,
+        manufacturerFilter: this.manufacturerFilter,
+        standTypeFilter: this.standTypeFilter,
+        signalTypeFilter: this.signalTypeFilter,
+        connectorTypeFilter: this.connectorTypeFilter,
+        trackingFilter: this.trackingFilter,
+        containersOnly: this.containersOnly,
+        missingWeightOnly: this.missingWeightOnly,
+        missingCostOnly: this.missingCostOnly,
+        specFacets: this.specFacets,
+        onSearch: (val) => {
+          this.searchQuery = val;
+          this.urlSync.syncDebounced();
+        },
+        onCategory: (val) => {
+          this.categoryFilter = val;
+          this.specFacets = {};
+          this.urlSync.syncNow();
+        },
+        onManufacturer: (val) => {
+          this.manufacturerFilter = val;
+          this.urlSync.syncNow();
+        },
+        onTracking: (val) => {
+          this.trackingFilter = val;
+          this.urlSync.syncNow();
+        },
+        onToggleContainers: () => {
+          this.containersOnly = !this.containersOnly;
+          this.urlSync.syncNow();
+        },
+        onToggleMissingWeight: () => {
+          this.missingWeightOnly = !this.missingWeightOnly;
+          this.urlSync.syncNow();
+        },
+        onToggleMissingCost: () => {
+          this.missingCostOnly = !this.missingCostOnly;
+          this.urlSync.syncNow();
+        },
+        onClearStandType: () => {
+          this.standTypeFilter = '';
+          this.urlSync.syncNow();
+        },
+        onClearSignalType: () => {
+          this.signalTypeFilter = '';
+          this.urlSync.syncNow();
+        },
+        onClearConnectorType: () => {
+          this.connectorTypeFilter = '';
+          this.urlSync.syncNow();
+        },
+        onSpecFacets: (facets) => {
+          this.specFacets = facets;
+          this.urlSync.syncNow();
+        },
+        onReset: () => this.resetFilters(),
+      })}
       ${
         this.isAdmin && this.selectedModelIds.size > 0
           ? renderCatalogBatchBar({

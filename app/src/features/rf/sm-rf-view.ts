@@ -19,6 +19,7 @@ import {
 import type { AppStateSnapshot, AppStateStore } from '@stagemanifest/state';
 import { baseControlStyles } from '@stagemanifest/ui/styles';
 import { html, LitElement } from 'lit';
+import { UrlQuerySyncController } from '../../routing/url-query-sync.js';
 import {
   formatSpecValue,
   formatUnitStatus,
@@ -65,6 +66,7 @@ export class SmRfView extends LitElement {
   public static override properties = {
     store: { attribute: false },
     state: { attribute: false },
+    initialEventId: { type: String },
     groups: { state: true },
     overlaps: { state: true },
     loading: { state: true },
@@ -73,12 +75,20 @@ export class SmRfView extends LitElement {
 
   public store!: AppStateStore;
   public state: AppStateSnapshot | null = null;
+  public initialEventId = '';
   private groups: readonly RfBandGroup[] = [];
   private overlaps: readonly RfOverlapCluster[] = [];
   private loading = true;
   private eventFilter = '';
   private wasOffline = false;
   private loadSeq = 0;
+  private readonly urlSync = new UrlQuerySyncController(this, '/rf', () => ({
+    event: this.eventFilter,
+  }));
+
+  protected override willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has('initialEventId')) this.eventFilter = this.initialEventId;
+  }
 
   public override connectedCallback(): void {
     super.connectedCallback();
@@ -211,6 +221,7 @@ export class SmRfView extends LitElement {
                 .value=${this.eventFilter}
                 @change=${(e: Event) => {
                   this.eventFilter = (e.target as HTMLSelectElement).value;
+                  this.urlSync.syncNow();
                 }}
               >
                 <option value="">All events</option>

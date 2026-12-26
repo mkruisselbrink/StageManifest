@@ -24,6 +24,7 @@ import { formatUnitStatus, unitStatusBadgeClass } from '../../lib/format/status.
 import { formatMountKind } from '../../lib/format/location.js';
 import { formatLocationPath } from '../../lib/location-tree.js';
 import { navigateTo } from '../../routing/router.js';
+import { UrlQuerySyncController } from '../../routing/url-query-sync.js';
 import { containersViewStyles } from './sm-containers-view.css.js';
 import { renderContainerAddGearModal } from './container-add-gear-modal.js';
 import { emitToast } from '../../lib/toast.js';
@@ -38,6 +39,7 @@ export class SmContainersView extends LitElement {
   public static override properties = {
     store: { attribute: false },
     state: { attribute: false },
+    initialQuery: { type: String },
     expandedNodeIds: { state: true },
     searchQuery: { state: true },
     movingUnit: { state: true },
@@ -52,9 +54,17 @@ export class SmContainersView extends LitElement {
 
   public store!: AppStateStore;
   public state!: AppStateSnapshot;
+  public initialQuery = '';
 
   private expandedNodeIds = new Set<string>();
   private searchQuery = '';
+  private readonly urlSync = new UrlQuerySyncController(this, '/containers', () => ({
+    q: this.searchQuery.trim(),
+  }));
+
+  protected override willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has('initialQuery')) this.searchQuery = this.initialQuery;
+  }
   private movingUnit: AssetUnit | null = null;
   private moveParentId = '';
   private moveMountKind: MountKind = 'stored';
@@ -394,7 +404,10 @@ export class SmContainersView extends LitElement {
             aria-label="Search containers and contents"
             placeholder="Search rack, case, or gear…"
             .value=${this.searchQuery}
-            @input=${(e: Event) => (this.searchQuery = (e.target as HTMLInputElement).value)}
+            @input=${(e: Event) => {
+              this.searchQuery = (e.target as HTMLInputElement).value;
+              this.urlSync.syncDebounced();
+            }}
           />
           ${
             allExpandableIds.length > 0

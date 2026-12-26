@@ -27,7 +27,12 @@ import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { formatUnitStatus, unitStatusBadgeClass } from '../../lib/format/status.js';
 import { formatLocationState, formatParentRelationPrefix } from '../../lib/format/location.js';
 import { formatLocationPath } from '../../lib/location-tree.js';
-import { handleSpaLinkClick, navigateTo } from '../../routing/router.js';
+import {
+  getBackTarget,
+  handleSpaLinkClick,
+  navigateBack,
+  navigateTo,
+} from '../../routing/router.js';
 import { unitDetailStyles } from './sm-unit-detail-view.css.js';
 import './sm-unit-edit-form.js';
 import './sm-unit-readonly-card.js';
@@ -173,19 +178,20 @@ export class SmUnitDetailView extends LitElement {
     try {
       await this.store.units.deleteUnit(this.detail.unit.id);
       emitToast(this, 'Unit deleted', 'info');
-      navigateTo('/assets');
+      navigateBack('/assets', { listOnly: true });
     } catch (err) {
       emitToast(this, err instanceof Error ? err.message : 'Cannot delete unit', 'error');
     }
   }
 
   protected override render() {
+    const back = getBackTarget('/assets', 'Assets');
     if (!this.detail) {
       return this.loadError
         ? html`<div class="card">
             <p class="sm-m-0 sm-mb-md">${this.loadError}</p>
-            <button type="button" class="btn btn-sm" @click=${() => navigateTo('/assets')}>
-              ← All Assets
+            <button type="button" class="btn btn-sm" @click=${() => navigateBack('/assets')}>
+              ← Back to ${back.label}
             </button>
           </div>`
         : html`<div class="card">Loading unit…</div>`;
@@ -204,21 +210,21 @@ export class SmUnitDetailView extends LitElement {
         <button
           type="button"
           class="btn btn-sm"
-          @click=${() =>
-            this.guardDiscard(() => {
-              if (window.history.length > 1) window.history.back();
-              else navigateTo('/assets');
-            })}
+          @click=${() => this.guardDiscard(() => navigateBack('/assets'))}
         >
-          ← Back
+          ← Back to ${back.label}
         </button>
-        <button
-          type="button"
-          class="btn btn-sm"
-          @click=${() => this.guardDiscard(() => navigateTo('/assets'))}
-        >
-          All Assets
-        </button>
+        ${
+          back.label !== 'Assets'
+            ? html`<button
+                type="button"
+                class="btn btn-sm"
+                @click=${() => this.guardDiscard(() => navigateTo('/assets'))}
+              >
+                All Assets
+              </button>`
+            : ''
+        }
         ${
           model
             ? html`<button
