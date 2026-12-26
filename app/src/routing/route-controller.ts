@@ -14,7 +14,7 @@ import {
   resolveLazyFallbackMessage,
   type LazyLoadRetryOptions,
 } from 'stagebus/ui/lazy-load';
-import { parseAppRoute, replaceRoute, type AppRoute } from './router.js';
+import { getCurrentHistoryScrollY, parseAppRoute, replaceRoute, type AppRoute } from './router.js';
 import { isRouteLoaded, loadRouteChunk, ROUTES } from './routes.js';
 
 const IDLE_PREFETCH_ROUTES: readonly AppRoute['name'][] = [
@@ -39,9 +39,35 @@ export class RouteLoaderController implements ReactiveController {
   private readonly cancelIdlePrefetches: Array<() => void> = [];
   private failedRoute: AppRoute | null = null;
 
-  private readonly onRouteChange = (): void => {
+  private lastPathname = window.location.pathname;
+
+  private readonly onForwardNavigate = (): void => {
+    const nextPathname = window.location.pathname;
+    const pathnameChanged = nextPathname !== this.lastPathname;
+    this.lastPathname = nextPathname;
     this.onNavigateReset();
-    void this.activate(parseAppRoute(window.location.pathname, window.location.search));
+    void this.activate(parseAppRoute(nextPathname, window.location.search)).then(() => {
+      if (pathnameChanged && typeof window.scrollTo === 'function') {
+        window.scrollTo(0, 0);
+      }
+    });
+  };
+
+  private readonly onPopState = (): void => {
+    this.lastPathname = window.location.pathname;
+    const savedScrollY = getCurrentHistoryScrollY();
+    this.onNavigateReset();
+    void this.activate(parseAppRoute(window.location.pathname, window.location.search)).then(
+      async () => {
+        if (savedScrollY === null || typeof window.scrollTo !== 'function') return;
+        await this.host.updateComplete;
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(() => window.scrollTo(0, savedScrollY));
+        } else {
+          window.scrollTo(0, savedScrollY);
+        }
+      },
+    );
   };
 
   constructor(
@@ -60,15 +86,16 @@ export class RouteLoaderController implements ReactiveController {
   }
 
   public hostConnected(): void {
+    this.lastPathname = window.location.pathname;
     this.route = parseAppRoute(window.location.pathname, window.location.search);
-    window.addEventListener('popstate', this.onRouteChange);
-    window.addEventListener('sm-navigate', this.onRouteChange);
+    window.addEventListener('popstate', this.onPopState);
+    window.addEventListener('sm-navigate', this.onForwardNavigate);
     void this.activate(this.route);
   }
 
   public hostDisconnected(): void {
-    window.removeEventListener('popstate', this.onRouteChange);
-    window.removeEventListener('sm-navigate', this.onRouteChange);
+    window.removeEventListener('popstate', this.onPopState);
+    window.removeEventListener('sm-navigate', this.onForwardNavigate);
     for (const cancel of this.cancelIdlePrefetches) {
       cancel();
     }

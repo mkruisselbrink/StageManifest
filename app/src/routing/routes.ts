@@ -15,7 +15,7 @@ import {
   prefetchOnHover,
   type LazyLoadRetryOptions,
 } from 'stagebus/ui/lazy-load';
-import { navigateTo, type AppRoute } from './router.js';
+import { navigateBack, navigateTo, type AppRoute } from './router.js';
 
 /** Context passed to each route's Lit view renderer. */
 export interface ViewCtx {
@@ -53,7 +53,13 @@ export const ROUTES: { [N in AppRoute['name']]: RouteDef<N> } = {
         .initialSignalType=${r.signalType ?? ''}
         .initialConnectorType=${r.connectorType ?? ''}
         .initialQuery=${r.q ?? ''}
+        .initialTracking=${r.tracking ?? ''}
+        ?initialMissingWeight=${Boolean(r.missingWeight)}
         ?initialMissingCost=${Boolean(r.missingCost)}
+        ?initialContainers=${Boolean(r.containers)}
+        .initialSpecFacets=${r.specFacets ?? {}}
+        .initialSortKey=${r.sort ?? ''}
+        .initialSortDir=${r.dir ?? ''}
       ></sm-catalog-view>`,
   },
   'model-detail': {
@@ -79,6 +85,10 @@ export const ROUTES: { [N in AppRoute['name']]: RouteDef<N> } = {
         .initialStatus=${r.status ?? ''}
         .initialLocationId=${r.locationId ?? ''}
         .initialSupplierId=${r.supplierId ?? ''}
+        .initialQuery=${r.q ?? ''}
+        .initialNesting=${r.nesting ?? 'all'}
+        .initialSortKey=${r.sort ?? ''}
+        .initialSortDir=${r.dir ?? ''}
       ></sm-assets-view>`,
   },
   'unit-detail': {
@@ -99,13 +109,23 @@ export const ROUTES: { [N in AppRoute['name']]: RouteDef<N> } = {
         .store=${c.store}
         .state=${c.state}
         .initialLocationId=${r.locationId ?? ''}
+        .initialHolder=${r.holder ?? ''}
+        .initialType=${r.type ?? ''}
+        .initialQuery=${r.q ?? ''}
+        ?initialHideZero=${Boolean(r.hideZero)}
+        .initialSortKey=${r.sort ?? ''}
+        .initialSortDir=${r.dir ?? ''}
       ></sm-bulk-view>`,
   },
   containers: {
     name: 'containers',
     load: () => import('../features/containers/sm-containers-view.js'),
-    render: (_r, c) =>
-      html`<sm-containers-view .store=${c.store} .state=${c.state}></sm-containers-view>`,
+    render: (r, c) =>
+      html`<sm-containers-view
+        .store=${c.store}
+        .state=${c.state}
+        .initialQuery=${r.q ?? ''}
+      ></sm-containers-view>`,
   },
   labels: {
     name: 'labels',
@@ -124,10 +144,12 @@ export const ROUTES: { [N in AppRoute['name']]: RouteDef<N> } = {
   events: {
     name: 'events',
     load: () => import('../features/events/sm-events-view.js'),
-    render: (_r, c) =>
+    render: (r, c) =>
       html`<sm-events-view
         .store=${c.store}
         .state=${c.state}
+        .initialKind=${r.kind ?? ''}
+        .initialQuery=${r.q ?? ''}
         @sm-open-event=${(e: CustomEvent<{ eventId: string }>) =>
           navigateTo(`/events/${encodeURIComponent(e.detail.eventId)}`)}
       ></sm-events-view>`,
@@ -141,18 +163,30 @@ export const ROUTES: { [N in AppRoute['name']]: RouteDef<N> } = {
         .state=${c.state}
         .eventId=${r.eventId}
         .initialTab=${r.tab ?? ''}
-        @sm-back-events=${() => navigateTo('/events')}
+        @sm-back-events=${() => navigateBack('/events')}
       ></sm-event-detail-view>`,
   },
   rf: {
     name: 'rf',
     load: () => import('../features/rf/sm-rf-view.js'),
-    render: (_r, c) => html`<sm-rf-view .store=${c.store} .state=${c.state}></sm-rf-view>`,
+    render: (r, c) =>
+      html`<sm-rf-view
+        .store=${c.store}
+        .state=${c.state}
+        .initialEventId=${r.eventId ?? ''}
+      ></sm-rf-view>`,
   },
   issues: {
     name: 'issues',
     load: () => import('../features/issues/sm-issues-view.js'),
-    render: (_r, c) => html`<sm-issues-view .store=${c.store} .state=${c.state}></sm-issues-view>`,
+    render: (r, c) =>
+      html`<sm-issues-view
+        .store=${c.store}
+        .state=${c.state}
+        .initialStatus=${r.status ?? ''}
+        .initialSeverity=${r.severity ?? ''}
+        .initialQuery=${r.q ?? ''}
+      ></sm-issues-view>`,
   },
   taxonomy: {
     name: 'taxonomy',
@@ -163,6 +197,7 @@ export const ROUTES: { [N in AppRoute['name']]: RouteDef<N> } = {
         .store=${c.store}
         .state=${c.state}
         .initialTab=${r.tab ?? ''}
+        .initialQuery=${r.q ?? ''}
       ></sm-taxonomy-view>`,
   },
   valuation: {
