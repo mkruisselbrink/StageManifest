@@ -114,10 +114,11 @@ describe('Hono HTTP layer, static serving & error handling', () => {
     expect(swRes.headers['cache-control']).toBe('no-cache');
     expect(swRes.headers['content-type']).toContain('javascript');
 
-    // Web manifest serves application/manifest+json
+    // Web manifest serves application/manifest+json and revalidates (not immutable)
     const manifestRes = await dispatch(handle, 'GET', '/manifest.webmanifest');
     expect(manifestRes.status).toBe(200);
     expect(manifestRes.headers['content-type']).toBe('application/manifest+json');
+    expect(manifestRes.headers['cache-control']).toBe('no-cache');
 
     // Hashed JS asset serves immutable caching, ETag, 304 on If-None-Match, HEAD, and byte Range
     const jsRes = await dispatch(handle, 'GET', '/assets/app-abc123.js');

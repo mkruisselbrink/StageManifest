@@ -22,14 +22,20 @@ describe('@stagemanifest/pwa', () => {
     expect(isAttachmentFilePath('/api/attachments/att-1')).toBe(false);
   });
 
-  it('generates a valid standalone web manifest', () => {
+  it('generates a valid installable standalone web manifest', () => {
     const manifest = JSON.parse(buildWebManifestJson()) as {
+      id: string;
       name: string;
       display: string;
       start_url: string;
+      scope: string;
+      icons: ReadonlyArray<{ src: string; sizes: string; type: string }>;
     };
+    expect(manifest.id).toBe('/');
     expect(manifest.name).toBe('StageManifest');
     expect(manifest.display).toBe('standalone');
     expect(manifest.start_url).toBe('/');
+    expect(manifest.scope).toBe('/');
+    expect(manifest.icons.map((i) => i.sizes)).toEqual(['any', '192x192', '512x512']);
   });
 });

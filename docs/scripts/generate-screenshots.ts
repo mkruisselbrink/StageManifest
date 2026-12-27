@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
 import { createAppServer, hashPassword, loadServerConfig } from '@stagemanifest/server';
+import { syncPwaManifestScreenshots, type ManifestScreenshotGroup } from 'stagebus/doc-tools';
 import { buildSampleMultiBoxGllBuffer } from './cuj-embedded-speakersim.js';
 import { resolveDocsWebSpeakerSim } from './webspeakersim-helper.js';
 import { resolveDocsWebStagePlot } from './webstageplot-helper.js';
@@ -20,6 +21,38 @@ const rootDir = path.resolve(import.meta.dirname, '../..');
 const outDir = path.join(rootDir, 'docs/images');
 const staticDir = path.join(rootDir, 'app/dist');
 fs.mkdirSync(outDir, { recursive: true });
+
+const SM_MANIFEST_GROUPS: readonly ManifestScreenshotGroup[] = [
+  {
+    outRelDir: 'app/public/screenshots',
+    entries: [
+      {
+        sourceRelPath: 'docs/images/dashboard.png',
+        destFileName: '01-inventory-dashboard.png',
+        width: 1280,
+        height: 800,
+      },
+      {
+        sourceRelPath: 'docs/images/catalog.png',
+        destFileName: '02-equipment-catalog.png',
+        width: 1280,
+        height: 800,
+      },
+      {
+        sourceRelPath: 'docs/images/event-pack.png',
+        destFileName: '03-event-pack-mode.png',
+        width: 1280,
+        height: 800,
+      },
+      {
+        sourceRelPath: 'docs/images/event-stage-plot.png',
+        destFileName: '04-event-stage-plot.png',
+        width: 1280,
+        height: 800,
+      },
+    ],
+  },
+];
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-docs-shots-'));
 const [webStagePlot, webSpeakerSim] = await Promise.all([
@@ -517,7 +550,8 @@ try {
   await page.getByRole('heading', { name: 'Insurance & Valuation' }).waitFor();
   await page.screenshot({ path: path.join(outDir, 'valuation.png') });
 
-  process.stdout.write(`Generated 16 Retina screenshots in ${outDir}\n`);
+  await syncPwaManifestScreenshots(browser, rootDir, SM_MANIFEST_GROUPS);
+  process.stdout.write(`Generated 16 Retina screenshots in ${outDir} + PWA manifest screenshots\n`);
 } finally {
   await browser.close();
   await handle.close();

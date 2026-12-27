@@ -1,0 +1,64 @@
+{
+  "id": "/",
+  "name": "StageManifest",
+  "short_name": "StageManifest",
+  "description": "Offline-capable AV equipment inventory, serialized asset tracking, container & kit management, RF coordination, and event pack-list readiness.",
+  "start_url": "/",
+  "scope": "/",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#101114",
+  "theme_color": "#16181c",
+  "categories": ["productivity", "utilities", "music"],
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/01-inventory-dashboard.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Inventory Dashboard: Fleet Health, Upcoming Events & Active Issues"
+    },
+    {
+      "src": "/screenshots/02-equipment-catalog.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Equipment Catalog: Faceted Models, Typed AV Specs & Acoustic Data"
+    },
+    {
+      "src": "/screenshots/03-event-pack-mode.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Event Pack & Return Mode: Barcode Checkoffs & Offline Venue Readiness"
+    },
+    {
+      "src": "/screenshots/04-event-stage-plot.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Embedded Stage Plot & Patch Reconciliation"
+    }
+  ]
+}

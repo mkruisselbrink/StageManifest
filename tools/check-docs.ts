@@ -13,6 +13,8 @@ const rootDir = path.resolve(import.meta.dirname, '..');
 const issues = validateDocsIntegrity({
   rootDir,
   ignoreDirs: ['node_modules', 'dist', '.git', 'coverage', 'cujs'],
+  manifestPath: 'app/public/manifest.webmanifest',
+  publicDir: 'app/public',
   validateAnchors: true,
 });
 

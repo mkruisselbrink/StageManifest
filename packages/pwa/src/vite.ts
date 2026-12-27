@@ -8,8 +8,10 @@
 
 /** Minimal Web App Manifest shape emitted by `buildWebManifestJson`. */
 export interface StageManifestPwaOptions {
+  readonly id?: string;
   readonly name?: string;
   readonly shortName?: string;
+  readonly description?: string;
   readonly themeColor?: string;
   readonly backgroundColor?: string;
 }
@@ -18,13 +20,40 @@ export interface StageManifestPwaOptions {
 export function buildWebManifestJson(options: StageManifestPwaOptions = {}): string {
   return JSON.stringify(
     {
+      id: options.id ?? '/',
       name: options.name ?? 'StageManifest',
       short_name: options.shortName ?? 'StageManifest',
+      description:
+        options.description ??
+        'Offline-capable AV equipment inventory, serialized asset tracking, container & kit management, RF coordination, and event pack-list readiness.',
       start_url: '/',
+      scope: '/',
+      display_override: ['window-controls-overlay', 'standalone'],
       display: 'standalone',
-      theme_color: options.themeColor ?? '#18181b',
-      background_color: options.backgroundColor ?? '#09090b',
-      icons: [],
+      orientation: 'any',
+      theme_color: options.themeColor ?? '#16181c',
+      background_color: options.backgroundColor ?? '#101114',
+      categories: ['productivity', 'utilities', 'music'],
+      icons: [
+        {
+          src: '/icons/icon.svg',
+          sizes: 'any',
+          type: 'image/svg+xml',
+          purpose: 'any',
+        },
+        {
+          src: '/icons/icon-192.png',
+          sizes: '192x192',
+          type: 'image/png',
+          purpose: 'any',
+        },
+        {
+          src: '/icons/icon-512.png',
+          sizes: '512x512',
+          type: 'image/png',
+          purpose: 'any',
+        },
+      ],
     },
     null,
     2,

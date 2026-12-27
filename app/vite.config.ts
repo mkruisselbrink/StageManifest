@@ -4,7 +4,6 @@
 /** Vite configuration for the StageManifest PWA, using `stagebus/pwa/vite` plugins. */
 
 import path from 'node:path';
-import { stageManifestPwaPlugin } from '@stagemanifest/pwa/vite';
 import { sbusLocalDevPlugin, sbusPwaPlugin } from 'stagebus/pwa/vite';
 import { defineConfig } from 'vite';
 
@@ -13,11 +12,20 @@ const repoRoot = path.resolve(import.meta.dirname, '..');
 export default defineConfig({
   plugins: [
     sbusLocalDevPlugin({ baseDir: repoRoot }),
-    stageManifestPwaPlugin(),
     sbusPwaPlugin({
       cachePrefix: 'sm-shell-',
       cacheVersion: 'v1',
-      staticPaths: ['/index.html', '/manifest.webmanifest'],
+      staticPaths: [
+        '/index.html',
+        '/manifest.webmanifest',
+        '/icons/icon.svg',
+        '/icons/icon-192.png',
+        '/icons/icon-512.png',
+        '/screenshots/01-inventory-dashboard.png',
+        '/screenshots/02-equipment-catalog.png',
+        '/screenshots/03-event-pack-mode.png',
+        '/screenshots/04-event-stage-plot.png',
+      ],
       crossOriginIsolation: false,
       excludePathPrefixes: ['/api/', '/hardware/'],
       preserveCacheNames: ['sm-manuals-v1'],

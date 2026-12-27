@@ -117,10 +117,10 @@ function applyStaticHeaders(
 ): void {
   const ext = path.extname(relPath).toLowerCase();
   const isHtml = ext === '.html';
-  const isSw = path.basename(relPath) === 'sw.js';
+  const isHashedAsset = relPath.startsWith('assets/');
 
   headers.set('X-Content-Type-Options', 'nosniff');
-  headers.set('Cache-Control', isHtml || isSw ? 'no-cache' : 'public, max-age=31536000, immutable');
+  headers.set('Cache-Control', isHashedAsset ? 'public, max-age=31536000, immutable' : 'no-cache');
   if (isHtml) {
     // Keep the tiny SPA HTML shell out of CDN edge caches (e.g. Cloudflare) because its
     // Content-Security-Policy depends on runtime server env, while browsers revalidate via ETag.
